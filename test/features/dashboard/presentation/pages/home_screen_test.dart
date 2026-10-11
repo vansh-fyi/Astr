@@ -1,3 +1,4 @@
+import 'package:astr/core/design/astr_roles.dart';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_state.dart';
@@ -120,7 +121,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('HomeScreen uses pure OLED black background (Story 4.2 - NFR-09)', (WidgetTester tester) async {
+  testWidgets('HomeScreen uses the ink ground', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(2400, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -139,12 +140,9 @@ void main() {
 
     await tester.pump(const Duration(seconds: 2));
 
-    // Verify Scaffold uses pure OLED black (#000000) for battery savings
+    // The ground is the ink role (space grey nine hundred fifty), per Appendix A.
     final Scaffold scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-    expect(scaffold.backgroundColor, equals(const Color(0xFF000000)));
-    expect(scaffold.backgroundColor!.red, equals(0));
-    expect(scaffold.backgroundColor!.green, equals(0));
-    expect(scaffold.backgroundColor!.blue, equals(0));
+    expect(scaffold.backgroundColor, equals(AstrRoles.ink));
 
     // Drain any remaining timers (banner timer is 3s total)
     await tester.pump(const Duration(seconds: 2));
@@ -161,9 +159,11 @@ class FakeAstrContextNotifier extends AstrContextNotifier {
 
   @override
   Future<AstrContext> build() async {
+    // Choosing another day switches to manual time, as updateDate does.
     return AstrContext(
       selectedDate: _date,
       location: const GeoLocation(latitude: 0, longitude: 0, name: 'Test'),
+      isCurrentTime: DateUtils.isSameDay(_date, DateTime.now()),
     );
   }
 }

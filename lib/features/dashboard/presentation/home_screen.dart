@@ -8,7 +8,6 @@ import 'package:ionicons/ionicons.dart';
 
 import '../../../core/design/app_colors.dart';
 import '../../../core/design/app_spacing.dart';
-import '../../../core/engine/models/condition_result.dart';
 import '../../../core/engine/models/sky_state.dart';
 import '../../../core/services/toast_service.dart';
 import '../../astronomy/domain/entities/astronomy_state.dart';
@@ -17,18 +16,19 @@ import '../../context/domain/entities/astr_context.dart';
 import '../../context/presentation/providers/astr_context_provider.dart';
 import '../../splash/domain/entities/launch_result.dart';
 import '../../splash/presentation/providers/smart_launch_provider.dart';
-import 'providers/condition_quality_provider.dart';
 import 'providers/visibility_provider.dart';
 import 'providers/weather_provider.dart';
 import 'widgets/conditions_card.dart';
 import 'widgets/dashboard_header.dart';
-import 'widgets/hero_condition_label.dart';
+import 'widgets/home_sky_hero.dart';
 import 'widgets/highlights_feed.dart';
 import 'widgets/moon_mini_card.dart';
 import 'widgets/sky_state_background.dart';
 import 'widgets/visibility_mini_card.dart';
 import '../../../core/design/astr_nav.dart';
 import '../../../core/design/astr_spacing.dart';
+import 'providers/sky_verdict_provider.dart';
+import '../../../core/design/astr_roles.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -173,21 +173,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       }
     });
 
-    final AsyncValue<ConditionResult> conditionAsync = ref.watch(conditionQualityProvider);
-    final SkyState skyState = conditionAsync.when(
-      data: (ConditionResult result) => result.skyState,
-      loading: () => SkyState.starrySkies,
-      error: (_, __) => SkyState.starrySkies,
-    );
+    // The background follows the verdict; without one there is no sky picture.
+    final SkyState? skyState = ref.watch(skyVerdictProvider).valueOrNull?.payload?.state;
 
     return Scaffold(
       extendBody: true,
       extendBodyBehindAppBar: true,
-      backgroundColor: const Color(0xFF000000), // Pure black for OLED (NFR-09)
+      backgroundColor: AstrRoles.ink,
       body: Stack(
         children: <Widget>[
           // z=0: Background
-          if (conditionAsync.asData != null) SkyStateBackground(skyState: skyState),
+          if (skyState != null) SkyStateBackground(skyState: skyState),
 
           // z=1: Content column (mirrors old working structure)
           SafeArea(
@@ -247,13 +243,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                         padding: const EdgeInsets.symmetric(horizontal: 24),
                         child: Column(
                           children: <Widget>[
-                            HeroConditionLabel(
-                              conditionResult: conditionAsync.asData?.value,
-                              unavailable: conditionAsync.hasError,
-                              astrZone: visibilityState.isLoading || visibilityState.lightPollution.visibilityIndex == 0
-                                  ? null
-                                  : visibilityState.lightPollution.visibilityIndex,
-                            ),
+                            const HomeSkyHero(),
                             const SizedBox(height: AppSpacing.lg),
                             const ConditionsCard(),
                             const SizedBox(height: AppSpacing.md),

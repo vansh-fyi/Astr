@@ -1,6 +1,6 @@
-import 'package:astr/core/engine/models/condition_quality.dart';
-import 'package:astr/core/engine/models/condition_result.dart';
-import 'package:astr/core/engine/models/sky_state.dart';
+import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
+import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
@@ -11,7 +11,6 @@ import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/features/dashboard/domain/entities/weather.dart';
-import 'package:astr/features/dashboard/presentation/providers/condition_quality_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
 import 'package:astr/features/dashboard/presentation/widgets/conditions_card.dart';
 import 'package:flutter/material.dart';
@@ -100,12 +99,10 @@ void main() {
           astrContextProvider.overrideWith(() => FixedObserver(observer)),
           weatherProvider.overrideWith(weather as WeatherNotifier Function()? ?? MockWeatherNotifier.new),
           verdict ??
-              conditionQualityProvider.overrideWith((Ref ref) => const ConditionResult(
-                    quality: ConditionQuality.excellent,
-                    shortSummary: 'Clear Skies',
-                    detailedAdvice: 'Perfect visibility for observation',
-                    statusColor: Colors.green,
-                    skyState: SkyState.milkyWayVisible,
+              skyVerdictProvider.overrideWith((Ref ref) async => const DataEnvelope<SkyVerdict>(
+                    availability: Availability.available,
+                    payload: SkyVerdict(
+                        state: null, cause: null, windowStart: null, windowEnd: null, now: null, darkHours: 8, moonUpHours: 3),
                   )),
           objectDetailNotifierProvider.overrideWith(
               (Ref ref, String id) => FakeObjectDetailNotifier(id == 'sun' ? sunObject : moonObject)),
@@ -121,10 +118,10 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('shows the verdict, cloud cover and the four times in the observer zone', (WidgetTester tester) async {
+  testWidgets('shows the night facts, cloud cover and the four times in the observer zone', (WidgetTester tester) async {
     await pump(tester);
-    expect(find.text('Clear Skies'), findsOneWidget);
-    expect(find.text('Perfect visibility for observation'), findsOneWidget);
+    expect(find.text('Tonight'), findsOneWidget);
+    expect(find.text('8 dark hours, moon up for 3'), findsOneWidget);
     expect(find.text('Cloud Cover'), findsOneWidget);
     expect(find.text('10%'), findsOneWidget);
     for (final String label in <String>['SUNRISE', 'SUNSET', 'MOONRISE', 'MOONSET']) {
@@ -140,10 +137,11 @@ void main() {
     expect(find.text('23:30'), findsNWidgets(2));
   });
 
-  testWidgets('without a verdict it says so instead of implying clear skies', (WidgetTester tester) async {
-    await pump(tester, verdict: conditionQualityProvider.overrideWith((Ref ref) => Future<ConditionResult>.error(Exception('x'))));
-    expect(find.text('Conditions unavailable'), findsOneWidget);
-    expect(find.text('Clear Skies'), findsNothing);
+  testWidgets('without sky data it says so instead of implying clear skies', (WidgetTester tester) async {
+    await pump(tester, verdict: skyVerdictProvider.overrideWith(
+        (Ref ref) async => const DataEnvelope<SkyVerdict>(availability: Availability.missingCoverage)));
+    expect(find.text('Sky data is missing'), findsOneWidget);
+    expect(find.textContaining('Clear'), findsNothing);
   });
 
   testWidgets('a weather failure shows the cloud bar error, not 0%', (WidgetTester tester) async {
