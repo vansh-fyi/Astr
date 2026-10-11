@@ -4,6 +4,7 @@ import 'package:clarity_flutter/clarity_flutter.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stack_trace/stack_trace.dart' as stack_trace;
 import 'package:timezone/data/latest.dart' as tz;
@@ -20,6 +21,10 @@ import 'my_app.dart';
 void main() async {
   /// Initialize packages
   WidgetsFlutterBinding.ensureInitialized();
+  // Inter is bundled under the SIL OFL 1.1, which requires its notice to ship with it.
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(<String>['Inter'], await rootBundle.loadString('assets/fonts/Inter-OFL.txt'));
+  });
   tz.initializeTimeZones();
   await EasyLocalization.ensureInitialized();
   await initHive();

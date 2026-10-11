@@ -54,8 +54,11 @@ Satoshi typeface (font files excluded from the working source tree)
   Do not commit font files. Prior committed copies remain in git history.
   Archive and licence hashes and packaging obligations: docs/execution-readiness.md.
 
-Inter typeface
-  SIL Open Font License 1.1.
+Inter typeface (assets/fonts/Inter-Regular.ttf, Inter-SemiBold.ttf)
+  Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter).
+  SIL Open Font License 1.1; full text in assets/fonts/Inter-OFL.txt, bundled and registered with the
+  app's licence registry. Unmodified static files from the official v4.1 release
+  (Inter-4.1.zip SHA-256 9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e).
 
 Photographs on the documentation site (website/images)
   Credited per image in website/src/lib/images.ts; each keeps its original licence.

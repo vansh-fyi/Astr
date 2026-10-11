@@ -125,8 +125,16 @@ flutter:
     - assets/icons/galaxy/
     - assets/icons/nebula/
     - assets/icons/cluster/
+    - assets/fonts/Inter-OFL.txt
 
   fonts:
+    # Body text (type steps -2 to 1). SIL OFL 1.1; licence registered at startup.
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
     - family: Satoshi
       fonts:
         - asset: assets/fonts/Satoshi-Bold.ttf
