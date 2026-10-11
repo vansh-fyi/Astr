@@ -106,6 +106,7 @@ docs/data/*
 !docs/data/reliability-checkpoint.json
 !docs/data/ephemeris-reader-checkpoint.json
 !docs/data/observer-layer-checkpoint.json
+!docs/data/earth-orientation-checkpoint.json
 !docs/data/ephemeris-centre-candidates.json
 
 

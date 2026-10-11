@@ -1,0 +1,51 @@
+{
+  "date": "2026-10-12",
+  "status": "experimental Earth-orientation layer; not wired to app",
+  "source": {
+    "erfa": "2.0.1",
+    "archive": "https://github.com/liberfa/erfa/archive/refs/tags/v2.0.1.tar.gz",
+    "archiveSha256": "d5469fbd0b212b3c7270c1da15c9bd82f37da9218fc89627f98283d27b416cbf",
+    "licence": "BSD-3 (NOTICE)"
+  },
+  "policy": {
+    "precession": "IAU 2006 Fukushima-Williams angles (eraPfw06)",
+    "nutation": "IAU 2000B (eraNut00b)",
+    "siderealTime": "GMST IAU 2006 plus dpsi*cos(epsA); complementary terms omitted (<= 2.6 mas)",
+    "polarMotion": "omitted (< 0.5 arcsec)",
+    "ut1": "caller supplies UT1; UT1 = UTC is bounded by |DUT1| <= 0.9 s, i.e. <= 13.5 arcsec of hour angle",
+    "height": "weather-grid height is mean-sea-level; not usable as ellipsoidal height without a geoid model",
+    "target": "one arcminute for displayed positions (planets-sky page); refraction separate"
+  },
+  "reference": {
+    "pyerfa": "2.0.1.5",
+    "scope": "ERFA implementation parity and model cost; not independent apparent-sky accuracy"
+  },
+  "predeclaredTolerance": {
+    "sameFunctionRadians": 1e-12,
+    "sameFunctionMatrix": 1e-12,
+    "modelTruncationRadians": 1e-07,
+    "modelTruncationMatrix": 1e-07
+  },
+  "results": {
+    "cases": 10,
+    "maxSameFunctionRadians": 4.263256414560601e-14,
+    "maxSameFunctionMatrix": 1.1102230246251565e-16,
+    "maxGastVsGst06aMilliarcsec": 2.213503498876616,
+    "maxPnVsPnm06aMatrix": 6.410369388087922e-09,
+    "referenceRegeneration": "byte-identical"
+  },
+  "unverified": [
+    "independent topocentric alt/az against a different implementation with real EOP",
+    "topocentric light time and diurnal aberration",
+    "refraction model",
+    "geoid (MSL to ellipsoid) conversion",
+    "current UT1-UTC and leap-second publication policy"
+  ],
+  "sha256": {
+    "lib/core/engine/ephemeris/earth_orientation.dart": "db11bc94e6f989c65957ad1bd721785cecddc6471f86878203bb61a1fa8e1973",
+    "test/core/engine/ephemeris/earth_orientation_test.dart": "ee0dec654e774b34b29b505bbcc317dc440cd6e4e49d248f24198c9670e7ab96",
+    "test/fixtures/ephemeris/earth_orientation_reference.json": "2759ac79ba7a41a826aea2792c63651cb7809d90374f9dfa67de6cc9c230e2ec",
+    "scripts/ephemeris/generate_earth_orientation_reference.py": "977fd70621d3f580979f8b1331c1c25ae3396f1f227649540a12e9a72f9562ec",
+    "scripts/ephemeris/validate_earth_orientation.dart": "6dc468fbb48ecfb072f54d176244342d0e23016e70c9de15f0bf3494db0610f1"
+  }
+}

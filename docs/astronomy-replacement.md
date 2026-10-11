@@ -83,6 +83,18 @@ This is a shortlist extracted from the summary, **not an adopted kernel set**. O
 
 **Next implementation gate:** choose the Earth-orientation/time-source and height-datum policy, then validate the terrestrial-to-inertial and apparent corrections independently. In parallel qualify the minimal centre supplement set and its storage/delivery budget. A body-fixed position plus a barycentric vector is not yet a topocentric sky position. Existing Meeus/GMST helpers are not authority for substituting UTC for UT1 or omitting precession/nutation. Preserve the requirement to remove Swiss completely before release.
 
+## Earth-orientation policy and port — 2026-10-12
+
+**Policy (proposal, recorded for owner review).** The target for displayed positions is one arcminute, the bar the planets page already sets; refraction is handled separately. Against that bar:
+
+- Precession IAU 2006 (Fukushima-Williams angles) with nutation IAU 2000B; GAST = GMST (IAU 2006) + Δψ cos εA, omitting the complementary terms (at most 2.6 mas). Ported from ERFA 2.0.1, as the planets page plans; BSD-3 notice in `NOTICE`.
+- Polar motion omitted (under 0.5″). UT1 is a caller input; taking UT1 = UTC is bounded by |UT1 − UTC| ≤ 0.9 s, at most 13.5″ of hour angle, so no Earth-orientation data has to be downloaded or kept current. A later EOP feed can replace the input without changing the model.
+- Height: the weather grid's mean-sea-level height is not ellipsoidal height. Until a geoid model is adopted, the offset (up to about 100 m) is an error budget for topocentric parallax, never silently relabelled.
+
+**Evidence.** `earth_orientation.dart` matches ERFA (pyerfa 2.0.1.5) on ten dates from 1900 to 2100 to 4.3e-14 rad for every ported function; against the full IAU 2006/2000A functions the model costs at most 2.2 mas in sidereal time and 6.4e-9 in the matrix, inside the predeclared 1e-7 rad. Regeneration is byte-identical. This is implementation parity, not independent accuracy. See [earth-orientation evidence](data/earth-orientation-checkpoint.json).
+
+**Next gate.** Compose the topocentric chain (site position and velocity in GCRS, topocentric light time, stellar plus diurnal aberration, rotation to the local horizon) and validate altitude and azimuth independently against CSPICE using ITRF93 with real Earth-orientation data, whose models differ (IAU 1976/1980). Agreement should sit within the UT1 and model budgets above. In parallel qualify the centre supplements.
+
 ## Required acceptance sequence
 
 1. Freeze input/output conventions: canonical target/centre, UTC input and explicit internal time scales, frame and epoch, observer elevation provenance, geometric/apparent coordinates, refraction policy, event horizon definition and typed unavailable/no-event outcomes. Resolve the catalogue identity and observer contracts rather than introducing parallel ones.

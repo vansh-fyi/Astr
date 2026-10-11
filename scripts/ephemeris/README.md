@@ -88,3 +88,25 @@ python3 scripts/ephemeris/inventory_centres.py /tmp/astr-satellite-summaries.txt
 Do not load these candidates wholesale into an active engine. Several contain
 Sun/Earth/barycentre segments as well as the wanted centre, and require explicit
 source priority, intersected coverage, binary validation and packaging decisions.
+
+## Earth orientation
+
+`lib/core/engine/ephemeris/earth_orientation.dart` ports ERFA 2.0.1 (BSD-3, notice
+in `NOTICE`): IAU 2000B nutation, IAU 2006 Fukushima-Williams precession and mean
+obliquity, the Earth rotation angle, GMST (IAU 2006) and an equinox-based GAST
+without the complementary terms. Polar motion is omitted and the caller supplies
+UT1. The reference is ERFA itself through pyerfa 2.0.1.5, plus the full IAU
+2006/2000A functions to measure the model cost. It is implementation parity, not
+an independent apparent-sky check; that is the next step (CSPICE with real
+Earth-orientation data).
+
+```sh
+/tmp/astr-spice-validation/bin/pip install -r scripts/ephemeris/requirements.txt
+/tmp/astr-spice-validation/bin/python scripts/ephemeris/generate_earth_orientation_reference.py /tmp/astr-eo-ref.json
+cmp test/fixtures/ephemeris/earth_orientation_reference.json /tmp/astr-eo-ref.json
+flutter test test/core/engine/ephemeris/earth_orientation_test.dart
+dart run scripts/ephemeris/validate_earth_orientation.dart test/fixtures/ephemeris/earth_orientation_reference.json
+```
+
+Tolerances are fixed in the generator: 1e-12 rad and 1e-12 per matrix element for
+same-function parity; 1e-7 rad (about 20 mas) for the cost of the model choice.
