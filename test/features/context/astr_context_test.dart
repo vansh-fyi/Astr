@@ -56,6 +56,7 @@ void main() {
     await container.read(astrContextProvider.notifier).useLastKnownLocation();
     expect(container.read(astrContextProvider).requireValue.location, b);
     expect(container.read(astrContextProvider).requireValue.isCurrentLocation, isFalse);
+    expect(container.read(astrContextProvider).requireValue.origin, SelectionOrigin.lastKnown);
   });
   test('choosing last-known keeps its original recorded age, even after name resolution', () async {
     final DateTime recorded = now.subtract(const Duration(days: 3));

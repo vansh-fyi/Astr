@@ -84,5 +84,5 @@ void main() {
 
 class _SelectionFake extends AstrContextNotifier {
   @override Future<AstrContext> build() async => AstrContext(selectedDate: DateTime.utc(2026), location: const GeoLocation(latitude: 0, longitude: 0));
-  @override Future<void> updateLocation(GeoLocation location, {DateTime? recordedAt}) async {}
+  @override Future<void> updateLocation(GeoLocation location, {DateTime? recordedAt, SelectionOrigin origin = SelectionOrigin.manual}) async {}
 }

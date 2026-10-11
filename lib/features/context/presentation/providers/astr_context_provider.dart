@@ -130,7 +130,8 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
 
   /// [recordedAt] is when the coordinates were originally recorded; it defaults
   /// to now and must be passed when reusing an older stored location.
-  Future<void> updateLocation(GeoLocation location, {DateTime? recordedAt}) async {
+  Future<void> updateLocation(GeoLocation location, {DateTime? recordedAt,
+      SelectionOrigin origin = SelectionOrigin.manual}) async {
     if (!location.latitude.isFinite || !location.longitude.isFinite ||
         location.latitude.abs() > 90 || location.longitude.abs() > 180) {
       throw ArgumentError('Invalid location coordinates');
@@ -140,7 +141,7 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
     _publish(AstrContext(
       location: location,
       selectedDate: observerTime(location, _selection?.selectedDate ?? ref.read(observerClockProvider)()),
-      isCurrentLocation: false,
+      origin: origin,
       isCurrentTime: _selection?.isCurrentTime ?? true,
       generation: generation,
     ));
@@ -151,7 +152,9 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
   Future<void> useLastKnownLocation() async {
     final LastLocation? value = lastKnown;
     // Keep the original age: choosing a stored place must not make it look fresh.
-    if (value != null) await updateLocation(value.location, recordedAt: value.recordedAt);
+    if (value != null) {
+      await updateLocation(value.location, recordedAt: value.recordedAt, origin: SelectionOrigin.lastKnown);
+    }
   }
 
   void advanceClock() {

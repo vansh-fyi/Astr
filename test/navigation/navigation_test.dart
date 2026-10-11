@@ -277,7 +277,7 @@ class FakeAstrContextNotifier extends AstrContextNotifier {
     return AstrContext(
       selectedDate: DateTime.now(),
       location: const GeoLocation(latitude: 0, longitude: 0, name: 'Tests'),
-      isCurrentLocation: true,
+      origin: SelectionOrigin.currentFix,
     );
   }
 }
