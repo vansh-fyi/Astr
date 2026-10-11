@@ -1,5 +1,6 @@
 import 'package:hive_ce/hive.dart';
 
+import '../../../core/data/data_envelope.dart';
 import '../models/zone_cache_entry.dart';
 import '../models/zone_data.dart';
 import '../models/zone_unavailable.dart';
@@ -16,10 +17,19 @@ class CachedZoneRepository {
   final RemoteZoneService _remote;
   final Box<ZoneCacheEntry> _cache;
   final DateTime Function() _now;
-  final Map<BigInt, Future<ZoneData>> _inFlight = <BigInt, Future<ZoneData>>{};
+  final Map<BigInt, Future<DataEnvelope<ZoneData>>> _inFlight = <BigInt, Future<DataEnvelope<ZoneData>>>{};
   int _generation = 0;
 
-  Future<ZoneData> getZoneData(BigInt h3Index) {
+  static const String providerId = 'astr-zones-worker';
+
+  /// The legacy endpoint has no published release; B3 replaces this with a
+  /// versioned dataset identity.
+  static const String legacyRelease = 'legacy-unversioned';
+  static const int schemaVersion = 1;
+
+  /// Zone for [h3Index] with availability and provenance. Missing coverage is
+  /// reported as such, never as a dark sky. Identical requests share one fetch.
+  Future<DataEnvelope<ZoneData>> getZone(BigInt h3Index) {
     return _inFlight.putIfAbsent(h3Index, () async {
       try {
         return await _load(h3Index, _generation);
@@ -28,6 +38,37 @@ class CachedZoneRepository {
       }
     });
   }
+
+  /// Adapter for callers that need a value or an exception.
+  Future<ZoneData> getZoneData(BigInt h3Index) async {
+    final DataEnvelope<ZoneData> result = await getZone(h3Index);
+    return result.payload ?? (throw ZoneUnavailable(_zoneReason(result)));
+  }
+
+  static ZoneFailureReason _zoneReason(DataEnvelope<ZoneData> result) => result.availability == Availability.missingCoverage
+      ? ZoneFailureReason.missingCoverage
+      : switch (result.reason) {
+          FailureReason.timeout => ZoneFailureReason.timeout,
+          FailureReason.rateLimited => ZoneFailureReason.rateLimited,
+          FailureReason.malformedResponse => ZoneFailureReason.invalidResponse,
+          _ => ZoneFailureReason.unavailable,
+        };
+
+  static FailureReason? _reason(ZoneFailureReason reason) => switch (reason) {
+        ZoneFailureReason.missingCoverage => null,
+        ZoneFailureReason.timeout => FailureReason.timeout,
+        ZoneFailureReason.rateLimited => FailureReason.rateLimited,
+        ZoneFailureReason.invalidResponse => FailureReason.malformedResponse,
+        ZoneFailureReason.unavailable || ZoneFailureReason.cacheMiss => FailureReason.providerUnavailable,
+      };
+
+  static Provenance _provenance(BigInt index, DateTime? fetchedAt) => Provenance(
+        provider: providerId,
+        schemaVersion: schemaVersion,
+        release: legacyRelease,
+        upstreamId: index.toRadixString(16),
+        fetchedAt: fetchedAt,
+      );
 
   ZoneData? _read(BigInt index) {
     try {
@@ -41,26 +82,40 @@ class CachedZoneRepository {
         isStale: now.difference(entry.fetchedAt) >= const Duration(days: 365),
       );
       return data.isValid ? data : null;
-    } on Exception {
+    } on Object {
+      // Unreadable storage or a corrupt entry is not retained data.
       return null;
     }
   }
 
-  Future<ZoneData> _load(BigInt index, int generation) async {
+  Future<DataEnvelope<ZoneData>> _load(BigInt index, int generation) async {
     final ZoneData? cached = _read(index);
-    if (cached != null && !cached.isStale) return cached;
-    ZoneData? remote;
+    if (cached != null && !cached.isStale) {
+      return DataEnvelope<ZoneData>(availability: Availability.available, payload: cached,
+          provenance: _provenance(index, cached.fetchedAt));
+    }
+    final ZoneData remote;
     try {
-      remote = await _remote.getZoneData(index);
-      if (remote == null) throw const ZoneUnavailable(ZoneFailureReason.unavailable);
-      if (!remote.isValid) throw const ZoneUnavailable(ZoneFailureReason.invalidResponse);
-    } on ZoneUnavailable {
-      if (cached != null) return cached.copyWith(isStale: true);
-      rethrow;
+      final ZoneData? fetched = await _remote.getZoneData(index);
+      if (fetched == null) throw const ZoneUnavailable(ZoneFailureReason.unavailable);
+      if (!fetched.isValid) throw const ZoneUnavailable(ZoneFailureReason.invalidResponse);
+      remote = fetched;
+    } on Exception catch (error) {
+      final ZoneFailureReason reason = error is ZoneUnavailable ? error.reason : ZoneFailureReason.unavailable;
+      // A compatible older value may be shown, labelled stale; it is never relabelled fresh.
+      if (cached != null) {
+        return DataEnvelope<ZoneData>(availability: Availability.stale, payload: cached.copyWith(isStale: true),
+            provenance: _provenance(index, cached.fetchedAt), reason: _reason(reason) ?? FailureReason.providerUnavailable);
+      }
+      return reason == ZoneFailureReason.missingCoverage
+          ? DataEnvelope<ZoneData>(availability: Availability.missingCoverage, provenance: _provenance(index, null))
+          : DataEnvelope<ZoneData>.failed(_reason(reason)!);
     }
     final DateTime fetchedAt = _now().toUtc();
     final ZoneData data = remote.copyWith(fetchedAt: fetchedAt);
-    if (generation != _generation) return data;
+    final DataEnvelope<ZoneData> fresh = DataEnvelope<ZoneData>(availability: Availability.available,
+        payload: data, provenance: _provenance(index, fetchedAt));
+    if (generation != _generation) return fresh;
     try {
       await _cache.put('zone_explicit_v1_${index.toRadixString(16)}', ZoneCacheEntry(
         h3Index: index.toRadixString(16), astrZone: data.astrZone,
@@ -68,10 +123,12 @@ class CachedZoneRepository {
       ));
       // clearCache may have raced the asynchronous write.
       if (generation != _generation) await _cache.delete('zone_explicit_v1_${index.toRadixString(16)}');
-    } on Exception {
-      return data.copyWith(persistenceFailed: true);
+    } on Object {
+      return DataEnvelope<ZoneData>(availability: Availability.available,
+          payload: data.copyWith(persistenceFailed: true), provenance: _provenance(index, fetchedAt),
+          reason: FailureReason.persistenceFailure);
     }
-    return data;
+    return fresh;
   }
 
   ZoneData getZoneDataSync(BigInt index) =>
@@ -79,11 +136,8 @@ class CachedZoneRepository {
 
   Future<void> prefetchZones(List<BigInt> indices) async {
     for (final BigInt index in indices.toSet()) {
-      try {
-        await getZoneData(index);
-      } on ZoneUnavailable {
-        // A prefetch miss is not a cached absence.
-      }
+      // A prefetch miss is not a cached absence; nothing is stored for it.
+      await getZone(index);
     }
   }
 
