@@ -1,0 +1,46 @@
+{
+  "date": "2026-10-12",
+  "status": "experimental rise/set layer; not wired to app",
+  "definitions": {
+    "status": "proposal for owner review (common almanac practice)",
+    "sun": "geometric topocentric centre altitude -0.8333 deg (34 arcmin refraction + 16 arcmin semidiameter)",
+    "moon": "-(34 arcmin + asin(1737.4 km / topocentric distance)), upper limb on the refracted horizon",
+    "pointSource": "-34 arcmin (planets, stars)",
+    "outcomes": "events in time order, alwaysAbove or alwaysBelow for the window; never null",
+    "displayRefraction": "Saemundsson 1986 at 1010 hPa, 10 C; not used for event altitudes"
+  },
+  "search": "10 min sampling and bisection to 0.1 s; crossings shorter than the step can be missed",
+  "reference": "the same definitions searched on CSPICE azlcpo altitudes (ITRF93, measured Earth orientation, IERS UT1)",
+  "coverage": "6 sites x 3 windows (2023-12-01, 2024-12-21, 2025-06-21; 24 h from 00:00 UTC) x Sun, Moon, Venus, Jupiter barycentre = 72 windows; 132 events; polar night, midnight sun and circumpolar outcomes at Tromso",
+  "predeclaredTolerance": {
+    "eventSeconds": 5.0,
+    "outcomes": "must match exactly"
+  },
+  "results": {
+    "outcomeOrKindMismatches": 0,
+    "eventsCompared": 132,
+    "maxEventDifferenceSeconds": 0.146722,
+    "referenceRegeneration": "byte-identical"
+  },
+  "checks": {
+    "fullFlutter": {
+      "passed": 747,
+      "skipped": 31,
+      "failed": 0
+    }
+  },
+  "unverified": [
+    "refraction accuracy against observations (fixed 34 arcmin is a convention)",
+    "events for Mars and outer-planet centres",
+    "twilight and astronomical-darkness events (-6, -12, -18 deg) against a reference",
+    "very short visibility arcs below the sampling step",
+    "app wiring and typed outcomes in IObservingEphemeris"
+  ],
+  "sha256": {
+    "lib/core/engine/ephemeris/horizon_events.dart": "cd6c782a10e8d89e2636571b09abb1bbac684b52ebc0ec7720c1c362c03d1f8b",
+    "test/core/engine/ephemeris/horizon_events_test.dart": "4e847a7acd160dc7d0df4ab5af90ef619e5dfc8dad3a7ba016ac5ea05bc4f1aa",
+    "test/fixtures/ephemeris/event_reference.json": "ff87d01ee069f3ccb3324a87b5c3e9160d19937e2bd3ba6ef1cae2e6c05fbc2a",
+    "scripts/ephemeris/generate_event_reference.py": "6d50301a7255df6db059744ff95723ed7b142745525ab736eac8a68a308c9019",
+    "scripts/ephemeris/validate_events.dart": "bd6d830529e2fcff6a3d1723a502c7daf26d46667b85338ae734c4fe07b1e858"
+  }
+}

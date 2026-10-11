@@ -136,3 +136,21 @@ IERS file is republished weekly, so a later download has a different hash; keep
 the retrieved copy (or update the pin deliberately and record why). Tolerances,
 fixed before the comparison: 1 arcsec great-circle separation with IERS UT1,
 20 arcsec with the UT1 = UTC policy, 0.05 km in distance.
+
+## Rise and set events (independent check)
+
+`lib/core/engine/ephemeris/horizon_events.dart` defines the event altitudes
+(Sun -0.8333 deg; Moon -34 arcmin minus its topocentric semidiameter; planets and
+stars -34 arcmin) and searches any altitude curve for crossings, returning
+events, always above or always below. The reference applies the same
+definitions to CSPICE `azlcpo` altitudes. Same inputs as the topocentric check:
+
+```sh
+/tmp/astr-spice-validation/bin/python scripts/ephemeris/generate_event_reference.py /tmp/astr-de442s.bsp /tmp/astr-naif0012.tls /tmp/astr-pck00011.tpc /tmp/astr-earth_620120_260806.bpc /tmp/astr-finals2000A.all /tmp/astr-event-ref.json
+cmp test/fixtures/ephemeris/event_reference.json /tmp/astr-event-ref.json
+dart run scripts/ephemeris/validate_events.dart /tmp/astr-de442s.bsp test/fixtures/ephemeris/event_reference.json
+```
+
+Tolerances, fixed before the comparison: outcomes and event kinds must match
+exactly; event times within 5 s. This checks the search and the altitudes, not
+the refraction convention itself.

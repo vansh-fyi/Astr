@@ -103,6 +103,14 @@ Results against predeclared limits: **0.43″** maximum separation with IERS UT1
 
 **Next gate.** Define refraction and the rise/set event (standard altitude, upper limb, polar and circumpolar outcomes as typed results) and validate events against an independent reference; qualify the centre supplements; then implement `IObservingEphemeris` on this chain and migrate callers.
 
+## Events and refraction — 2026-10-12
+
+**Definitions (proposal for owner review, common almanac practice).** Geometric topocentric centre altitude crosses −0.8333° for the Sun (34′ refraction plus 16′ semidiameter), −34′ minus the topocentric semidiameter for the Moon (upper limb on the refracted horizon, radius 1,737.4 km) and −34′ for planets and stars. A window returns events in time order, or *always above* or *always below*; never a null. Displayed altitude may add Sæmundsson refraction (1010 hPa, 10 °C), which is not used for event altitudes.
+
+**Evidence.** `horizon_events.dart` searched on the Dart chain matches the same definitions searched on CSPICE `azlcpo` altitudes: 72 windows (six sites, three dates, Sun, Moon, Venus, Jupiter), all outcomes and kinds identical, including polar night, midnight sun and circumpolar bodies at Tromsø, and all 132 event times within **0.15 s** (limit 5 s). Regeneration byte-identical. See [event evidence](data/event-checkpoint.json). The refraction convention itself is not validated against observations; twilight thresholds (−6°, −12°, −18°) use the same search but have no reference comparison yet.
+
+**Next gate.** Implement `IObservingEphemeris` on this chain (positions, trajectories, rise/set/transit with typed outcomes, observing night with −18° darkness), qualify the Mars and outer-planet centre supplements, measure mobile performance with the kernel, then migrate callers and remove Swiss.
+
 ## Required acceptance sequence
 
 1. Freeze input/output conventions: canonical target/centre, UTC input and explicit internal time scales, frame and epoch, observer elevation provenance, geometric/apparent coordinates, refraction policy, event horizon definition and typed unavailable/no-event outcomes. Resolve the catalogue identity and observer contracts rather than introducing parallel ones.

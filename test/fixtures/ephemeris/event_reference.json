@@ -1,0 +1,1504 @@
+{
+  "sources": {
+    "kernel": {
+      "sha256": "54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp"
+    },
+    "lsk": {
+      "sha256": "678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls"
+    },
+    "pck": {
+      "sha256": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc"
+    },
+    "eop": {
+      "sha256": "652b02c0b3a5a283d393497f7f96e1fe4aa47ee6dcc035a089eb9e6b5df86643",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/earth_620120_260806.bpc"
+    },
+    "finals": {
+      "sha256": "0baf00f67a39ab362a3e4f07d2a1f084842178523f56bcf5a861e7ac084d411a",
+      "url": "https://datacenter.iers.org/data/9/finals2000A.all"
+    }
+  },
+  "reference": {
+    "spiceypy": "8.2.0",
+    "toolkit": "CSPICE_N0067",
+    "altitude": "azlcpo ELLIPSOID CN+S ITRF93",
+    "search": "10 min sampling, 0.1 s bisection",
+    "python": "3.14.6",
+    "host": "macOS-26.5-arm64-arm-64bit-Mach-O"
+  },
+  "definitions": {
+    "sun": -0.8333333333333333,
+    "pointSource": -0.5666666666666667,
+    "moon": "-(34 arcmin + asin(1737.4 km / topocentric distance))"
+  },
+  "ellipsoid": {
+    "equatorialRadiusKm": 6378.1366,
+    "flattening": 0.0033528131084554717
+  },
+  "tolerance": {
+    "eventSeconds": 5.0
+  },
+  "windows": [
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T07:42:43.220Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2023-12-01T15:54:44.802Z"
+        }
+      ]
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2023-12-01T11:51:11.008Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T19:18:30.828Z"
+        }
+      ]
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T03:36:18.845Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2023-12-01T14:22:16.633Z"
+        }
+      ]
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2023-12-01T04:50:48.010Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T14:30:40.979Z"
+        }
+      ]
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T08:03:20.061Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2024-12-21T15:53:15.520Z"
+        }
+      ]
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2024-12-21T11:40:25.818Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T22:56:28.879Z"
+        }
+      ]
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T10:46:33.494Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2024-12-21T19:44:18.874Z"
+        }
+      ]
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2024-12-21T06:57:28.352Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T14:44:12.795Z"
+        }
+      ]
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T03:42:47.615Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2025-06-21T20:20:55.115Z"
+        }
+      ]
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T00:34:16.091Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2025-06-21T15:52:56.404Z"
+        }
+      ]
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T01:40:25.159Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2025-06-21T16:13:49.211Z"
+        }
+      ]
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T03:57:14.875Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2025-06-21T20:26:14.670Z"
+        }
+      ]
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2023-12-01T03:41:25.510Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T16:40:13.000Z"
+        }
+      ]
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T06:55:28.967Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2023-12-01T20:41:15.037Z"
+        }
+      ]
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2023-12-01T01:12:25.862Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T13:31:04.050Z"
+        }
+      ]
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T01:43:01.091Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2023-12-01T14:22:42.195Z"
+        }
+      ]
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2024-12-21T03:47:55.598Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T16:52:19.709Z"
+        }
+      ]
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T09:08:44.670Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2024-12-21T21:47:59.407Z"
+        }
+      ]
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2024-12-21T07:12:24.983Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T20:00:57.312Z"
+        }
+      ]
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T02:38:16.326Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2024-12-21T15:47:43.220Z"
+        }
+      ]
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2025-06-21T05:03:31.780Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T15:43:54.119Z"
+        }
+      ]
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2025-06-21T00:27:54.207Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T12:08:25.334Z"
+        }
+      ]
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2025-06-21T01:41:16.135Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T12:55:24.939Z"
+        }
+      ]
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2025-06-21T05:12:47.908Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T15:54:50.808Z"
+        }
+      ]
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2023-12-01T08:50:40.759Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T18:37:15.461Z"
+        }
+      ]
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T12:35:58.777Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2023-12-01T22:29:25.832Z"
+        }
+      ]
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2023-12-01T05:19:08.328Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T16:30:12.781Z"
+        }
+      ]
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T06:08:12.151Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2023-12-01T17:02:49.885Z"
+        }
+      ]
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2024-12-21T09:05:34.607Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T18:41:21.628Z"
+        }
+      ]
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2024-12-21T00:10:04.065Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T13:20:18.274Z"
+        }
+      ]
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2024-12-21T12:03:01.311Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T22:17:50.251Z"
+        }
+      ]
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T07:46:05.295Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2024-12-21T17:45:08.313Z"
+        }
+      ]
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2025-06-21T06:53:51.628Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T21:00:09.631Z"
+        }
+      ]
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2025-06-21T03:05:30.212Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T17:08:26.287Z"
+        }
+      ]
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2025-06-21T04:16:20.383Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T17:27:38.752Z"
+        }
+      ]
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2025-06-21T07:03:32.659Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T21:09:45.168Z"
+        }
+      ]
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "alwaysBelow",
+      "events": []
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "alwaysAbove",
+      "events": []
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T03:05:03.113Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2023-12-01T12:20:56.799Z"
+        }
+      ]
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2023-12-01T05:02:41.389Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T11:47:38.533Z"
+        }
+      ]
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "alwaysBelow",
+      "events": []
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2024-12-21T11:10:17.688Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T21:04:11.111Z"
+        }
+      ]
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T11:47:53.035Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2024-12-21T16:11:57.078Z"
+        }
+      ]
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "alwaysAbove",
+      "events": []
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "alwaysAbove",
+      "events": []
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2025-06-21T17:08:23.430Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T20:49:27.517Z"
+        }
+      ]
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2025-06-21T16:39:37.844Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T22:40:55.261Z"
+        }
+      ]
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "alwaysAbove",
+      "events": []
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T10:58:53.606Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2023-12-01T23:06:49.314Z"
+        }
+      ]
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T02:18:52.068Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2023-12-01T14:42:56.624Z"
+        }
+      ]
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T08:11:13.938Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2023-12-01T20:16:14.451Z"
+        }
+      ]
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2023-12-01T08:56:52.024Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T20:50:24.646Z"
+        }
+      ]
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T11:08:12.444Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2024-12-21T23:16:19.797Z"
+        }
+      ]
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T04:04:17.483Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2024-12-21T16:23:36.833Z"
+        }
+      ]
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2024-12-21T02:31:13.865Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T14:26:15.623Z"
+        }
+      ]
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2024-12-21T10:06:58.909Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T22:00:27.649Z"
+        }
+      ]
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T11:12:24.690Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2025-06-21T23:19:08.474Z"
+        }
+      ]
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T07:15:11.243Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2025-06-21T19:40:26.624Z"
+        }
+      ]
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T08:08:18.816Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2025-06-21T20:12:43.806Z"
+        }
+      ]
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T11:23:33.757Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2025-06-21T23:26:23.606Z"
+        }
+      ]
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2023-12-01T06:19:44.875Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T17:17:57.502Z"
+        }
+      ]
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T09:53:24.016Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2023-12-01T21:11:24.778Z"
+        }
+      ]
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2023-12-01T03:11:29.099Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T14:47:47.615Z"
+        }
+      ]
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "startUtc": "2023-12-01T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.0115685,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2023-12-01T03:54:31.765Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2023-12-01T15:26:53.928Z"
+        }
+      ]
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2024-12-21T06:31:30.198Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T17:25:04.578Z"
+        }
+      ]
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T11:11:18.333Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2024-12-21T23:15:08.386Z"
+        }
+      ]
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2024-12-21T09:39:22.317Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T20:50:52.478Z"
+        }
+      ]
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "startUtc": "2024-12-21T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.0480413,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T05:16:39.939Z"
+        },
+        {
+          "kind": "set",
+          "utc": "2024-12-21T16:24:59.451Z"
+        }
+      ]
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 10,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2025-06-21T05:36:05.515Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T18:27:37.288Z"
+        }
+      ]
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 301,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2025-06-21T01:30:19.226Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T14:38:32.000Z"
+        }
+      ]
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 299,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2025-06-21T02:42:11.360Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T15:11:11.887Z"
+        }
+      ]
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "startUtc": "2025-06-21T00:00:00Z",
+      "target": 5,
+      "ut1MinusUtc": 0.034905,
+      "utcTaiSeconds": 37,
+      "outcome": "events",
+      "events": [
+        {
+          "kind": "set",
+          "utc": "2025-06-21T05:45:51.453Z"
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T18:37:38.240Z"
+        }
+      ]
+    }
+  ]
+}
