@@ -1,0 +1,52 @@
+{
+  "date": "2026-10-12",
+  "status": "experimental topocentric chain; not wired to app",
+  "chain": "UTC -> TT/TDB; site (explicit ellipsoid, ellipsoidal height) to GCRS via IAU 2006/2000B without polar motion; observer = Earth + site (position and rotational velocity); topocentric Newtonian light time; stellar plus diurnal aberration; rotation to the local ellipsoid horizon; geometric altitude, azimuth from north through east",
+  "reference": {
+    "tool": "CSPICE azlcpo (SpiceyPy 8.2.0 / N0067), ELLIPSOID, CN+S, ITRF93",
+    "models": "IAU 1976 precession / 1980 nutation with reconstructed Earth orientation (independent of ERFA)",
+    "ut1": "IERS finals2000A UT1-UTC, linear in UTC, leap-second step handled"
+  },
+  "sources": {
+    "kernel": "54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c",
+    "lsk": "678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b",
+    "pck": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1",
+    "eop": "652b02c0b3a5a283d393497f7f96e1fe4aa47ee6dcc035a089eb9e6b5df86643",
+    "finals": "0baf00f67a39ab362a3e4f07d2a1f084842178523f56bcf5a861e7ac084d411a (retrieved 2026-10-12; values stored in the fixture)"
+  },
+  "coverage": "6 sites (Greenwich, Mauna Kea 4205 m, Sydney, Tromso, Quito 2850 m, antimeridian) x 5 epochs (2005-2026, incl. 2012-06-30 before a leap second) x Sun, Moon, Mercury, Venus, Jupiter and Saturn system barycentres = 180",
+  "predeclaredTolerance": {
+    "realUt1SeparationArcsec": 1.0,
+    "policyUt1SeparationArcsec": 20.0,
+    "distanceKm": 0.05
+  },
+  "results": {
+    "maxSeparationRealUt1Arcsec": 0.4277034790139185,
+    "maxSeparationUt1EqualsUtcArcsec": 8.79401637967617,
+    "maxDistanceErrorKm": 0.012375116348266602,
+    "referenceRegeneration": "byte-identical",
+    "interpretation": "real-UT1 residual consistent with omitted polar motion; UT1=UTC residual matches the largest |DUT1| (0.587 s) in the set"
+  },
+  "checks": {
+    "fullFlutter": {
+      "passed": 740,
+      "skipped": 31,
+      "failed": 0
+    }
+  },
+  "unverified": [
+    "refraction model and event (rise/set) definitions",
+    "Mars and outer-planet centres (barycentres only in DE442s)",
+    "geoid conversion for weather-grid heights",
+    "dates outside 2005-2026 for the topocentric comparison",
+    "gravitational deflection (sub-mas to mas except near the Sun)",
+    "mobile performance and app wiring"
+  ],
+  "sha256": {
+    "lib/core/engine/ephemeris/topocentric.dart": "915034adf151a9a27453d33d6b46f57258f3471cad6d8e4bc7efb8c5b366bcd7",
+    "test/core/engine/ephemeris/topocentric_test.dart": "6096c0d3c30305d7757a5dd626d36907469ea7fc073d640df173fb1f8db7f1cd",
+    "test/fixtures/ephemeris/topocentric_reference.json": "c03ac9c77d5287aaa7cfd7da436516b9d5a1b02798fd43fe1c8fcdf15be8fb2c",
+    "scripts/ephemeris/generate_topocentric_reference.py": "e9722bad27d70242202818c224d92945ab80c35236dc513a544055586ba25874",
+    "scripts/ephemeris/validate_topocentric.dart": "0d35cc008f213452eeffda62e3104cbff9ff796973fd67727bcee7cae44df827"
+  }
+}

@@ -110,3 +110,29 @@ dart run scripts/ephemeris/validate_earth_orientation.dart test/fixtures/ephemer
 
 Tolerances are fixed in the generator: 1e-12 rad and 1e-12 per matrix element for
 same-function parity; 1e-7 rad (about 20 mas) for the cost of the model choice.
+
+## Topocentric chain (independent check)
+
+`lib/core/engine/ephemeris/topocentric.dart` composes the layers into a
+topocentric altitude and azimuth: site on an explicit ellipsoid to GCRS without
+polar motion, observer position and rotational velocity, topocentric light time,
+stellar plus diurnal aberration, and the local ellipsoid horizon. Altitude is
+geometric (no refraction). The reference is independent: CSPICE `azlcpo` with
+ITRF93 orientation from NAIF's reconstructed Earth-orientation kernel (IAU
+1976/1980 models plus measured Earth orientation), and UT1 - UTC from the IERS.
+Large inputs stay outside git; the fixture stores the derived values.
+
+```sh
+curl --fail --location https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc -o /tmp/astr-pck00011.tpc
+curl --fail --location https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/earth_620120_260806.bpc -o /tmp/astr-earth_620120_260806.bpc
+curl --fail --location https://datacenter.iers.org/data/9/finals2000A.all -o /tmp/astr-finals2000A.all
+/tmp/astr-spice-validation/bin/python scripts/ephemeris/generate_topocentric_reference.py /tmp/astr-de442s.bsp /tmp/astr-naif0012.tls /tmp/astr-pck00011.tpc /tmp/astr-earth_620120_260806.bpc /tmp/astr-finals2000A.all /tmp/astr-topo-ref.json
+cmp test/fixtures/ephemeris/topocentric_reference.json /tmp/astr-topo-ref.json
+dart run scripts/ephemeris/validate_topocentric.dart /tmp/astr-de442s.bsp test/fixtures/ephemeris/topocentric_reference.json
+```
+
+The generator rejects any input whose SHA-256 differs from the pinned value. The
+IERS file is republished weekly, so a later download has a different hash; keep
+the retrieved copy (or update the pin deliberately and record why). Tolerances,
+fixed before the comparison: 1 arcsec great-circle separation with IERS UT1,
+20 arcsec with the UT1 = UTC policy, 0.05 km in distance.

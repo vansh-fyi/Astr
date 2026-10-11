@@ -1,0 +1,3282 @@
+{
+  "sources": {
+    "kernel": {
+      "sha256": "54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp"
+    },
+    "lsk": {
+      "sha256": "678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls"
+    },
+    "pck": {
+      "sha256": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc"
+    },
+    "eop": {
+      "sha256": "652b02c0b3a5a283d393497f7f96e1fe4aa47ee6dcc035a089eb9e6b5df86643",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/earth_620120_260806.bpc"
+    },
+    "finals": {
+      "sha256": "0baf00f67a39ab362a3e4f07d2a1f084842178523f56bcf5a861e7ac084d411a",
+      "url": "https://datacenter.iers.org/data/9/finals2000A.all"
+    }
+  },
+  "reference": {
+    "spiceypy": "8.2.0",
+    "toolkit": "CSPICE_N0067",
+    "method": "azlcpo ELLIPSOID, CN+S, ITRF93, azimuth clockwise from north",
+    "python": "3.14.6",
+    "host": "macOS-26.5-arm64-arm-64bit-Mach-O"
+  },
+  "ellipsoid": {
+    "equatorialRadiusKm": 6378.1366,
+    "flattening": 0.0033528131084554717
+  },
+  "tolerance": {
+    "realUt1SeparationArcsec": 1.0,
+    "policyUt1SeparationArcsec": 20.0,
+    "distanceKm": 0.05
+  },
+  "cases": [
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 306.3457444194876,
+      "altitudeDegrees": -25.099032846749395,
+      "distanceKm": 149013297.9649758,
+      "lightTimeSeconds": 497.054859081798
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 191.91678948742438,
+      "altitudeDegrees": 61.99856262399232,
+      "distanceKm": 398737.0181964796,
+      "lightTimeSeconds": 1.3300435269671782
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 300.8629110987311,
+      "altitudeDegrees": -11.99009212449141,
+      "distanceKm": 106667352.24216919,
+      "lightTimeSeconds": 355.80398837841744
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 306.7990471056663,
+      "altitudeDegrees": -28.03390337341541,
+      "distanceKm": 257290101.4539714,
+      "lightTimeSeconds": 858.2273989493472
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 115.71681290462399,
+      "altitudeDegrees": 13.351644773596872,
+      "distanceKm": 671651642.5520004,
+      "lightTimeSeconds": 2240.3887243621075
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 217.43834701960603,
+      "altitudeDegrees": 56.18254493740728,
+      "distanceKm": 1298024998.5378914,
+      "lightTimeSeconds": 4329.745341818745
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 344.877319313743,
+      "altitudeDegrees": -14.12134590068264,
+      "distanceKm": 152089716.81924894,
+      "lightTimeSeconds": 507.31668779755944
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 205.12126707586714,
+      "altitudeDegrees": 13.368546607194057,
+      "distanceKm": 361298.9977227309,
+      "lightTimeSeconds": 1.205163732713819
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 318.89204402147504,
+      "altitudeDegrees": -9.928959160685421,
+      "distanceKm": 124550552.89969666,
+      "lightTimeSeconds": 415.45592484416886
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 17.981435618762667,
+      "altitudeDegrees": -19.270689700117185,
+      "distanceKm": 55806388.71798808,
+      "lightTimeSeconds": 186.15007558992056
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 21.40293452830142,
+      "altitudeDegrees": -15.739312639486558,
+      "distanceKm": 868585676.6502333,
+      "lightTimeSeconds": 2897.2899533390973
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 243.91956909368264,
+      "altitudeDegrees": 11.449610952822875,
+      "distanceKm": 1415185443.2492344,
+      "lightTimeSeconds": 4720.550519150267
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 281.678512888062,
+      "altitudeDegrees": 5.877416517954467,
+      "distanceKm": 151323328.63957697,
+      "lightTimeSeconds": 504.76029200033116
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 281.8601372120274,
+      "altitudeDegrees": 5.293124011791969,
+      "distanceKm": 371463.64111685427,
+      "lightTimeSeconds": 1.2390693334815455
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 271.34897387806984,
+      "altitudeDegrees": 4.207891671121472,
+      "distanceKm": 92740485.80367088,
+      "lightTimeSeconds": 309.34896235338545
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 313.89036930670414,
+      "altitudeDegrees": -5.573422305179199,
+      "distanceKm": 191880682.6616979,
+      "lightTimeSeconds": 640.04506298053
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 230.65634976596627,
+      "altitudeDegrees": 18.9591532822301,
+      "distanceKm": 901016527.39878,
+      "lightTimeSeconds": 3005.467627203551
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 166.54297738834651,
+      "altitudeDegrees": 15.544978423148878,
+      "distanceKm": 1441166904.9122756,
+      "lightTimeSeconds": 4807.215346665844
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 89.07386976761747,
+      "altitudeDegrees": -29.0099560321832,
+      "distanceKm": 147529612.6422641,
+      "lightTimeSeconds": 492.105817559507
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 219.22296559368672,
+      "altitudeDegrees": 60.07863171802672,
+      "distanceKm": 391136.72824087186,
+      "lightTimeSeconds": 1.3046916885443196
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 73.22200052725785,
+      "altitudeDegrees": -45.83981181672,
+      "distanceKm": 162640658.6778677,
+      "lightTimeSeconds": 542.5108415431444
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 112.76512094307802,
+      "altitudeDegrees": 7.384167055314593,
+      "distanceKm": 145972444.7200182,
+      "lightTimeSeconds": 486.9116644689515
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 287.2315679541608,
+      "altitudeDegrees": 2.499642751857189,
+      "distanceKm": 615267577.3308233,
+      "lightTimeSeconds": 2052.311727371152
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 335.03946171039775,
+      "altitudeDegrees": -48.92946740822891,
+      "distanceKm": 1470133246.9813306,
+      "lightTimeSeconds": 4903.836663500489
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 177.200935478561,
+      "altitudeDegrees": 59.970346547666054,
+      "distanceKm": 152051701.52117595,
+      "lightTimeSeconds": 507.18988241250537
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 149.30006589272847,
+      "altitudeDegrees": 55.03814431639809,
+      "distanceKm": 358031.9917011697,
+      "lightTimeSeconds": 1.1942661736379296
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 185.61706896439784,
+      "altitudeDegrees": 55.6035416216395,
+      "distanceKm": 87517150.84344435,
+      "lightTimeSeconds": 291.925792354137
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 121.70444242686042,
+      "altitudeDegrees": 34.798954964505995,
+      "distanceKm": 139323222.47424412,
+      "lightTimeSeconds": 464.7322464471209
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 158.3324214002682,
+      "altitudeDegrees": 56.922261386910925,
+      "distanceKm": 939183618.3928361,
+      "lightTimeSeconds": 3132.779338941328
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 279.17902914325344,
+      "altitudeDegrees": -2.784059573912103,
+      "distanceKm": 1384745852.078101,
+      "lightTimeSeconds": 4619.014972278259
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 129.37111572785005,
+      "altitudeDegrees": 60.5963975919318,
+      "distanceKm": 149005025.17275313,
+      "lightTimeSeconds": 497.0272640172729
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 35.352996185625294,
+      "altitudeDegrees": -37.51227718635451,
+      "distanceKm": 408240.20052793744,
+      "lightTimeSeconds": 1.3617427311261363
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 104.16233271038655,
+      "altitudeDegrees": 55.644130075798046,
+      "distanceKm": 106660750.62019213,
+      "lightTimeSeconds": 355.78196773780127
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 135.31212800299681,
+      "altitudeDegrees": 60.18113987104304,
+      "distanceKm": 257281559.50039375,
+      "lightTimeSeconds": 858.1989060591835
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 287.75254556999175,
+      "altitudeDegrees": -50.90531480652334,
+      "distanceKm": 671658076.0607761,
+      "lightTimeSeconds": 2240.4101842374444
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 49.38994589340411,
+      "altitudeDegrees": -28.652251004203887,
+      "distanceKm": 1298033362.673918,
+      "lightTimeSeconds": 4329.773241573403
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 293.8449559088779,
+      "altitudeDegrees": 81.38189190579652,
+      "distanceKm": 152081837.4389732,
+      "lightTimeSeconds": 507.2904050140352
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 100.20342516885943,
+      "altitudeDegrees": -43.440469337165084,
+      "distanceKm": 367197.2836695879,
+      "lightTimeSeconds": 1.2248382968646525
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 89.13602627719436,
+      "altitudeDegrees": 72.32995732187979,
+      "distanceKm": 124543360.53964545,
+      "lightTimeSeconds": 415.4319337134407
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 273.93886546782636,
+      "altitudeDegrees": 49.931766514318916,
+      "distanceKm": 55799387.917394646,
+      "lightTimeSeconds": 186.12672343276444
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 278.8898332034973,
+      "altitudeDegrees": 46.443032543509084,
+      "distanceKm": 868579309.050177,
+      "lightTimeSeconds": 2897.2687133115837
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 95.07856716703067,
+      "altitudeDegrees": -5.0938065440200075,
+      "distanceKm": 1415187280.7923512,
+      "lightTimeSeconds": 4720.556648534338
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 88.15377647299549,
+      "altitudeDegrees": 32.033266530313966,
+      "distanceKm": 151320593.39480278,
+      "lightTimeSeconds": 504.7511682058487
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 87.64681851387945,
+      "altitudeDegrees": 31.209282220923413,
+      "distanceKm": 368755.9012628166,
+      "lightTimeSeconds": 1.2300372855371053
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 93.99369750031472,
+      "altitudeDegrees": 22.980509686919614,
+      "distanceKm": 92738461.3838055,
+      "lightTimeSeconds": 309.34220961557855
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 83.39835919150237,
+      "altitudeDegrees": 66.04917031241861,
+      "distanceKm": 191874221.22692755,
+      "lightTimeSeconds": 640.0235099541013
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 90.48728798852902,
+      "altitudeDegrees": -19.230495944081998,
+      "distanceKm": 901020709.5518779,
+      "lightTimeSeconds": 3005.481577364691
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 104.07704315519527,
+      "altitudeDegrees": -79.9223534230937,
+      "distanceKm": 1441174911.1687615,
+      "lightTimeSeconds": 4807.24205266285
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 250.81081619941497,
+      "altitudeDegrees": -11.498097013192002,
+      "distanceKm": 147527791.83065712,
+      "lightTimeSeconds": 492.09974398574485
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 44.949134847544585,
+      "altitudeDegrees": -27.385477868248923,
+      "distanceKm": 399575.84120966407,
+      "lightTimeSeconds": 1.3328415393614208
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 239.6285274388381,
+      "altitudeDegrees": 6.234622695055906,
+      "distanceKm": 162635386.792632,
+      "lightTimeSeconds": 542.493256426858
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 279.7524769006257,
+      "altitudeDegrees": -46.85557352568024,
+      "distanceKm": 145977926.1640243,
+      "lightTimeSeconds": 486.9299485980541
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 89.40571454172773,
+      "altitudeDegrees": 38.44119390441126,
+      "distanceKm": 615263881.6173785,
+      "lightTimeSeconds": 2052.2993997980384
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 194.32517012027228,
+      "altitudeDegrees": 56.589448325102474,
+      "distanceKm": 1470123103.0121741,
+      "lightTimeSeconds": 4903.802826861555
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 29.834611597162795,
+      "altitudeDegrees": -42.96879468456323,
+      "distanceKm": 152061580.00746155,
+      "lightTimeSeconds": 507.22283349590333
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 9.66709806987265,
+      "altitudeDegrees": -50.22342535931782,
+      "distanceKm": 368166.0795157536,
+      "lightTimeSeconds": 1.2280698519632325
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 38.338021948740014,
+      "altitudeDegrees": -43.98762734825469,
+      "distanceKm": 87526853.08401644,
+      "lightTimeSeconds": 291.95815554511523
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 324.04222583833337,
+      "altitudeDegrees": -53.686972143879785,
+      "distanceKm": 139332012.10174847,
+      "lightTimeSeconds": 464.761565488577
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 17.425668160278995,
+      "altitudeDegrees": -48.572383744876554,
+      "distanceKm": 939193754.7213795,
+      "lightTimeSeconds": 3132.813150093922
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 98.80620392970421,
+      "altitudeDegrees": 32.58153316688814,
+      "distanceKm": 1384742102.1417081,
+      "lightTimeSeconds": 4619.002463836859
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 81.75465113112837,
+      "altitudeDegrees": 11.81981661521163,
+      "distanceKm": 149009279.96167055,
+      "lightTimeSeconds": 497.04145646542776
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 250.23323752396183,
+      "altitudeDegrees": -68.32426484216329,
+      "distanceKm": 410295.22835105803,
+      "lightTimeSeconds": 1.3685975660903986
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 81.12194730832367,
+      "altitudeDegrees": -2.2644996785542237,
+      "distanceKm": 106666269.12048715,
+      "lightTimeSeconds": 355.800375473379
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 82.67024565489379,
+      "altitudeDegrees": 14.647364942376605,
+      "distanceKm": 257285486.32921043,
+      "lightTimeSeconds": 858.2120045501964
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 266.2859869703383,
+      "altitudeDegrees": 2.9370272856834663,
+      "distanceKm": 671652797.1335945,
+      "lightTimeSeconds": 2240.392575631755
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 210.64500981178995,
+      "altitudeDegrees": -76.48899380468842,
+      "distanceKm": 1298036495.208555,
+      "lightTimeSeconds": 4329.783690584221
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 43.196272810169745,
+      "altitudeDegrees": 18.90248594748904,
+      "distanceKm": 152086067.00560057,
+      "lightTimeSeconds": 507.3045133296868
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 183.11570197780037,
+      "altitudeDegrees": -36.252639011673594,
+      "distanceKm": 366589.7420628301,
+      "lightTimeSeconds": 1.2228117562011187
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 64.22329063734175,
+      "altitudeDegrees": 3.4033085284076354,
+      "distanceKm": 124549053.33735953,
+      "lightTimeSeconds": 415.45092284262716
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 13.256398849787924,
+      "altitudeDegrees": 37.557395536724385,
+      "distanceKm": 55800370.92637385,
+      "lightTimeSeconds": 186.13000239777168
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 7.843979902894544,
+      "altitudeDegrees": 35.51917836400661,
+      "distanceKm": 868580213.825936,
+      "lightTimeSeconds": 2897.271731318659
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 135.27518618964143,
+      "altitudeDegrees": -38.634646189462565,
+      "distanceKm": 1415190704.7283778,
+      "lightTimeSeconds": 4720.568069555566
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 92.85625914687024,
+      "altitudeDegrees": -25.839055705044395,
+      "distanceKm": 151326754.69835857,
+      "lightTimeSeconds": 504.7717201023068
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 92.52923424498837,
+      "altitudeDegrees": -27.01887673666976,
+      "distanceKm": 374953.0773653469,
+      "lightTimeSeconds": 1.2507088399313466
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 104.3987009123434,
+      "altitudeDegrees": -27.30942708602119,
+      "distanceKm": 92743880.61517313,
+      "lightTimeSeconds": 309.3602862256567
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 66.73735948301017,
+      "altitudeDegrees": -2.694579174287167,
+      "distanceKm": 191880342.3772218,
+      "lightTimeSeconds": 640.0439279136963
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 152.98034639636325,
+      "altitudeDegrees": -45.62051817217117,
+      "distanceKm": 901023174.1937647,
+      "lightTimeSeconds": 3005.4897985251014
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 222.39866590315646,
+      "altitudeDegrees": -20.9211430531423,
+      "distanceKm": 1441170919.2564943,
+      "lightTimeSeconds": 4807.228737076816
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 277.3756260458032,
+      "altitudeDegrees": 51.624711319857944,
+      "distanceKm": 147521528.12043035,
+      "lightTimeSeconds": 492.07885049740116
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 226.5123542754473,
+      "altitudeDegrees": -79.67730960728531,
+      "distanceKm": 402942.5384111346,
+      "lightTimeSeconds": 1.3440716324195676
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 290.8473720079721,
+      "altitudeDegrees": 71.68059637189137,
+      "distanceKm": 162630035.30588138,
+      "lightTimeSeconds": 542.4754057884986
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 266.7829416873333,
+      "altitudeDegrees": 9.550668832855452,
+      "distanceKm": 145972213.90456218,
+      "lightTimeSeconds": 486.91089455146414
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 88.45341935078744,
+      "altitudeDegrees": -20.76300844991937,
+      "distanceKm": 615270106.0781957,
+      "lightTimeSeconds": 2052.3201623644436
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 73.85921821362682,
+      "altitudeDegrees": 43.787538092009285,
+      "distanceKm": 1470124022.9656134,
+      "lightTimeSeconds": 4903.805895495922
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 252.97640670819555,
+      "altitudeDegrees": -60.604911909106924,
+      "distanceKm": 152062776.39048484,
+      "lightTimeSeconds": 507.22682420011006
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 263.7974389449889,
+      "altitudeDegrees": -47.27674769889659,
+      "distanceKm": 367933.0385285712,
+      "lightTimeSeconds": 1.227292510902897
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 240.2074839375878,
+      "altitudeDegrees": -61.75143084734622,
+      "distanceKm": 87528031.36422962,
+      "lightTimeSeconds": 291.9620858648473
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 269.79332178417513,
+      "altitudeDegrees": -18.915974011847453,
+      "distanceKm": 139328929.51113787,
+      "lightTimeSeconds": 464.75128307309825
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 259.70232616773666,
+      "altitudeDegrees": -51.01662476020427,
+      "distanceKm": 939193916.9687896,
+      "lightTimeSeconds": 3132.813691293027
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 98.36322204441628,
+      "altitudeDegrees": -18.399475232516572,
+      "distanceKm": 1384747553.259662,
+      "lightTimeSeconds": 4619.020646809141
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 330.5905669516417,
+      "altitudeDegrees": -17.767830625948307,
+      "distanceKm": 149012539.1568829,
+      "lightTimeSeconds": 497.05232797044886
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 211.35699832953196,
+      "altitudeDegrees": 41.625109437907206,
+      "distanceKm": 400116.56345548586,
+      "lightTimeSeconds": 1.3346451946282316
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 320.9801391812859,
+      "altitudeDegrees": -7.233482020580172,
+      "distanceKm": 106666831.04225795,
+      "lightTimeSeconds": 355.8022498426493
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 332.0762177511419,
+      "altitudeDegrees": -20.376883995038867,
+      "distanceKm": 257289324.88261086,
+      "lightTimeSeconds": 858.2248085861148
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 136.68881432643727,
+      "altitudeDegrees": 10.24361470739165,
+      "distanceKm": 671651980.4432635,
+      "lightTimeSeconds": 2240.389851446042
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 228.45489336430134,
+      "altitudeDegrees": 36.65995510018714,
+      "distanceKm": 1298026491.5351858,
+      "lightTimeSeconds": 4329.750321921659
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 2.7552433283473112,
+      "altitudeDegrees": 2.7655415383576787,
+      "distanceKm": 152087851.57352883,
+      "lightTimeSeconds": 507.3104660075498
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 221.7152717518138,
+      "altitudeDegrees": -6.763227695748284,
+      "distanceKm": 363525.5521255297,
+      "lightTimeSeconds": 1.2125907187616096
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 337.10681341949106,
+      "altitudeDegrees": 0.42622096701843537,
+      "distanceKm": 124549405.47704327,
+      "lightTimeSeconds": 415.45209745417696
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 34.79588091767976,
+      "altitudeDegrees": 0.9440661232067756,
+      "distanceKm": 55804176.155121215,
+      "lightTimeSeconds": 186.142695274613
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 38.075670116577506,
+      "altitudeDegrees": 4.463524083242917,
+      "distanceKm": 868583447.4097459,
+      "lightTimeSeconds": 2897.2825173932356
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 259.62949326307245,
+      "altitudeDegrees": -3.090353966973498,
+      "distanceKm": 1415187056.043172,
+      "lightTimeSeconds": 4720.5558988517705
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 296.86634528067583,
+      "altitudeDegrees": 2.969261218695312,
+      "distanceKm": 151323653.32645297,
+      "lightTimeSeconds": 504.7613750391713
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 296.9013284167493,
+      "altitudeDegrees": 2.4198255744914405,
+      "distanceKm": 371784.31725530553,
+      "lightTimeSeconds": 1.240138993941287
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 287.73798835464675,
+      "altitudeDegrees": -2.0699493938475055,
+      "distanceKm": 92741186.53451093,
+      "lightTimeSeconds": 309.3512997398717
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 331.0507220061366,
+      "altitudeDegrees": 3.0493170224209547,
+      "distanceKm": 191879724.24619827,
+      "lightTimeSeconds": 640.0418660505403
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 245.52919658196362,
+      "altitudeDegrees": 1.5135189635971773,
+      "distanceKm": 901018434.2084241,
+      "lightTimeSeconds": 3005.4739876358876
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 184.60873600839682,
+      "altitudeDegrees": -1.6743609665435792,
+      "distanceKm": 1441168802.2104747,
+      "lightTimeSeconds": 4807.221675371415
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 97.2164355970555,
+      "altitudeDegrees": -20.590110438196472,
+      "distanceKm": 147528760.21883947,
+      "lightTimeSeconds": 492.10297418102317
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 228.8233595278496,
+      "altitudeDegrees": 40.403628805915,
+      "distanceKm": 392515.47635249485,
+      "lightTimeSeconds": 1.3092906972079161
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 77.6618076863386,
+      "altitudeDegrees": -32.15139324195666,
+      "distanceKm": 162639474.64941868,
+      "lightTimeSeconds": 542.5068920493616
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 131.84615056398286,
+      "altitudeDegrees": 5.656905063320744,
+      "distanceKm": 145972634.5082413,
+      "lightTimeSeconds": 486.91229753432054
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 303.23466005433323,
+      "altitudeDegrees": 1.706937129511785,
+      "distanceKm": 615267666.8487171,
+      "lightTimeSeconds": 2052.3120259707034
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 2.8494795566475783,
+      "altitudeDegrees": -32.97197576614927,
+      "distanceKm": 1470131908.5918124,
+      "lightTimeSeconds": 4903.832199113603
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 201.59618638127156,
+      "altitudeDegrees": 40.685928538949014,
+      "distanceKm": 152053066.90055805,
+      "lightTimeSeconds": 507.19443682788744
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 181.33251352613806,
+      "altitudeDegrees": 39.644216682167674,
+      "distanceKm": 359175.7191639672,
+      "lightTimeSeconds": 1.1980812378007428
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 206.50558551845478,
+      "altitudeDegrees": 35.76186154997661,
+      "distanceKm": 87518687.82475565,
+      "lightTimeSeconds": 291.9309191719414
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 150.36196589317177,
+      "altitudeDegrees": 28.261891440625018,
+      "distanceKm": 139323842.09124595,
+      "lightTimeSeconds": 464.7343132669666
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 188.1000257736188,
+      "altitudeDegrees": 40.04575709408336,
+      "distanceKm": 939184860.1643085,
+      "lightTimeSeconds": 3132.783481045106
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 297.4855881900886,
+      "altitudeDegrees": -6.023403280560917,
+      "distanceKm": 1384746213.3119297,
+      "lightTimeSeconds": 4619.01617722461
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 270.29842245519995,
+      "altitudeDegrees": 35.301022443641436,
+      "distanceKm": 149006899.42017105,
+      "lightTimeSeconds": 497.0335158337141
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 64.62575015286585,
+      "altitudeDegrees": 15.005723574626757,
+      "distanceKm": 402678.2881293216,
+      "lightTimeSeconds": 1.3431901883579795
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 282.63761705670004,
+      "altitudeDegrees": 45.87816023018888,
+      "distanceKm": 106661438.18587661,
+      "lightTimeSeconds": 355.7842612100556
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 267.4820484718163,
+      "altitudeDegrees": 33.46265195824828,
+      "distanceKm": 257283580.45859692,
+      "lightTimeSeconds": 858.2056472501284
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 97.53921955150129,
+      "altitudeDegrees": -49.803278718740195,
+      "distanceKm": 671657995.4095538,
+      "lightTimeSeconds": 2240.409915213924
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 64.1869082497076,
+      "altitudeDegrees": 30.191791758267506,
+      "distanceKm": 1298027086.7247746,
+      "lightTimeSeconds": 4329.752307260426
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 293.1674392278706,
+      "altitudeDegrees": 4.001965271326131,
+      "distanceKm": 152087698.41653243,
+      "lightTimeSeconds": 507.30995513080063
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 115.31376210831979,
+      "altitudeDegrees": 34.06572607305896,
+      "distanceKm": 359228.5479416374,
+      "lightTimeSeconds": 1.1982574556349828
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 292.26110480114755,
+      "altitudeDegrees": 29.73049904943618,
+      "distanceKm": 124546274.48926981,
+      "lightTimeSeconds": 415.44165360313974
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 289.81909310999174,
+      "altitudeDegrees": -27.912224777965346,
+      "distanceKm": 55807255.777861245,
+      "lightTimeSeconds": 186.15296779034134
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 293.7544086142422,
+      "altitudeDegrees": -31.278888117803444,
+      "distanceKm": 868587243.873298,
+      "lightTimeSeconds": 2897.295181032534
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 111.7779653187228,
+      "altitudeDegrees": 72.746462532814,
+      "distanceKm": 1415180621.80741,
+      "lightTimeSeconds": 4720.534436551469
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 306.0351603355453,
+      "altitudeDegrees": 69.2406339240094,
+      "distanceKm": 151318009.58589408,
+      "lightTimeSeconds": 504.7425495470405
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 307.1601213113715,
+      "altitudeDegrees": 68.73354092338136,
+      "distanceKm": 366146.8484343666,
+      "lightTimeSeconds": 1.221334422076644
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 293.5456841454144,
+      "altitudeDegrees": 79.15175966053607,
+      "distanceKm": 92734685.49411409,
+      "lightTimeSeconds": 309.32961460329363
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 295.92408698100405,
+      "altitudeDegrees": 35.564023958650544,
+      "distanceKm": 191876338.9616346,
+      "lightTimeSeconds": 640.0305739567158
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 102.83269742961988,
+      "altitudeDegrees": 58.34822411594633,
+      "distanceKm": 901013176.2912261,
+      "lightTimeSeconds": 3005.4564491119595
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 111.98023913697953,
+      "altitudeDegrees": -2.209662428704022,
+      "distanceKm": 1441168876.149849,
+      "lightTimeSeconds": 4807.22192200662
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 199.45360424080482,
+      "altitudeDegrees": -66.66641149759418,
+      "distanceKm": 147532384.19659612,
+      "lightTimeSeconds": 492.11506246963745
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 59.67317127685548,
+      "altitudeDegrees": 27.304174960238626,
+      "distanceKm": 393705.8757471644,
+      "lightTimeSeconds": 1.31326144217799
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 226.28537442688975,
+      "altitudeDegrees": -50.62312936466712,
+      "distanceKm": 162641020.17001536,
+      "lightTimeSeconds": 542.5120473511557
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 104.24351160970566,
+      "altitudeDegrees": -55.03629541560078,
+      "distanceKm": 145978499.38954818,
+      "lightTimeSeconds": 486.93186067258654
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 299.50397889207096,
+      "altitudeDegrees": 63.30106870549104,
+      "distanceKm": 615262147.8222435,
+      "lightTimeSeconds": 2052.2936164799835
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 257.32662506703673,
+      "altitudeDegrees": 4.892017809796061,
+      "distanceKm": 1470127891.711374,
+      "lightTimeSeconds": 4903.818800242715
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 68.19801570225084,
+      "altitudeDegrees": 9.257001734666316,
+      "distanceKm": 152056196.55717555,
+      "lightTimeSeconds": 507.2048762386664
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 69.83541667418663,
+      "altitudeDegrees": -7.017708847387693,
+      "distanceKm": 364001.72888329485,
+      "lightTimeSeconds": 1.2141790734551932
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 72.2143280940773,
+      "altitudeDegrees": 14.115092677619907,
+      "distanceKm": 87520858.79490109,
+      "lightTimeSeconds": 291.93816074886416
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 77.86660665344924,
+      "altitudeDegrees": -33.1275226684317,
+      "distanceKm": 139330352.09960124,
+      "lightTimeSeconds": 464.75602831743436
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 70.14353596886684,
+      "altitudeDegrees": -0.849697458779649,
+      "distanceKm": 939189057.4887203,
+      "lightTimeSeconds": 3132.7974818123025
+    },
+    {
+      "site": "Quito",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 280.4231725313789,
+      "altitudeDegrees": 69.21991596600883,
+      "distanceKm": 1384739573.6416829,
+      "lightTimeSeconds": 4618.994029668627
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 74.91374751458287,
+      "altitudeDegrees": 40.934887513477754,
+      "distanceKm": 149006407.65464434,
+      "lightTimeSeconds": 497.0318754804844
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 34.93378684602864,
+      "altitudeDegrees": -80.53600725028365,
+      "distanceKm": 410665.0884886214,
+      "lightTimeSeconds": 1.369831286711761
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 70.81788222687833,
+      "altitudeDegrees": 27.24568920231399,
+      "distanceKm": 106663097.38195749,
+      "lightTimeSeconds": 355.7897956924503
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 76.95040839260119,
+      "altitudeDegrees": 43.48705073067155,
+      "distanceKm": 257282709.75465134,
+      "lightTimeSeconds": 858.2027428943904
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 256.3081906863009,
+      "altitudeDegrees": -25.548848490277706,
+      "distanceKm": 671655874.7757864,
+      "lightTimeSeconds": 2240.4028415410858
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "azimuthDegrees": 71.35055592268814,
+      "altitudeDegrees": -69.07765046634206,
+      "distanceKm": 1298036250.550693,
+      "lightTimeSeconds": 4329.782874493439
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 21.964921100981847,
+      "altitudeDegrees": 47.43855718479989,
+      "distanceKm": 152083440.77127478,
+      "lightTimeSeconds": 507.2957531549203
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 144.5053390286274,
+      "altitudeDegrees": -45.602995841227255,
+      "distanceKm": 367377.32986406266,
+      "lightTimeSeconds": 1.2254388663241909
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 51.81682332202034,
+      "altitudeDegrees": 34.519877272058274,
+      "distanceKm": 124545820.33169638,
+      "lightTimeSeconds": 415.4401386965391
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 331.93258753741065,
+      "altitudeDegrees": 51.72198096671676,
+      "distanceKm": 55799258.01182506,
+      "lightTimeSeconds": 186.1262901144266
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 328.7456080611882,
+      "altitudeDegrees": 47.388648444009725,
+      "distanceKm": 868579231.72109,
+      "lightTimeSeconds": 2897.268455369514
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2012-06-30T23:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 34,
+        "start": "2009-01-01T00:00:00Z",
+        "end": "2012-07-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5867655916666664,
+      "azimuthDegrees": 105.20439592356593,
+      "altitudeDegrees": -24.18242031179991,
+      "distanceKm": 1415189330.421836,
+      "lightTimeSeconds": 4720.563485362383
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 77.06598954027618,
+      "altitudeDegrees": 1.8035579086595783,
+      "distanceKm": 151323773.63545632,
+      "lightTimeSeconds": 504.76177634680965
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 76.70212080280452,
+      "altitudeDegrees": 0.6016146246520733,
+      "distanceKm": 371976.9831251293,
+      "lightTimeSeconds": 1.2407816581067201
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 86.47902950705789,
+      "altitudeDegrees": -2.6802614952475987,
+      "distanceKm": 92741250.52329867,
+      "lightTimeSeconds": 309.3515131834927
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 54.60013922978513,
+      "altitudeDegrees": 28.365593070278653,
+      "distanceKm": 191877015.59523466,
+      "lightTimeSeconds": 640.0328309634616
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 112.6372073413991,
+      "altitudeDegrees": -37.583209145982735,
+      "distanceKm": 901022500.7738425,
+      "lightTimeSeconds": 3005.4875522380307
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "azimuthDegrees": 200.05473321903824,
+      "altitudeDegrees": -49.17640306230588,
+      "distanceKm": 1441173462.7165468,
+      "lightTimeSeconds": 4807.237221146327
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 253.05574799970435,
+      "altitudeDegrees": 23.915171015557643,
+      "distanceKm": 147523942.68905944,
+      "lightTimeSeconds": 492.08690463140164
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 59.007333020266096,
+      "altitudeDegrees": -69.05430920790576,
+      "distanceKm": 402619.39824157173,
+      "lightTimeSeconds": 1.342993752836743
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 249.7212230920847,
+      "altitudeDegrees": 44.67226735967166,
+      "distanceKm": 162631606.01814115,
+      "lightTimeSeconds": 542.4806451206359
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 255.2509104698271,
+      "altitudeDegrees": -18.989190469147896,
+      "distanceKm": 145975347.2657714,
+      "lightTimeSeconds": 486.9213463194308
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 74.3392030610644,
+      "altitudeDegrees": 7.696594665142679,
+      "distanceKm": 615266990.685445,
+      "lightTimeSeconds": 2052.309770532803
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2023-12-01T04:30:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011651712500000001,
+      "azimuthDegrees": 78.60731100049858,
+      "altitudeDegrees": 73.57280546929574,
+      "distanceKm": 1470122319.1489568,
+      "lightTimeSeconds": 4903.800212175307
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 10,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 344.28641045684606,
+      "altitudeDegrees": -84.82889390253797,
+      "distanceKm": 152063572.05057213,
+      "lightTimeSeconds": 507.22947823648104
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 301,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 284.59886066482863,
+      "altitudeDegrees": -72.96160389845221,
+      "distanceKm": 369367.6356612017,
+      "lightTimeSeconds": 1.232077811848094
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 199,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 77.35408563030606,
+      "altitudeDegrees": -86.7502246277373,
+      "distanceKm": 87528780.30674706,
+      "lightTimeSeconds": 291.9645840681791
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 299,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 267.8341011442541,
+      "altitudeDegrees": -45.64859197545925,
+      "distanceKm": 139331424.2129787,
+      "lightTimeSeconds": 464.75960450272134
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 5,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 287.81764192415164,
+      "altitudeDegrees": -77.78186329436558,
+      "distanceKm": 939195193.4393313,
+      "lightTimeSeconds": 3132.817949140439
+    },
+    {
+      "site": "Antimeridian",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "target": 6,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "azimuthDegrees": 84.05276890124846,
+      "altitudeDegrees": 7.536234339406088,
+      "distanceKm": 1384744701.928243,
+      "lightTimeSeconds": 4619.01113579129
+    }
+  ]
+}

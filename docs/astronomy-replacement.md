@@ -95,6 +95,14 @@ This is a shortlist extracted from the summary, **not an adopted kernel set**. O
 
 **Next gate.** Compose the topocentric chain (site position and velocity in GCRS, topocentric light time, stellar plus diurnal aberration, rotation to the local horizon) and validate altitude and azimuth independently against CSPICE using ITRF93 with real Earth-orientation data, whose models differ (IAU 1976/1980). Agreement should sit within the UT1 and model budgets above. In parallel qualify the centre supplements.
 
+## Topocentric chain — independent check, 2026-10-12
+
+`topocentric.dart` composes the layers into a topocentric altitude and azimuth (geometric, no refraction): the site on an explicit ellipsoid to GCRS without polar motion, observer position plus rotational velocity, topocentric light time, stellar plus diurnal aberration, and the local ellipsoid horizon. It is checked against an **independent** reference: CSPICE `azlcpo` with ITRF93 from NAIF's reconstructed Earth-orientation kernel (IAU 1976/1980 plus measured orientation), UT1 − UTC from the IERS. 180 cases: six sites (including Mauna Kea at 4,205 m, Quito, Tromsø and the antimeridian), five epochs from 2005 to 2026 (one an hour before a leap second) and the Sun, Moon, Mercury, Venus and the Jupiter and Saturn system barycentres.
+
+Results against predeclared limits: **0.43″** maximum separation with IERS UT1 (limit 1″; consistent with the omitted polar motion), **8.8″** with the UT1 = UTC policy (limit 20″; matches the largest |UT1 − UTC| in the set, 0.587 s), distance within 12 m. Regeneration is byte-identical. This establishes the position chain for these bodies within the one-arcminute display target. Not yet established: refraction and rise/set event definitions, Mars and outer-planet centres (DE442s has barycentres only), the geoid for weather-grid heights, dates outside the tested span, and app wiring. See [topocentric evidence](data/topocentric-checkpoint.json).
+
+**Next gate.** Define refraction and the rise/set event (standard altitude, upper limb, polar and circumpolar outcomes as typed results) and validate events against an independent reference; qualify the centre supplements; then implement `IObservingEphemeris` on this chain and migrate callers.
+
 ## Required acceptance sequence
 
 1. Freeze input/output conventions: canonical target/centre, UTC input and explicit internal time scales, frame and epoch, observer elevation provenance, geometric/apparent coordinates, refraction policy, event horizon definition and typed unavailable/no-event outcomes. Resolve the catalogue identity and observer contracts rather than introducing parallel ones.
