@@ -8,6 +8,7 @@ import '../../../../core/design/app_colors.dart';
 import '../../../../core/design/app_typography.dart';
 import '../../../../core/engine/prime_view_calculator.dart';
 import '../../../../core/widgets/glass_panel.dart';
+import '../../../astronomy/domain/entities/observing_night.dart';
 import '../../../catalog/domain/entities/celestial_object.dart';
 import '../../../catalog/domain/entities/graph_point.dart';
 import '../../../catalog/presentation/providers/object_detail_notifier.dart';
@@ -79,12 +80,21 @@ class AtmosphericsSheet extends ConsumerWidget {
                     // Conditions Graph
                     Consumer(
                       builder: (BuildContext context, WidgetRef ref, Widget? child) {
-                        final AsyncValue<Map<String, DateTime>> nightWindowAsync = ref.watch(nightWindowProvider);
+                        final AsyncValue<ObservingNight> nightWindowAsync = ref.watch(nightWindowProvider);
                         
                         return nightWindowAsync.when(
-                          data: (Map<String, DateTime> nightWindow) {
-                            final DateTime startTime = nightWindow['start']!;
-                            final DateTime endTime = nightWindow['end']!;
+                          data: (ObservingNight night) {
+                            if (night is! NightInterval) {
+                              return SizedBox(
+                                height: 200,
+                                child: Center(
+                                  child: Text(const NoObservingNight().toString(),
+                                      style: AppTypography.body.copyWith(color: AppColors.textMuted)),
+                                ),
+                              );
+                            }
+                            final DateTime startTime = night.start;
+                            final DateTime endTime = night.end;
 
                             final ObjectDetailState moonState = ref.watch(objectDetailNotifierProvider('moon'));
                             final CelestialObject? moon = moonState.object;

@@ -61,7 +61,7 @@ A location's time zone comes from its coordinates, and "midnight" for a date is 
 
 <DocSection id="night" title="The night window">
 
-The night runs from a sunset to a sunrise. If it is before today's sunrise, the night began yesterday evening. If it is after today's sunset, it ends at tomorrow's sunrise. In the daytime it shows the coming night. The window uses sunset and sunrise, not the astronomical-darkness limit of −18° that the [sky model](/sky-states) applies hour by hour inside it.
+The night runs from a sunset to the next sunrise. Each night is framed from local noon to the next local noon, so a sunset after midnight still belongs to the evening before. Before noon, the night that began yesterday evening is shown until its sunrise, and after that the coming night. In polar night a missing sunset or sunrise is bounded by the frame and flagged, never assumed. In polar day there is no night and no verdict. The window uses sunset and sunrise, not the astronomical-darkness limit of −18° that the [sky model](/sky-states) applies hour by hour inside it.
 
 </DocSection>
 
@@ -125,7 +125,7 @@ Excerpts of the real files, cut out by name, copied into the site and checked ag
 
 <CodeTabs labels={["Ephemeris service", "Visibility windows"]} second={<SourceExcerpt file="lib/features/catalog/data/services/visibility_service_impl.dart" symbols={["calculateVisibility"]} />}>
 
-<SourceExcerpt file="lib/features/astronomy/domain/services/astronomy_service.dart" symbols={["calculateRiseSetTransit", "calculateAltitudeTrajectory", "calculateMoonTrajectory", "getMoonPhase", "getNightWindow"]} />
+<SourceExcerpt file="lib/features/astronomy/domain/services/astronomy_service.dart" symbols={["calculateRiseSetTransit", "calculateAltitudeTrajectory", "calculateMoonTrajectory", "getMoonPhase", "getObservingNight", "observingNightFor"]} />
 
 </CodeTabs>
 

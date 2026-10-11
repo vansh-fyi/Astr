@@ -5,6 +5,7 @@ import 'package:sweph/sweph.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../catalog/domain/entities/graph_point.dart';
+import '../entities/observing_night.dart';
 // Conditional imports for platform-specific functionality
 import 'astronomy_service_mobile.dart'
     if (dart.library.html) 'astronomy_service_web.dart';
@@ -311,67 +312,93 @@ class AstronomyService {
     return 0.0;
   }
 
-  /// Calculate the "Night Window" for a given date/time
-  /// Returns start (Sunset) and end (Sunrise)
-  Future<Map<String, DateTime>> getNightWindow({
-    required DateTime date,
+  /// The observing night containing [instant], or the upcoming night when
+  /// [instant] falls in daylight. See docs/astr_sky_synthesis.md §9.
+  Future<ObservingNight> getObservingNight({
+    required DateTime instant,
     required double lat,
     required double long,
   }) async {
     await checkInitialized();
+    final tz.Location location = tz.getLocation(tzmap.latLngToTimezoneString(lat, long));
+    final tz.TZDateTime local = tz.TZDateTime.from(instant, location);
+    final DateTime today = DateTime(local.year, local.month, local.day);
+    final ObservingNight tonight = await observingNightFor(civilDate: today, lat: lat, long: long);
+    if (!instant.isBefore(tonight.frameStart)) return tonight;
+    final ObservingNight lastNight = await observingNightFor(
+        civilDate: DateTime(today.year, today.month, today.day - 1), lat: lat, long: long);
+    if (lastNight case final NightInterval night when instant.isBefore(night.end)) return night;
+    return tonight;
+  }
 
-    // Calculate events for the given date
-    final Map<String, DateTime?> todayEvents = await calculateRiseSetTransit(
-      body: HeavenlyBody.SE_SUN,
-      date: date,
-      lat: lat,
-      long: long,
-    );
+  /// The night beginning on the local [civilDate], framed from local noon to
+  /// the next local noon. Missing events are reported, never assumed.
+  Future<ObservingNight> observingNightFor({
+    required DateTime civilDate,
+    required double lat,
+    required double long,
+  }) async {
+    await checkInitialized();
+    final tz.Location location = tz.getLocation(tzmap.latLngToTimezoneString(lat, long));
+    final DateTime date = DateTime(civilDate.year, civilDate.month, civilDate.day);
+    final (DateTime frameStart, DateTime frameEnd) = ObservingNight.frame(location, date);
+    DateTime? within(DateTime? event) =>
+        event != null && event.isBefore(frameEnd) ? tz.TZDateTime.from(event, location) : null;
 
-    final DateTime? todaySet = todayEvents['set'];
-    final DateTime? todayRise = todayEvents['rise'];
-
-    // Calculate events for tomorrow
-    final DateTime tomorrow = date.add(const Duration(days: 1));
-    final Map<String, DateTime?> tomorrowEvents = await calculateRiseSetTransit(
-      body: HeavenlyBody.SE_SUN,
-      date: tomorrow,
-      lat: lat,
-      long: long,
-    );
-    final DateTime? tomorrowRise = tomorrowEvents['rise'];
-
-    // Calculate events for yesterday
-    final DateTime yesterday = date.subtract(const Duration(days: 1));
-    final Map<String, DateTime?> yesterdayEvents = await calculateRiseSetTransit(
-      body: HeavenlyBody.SE_SUN,
-      date: yesterday,
-      lat: lat,
-      long: long,
-    );
-    final DateTime? yesterdaySet = yesterdayEvents['set'];
-
-    DateTime start;
-    DateTime end;
-
-    // Logic:
-    // If date is before today's sunrise (early morning), night started yesterday evening.
-    if (todayRise != null && date.isBefore(todayRise)) {
-        start = yesterdaySet ?? date.subtract(const Duration(hours: 6)); // Fallback
-        end = todayRise;
+    final DateTime? sunset = within(await nextSunEvent(after: frameStart, rise: false, lat: lat, long: long));
+    final DateTime? start;
+    if (sunset != null) {
+      start = sunset;
+    } else {
+      // No sunset: the Sun either stays up (polar day) or is already down at noon.
+      final bool upAtNoon = await sunAltitude(at: frameStart, lat: lat, long: long) > _sunriseAltitude;
+      start = upAtNoon ? null : frameStart;
     }
-    // If date is after today's sunset (evening), night starts today evening.
-    else if (todaySet != null && date.isAfter(todaySet)) {
-        start = todaySet;
-        end = tomorrowRise ?? date.add(const Duration(hours: 12)); // Fallback
-    }
-    // If date is during the day (between rise and set), show UPCOMING night.
-    else {
-        start = todaySet ?? date; // Fallback to now if no set
-        end = tomorrowRise ?? date.add(const Duration(hours: 12));
-    }
+    if (start == null) return NoNight(civilDate: date, frameStart: frameStart, frameEnd: frameEnd);
 
-    return <String, DateTime>{'start': start, 'end': end};
+    final DateTime? sunrise = within(await nextSunEvent(after: start, rise: true, lat: lat, long: long));
+    return NightInterval(
+      civilDate: date,
+      frameStart: frameStart,
+      frameEnd: frameEnd,
+      start: start,
+      end: sunrise ?? frameEnd,
+      hasSunset: sunset != null,
+      hasSunrise: sunrise != null,
+    );
+  }
+
+  /// Altitude of the Sun's centre at standard sunrise/sunset, including refraction.
+  static const double _sunriseAltitude = -0.8333;
+
+  /// First sunrise ([rise]) or sunset after [after], or null when the Sun does
+  /// not cross the horizon (circumpolar).
+  @protected
+  Future<DateTime?> nextSunEvent({
+    required DateTime after,
+    required bool rise,
+    required double lat,
+    required double long,
+  }) async {
+    final DateTime utc = after.toUtc();
+    final double jd = Sweph.swe_julday(utc.year, utc.month, utc.day,
+        utc.hour + utc.minute / 60.0 + utc.second / 3600.0, CalendarType.SE_GREG_CAL);
+    final double? event = _calcEvent(HeavenlyBody.SE_SUN, jd, SwephFlag.SEFLG_SWIEPH | SwephFlag.SEFLG_TOPOCTR,
+        rise ? RiseSetTransitFlag.SE_CALC_RISE : RiseSetTransitFlag.SE_CALC_SET, GeoPosition(long, lat));
+    return event == null ? null : Sweph.swe_revjul(event, CalendarType.SE_GREG_CAL).toUtc();
+  }
+
+  /// Geometric altitude of the Sun's centre in degrees.
+  @protected
+  Future<double> sunAltitude({required DateTime at, required double lat, required double long}) async {
+    final DateTime utc = at.toUtc();
+    final double jd = Sweph.swe_julday(utc.year, utc.month, utc.day,
+        utc.hour + utc.minute / 60.0 + utc.second / 3600.0, CalendarType.SE_GREG_CAL);
+    final CoordinatesWithSpeed xx = Sweph.swe_calc_ut(
+        jd, HeavenlyBody.SE_SUN, SwephFlag.SEFLG_EQUATORIAL | SwephFlag.SEFLG_SWIEPH);
+    return Sweph.swe_azalt(jd, AzAltMode.SE_EQU2HOR, GeoPosition(long, lat), 0, 10,
+            Coordinates(xx.longitude, xx.latitude, xx.distance))
+        .trueAltitude;
   }
 
   Future<void> checkInitialized() async {
