@@ -30,11 +30,30 @@ export const meta = {
 <DocSection id="implementation" title="Implementation" description="The React tab is this site's own component, the same source that draws the preview, styled by the CSS below it. The Flutter tab is the Dart a screen builds it with, from the app's tokens.">
 
 <CodeTabs labels={["React", "Flutter"]} second={<>
-<CodeBlock lang="dart" filename="Usage" code={`// ScaffoldWithNavBar owns both bars. Tabs: Home 0, Objects 1, Forecast 2, Settings 3.
-Scaffold(
-  bottomNavigationBar: Stack(/* NavBarClipper and four _NavBarItem */),
-  floatingActionButton: FloatingActionButton(/* sky map */),
+<CodeBlock lang="dart" filename="Usage" code={`AstrNavBar(
+  tabs: const <AstrNavTab>[
+    AstrNavTab(label: 'Home', icon: Ionicons.home),
+    AstrNavTab(label: 'Objects', icon: Ionicons.planet),
+    AstrNavTab(label: 'Forecast', icon: Ionicons.calendar),
+    AstrNavTab(label: 'Settings', icon: Ionicons.settings),
+  ],
+  currentIndex: 0,
+  onSelect: (int i) {},
+  actionIcon: Ionicons.map,
+  actionLabel: 'Sky map',
+  onAction: () {},
+)
+
+AstrTopBar(
+  location: 'Current Location',
+  date: 'Oct 10',
+  logo: const AssetImage('assets/icons/astr/logo.png'),
+  locationIcon: Ionicons.location,
+  previousIcon: Ionicons.chevron_back,
+  nextIcon: Ionicons.chevron_forward,
 )`} />
+
+<DartExcerpt file="content/flutter/astr_nav.dart" symbols={["AstrNavTab", "AstrNavBar", "_AstrNavItem", "_astrBarPath", "_AstrNavBarPainter", "AstrTopBar"]} />
 
 <SourceExcerpt file="lib/app/router/scaffold_with_nav_bar.dart" symbols={["NavBarClipper", "NotchShinePainter", "_NavBarItem"]} />
 
@@ -48,7 +67,7 @@ Scaffold(
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-navbar", ".app-navbar.is-bottom > svg", ".app-navbar-items", ".app-navbar-gap", ".app-tile.is-round", ".app-navbar-tab", ".app-navbar-tab[data-active] .app-micro", ".app-navbar-action", ".app-navbar.is-top", ".app-navbar-date"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab is the app's own source: <code>NavBarClipper</code> cuts the notch, <code>NotchShinePainter</code> draws its shine and <code>_NavBarItem</code> is one tab. The web bar draws the same shapes from design tokens, so its sizes (89 tall, 34 deep notch) differ from the app's (70, 42) until the app moves to the tokens.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrNavBar</code> and <code>AstrTopBar</code> from <code>astr_nav.dart</code>, which draw the same shapes as the web bar from the same tokens. The tabs and the centre action are glass tiles; inactive tabs use the neutral space grey tone. The app source below them is the shell they replace.</DocNote>
 
 </DocSection>
 
@@ -121,7 +140,7 @@ Scaffold(
   [
     "Inactive tab",
     "tile in space-grey-300",
-    "tone space-grey-300",
+    "AstrTone.spaceGrey",
     "textSubdued #7D8792"
   ],
   [
@@ -133,7 +152,7 @@ Scaffold(
   [
     "Centre action",
     "a round tile, --spacing-f55",
-    "AstrGlassTile, circular",
+    "AstrGlassTile(round: true)",
     "FAB 52, circle"
   ],
   [

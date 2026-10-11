@@ -102,7 +102,7 @@ Every piece of app interface goes through one pipeline, in this order: (1) the c
 | Card surface | `.app-card` material | `AstrGlassCard` |
 | Cloud bar, visibility card, moon card, conditions card | `app-widgets.tsx` | `AstrCloudBar`, `AstrVisibilityCard`, `AstrMoonCard`, `AstrConditionsCard` (`astr_widgets.dart`) |
 | Sky state background | `app-widgets.tsx` | the app widget, until migrated |
-| Nav bar (bottom and top) | `AppNavBar` | the app's `ScaffoldWithNavBar` |
+| Nav bar (bottom and top) | `AppNavBar` | `AstrNavBar`, `AstrTopBar` (`astr_nav.dart`) |
 | Conditions graph, cloud cover graph, object visibility graph | `app-graphs.tsx`, `app-object-graph.tsx` | the app's graph painters |
 | Science charts | `science.tsx` | none |
 

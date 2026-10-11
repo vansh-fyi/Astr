@@ -130,8 +130,8 @@ const CONFIGS: Record<string, Config> = {
     react: (v) => `<AppNavBar${attrs([["variant", v.variant, "bottom"], ["active", v.active, "home"], ["action", v.action ? "" : "false", ""]]).replace(' action="false"', " action={false}")} />`,
     flutter: (v) =>
       v.variant === "bottom"
-        ? `// ScaffoldWithNavBar: the bottom bar and its notch\nbottomNavigationBar: Stack(/* NavBarClipper, _NavBarItem x4 */)\n// active tab: navigationShell.currentIndex == ${["home", "objects", "forecast", "settings"].indexOf(String(v.active))}${v.action ? "\nfloatingActionButton: FloatingActionButton(/* sky map */)" : ""}`
-        : "// ScaffoldWithNavBar: the global header\nPositioned(top: 0, child: SafeArea(/* location pill, logo, date stepper */))",
+        ? `AstrNavBar(\n  tabs: navTabs, // Home, Objects, Forecast, Settings\n  currentIndex: ${["home", "objects", "forecast", "settings"].indexOf(String(v.active))},\n  onSelect: (int i) {},${v.action ? "\n  actionIcon: Ionicons.map,\n  actionLabel: 'Sky map',\n  onAction: () {}," : ""}\n)`
+        : "AstrTopBar(\n  location: 'Current Location',\n  date: 'Oct 10',\n  logo: const AssetImage('assets/icons/astr/logo.png'),\n  locationIcon: Ionicons.location,\n  previousIcon: Ionicons.chevron_back,\n  nextIcon: Ionicons.chevron_forward,\n)",
   },
   toggle: {
     controls: [
