@@ -13,7 +13,8 @@
     "lint": "eslint",
     "check": "node scripts/check-docs.mjs",
     "sync": "node scripts/sync-source.mjs",
-    "fonts": "node scripts/fetch-fonts.mjs"
+    "fonts": "node scripts/fetch-fonts.mjs",
+    "check:catalogue": "cd .. && python3 scripts/astr_catalogue_paths.py --check && dart run scripts/astr_catalogue_paths.dart"
   },
   "dependencies": {
     "@mdx-js/loader": "^3.1.1",

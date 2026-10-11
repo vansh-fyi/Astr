@@ -1,0 +1,228 @@
+export const meta = {
+  title: "Catalogue lookup paths",
+  group: "Sky science",
+  description:
+    "The three ways the app finds an object at no running cost: a local index, static blocks read by range request, and live calls to the services that already hold the data. What each costs in reads and time, measured, and what is still unproved.",
+  sections: [
+    { id: "summary", title: "Three paths" },
+    { id: "identity", title: "Identity and states" },
+    { id: "local", title: "Path 1: local index" },
+    { id: "blocks", title: "Path 2: static blocks" },
+    { id: "live", title: "Path 3: live lookups" },
+    { id: "routing", title: "How the app chooses" },
+    { id: "measured", title: "What was measured" },
+    { id: "limits", title: "Limits and unverified claims" },
+    { id: "implementation", title: "Implementation" },
+  ],
+};
+
+<DocSection id="summary" title="Three paths">
+
+The launch catalogue has to be broad and cost nothing to run. So the app has no catalogue server. It looks an object up in one of three places, and which one depends on what the object is.
+
+<DocTable
+  head={["Path", "Holds", "Where the data lives", "Cost to run"]}
+  rows={[
+    ["1. Local index", "the bundled core and any downloaded packs: bright stars, deep-sky objects, planets, moons, a dated set of comets", "an SQLite file on the device", "none"],
+    ["2. Static blocks", "permitted identifier tables that fit the budget, initially deeper DSO candidates; Gaia is live-only", "plain files on object storage, read with HTTP range requests", "storage and read operations inside the free allowance (proposal, see limits)"],
+    ["3. Live lookups", "identifiers available in the selected Gaia, small-body and satellite sources; named search and completeness need separate validation", "the CDS, JPL, ESA and CelesTrak services, called from the device", "none to us"],
+  ]}
+/>
+
+All three return the same thing to the screen: a list of stable object identifiers, plus a state that says how complete the answer is. Local results show at once. Remote results merge in when they arrive.
+
+This page is a prototype of the logic and a record of measurements taken on a laptop. **Nothing here is built into the app, and none of it was measured on a phone.**
+
+</DocSection>
+
+<DocSection id="identity" title="Identity and states">
+
+Every path starts from the same step: turn what the person typed into a lookup key. Case and spacing fold. Leading zeros drop. Comet fragments stay distinct, so `C/2025 R3-A` and `C/2025 R3-B` are two objects. A common name such as Pan-STARRS remains a name lookup key, because it names many objects and the screen must show them as a choice, not guess.
+
+<DocTable
+  head={["Typed", "Key"]}
+  rows={[
+    ["`C/2025 R3`, `c/2025 r3`, `c2025r3`, `c2025 r03`", "`C/2025R3`"],
+    ["`C/2025 R3-A`", "`C/2025R3-A`"],
+    ["`IC 0001`", "`IC1`"],
+    ["`m 31`", "`M31`"],
+    ["`ngc 7000a`", "`NGC7000A`"],
+  ]}
+/>
+
+Results carry connectivity separately from completeness. The prototype states are:
+
+<DocTable head={["Evidence", "Completeness"]} rows={[
+  ["required work outstanding", "`pending`, with any local results"],
+  ["declared query scope fully covered by validated responses, no truncation", "`complete`"],
+  ["incomplete coverage, failure or truncation, with usable results", "`partial`"],
+  ["scope cannot be answered, no usable results", "`unavailable`"],
+]} />
+
+HTTP success alone never establishes coverage. Keep source, release, query mode, pagination and failure reasons alongside results. Offline connectivity is distinct from an unavailable upstream service. A confirmed empty answer applies only to the declared scope; only validated complete misses may be briefly cached. Corrupt responses, timeouts and unsupported queries never become absence. The full adapter and cache contract is in the catalogue specification.
+
+</DocSection>
+
+<DocSection id="local" title="Path 1: local index">
+
+An SQLite table of normalised aliases, keyed by alias and object, with no separate rowid. An exact key is looked up first. Prefix matches follow, at most fifty rows in all, without repeats. Both queries use the primary-key index, avoiding a full scan; lookup cost and cache behaviour still depend on table size. The measured table holds the real OpenNGC names and the real comet identity.
+
+Measured on a laptop with the operating system cache warm (so it is not cold storage, and it is not a phone):
+
+<DocTable
+  head={["Query", "Aliases", "Median", "Slowest of 2,000"]}
+  rows={[
+    ["exact, then prefix", "65,765", "0.007 ms", "0.029 ms"],
+    ["short prefix only", "65,765", "0.018 ms", "0.030 ms"],
+  ]}
+/>
+
+The proposed budget for a phone is 100 ms at the 95th percentile for a first page. These figures establish only the measured local query cost. They say nothing about phone memory, storage speed or a table of millions of rows. Those are not measured.
+
+</DocSection>
+
+<DocSection id="blocks" title="Path 2: static blocks">
+
+For an identifier table too large to bundle, the rows are sorted by identifier and cut into blocks of a fixed size. A small index says which block can hold an identifier, so with its root already cached a lookup reads one index page and then one block. A cold root adds a request. Both are ordinary range reads of ordinary files. No program runs on the server.
+
+The index has two levels so that a cold start never downloads all of it. The top level is a few kilobytes and stays in memory. It points at one second-level page. That page points at one block.
+
+<DocTable
+  head={["Symbol", "Meaning", "Value", "Unit"]}
+  rows={[
+    ["$N$", "rows in the table", "any", "rows"],
+    ["$B$", "rows in one block (65,520 bytes of 36-byte records)", "1,820", "rows"],
+    ["$F$", "block fences in one second-level page", "512", "fences"],
+    ["$n_b$", "blocks in the table", "$\\lceil N / B \\rceil$", "blocks"],
+    ["$n_p$", "second-level pages", "$\\lceil n_b / F \\rceil$", "pages"],
+    ["$t$", "time for one range read", "measured below", "ms"],
+    ["$T$", "time for one lookup", "$2t$", "ms"],
+  ]}
+/>
+
+A fence is the first identifier of a block, as a 64-bit number. Blocks have a fixed size, so a block's position in the file follows from its number and needs no stored offset.
+
+$$ n_b = \left\lceil \frac{N}{B} \right\rceil \qquad n_p = \left\lceil \frac{n_b}{F} \right\rceil \qquad \text{top level} = 8\,n_p \text{ bytes} \qquad \text{all pages} = 8\,n_b \text{ bytes} $$
+
+Before decoding, range clients check HTTP 206, exact Content-Range/total size, identity encoding and expected body length. Truncated blocks raise errors rather than returning no match. Release consistency, manifest integrity and schema checks remain required production work.
+
+Identifiers stay 64-bit integers end to end. Gaia identifiers are above the largest integer a JavaScript number holds exactly, so they travel as strings through any JSON.
+
+For the whole of Gaia DR3 (1,811,709,771 sources) the arithmetic gives:
+
+<DocTable
+  head={["Quantity", "Value"]}
+  rows={[
+    ["blocks, $n_b$", "995,445"],
+    ["second-level pages, $n_p$", "1,945"],
+    ["top level, held in memory", "15,560 bytes"],
+    ["all second-level pages", "7,963,560 bytes"],
+    ["read per lookup", "one page of at most 4,096 bytes and one block of 65,520 bytes"],
+  ]}
+/>
+
+This is arithmetic from the formulas. The 59 to 65 GB of data itself is a projection (see the D0 report in `docs/`), and **publishing Gaia-derived files is governed by ESA's terms**: the Gaia data are CC BY-NC 3.0 IGO and may only be used non-commercially with credit.
+
+**What was measured.** A store of 5,000,000 synthetic rows, read over HTTP range requests on this machine:
+
+<DocTable
+  head={["Measure", "Result"]}
+  rows={[
+    ["reads per lookup, 500 random lookups", "2.0"],
+    ["bytes read per lookup", "69,383 on average"],
+    ["time on the loopback interface, median", "0.36 ms"],
+    ["time for one request to a Cloudflare edge on a reused connection, median of 9, $t$", "17.2 ms"],
+    ["modelled lookup on a reused connection, $T = 2t$", "34 ms"],
+    ["first request to the edge, with the TLS handshake", "63 ms in the recorded run, 354 ms in an earlier run"],
+  ]}
+/>
+
+The edge figure is a request to `www.cloudflare.com`. It is a proxy for one read from object storage, not a read from it. Storage-side time to first byte is **unmeasured**. The two lookups are modelled, not timed, over the real network. A cold connection costs far more than a warm one, so the app should keep its connection to the index open while a search is in progress.
+
+</DocSection>
+
+<DocSection id="live" title="Path 3: live lookups">
+
+The long tail is served by people who already hold it. The device calls them directly, one request at a time, and caches the answer. The service sees the search text and the device's address, so this needs a line in the privacy policy.
+
+<DocTable
+  head={["Family", "Service", "Query", "First request", "Median, next four"]}
+  rows={[
+    ["Comet or asteroid", "JPL Small-Body Database API", "`C/2025 R3`", "884 ms", "941 ms"],
+    ["Name resolution", "CDS Sesame", "`M31`", "2,124 ms", "484 ms"],
+    ["Any Gaia source", "VizieR table `I/355/gaiadr3`", "one source identifier", "569 ms", "546 ms"],
+    ["Any Gaia source (backup)", "ESA Gaia archive", "the same identifier", "3,758 ms", "4,203 ms"],
+    ["Satellite", "CelesTrak GP", "catalogue number 25544", "1,144 ms", "1,360 ms (slowest 2,215 ms)"],
+  ]}
+/>
+
+These historical rows used five serial requests, one second apart, from one laptop. That repetition is unsuitable for CelesTrak’s once-per-update rule, and the JPL User-Agent lacked contact information. Do not repeat that procedure. The revised harness requires a contact for live runs and makes only one request to JPL and CelesTrak per run. Do not rerun CelesTrak within the same update; use recorded fixtures for repeated tests. The upstream probe does not guarantee connection reuse between requests. The service may cache repeats. This is an order of magnitude, not a promise.
+
+**Finding: Simbad is not a way to look up Gaia sources.** Of 200 random Gaia DR3 identifiers taken from the prototype sample, Simbad knew 3. It is a database of astronomical objects, not a copy of the survey. The VizieR table holds the whole release and answered the sampled identifier. The ESA archive answered it too, about eight times slower. Both returned the sampled source, so the route is shown to work for one identifier, not for the full table.
+
+The rules each service sets are the design constraints:
+
+<DocTable
+  head={["Service", "Rule", "Source"]}
+  rows={[
+    ["JPL", "one request at a time, an application-specific User-Agent with a contact, reuse results, back off on errors", "[JPL fair use](https://ssd-api.jpl.nasa.gov/doc/index.php)"],
+    ["CelesTrak", "download once per update (every 2 hours for GP data), stop at once on any non-200 response", "[usage policy](https://celestrak.org/usage-policy.php)"],
+    ["CDS", "cite the service; data follow each dataset's own licence", "[CDS terms](https://cds.unistra.fr/legals/)"],
+    ["ESA (Gaia)", "CC BY-NC 3.0 IGO, credit ESA; commercial use needs authorisation", "[Gaia licence](https://www.cosmos.esa.int/web/gaia-users/license)"],
+  ]}
+/>
+
+</DocSection>
+
+<DocSection id="routing" title="How the app chooses">
+
+<Flow steps={[
+  { title: "Normalise", text: <>The typed text becomes a key. Nothing is sent anywhere yet.</> },
+  { title: "Search the local index", text: <>Exact first, then prefix. Results show immediately. This never waits for the network.</> },
+  { title: "Choose the query scope", text: <>Explicit Gaia DR3 IDs go to VizieR with ESA as backup; NORAD or SATCAT IDs go to satellite identity lookup, then GP if available. Recognised small-body designations go to JPL. Bare numbers require a namespace choice. Names show local candidates and offer a family refinement before remote lookup.</> },
+  { title: "Merge by established identity", text: <>Preserve ambiguous candidates. A name or nearby position alone is not a crossmatch. Drop replies for superseded queries.</> },
+  { title: "Report scope and state", text: <>Record connectivity, source coverage and completeness separately. A successful response does not make an unsupported or truncated search complete.</>, outcome: true },
+]} />
+
+The shared vectors verify routing classification, not provider adapters. PANSTARRS candidate retrieval, satellite identity without GP, upstream-error parsing and pagination remain launch acceptance cases. Fuzzy and typo matching runs only on the local index. A remote service is asked for an exact designation, never for every keystroke.
+
+</DocSection>
+
+<DocSection id="measured" title="What was measured">
+
+<DocTable
+  head={["Path", "Measured", "Not measured"]}
+  rows={[
+    ["1. Local index", "query time on a laptop, real OpenNGC aliases", "a phone, cold storage, millions of rows, memory"],
+    ["2. Static blocks", "reads and bytes per lookup over loopback HTTP; the round trip to a Cloudflare edge", "object-storage time to first byte, a phone network, a custom domain, request limits under load"],
+    ["3. Live lookups", "five serial requests to each service from one laptop", "a phone network, other regions, rate limits, behaviour under failure, the privacy cost"],
+  ]}
+/>
+
+The raw numbers are in `docs/data/catalogue-paths-measurements.json`, copied into the site; the source-copy check verifies byte equality, not the accuracy of measured values. Historical measurements are not regenerated by tests. To repeat them, run `python3 scripts/astr_catalogue_paths.py --inputs <folder> --live --contact <real-contact> --output <file>` with the downloads described in the D0 report.
+
+</DocSection>
+
+<DocSection id="limits" title="Limits and unverified claims">
+
+- **Unverified: object-storage latency.** The 34 ms figure assumes a read from storage costs what a request to a Cloudflare edge costs. It may not.
+- **Unverified: call limits.** The rate limits of VizieR and the ESA archive for application traffic are not read from a primary source. Simbad's published guidance of about six to eight queries per second per address comes from third-party documentation. A single count over the whole VizieR Gaia table timed out at 60 seconds during exploration (not recorded in the data), so only keyed lookups are usable.
+- **Unverified: whether automated app traffic is welcome.** CDS, ESA and JPL permit programmatic access under their policies. Whether a distributed app counts as the use they expect has not been asked.
+- **Production host:** Cloudflare reserves `r2.dev` for development, without custom-domain caching. Use a production custom domain and test its range/cache behaviour. [Cloudflare public buckets](https://developers.cloudflare.com/r2/buckets/public-buckets/).
+- **Proposal: the free allowance.** Staying at no cost depends on the files fitting inside the object-storage free allowance the zone data already shares, and on reads staying within it. The bill is not capped if it is exceeded.
+- **One identifier, one query per service.** The Gaia route was demonstrated with one source identifier. It is not a coverage test of the 1.8 billion rows.
+- **Not built.** No ingestion, no sharded name index, no pack format and no app code exist. This page is the logic and the evidence for choosing it.
+
+</DocSection>
+
+<DocSection id="implementation" title="Implementation">
+
+The prototype is a Python script, with a Dart port of its pure logic. Run `npm run check:catalogue` to execute both sets of offline contract vectors and corruption checks. This requires Python and Dart and makes no network requests. Website builds do not execute these tests; `npm run check` separately verifies source-copy consistency.
+
+<CodeTabs labels={["Python", "Dart"]} second={<SourceExcerpt file="scripts/astr_catalogue_paths.dart" symbols={["normalise", "routeQuery", "availability", "lookupId"]} />}>
+
+<SourceExcerpt file="scripts/astr_catalogue_paths.py" symbols={["normalise", "route_query", "availability", "local_search", "lookup_id", "manifest_size", "live_probe"]} />
+
+</CodeTabs>
+
+</DocSection>

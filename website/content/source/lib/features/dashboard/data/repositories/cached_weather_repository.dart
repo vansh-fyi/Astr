@@ -1,372 +1,325 @@
+import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:hive_ce/hive.dart';
 
 import '../../../../core/error/failure.dart';
-import '../../../../core/utils/timezone_helper.dart';
-import '../../../../features/context/domain/entities/geo_location.dart';
-import '../../../../features/data_layer/services/h3_service.dart';
+import '../../../context/domain/entities/geo_location.dart';
+import '../../../context/domain/entities/observer_timezone.dart';
+import '../../../data_layer/services/h3_service.dart';
 import '../../domain/entities/daily_weather_data.dart';
 import '../../domain/entities/hourly_forecast.dart';
 import '../../domain/entities/weather.dart';
 import '../../domain/repositories/i_weather_repository.dart';
 import '../models/weather_cache_entry.dart';
-import '../models/weather_cache_key.dart';
 
-/// Cached decorator for [IWeatherRepository].
-///
-/// Implements cache-first pattern:
-/// 1. Check cache for fresh data
-/// 2. If cache miss/stale, fetch from network
-/// 3. Cache successful network responses
-/// 4. Return stale cache on network failure (FR-09: "Stale but Safe")
-///
-/// Per Architecture: "Transient Cache using Hive CE for weather forecasts"
+class _Visit {
+  _Visit(this.location, this.visitedAt);
+  final GeoLocation location;
+  final DateTime visitedAt;
+}
+
+/// Owns the five-local-day cache for the selected place and two recent places.
 class CachedWeatherRepository implements IWeatherRepository {
   CachedWeatherRepository({
     required IWeatherRepository innerRepository,
     required Box<WeatherCacheEntry> cacheBox,
-    required H3Service h3Service,
-  })  : _inner = innerRepository,
-        _cache = cacheBox,
-        _h3 = h3Service;
+    H3Service? h3Service,
+    DateTime Function()? now,
+  }) : _inner = innerRepository, _cache = cacheBox, _now = now ?? DateTime.now {
+    _restore();
+  }
 
   final IWeatherRepository _inner;
   final Box<WeatherCacheEntry> _cache;
-  final H3Service _h3;
+  final DateTime Function() _now;
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+  final Map<String, _Visit> _visits = <String, _Visit>{};
+  final Map<String, Future<Either<Failure, List<HourlyForecast>>>> _requests =
+      <String, Future<Either<Failure, List<HourlyForecast>>>>{};
+  final Map<String, int> _epochs = <String, int>{};
+  final Map<String, DateTime> _retryAfter = <String, DateTime>{};
+  final Map<String, int> _failures = <String, int>{};
+  Future<void> _writes = Future<void>.value();
+  String? _selected;
+  bool _disposed = false;
+  bool persistenceFailed = false;
+  static const String _metadataKey = 'weather_v2_locations';
+  static const Duration refreshInterval = Duration(minutes: 30);
 
-  /// H3 resolution for weather caching.
-  /// Resolution 8: ~461m edge length - good for local weather granularity.
-  static const int _h3Resolution = 8;
+  Stream<void> get changes => _changes.stream;
+  static String locationKey(GeoLocation p) => '${p.latitude == 0 ? 0 : p.latitude}:${p.longitude == 0 ? 0 : p.longitude}';
+  String _key(String id) => 'weather_v2_hours_$id';
 
-  @override
-  Future<Either<Failure, Weather>> getWeather(GeoLocation location) async {
-    // Generate cache key using H3 index
-    final String h3Index = _getH3Index(location);
-    final String cacheKey = WeatherCacheKeyGenerator.generate(h3Index, DateTime.now());
-
-    // Try cache first
-    final WeatherCacheEntry? cached = _cache.get(cacheKey);
-    if (cached != null && !cached.isStale) {
-      try {
-        final Weather weather = _deserializeWeather(cached.jsonData);
-        // Propagate isStale flag and lastUpdated timestamp from cache (FR-09, FR-13)
-        return Right(weather.copyWith(
-          isStale: cached.isStale,
-          lastUpdated: cached.fetchedAt,
-        ));
-      } catch (e, st) {
-        debugPrint('Cache corruption detected for key $cacheKey: $e');
-        debugPrint('Stack trace: $st');
-        // Cache corruption - continue to network
-      }
-    }
-
-    // Fetch from network
-    final Either<Failure, Weather> result = await _inner.getWeather(location);
-
-    return result.fold(
-      (Failure failure) {
-        // FR-09: Return stale cache on network failure if available
-        if (cached != null) {
-          try {
-            final Weather staleWeather = _deserializeWeather(cached.jsonData);
-            // Mark as stale and include lastUpdated timestamp (FR-09, FR-13)
-            return Right(staleWeather.copyWith(
-              isStale: true,
-              lastUpdated: cached.fetchedAt,
-            ));
-          } catch (e, st) {
-            debugPrint('Failed to deserialize stale cache for key $cacheKey: $e');
-            debugPrint('Stack trace: $st');
-            // Cache corruption - return network failure
-          }
-        }
-        return Left(failure);
-      },
-      (Weather weather) {
-        // Cache successful response (fire-and-forget)
-        _cacheWeather(cacheKey, h3Index, weather);
-        // Set lastUpdated to current time for fresh network data (FR-13)
-        return Right(weather.copyWith(lastUpdated: DateTime.now().toUtc()));
-      },
-    );
+  List<GeoLocation> get eligibleLocations {
+    final List<MapEntry<String, _Visit>> extras = _visits.entries.where((MapEntry<String, _Visit> e) =>
+      e.key != _selected && _now().toUtc().difference(e.value.visitedAt) < const Duration(days: 6)).toList()
+      ..sort((MapEntry<String, _Visit> a, MapEntry<String, _Visit> b) => b.value.visitedAt.compareTo(a.value.visitedAt));
+    return <GeoLocation>[
+      if (_selected != null && _visits[_selected] != null) _visits[_selected]!.location,
+      ...extras.take(2).map((MapEntry<String, _Visit> e) => e.value.location),
+    ];
   }
 
-  @override
-  Future<Either<Failure, List<DailyWeatherData>>> getDailyForecast(GeoLocation location) async {
-    final String h3Index = _getH3Index(location);
+  bool _eligible(String id) => eligibleLocations.any((GeoLocation p) => locationKey(p) == id);
 
-    // Get 7-day range based on location timezone
-    final List<DateTime> dateRange = TimezoneHelper.get7DayRange(location.longitude);
+  Future<void> selectLocation(GeoLocation location) async {
+    final String id = locationKey(location);
+    _selected = id;
+    _visits[id] = _Visit(location, _now().toUtc());
+    await prune();
+    await _saveMetadata();
+    _notify();
+  }
 
-    // Check cache for all 7 days
-    final List<DailyWeatherData> cachedDays = <DailyWeatherData>[];
-    final List<DailyWeatherData> staleDays = <DailyWeatherData>[];
-    bool hasMissingOrStale = false;
+  Future<void> _serial(Future<void> Function() action) {
+    final Future<void> next = _writes.then((_) => action());
+    _writes = next.catchError((Object error) { persistenceFailed = true; });
+    return _writes;
+  }
 
-    for (int i = 0; i < dateRange.length; i++) {
-      final DateTime date = dateRange[i];
-      final String cacheKey = WeatherCacheKeyGenerator.generateDaily(h3Index, date);
-      final WeatherCacheEntry? cached = _cache.get(cacheKey);
-
-      if (cached != null) {
+  Future<void> prune() async {
+    final Set<String> eligible = eligibleLocations.map(locationKey).toSet();
+    for (final String id in _visits.keys.toList()) {
+      if (!eligible.contains(id)) {
+        _visits.remove(id);
+        _epochs[id] = (_epochs[id] ?? 0) + 1;
+        _retryAfter.remove(id);
+        _failures.remove(id);
+      }
+    }
+    await _serial(() async {
+      for (final dynamic key in _cache.keys.toList()) {
+        if (key == _metadataKey) continue;
+        final String? id = key is String && key.startsWith('weather_v2_hours_')
+            ? key.substring('weather_v2_hours_'.length) : null;
+        if (id == null || !_eligible(id)) {
+          await _cache.delete(key);
+          continue;
+        }
+        final GeoLocation location = _visits[id]!.location;
+        final WeatherCacheEntry? entry = _cache.get(key);
+        if (entry == null) continue;
         try {
-          final DailyWeatherData data = _deserializeSingleDailyWeather(cached.jsonData);
-          // Propagate isStale flag from cache entry to domain model (FR-09)
-          final DailyWeatherData dataWithStaleFlag = data.copyWith(isStale: cached.isStale);
-          if (cached.isStale) {
-            staleDays.add(dataWithStaleFlag);
-            hasMissingOrStale = true;
-          } else {
-            cachedDays.add(dataWithStaleFlag);
-          }
-        } catch (e, st) {
-          debugPrint('Cache corruption for DAY ${i + 1}/7 (key $cacheKey): $e');
-          debugPrint('Stack trace: $st');
-          hasMissingOrStale = true;
+          final List<HourlyForecast> hours = _withinWindow(location, _decode(entry.jsonData));
+          await _writeHours(id, hours, entry.fetchedAt);
+        } on FormatException {
+          await _cache.delete(key);
+        } on TypeError {
+          await _cache.delete(key);
         }
-      } else {
-        hasMissingOrStale = true;
       }
-    }
-
-    // If all 7 days are fresh in cache, return cached data
-    if (!hasMissingOrStale && cachedDays.length == 7) {
-      // Sort by date to ensure correct order
-      cachedDays.sort((DailyWeatherData a, DailyWeatherData b) => a.date.compareTo(b.date));
-      return Right(cachedDays);
-    }
-
-    // Fetch from network (need to refresh)
-    final Either<Failure, List<DailyWeatherData>> result = await _inner.getDailyForecast(location);
-
-    return result.fold(
-      (Failure failure) {
-        // FR-09: Return stale cache on network failure
-        final List<DailyWeatherData> availableData = <DailyWeatherData>[...cachedDays, ...staleDays];
-        if (availableData.isNotEmpty) {
-          availableData.sort((DailyWeatherData a, DailyWeatherData b) => a.date.compareTo(b.date));
-          debugPrint('Network failed, returning ${availableData.length} cached days');
-          return Right(availableData);
-        }
-        return Left(failure);
-      },
-      (List<DailyWeatherData> forecasts) {
-        // Validate API response contains expected 7 days
-        if (forecasts.length != 7) {
-          debugPrint('WARNING: API returned ${forecasts.length} days instead of 7');
-        }
-
-        // Cache each day individually (fire-and-forget)
-        _cacheEachDailyForecast(h3Index, forecasts);
-        return Right(forecasts);
-      },
-    );
+    });
+    await _saveMetadata();
   }
 
-  /// Caches each day's forecast individually.
-  void _cacheEachDailyForecast(String h3Index, List<DailyWeatherData> forecasts) {
-    for (final DailyWeatherData forecast in forecasts) {
-      final String cacheKey = WeatherCacheKeyGenerator.generateDaily(h3Index, forecast.date);
-      try {
-        _cache.put(
-          cacheKey,
-          WeatherCacheEntry(
-            h3Index: h3Index,
-            date: DateTime.utc(forecast.date.year, forecast.date.month, forecast.date.day),
-            jsonData: jsonEncode(_serializeDailyWeather(forecast)),
-            fetchedAt: DateTime.now().toUtc(),
-            cacheKey: cacheKey,
-          ),
-        );
-      } catch (e, st) {
-        debugPrint('Failed to cache day ${forecast.date} for key $cacheKey: $e');
-        debugPrint('Stack trace: $st');
-        // Silent fail - continue with other days
-      }
+  List<HourlyForecast> _withinWindow(GeoLocation p, List<HourlyForecast> hours) {
+    final (DateTime start, DateTime end) = weatherWindow(p, _now());
+    return hours.where((HourlyForecast h) => !h.time.isBefore(start) && h.time.isBefore(end)).toList()
+      ..sort((HourlyForecast a, HourlyForecast b) => a.time.compareTo(b.time));
+  }
+
+  List<HourlyForecast>? cachedHours(GeoLocation location) {
+    final String id = locationKey(location);
+    if (!_eligible(id)) return null;
+    try {
+      final WeatherCacheEntry? entry = _cache.get(_key(id));
+      if (entry == null) return null;
+      final List<HourlyForecast> hours = _withinWindow(location, _decode(entry.jsonData));
+      return hours.map((HourlyForecast h) => h.copyWith(isStale: _isStale(h.lastUpdated))).toList();
+    } on Exception {
+      return null;
+    } on TypeError {
+      return null;
     }
   }
 
-  /// Deserializes a single DailyWeatherData from JSON string.
-  DailyWeatherData _deserializeSingleDailyWeather(String jsonData) {
-    final Map<String, dynamic> data = jsonDecode(jsonData) as Map<String, dynamic>;
-    return DailyWeatherData(
-      date: DateTime.parse(data['date'] as String),
-      weatherCode: data['weatherCode'] as int,
-      weather: _deserializeWeather(jsonEncode(data['weather'])),
-    );
+  /// A missing or future fetch time (clock change, corrupt entry) cannot prove freshness.
+  bool _isStale(DateTime? fetchedAt) {
+    if (fetchedAt == null) return true;
+    final Duration age = _now().toUtc().difference(fetchedAt);
+    return age.isNegative || age >= refreshInterval;
   }
 
   @override
   Future<Either<Failure, List<HourlyForecast>>> getHourlyForecast(GeoLocation location) async {
-    final String h3Index = _getH3Index(location);
-    final String cacheKey = WeatherCacheKeyGenerator.generate('${h3Index}_hourly', DateTime.now());
-
-    // Try cache first
-    final WeatherCacheEntry? cached = _cache.get(cacheKey);
-    if (cached != null && !cached.isStale) {
-      try {
-        final List<HourlyForecast> forecast = _deserializeHourlyForecast(cached.jsonData);
-        // Propagate isStale flag from cache entry to domain models (FR-09)
-        final List<HourlyForecast> forecastWithStaleFlag = forecast
-            .map((HourlyForecast f) => f.copyWith(isStale: cached.isStale))
-            .toList();
-        return Right(forecastWithStaleFlag);
-      } catch (e, st) {
-        debugPrint('Cache corruption detected for hourly forecast key $cacheKey: $e');
-        debugPrint('Stack trace: $st');
-        // Cache corruption - continue to network
+    final List<HourlyForecast>? cached = cachedHours(location);
+    if (cached != null && cached.isNotEmpty) {
+      if (cached.any((HourlyForecast h) => h.isStale) || !_complete(location, cached)) {
+        unawaited(refreshLocation(location));
       }
+      return Right<Failure, List<HourlyForecast>>(cached);
     }
+    return refreshLocation(location);
+  }
 
-    // Fetch from network
-    final Either<Failure, List<HourlyForecast>> result = await _inner.getHourlyForecast(location);
+  bool _complete(GeoLocation location, List<HourlyForecast> hours) {
+    final (DateTime start, DateTime end) = weatherWindow(location, _now());
+    // UTC-hour data may straddle local boundaries in fractional-offset zones.
+    final Set<int> stamps = hours.map((HourlyForecast h) => h.time.millisecondsSinceEpoch).toSet();
+    DateTime instant = DateTime.fromMillisecondsSinceEpoch(
+      ((start.millisecondsSinceEpoch + 3599999) ~/ 3600000) * 3600000, isUtc: true);
+    while (instant.isBefore(end)) {
+      if (!stamps.contains(instant.millisecondsSinceEpoch)) return false;
+      instant = instant.add(const Duration(hours: 1));
+    }
+    return true;
+  }
 
-    return result.fold(
-      (Failure failure) {
-        // Return stale cache on network failure if available
-        if (cached != null) {
-          try {
-            final List<HourlyForecast> staleForecast = _deserializeHourlyForecast(cached.jsonData);
-            // Mark as stale since we're returning old data due to network failure
-            final List<HourlyForecast> staleForecastWithFlag = staleForecast
-                .map((HourlyForecast f) => f.copyWith(isStale: true))
-                .toList();
-            return Right(staleForecastWithFlag);
-          } catch (e, st) {
-            debugPrint('Failed to deserialize stale hourly forecast for key $cacheKey: $e');
-            debugPrint('Stack trace: $st');
-          }
+  Future<Either<Failure, List<HourlyForecast>>> refreshLocation(GeoLocation location) {
+    final String id = locationKey(location);
+    if (!_eligible(id)) return Future<Either<Failure, List<HourlyForecast>>>.value(
+      const Left<Failure, List<HourlyForecast>>(CacheFailure('Weather is not retained for this location.')));
+    final DateTime? retry = _retryAfter[id];
+    if (retry != null && _now().toUtc().isBefore(retry)) {
+      return Future<Either<Failure, List<HourlyForecast>>>.value(_fallback(location,
+        const ServerFailure('Weather refresh is backing off.')));
+    }
+    return _requests.putIfAbsent(id, () async {
+      final int epoch = _epochs[id] ?? 0;
+      try {
+        final Either<Failure, List<HourlyForecast>> result = await _inner.getHourlyForecast(location);
+        if (!_eligible(id) || epoch != (_epochs[id] ?? 0) || _disposed) {
+          return const Left<Failure, List<HourlyForecast>>(CacheFailure('Weather selection expired.'));
         }
-        return Left(failure);
-      },
-      (List<HourlyForecast> forecast) {
-        _cacheHourlyForecast(cacheKey, h3Index, forecast);
-        return Right(forecast);
-      },
-    );
+        return await result.fold((Failure failure) async {
+          final int attempts = (_failures[id] ?? 0) + 1;
+          _failures[id] = attempts;
+          _retryAfter[id] = _now().toUtc().add(Duration(minutes: (1 << attempts.clamp(0, 5))));
+          return _fallback(location, failure);
+        }, (List<HourlyForecast> incoming) async {
+          final DateTime fetchedAt = _now().toUtc();
+          final List<HourlyForecast> valid = _withinWindow(location, incoming).where((HourlyForecast h) =>
+            h.cloudCover.isFinite && h.cloudCover >= 0 && h.cloudCover <= 100 &&
+            h.temperatureC.isFinite && h.windSpeedKph.isFinite && h.humidity >= 0 && h.humidity <= 100).toList();
+          if (valid.isEmpty) {
+            _retryAfter[id] = fetchedAt.add(refreshInterval);
+            return _fallback(location, const ServerFailure('No usable weather hours returned.'));
+          }
+          final Map<int, HourlyForecast> merged = <int, HourlyForecast>{
+            for (final HourlyForecast h in cachedHours(location) ?? <HourlyForecast>[]) h.time.millisecondsSinceEpoch: h,
+            for (final HourlyForecast h in valid) h.time.millisecondsSinceEpoch: h.copyWith(time: h.time.toUtc(), lastUpdated: fetchedAt, isStale: false),
+          };
+          final List<HourlyForecast> hours = _withinWindow(location, merged.values.toList());
+          await _serial(() async {
+            if (!_eligible(id) || epoch != (_epochs[id] ?? 0) || _disposed) return;
+            await _writeHours(id, hours, fetchedAt);
+          });
+          if (!_eligible(id) || epoch != (_epochs[id] ?? 0) || _disposed) {
+            return const Left<Failure, List<HourlyForecast>>(CacheFailure('Weather selection expired.'));
+          }
+          _failures.remove(id);
+          // Also bounds retries for incomplete but successful responses.
+          _retryAfter[id] = fetchedAt.add(refreshInterval);
+          _notify();
+          return Right<Failure, List<HourlyForecast>>(hours);
+        });
+      } on Exception {
+        _retryAfter[id] = _now().toUtc().add(refreshInterval);
+        return _fallback(location, const ServerFailure('Weather request failed.'));
+      } finally {
+        _requests.remove(id);
+      }
+    });
   }
 
-  // ========================
-  // Helper Methods
-  // ========================
+  Either<Failure, List<HourlyForecast>> _fallback(GeoLocation location, Failure failure) {
+    final List<HourlyForecast>? cached = cachedHours(location);
+    return cached == null || cached.isEmpty ? Left<Failure, List<HourlyForecast>>(failure)
+      : Right<Failure, List<HourlyForecast>>(cached);
+  }
 
-  String _getH3Index(GeoLocation location) {
-    try {
-      final BigInt index = _h3.latLonToH3(
-        location.latitude,
-        location.longitude,
-        _h3Resolution,
-      );
-      return index.toRadixString(16);
-    } catch (e) {
-      // Fallback for platforms without FFI (desktop testing)
-      return 'fallback_${location.latitude.toStringAsFixed(4)}_${location.longitude.toStringAsFixed(4)}';
+  Future<void> refreshEligible() async {
+    await prune();
+    for (final GeoLocation location in eligibleLocations) {
+      await refreshLocation(location);
     }
   }
 
-  void _cacheWeather(String key, String h3Index, Weather weather) {
+  @override
+  Future<Either<Failure, Weather>> getWeather(GeoLocation location) async {
+    final Either<Failure, List<HourlyForecast>> result = await getHourlyForecast(location);
+    return result.fold((Failure f) => Left<Failure, Weather>(f), (List<HourlyForecast> hours) {
+      final DateTime now = _now().toUtc();
+      for (final HourlyForecast h in hours) {
+        if (!now.isBefore(h.time) && now.isBefore(h.time.add(const Duration(hours: 1)))) {
+          return Right<Failure, Weather>(_weather(h));
+        }
+      }
+      return const Left<Failure, Weather>(CacheFailure('Weather unavailable for the current hour.'));
+    });
+  }
+
+  static Weather _weather(HourlyForecast h) => Weather(cloudCover: h.cloudCover,
+    temperatureC: h.temperatureC, humidity: h.humidity.toDouble(), windSpeedKph: h.windSpeedKph,
+    seeingScore: h.seeingScore, seeingLabel: h.seeingLabel, isStale: h.isStale, lastUpdated: h.lastUpdated);
+
+  @override
+  Future<Either<Failure, List<DailyWeatherData>>> getDailyForecast(GeoLocation location) async {
+    final Either<Failure, List<HourlyForecast>> result = await getHourlyForecast(location);
+    return result.map((List<HourlyForecast> hours) => hours.where((HourlyForecast h) =>
+      observerTime(location, h.time).hour == 22 && h.weatherCode != null).map((HourlyForecast h) =>
+      DailyWeatherData(date: observerTime(location, h.time), weather: _weather(h),
+        weatherCode: h.weatherCode!, isStale: h.isStale)).toList());
+  }
+
+  Future<void> _writeHours(String id, List<HourlyForecast> hours, DateTime fetchedAt) =>
+    _cache.put(_key(id), WeatherCacheEntry(h3Index: id, date: fetchedAt, fetchedAt: fetchedAt,
+      cacheKey: _key(id), jsonData: jsonEncode(hours.map((HourlyForecast h) => <String, dynamic>{
+        'time': h.time.toUtc().toIso8601String(), 'cloud': h.cloudCover, 'temperature': h.temperatureC,
+        'humidity': h.humidity, 'wind': h.windSpeedKph, 'seeing': h.seeingScore, 'label': h.seeingLabel,
+        'code': h.weatherCode, 'fetchedAt': h.lastUpdated?.toUtc().toIso8601String(),
+      }).toList())));
+
+  List<HourlyForecast> _decode(String json) => (jsonDecode(json) as List<dynamic>).map((dynamic raw) {
+    final Map<String, dynamic> h = raw as Map<String, dynamic>;
+    return HourlyForecast(time: DateTime.parse(h['time'] as String).toUtc(), cloudCover: (h['cloud'] as num).toDouble(),
+      temperatureC: (h['temperature'] as num).toDouble(), humidity: h['humidity'] as int,
+      windSpeedKph: (h['wind'] as num).toDouble(), seeingScore: h['seeing'] as int, seeingLabel: h['label'] as String,
+      weatherCode: h['code'] as int?, lastUpdated: DateTime.tryParse(h['fetchedAt'] as String? ?? ''));
+  }).toList();
+
+  void _restore() {
     try {
-      final Map<String, dynamic> json = _serializeWeather(weather);
-      _cache.put(
-        key,
-        WeatherCacheEntry(
-          h3Index: h3Index,
-          date: WeatherCacheKeyGenerator.normalizeDate(DateTime.now()),
-          jsonData: jsonEncode(json),
-          fetchedAt: DateTime.now().toUtc(),
-          cacheKey: key,
-        ),
-      );
-    } catch (e, st) {
-      debugPrint('Failed to cache weather for key $key: $e');
-      debugPrint('Stack trace: $st');
-      // Silent fail - caching is best-effort
+      final WeatherCacheEntry? entry = _cache.get(_metadataKey);
+      if (entry == null) return;
+      final Map<String, dynamic> data = jsonDecode(entry.jsonData) as Map<String, dynamic>;
+      final DateTime now = _now().toUtc();
+      for (final dynamic raw in data['visits'] as List<dynamic>) {
+        // One bad row must not discard the other retained places.
+        try {
+          final Map<String, dynamic> row = raw as Map<String, dynamic>;
+          final double lat = (row['lat'] as num).toDouble();
+          final double lon = (row['lon'] as num).toDouble();
+          if (!lat.isFinite || !lon.isFinite || lat.abs() > 90 || lon.abs() > 180) continue;
+          final GeoLocation p = GeoLocation(latitude: lat, longitude: lon);
+          final DateTime visit = DateTime.parse(row['visit'] as String).toUtc();
+          // A future visit would never expire and would outrank real visits.
+          _visits[locationKey(p)] = _Visit(p, visit.isAfter(now) ? now : visit);
+        } on Object {
+          continue;
+        }
+      }
+      final String? selected = data['selected'] as String?;
+      _selected = selected != null && _visits.containsKey(selected) ? selected : null;
+    } on Object {
+      _selected = null;
+      _visits.clear();
     }
   }
 
-  void _cacheHourlyForecast(String key, String h3Index, List<HourlyForecast> forecast) {
-    try {
-      final List<Map<String, dynamic>> json = forecast.map(_serializeHourlyForecast).toList();
-      _cache.put(
-        key,
-        WeatherCacheEntry(
-          h3Index: h3Index,
-          date: WeatherCacheKeyGenerator.normalizeDate(DateTime.now()),
-          jsonData: jsonEncode(json),
-          fetchedAt: DateTime.now().toUtc(),
-          cacheKey: key,
-        ),
-      );
-    } catch (e, st) {
-      debugPrint('Failed to cache hourly forecast for key $key: $e');
-      debugPrint('Stack trace: $st');
-    }
-  }
+  Future<void> _saveMetadata() => _serial(() async {
+    final DateTime now = _now().toUtc();
+    await _cache.put(_metadataKey, WeatherCacheEntry(h3Index: '', date: now, fetchedAt: now,
+      cacheKey: _metadataKey, jsonData: jsonEncode(<String, dynamic>{
+        'selected': _selected,
+        'visits': _visits.values.map((_Visit v) => <String, dynamic>{
+          'lat': v.location.latitude, 'lon': v.location.longitude, 'visit': v.visitedAt.toIso8601String(),
+        }).toList(),
+      })));
+  });
 
-  // ========================
-  // Serialization
-  // ========================
-
-  Map<String, dynamic> _serializeWeather(Weather weather) {
-    return {
-      'cloudCover': weather.cloudCover,
-      'temperatureC': weather.temperatureC,
-      'humidity': weather.humidity,
-      'windSpeedKph': weather.windSpeedKph,
-      'seeingScore': weather.seeingScore,
-      'seeingLabel': weather.seeingLabel,
-    };
-  }
-
-  Weather _deserializeWeather(String jsonData) {
-    final Map<String, dynamic> data = jsonDecode(jsonData) as Map<String, dynamic>;
-    return Weather(
-      cloudCover: (data['cloudCover'] as num).toDouble(),
-      temperatureC: (data['temperatureC'] as num?)?.toDouble(),
-      humidity: (data['humidity'] as num?)?.toDouble(),
-      windSpeedKph: (data['windSpeedKph'] as num?)?.toDouble(),
-      seeingScore: data['seeingScore'] as int?,
-      seeingLabel: data['seeingLabel'] as String?,
-    );
-  }
-
-  Map<String, dynamic> _serializeDailyWeather(DailyWeatherData daily) {
-    return {
-      'date': daily.date.toIso8601String(),
-      'weatherCode': daily.weatherCode,
-      'weather': _serializeWeather(daily.weather),
-    };
-  }
-
-  Map<String, dynamic> _serializeHourlyForecast(HourlyForecast hourly) {
-    return {
-      'time': hourly.time.toIso8601String(),
-      'cloudCover': hourly.cloudCover,
-      'temperatureC': hourly.temperatureC,
-      'humidity': hourly.humidity,
-      'windSpeedKph': hourly.windSpeedKph,
-      'seeingScore': hourly.seeingScore,
-      'seeingLabel': hourly.seeingLabel,
-    };
-  }
-
-  List<HourlyForecast> _deserializeHourlyForecast(String jsonData) {
-    final List<dynamic> list = jsonDecode(jsonData) as List<dynamic>;
-    return list.map((dynamic item) {
-      final Map<String, dynamic> data = item as Map<String, dynamic>;
-      return HourlyForecast(
-        time: DateTime.parse(data['time'] as String),
-        cloudCover: (data['cloudCover'] as num).toDouble(),
-        temperatureC: (data['temperatureC'] as num).toDouble(),
-        humidity: data['humidity'] as int,
-        windSpeedKph: (data['windSpeedKph'] as num).toDouble(),
-        seeingScore: data['seeingScore'] as int,
-        seeingLabel: data['seeingLabel'] as String,
-      );
-    }).toList();
-  }
+  void _notify() { if (!_disposed) _changes.add(null); }
+  void dispose() { _disposed = true; unawaited(_changes.close()); }
 }

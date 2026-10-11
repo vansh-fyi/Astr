@@ -69,6 +69,7 @@ export const DOCS_GROUPS = [
       { href: "/planets-sky", label: "Planets and the sky" },
       { href: "/graphs", label: "Graphs" },
       { href: "/offline", label: "Offline and sync" },
+      { href: "/catalogue-paths", label: "Catalogue lookup" },
     ],
   },
 ] as const;

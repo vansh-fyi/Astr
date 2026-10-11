@@ -30,37 +30,60 @@ class OpenMeteoWeatherService {
     throw Exception('Failed to fetch weather data');
   }
 
-  /// Fetches hourly weather forecast for the next 16 days (Open-Meteo max)
-  /// Returns map with hourly arrays for: temperature_2m, relativehumidity_2m, cloudcover, windspeed_10m
-  /// AC#3: Extended from 7 to 16 days to support +/- 10 day cloud cover window
+  /// Request guard days for DST boundary offsets; the cache retains five local days.
   Future<Map<String, dynamic>> getHourlyForecast(GeoLocation location) async {
-    final Response response = await _dio.get(
+    final Response<dynamic> response = await _dio.get<dynamic>(
       '${ApiConfig.weatherBaseUrl}/forecast',
+      options: Options(receiveTimeout: const Duration(seconds: 10), sendTimeout: const Duration(seconds: 10)),
       queryParameters: <String, dynamic>{
         'latitude': location.latitude,
         'longitude': location.longitude,
-        'hourly': 'temperature_2m,relativehumidity_2m,cloudcover,windspeed_10m,weathercode',
-        'forecast_days': 16, // AC#3: Extended from 7 to 16 (Open-Meteo max)
-        'past_days': 10, // AC#3: Include 10 days of historical data
+        'hourly': 'temperature_2m,relative_humidity_2m,cloud_cover,wind_speed_10m,weather_code',
+        'forecast_days': 4,
+        'past_days': 3,
+        'timezone': 'auto',
+        'timeformat': 'unixtime',
       },
     );
-
-    if (response.statusCode == 200) {
-      final data = response.data;
-      final hourly = data['hourly'];
-      
-      if (hourly != null) {
-        return <String, dynamic>{
-          'time': (hourly['time'] as List).cast<String>(),
-          'temperature': (hourly['temperature_2m'] as List).map((e) => (e as num?)?.toDouble() ?? 0.0).toList(),
-          'humidity': (hourly['relativehumidity_2m'] as List).map((e) => (e as num?)?.toDouble() ?? 0.0).toList(),
-          'cloudCover': (hourly['cloudcover'] as List).map((e) => (e as num?)?.toDouble() ?? 0.0).toList(),
-          'windSpeed': (hourly['windspeed_10m'] as List).map((e) => (e as num?)?.toDouble() ?? 0.0).toList(),
-          'weatherCode': (hourly['weathercode'] as List).map((e) => (e as num?)?.toDouble() ?? 0.0).toList(),
-        };
+    if (response.statusCode != 200 || response.data is! Map<String, dynamic>) {
+      throw const FormatException('Invalid weather response');
+    }
+    final Map<String, dynamic> data = response.data as Map<String, dynamic>;
+    final Map<String, dynamic> hourly = data['hourly'] as Map<String, dynamic>;
+    final List<dynamic> times = hourly['time'] as List<dynamic>;
+    const Map<String, String> fields = <String, String>{
+      'temperature': 'temperature_2m', 'humidity': 'relative_humidity_2m',
+      'cloudCover': 'cloud_cover', 'windSpeed': 'wind_speed_10m', 'weatherCode': 'weather_code',
+    };
+    final Map<String, dynamic> result = <String, dynamic>{
+      'time': <String>[], for (final String key in fields.keys) key: <double>[],
+    };
+    for (final String field in fields.values) {
+      if (hourly[field] is! List<dynamic> || (hourly[field] as List<dynamic>).length != times.length) {
+        throw const FormatException('Weather arrays have different lengths');
       }
     }
-    
-    throw Exception('Failed to fetch hourly forecast data');
+    int? previous;
+    for (int i = 0; i < times.length; i++) {
+      final Object? stamp = times[i];
+      if (stamp is! int || (previous != null && stamp <= previous)) {
+        throw const FormatException('Invalid weather timestamps');
+      }
+      previous = stamp;
+      final Map<String, double> values = <String, double>{};
+      for (final MapEntry<String, String> field in fields.entries) {
+        final Object? value = (hourly[field.value] as List<dynamic>)[i];
+        if (value is num && value.isFinite) values[field.key] = value.toDouble();
+      }
+      // Missing weather is a gap, never a zero-cloud observation.
+      if (values.length != fields.length) continue;
+      if (values['cloudCover']! < 0 || values['cloudCover']! > 100 ||
+          values['humidity']! < 0 || values['humidity']! > 100 || values['windSpeed']! < 0) continue;
+      (result['time'] as List<String>).add(DateTime.fromMillisecondsSinceEpoch(stamp * 1000, isUtc: true).toIso8601String());
+      for (final MapEntry<String, double> value in values.entries) {
+        (result[value.key] as List<double>).add(value.value);
+      }
+    }
+    return result;
   }
 }

@@ -19,7 +19,7 @@ export const meta = {
 - **One physical quantity.** The brightness of the sky at a place and hour decides the verdict, the graphs, the visibility of each object and, later, the star map.
 - **Every number is reproducible.** Tables on these pages are computed from the same functions the app runs, and the code shown is the real code, copied from the repository and checked on every build.
 - **Say what is not known.** Anything not checked against a primary source is marked as unverified. Anything that is a design choice and not a measurement is marked as a proposal.
-- **Free and open.** The app is planned to be free, open source and tip-funded. Code is Apache-2.0 and published data packs are CC BY-SA, subject to each upstream source's terms. No third-party copyleft code ships in the app.
+- **Free and open.** The app is planned to be free, open source and strictly non-commercial: no advertising, purchases or tips. Code is Apache-2.0. Data packs keep each upstream source's terms, so a pack built from non-commercial data (the ESA Gaia and Hipparcos catalogues) is itself non-commercial and credits ESA. No third-party copyleft code ships in the app.
 
 </DocSection>
 
@@ -33,7 +33,7 @@ export const meta = {
     ["Celestial mechanics", "Where is everything, and when?", "[Planets and the sky](/planets-sky)"],
     ["Synthesis", "How good is the sky each hour, and what is limiting it?", "[Moonlight and sky brightness](/sky-brightness), [Sky states](/sky-states)"],
     ["Presentation", "Graphs, the hero state, later the star map", "[Graphs](/graphs)"],
-    ["Delivery", "What works offline, and how it stays fresh", "[Offline and sync](/offline)"],
+    ["Delivery", "What works offline, and how it stays fresh", "[Offline and sync](/offline), [Catalogue lookup](/catalogue-paths)"],
   ]}
 />
 
@@ -63,12 +63,12 @@ export const meta = {
   head={["Source", "Used for", "Terms"]}
   rows={[
     ["VIIRS Nighttime Lights (Earth Observation Group, Colorado School of Mines)", "light pollution", "many products are CC BY 4.0, cite Elvidge et al. 2021; the exact 2024 product is to be confirmed"],
-    ["Open-Meteo", "weather", "CC BY 4.0; free tier is non-commercial; confirm tips qualify"],
+    ["Open-Meteo", "weather", "CC BY 4.0; the free tier is for non-commercial use, which the app is"],
     ["Open-Meteo Air Quality (CAMS)", "aerosols (planned)", "credit CAMS"],
     ["Swiss Ephemeris", "positions today", "AGPL or paid licence; to be replaced"],
     ["JPL planetary ephemerides, Small-Body Database, Minor Planet Center", "positions and orbits (planned)", "US government data and public orbit files; confirm each statement"],
     ["CelesTrak", "satellites (planned)", "free general-perturbation data"],
-    ["Gaia DR3", "stars (planned)", "CC BY-SA 3.0 IGO"],
+    ["Gaia DR3 (ESA)", "stars (planned)", "CC BY-NC 3.0 IGO: non-commercial use with credit; authorisation is needed for any use that gains financially"],
     ["OpenNGC", "deep-sky objects (planned)", "CC BY-SA 4.0"],
     ["Globe at Night", "calibration (planned)", "CC BY 4.0"],
     ["Falchi et al. 2016 atlas, Lorenz atlas", "comparison only", "Falchi is CC BY-NC; never used to fit or redistributed"],

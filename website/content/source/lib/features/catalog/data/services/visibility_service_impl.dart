@@ -69,6 +69,11 @@ class VisibilityServiceImpl implements IVisibilityService {
         duration: duration,
       );
 
+      // A short moon curve must not read as "no moonlight".
+      if (moonCurve.length != objectCurve.length) {
+        return const Left(CalculationFailure('Moon trajectory is incomplete for this window.'));
+      }
+
       // 3. Calculate Optimal Windows
       // Logic: Object Altitude > 30 AND Moon Interference < 30 (arbitrary threshold, maybe 10?)
       // Let's use 30 for now as per previous mock logic.
@@ -80,7 +85,7 @@ class VisibilityServiceImpl implements IVisibilityService {
       for (int i = 0; i < objectCurve.length; i++) {
         final GraphPoint objectPoint = objectCurve[i];
         // Ensure we have a matching moon point (should be same length)
-        final GraphPoint moonPoint = i < moonCurve.length ? moonCurve[i] : GraphPoint(time: objectPoint.time, value: 0);
+        final GraphPoint moonPoint = moonCurve[i];
         
         final double objectAlt = objectPoint.value;
         final double moonInterference = moonPoint.value;

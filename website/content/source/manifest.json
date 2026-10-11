@@ -2,6 +2,10 @@
   "comment": "Repo-relative files copied verbatim into content/source by scripts/sync-source.mjs. check-docs fails if a copy differs from its original.",
   "files": [
     "scripts/astr_zone.py",
+    "scripts/astr_catalogue_paths.py",
+    "scripts/astr_catalogue_paths.dart",
+    "docs/data/catalogue-paths-vectors.json",
+    "docs/data/catalogue-paths-measurements.json",
     "scripts/astr_sky.py",
     "scripts/apply_skyglow.py",
     "scripts/generate_zones_vnl.py",
