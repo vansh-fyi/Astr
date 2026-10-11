@@ -1,3 +1,4 @@
+import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_state.dart';
 import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
@@ -199,6 +200,10 @@ class FakeVisibilityNotifier extends VisibilityNotifier {
 }
 
 class MockLightPollutionService implements ILightPollutionService {
+  @override
+  Future<DataEnvelope<LightPollution>> getLightPollutionData(GeoLocation location) async =>
+      const DataEnvelope<LightPollution>.failed(FailureReason.providerUnavailable);
+
   @override
   Future<Either<Failure, LightPollution>> getLightPollution(GeoLocation location) async {
     return Right(LightPollution.unknown());

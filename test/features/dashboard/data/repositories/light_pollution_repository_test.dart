@@ -1,3 +1,4 @@
+import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/dashboard/data/repositories/light_pollution_repository.dart';
@@ -39,13 +40,16 @@ void main() {
         )).thenReturn(testH3Index);
   });
 
+  DataEnvelope<ZoneData> available(ZoneData data) =>
+      DataEnvelope<ZoneData>(availability: Availability.available, payload: data);
+
   group('getLightPollution', () {
     test('returns LightPollution with zone data from repository', () async {
       // Arrange: Zone data for a lit area (Zone 7)
       final ZoneData zoneData =
           ZoneData(astrZone: 7, ratio: 5.5, sqm: 18.2);
-      when(() => mockZoneRepository.getZoneData(testH3Index))
-          .thenAnswer((_) async => zoneData);
+      when(() => mockZoneRepository.getZone(testH3Index))
+          .thenAnswer((_) async => available(zoneData));
 
       // Act
       final Either<Failure, LightPollution> result =
@@ -69,7 +73,7 @@ void main() {
             testLocation.longitude,
             8,
           )).called(1);
-      verify(() => mockZoneRepository.getZoneData(testH3Index)).called(1);
+      verify(() => mockZoneRepository.getZone(testH3Index)).called(1);
     });
 
     test('returns Zone 1 (estimated) for pristine dark sky locations',
@@ -77,8 +81,8 @@ void main() {
       // An explicitly returned Zone 1 measurement is valid data, not an absence.
       final ZoneData pristine =
           ZoneData(astrZone: 1, ratio: 0, sqm: 22);
-      when(() => mockZoneRepository.getZoneData(testH3Index))
-          .thenAnswer((_) async => pristine);
+      when(() => mockZoneRepository.getZone(testH3Index))
+          .thenAnswer((_) async => available(pristine));
 
       // Act
       final Either<Failure, LightPollution> result =
@@ -112,17 +116,47 @@ void main() {
       expect(result.isLeft(), true);
     });
 
-    test('returns Failure when zone repository throws', () async {
-      // Arrange
-      when(() => mockZoneRepository.getZoneData(testH3Index))
-          .thenThrow(Exception('Database error'));
+    test('returns Failure when zone data is unavailable', () async {
+      when(() => mockZoneRepository.getZone(testH3Index))
+          .thenAnswer((_) async => const DataEnvelope<ZoneData>.failed(FailureReason.timeout));
 
-      // Act
       final Either<Failure, LightPollution> result =
           await repository.getLightPollution(testLocation);
 
-      // Assert
       expect(result.isLeft(), true);
+    });
+  });
+
+  group('getLightPollutionData', () {
+    test('missing coverage passes through with no light pollution value', () async {
+      when(() => mockZoneRepository.getZone(testH3Index)).thenAnswer((_) async =>
+          const DataEnvelope<ZoneData>(availability: Availability.missingCoverage));
+
+      final DataEnvelope<LightPollution> result = await repository.getLightPollutionData(testLocation);
+
+      expect(result.availability, Availability.missingCoverage);
+      expect(result.payload, isNull);
+    });
+
+    test('stale zone data stays stale with its provenance', () async {
+      const Provenance provenance = Provenance(provider: 'astr-zones-worker', schemaVersion: 1, upstreamId: 'x');
+      when(() => mockZoneRepository.getZone(testH3Index)).thenAnswer((_) async => const DataEnvelope<ZoneData>(
+          availability: Availability.stale, payload: ZoneData(astrZone: 4, ratio: 1, sqm: 20.5, isStale: true),
+          provenance: provenance, reason: FailureReason.offline));
+
+      final DataEnvelope<LightPollution> result = await repository.getLightPollutionData(testLocation);
+
+      expect(result.availability, Availability.stale);
+      expect(result.payload!.isStale, isTrue);
+      expect(result.provenance, provenance);
+      expect(result.reason, FailureReason.offline);
+    });
+
+    test('an unconvertible location is an unsupported request', () async {
+      when(() => mockH3Service.latLonToH3(testLocation.latitude, testLocation.longitude, 8))
+          .thenThrow(RangeError('Invalid coordinates'));
+
+      expect((await repository.getLightPollutionData(testLocation)).reason, FailureReason.unsupportedRequest);
     });
   });
 }

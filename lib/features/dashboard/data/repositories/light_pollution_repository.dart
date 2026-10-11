@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:fpdart/fpdart.dart';
 
+import '../../../../core/data/data_envelope.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../features/context/domain/entities/geo_location.dart';
 import '../../../data_layer/models/zone_data.dart';
@@ -26,29 +27,32 @@ class LightPollutionRepository implements ILightPollutionService {
 
   @override
   Future<Either<Failure, LightPollution>> getLightPollution(GeoLocation location) async {
+    final DataEnvelope<LightPollution> result = await getLightPollutionData(location);
+    final LightPollution? data = result.payload;
+    if (data != null) return Right<Failure, LightPollution>(data);
+    return Left<Failure, LightPollution>(ServerFailure(result.availability == Availability.missingCoverage
+        ? 'Light pollution data does not cover this location.'
+        : 'Light pollution lookup failed: ${result.reason?.name ?? result.availability.name}'));
+  }
+
+  @override
+  Future<DataEnvelope<LightPollution>> getLightPollutionData(GeoLocation location) async {
+    final BigInt h3Index;
     try {
-      // Step 1: Convert lat/lon to H3 index at resolution 8
-      final BigInt h3Index = _h3Service.latLonToH3(
-        location.latitude,
-        location.longitude,
-        _h3Resolution,
-      );
-
-      // Step 2: Query zone data (checks cache first, then remote API)
-      final ZoneData zoneData = await _zoneRepository.getZoneData(h3Index);
-
-      // Step 3: Convert ZoneData to LightPollution entity
-      return Right<Failure, LightPollution>(LightPollution(
-        visibilityIndex: zoneData.astrZone,
-        brightnessRatio: zoneData.ratio,
-        mpsas: zoneData.sqm,
-        source: LightPollutionSource.precise,
-        isStale: zoneData.isStale,
-        lastUpdated: zoneData.fetchedAt,
-        zone: zoneData.astrZone.toString(),
-      ));
-    } catch (e) {
+      h3Index = _h3Service.latLonToH3(location.latitude, location.longitude, _h3Resolution);
+    } on Object catch (e) {
       debugPrint('LightPollutionRepository: Lookup failed: $e');
-      return Left<Failure, LightPollution>(ServerFailure('Light pollution lookup failed: $e'));
+      return const DataEnvelope<LightPollution>.failed(FailureReason.unsupportedRequest);
     }
-  }}
+    final DataEnvelope<ZoneData> zone = await _zoneRepository.getZone(h3Index);
+    return zone.map((ZoneData zoneData) => LightPollution(
+      visibilityIndex: zoneData.astrZone,
+      brightnessRatio: zoneData.ratio,
+      mpsas: zoneData.sqm,
+      source: LightPollutionSource.precise,
+      isStale: zoneData.isStale,
+      lastUpdated: zoneData.fetchedAt,
+      zone: zoneData.astrZone.toString(),
+    ));
+  }
+}

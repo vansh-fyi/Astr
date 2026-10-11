@@ -29,17 +29,6 @@ class LightPollution extends Equatable { // e.g. "4b"
     );
   }
 
-  factory LightPollution.fromJson(Map<String, dynamic> json) {
-    final int bortle = (json['bortle_class'] ?? json['bortle']) as int? ?? 0;
-    final bool isFallback = json['fallback'] == true;
-    return LightPollution(
-      visibilityIndex: bortle,
-      brightnessRatio: 0, // Not provided by API yet
-      mpsas: (json['mpsas'] as num?)?.toDouble() ?? 22.0,
-      source: isFallback ? LightPollutionSource.fallback : LightPollutionSource.precise,
-      zone: bortle.toString(),
-    );
-  }
   final int visibilityIndex; // 0-9 (Mapped from Bortle/Brightness)
   final double brightnessRatio; // Artificial / Natural brightness
   final double mpsas; // Magnitudes per square arc-second

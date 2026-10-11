@@ -1,3 +1,4 @@
+import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/app/router/app_router.dart';
 import 'package:astr/core/error/failure.dart';
@@ -154,6 +155,10 @@ class MockVisibilityNotifier extends VisibilityNotifier {
 }
 
 class _MockLPService implements ILightPollutionService {
+  @override
+  Future<DataEnvelope<LightPollution>> getLightPollutionData(GeoLocation location) async =>
+      const DataEnvelope<LightPollution>.failed(FailureReason.providerUnavailable);
+
   @override
   Future<Either<Failure, LightPollution>> getLightPollution(GeoLocation location) async {
     return Right(LightPollution.unknown());
