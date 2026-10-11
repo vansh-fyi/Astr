@@ -13,7 +13,6 @@ import 'package:astr/features/dashboard/presentation/widgets/highlights_feed.dar
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sweph/sweph.dart';
 
 /// Fake that returns the provided [AstronomyState] from build().
 class FakeAstronomyNotifierWith extends AstronomyNotifier {
@@ -50,7 +49,7 @@ class MockAstronomyService extends AstronomyService {
 
   @override
   Future<Map<String, DateTime?>> calculateRiseSetTransit({
-    required HeavenlyBody body,
+    required CelestialBody body,
     required DateTime date,
     required double lat,
     required double long,
@@ -65,7 +64,7 @@ class MockAstronomyService extends AstronomyService {
 
   @override
   Future<List<GraphPoint>> calculateAltitudeTrajectory({
-    required HeavenlyBody body,
+    required CelestialBody body,
     required DateTime startTime,
     required double lat,
     required double long,

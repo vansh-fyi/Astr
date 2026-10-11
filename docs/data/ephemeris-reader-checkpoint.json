@@ -1,0 +1,70 @@
+{
+  "date": "2026-10-11",
+  "status": "bounded prototype; not wired to app; Swiss removal incomplete",
+  "kernel": {
+    "name": "de442s.bsp",
+    "source": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp",
+    "sha256": "54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c",
+    "bytes": 32701440
+  },
+  "reference": {
+    "spiceypy": "8.2.0",
+    "toolkit": "CSPICE_N0067",
+    "host": "macOS-26.5-arm64-arm-64bit-Mach-O",
+    "frame": "J2000",
+    "aberration": "NONE",
+    "time": "TDB seconds from J2000",
+    "positionUnit": "km",
+    "velocityUnit": "km/s"
+  },
+  "readerTolerance": {
+    "positionKm": 1e-05,
+    "velocityKmPerSecond": 1e-10
+  },
+  "dartVm": {
+    "passed": true,
+    "kernelSha256": "54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c",
+    "vectors": 600,
+    "segments": 14,
+    "maxComponentErrorKm": 5.960464477539063e-08,
+    "maxVelocityComponentErrorKmPerSecond": 7.105427357601002e-15,
+    "loadMicroseconds": 4273,
+    "evaluationMicroseconds": 6051,
+    "processRssBytes": 261537792,
+    "dart": "3.9.0 (stable) (Mon Aug 11 07:58:10 2025 -0700) on \"macos_arm64\"",
+    "platform": "macos",
+    "scope": "Geometric J2000 vectors at TDB instants; not apparent observer/event accuracy"
+  },
+  "dart2jsV8": {
+    "passed": true,
+    "vectors": 600,
+    "maxComponentErrorKm": 5.960464477539063e-08,
+    "maxVelocityComponentErrorKmPerSecond": 7.105427357601002e-15,
+    "scope": "dart2js/V8 geometric reader only; browser and WASM not qualified"
+  },
+  "nodeVersion": "v25.8.2",
+  "flutterTests": {
+    "passed": 625,
+    "skipped": 31,
+    "failed": 0
+  },
+  "newCodeAnalysis": "No issues found",
+  "sameHostReferenceRegeneration": "byte-identical",
+  "limitations": [
+    "same kernel, independent implementations; not independent physical sky accuracy",
+    "no mobile device memory/performance qualification",
+    "no browser UI or WASM qualification",
+    "no UTC/TDB conversion, apparent/topocentric transform, event or magnitude model",
+    "outer planet centres absent; no barycentre substitution",
+    "whole-file buffer with defensive copy; not production memory policy"
+  ],
+  "sha256": {
+    "lib/core/engine/ephemeris/spk_type2.dart": "9dddc89b98a1237bab394bb0d9f1d60aed42d6f53cb40d4e91cd0bba096561f2",
+    "test/core/engine/ephemeris/spk_type2_test.dart": "a62b5fe80dc822506b9223f08270c06c5c7174fc91218f17c6e2911dfecca189",
+    "test/fixtures/ephemeris/de442s_reference.json": "4a343e1a2b84c7479f55c64faf96d0c7c123d432e4909ef7c1fdfd2609ed9652",
+    "scripts/ephemeris/generate_reference.py": "00a168a5f6564969bbb7caaee1e872d2c3db35e759b310bb3e5e5bfce22fa4dc",
+    "scripts/ephemeris/validate_reader.dart": "be28f9f0a22a9e4bda7ac3ee244558b3b604fc949436c206e0df68ef459576ac",
+    "scripts/ephemeris/web_probe.dart": "41028b764a6318304e7f96742aaf10ef3ab66afc1f8de8d906c25d30086d3e41",
+    "scripts/ephemeris/run_web_probe.cjs": "3c34e6854eda57ea5cab5b4c9ddecd99dc13448e9efc52743a8c3caf93f1e888"
+  }
+}

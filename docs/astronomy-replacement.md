@@ -1,0 +1,90 @@
+# B6/D2: replace Swiss Ephemeris
+
+Status: boundary migration and a bounded kernel-reader prototype implemented, 2026-10-11. The owner prioritised this work before additional astronomy-dependent graphs. The app still runs the temporary Swiss backend. No new scientific backend or kernel has been accepted or shipped.
+
+## Current code inventory
+
+| Surface | Current boundary/backend | Migration requirement |
+| --- | --- | --- |
+| Home sky verdict, observing night, highlight times | `astronomyServiceProvider` returns `IObservingEphemeris` | Replace observing implementation; preserve domain bodies, failure visibility and selected place/time |
+| Catalogue rise/set, visibility graph | Same interface; fixed objects have a separate RA/Dec trajectory operation | Define frame/epoch/proper motion and event semantics; remove false event absence |
+| Astronomy state and forecasts | `IAstroEngine` / `AstroEngineImpl` | Replace position, moon phase and fixed-object calculations alongside observing service |
+| Swiss observing backend | `astronomy_service.dart`, mobile/web initialization helpers | Remove after JPL adapter validation; current domain placement is legacy debt |
+| Swiss position backend | `astro_engine_impl.dart` | Remove initialization and package ephemeris asset references |
+| Body translation | `legacy_swiss_body.dart` | Temporary backend-only translation; delete with backend |
+| Packaging | `pubspec.yaml`, `pubspec.lock`, iOS/macOS Pod lockfiles | Remove dependency, regenerate with toolchains, inspect Android/iOS release native binaries and assets |
+
+The import guard's five-file allow-list is a migration constraint, not an approved permanent architecture. `CelestialBody` covers the current Sun/Moon/planet callers only; it is not the complete catalogue identity model. Do not map small bodies or satellites into this enum or silently substitute a planet-system barycentre for its centre.
+
+Existing defects remain evidence to investigate, not accepted science: absent events and calculation failures can collapse to null, several calls omit observer elevation, fixed-object calculations need explicit epochs/frames, and moon helpers can return zero when results are missing. Do not copy these semantics into the replacement merely to preserve outputs. `IObservingEphemeris` isolates existing operations but still needs typed event outcomes and scientific metadata; `IAstroEngine` is a second boundary that must converge with it.
+
+## Source investigation and implementation choice
+
+Reviewed primary documentation on 2026-10-11. This is an investigation starting point, not library adoption.
+
+- The [NAIF planetary directory](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/) lists DE440, DE440s, DE442 and DE442s. Short variants are listed at approximately 31 MB, full variants at approximately 114 MB. Compare actual body coverage and dates before selection; directory sizes do not establish the total shipped asset budget. The initial boundary step downloaded no kernels; the subsequent bounded prototype below uses a pinned DE442s download.
+- The [SPK format documentation](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/spk.html) specifies segment types, state computation, centres, coverage and auxiliary kernels. A planetary file alone is not a complete observer/event engine. A reader must reject unsupported segments, missing target chains and out-of-range dates.
+- [NAIF use rules](https://naif.jpl.nasa.gov/naif/rules.html) permit redistribution of unmodified NAIF kernels and inclusion of toolkit modules within a customer-built tool, with stated conditions. Do not equate this to a blanket licence for third-party wrappers or modified kernels. Review exact artifacts and preserve required notices before adoption.
+- [Horizons documentation](https://ssd.jpl.nasa.gov/horizons/manual.html) is the reference for independently generated comparison outputs and their observer, frame and time conventions. Horizons is not a per-screen runtime dependency. Operational API probes still need the project's real contact under the existing plan.
+
+**Proposed investigation:** compare a limited, validated Dart SPK reader with a CSPICE adapter for mobile and an explicit web strategy. Measure binary/assets, platform builds, threading/isolate behaviour and read performance. Do not choose either solely to avoid native build work or because a reader can return a vector. Exact kernels, supplementary data, supported dates, library licences and per-family numerical tolerances remain open deliverables.
+
+## Bounded prototype: evidence and decision
+
+The experimental `SpkType2` reader is implemented in `lib/core/engine/ephemeris/spk_type2.dart` and **has no application callers**. Its contract is geometric J2000 state vectors (km, km/s) at explicit TDB seconds from J2000. It supports only IEEE little/big-endian DAF, J2000 type-2 segments, exact target/centre chains and later-segment precedence. It rejects unsupported frames/types, malformed directories, out-of-coverage requests and missing centres. It does not silently substitute identities.
+
+Selected **for the investigation only**: original `de442s.bsp`, 32,701,440 bytes, SHA-256 `54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c`. Its 14 descriptors cover TDB -4734072000 through 4735368000 seconds from J2000 (1849-12-26 through 2150-01-22 on the ephemeris calendar). This is file coverage, not an accepted application date range. The actual file was inspected, not inferred from the filename. It includes system barycentres 1–9, Sun 10, Mercury 199, Venus 299, Moon 301 and Earth 399. Mars/outer-planet centres 499/599/699/799/899/999 are unavailable in this file; supplemental data or an explicitly justified model is required for those centres.
+
+Independent implementation comparison: **600 vectors against SpiceyPy 8.2.0 / CSPICE N0067**, using the same pinned kernel. Includes coverage endpoints, record boundaries, seeded interior epochs, all segment targets and relative centre chains. Predeclared maximum component tolerances: 1e-5 km and 1e-10 km/s. Largest observed differences: **5.960464477539063e-8 km** and **7.105427357601002e-15 km/s**. Dart VM and compiled JavaScript on V8 both pass. These numbers test the reader, not independent accuracy of the source ephemeris or apparent sky outputs.
+
+| Option | Evidence now | Remaining decision gates |
+| --- | --- | --- |
+| Dart type-2 reader | Numerical parity on Dart VM and dart2js/V8; no FFI dependency; nine synthetic unit tests | Additional segment types if required, scientific transforms/events, device memory and performance, browser/WASM qualification |
+| CSPICE adapter | Independent desktop reference computation works via temporary Python wrapper | Direct Dart FFI/platform integration, Android/iOS builds, native size/threading and separate web strategy have not been prototyped |
+
+**Engineering decision:** retain the Dart reader as the leading candidate for the next experiment, with DE442s as the pinned comparison kernel. Do not select it as the production engine yet. This inference rests on measured numerical portability; there is no measured mobile advantage over CSPICE. Both options still need the same exact identity, source and scientific contracts.
+
+The reader copies the full kernel. Its reported desktop process RSS includes the VM, fixtures and two kernel buffers and is not an app/phone budget. No kernel or Python dependency has been added to app assets or dependencies. Reproduction commands, source attribution and fixture rules are in [the validation README](../scripts/ephemeris/README.md); raw results and source hashes are in [the checkpoint](data/ephemeris-reader-checkpoint.json).
+
+Verification at this prototype checkpoint: **625 Flutter tests passed, 31 skipped, zero failed**; the reader/tooling/tests have **zero analysis findings**. The existing full-app analysis debt is not declared cleared. Reference regeneration is byte-identical on the same host. No UI changed and no device/release qualification was performed.
+
+Next: establish the time-scale, observer/frame and correction contract; investigate supplementary planet-centre data and freeze per-family accuracy limits/reference requests before extending the calculations. Also reconcile the older `lib/core/engine/interfaces/i_astro_engine.dart` contract with the feature-level `IAstroEngine`; identical interface names do not imply interchangeable semantics. Preserve unavailable outcomes until those capabilities are validated.
+
+## Time, observer and reception layer — latest experiment
+
+Implemented and tested, still disconnected from application callers:
+
+- `EphemerisTime` converts explicit TT seconds to TDB using the pinned NAIF DELTET model and converts representable UTC instants only with a caller-supplied, sourced, bounded `UtcTaiOffset`. No implicit future extension of the last leap-second offset. Pre-1972 UTC and leap-second `:60` instants require a separate representation/policy and are not supported here. The [LSK model](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls) is approximate; matching CSPICE does not make it an arbitrarily precise relativistic model.
+- `geodeticToBodyFixed` takes an explicit reference ellipsoid and **ellipsoidal height**, returning its body-fixed rectangular coordinates in kilometres. This is not a J2000 conversion. The app's weather-grid height is mean-sea-level height and cannot be passed through as ellipsoidal height without a verified datum/geoid conversion. [CSPICE georec reference](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/georec_c.html).
+- `lightTimeCorrectedPosition` holds the observer at reception and iterates the target emission time. It returns converged Newtonian reception geometry; no stellar aberration, gravitational deflection or atmospheric refraction is included. It rejects requests whose emission instant falls outside kernel coverage. Compared with CSPICE `CN`, not `CN+S`. [CSPICE correction semantics](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/spkezr_c.html).
+
+The original `naif0012.tls` was downloaded to `/tmp` and pinned at SHA-256 `678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b`. The app has not adopted that table as a current/future UTC policy. Fixtures contain nine historical UTC instants, eight TT epochs and ten explicit ellipsoid sites (poles, antimeridian, negative height and high altitude). The 40 reception vectors cover Sun/Moon/Mercury/Venus and explicitly identified system barycentres, never mislabeled outer-planet centres.
+
+Verification: **654 full-suite tests passed, 31 skipped; 38 focused ephemeris tests passed; prototype code/tooling/tests have zero analysis findings**. All 40 reception vectors pass the predeclared 1e-5 km position-component and 1e-9 second light-time limits; maxima are 3.4570693969726562e-6 km and 3.637978807091713e-12 seconds. Reference regeneration is byte-identical. See [observer layer evidence](data/observer-layer-checkpoint.json). This is model parity, not final apparent-sky accuracy.
+
+### Missing planet-centre candidates
+
+The [NAIF satellite summary](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/aa_summaries.txt) reports the required centre-to-system-barycentre links in these investigation candidates:
+
+| Centre | Candidate | Summary interval (ET) |
+| --- | --- | --- |
+| Mars 499 → 4 | mar099s.bsp | 1995-01-01 to 2050-01-01 |
+| Jupiter 599 → 5 | jup365.bsp | 1600-01-10 to 2200-01-10 |
+| Saturn 699 → 6 | sat441.bsp | 1749-12-30 to 2250-01-06 |
+| Uranus 799 → 7 | ura184_part-2.bsp | 1900-01-01 to 2100-01-24 |
+| Neptune 899 → 8 | nep097.bsp | 1600-01-10 to 2399-12-31 |
+| Pluto 999 → 9 | plu060.bsp | 1800-01-02 to 2199-12-30 |
+
+This is a shortlist extracted from the summary, **not an adopted kernel set**. Only the 43 KB summary was downloaded; no satellite binaries were downloaded. Exact segment types, solution consistency, payload sizes and source rights for any derived packaging still need verification. [Machine-readable inventory](data/ephemeris-centre-candidates.json) includes the summary hash and other reported targets. Several candidates also contain Sun/Earth/barycentre segments: explicit source ownership and priority are required to avoid overriding the planetary solution merely by load order. Do not promise DE442s's full date range when supplementary data covers less.
+
+**Next implementation gate:** choose the Earth-orientation/time-source and height-datum policy, then validate the terrestrial-to-inertial and apparent corrections independently. In parallel qualify the minimal centre supplement set and its storage/delivery budget. A body-fixed position plus a barycentric vector is not yet a topocentric sky position. Existing Meeus/GMST helpers are not authority for substituting UTC for UT1 or omitting precession/nutation. Preserve the requirement to remove Swiss completely before release.
+
+## Required acceptance sequence
+
+1. Freeze input/output conventions: canonical target/centre, UTC input and explicit internal time scales, frame and epoch, observer elevation provenance, geometric/apparent coordinates, refraction policy, event horizon definition and typed unavailable/no-event outcomes. Resolve the catalogue identity and observer contracts rather than introducing parallel ones.
+2. Pin chosen data/library versions, original URLs, SHA-256, byte counts, coverage, required notices and rollback. Establish per-family validity/accuracy tables before comparing implementations.
+3. Store independent reference outputs with full request/response provenance. Cover Sun/Moon/planets, fixed objects and each additional declared family separately; include date boundaries, longitude wrap, DST, polar cases, high elevation and missing inputs. Scripted Sun tests verify interval logic only; Swiss parity is not independent accuracy evidence.
+4. Implement behind the neutral boundaries; propagate unavailable/unsupported outcomes. Verify position, illumination and event calculations separately, then Home/Forecast/catalogue flows and offline behaviour.
+5. Remove Swiss adapters, imports, initialization, package/assets and native linkage. Regenerate platform dependencies and inspect clean release artifacts. Only then mark B6/D2 removal complete.
+
+Checks for the current boundary: 616 Flutter tests passed, 31 skipped; application analysis 869 findings with zero errors; website consistency check passed (53 mirrors). These are refactor checks, not JPL accuracy or release acceptance.

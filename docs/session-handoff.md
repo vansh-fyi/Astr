@@ -10,7 +10,7 @@ Wrapped up as a verified checkpoint at the owner's request. Resume implementatio
 - Weather retains today ±2 local days for the selected location and two recent other locations; extras expire after six days without a visit. Foreground refresh is every 30 minutes.
 - Catalogue scope, 20-object Recents, source-rights and zero-operating-cost gates remain as documented. Do not reopen settled product decisions. No GSD workflow was requested.
 
-## Working changes, not yet accepted
+## Initial checkpoint history (superseded by later implementation below)
 
 **Observer:** injectable last-location storage and clock; explicit fallback choice; selection generation guards; current/manual time modes; IANA timezone and DST-aware weather window. Smart launch uses the shared observer rather than acquiring separate GPS. Home no longer overwrites manual selection with a late launch result. Location selection UI offers the last-known location explicitly. Lifecycle handling now distinguishes permission interruptions and uses a 30-second paused threshold for resume acquisition; unit tests cover the policy, while physical-device behaviour remains unverified.
 
@@ -89,20 +89,50 @@ Checks at this point: `flutter test` 619 passed, 31 skipped, 0 failed; 0 analysi
 
 Remaining for the new look, in order: home layout (fixed 144 mini cards), the place line under the top bar and the highlights feed (pages to write), sky state background migration, conditions/cloud/object graphs on real data (then B5 deletes DarknessCalculator, QualitativeConditionService, prime_view_calculator), the atmospherics and celestial sheets, forecast, catalogue, profile, location and splash screens (Appendix B), then removing the deprecated aliases.
 
+## B6/D2 migration boundary — current session
+
+The owner explicitly prioritised the astronomy replacement before expanding astronomy-dependent graphs. Swiss Ephemeris is being removed, not adopted as the rebuilt app's engine. Do not spend subsequent sessions polishing its implementation; temporary fixes must unblock migration or prevent incorrect outputs and must be labelled as such.
+
+Implemented the first migration slice:
+- `IObservingEphemeris` is the provider's public type; Home/night/highlight/catalogue callers depend on this interface and the existing `CelestialBody` enum. The sky-verdict provider no longer imports `sweph`.
+- Swiss enum translation stays inside the temporary backend via `legacySwissBody`. Unsupported catalogue identities no longer fall through to Swiss's fixed-star enum without a star identity.
+- A guard test rejects Swiss imports outside the five temporary backend files. Sky-verdict tests now inject a fake implementing the interface without extending the Swiss implementation.
+- Generated test doubles and the two affected website source mirrors are refreshed. Code generation also refreshed the previously stale smart-launch mock for the zone-envelope methods.
+
+Verification: **616 tests passed, 31 skipped, zero failed**; `flutter analyze lib` reports **869 findings, zero errors**; website consistency check passes with **53 matching source copies**; `git diff --check` passes. The older 619-test report precedes deletion/replacement of header tests in `d9011c9`; it is not the current suite count. Application analysis warnings/info remain; these counts do not certify scientific accuracy. Full website builds, screenshots and device checks were not rerun for this API/source-mirror-only change.
+
+This is a migration boundary, not the finished engine. `sweph` still exists in `pubspec.yaml`, lockfiles and both backend implementations. The interface deliberately exposes existing semantics; typed event absence, observer elevation, frame/time-scale conventions and provenance still need the D2 scientific contract. See [astronomy replacement](astronomy-replacement.md) for the caller inventory, researched source options and acceptance sequence.
+
+## B6/D2 reader prototype — latest checkpoint
+
+Completed the bounded investigation authorised after the boundary migration. A pure-Dart type-2 SPK reader exists under `lib/core/engine/ephemeris/` but is **not connected to the app**. A pinned 32,701,440-byte DE442s file in `/tmp/astr-de442s.bsp` was compared with independently generated CSPICE reference vectors. The committed fixture contains 600 vectors with source hash, frame, time scale, units and predeclared reader tolerances. Dart VM and dart2js/V8 both pass; maximum position-component disagreement is about 0.06 mm. This is same-kernel implementation parity, not independent physical sky accuracy.
+
+**625 tests passed, 31 skipped, no failures**. New reader/tooling/tests analyze with no findings. The earlier 616 count is historical. See [ephemeris-reader-checkpoint.json](data/ephemeris-reader-checkpoint.json) and [reproduction commands](../scripts/ephemeris/README.md). Temporary Python environment uses SpiceyPy 8.2.0 / CSPICE N0067; no new app dependency, kernel asset or runtime backend was activated. Kernel/reference tooling validates the pinned hash before use.
+
+Dart is the leading experimental candidate, not the production selection. DE442s lacks Mars/outer-planet centres, which the reader explicitly rejects instead of substituting barycentres. Time conversion, Earth rotation, observer altitude/frame, apparent corrections, events, photometry and the other catalogue families are not implemented by this reader. Device memory/performance and browser/WASM qualification remain open. Full-buffer copies are acceptable for this experiment only; desktop RSS is not a phone budget.
+
+## B6/D2 time/observer/light-time layer — latest checkpoint
+
+Implemented bounded UTC/TAI → TT/TDB conversion, explicit-ellipsoid body-fixed site geometry and converged Newtonian reception light time. They remain experimental and disconnected from the app. **654 full-suite tests pass, 31 skip; 38 focused ephemeris tests pass; new prototype code analyzes cleanly.** Nine UTC, eight TT and ten geodetic fixtures pass; 40 CSPICE `CN` vector comparisons pass and emission-before-coverage requests are rejected. Regenerated fixtures are byte-identical. [Current evidence](data/observer-layer-checkpoint.json) supersedes the 625 count for the full suite.
+
+Important finding: weather elevation is mean-sea-level height, not ellipsoidal height. Do not silently use it in geodetic/topocentric calculations. Current/future leap-second validity, UT1/Earth orientation, frame transformation, stellar aberration, deflection, refraction, event and photometric models remain unqualified. The UTC fixtures are historical and do not establish a current production offset policy.
+
+A [centre-kernel shortlist](data/ephemeris-centre-candidates.json) is extracted from the official NAIF summary for Mars through Pluto. No large satellite binaries were downloaded or adopted. Some also carry Sun/Earth/barycentre segments, so load order must not silently override the chosen planetary solution. The next layer must establish explicit source/coverage ownership. See [the replacement plan](astronomy-replacement.md) for precise boundaries and next gates.
+
 ## Next session: start here
 
-1. Read the current diff and preserve unrelated work. Use the durable checkpoint to identify subsequent changes. Do not repeat already-completed fixes or reopen settled design choices.
-2. Finish and verify the remaining **R contract gaps**: adopt the envelope for the catalogue, migrate screens and services from the `Either`/exception adapters to envelopes (weather, zones, light pollution), and dataset-release integrity. Audit remaining mock/fallback callers (for example `riseSetProvider` returns all-null when no selection is resolved, indistinguishable from never rising). The mock `AltitudeGraph` remains visible on the website object-graph page; replace it with real samples before deleting it. The hourly forecast stale comment now matches the 30-minute policy.
-3. Complete visual and device evidence for touched presentation and lifecycle flows. Run the full website TypeScript, lint, both build modes and production HTTP checks required by `website/AGENTS.md`; the consistency check alone is not that gate. Protect any user dev server/output directory. Update component documentation before further UI migration.
-4. Continue A in the main plan's order: aliases/theme, font packaging, token guard, documented components/navigation. Only the seven token mirrors and their passing comparison test are in place; there is no completed theme or navigation migration.
-5. Make scoped commits for subsequent changes after the relevant acceptance checks; keep unrelated edits separate. No blanket staging. The implementation checkpoint is committed; subsequent work still requires its own acceptance checks.
+1. **Continue B6/D2 first**, as authorised by the owner. Use the tested Dart type-2 prototype as the next experiment, while keeping production selection open. Qualify supplemental centre kernels, choose the Earth-orientation/time-source and ellipsoidal-height policy, and freeze per-family apparent-position tolerances; then validate apparent outputs against independent references before wiring the backend. Do not redo the 600-vector reader comparison unless its inputs or implementation change. The existing Swiss backend must not be the accuracy oracle.
+2. Implement the replacement behind the neutral interfaces, migrate both observing operations and `IAstroEngine`, then remove Swiss initialization, dependency, assets and native linkage. Verify clean Android/iOS release artifacts. A neutral interface alone is not removal.
+3. Finish remaining R integration: adopt envelopes for catalogue and remaining screen/service adapters, dataset integrity and typed event failure/absence. Preserve completed observer selection, observing-night and weather/zone envelope work.
+4. Continue C2 from the actual latest state: fixed mini cards, top-bar place/freshness caption and documented sky background are already implemented in `d9011c9` with mirrors in `9b971fe`. Highlights and real-data graph migrations remain; components still follow website → Flutter component → screen. Do not redo Inter packaging, aliases/theme, token guard, shared widgets or navigation.
+5. Complete remaining visual/device qualification and later screens; remove deprecated aliases as their callers migrate. Keep app and website commits separate, and preserve local `CLAUDE.md`/`.planning` work.
 
-Catalogue D0 and B3 source/measurement/validation gates remain open. Do not deploy or publish based on automated unit checks alone. Physical-device qualification and the remaining R/A contracts are substantive work, not documentation-only follow-ups.
+Catalogue D0, B3 calibration/rebuild and scientific release gates remain open. No deployment or production dataset publication is implied by these tests.
 
 ## Workspace and remaining inputs
 
 Pre-existing edits included `.gitignore`, `CLAUDE.md`, `NOTICE`, `README.md`, `docs/next-steps.md`, website guidelines/science pages/manifest/check tooling/navigation, and untracked catalogue planning, reports, scripts and pages. Do not revert them. The implementation/test changes are captured in commit `4e32e35`. Documentation ignore exceptions now expose this handoff, readiness, runtime contracts and baseline JSON for future scoped commits.
 
-No production Worker deployment, dataset publication, bulk source adoption or messages to providers are authorised by this handoff. Catalogue source rights, enforced zero-cost delivery, rebuilt zone validation, tracking removal, sweph replacement and physical-device evidence remain open. Clarity is still present; do not claim no tracking yet. Satoshi embedding rights were checked, but fonts are not packaged; preserve the licence evidence referenced in readiness before temporary files disappear.
+No production Worker deployment, dataset publication, bulk source adoption or messages to providers are authorised by this handoff. Catalogue source rights, enforced zero-cost delivery, rebuilt zone validation, tracking removal, sweph replacement and physical-device evidence remain open. Clarity is still present; do not claim no tracking yet. Inter is bundled and licensed; Satoshi remains fetched, with release packaging still to verify; preserve the licence evidence referenced in readiness before temporary files disappear.
 
 Physical Android/iOS models and a real public JPL contact were requested but not supplied. They do not block local foundation work. Resume without asking the owner to reconfirm the design system or already-authorised implementation.

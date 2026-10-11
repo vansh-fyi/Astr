@@ -5,6 +5,6 @@ import '../../data/services/visibility_service_impl.dart';
 import '../../domain/services/i_visibility_service.dart';
 
 final Provider<IVisibilityService> visibilityServiceProvider = Provider<IVisibilityService>((ProviderRef<IVisibilityService> ref) {
-  final AstronomyService astronomyService = ref.read(astronomyServiceProvider);
+  final IObservingEphemeris astronomyService = ref.read(astronomyServiceProvider);
   return VisibilityServiceImpl(astronomyService);
 });

@@ -33,7 +33,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:go_router/src/router.dart';
-import 'package:sweph/sweph.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:timezone/data/latest.dart' as tz;
 
 class MockLocationService implements ILocationService {
@@ -66,7 +66,7 @@ class MockAstronomyService extends AstronomyService {
 
   @override
   Future<Map<String, DateTime?>> calculateRiseSetTransit({
-    required HeavenlyBody body,
+    required CelestialBody body,
     required DateTime date,
     required double lat,
     required double long,
@@ -81,7 +81,7 @@ class MockAstronomyService extends AstronomyService {
 
   @override
   Future<List<GraphPoint>> calculateAltitudeTrajectory({
-    required HeavenlyBody body,
+    required CelestialBody body,
     required DateTime startTime,
     required double lat,
     required double long,

@@ -24,17 +24,15 @@ import 'package:astr/features/dashboard/presentation/providers/weather_provider.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:sweph/sweph.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
-class FakeEphemeris extends AstronomyService {
-  @override
-  Future<void> checkInitialized() async {}
+class FakeEphemeris extends Fake implements IObservingEphemeris {
 
   /// Dark from 20:00 to 04:00 UTC; the moon stays down.
   @override
   Future<List<GraphPoint>> calculateAltitudeTrajectory({
-    required HeavenlyBody body,
+    required CelestialBody body,
     required DateTime startTime,
     required double lat,
     required double long,
@@ -44,7 +42,7 @@ class FakeEphemeris extends AstronomyService {
         for (int m = 0; m <= duration.inMinutes; m += 15)
           GraphPoint(
             time: startTime.add(Duration(minutes: m)),
-            value: body == HeavenlyBody.SE_MOON
+            value: body == CelestialBody.moon
                 ? -30
                 : (() {
                     final int h = startTime.add(Duration(minutes: m)).hour;

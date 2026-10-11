@@ -6,17 +6,22 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../../catalog/domain/entities/graph_point.dart';
 import '../entities/observing_night.dart';
+import '../entities/celestial_body.dart';
+import '../../data/repositories/legacy_swiss_body.dart';
+import 'i_observing_ephemeris.dart';
+export 'i_observing_ephemeris.dart';
 // Conditional imports for platform-specific functionality
 import 'astronomy_service_mobile.dart'
     if (dart.library.html) 'astronomy_service_web.dart';
 
 /// Provider for the AstronomyService
-final Provider<AstronomyService> astronomyServiceProvider = Provider<AstronomyService>((ProviderRef<AstronomyService> ref) {
+final Provider<IObservingEphemeris> astronomyServiceProvider = Provider<IObservingEphemeris>((Ref ref) {
   return AstronomyService();
 });
 
-/// Service responsible for all astronomical calculations using Swiss Ephemeris
-class AstronomyService {
+/// Temporary Swiss backend for the engine-neutral observing contract.
+/// B6/D2 replaces this implementation; new consumers use IObservingEphemeris.
+class AstronomyService implements IObservingEphemeris {
   bool _isInitialized = false;
 
   /// Initialize the Swiss Ephemeris library
@@ -40,7 +45,7 @@ class AstronomyService {
   /// Calculate Rise, Set, and Transit times for a celestial body
   /// Returns a Map with 'rise', 'set', 'transit' keys as DateTime (or null if not found)
   Future<Map<String, DateTime?>> calculateRiseSetTransit({
-    required HeavenlyBody body,
+    required CelestialBody body,
     String? starName,
     required DateTime date,
     required double lat,
@@ -73,11 +78,11 @@ class AstronomyService {
     final GeoPosition geopos = GeoPosition(long, lat);
 
     // Calculate Rise
-    final double? rise = _calcEvent(body, jd, flags, RiseSetTransitFlag.SE_CALC_RISE, geopos);
+    final double? rise = _calcEvent(legacySwissBody(body), jd, flags, RiseSetTransitFlag.SE_CALC_RISE, geopos);
     // Calculate Set
-    final double? set = _calcEvent(body, jd, flags, RiseSetTransitFlag.SE_CALC_SET, geopos);
+    final double? set = _calcEvent(legacySwissBody(body), jd, flags, RiseSetTransitFlag.SE_CALC_SET, geopos);
     // Calculate Transit (Meridian Crossing)
-    final double? transit = _calcEvent(body, jd, flags, RiseSetTransitFlag.SE_CALC_MTRANSIT, geopos);
+    final double? transit = _calcEvent(legacySwissBody(body), jd, flags, RiseSetTransitFlag.SE_CALC_MTRANSIT, geopos);
 
     return <String, DateTime?>{
       'rise': _jdToLocationTime(rise, location),
@@ -93,7 +98,7 @@ class AstronomyService {
   /// native FFI bindings are incompatible with Dart isolates. Future optimization may
   /// require switching to a pure Dart astronomy library.
   Future<List<GraphPoint>> calculateAltitudeTrajectory({
-    required HeavenlyBody body,
+    required CelestialBody body,
     required DateTime startTime,
     required double lat,
     required double long,
@@ -122,7 +127,7 @@ class AstronomyService {
 
       // Calculate Equatorial Position
       final SwephFlag flags = SwephFlag.SEFLG_EQUATORIAL | SwephFlag.SEFLG_SWIEPH | SwephFlag.SEFLG_SPEED;
-      final CoordinatesWithSpeed xx = Sweph.swe_calc_ut(jd, body, flags);
+      final CoordinatesWithSpeed xx = Sweph.swe_calc_ut(jd, legacySwissBody(body), flags);
 
       // Convert to Horizon Coordinates
       final Coordinates xin = Coordinates(xx.longitude, xx.latitude, xx.distance);

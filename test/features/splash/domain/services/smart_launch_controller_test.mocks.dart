@@ -3,19 +3,20 @@
 // Do not manually edit this file.
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-import 'dart:async' as _i5;
+import 'dart:async' as _i6;
 
-import 'package:astr/core/error/failure.dart' as _i7;
-import 'package:astr/core/services/i_location_service.dart' as _i4;
-import 'package:astr/features/context/domain/entities/geo_location.dart' as _i8;
-import 'package:astr/features/data_layer/models/zone_data.dart' as _i3;
+import 'package:astr/core/data/data_envelope.dart' as _i3;
+import 'package:astr/core/error/failure.dart' as _i8;
+import 'package:astr/core/services/i_location_service.dart' as _i5;
+import 'package:astr/features/context/domain/entities/geo_location.dart' as _i9;
+import 'package:astr/features/data_layer/models/zone_data.dart' as _i4;
 import 'package:astr/features/data_layer/repositories/cached_zone_repository.dart'
-    as _i11;
-import 'package:astr/features/data_layer/services/h3_service.dart' as _i10;
-import 'package:fpdart/fpdart.dart' as _i6;
+    as _i12;
+import 'package:astr/features/data_layer/services/h3_service.dart' as _i11;
+import 'package:fpdart/fpdart.dart' as _i7;
 import 'package:h3_flutter/h3_flutter.dart' as _i2;
 import 'package:mockito/mockito.dart' as _i1;
-import 'package:mockito/src/dummies.dart' as _i9;
+import 'package:mockito/src/dummies.dart' as _i10;
 
 // ignore_for_file: type=lint
 // ignore_for_file: avoid_redundant_argument_values
@@ -41,8 +42,19 @@ class _FakeH3_0 extends _i1.SmartFake implements _i2.H3 {
         );
 }
 
-class _FakeZoneData_1 extends _i1.SmartFake implements _i3.ZoneData {
-  _FakeZoneData_1(
+class _FakeDataEnvelope_1<T> extends _i1.SmartFake
+    implements _i3.DataEnvelope<T> {
+  _FakeDataEnvelope_1(
+    Object parent,
+    Invocation parentInvocation,
+  ) : super(
+          parent,
+          parentInvocation,
+        );
+}
+
+class _FakeZoneData_2 extends _i1.SmartFake implements _i4.ZoneData {
+  _FakeZoneData_2(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -54,33 +66,33 @@ class _FakeZoneData_1 extends _i1.SmartFake implements _i3.ZoneData {
 /// A class which mocks [ILocationService].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockILocationService extends _i1.Mock implements _i4.ILocationService {
+class MockILocationService extends _i1.Mock implements _i5.ILocationService {
   MockILocationService() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
-  _i5.Future<_i6.Either<_i7.Failure, _i8.GeoLocation>> getCurrentLocation() =>
+  _i6.Future<_i7.Either<_i8.Failure, _i9.GeoLocation>> getCurrentLocation() =>
       (super.noSuchMethod(
         Invocation.method(
           #getCurrentLocation,
           [],
         ),
-        returnValue: _i5.Future<_i6.Either<_i7.Failure, _i8.GeoLocation>>.value(
-            _i9.dummyValue<_i6.Either<_i7.Failure, _i8.GeoLocation>>(
+        returnValue: _i6.Future<_i7.Either<_i8.Failure, _i9.GeoLocation>>.value(
+            _i10.dummyValue<_i7.Either<_i8.Failure, _i9.GeoLocation>>(
           this,
           Invocation.method(
             #getCurrentLocation,
             [],
           ),
         )),
-      ) as _i5.Future<_i6.Either<_i7.Failure, _i8.GeoLocation>>);
+      ) as _i6.Future<_i7.Either<_i8.Failure, _i9.GeoLocation>>);
 }
 
 /// A class which mocks [H3Service].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockH3Service extends _i1.Mock implements _i10.H3Service {
+class MockH3Service extends _i1.Mock implements _i11.H3Service {
   MockH3Service() {
     _i1.throwOnMissingStub(this);
   }
@@ -109,7 +121,7 @@ class MockH3Service extends _i1.Mock implements _i10.H3Service {
             resolution,
           ],
         ),
-        returnValue: _i9.dummyValue<BigInt>(
+        returnValue: _i10.dummyValue<BigInt>(
           this,
           Invocation.method(
             #latLonToH3,
@@ -127,50 +139,67 @@ class MockH3Service extends _i1.Mock implements _i10.H3Service {
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockCachedZoneRepository extends _i1.Mock
-    implements _i11.CachedZoneRepository {
+    implements _i12.CachedZoneRepository {
   MockCachedZoneRepository() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
-  _i5.Future<_i3.ZoneData> getZoneData(BigInt? h3Index) => (super.noSuchMethod(
+  _i6.Future<_i3.DataEnvelope<_i4.ZoneData>> getZone(BigInt? h3Index) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #getZone,
+          [h3Index],
+        ),
+        returnValue: _i6.Future<_i3.DataEnvelope<_i4.ZoneData>>.value(
+            _FakeDataEnvelope_1<_i4.ZoneData>(
+          this,
+          Invocation.method(
+            #getZone,
+            [h3Index],
+          ),
+        )),
+      ) as _i6.Future<_i3.DataEnvelope<_i4.ZoneData>>);
+
+  @override
+  _i6.Future<_i4.ZoneData> getZoneData(BigInt? h3Index) => (super.noSuchMethod(
         Invocation.method(
           #getZoneData,
           [h3Index],
         ),
-        returnValue: _i5.Future<_i3.ZoneData>.value(_FakeZoneData_1(
+        returnValue: _i6.Future<_i4.ZoneData>.value(_FakeZoneData_2(
           this,
           Invocation.method(
             #getZoneData,
             [h3Index],
           ),
         )),
-      ) as _i5.Future<_i3.ZoneData>);
+      ) as _i6.Future<_i4.ZoneData>);
 
   @override
-  _i3.ZoneData getZoneDataSync(BigInt? index) => (super.noSuchMethod(
+  _i4.ZoneData getZoneDataSync(BigInt? index) => (super.noSuchMethod(
         Invocation.method(
           #getZoneDataSync,
           [index],
         ),
-        returnValue: _FakeZoneData_1(
+        returnValue: _FakeZoneData_2(
           this,
           Invocation.method(
             #getZoneDataSync,
             [index],
           ),
         ),
-      ) as _i3.ZoneData);
+      ) as _i4.ZoneData);
 
   @override
-  _i5.Future<void> prefetchZones(List<BigInt>? indices) => (super.noSuchMethod(
+  _i6.Future<void> prefetchZones(List<BigInt>? indices) => (super.noSuchMethod(
         Invocation.method(
           #prefetchZones,
           [indices],
         ),
-        returnValue: _i5.Future<void>.value(),
-        returnValueForMissingStub: _i5.Future<void>.value(),
-      ) as _i5.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
   Map<String, dynamic> getCacheStats() => (super.noSuchMethod(
@@ -182,12 +211,12 @@ class MockCachedZoneRepository extends _i1.Mock
       ) as Map<String, dynamic>);
 
   @override
-  _i5.Future<void> clearCache() => (super.noSuchMethod(
+  _i6.Future<void> clearCache() => (super.noSuchMethod(
         Invocation.method(
           #clearCache,
           [],
         ),
-        returnValue: _i5.Future<void>.value(),
-        returnValueForMissingStub: _i5.Future<void>.value(),
-      ) as _i5.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 }

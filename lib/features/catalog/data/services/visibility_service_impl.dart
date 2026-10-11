@@ -1,11 +1,10 @@
 import 'package:fpdart/fpdart.dart';
-import 'package:sweph/sweph.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../astronomy/domain/services/astronomy_service.dart';
 import '../../../context/domain/entities/geo_location.dart';
 import '../../domain/entities/celestial_object.dart';
-import '../../domain/entities/celestial_type.dart';
 import '../../domain/entities/graph_point.dart';
 import '../../domain/entities/time_range.dart';
 import '../../domain/entities/visibility_graph_data.dart';
@@ -15,7 +14,7 @@ import '../../domain/services/i_visibility_service.dart';
 class VisibilityServiceImpl implements IVisibilityService {
 
   const VisibilityServiceImpl(this._astronomyService);
-  final AstronomyService _astronomyService;
+  final IObservingEphemeris _astronomyService;
 
   @override
   Future<Either<Failure, VisibilityGraphData>> calculateVisibility({
@@ -34,7 +33,7 @@ class VisibilityServiceImpl implements IVisibilityService {
       
       // Check for Ephemeris ID first (Planets, Sun, Moon)
       if (object.ephemerisId != null) {
-        final HeavenlyBody? body = _mapToHeavenlyBody(object);
+        final CelestialBody? body = _mapToCelestialBody(object);
         if (body != null) {
         objectCurve = await _astronomyService.calculateAltitudeTrajectory(
             body: body,
@@ -44,7 +43,7 @@ class VisibilityServiceImpl implements IVisibilityService {
             duration: duration,
           );
         } else {
-           return Left(CalculationFailure('Failed to map object with ephemerisId to HeavenlyBody: ${object.name}'));
+           return Left(CalculationFailure('Failed to map object with ephemerisId to CelestialBody: ${object.name}'));
         }
       } 
       // Check for RA/Dec (Stars, DSOs)
@@ -107,14 +106,14 @@ class VisibilityServiceImpl implements IVisibilityService {
 
       // 4. Calculate Sun/Moon Rise/Set Times
       final Map<String, DateTime?> sunTimes = await _astronomyService.calculateRiseSetTransit(
-        body: HeavenlyBody.SE_SUN,
+        body: CelestialBody.sun,
         date: startTime,
         lat: location.latitude,
         long: location.longitude,
       );
       
       final Map<String, DateTime?> moonTimes = await _astronomyService.calculateRiseSetTransit(
-        body: HeavenlyBody.SE_MOON,
+        body: CelestialBody.moon,
         date: startTime,
         lat: location.latitude,
         long: location.longitude,
@@ -134,23 +133,20 @@ class VisibilityServiceImpl implements IVisibilityService {
     }
   }
 
-  HeavenlyBody? _mapToHeavenlyBody(CelestialObject object) {
+  CelestialBody? _mapToCelestialBody(CelestialObject object) {
     final String name = object.name.toLowerCase();
     switch (name) {
-      case 'sun': return HeavenlyBody.SE_SUN;
-      case 'moon': return HeavenlyBody.SE_MOON;
-      case 'mercury': return HeavenlyBody.SE_MERCURY;
-      case 'venus': return HeavenlyBody.SE_VENUS;
-      case 'mars': return HeavenlyBody.SE_MARS;
-      case 'jupiter': return HeavenlyBody.SE_JUPITER;
-      case 'saturn': return HeavenlyBody.SE_SATURN;
-      case 'uranus': return HeavenlyBody.SE_URANUS;
-      case 'neptune': return HeavenlyBody.SE_NEPTUNE;
-      case 'pluto': return HeavenlyBody.SE_PLUTO;
+      case 'sun': return CelestialBody.sun;
+      case 'moon': return CelestialBody.moon;
+      case 'mercury': return CelestialBody.mercury;
+      case 'venus': return CelestialBody.venus;
+      case 'mars': return CelestialBody.mars;
+      case 'jupiter': return CelestialBody.jupiter;
+      case 'saturn': return CelestialBody.saturn;
+      case 'uranus': return CelestialBody.uranus;
+      case 'neptune': return CelestialBody.neptune;
+      case 'pluto': return CelestialBody.pluto;
       default:
-        if (object.type == CelestialType.star) {
-          return HeavenlyBody.SE_FIXSTAR;
-        }
         return null;
     }
   }

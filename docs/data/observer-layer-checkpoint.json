@@ -1,0 +1,58 @@
+{
+  "date": "2026-10-11",
+  "status": "experimental calculation layer; not wired to app",
+  "source": {
+    "kernelSha256": "54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c",
+    "lskSha256": "678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b",
+    "lskUrl": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls"
+  },
+  "reference": {
+    "spiceypy": "8.2.0",
+    "toolkit": "CSPICE_N0067",
+    "scope": "CSPICE model parity; no apparent sky acceptance"
+  },
+  "predeclaredTolerance": {
+    "timeSeconds": 2e-06,
+    "bodyFixedKm": 1e-09,
+    "receptionPositionKm": 1e-05,
+    "lightTimeSeconds": 1e-09
+  },
+  "checks": {
+    "fullFlutter": {
+      "passed": 654,
+      "skipped": 31,
+      "failed": 0
+    },
+    "focusedEphemerisTests": 38,
+    "prototypeAnalysis": "No issues found",
+    "referenceRegeneration": "byte-identical",
+    "lightTime": {
+      "passed": true,
+      "vectors": 40,
+      "maxComponentErrorKm": 3.4570693969726562e-06,
+      "maxLightTimeErrorSeconds": 3.637978807091713e-12,
+      "emissionOutsideCoverageRejected": true,
+      "scope": "Reception CN geometric light time only; not stellar aberration or apparent sky"
+    }
+  },
+  "unverified": [
+    "current/future UTC offset publication and expiry policy",
+    "Earth orientation UT1/polar motion/precession/nutation",
+    "MSL-to-ellipsoid datum transformation",
+    "stellar aberration, gravitational deflection, refraction",
+    "independent apparent sky accuracy and event/magnitude models",
+    "supplemental kernel binary validation and selection",
+    "mobile performance and complete replacement packaging"
+  ],
+  "sha256": {
+    "lib/core/engine/ephemeris/ephemeris_time.dart": "9df52cb641a020e79239c40dca0a6fd230e680fb993d1f85d85b3a6393c1c8d0",
+    "lib/core/engine/ephemeris/geodetic_site.dart": "a4e138899c73e1575cf467601d839aed482c63538df5764dfa278dd861b2e18c",
+    "lib/core/engine/ephemeris/light_time.dart": "0a311c67bd4f5f61d5c5c763c9160037d51d672438e6d0327969742fd4e1a39c",
+    "test/core/engine/ephemeris/observer_layer_test.dart": "7ec0ed7023b4ea583eb56036535594c7780523175c5d1535017ee1e789f56b61",
+    "test/fixtures/ephemeris/observer_layer_reference.json": "2947b63194bbbd39ff22c829aaf91b0a8744a74c7fe2461e18a232626a00de0b",
+    "scripts/ephemeris/generate_layer_reference.py": "f03de5465551fc46f69ffcacfa41c945f826f11b07ffb23dee1b813ab0e4ac5c",
+    "scripts/ephemeris/validate_light_time.dart": "00f313f2e4addbc319c3af03a8d30ade05b790518a31bc494d41f0640cb90221",
+    "scripts/ephemeris/inventory_centres.py": "31c4162ca553588613a93adbc478dfb815f4801f0579594e16b0189aba8dc4ef",
+    "docs/data/ephemeris-centre-candidates.json": "3c6097243c4e5d9f1ed53324516714785fbe06c52789a0623a7c940a305e6b3d"
+  }
+}

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:sweph/sweph.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/providers/observer_selection_provider.dart';
@@ -62,7 +62,7 @@ final FutureProvider<DataEnvelope<SkyVerdict>> skyVerdictProvider =
         h = h.add(const Duration(hours: 1)))
       h,
   ];
-  final AstronomyService ephemeris = ref.watch(astronomyServiceProvider);
+  final IObservingEphemeris ephemeris = ref.watch(astronomyServiceProvider);
   final double lat = selection.location.latitude;
   final double long = selection.location.longitude;
   final Duration span = Duration(hours: hours.length - 1);
@@ -71,9 +71,9 @@ final FutureProvider<DataEnvelope<SkyVerdict>> skyVerdictProvider =
   List<double> hourly(List<GraphPoint> points) =>
       <double>[for (int i = 0; i < hours.length; i++) points[(i * 4).clamp(0, points.length - 1)].value];
   final List<double> sun = hourly(await ephemeris.calculateAltitudeTrajectory(
-      body: HeavenlyBody.SE_SUN, startTime: firstMid, lat: lat, long: long, duration: span));
+      body: CelestialBody.sun, startTime: firstMid, lat: lat, long: long, duration: span));
   final List<double> moon = hourly(await ephemeris.calculateAltitudeTrajectory(
-      body: HeavenlyBody.SE_MOON, startTime: firstMid, lat: lat, long: long, duration: span));
+      body: CelestialBody.moon, startTime: firstMid, lat: lat, long: long, duration: span));
 
   final Map<int, HourlyForecast> byHour = <int, HourlyForecast>{
     for (final HourlyForecast h in forecast.hours) h.time.toUtc().millisecondsSinceEpoch: h,

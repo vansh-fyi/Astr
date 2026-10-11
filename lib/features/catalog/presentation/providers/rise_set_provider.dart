@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lat_lng_to_timezone/lat_lng_to_timezone.dart' as tzmap;
-import 'package:sweph/sweph.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../../core/utils/timezone_helper.dart';
@@ -30,7 +30,7 @@ final Provider<String> locationOffsetLabelProvider = Provider<String>((ProviderR
 });
 
 final FutureProviderFamily<Map<String, DateTime?>, CelestialObject> riseSetProvider = FutureProvider.family<Map<String, DateTime?>, CelestialObject>((FutureProviderRef<Map<String, DateTime?>> ref, CelestialObject object) async {
-  final AstronomyService astronomyService = ref.watch(astronomyServiceProvider);
+  final IObservingEphemeris astronomyService = ref.watch(astronomyServiceProvider);
   final AsyncValue<AstrContext> contextState = ref.watch(astrContextProvider);
   
   if (!contextState.hasValue) {
@@ -39,12 +39,12 @@ final FutureProviderFamily<Map<String, DateTime?>, CelestialObject> riseSetProvi
   
   final AstrContext astrContext = contextState.value!;
   
-  // First, try to map to HeavenlyBody for planets/sun/moon ONLY
+  // First, try to map to CelestialBody for planets/sun/moon ONLY
   // (Stars use trajectory-based path for consistency with visibility graph)
-  final HeavenlyBody? body = _mapToHeavenlyBody(object);
+  final CelestialBody? body = _mapToCelestialBody(object);
   
   if (body != null) {
-    // Use sweph for planets, sun, moon
+    // Use the observing engine for planets, Sun and Moon
     try {
       return await astronomyService.calculateRiseSetTransit(
         body: body,
@@ -208,22 +208,22 @@ final FutureProviderFamily<Map<String, DateTime?>, CelestialObject> riseSetProvi
   return <String, DateTime?>{'rise': null, 'set': null, 'transit': null};
 });
 
-/// Maps only planets, sun, and moon to HeavenlyBody.
+/// Maps only planets, sun, and moon to CelestialBody.
 /// Stars, DSOs, and constellations should NOT be mapped here - 
 /// they use the trajectory-based calculation instead.
-HeavenlyBody? _mapToHeavenlyBody(CelestialObject object) {
+CelestialBody? _mapToCelestialBody(CelestialObject object) {
   final String name = object.name.toLowerCase();
   switch (name) {
-    case 'sun': return HeavenlyBody.SE_SUN;
-    case 'moon': return HeavenlyBody.SE_MOON;
-    case 'mercury': return HeavenlyBody.SE_MERCURY;
-    case 'venus': return HeavenlyBody.SE_VENUS;
-    case 'mars': return HeavenlyBody.SE_MARS;
-    case 'jupiter': return HeavenlyBody.SE_JUPITER;
-    case 'saturn': return HeavenlyBody.SE_SATURN;
-    case 'uranus': return HeavenlyBody.SE_URANUS;
-    case 'neptune': return HeavenlyBody.SE_NEPTUNE;
-    case 'pluto': return HeavenlyBody.SE_PLUTO;
+    case 'sun': return CelestialBody.sun;
+    case 'moon': return CelestialBody.moon;
+    case 'mercury': return CelestialBody.mercury;
+    case 'venus': return CelestialBody.venus;
+    case 'mars': return CelestialBody.mars;
+    case 'jupiter': return CelestialBody.jupiter;
+    case 'saturn': return CelestialBody.saturn;
+    case 'uranus': return CelestialBody.uranus;
+    case 'neptune': return CelestialBody.neptune;
+    case 'pluto': return CelestialBody.pluto;
     default:
       // Stars, DSOs, and constellations use trajectory-based path
       return null;

@@ -8,7 +8,7 @@ import '../../../context/presentation/providers/astr_context_provider.dart';
 /// The observing night for the shared observer selection. Waits for a resolved
 /// selection rather than inventing a window around the device clock.
 final FutureProvider<ObservingNight> nightWindowProvider = FutureProvider<ObservingNight>((FutureProviderRef<ObservingNight> ref) async {
-  final AstronomyService astronomyService = ref.watch(astronomyServiceProvider);
+  final IObservingEphemeris astronomyService = ref.watch(astronomyServiceProvider);
   final AstrContext astrContext = await ref.watch(astrContextProvider.future);
   return astronomyService.getObservingNight(
     instant: astrContext.selectedDate,

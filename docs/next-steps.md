@@ -251,6 +251,8 @@ The website guidelines settle typography, navigation styling, component choice, 
 
 ## 11. Execution order
 
+**Current owner-authorised priority:** A3–A6, C1 and part of C2 have been implemented (see the handoff). Continue B6/D2's engine boundary and JPL replacement before expanding astronomy-dependent graphs. Preserve completed work. Do not treat the historical starting sequence below as an instruction to redo foundations or extend Swiss Ephemeris.
+
 1. Start R1 baseline and R2–R3 contracts; execute the bounded D0 evidence tasks in [execution readiness](execution-readiness.md). Freeze catalogue-specific choices only when their evidence gates pass. Reconcile authoritative docs. Start GSD only if explicitly requested.
 2. A2: copy the tokens and add the match test.
 3. A4 step 1 and 2: the aliases and the new theme. Run the app and the tests.

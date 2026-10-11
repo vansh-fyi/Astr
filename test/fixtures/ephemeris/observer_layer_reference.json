@@ -1,0 +1,647 @@
+{
+  "sources": {
+    "kernelSha256": "54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c",
+    "lskSha256": "678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b",
+    "lskUrl": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls"
+  },
+  "reference": {
+    "spiceypy": "8.2.0",
+    "toolkit": "CSPICE_N0067",
+    "scope": "CSPICE model parity; no apparent sky acceptance"
+  },
+  "tolerance": {
+    "timeSeconds": 2e-06,
+    "bodyFixedKm": 1e-09,
+    "receptionPositionKm": 1e-05,
+    "lightTimeSeconds": 1e-09
+  },
+  "utc": [
+    {
+      "utc": "1972-01-01T00:00:00.000000Z",
+      "taiMinusUtcSeconds": 10,
+      "tdbSeconds": -883655957.8160794
+    },
+    {
+      "utc": "1972-06-30T23:59:59.500000Z",
+      "taiMinusUtcSeconds": 10,
+      "tdbSeconds": -867931158.3159056
+    },
+    {
+      "utc": "1972-07-01T00:00:00.500000Z",
+      "taiMinusUtcSeconds": 11,
+      "tdbSeconds": -867931156.3159056
+    },
+    {
+      "utc": "1999-01-01T00:00:00.000000Z",
+      "taiMinusUtcSeconds": 32,
+      "tdbSeconds": -31579135.816079672
+    },
+    {
+      "utc": "2000-01-01T12:00:00.000000Z",
+      "taiMinusUtcSeconds": 32,
+      "tdbSeconds": 64.18392728473108
+    },
+    {
+      "utc": "2015-06-30T23:59:59.500000Z",
+      "taiMinusUtcSeconds": 35,
+      "tdbSeconds": 488980866.684127
+    },
+    {
+      "utc": "2015-07-01T00:00:00.500000Z",
+      "taiMinusUtcSeconds": 36,
+      "tdbSeconds": 488980868.684127
+    },
+    {
+      "utc": "2016-12-31T23:59:59.500000Z",
+      "taiMinusUtcSeconds": 36,
+      "tdbSeconds": 536500867.6839298
+    },
+    {
+      "utc": "2017-01-01T00:00:00.500000Z",
+      "taiMinusUtcSeconds": 37,
+      "tdbSeconds": 536500869.6839298
+    }
+  ],
+  "tt": [
+    {
+      "ttSeconds": -4000000000.0,
+      "tdbSeconds": -3999999999.9983435
+    },
+    {
+      "ttSeconds": -1000000000.0,
+      "tdbSeconds": -999999999.9984533
+    },
+    {
+      "ttSeconds": -1.0,
+      "tdbSeconds": -1.000072737111279
+    },
+    {
+      "ttSeconds": 0.0,
+      "tdbSeconds": -7.273677619130569e-05
+    },
+    {
+      "ttSeconds": 1.0,
+      "tdbSeconds": 0.9999272635588965
+    },
+    {
+      "ttSeconds": 844128069.184,
+      "tdbSeconds": 844128069.1823473
+    },
+    {
+      "ttSeconds": 1000000000.0,
+      "tdbSeconds": 999999999.9985099
+    },
+    {
+      "ttSeconds": 4000000000.0,
+      "tdbSeconds": 3999999999.998347
+    }
+  ],
+  "ellipsoid": {
+    "equatorialRadiusKm": 6378.137,
+    "flattening": 0.0033528106647474805
+  },
+  "sites": [
+    {
+      "latitudeDegrees": 0,
+      "longitudeDegrees": 0,
+      "ellipsoidHeightMetres": 0,
+      "bodyFixedKm": [
+        6378.137,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "latitudeDegrees": 0,
+      "longitudeDegrees": 90,
+      "ellipsoidHeightMetres": 100,
+      "bodyFixedKm": [
+        3.9055437631266085e-13,
+        6378.237,
+        0.0
+      ]
+    },
+    {
+      "latitudeDegrees": 90,
+      "longitudeDegrees": 0,
+      "ellipsoidHeightMetres": 0,
+      "bodyFixedKm": [
+        3.9186209248144715e-13,
+        0.0,
+        6356.752314245179
+      ]
+    },
+    {
+      "latitudeDegrees": -90,
+      "longitudeDegrees": -180,
+      "ellipsoidHeightMetres": 0,
+      "bodyFixedKm": [
+        -3.9186209248144715e-13,
+        -4.798926572645884e-29,
+        -6356.752314245179
+      ]
+    },
+    {
+      "latitudeDegrees": 51.5,
+      "longitudeDegrees": 0,
+      "ellipsoidHeightMetres": 150,
+      "bodyFixedKm": [
+        3978.741907860297,
+        0.0,
+        4968.4798485145575
+      ]
+    },
+    {
+      "latitudeDegrees": -33.86,
+      "longitudeDegrees": 151.21,
+      "ellipsoidHeightMetres": 50,
+      "bodyFixedKm": [
+        -4646.595529620625,
+        2553.4315228573837,
+        -3533.589736855922
+      ]
+    },
+    {
+      "latitudeDegrees": 27.99,
+      "longitudeDegrees": 86.93,
+      "ellipsoidHeightMetres": 8849,
+      "bodyFixedKm": [
+        302.2728041674447,
+        5635.953938603406,
+        2979.6797451086422
+      ]
+    },
+    {
+      "latitudeDegrees": 31.5,
+      "longitudeDegrees": 35.5,
+      "ellipsoidHeightMetres": -430,
+      "bodyFixedKm": [
+        4431.121217524325,
+        3160.68804747144,
+        3313.0623431777003
+      ]
+    },
+    {
+      "latitudeDegrees": 10,
+      "longitudeDegrees": 180,
+      "ellipsoidHeightMetres": 0,
+      "bodyFixedKm": [
+        -6281.872829603455,
+        7.693075453424598e-13,
+        1100.2485477353616
+      ]
+    },
+    {
+      "latitudeDegrees": 10,
+      "longitudeDegrees": -180,
+      "ellipsoidHeightMetres": 0,
+      "bodyFixedKm": [
+        -6281.872829603455,
+        -7.693075453424598e-13,
+        1100.2485477353616
+      ]
+    }
+  ],
+  "receptionPositions": [
+    {
+      "target": 10,
+      "observer": 399,
+      "receptionTdbSeconds": -3000000000.0,
+      "j2000Km": [
+        -32873174.238621492,
+        -131755959.96414897,
+        -57157040.77099669
+      ],
+      "lightTimeSeconds": 491.45217304919095
+    },
+    {
+      "target": 10,
+      "observer": 399,
+      "receptionTdbSeconds": 0,
+      "j2000Km": [
+        26499029.10494934,
+        -132757411.59766386,
+        -57556715.89375744
+      ],
+      "lightTimeSeconds": 490.68519244228565
+    },
+    {
+      "target": 10,
+      "observer": 399,
+      "receptionTdbSeconds": 844128069.184,
+      "j2000Km": [
+        -148332289.9253553,
+        -19030340.043170873,
+        -8247880.151329944
+      ],
+      "lightTimeSeconds": 499.59672575919996
+    },
+    {
+      "target": 10,
+      "observer": 399,
+      "receptionTdbSeconds": 3000000000.0,
+      "j2000Km": [
+        81608418.44298825,
+        -112466614.33021808,
+        -48732667.606463805
+      ],
+      "lightTimeSeconds": 491.18427179264734
+    },
+    {
+      "target": 301,
+      "observer": 399,
+      "receptionTdbSeconds": -3000000000.0,
+      "j2000Km": [
+        8467.299756713212,
+        -361128.45867957175,
+        -121846.97719965875
+      ],
+      "lightTimeSeconds": 1.2716281647220402
+    },
+    {
+      "target": 301,
+      "observer": 399,
+      "receptionTdbSeconds": 0,
+      "j2000Km": [
+        -291569.2678985186,
+        -266709.1877191812,
+        -76099.15547486395
+      ],
+      "lightTimeSeconds": 1.3423106193006942
+    },
+    {
+      "target": 301,
+      "observer": 399,
+      "receptionTdbSeconds": 844128069.184,
+      "j2000Km": [
+        121783.1305643022,
+        305579.81131165475,
+        167946.65157359373
+      ],
+      "lightTimeSeconds": 1.2320045684720933
+    },
+    {
+      "target": 301,
+      "observer": 399,
+      "receptionTdbSeconds": 3000000000.0,
+      "j2000Km": [
+        -397588.67764283717,
+        49791.97473210096,
+        61125.27918408066
+      ],
+      "lightTimeSeconds": 1.352034887011128
+    },
+    {
+      "target": 199,
+      "observer": 399,
+      "receptionTdbSeconds": -3000000000.0,
+      "j2000Km": [
+        19015510.73630994,
+        -152609507.27890593,
+        -73688485.15168619
+      ],
+      "lightTimeSeconds": 568.8343167756381
+    },
+    {
+      "target": 199,
+      "observer": 399,
+      "receptionTdbSeconds": 0,
+      "j2000Km": [
+        7011172.174449354,
+        -192679346.29277742,
+        -87543556.25334577
+      ],
+      "lightTimeSeconds": 706.3243247571119
+    },
+    {
+      "target": 199,
+      "observer": 399,
+      "receptionTdbSeconds": 844128069.184,
+      "j2000Km": [
+        -149915357.05533743,
+        -80350556.98143834,
+        -40841379.600034915
+      ],
+      "lightTimeSeconds": 583.487841626035
+    },
+    {
+      "target": 199,
+      "observer": 399,
+      "receptionTdbSeconds": 3000000000.0,
+      "j2000Km": [
+        26454204.72020345,
+        -106826695.31431672,
+        -40013848.62842989
+      ],
+      "lightTimeSeconds": 390.6101905434291
+    },
+    {
+      "target": 299,
+      "observer": 399,
+      "receptionTdbSeconds": -3000000000.0,
+      "j2000Km": [
+        74632681.62222074,
+        -143167495.2857813,
+        -69099188.72645806
+      ],
+      "lightTimeSeconds": 585.798448648859
+    },
+    {
+      "target": 299,
+      "observer": 399,
+      "receptionTdbSeconds": 0,
+      "j2000Km": [
+        -80958248.27287994,
+        -139661764.27455467,
+        -53862302.14085544
+      ],
+      "lightTimeSeconds": 567.655080291402
+    },
+    {
+      "target": 299,
+      "observer": 399,
+      "receptionTdbSeconds": 844128069.184,
+      "j2000Km": [
+        -40315277.33250174,
+        -26421862.610034294,
+        -18407523.017697316
+      ],
+      "lightTimeSeconds": 172.10980657300706
+    },
+    {
+      "target": 299,
+      "observer": 399,
+      "receptionTdbSeconds": 3000000000.0,
+      "j2000Km": [
+        188079120.78536177,
+        -91380335.81529516,
+        -45969725.425637335
+      ],
+      "lightTimeSeconds": 714.1492540010514
+    },
+    {
+      "target": 4,
+      "observer": 399,
+      "receptionTdbSeconds": -3000000000.0,
+      "j2000Km": [
+        -265612077.62635112,
+        -53500367.40188509,
+        -14921696.253778845
+      ],
+      "lightTimeSeconds": 905.1501405051373
+    },
+    {
+      "target": 4,
+      "observer": 399,
+      "receptionTdbSeconds": 0,
+      "j2000Km": [
+        234546091.26864094,
+        -132569864.08784132,
+        -63095972.77146049
+      ],
+      "lightTimeSeconds": 923.0010819523076
+    },
+    {
+      "target": 4,
+      "observer": 399,
+      "receptionTdbSeconds": 844128069.184,
+      "j2000Km": [
+        -130280491.48536839,
+        192487559.34693164,
+        88283605.14555855
+      ],
+      "lightTimeSeconds": 829.3510420863423
+    },
+    {
+      "target": 4,
+      "observer": 399,
+      "receptionTdbSeconds": 3000000000.0,
+      "j2000Km": [
+        -163235329.96017933,
+        -136332986.2870561,
+        -53115604.29670486
+      ],
+      "lightTimeSeconds": 731.2111744546163
+    },
+    {
+      "target": 5,
+      "observer": 399,
+      "receptionTdbSeconds": -3000000000.0,
+      "j2000Km": [
+        602751648.9453818,
+        226003809.48936075,
+        80713898.56631118
+      ],
+      "lightTimeSeconds": 2164.0624763609794
+    },
+    {
+      "target": 5,
+      "observer": 399,
+      "receptionTdbSeconds": 0,
+      "j2000Km": [
+        625084835.3644772,
+        276605474.8968328,
+        103327133.62432203
+      ],
+      "lightTimeSeconds": 2305.982744028158
+    },
+    {
+      "target": 5,
+      "observer": 399,
+      "receptionTdbSeconds": 844128069.184,
+      "j2000Km": [
+        -670898693.1635058,
+        525625088.0378415,
+        237926570.54321718
+      ],
+      "lightTimeSeconds": 2951.610354020643
+    },
+    {
+      "target": 5,
+      "observer": 399,
+      "receptionTdbSeconds": 3000000000.0,
+      "j2000Km": [
+        636721360.8933241,
+        348593133.161474,
+        135373583.12028623
+      ],
+      "lightTimeSeconds": 2463.0885754350884
+    },
+    {
+      "target": 6,
+      "observer": 399,
+      "receptionTdbSeconds": -3000000000.0,
+      "j2000Km": [
+        1140695713.9451392,
+        -939385996.76147,
+        -440874582.02169263
+      ],
+      "lightTimeSeconds": 5143.817015645079
+    },
+    {
+      "target": 6,
+      "observer": 399,
+      "receptionTdbSeconds": 0,
+      "j2000Km": [
+        984916207.0851494,
+        790931912.7276486,
+        282731894.42239064
+      ],
+      "lightTimeSeconds": 4317.781451180943
+    },
+    {
+      "target": 6,
+      "observer": 399,
+      "receptionTdbSeconds": 844128069.184,
+      "j2000Km": [
+        1236725924.5789926,
+        247559117.12411058,
+        42216477.193372786
+      ],
+      "lightTimeSeconds": 4209.466229250433
+    },
+    {
+      "target": 6,
+      "observer": 399,
+      "receptionTdbSeconds": 3000000000.0,
+      "j2000Km": [
+        -908891785.0097178,
+        744796851.2944354,
+        348237453.8607335
+      ],
+      "lightTimeSeconds": 4088.1351382815023
+    },
+    {
+      "target": 7,
+      "observer": 399,
+      "receptionTdbSeconds": -3000000000.0,
+      "j2000Km": [
+        31688659.36450823,
+        -2777697795.4293227,
+        -1216978184.426097
+      ],
+      "lightTimeSeconds": 10116.204996453318
+    },
+    {
+      "target": 7,
+      "observer": 399,
+      "receptionTdbSeconds": 0,
+      "j2000Km": [
+        2185425776.715317,
+        -2003712438.9849432,
+        -907544180.0860761
+      ],
+      "lightTimeSeconds": 10342.953848908375
+    },
+    {
+      "target": 7,
+      "observer": 399,
+      "receptionTdbSeconds": 844128069.184,
+      "j2000Km": [
+        1187479448.7966306,
+        2354294733.1221943,
+        1012293916.039118
+      ],
+      "lightTimeSeconds": 9421.370160744396
+    },
+    {
+      "target": 7,
+      "observer": 399,
+      "receptionTdbSeconds": 3000000000.0,
+      "j2000Km": [
+        3086141976.513733,
+        -107242074.16045712,
+        -88888058.58770233
+      ],
+      "lightTimeSeconds": 10304.74147550313
+    },
+    {
+      "target": 8,
+      "observer": 399,
+      "receptionTdbSeconds": -3000000000.0,
+      "j2000Km": [
+        -653925489.1483247,
+        3964250237.5948243,
+        1634827029.3370156
+      ],
+      "lightTimeSeconds": 14468.977697279459
+    },
+    {
+      "target": 8,
+      "observer": 399,
+      "receptionTdbSeconds": 0,
+      "j2000Km": [
+        2541476231.762604,
+        -3570576088.3052583,
+        -1527286694.139121
+      ],
+      "lightTimeSeconds": 15481.370406086842
+    },
+    {
+      "target": 8,
+      "observer": 399,
+      "receptionTdbSeconds": 844128069.184,
+      "j2000Km": [
+        4315295925.806594,
+        213153779.5085445,
+        -24335892.52905326
+      ],
+      "lightTimeSeconds": 14412.055736359938
+    },
+    {
+      "target": 8,
+      "observer": 399,
+      "receptionTdbSeconds": 3000000000.0,
+      "j2000Km": [
+        -3954149588.7936606,
+        1716348307.884547,
+        800309481.4858333
+      ],
+      "lightTimeSeconds": 14624.282964285645
+    },
+    {
+      "target": 9,
+      "observer": 399,
+      "receptionTdbSeconds": -3000000000.0,
+      "j2000Km": [
+        918074704.0305616,
+        6487212553.532893,
+        1721703084.6862814
+      ],
+      "lightTimeSeconds": 22596.610072024483
+    },
+    {
+      "target": 9,
+      "observer": 399,
+      "receptionTdbSeconds": 0,
+      "j2000Km": [
+        -1450914067.1036353,
+        -4318306065.483279,
+        -918262665.990199
+      ],
+      "lightTimeSeconds": 15501.267672888862
+    },
+    {
+      "target": 9,
+      "observer": 399,
+      "receptionTdbSeconds": 844128069.184,
+      "j2000Km": [
+        2838392595.55288,
+        -3893523532.0114117,
+        -2117123101.3855205
+      ],
+      "lightTimeSeconds": 17555.173869509876
+    },
+    {
+      "target": 9,
+      "observer": 399,
+      "receptionTdbSeconds": 3000000000.0,
+      "j2000Km": [
+        6258010396.2745,
+        3668132942.8627353,
+        -729648087.4848183
+      ],
+      "lightTimeSeconds": 24318.236311400553
+    }
+  ]
+}

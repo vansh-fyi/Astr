@@ -1,0 +1,139 @@
+{
+  "source": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/aa_summaries.txt",
+  "sourceSha256": "550672e14f58f8b11c70352360d4f48204a62ecd3029da266401b27a9a06979f",
+  "selection": "Investigation shortlist, not complete satellite coverage or adopted kernel set",
+  "candidates": [
+    {
+      "file": "mar099s.bsp",
+      "target": 499,
+      "centre": 4,
+      "sourceUrl": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/mar099s.bsp",
+      "summaryIntervalsEt": [
+        "1995 JAN 01 00:00:00.000            2050 JAN 01 00:00:00.000"
+      ],
+      "alsoReportsTargets": [
+        3,
+        4,
+        10,
+        399,
+        401,
+        402
+      ],
+      "status": "summary-only candidate; binary types, consistency, size and packaging not qualified"
+    },
+    {
+      "file": "jup365.bsp",
+      "target": 599,
+      "centre": 5,
+      "sourceUrl": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/jup365.bsp",
+      "summaryIntervalsEt": [
+        "1600 JAN 10 00:00:00.000            2200 JAN 10 00:00:00.000"
+      ],
+      "alsoReportsTargets": [
+        3,
+        5,
+        10,
+        399,
+        501,
+        502,
+        503,
+        504,
+        505,
+        514,
+        515,
+        516
+      ],
+      "status": "summary-only candidate; binary types, consistency, size and packaging not qualified"
+    },
+    {
+      "file": "sat441.bsp",
+      "target": 699,
+      "centre": 6,
+      "sourceUrl": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/sat441.bsp",
+      "summaryIntervalsEt": [
+        "1749 DEC 30 00:00:00.000            2250 JAN 06 00:00:00.000"
+      ],
+      "alsoReportsTargets": [
+        3,
+        6,
+        10,
+        399,
+        601,
+        602,
+        603,
+        604,
+        605,
+        606,
+        607,
+        608,
+        609,
+        612,
+        613,
+        614,
+        632,
+        634
+      ],
+      "status": "summary-only candidate; binary types, consistency, size and packaging not qualified"
+    },
+    {
+      "file": "ura184_part-2.bsp",
+      "target": 799,
+      "centre": 7,
+      "sourceUrl": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/ura184_part-2.bsp",
+      "summaryIntervalsEt": [
+        "1900 JAN 01 00:00:00.000            2100 JAN 24 00:00:00.000"
+      ],
+      "alsoReportsTargets": [
+        3,
+        7,
+        10,
+        399,
+        713,
+        714,
+        715,
+        725,
+        726,
+        727
+      ],
+      "status": "summary-only candidate; binary types, consistency, size and packaging not qualified"
+    },
+    {
+      "file": "nep097.bsp",
+      "target": 899,
+      "centre": 8,
+      "sourceUrl": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/nep097.bsp",
+      "summaryIntervalsEt": [
+        "1600 JAN 10 00:00:00.000            2399 DEC 31 00:00:00.000"
+      ],
+      "alsoReportsTargets": [
+        3,
+        8,
+        10,
+        399,
+        801
+      ],
+      "status": "summary-only candidate; binary types, consistency, size and packaging not qualified"
+    },
+    {
+      "file": "plu060.bsp",
+      "target": 999,
+      "centre": 9,
+      "sourceUrl": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/plu060.bsp",
+      "summaryIntervalsEt": [
+        "1800 JAN 02 00:00:00.000            2199 DEC 30 00:00:00.000"
+      ],
+      "alsoReportsTargets": [
+        3,
+        9,
+        10,
+        399,
+        901,
+        902,
+        903,
+        904,
+        905
+      ],
+      "status": "summary-only candidate; binary types, consistency, size and packaging not qualified"
+    }
+  ]
+}

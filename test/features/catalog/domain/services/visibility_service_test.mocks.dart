@@ -5,6 +5,8 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _i3;
 
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart'
+    as _i4;
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart'
     as _i6;
 import 'package:astr/features/astronomy/domain/services/astronomy_service.dart'
@@ -12,7 +14,6 @@ import 'package:astr/features/astronomy/domain/services/astronomy_service.dart'
 import 'package:astr/features/catalog/domain/entities/graph_point.dart' as _i5;
 import 'package:mockito/mockito.dart' as _i1;
 import 'package:mockito/src/dummies.dart' as _i7;
-import 'package:sweph/sweph.dart' as _i4;
 
 // ignore_for_file: type=lint
 // ignore_for_file: avoid_redundant_argument_values
@@ -48,7 +49,7 @@ class MockAstronomyService extends _i1.Mock implements _i2.AstronomyService {
 
   @override
   _i3.Future<Map<String, DateTime?>> calculateRiseSetTransit({
-    required _i4.HeavenlyBody? body,
+    required _i4.CelestialBody? body,
     String? starName,
     required DateTime? date,
     required double? lat,
@@ -72,7 +73,7 @@ class MockAstronomyService extends _i1.Mock implements _i2.AstronomyService {
 
   @override
   _i3.Future<List<_i5.GraphPoint>> calculateAltitudeTrajectory({
-    required _i4.HeavenlyBody? body,
+    required _i4.CelestialBody? body,
     required DateTime? startTime,
     required double? lat,
     required double? long,

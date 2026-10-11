@@ -54,7 +54,7 @@ class VisibilityGraphNotifier extends StateNotifier<VisibilityGraphState> {
   final String objectId;
   final CelestialObject? _object;
 
-  final AstronomyService _astronomyService;
+  final IObservingEphemeris _astronomyService;
 
   /// Calculate visibility graph data
   int _generation = 0;
@@ -144,7 +144,7 @@ final StateNotifierProviderFamily<VisibilityGraphNotifier, VisibilityGraphState,
     // Watch context to trigger rebuild when location/date changes
     ref.watch(astrContextProvider);
     
-    final AstronomyService astronomyService = ref.read(astronomyServiceProvider);
+    final IObservingEphemeris astronomyService = ref.read(astronomyServiceProvider);
     
     // Watch object detail to trigger rebuild when object is loaded
     final ObjectDetailState objectState = ref.watch(objectDetailNotifierProvider(objectId));

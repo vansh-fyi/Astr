@@ -54,3 +54,13 @@ Install into staging, verify bytes/hash/schema/coverage and available storage in
 7. Scientific calculations with stale/missing weather or unsupported orbital dates: availability is explicit; no mock or assumed inputs produce confident guidance.
 
 Implement these tests against repository boundaries and controllable clocks/network fixtures. Live provider calls do not belong in routine unit tests. R2/R3 acceptance requires the implemented fixtures to pass; this contract alone does not close R.
+
+## B6/D2 observer and time conventions — 2026-10-11
+
+The experimental ephemeris layer is not yet the active app backend. Inputs to the SPK reader are explicit TDB seconds from J2000, with geometric J2000 outputs. UTC conversion requires a sourced offset valid for the requested instant; no implicit extension beyond verified validity. Earth rotation additionally requires its own UT1/Earth-orientation policy; UTC, TT, TDB and UT1 are not interchangeable.
+
+Weather-grid elevation is above mean sea level. Geodetic-to-body-fixed calculation requires ellipsoidal height and an explicit reference ellipsoid. Until a verified datum/geoid transformation or correctly identified height source exists, do not silently use the weather height for topocentric calculations. Body-fixed coordinates must be transformed with the chosen Earth-orientation model before combination with inertial vectors.
+
+Reception light-time correction is a distinct operation from stellar aberration, deflection and refraction. Record applied corrections and frames; do not label a partial correction as a complete apparent position. Exact target identities remain mandatory: a planet-system barycentre is not that planet's centre. Kernel combination must explicitly own conflicting target segments and compute intersected coverage, including retarded emission instants.
+
+See [the replacement investigation](astronomy-replacement.md) and [latest validation evidence](data/observer-layer-checkpoint.json). Numerical parity fixtures do not waive independent scientific or device acceptance.
