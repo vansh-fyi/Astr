@@ -55,7 +55,7 @@ AstrTopBar(
 
 <DartExcerpt file="content/flutter/astr_nav.dart" symbols={["AstrNavTab", "AstrNavBar", "_AstrNavItem", "_astrBarPath", "_AstrNavBarPainter", "AstrTopBar"]} />
 
-<SourceExcerpt file="lib/app/router/scaffold_with_nav_bar.dart" symbols={["NavBarClipper", "NotchShinePainter", "_NavBarItem"]} />
+<SourceExcerpt file="lib/app/router/scaffold_with_nav_bar.dart" symbols={["ScaffoldWithNavBar"]} />
 
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppNavBar />
@@ -67,7 +67,7 @@ AstrTopBar(
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-navbar", ".app-navbar.is-bottom > svg", ".app-navbar-items", ".app-navbar-gap", ".app-tile.is-round", ".app-navbar-tab", ".app-navbar-tab[data-active] .app-micro", ".app-navbar-action", ".app-navbar.is-top", ".app-navbar-date"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab starts with <code>AstrNavBar</code> and <code>AstrTopBar</code> from <code>astr_nav.dart</code>, which draw the same shapes as the web bar from the same tokens. The tabs and the centre action are glass tiles; inactive tabs use the neutral space grey tone. The app source below them is the shell they replace.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrNavBar</code> and <code>AstrTopBar</code> from <code>astr_nav.dart</code>, which draw the same shapes as the web bar from the same tokens. The tabs and the centre action are glass tiles; inactive tabs use the neutral space grey tone. The app source below them is the shell that uses them: it only wires the selection, the date range and the tabs.</DocNote>
 
 </DocSection>
 
@@ -102,7 +102,7 @@ AstrTopBar(
 
 </DocSection>
 
-<DocSection id="tokens" title="Design tokens" description="Every value on this component is a system token. The last column is what the app widget uses today, so the gap to close is visible.">
+<DocSection id="tokens" title="Design tokens" description="Every value on this component is a system token. The last column is what the app uses today.">
 
 <DocTable
   head={["Role", "CSS token", "Dart token", "App widget today"]}
@@ -111,55 +111,55 @@ AstrTopBar(
     "Bottom bar height",
     "--spacing-f89",
     "AstrSpace.f89",
-    "70 + safe area"
+    "same, through AstrNavBar"
   ],
   [
     "Notch",
     "depth --spacing-f34, half-width --spacing-f55",
     "AstrSpace.f34, f55",
-    "depth 42, half-width 50"
+    "same, through AstrNavBar"
   ],
   [
     "Surface",
     "--sheen over space-grey-950 at --mag-1",
     "AstrColors.spaceGrey[950], Mag.m1",
-    "AppColors.surfaceGlass #CC0C0F11"
+    "same, through AstrNavBar"
   ],
   [
     "Tab",
     "an icon tile (--spacing-f34) with its label (--text-s-2) under it",
     "AstrGlassTile(size: AstrTileSize.sm)",
-    "icon 24, label 8, no tile"
+    "same, through AstrNavBar"
   ],
   [
     "Active tab",
     "tile selected in deep-space-200, label lit with a deep-space-200 glow",
     "selected: true, AstrTone.deepSpace",
-    "textPrimary, #3A7FFF shadow"
+    "same, through AstrNavBar"
   ],
   [
     "Inactive tab",
     "tile in space-grey-300",
     "AstrTone.spaceGrey",
-    "textSubdued #7D8792"
+    "same, through AstrNavBar"
   ],
   [
     "Notch shine",
     "deep-space-200, --spacing-f2 stroke",
     "Mag.m1",
-    "AppColors.accent, 2"
+    "same, through AstrNavBar"
   ],
   [
     "Centre action",
     "a round tile, --spacing-f55",
     "AstrGlassTile(round: true)",
-    "FAB 52, circle"
+    "same, through AstrNavBar"
   ],
   [
     "Top bar",
     "pills --spacing-f34 tall, --radius-full",
     "AstrSize.controlCompact",
-    "30, radius 30"
+    "same, through AstrTopBar"
   ]
 ]}
 />
