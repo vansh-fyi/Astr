@@ -15,6 +15,8 @@ class HourlyForecast extends Equatable {
     required this.seeingScore,
     required this.seeingLabel,
     this.isStale = false,
+    this.lastUpdated,
+    this.weatherCode,
   });
   final DateTime time;
   final double cloudCover;
@@ -26,6 +28,8 @@ class HourlyForecast extends Equatable {
 
   /// Indicates whether this weather data is older than 24 hours (FR-09).
   final bool isStale;
+  final DateTime? lastUpdated;
+  final int? weatherCode;
 
   /// Creates a copy with optionally modified fields.
   HourlyForecast copyWith({
@@ -37,6 +41,8 @@ class HourlyForecast extends Equatable {
     int? seeingScore,
     String? seeingLabel,
     bool? isStale,
+    DateTime? lastUpdated,
+    int? weatherCode,
   }) {
     return HourlyForecast(
       time: time ?? this.time,
@@ -47,9 +53,11 @@ class HourlyForecast extends Equatable {
       seeingScore: seeingScore ?? this.seeingScore,
       seeingLabel: seeingLabel ?? this.seeingLabel,
       isStale: isStale ?? this.isStale,
+      lastUpdated: lastUpdated ?? this.lastUpdated,
+      weatherCode: weatherCode ?? this.weatherCode,
     );
   }
 
   @override
-  List<Object?> get props => <Object?>[time, cloudCover, temperatureC, humidity, windSpeedKph, seeingScore, seeingLabel, isStale];
+  List<Object?> get props => <Object?>[time, cloudCover, temperatureC, humidity, windSpeedKph, seeingScore, seeingLabel, isStale, lastUpdated, weatherCode];
 }

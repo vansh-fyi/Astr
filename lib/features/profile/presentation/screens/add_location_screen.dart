@@ -1,3 +1,5 @@
+import '../../../context/domain/entities/geo_location.dart';
+import '../../../context/presentation/providers/astr_context_provider.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -230,6 +232,10 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
           latitude: lat,
           longitude: lng,
         );
+        if (!ref.read(astrContextProvider).hasValue) {
+          await ref.read(astrContextProvider.notifier).updateLocation(GeoLocation(
+            latitude: lat, longitude: lng, name: _nameController.text));
+        }
         if (mounted) {
           context.pop();
           showGlassToast(context, 'Location added successfully');

@@ -75,17 +75,17 @@ describe('Cloudflare Worker', () => {
             expect(body.h3).toBe('8a2a1072b59ffff');
         });
 
-        it('returns implicit Zone 1 when not found in D1', async () => {
+        it('returns unavailable coverage when not found in D1', async () => {
             const env = { DB: mockD1(null), ZONE_BUCKET: mockR2(null, 0) };
 
             const res = await worker.fetch(makeRequest('/zone/8a2a1072b59ffff'), env);
             const body = await res.json();
 
-            expect(res.status).toBe(200);
-            expect(body.bortle).toBe(1);
-            expect(body.ratio).toBe(0.0);
-            expect(body.sqm).toBe(22.0);
-            expect(body.implicit).toBe(true);
+            expect(res.status).toBe(404);
+            expect(body.bortle).toBeUndefined();
+            expect(body.ratio).toBeUndefined();
+            expect(body.sqm).toBeUndefined();
+            expect(body.reason).toBe('missing_coverage');
         });
 
         it('returns 500 on D1 error', async () => {

@@ -13,7 +13,7 @@ import '../../domain/entities/light_pollution.dart';
 import '../../domain/repositories/i_light_pollution_service.dart';
 
 // Repository - Uses CachedZoneRepository (remote API + Hive cache)
-// Dark sky locations (not in database) return Bortle 1 default
+// Missing coverage and request failure remain unavailable.
 final Provider<ILightPollutionService> lightPollutionRepositoryProvider = Provider<ILightPollutionService>((Ref ref) {
   final CachedZoneRepository zoneRepository = ref.watch(cachedZoneRepositoryProvider);
   final H3Service h3Service = ref.watch(h3ServiceProvider);
@@ -58,14 +58,22 @@ class VisibilityNotifier extends StateNotifier<VisibilityState> {
   VisibilityNotifier(this._repository) : super(VisibilityState.initial());
   final ILightPollutionService _repository;
 
-  Future<void> fetchData(GeoLocation location) async {
-    if (!mounted || state.isLoading) return;
+  int _generation = 0;
 
-    state = state.copyWith(isLoading: true);
+  void clear() {
+    _generation++;
+    if (mounted) state = VisibilityState.initial();
+  }
+
+  Future<void> fetchData(GeoLocation location) async {
+    if (!mounted) return;
+    final int generation = ++_generation;
+
+    state = VisibilityState(lightPollution: LightPollution.unknown(), isLoading: true);
 
     final Either<Failure, LightPollution> result = await _repository.getLightPollution(location);
 
-    if (!mounted) return;
+    if (!mounted || generation != _generation) return;
 
     result.fold(
       (Failure failure) => state = state.copyWith(isLoading: false, error: failure.message),
@@ -84,7 +92,9 @@ final StateNotifierProvider<VisibilityNotifier, VisibilityState> visibilityProvi
   ref.listen<AsyncValue<AstrContext>>(astrContextProvider, (AsyncValue<AstrContext>? previous, AsyncValue<AstrContext> next) {
     final GeoLocation? newLocation = next.value?.location;
     final GeoLocation? oldLocation = previous?.value?.location;
-    if (newLocation != null && newLocation != oldLocation) {
+    if (newLocation == null) {
+      notifier.clear();
+    } else if (newLocation != oldLocation) {
       notifier.fetchData(newLocation);
     }
   });

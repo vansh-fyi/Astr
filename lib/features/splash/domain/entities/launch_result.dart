@@ -16,7 +16,7 @@ class LaunchSuccess extends LaunchResult {
 
   final GeoLocation location;
   final String h3Index;
-  final ZoneData zoneData;
+  final ZoneData? zoneData;
 }
 
 /// GPS timeout - navigate to dashboard with toast and manual entry

@@ -9,10 +9,12 @@ class HeroConditionLabel extends StatelessWidget {
     super.key,
     required this.conditionResult,
     required this.astrZone,
+    this.unavailable = false,
   });
 
   final ConditionResult? conditionResult;
   final int? astrZone;
+  final bool unavailable;
 
   @override
   Widget build(BuildContext context) {
@@ -20,12 +22,12 @@ class HeroConditionLabel extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Text(
-          conditionResult?.shortSummary ?? '--',
+          conditionResult?.shortSummary ?? (unavailable ? 'Unavailable' : '--'),
           style: AppTypography.display,
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          conditionResult?.detailedAdvice ?? 'Loading sky conditions...',
+          conditionResult?.detailedAdvice ?? (unavailable ? 'Sky conditions need current, verified data.' : 'Loading sky conditions...'),
           style: AppTypography.body,
         ),
         const SizedBox(height: AppSpacing.md),

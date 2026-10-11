@@ -148,26 +148,25 @@ class MockCachedZoneRepository extends _i1.Mock
       ) as _i5.Future<_i3.ZoneData>);
 
   @override
-  _i3.ZoneData getZoneDataSync(BigInt? h3Index) => (super.noSuchMethod(
+  _i3.ZoneData getZoneDataSync(BigInt? index) => (super.noSuchMethod(
         Invocation.method(
           #getZoneDataSync,
-          [h3Index],
+          [index],
         ),
         returnValue: _FakeZoneData_1(
           this,
           Invocation.method(
             #getZoneDataSync,
-            [h3Index],
+            [index],
           ),
         ),
       ) as _i3.ZoneData);
 
   @override
-  _i5.Future<void> prefetchZones(List<BigInt>? h3Indices) =>
-      (super.noSuchMethod(
+  _i5.Future<void> prefetchZones(List<BigInt>? indices) => (super.noSuchMethod(
         Invocation.method(
           #prefetchZones,
-          [h3Indices],
+          [indices],
         ),
         returnValue: _i5.Future<void>.value(),
         returnValueForMissingStub: _i5.Future<void>.value(),

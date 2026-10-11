@@ -193,7 +193,7 @@ void main() {
     });
 
     group('Zone Data Failure Path', () {
-      test('should return LaunchTimeout when zone data fetch fails (silent fail)', () async {
+      test('keeps resolved location with unavailable zone when fetching fails', () async {
         // Arrange: Location succeeds, H3 succeeds, zone data fails
         final mockLocation = GeoLocation(latitude: 37.7749, longitude: -122.4194);
         when(mockLocationService.getCurrentLocation())
@@ -212,7 +212,8 @@ void main() {
         final result = await controller.executeLaunch();
 
         // Assert: Silent fail on zone data (Epic 3 pattern)
-        expect(result, isA<LaunchTimeout>());
+        expect(result, isA<LaunchSuccess>());
+        expect((result as LaunchSuccess).zoneData, isNull);
 
         // Verify all services were attempted
         verify(mockLocationService.getCurrentLocation()).called(1);
@@ -237,7 +238,8 @@ void main() {
         final result = await controller.executeLaunch();
 
         // Assert: Treat cache miss as partial failure
-        expect(result, isA<LaunchTimeout>());
+        expect(result, isA<LaunchSuccess>());
+        expect((result as LaunchSuccess).zoneData, isNull);
       });
     });
 

@@ -3,7 +3,8 @@ import 'package:fpdart/fpdart.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../features/astronomy/domain/repositories/i_astro_engine.dart';
 import '../../../../features/context/domain/entities/geo_location.dart';
-import '../../../../features/dashboard/data/datasources/open_meteo_weather_service.dart';
+import '../../../dashboard/domain/repositories/i_weather_repository.dart';
+import '../../../dashboard/domain/entities/daily_weather_data.dart';
 import '../../../astronomy/domain/entities/moon_phase_info.dart';
 import '../../domain/entities/daily_forecast.dart';
 import '../../domain/logic/forecast_logic.dart';
@@ -12,41 +13,30 @@ import '../../domain/repositories/i_forecast_repository.dart';
 class ForecastRepository implements IForecastRepository {
 
   ForecastRepository(this._weatherService, this._astroEngine, this._forecastLogic);
-  final OpenMeteoWeatherService _weatherService;
+  final IWeatherRepository _weatherService;
   final IAstroEngine _astroEngine;
   final ForecastLogic _forecastLogic;
 
   @override
   Future<Either<Failure, List<DailyForecast>>> get7DayForecast(GeoLocation location, int bortleClass) async {
     try {
-      // 1. Fetch Hourly Weather Data (7 days)
-      final Map<String, dynamic> hourlyData = await _weatherService.getHourlyForecast(location);
-
+      final Either<Failure, List<DailyWeatherData>> weatherResult = await _weatherService.getDailyForecast(location);
+      final List<DailyWeatherData> days = weatherResult.fold((Failure f) => throw f, (List<DailyWeatherData> d) => d);
       final List<DailyForecast> forecasts = <DailyForecast>[];
-      final DateTime now = DateTime.now();
-
-      // 2. Process each day
-      for (int i = 0; i < 7; i++) {
-        // Target 22:00 (10 PM) for stargazing conditions
-        final int index = (i * 24) + 22;
-
-        final List<double> cloudCovers = (hourlyData['cloudCover'] as List).cast<double>();
-        final List<double> weatherCodes = (hourlyData['weatherCode'] as List).cast<double>(); // API returns doubles usually
-
-        if (index < cloudCovers.length) {
-          final double cloudCover = cloudCovers[index];
-          final int weatherCode = weatherCodes[index].toInt();
-
+      for (final DailyWeatherData day in days) {
+          if (day.isStale) continue;
+          final double cloudCover = day.weather.cloudCover;
+          final int weatherCode = day.weatherCode;
           // 3. Get Moon Illumination for that night
-          final DateTime date = now.add(Duration(days: i));
+          final DateTime date = day.date;
           // Set time to 22:00 for moon calculation
-          final DateTime nightTime = DateTime(date.year, date.month, date.day, 22);
+          final DateTime nightTime = day.date;
 
           final Either<Failure, MoonPhaseInfo> moonResult = await _astroEngine.getMoonPhaseInfo(time: nightTime);
 
-          // Handle Moon Result (Default to 0.0 if failure, though unlikely if initialized)
+          // Missing ephemerides cannot be interpreted as a moonless night.
           final double moonIllumination = moonResult.fold(
-            (Failure l) => 0.0,
+            (Failure failure) => throw failure,
             (MoonPhaseInfo r) => r.illumination
           );
 
@@ -64,7 +54,6 @@ class ForecastRepository implements IForecastRepository {
             weatherCode: weatherCode,
             starRating: starRating,
           ));
-        }
       }
 
       return Right(forecasts);

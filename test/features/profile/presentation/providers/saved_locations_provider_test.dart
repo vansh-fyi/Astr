@@ -1,3 +1,7 @@
+import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
+import 'package:astr/features/context/domain/entities/astr_context.dart';
+import 'package:astr/features/context/domain/entities/geo_location.dart';
+import 'package:timezone/data/latest.dart' as tz;
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/features/profile/data/repositories/profile_repository.dart';
 import 'package:astr/features/profile/domain/entities/saved_location.dart';
@@ -12,6 +16,7 @@ import 'saved_locations_provider_test.mocks.dart';
 
 @GenerateMocks(<Type>[ProfileRepository])
 void main() {
+  tz.initializeTimeZones();
   late MockProfileRepository mockRepository;
 
   setUp(() {
@@ -24,6 +29,7 @@ void main() {
     final ProviderContainer container = ProviderContainer(
       overrides: <Override>[
         profileRepositoryProvider.overrideWithValue(mockRepository),
+        astrContextProvider.overrideWith(_SelectionFake.new),
       ],
     );
     addTearDown(container.dispose);
@@ -74,4 +80,9 @@ void main() {
     final List<SavedLocation> locations = await container.read(savedLocationsNotifierProvider.future);
     expect(locations, <SavedLocation>[tSavedLocation]);
   });
+}
+
+class _SelectionFake extends AstrContextNotifier {
+  @override Future<AstrContext> build() async => AstrContext(selectedDate: DateTime.utc(2026), location: const GeoLocation(latitude: 0, longitude: 0));
+  @override Future<void> updateLocation(GeoLocation location, {DateTime? recordedAt}) async {}
 }

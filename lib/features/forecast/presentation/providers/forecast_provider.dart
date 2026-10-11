@@ -6,7 +6,7 @@ import '../../../astronomy/domain/repositories/i_astro_engine.dart';
 import '../../../astronomy/presentation/providers/astro_engine_provider.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
-import '../../../dashboard/data/datasources/open_meteo_weather_service.dart';
+import '../../../dashboard/domain/repositories/i_weather_repository.dart';
 import '../../../dashboard/domain/entities/light_pollution.dart';
 import '../../../dashboard/presentation/providers/light_pollution_provider.dart';
 import '../../../dashboard/presentation/providers/weather_provider.dart';
@@ -22,7 +22,7 @@ final Provider<ForecastLogic> forecastLogicProvider = Provider<ForecastLogic>((P
 
 // Repository Provider
 final Provider<IForecastRepository> forecastRepositoryProvider = Provider<IForecastRepository>((ProviderRef<IForecastRepository> ref) {
-  final OpenMeteoWeatherService weatherService = ref.watch(weatherServiceProvider);
+  final IWeatherRepository weatherService = ref.watch(weatherRepositoryProvider);
   final IAstroEngine astroEngine = ref.watch(astroEngineProvider);
   final ForecastLogic logic = ref.watch(forecastLogicProvider);
 
@@ -32,12 +32,13 @@ final Provider<IForecastRepository> forecastRepositoryProvider = Provider<IForec
 // Forecast List Provider
 final FutureProvider<List<DailyForecast>> forecastListProvider = FutureProvider<List<DailyForecast>>((FutureProviderRef<List<DailyForecast>> ref) async {
   final IForecastRepository repository = ref.watch(forecastRepositoryProvider);
-  final AsyncValue<AstrContext> contextAsync = ref.watch(astrContextProvider);
+  ref.watch(weatherRevisionProvider);
+  final AstrContext context = await ref.watch(astrContextProvider.future);
   final LightPollution lightPollution = ref.watch(lightPollutionProvider); // Watch Light Pollution
 
-  final AstrContext? context = contextAsync.value;
-  if (context == null) {
-    return <DailyForecast>[];
+
+  if (!lightPollution.isAvailable || lightPollution.isStale) {
+    throw StateError('Zone unavailable');
   }
 
   // Pass Bortle Scale (visibilityIndex) to repository

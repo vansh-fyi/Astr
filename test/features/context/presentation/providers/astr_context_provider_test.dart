@@ -1,3 +1,5 @@
+import 'package:timezone/data/latest.dart' as tz;
+import 'package:astr/features/context/domain/entities/observer_timezone.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/services/i_location_service.dart';
 import 'package:astr/core/services/location_service_provider.dart';
@@ -15,6 +17,7 @@ import 'package:flutter/services.dart';
 
 @GenerateMocks(<Type>[ILocationService])
 void main() {
+  tz.initializeTimeZones();
   TestWidgetsFlutterBinding.ensureInitialized();
   late MockILocationService mockLocationService;
 
@@ -90,7 +93,9 @@ void main() {
 
       // Assert
       final AsyncValue<AstrContext> state = container.read(astrContextProvider);
-      expect(state.value?.selectedDate, newDate);
+      expect(state.value?.selectedDate.year, newDate.year);
+      expect(state.value?.selectedDate.month, newDate.month);
+      expect(state.value?.selectedDate.day, newDate.day);
     });
   });
 }

@@ -176,7 +176,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('HighlightsFeed hides when no highlights available', (WidgetTester tester) async {
+  testWidgets('HighlightsFeed explains when no highlights are available', (WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: <Override>[
@@ -195,7 +195,8 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text("TONIGHT'S HIGHLIGHTS"), findsNothing);
+    expect(find.text("TONIGHT'S HIGHLIGHTS"), findsOneWidget);
+    expect(find.text('No bright objects above the horizon right now'), findsOneWidget);
     expect(find.byType(InkWell), findsNothing);
   });
 }

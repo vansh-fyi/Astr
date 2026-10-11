@@ -15,7 +15,6 @@ import '../../astronomy/domain/entities/astronomy_state.dart';
 import '../../astronomy/domain/entities/moon_phase_info.dart';
 import '../../astronomy/presentation/providers/astronomy_provider.dart';
 import '../../context/domain/entities/astr_context.dart';
-import '../../context/domain/entities/geo_location.dart';
 import '../../context/presentation/providers/astr_context_provider.dart';
 import '../../splash/domain/entities/launch_result.dart';
 import '../../splash/presentation/providers/smart_launch_provider.dart';
@@ -43,7 +42,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   DateTime? _lastSelectedDate;
   bool _isFutureDate = false;
   bool _hasHandledLaunchToast = false;
-  bool _hasHandledLaunchLocation = false;
 
   @override
   void initState() {
@@ -117,23 +115,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       final LaunchResult result = launchAsync.value!;
      
       switch (result) {
-        case LaunchSuccess(:final location):
-          // Pre-loaded location from launch controller — run ONCE only.
-          // Without the guard, every rebuild re-checks the launch location
-          // against the current context. When the user picks a saved location,
-          // the mismatch triggers updateLocation(gpsLocation), reverting
-          // the selection back to GPS.
-          if (!_hasHandledLaunchLocation) {
-            _hasHandledLaunchLocation = true;
-            final GeoLocation? currentLocation = astrContextAsync.value?.location;
-            if (currentLocation == null ||
-                currentLocation.latitude != location.latitude ||
-                currentLocation.longitude != location.longitude) {
-               WidgetsBinding.instance.addPostFrameCallback((_) {
-                 ref.read(astrContextProvider.notifier).updateLocation(location);
-               });
-            }
-          }
+        case LaunchSuccess():
+          // The shared observer already owns the launch selection.
           break;
 
         case LaunchTimeout():
@@ -203,7 +186,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       body: Stack(
         children: <Widget>[
           // z=0: Background
-          SkyStateBackground(skyState: skyState),
+          if (conditionAsync.asData != null) SkyStateBackground(skyState: skyState),
 
           // z=1: Content column (mirrors old working structure)
           SafeArea(
@@ -248,10 +231,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                 Expanded(
                   child: RefreshIndicator(
                     onRefresh: () async {
-                      await Future.wait(<Future<void>>[
-                        ref.read(astrContextProvider.notifier).refreshLocation(),
-                        ref.read(weatherProvider.notifier).refresh(),
-                      ]);
+                      await ref.read(astrContextProvider.notifier).refreshLocation();
+                      await ref.read(weatherProvider.notifier).refresh();
                     },
                     color: Colors.blueAccent,
                     backgroundColor: const Color(0xFF000000), // Pure black for OLED (NFR-09)
@@ -266,7 +247,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                         child: Column(
                           children: <Widget>[
                             HeroConditionLabel(
-                              conditionResult: conditionAsync.valueOrNull,
+                              conditionResult: conditionAsync.asData?.value,
+                              unavailable: conditionAsync.hasError,
                               astrZone: visibilityState.isLoading || visibilityState.lightPollution.visibilityIndex == 0
                                   ? null
                                   : visibilityState.lightPollution.visibilityIndex,

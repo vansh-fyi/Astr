@@ -26,6 +26,9 @@ final Provider<DarknessCalculator> darknessCalculatorProvider = Provider<Darknes
 
 final Provider<AsyncValue<DarknessState>> darknessProvider = Provider<AsyncValue<DarknessState>>((ProviderRef<AsyncValue<DarknessState>> ref) {
   final LightPollution lightPollution = ref.watch(lightPollutionProvider);
+  if (!lightPollution.isAvailable || lightPollution.isStale) {
+    return AsyncValue<DarknessState>.error(StateError('Zone unavailable'), StackTrace.current);
+  }
   final AsyncValue<AstronomyState> astronomyAsync = ref.watch(astronomyProvider);
   final DarknessCalculator calculator = ref.watch(darknessCalculatorProvider);
 

@@ -74,7 +74,7 @@ void main() {
 
     test('returns Zone 1 (estimated) for pristine dark sky locations',
         () async {
-      // Arrange: Not in database → pristineDarkSky default
+      // An explicitly returned Zone 1 measurement is valid data, not an absence.
       final ZoneData pristine =
           ZoneData(astrZone: 1, ratio: 0, sqm: 22);
       when(() => mockZoneRepository.getZoneData(testH3Index))
@@ -91,7 +91,7 @@ void main() {
             fail('Expected Right, got Left: ${failure.message}'),
         (LightPollution lp) {
           expect(lp.visibilityIndex, 1);
-          expect(lp.source, LightPollutionSource.estimated);
+          expect(lp.source, LightPollutionSource.precise);
         },
       );
     });

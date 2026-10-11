@@ -35,7 +35,7 @@ curl https://astr-zones.<YOUR_SUBDOMAIN>.workers.dev/zone/882a100d63fffff
 | `GET /stats` | Record count + backend | `{ records, backend: "d1" }` |
 | `GET /download` | Stream zones.db from R2 | Binary file (~913 MB) |
 
-**Not-found behavior:** If an H3 index isn't in the database, the API returns Zone 1 (pristine dark sky) with `"implicit": true` — matching the app's local behavior.
+**Not-found behavior:** If an H3 index is absent, the API returns HTTP 404 with `reason: "missing_coverage"`. Sparse omission is not evidence of darkness without a validated coverage manifest. The app also rejects the old `implicit: true` response and ignores the old unversioned zone-cache namespace. This source change must be deployed separately; no deployment is implied.
 
 ## Architecture
 

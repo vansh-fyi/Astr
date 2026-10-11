@@ -14,16 +14,18 @@ class LightPollution extends Equatable { // e.g. "4b"
     required this.mpsas,
     required this.source,
     required this.zone,
+    this.isStale = false,
+    this.lastUpdated,
   });
   
   // Factory for empty/unknown state
   factory LightPollution.unknown() {
     return const LightPollution(
       visibilityIndex: 0,
-      brightnessRatio: 0,
-      mpsas: 22, // Pristine sky
+      brightnessRatio: double.nan,
+      mpsas: double.nan,
       source: LightPollutionSource.estimated,
-      zone: '0',
+      zone: 'unavailable',
     );
   }
 
@@ -43,7 +45,12 @@ class LightPollution extends Equatable { // e.g. "4b"
   final double mpsas; // Magnitudes per square arc-second
   final LightPollutionSource source;
   final String zone;
+  final bool isStale;
+  final DateTime? lastUpdated;
+
+  bool get isAvailable => visibilityIndex >= 1 && visibilityIndex <= 9 &&
+      brightnessRatio.isFinite && mpsas.isFinite;
 
   @override
-  List<Object?> get props => <Object?>[visibilityIndex, brightnessRatio, mpsas, source, zone];
+  List<Object?> get props => <Object?>[visibilityIndex, brightnessRatio, mpsas, source, zone, isStale, lastUpdated];
 }

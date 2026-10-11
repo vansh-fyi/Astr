@@ -1,3 +1,4 @@
+import 'package:timezone/data/latest.dart' as tz;
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/dashboard/data/datasources/open_meteo_weather_service.dart';
@@ -22,6 +23,7 @@ class FakeOpenMeteoWeatherService extends OpenMeteoWeatherService {
 }
 
 void main() {
+  tz.initializeTimeZones();
   late WeatherRepositoryImpl repository;
 
   const GeoLocation tLocation = GeoLocation(latitude: 0, longitude: 0);
@@ -99,10 +101,10 @@ void main() {
           expect(r[0].cloudCover, 25.0);
           expect(r[0].temperatureC, 15.0);
           // Verify time parsing (ignoring microsecond differences)
-          expect(r[0].time.year, now.year);
-          expect(r[0].time.month, now.month);
-          expect(r[0].time.day, now.day);
-          expect(r[0].time.hour, now.hour);
+          expect(r[0].time.year, now.toUtc().year);
+          expect(r[0].time.month, now.toUtc().month);
+          expect(r[0].time.day, now.toUtc().day);
+          expect(r[0].time.hour, now.toUtc().hour);
         },
       );
     });

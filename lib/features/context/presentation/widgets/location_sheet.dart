@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:ionicons/ionicons.dart';
 
 import '../../../../core/widgets/glass_panel.dart';
+import '../../../../core/design/astr_glass.dart';
+import '../../../../core/design/astr_type.dart';
 import '../../../../core/widgets/glass_toast.dart';
 import '../../../profile/domain/entities/user_location.dart';
 import '../../../profile/presentation/providers/user_locations_provider.dart';
@@ -55,6 +57,19 @@ class _LocationSheetState extends ConsumerState<LocationSheet> {
             ),
             const SizedBox(height: 24),
             
+            if (astrContextAsync.error is LocationSelectionRequired) ...<Widget>[
+              Text('Current location unavailable. Search for a place or choose a saved location.', style: AstrType.style(0)),
+              if ((astrContextAsync.error! as LocationSelectionRequired).lastKnown case final LastLocation last) ...<Widget>[
+                Text(last.recordedAt == null ? 'Last-known location · age unknown'
+                  : 'Last-known location · ${DateTime.now().toUtc().difference(last.recordedAt!).inMinutes} minutes ago',
+                  style: AstrType.style(-1)),
+                AstrGlassButton(label: 'Use last-known location', onPressed: () async {
+                  await ref.read(astrContextProvider.notifier).useLastKnownLocation();
+                  if (mounted) Navigator.pop(context);
+                }),
+              ],
+            ],
+
             // 1. Current Location (GPS) Option
             GlassPanel(
               onTap: () async {
@@ -66,7 +81,7 @@ class _LocationSheetState extends ConsumerState<LocationSheet> {
                 setState(() => _isLoadingGPS = true);
                 try {
                   await ref.read(astrContextProvider.notifier).refreshLocation();
-                  if (mounted) Navigator.pop(context);
+                  if (mounted && ref.read(astrContextProvider).hasValue) Navigator.pop(context);
                 } finally {
                   if (mounted) setState(() => _isLoadingGPS = false);
                 }

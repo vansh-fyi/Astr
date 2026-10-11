@@ -1,4 +1,9 @@
-import 'package:astr/core/services/location_service_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:astr/core/services/i_location_service.dart';
+import 'package:astr/core/error/failure.dart';
+import 'package:astr/features/context/domain/entities/geo_location.dart';
+import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
+import 'package:fpdart/fpdart.dart';
 import 'package:astr/features/data_layer/providers/cached_zone_repository_provider.dart';
 import 'package:astr/features/data_layer/services/h3_service.dart';
 import 'package:astr/features/splash/domain/entities/launch_result.dart';
@@ -13,7 +18,7 @@ part 'smart_launch_provider.g.dart';
 /// All dependencies are synchronous — no async waiting required.
 @riverpod
 SmartLaunchController smartLaunchController(SmartLaunchControllerRef ref) {
-  final locationService = ref.watch(locationServiceProvider);
+  final locationService = _SharedObserverLocationService(ref);
   final h3Service = ref.watch(h3ServiceProvider);
   final zoneRepository = ref.watch(cachedZoneRepositoryProvider);
 
@@ -49,4 +54,18 @@ Future<LaunchResult> launchResult(LaunchResultRef ref) async {
 
   // Execute launch sequence
   return await controller.executeLaunch();
+}
+
+class _SharedObserverLocationService implements ILocationService {
+  _SharedObserverLocationService(this.ref);
+  final Ref ref;
+  @override
+  Future<Either<Failure, GeoLocation>> getCurrentLocation() async {
+    try {
+      final context = await ref.read(astrContextProvider.future);
+      return Right(context.location);
+    } on LocationSelectionRequired catch (error) {
+      return Left(error.failure);
+    }
+  }
 }

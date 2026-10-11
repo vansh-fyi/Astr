@@ -18,11 +18,15 @@ final Provider<QualitativeConditionService> qualitativeConditionServiceProvider 
 final FutureProvider<ConditionResult> conditionQualityProvider = FutureProvider<ConditionResult>((FutureProviderRef<ConditionResult> ref) async {
   // Get required data
   final Weather weather = await ref.watch(weatherProvider.future);
+  if (weather.isStale) throw StateError('Weather is stale');
   final AstronomyState astronomy = await ref.watch(astronomyProvider.future);
 
   // Get base MPSAS from light pollution (without moon adjustment)
   // QualitativeConditionService handles moon separately to avoid double-counting
   final LightPollution lightPollution = ref.watch(lightPollutionProvider);
+  if (!lightPollution.isAvailable || lightPollution.isStale) {
+    throw StateError('Zone unavailable');
+  }
 
   // Get the service
   final QualitativeConditionService service = ref.watch(qualitativeConditionServiceProvider);

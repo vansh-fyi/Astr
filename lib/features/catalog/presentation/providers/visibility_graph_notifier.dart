@@ -56,8 +56,12 @@ class VisibilityGraphNotifier extends StateNotifier<VisibilityGraphState> {
   final AstronomyService _astronomyService;
 
   /// Calculate visibility graph data
+  int _generation = 0;
+
   Future<void> calculateGraph() async {
-    state = state.copyWith(isLoading: true);
+    if (!mounted) return;
+    final int generation = ++_generation;
+    state = const VisibilityGraphState(isLoading: true);
 
     // Use the passed object
     final CelestialObject? object = _object;
@@ -81,12 +85,16 @@ class VisibilityGraphNotifier extends StateNotifier<VisibilityGraphState> {
       // Wait for context to be loaded
       final AstrContext context = await _ref.read(astrContextProvider.future);
 
+      if (!mounted || generation != _generation) return;
+
       // Calculate night window
       final Map<String, DateTime> nightWindow = await _astronomyService.getNightWindow(
         date: context.selectedDate,
         lat: context.location.latitude,
         long: context.location.longitude,
       );
+
+      if (!mounted || generation != _generation) return;
 
       // Calculate visibility graph
       final Either<Failure, VisibilityGraphData> result = await _visibilityService.calculateVisibility(
@@ -96,6 +104,7 @@ class VisibilityGraphNotifier extends StateNotifier<VisibilityGraphState> {
         endTime: nightWindow['end'], // Use calculated night end
       );
 
+      if (!mounted || generation != _generation) return;
       result.fold(
         (Failure failure) => state = state.copyWith(
           isLoading: false,
@@ -107,6 +116,7 @@ class VisibilityGraphNotifier extends StateNotifier<VisibilityGraphState> {
         ),
       );
     } catch (err) {
+      if (!mounted || generation != _generation) return;
       state = state.copyWith(
         isLoading: false,
         error: 'Failed to get context: $err',

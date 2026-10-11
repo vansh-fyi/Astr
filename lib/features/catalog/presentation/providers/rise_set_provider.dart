@@ -24,7 +24,7 @@ final Provider<String> locationOffsetLabelProvider = Provider<String>((ProviderR
     ctx.location.longitude,
   );
   final tz.Location location = tz.getLocation(tzName);
-  final tz.TZDateTime now = tz.TZDateTime.now(location);
+  final tz.TZDateTime now = tz.TZDateTime.from(ctx.selectedDate, location);
   return 'UTC${TimezoneHelper.formatOffset(now.timeZoneOffset)}';
 });
 

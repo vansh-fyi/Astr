@@ -1,3 +1,4 @@
+import 'package:astr/features/data_layer/models/zone_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
@@ -38,7 +39,7 @@ void main() {
     when(() => mockH3Service.latLonToH3(any(), any(), any()))
         .thenReturn(BigInt.from(0));
     when(() => mockZoneRepository.getZoneData(any()))
-        .thenAnswer((_) async => CachedZoneRepository.pristineDarkSky);
+        .thenAnswer((_) async => const ZoneData(astrZone: 1, ratio: 0, sqm: 22));
 
     sut = WeatherBackgroundSyncService(
       weatherRepository: fakeWeatherRepo,
@@ -112,11 +113,11 @@ void main() {
 
       // Stub zone data repository to fail (throw) for loc2
       when(() => mockZoneRepository.getZoneData(BigInt.from(1)))
-          .thenAnswer((_) async => CachedZoneRepository.pristineDarkSky);
+          .thenAnswer((_) async => const ZoneData(astrZone: 1, ratio: 0, sqm: 22));
       when(() => mockZoneRepository.getZoneData(BigInt.from(2)))
           .thenThrow(Exception('Zone fetch failed'));
       when(() => mockZoneRepository.getZoneData(BigInt.from(3)))
-          .thenAnswer((_) async => CachedZoneRepository.pristineDarkSky);
+          .thenAnswer((_) async => const ZoneData(astrZone: 1, ratio: 0, sqm: 22));
       
       final int result = await sut.syncActiveLocations();
       

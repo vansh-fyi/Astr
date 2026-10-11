@@ -52,7 +52,7 @@ final staleLocationsProvider =
 // ignore: unused_element
 typedef StaleLocationsRef = AutoDisposeFutureProviderRef<List<UserLocation>>;
 String _$userLocationsNotifierHash() =>
-    r'dd7052f378ec56e4ec14fe9a4948b5d7d620911e';
+    r'ccf2819c86a14466b8a565442cff103def4ab1e4';
 
 /// Riverpod AsyncNotifier for managing user locations.
 ///

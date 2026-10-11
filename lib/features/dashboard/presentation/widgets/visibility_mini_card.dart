@@ -20,7 +20,8 @@ class VisibilityMiniCard extends StatelessWidget {
     final int astrZone = lightPollution.visibilityIndex;
     // Inverted: Zone 1 (dark sky, best) → 5 bars; Zone 9 (city, worst) → 1 bar.
     // Before: ((astrZone - 1) / 2).floor() gave 0 bars for Zone 1 (wrong).
-    final int activeBars = (5 - ((astrZone - 1) / 2).floor()).clamp(0, 5);
+    final int activeBars = lightPollution.isAvailable
+        ? (5 - ((astrZone - 1) / 2).floor()).clamp(0, 5) : 0;
 
     return RepaintBoundary(
       child: ClipRRect(
@@ -61,7 +62,7 @@ class VisibilityMiniCard extends StatelessWidget {
                           border: Border.all(color: AppColors.accent),
                         ),
                         child: Text(
-                          'Zone $astrZone',
+                          lightPollution.isAvailable ? 'Zone $astrZone' : 'Unavailable',
                           style: AppTypography.micro.copyWith(
                             color: AppColors.zonePillText,
                             fontWeight: FontWeight.w700,
@@ -82,7 +83,7 @@ class VisibilityMiniCard extends StatelessWidget {
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
-                              _getSkyLabel(astrZone),
+                              lightPollution.isAvailable ? _getSkyLabel(astrZone) : 'Zone unavailable',
                               maxLines: 1,
                               style: AppTypography.title.copyWith(
                                 fontSize: 20,
@@ -92,7 +93,9 @@ class VisibilityMiniCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${lightPollution.mpsas.toStringAsFixed(2)} MPSAS',
+                            lightPollution.isAvailable
+                                ? '${lightPollution.mpsas.toStringAsFixed(2)} MPSAS${lightPollution.isStale ? ' · Stale' : ''}'
+                                : 'No verified data',
                             style: AppTypography.labelSm.copyWith(color: AppColors.textMuted),
                           ),
                         ],

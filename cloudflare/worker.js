@@ -5,7 +5,7 @@
  * Fallback zones.db download served from R2 for offline mode.
  * 
  * API:
- *   GET /zone/{h3_index_hex}  → { bortle, ratio, sqm } or implicit Zone 1
+ *   GET /zone/{h3_index_hex}  → { bortle, ratio, sqm } or missing coverage
  *   GET /health               → { status: "ok", records: N }
  *   GET /stats                → { records, version }
  *   GET /download             → streams zones.db from R2 (for offline mode)
@@ -108,16 +108,12 @@ async function handleZoneLookup(h3Hex, env) {
             });
         }
 
-        // Not found → Zone 1 (pristine dark sky)
+        // Without a coverage manifest, an omitted cell does not prove darkness.
         return jsonResponse({
-            bortle: 1,
-            ratio: 0.0,
-            sqm: 22.0,
+            error: 'Zone unavailable',
+            reason: 'missing_coverage',
             h3: h3Hex,
-            implicit: true,
-        }, 200, {
-            'Cache-Control': `public, max-age=${CACHE_TTL}`,
-        });
+        }, 404, { 'Cache-Control': 'no-store' });
 
     } catch (error) {
         console.error('Zone lookup error:', error);

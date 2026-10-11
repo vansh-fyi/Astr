@@ -18,7 +18,7 @@ import '../entities/launch_result.dart';
 /// - GPS timeout → LaunchTimeout (show toast, offer manual entry)
 /// - Permission denied → LaunchPermissionDenied (navigate to manual entry)
 /// - Service disabled → LaunchServiceDisabled (navigate to manual entry)
-/// - Zone data failure → LaunchSuccess with pristine dark-sky defaults (GPS succeeded)
+/// - Zone data failure → LaunchSuccess with unavailable zone data (GPS succeeded)
 class SmartLaunchController {
   SmartLaunchController({
     required ILocationService locationService,
@@ -46,7 +46,7 @@ class SmartLaunchController {
   /// - GPS timeout → [LaunchTimeout]
   /// - Permission denied → [LaunchPermissionDenied]
   /// - Service disabled → [LaunchServiceDisabled]
-  /// - Zone data error → [LaunchSuccess] with pristine dark-sky defaults (GPS still succeeded)
+  /// - Zone data error → [LaunchSuccess] with unavailable zone data (GPS still succeeded)
   Future<LaunchResult> executeLaunch() async {
     // Step 1: Get current location (with 10s timeout - NFR-10)
     debugPrint('[SmartLaunchController] Starting launch sequence...');
@@ -96,13 +96,13 @@ class SmartLaunchController {
             );
           } catch (e) {
             // Zone data fetch failed (network outage, timeout, etc.) but GPS succeeded.
-            // Return success with pristine dark-sky defaults so no misleading GPS error
+            // Return success with unavailable zone data so no misleading GPS error
             // toast is shown — the user's location was resolved correctly.
             debugPrint('[SmartLaunchController] Zone data fetch failed: $e');
             return LaunchSuccess(
               location: location,
               h3Index: h3Index.toString(),
-              zoneData: CachedZoneRepository.pristineDarkSky,
+              zoneData: null,
             );
           }
         } catch (e) {

@@ -9,14 +9,7 @@ import '../../../data_layer/services/h3_service.dart';
 import '../../domain/entities/light_pollution.dart';
 import '../../domain/repositories/i_light_pollution_service.dart';
 
-/// Light pollution repository using remote zone API.
-///
-/// **Data Source:**
-/// CachedZoneRepository (Remote API + Hive cache) - H3-indexed satellite data
-///
-/// **Dark Sky Default:**
-/// Locations not in the lit-areas database return Bortle 1 (pristine dark sky).
-/// These are the best stargazing locations with no artificial light pollution.
+/// Adapts validated zone measurements without inferring data from absence.
 class LightPollutionRepository implements ILightPollutionService {
   LightPollutionRepository({
     required CachedZoneRepository zoneRepository,
@@ -42,7 +35,6 @@ class LightPollutionRepository implements ILightPollutionService {
       );
 
       // Step 2: Query zone data (checks cache first, then remote API)
-      // Returns pristine dark sky default if not in database
       final ZoneData zoneData = await _zoneRepository.getZoneData(h3Index);
 
       // Step 3: Convert ZoneData to LightPollution entity
@@ -50,9 +42,9 @@ class LightPollutionRepository implements ILightPollutionService {
         visibilityIndex: zoneData.astrZone,
         brightnessRatio: zoneData.ratio,
         mpsas: zoneData.sqm,
-        source: zoneData.astrZone == 1 
-            ? LightPollutionSource.estimated  // Dark sky default
-            : LightPollutionSource.precise,    // From database
+        source: LightPollutionSource.precise,
+        isStale: zoneData.isStale,
+        lastUpdated: zoneData.fetchedAt,
         zone: zoneData.astrZone.toString(),
       ));
     } catch (e) {

@@ -24,7 +24,7 @@ class AstronomyNotifier extends AsyncNotifier<AstronomyState> {
         // 1. Get Moon Phase Info
         final Either<Failure, MoonPhaseInfo> moonResult = await engine.getMoonPhaseInfo(time: context.selectedDate);
         final MoonPhaseInfo moonPhaseInfo = moonResult.fold(
-          (Failure failure) => const MoonPhaseInfo(illumination: 0, phaseAngle: 0),
+          (Failure failure) => throw failure,
           (MoonPhaseInfo info) => info,
         );
 

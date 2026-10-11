@@ -2,9 +2,9 @@ import 'package:flutter/foundation.dart';
 
 /// Represents light pollution data for a specific H3 zone.
 ///
-/// Contains scientific-grade data used by the UI to display sky quality:
+/// Contains transitional legacy data used by the UI:
 /// - [astrZone]: Astr Zone value (1-9)
-/// - [ratio]: Light pollution ratio (relative to natural sky)
+/// - [ratio]: legacy radiance field; physical ratio migration belongs to B3
 /// - [sqm]: Sky Quality Meter value in mag/arcsec²
 ///
 /// **Binary Format (12 bytes total):**
@@ -27,6 +27,9 @@ class ZoneData {
     required this.astrZone,
     required this.ratio,
     required this.sqm,
+    this.isStale = false,
+    this.fetchedAt,
+    this.persistenceFailed = false,
   });
 
   /// Parses a 12-byte binary buffer into a [ZoneData] instance.
@@ -62,7 +65,7 @@ class ZoneData {
     }
 
     // Validate ratio
-    if (ratio < 0) {
+    if (!ratio.isFinite || ratio < 0 || !sqm.isFinite || sqm <= 0) {
       throw FormatException(
         'Ratio must be non-negative, but got $ratio',
       );
@@ -88,10 +91,8 @@ class ZoneData {
   /// - 9: Inner-city sky
   final int astrZone;
 
-  /// Light pollution ratio relative to natural sky brightness.
-  ///
-  /// Values typically range from ~0.1 (pristine) to >10 (heavy pollution).
-  /// A value of 1.0 means equal to natural sky background.
+  /// Legacy endpoint field: currently radiance, not the model artificial ratio.
+  /// B3 will migrate it with the dataset/schema version.
   final double ratio;
 
   /// Sky Quality Meter reading in magnitudes per square arcsecond (mag/arcsec²).
@@ -99,17 +100,30 @@ class ZoneData {
   /// Typical range is 15.0 (bright city) to 22.0+ (pristine dark site).
   /// Higher values indicate darker skies.
   final double sqm;
+  final bool isStale;
+  final DateTime? fetchedAt;
+  final bool persistenceFailed;
+
+  bool get isValid => astrZone >= 1 && astrZone <= 9 &&
+      ratio.isFinite && ratio >= 0 && sqm.isFinite && sqm > 0;
+
 
   /// Creates a copy of this ZoneData with optional field overrides.
   ZoneData copyWith({
     int? astrZone,
     double? ratio,
     double? sqm,
+    bool? isStale,
+    DateTime? fetchedAt,
+    bool? persistenceFailed,
   }) {
     return ZoneData(
       astrZone: astrZone ?? this.astrZone,
       ratio: ratio ?? this.ratio,
       sqm: sqm ?? this.sqm,
+      isStale: isStale ?? this.isStale,
+      fetchedAt: fetchedAt ?? this.fetchedAt,
+      persistenceFailed: persistenceFailed ?? this.persistenceFailed,
     );
   }
 

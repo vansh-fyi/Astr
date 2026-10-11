@@ -25,7 +25,9 @@ void main() {
   group('getWeather', () {
     test('should return Weather with humidity and temperature when service call is successful', () async {
       // Arrange
-      final Map<String, List<double>> tHourlyData = <String, List<double>>{
+      final Map<String, dynamic> tHourlyData = <String, dynamic>{
+        'time': <String>[DateTime.now().toUtc().subtract(const Duration(minutes: 1)).toIso8601String()],
+        'weatherCode': <double>[0],
         'cloudCover': <double>[10],
         'temperature': <double>[20],
         'humidity': <double>[50],

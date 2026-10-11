@@ -4,6 +4,10 @@ import 'package:intl/intl.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
 import '../../domain/entities/weather.dart';
+import '../../../context/domain/entities/astr_context.dart';
+import '../../../context/presentation/providers/astr_context_provider.dart';
+import '../../../../core/design/astr_spacing.dart';
+import '../../../../core/design/astr_type.dart';
 import '../providers/weather_provider.dart';
 
 /// Dashboard header widget displaying location name and last updated timestamp.
@@ -19,16 +23,25 @@ class DashboardHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
+    final String place = observer?.location.placeName ?? observer?.location.name ??
+        (observer == null ? 'Choose a location' : observer.isCurrentLocation ? 'Current Location' : 'Selected location');
     final AsyncValue<Weather> weatherAsync = ref.watch(weatherProvider);
 
     return Align(
       alignment: Alignment.centerRight,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: weatherAsync.when(
+        padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f13, vertical: AstrSpace.f8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            Text(place, style: AstrType.style(-1)),
+            weatherAsync.when(
           data: (Weather weather) => _buildLastUpdated(context, weather),
           loading: () => const SizedBox.shrink(),
           error: (Object _, StackTrace __) => const SizedBox.shrink(),
+            ),
+          ],
         ),
       ),
     );

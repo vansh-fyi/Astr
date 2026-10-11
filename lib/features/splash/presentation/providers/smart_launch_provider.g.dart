@@ -7,7 +7,7 @@ part of 'smart_launch_provider.dart';
 // **************************************************************************
 
 String _$smartLaunchControllerHash() =>
-    r'dd94a67d6654fafd05e92ec3ef7fcfd8ba8f5e65';
+    r'f0459ef76bd64dc2c75cb44d42d0e3cd4441f986';
 
 /// Provider for [SmartLaunchController].
 ///

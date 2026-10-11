@@ -1,9 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/zone_data.dart';
+import '../models/zone_unavailable.dart';
 
 /// Service for fetching zone data from remote Cloudflare R2/Worker API.
 ///
@@ -30,42 +31,52 @@ class RemoteZoneService {
   /// Timeout for API requests
   static const Duration _timeout = Duration(seconds: 10);
 
-  /// Fetches zone data for the given H3 index from remote API.
-  ///
-  /// Returns:
-  /// - [ZoneData] on success
-  /// - `null` on network error, timeout, or 404 (not found)
-  ///
-  /// Throws: Nothing - all errors are caught and return null for graceful fallback.
+  /// The legacy endpoint has no coverage manifest. A 404 cannot prove darkness.
   Future<ZoneData?> getZoneData(BigInt h3Index) async {
-    final String h3Hex = h3Index.toRadixString(16);
-    final Uri uri = Uri.parse('$_baseUrl/zone/$h3Hex');
-
+    final Uri uri = Uri.parse('$_baseUrl/zone/${h3Index.toRadixString(16)}');
     try {
-      final http.Response response = await _client
-          .get(uri)
-          .timeout(_timeout);
-
-      if (response.statusCode == 200) {
-        final Map<String, dynamic> json = 
-            jsonDecode(response.body) as Map<String, dynamic>;
-        
-        return ZoneData(
-          astrZone: (json['bortle'] as num).toInt(),
-          ratio: (json['ratio'] as num).toDouble(),
-          sqm: (json['sqm'] as num).toDouble(),
-        );
-      } else if (response.statusCode == 404) {
-        // H3 index not found in database - expected for ocean/unpopulated areas
-        debugPrint('Zone not found for H3 $h3Hex');
-        return null;
-      } else {
-        debugPrint('Zone API error: ${response.statusCode}');
-        return null;
+      final http.Response response = await _client.get(uri).timeout(_timeout);
+      if (response.statusCode == 404) {
+        throw const ZoneUnavailable(ZoneFailureReason.missingCoverage);
       }
-    } catch (e) {
-      debugPrint('Zone API request failed: $e');
-      return null;
+      if (response.statusCode == 429) {
+        throw const ZoneUnavailable(ZoneFailureReason.rateLimited);
+      }
+      if (response.statusCode != 200) {
+        throw const ZoneUnavailable(ZoneFailureReason.unavailable);
+      }
+      final Object? decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) {
+        throw const ZoneUnavailable(ZoneFailureReason.invalidResponse);
+      }
+      if (decoded['implicit'] == true) {
+        throw const ZoneUnavailable(ZoneFailureReason.missingCoverage);
+      }
+      if (decoded['h3'] != h3Index.toRadixString(16)) {
+        throw const ZoneUnavailable(ZoneFailureReason.invalidResponse);
+      }
+      final Object? zone = decoded['bortle'];
+      final Object? ratio = decoded['ratio'];
+      final Object? sqm = decoded['sqm'];
+      if (zone is! num || ratio is! num || sqm is! num ||
+          !zone.isFinite || zone != zone.roundToDouble()) {
+        throw const ZoneUnavailable(ZoneFailureReason.invalidResponse);
+      }
+      final ZoneData data = ZoneData(
+        astrZone: zone.toInt(), ratio: ratio.toDouble(), sqm: sqm.toDouble(),
+      );
+      if (!data.isValid) {
+        throw const ZoneUnavailable(ZoneFailureReason.invalidResponse);
+      }
+      return data;
+    } on ZoneUnavailable {
+      rethrow;
+    } on TimeoutException {
+      throw const ZoneUnavailable(ZoneFailureReason.timeout);
+    } on FormatException {
+      throw const ZoneUnavailable(ZoneFailureReason.invalidResponse);
+    } on http.ClientException {
+      throw const ZoneUnavailable(ZoneFailureReason.unavailable);
     }
   }
 
@@ -81,8 +92,12 @@ class RemoteZoneService {
     for (int i = 0; i < h3Indices.length; i += batchSize) {
       final List<BigInt> batch = h3Indices.skip(i).take(batchSize).toList();
       final List<Future<MapEntry<BigInt, ZoneData?>?>> futures = batch.map((BigInt index) async {
-        final ZoneData? data = await getZoneData(index);
-        return data != null ? MapEntry<BigInt, ZoneData>(index, data) : null;
+        try {
+          final ZoneData? data = await getZoneData(index);
+          return data != null ? MapEntry<BigInt, ZoneData>(index, data) : null;
+        } on ZoneUnavailable {
+          return null;
+        }
       }).toList();
       
       final List<MapEntry<BigInt, ZoneData?>?> batchResults = await Future.wait(futures);
