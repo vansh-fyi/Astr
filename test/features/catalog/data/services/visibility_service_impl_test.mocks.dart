@@ -5,10 +5,13 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _i3;
 
+import 'package:astr/features/astronomy/domain/entities/observing_night.dart'
+    as _i6;
 import 'package:astr/features/astronomy/domain/services/astronomy_service.dart'
     as _i2;
 import 'package:astr/features/catalog/domain/entities/graph_point.dart' as _i5;
 import 'package:mockito/mockito.dart' as _i1;
+import 'package:mockito/src/dummies.dart' as _i7;
 import 'package:sweph/sweph.dart' as _i4;
 
 // ignore_for_file: type=lint
@@ -146,24 +149,106 @@ class MockAstronomyService extends _i1.Mock implements _i2.AstronomyService {
       ) as _i3.Future<double>);
 
   @override
-  _i3.Future<Map<String, DateTime>> getNightWindow({
-    required DateTime? date,
+  _i3.Future<_i6.ObservingNight> getObservingNight({
+    required DateTime? instant,
     required double? lat,
     required double? long,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
-          #getNightWindow,
+          #getObservingNight,
           [],
           {
-            #date: date,
+            #instant: instant,
             #lat: lat,
             #long: long,
           },
         ),
-        returnValue:
-            _i3.Future<Map<String, DateTime>>.value(<String, DateTime>{}),
-      ) as _i3.Future<Map<String, DateTime>>);
+        returnValue: _i3.Future<_i6.ObservingNight>.value(
+            _i7.dummyValue<_i6.ObservingNight>(
+          this,
+          Invocation.method(
+            #getObservingNight,
+            [],
+            {
+              #instant: instant,
+              #lat: lat,
+              #long: long,
+            },
+          ),
+        )),
+      ) as _i3.Future<_i6.ObservingNight>);
+
+  @override
+  _i3.Future<_i6.ObservingNight> observingNightFor({
+    required DateTime? civilDate,
+    required double? lat,
+    required double? long,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #observingNightFor,
+          [],
+          {
+            #civilDate: civilDate,
+            #lat: lat,
+            #long: long,
+          },
+        ),
+        returnValue: _i3.Future<_i6.ObservingNight>.value(
+            _i7.dummyValue<_i6.ObservingNight>(
+          this,
+          Invocation.method(
+            #observingNightFor,
+            [],
+            {
+              #civilDate: civilDate,
+              #lat: lat,
+              #long: long,
+            },
+          ),
+        )),
+      ) as _i3.Future<_i6.ObservingNight>);
+
+  @override
+  _i3.Future<DateTime?> nextSunEvent({
+    required DateTime? after,
+    required bool? rise,
+    required double? lat,
+    required double? long,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #nextSunEvent,
+          [],
+          {
+            #after: after,
+            #rise: rise,
+            #lat: lat,
+            #long: long,
+          },
+        ),
+        returnValue: _i3.Future<DateTime?>.value(),
+      ) as _i3.Future<DateTime?>);
+
+  @override
+  _i3.Future<double> sunAltitude({
+    required DateTime? at,
+    required double? lat,
+    required double? long,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #sunAltitude,
+          [],
+          {
+            #at: at,
+            #lat: lat,
+            #long: long,
+          },
+        ),
+        returnValue: _i3.Future<double>.value(0.0),
+      ) as _i3.Future<double>);
 
   @override
   _i3.Future<void> checkInitialized() => (super.noSuchMethod(

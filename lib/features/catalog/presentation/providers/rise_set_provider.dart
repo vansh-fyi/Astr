@@ -4,6 +4,7 @@ import 'package:sweph/sweph.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../../core/utils/timezone_helper.dart';
+import '../../../astronomy/domain/entities/observing_night.dart';
 import '../../../astronomy/domain/services/astronomy_service.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
@@ -61,14 +62,16 @@ final FutureProviderFamily<Map<String, DateTime?>, CelestialObject> riseSetProvi
   if (object.ra != null && object.dec != null) {
     try {
       // Get the night window (sunset to sunrise)
-      final Map<String, DateTime> nightWindow = await astronomyService.getNightWindow(
-        date: astrContext.selectedDate,
+      final ObservingNight night = await astronomyService.getObservingNight(
+        instant: astrContext.selectedDate,
         lat: astrContext.location.latitude,
         long: astrContext.location.longitude,
       );
-      
-      final DateTime nightStart = nightWindow['start']!;
-      final DateTime nightEnd = nightWindow['end']!;
+      // Without a night (polar day), events are reported for the civil frame.
+      final (DateTime nightStart, DateTime nightEnd) = switch (night) {
+        NightInterval(:final DateTime start, :final DateTime end) => (start, end),
+        NoNight(:final DateTime frameStart, :final DateTime frameEnd) => (frameStart, frameEnd),
+      };
       
       // FIXED: Extend scan window to start 12 hours BEFORE sunset
       // This ensures we capture rise/set events for objects that are already up

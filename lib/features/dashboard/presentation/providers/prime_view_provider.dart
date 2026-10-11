@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/engine/prime_view_calculator.dart';
 import '../../../astronomy/domain/entities/astronomy_state.dart';
 import '../../../astronomy/domain/entities/moon_phase_info.dart';
+import '../../../astronomy/domain/entities/observing_night.dart';
 import '../../../astronomy/presentation/providers/astronomy_provider.dart';
 import '../../../catalog/domain/entities/graph_point.dart';
 import '../../../catalog/presentation/providers/visibility_graph_notifier.dart';
@@ -21,9 +22,10 @@ import 'weather_provider.dart';
 /// or null if conditions are too poor (>80% cloud cover all night)
 final FutureProvider<PrimeViewWindow?> primeViewProvider = FutureProvider<PrimeViewWindow?>((FutureProviderRef<PrimeViewWindow?> ref) async {
   // Get night window (start/end times for the graph)
-  final Map<String, DateTime> nightWindow = await ref.watch(nightWindowProvider.future);
-  final DateTime startTime = nightWindow['start']!;
-  final DateTime endTime = nightWindow['end']!;
+  final ObservingNight night = await ref.watch(nightWindowProvider.future);
+  if (night is! NightInterval) return null;
+  final DateTime startTime = night.start;
+  final DateTime endTime = night.end;
 
   // Get cloud cover data
   final List<HourlyForecast> hourlyForecast = await ref.watch(hourlyForecastProvider.future);

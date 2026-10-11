@@ -1,3 +1,4 @@
+import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_state.dart';
 import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
@@ -40,7 +41,7 @@ class FakeAstrContextNotifier extends AstrContextNotifier {
 }
 
 /// Mock AstronomyService that avoids native FFI (sweph).
-class MockAstronomyService implements AstronomyService {
+class MockAstronomyService extends AstronomyService {
   @override
   Future<void> init() async {}
 
@@ -93,15 +94,15 @@ class MockAstronomyService implements AstronomyService {
   Future<double> getMoonPhase(DateTime date) async => 0.5;
 
   @override
-  Future<Map<String, DateTime>> getNightWindow({
-    required DateTime date,
+  Future<ObservingNight> getObservingNight({
+    required DateTime instant,
     required double lat,
     required double long,
   }) async {
-    return <String, DateTime>{
-      'start': date.copyWith(hour: 18),
-      'end': date.add(const Duration(days: 1)).copyWith(hour: 6),
-    };
+    final DateTime sunset = instant.copyWith(hour: 18, minute: 0);
+    final DateTime sunrise = instant.add(const Duration(days: 1)).copyWith(hour: 6, minute: 0);
+    return NightInterval(civilDate: instant, frameStart: sunset, frameEnd: sunrise,
+        start: sunset, end: sunrise, hasSunset: true, hasSunrise: true);
   }
 }
 

@@ -1,3 +1,4 @@
+import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/app/router/app_router.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
@@ -57,7 +58,7 @@ class MockSettingsNotifier extends SettingsNotifier {
   bool build() => false;
 }
 
-class MockAstronomyService implements AstronomyService {
+class MockAstronomyService extends AstronomyService {
   @override
   Future<void> init() async {}
 
@@ -136,14 +137,15 @@ class MockAstronomyService implements AstronomyService {
   }
 
   @override
-  Future<Map<String, DateTime>> getNightWindow({
-    required DateTime date,
+  Future<ObservingNight> getObservingNight({
+    required DateTime instant,
     required double lat,
     required double long,
   }) async {
-    final DateTime sunset = date.copyWith(hour: 18, minute: 0);
-    final DateTime sunrise = date.add(const Duration(days: 1)).copyWith(hour: 6, minute: 0);
-    return <String, DateTime>{'start': sunset, 'end': sunrise};
+    final DateTime sunset = instant.copyWith(hour: 18, minute: 0);
+    final DateTime sunrise = instant.add(const Duration(days: 1)).copyWith(hour: 6, minute: 0);
+    return NightInterval(civilDate: instant, frameStart: sunset, frameEnd: sunrise,
+        start: sunset, end: sunrise, hasSunset: true, hasSunrise: true);
   }
 }
 

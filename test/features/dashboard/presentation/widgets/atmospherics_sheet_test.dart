@@ -1,3 +1,4 @@
+import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/core/design/app_colors.dart';
 import 'package:astr/core/widgets/glass_panel.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_state.dart';
@@ -31,10 +32,15 @@ List<Override> _buildOverrides(Weather weather) {
       ),
     ),
     nightWindowProvider.overrideWith((Ref ref) async {
-      return <String, DateTime>{
-        'start': DateTime(2025, 1, 1, 18, 0),
-        'end': DateTime(2025, 1, 2, 6, 0),
-      };
+      return NightInterval(
+        civilDate: DateTime(2025, 1, 1),
+        frameStart: DateTime(2025, 1, 1, 12),
+        frameEnd: DateTime(2025, 1, 2, 12),
+        start: DateTime(2025, 1, 1, 18, 0),
+        end: DateTime(2025, 1, 2, 6, 0),
+        hasSunset: true,
+        hasSunrise: true,
+      );
     }),
     hourlyForecastProvider.overrideWith((Ref ref) async => <HourlyForecast>[]),
     astronomyProvider.overrideWith(() => MockAstronomyNotifier()),

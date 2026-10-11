@@ -1,10 +1,11 @@
+import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/features/astronomy/domain/services/astronomy_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Integration tests for Story 2.1: Standardize Graph Timeframes
 ///
-/// These tests verify that getNightWindow() correctly calculates
+/// These tests verify that getObservingNight() correctly calculates
 /// the sunset/sunrise window for graphs, meeting all acceptance criteria.
 void main() {
   late AstronomyService astronomyService;
@@ -36,14 +37,14 @@ void main() {
       final DateTime testDate = DateTime(2024, 6, 15, 14); // 2 PM
 
       // Act
-      final Map<String, DateTime> nightWindow = await astronomyService.getNightWindow(
-        date: testDate,
+      final ObservingNight nightWindow = await astronomyService.getObservingNight(
+        instant: testDate,
         lat: testLat,
         long: testLong,
       );
 
-      final DateTime start = nightWindow['start']!;
-      final DateTime end = nightWindow['end']!;
+      final DateTime start = (nightWindow as NightInterval).start;
+      final DateTime end = nightWindow.end;
 
       // Assert
       // 1. Start should be sunset on the selected date
@@ -75,14 +76,14 @@ void main() {
       final DateTime noonTime = DateTime(2024, 6, 15, 12); // Noon
 
       // Act
-      final Map<String, DateTime> nightWindow = await astronomyService.getNightWindow(
-        date: noonTime,
+      final ObservingNight nightWindow = await astronomyService.getObservingNight(
+        instant: noonTime,
         lat: testLat,
         long: testLong,
       );
 
-      final DateTime start = nightWindow['start']!;
-      final DateTime end = nightWindow['end']!;
+      final DateTime start = (nightWindow as NightInterval).start;
+      final DateTime end = nightWindow.end;
 
       // Assert
       // When it's noon, should show the UPCOMING night
@@ -102,14 +103,14 @@ void main() {
       final DateTime earlyMorning = DateTime(2024, 6, 16, 3); // 3 AM
 
       // Act
-      final Map<String, DateTime> nightWindow = await astronomyService.getNightWindow(
-        date: earlyMorning,
+      final ObservingNight nightWindow = await astronomyService.getObservingNight(
+        instant: earlyMorning,
         lat: testLat,
         long: testLong,
       );
 
-      final DateTime start = nightWindow['start']!;
-      final DateTime end = nightWindow['end']!;
+      final DateTime start = (nightWindow as NightInterval).start;
+      final DateTime end = nightWindow.end;
 
       // Assert
       // When it's 3 AM, should show the CURRENT night (started yesterday evening)
@@ -128,14 +129,14 @@ void main() {
       final DateTime eveningTime = DateTime(2024, 6, 15, 22); // 10 PM
 
       // Act
-      final Map<String, DateTime> nightWindow = await astronomyService.getNightWindow(
-        date: eveningTime,
+      final ObservingNight nightWindow = await astronomyService.getObservingNight(
+        instant: eveningTime,
         lat: testLat,
         long: testLong,
       );
 
-      final DateTime start = nightWindow['start']!;
-      final DateTime end = nightWindow['end']!;
+      final DateTime start = (nightWindow as NightInterval).start;
+      final DateTime end = nightWindow.end;
 
       // Assert
       // When it's 10 PM, should show the CURRENT night
@@ -160,14 +161,14 @@ void main() {
       ];
 
       for (final DateTime date in dates) {
-        final Map<String, DateTime> nightWindow = await astronomyService.getNightWindow(
-          date: date,
+        final ObservingNight nightWindow = await astronomyService.getObservingNight(
+          instant: date,
           lat: testLat,
           long: testLong,
         );
 
-        final DateTime start = nightWindow['start']!;
-        final DateTime end = nightWindow['end']!;
+        final DateTime start = (nightWindow as NightInterval).start;
+        final DateTime end = nightWindow.end;
 
         // Each window should be valid
         expect(start.isBefore(end), true,
@@ -184,21 +185,38 @@ void main() {
       }
     });
 
-    test('Performance: getNightWindow completes in <100ms', () async {
+    test('Polar day: Tromsø at midsummer has no night', () async {
+      final ObservingNight night = await astronomyService.getObservingNight(
+        instant: DateTime.utc(2024, 6, 21, 12), lat: 69.6496, long: 18.9560);
+      expect(night, isA<NoNight>());
+    });
+
+    test('Polar night: Tromsø at midwinter is dark for the whole frame', () async {
+      final ObservingNight night = await astronomyService.getObservingNight(
+        instant: DateTime.utc(2024, 12, 21, 12), lat: 69.6496, long: 18.9560);
+      expect(night, isA<NightInterval>());
+      night as NightInterval;
+      expect(night.hasSunset, isFalse);
+      expect(night.hasSunrise, isFalse);
+      expect(night.start, night.frameStart);
+      expect(night.end, night.frameEnd);
+    });
+
+    test('Performance: getObservingNight completes in <100ms', () async {
       // Arrange
       final DateTime testDate = DateTime(2024, 6, 15);
 
       // Act & Assert
       final Stopwatch stopwatch = Stopwatch()..start();
-      await astronomyService.getNightWindow(
-        date: testDate,
+      await astronomyService.getObservingNight(
+        instant: testDate,
         lat: testLat,
         long: testLong,
       );
       stopwatch.stop();
 
       expect(stopwatch.elapsedMilliseconds, lessThan(100),
-          reason: 'getNightWindow should complete in <100ms');
+          reason: 'getObservingNight should complete in <100ms');
 
       print('✓ Performance: ${stopwatch.elapsedMilliseconds}ms');
     });

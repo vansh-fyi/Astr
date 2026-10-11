@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/src/either.dart';
 
 import '../../../../core/error/failure.dart';
+import '../../../astronomy/domain/entities/observing_night.dart';
 import '../../../astronomy/domain/services/astronomy_service.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
@@ -88,20 +89,24 @@ class VisibilityGraphNotifier extends StateNotifier<VisibilityGraphState> {
       if (!mounted || generation != _generation) return;
 
       // Calculate night window
-      final Map<String, DateTime> nightWindow = await _astronomyService.getNightWindow(
-        date: context.selectedDate,
+      final ObservingNight night = await _astronomyService.getObservingNight(
+        instant: context.selectedDate,
         lat: context.location.latitude,
         long: context.location.longitude,
       );
 
       if (!mounted || generation != _generation) return;
+      if (night is! NightInterval) {
+        state = state.copyWith(isLoading: false, error: const NoObservingNight().toString());
+        return;
+      }
 
       // Calculate visibility graph
       final Either<Failure, VisibilityGraphData> result = await _visibilityService.calculateVisibility(
         object: object,
         location: context.location,
-        startTime: nightWindow['start']!, // Use calculated night start
-        endTime: nightWindow['end'], // Use calculated night end
+        startTime: night.start,
+        endTime: night.end,
       );
 
       if (!mounted || generation != _generation) return;
