@@ -36,11 +36,9 @@ export const meta = {
 <DocSection id="implementation" title="Implementation" description="The React tab is this site's own component, the same source that draws the preview, styled by the CSS below it. The Flutter tab is the Dart a screen builds it with, from the app's tokens.">
 
 <CodeTabs labels={["React", "Flutter"]} second={<>
-<CodeBlock lang="dart" filename="Usage" code={`MoonMiniCard(
-  moonPhaseInfo: MoonPhaseInfo(phaseAngle: 135, illumination: 0.85),
-)`} />
+<CodeBlock lang="dart" filename="Usage" code={`AstrMoonCard(angle: 135, illumination: 0.85)`} />
 
-<DartExcerpt file="content/flutter/astr_glass.dart" symbols={["AstrGlassCard"]} />
+<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrMoonCard"]} />
 
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/moon_mini_card.dart" symbols={["MoonMiniCard"]} />
 
@@ -52,7 +50,7 @@ export const meta = {
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card", ".app-card.is-mini", ".app-card-head", ".app-moon-body", ".app-moon-img"]} />
 </CodeTabs>
 
-<DocNote>The cards use the glass surface: the Flutter tab starts with <code>AstrGlassCard</code>, the proposed shell. The app widget below it is the current outlined card, which adopts <code>AstrGlassCard</code> as its container.</DocNote>
+<DocNote>The Flutter tab starts with the Astr component a screen builds this with, from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it is the one it replaces.</DocNote>
 
 </DocSection>
 

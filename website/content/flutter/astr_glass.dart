@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'astr_colors.dart';
 import 'astr_layout.dart';
 import 'astr_opacity.dart';
+import 'astr_roles.dart';
 import 'astr_spacing.dart';
 import 'astr_type.dart';
 
@@ -262,6 +263,22 @@ class _AstrGlassButtonState extends State<AstrGlassButton> {
 }
 
 /// The glass surface for cards: a sheen over the surface and a hairline edge.
+/// The glass material of cards, panels and cells (`background: var(--sheen),
+/// var(--fill)` with a hairline edge): the sheen is composited over the fill so
+/// both layers show, as on the web. Never adds a glow.
+BoxDecoration astrGlassSurface({required double radius, Color? edge}) => BoxDecoration(
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: edge ?? AstrRoles.hairStrong),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: <Color>[
+          Color.alphaBlend(AstrRoles.text.withValues(alpha: Mag.m5), AstrRoles.fill),
+          Color.alphaBlend(AstrRoles.text.withValues(alpha: Mag.m8), AstrRoles.fill),
+        ],
+      ),
+    );
+
 /// Cards do not glow; glow belongs to buttons and tiles. Mini cards are
 /// [AstrSpace.f144] wide and 144 + 21 tall.
 class AstrGlassCard extends StatelessWidget {
@@ -278,31 +295,16 @@ class AstrGlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color text = AstrColors.spaceGrey[50]!;
-    final BorderRadius radius = BorderRadius.circular(AstrRadius.f21);
-
     return RepaintBoundary(
       child: ClipRRect(
-        borderRadius: radius,
+        borderRadius: BorderRadius.circular(AstrRadius.f21),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: AstrSpace.f13, sigmaY: AstrSpace.f13),
           child: Container(
             width: width,
             height: height,
             padding: const EdgeInsets.all(AstrSpace.f13),
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              border: Border.all(color: text.withValues(alpha: Mag.m5)),
-              color: _ink.withValues(alpha: Mag.m1),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: <Color>[
-                  text.withValues(alpha: Mag.m5),
-                  text.withValues(alpha: Mag.m8),
-                ],
-              ),
-            ),
+            decoration: astrGlassSurface(radius: AstrRadius.f21),
             child: child,
           ),
         ),

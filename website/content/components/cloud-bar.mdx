@@ -29,10 +29,11 @@ export const meta = {
 <DocSection id="implementation" title="Implementation" description="The React tab is this site's own component, the same source that draws the preview, styled by the CSS below it. The Flutter tab is the Dart a screen builds it with, from the app's tokens.">
 
 <CodeTabs labels={["React", "Flutter"]} second={<>
-<CodeBlock lang="dart" filename="Usage" code={`const CloudBar(cloudCoverPercentage: 45)
-const CloudBar(cloudCoverPercentage: 0, isLoading: true)`} />
+<CodeBlock lang="dart" filename="Usage" code={`AstrCloudBar(value: 45)
+AstrCloudBar(value: 0, state: AstrCloudBarState.loading)
+AstrCloudBar(value: 0, state: AstrCloudBarState.error, message: 'Weather unavailable')`} />
 
-<DartExcerpt file="content/flutter/astr_glass.dart" symbols={["AstrGlassCard"]} />
+<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrCloudBarState", "AstrCloudBar"]} />
 
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/cloud_bar.dart" symbols={["CloudBar", "_CloudBarState"]} />
 
@@ -45,7 +46,7 @@ const CloudBar(cloudCoverPercentage: 0, isLoading: true)`} />
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-cloudbar", ".app-cloudbar-head", ".app-cloudbar-track", ".app-cloudbar-fill", ".app-spinner"]} />
 </CodeTabs>
 
-<DocNote>The cards use the glass surface: the Flutter tab starts with <code>AstrGlassCard</code>, the proposed shell. The app widget below it is the current outlined card, which adopts <code>AstrGlassCard</code> as its container.</DocNote>
+<DocNote>The Flutter tab starts with the Astr component a screen builds this with, from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it is the one it replaces.</DocNote>
 
 </DocSection>
 

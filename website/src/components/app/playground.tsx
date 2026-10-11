@@ -149,14 +149,14 @@ const CONFIGS: Record<string, Config> = {
     initial: { state: "data", value: 45 },
     preview: (v) => <AppCloudBar value={Number(v.value)} state={v.state as "data"} message="Weather unavailable" />,
     react: (v) => (v.state === "data" ? `<AppCloudBar value={${v.value}} />` : v.state === "loading" ? `<AppCloudBar value={0} state="loading" />` : `<AppCloudBar value={0} state="error" message="Weather unavailable" />`),
-    flutter: (v) => (v.state === "data" ? `const CloudBar(cloudCoverPercentage: ${v.value})` : v.state === "loading" ? "const CloudBar(cloudCoverPercentage: 0, isLoading: true)" : "const CloudBar(cloudCoverPercentage: 0, errorMessage: 'Weather unavailable')"),
+    flutter: (v) => (v.state === "data" ? `AstrCloudBar(value: ${v.value})` : v.state === "loading" ? "AstrCloudBar(value: 0, state: AstrCloudBarState.loading)" : "AstrCloudBar(value: 0, state: AstrCloudBarState.error, message: 'Weather unavailable')"),
   },
   "visibility-card": {
     controls: [{ kind: "range", key: "zone", label: "Astr zone", min: 1, max: 9 }],
     initial: { zone: 5 },
     preview: (v) => <AppVisibilityCard zone={Number(v.zone)} mpsas={ZONE_MPSAS[Number(v.zone) - 1]} />,
     react: (v) => `<AppVisibilityCard zone={${v.zone}} mpsas={${ZONE_MPSAS[Number(v.zone) - 1]}} />`,
-    flutter: (v) => `VisibilityMiniCard(\n  lightPollution: LightPollution(zone: ${v.zone}, mpsas: ${ZONE_MPSAS[Number(v.zone) - 1]}),\n)`,
+    flutter: (v) => `AstrVisibilityCard(zone: ${v.zone}, mpsas: ${ZONE_MPSAS[Number(v.zone) - 1]})`,
   },
   "moon-card": {
     controls: [
@@ -166,7 +166,7 @@ const CONFIGS: Record<string, Config> = {
     initial: { side: "waxing", lit: 85 },
     preview: (v) => <AppMoonCard angle={moonAngle(v)} illumination={Number(v.lit) / 100} />,
     react: (v) => `<AppMoonCard angle={${moonAngle(v)}} illumination={${Number(v.lit) / 100}} />`,
-    flutter: (v) => `MoonMiniCard(\n  moonPhaseInfo: MoonPhaseInfo(\n    phaseAngle: ${moonAngle(v)},\n    illumination: ${Number(v.lit) / 100},\n  ), // ${moonPhase(moonAngle(v)).label}\n)`,
+    flutter: (v) => `AstrMoonCard(angle: ${moonAngle(v)}, illumination: ${Number(v.lit) / 100}) // ${moonPhase(moonAngle(v)).label}`,
   },
   "conditions-card": {
     controls: [
@@ -176,7 +176,7 @@ const CONFIGS: Record<string, Config> = {
     initial: { night: "clear", cloud: 12 },
     preview: (v) => <AppConditionsCard title={v.night === "cloudy" ? "Cloudy" : "Clear Skies"} subtitle={v.night === "cloudy" ? "Cloud cover hides most of the sky" : "Perfect visibility for observation"} cloud={Number(v.cloud)} times={v.night === "polar" ? { sunrise: "03:40", sunset: "22:18" } : undefined} />,
     react: (v) => `<AppConditionsCard\n  title="${v.night === "cloudy" ? "Cloudy" : "Clear Skies"}"\n  subtitle="${v.night === "cloudy" ? "Cloud cover hides most of the sky" : "Perfect visibility for observation"}"\n  cloud={${v.cloud}}${v.night === "polar" ? '\n  times={{ sunrise: "03:40", sunset: "22:18" }}' : ""}\n/>`,
-    flutter: (v) => `const ConditionsCard()\n// weather.cloudCover = ${v.cloud}${v.night === "polar" ? "\n// moon rise and set are null, so those cells show --:--" : ""}`,
+    flutter: (v) => `AstrConditionsCard(\n  title: '${v.night === "cloudy" ? "Cloudy" : "Clear Skies"}',\n  subtitle: '${v.night === "cloudy" ? "Cloud cover hides most of the sky" : "Perfect visibility for observation"}',\n  cloud: ${v.cloud},${v.night === "polar" ? "\n  sunrise: '03:40', sunset: '22:18', // no moon times: those cells show --:--" : "\n  sunrise: '06:12', sunset: '18:47', moonrise: '21:30', moonset: '08:02',"}\n)`,
   },
   "sky-state": {
     controls: [{ kind: "segment", key: "state", label: "State", options: [{ value: "milkyWayVisible", label: "Milky Way" }, { value: "starrySkies", label: "Starry" }, { value: "planetsVisible", label: "Planets" }, { value: "fewStars", label: "Few stars" }, { value: "cloudy", label: "Cloudy" }, { value: "tooMuchLight", label: "Too much light" }] }],
