@@ -38,7 +38,10 @@ export const DOCS_GROUPS = [
   },
   {
     name: "Indicators",
-    links: [{ href: "/components/cloud-bar", label: "Cloud bar" }],
+    links: [
+      { href: "/components/cloud-bar", label: "Cloud bar" },
+      { href: "/components/sky-hero", label: "Sky hero" },
+    ],
   },
   {
     name: "Cards",

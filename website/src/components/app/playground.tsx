@@ -9,7 +9,7 @@ import { AppNavBar, type NavTab } from "./app-nav-bar";
 import { TONE_LABEL, dartTone, type Tone } from "./tokens";
 import { AppCloudCoverGraph, AppConditionsGraph } from "./app-graphs";
 import { AppObjectGraph } from "./app-object-graph";
-import { AppStage, AppCloudBar, AppConditionsCard, AppMoonCard, AppSkyState, AppVisibilityCard, type AppDataState, type SkyStateKey, moonPhase } from "./app-widgets";
+import { AppStage, AppCloudBar, AppConditionsCard, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type SkyStateKey, moonPhase } from "./app-widgets";
 
 type Opt = { value: string; label?: string };
 type Control =
@@ -30,6 +30,30 @@ interface Config {
 const opts = (...values: string[]): Opt[] => values.map((value) => ({ value }));
 const TONES: Opt[] = (Object.keys(TONE_LABEL) as Tone[]).map((value) => ({ value, label: TONE_LABEL[value] }));
 const tone = (v: Values) => v.tone as TileTone;
+/** Example hero values for each state and cause. */
+const HERO_CAUSE: Record<string, { title: string; cause: string; window?: string }> = {
+  light: { title: "Starry skies", cause: "Limited by light pollution", window: "21:00 \u2013 02:00" },
+  cloud: { title: "Cloudy", cause: "Limited by cloud" },
+  moon: { title: "Planets visible", cause: "Limited by the moon", window: "22:00 \u2013 03:00" },
+  none: { title: "Milky Way visible", cause: "Nothing significant limits the sky", window: "20:00 \u2013 04:00" },
+};
+const heroProps = (v: Record<string, unknown>): Record<string, string | number> => {
+  const state = String(v.state) as AppHeroState;
+  if (state === "loading") return { state };
+  if (state === "unavailable") return { state, zone: 4, note: "Weather does not cover tonight" };
+  if (state === "no-night") return { state, zone: 2, now: "Daylight" };
+  const c = HERO_CAUSE[String(v.cause)];
+  return {
+    ...(state === "stale" ? { state } : {}),
+    title: c.title,
+    cause: c.cause,
+    zone: 4,
+    ...(c.window ? { window: c.window } : {}),
+    now: c.title,
+    ...(state === "stale" ? { note: "Updated 3 hours ago" } : {}),
+  };
+};
+
 /** Example notes for the visibility card states. */
 const visNote = (state: unknown): string | undefined =>
   state === "stale" ? "Updated 3 days ago" : state === "unavailable" ? "Not covered" : undefined;
@@ -185,6 +209,16 @@ const CONFIGS: Record<string, Config> = {
     preview: (v) => <AppConditionsCard title={v.night === "cloudy" ? "Cloudy" : "Clear Skies"} subtitle={v.night === "cloudy" ? "Cloud cover hides most of the sky" : "Perfect visibility for observation"} cloud={Number(v.cloud)} times={v.night === "polar" ? { sunrise: "03:40", sunset: "22:18" } : undefined} />,
     react: (v) => `<AppConditionsCard\n  title="${v.night === "cloudy" ? "Cloudy" : "Clear Skies"}"\n  subtitle="${v.night === "cloudy" ? "Cloud cover hides most of the sky" : "Perfect visibility for observation"}"\n  cloud={${v.cloud}}${v.night === "polar" ? '\n  times={{ sunrise: "03:40", sunset: "22:18" }}' : ""}\n/>`,
     flutter: (v) => `AstrConditionsCard(\n  title: '${v.night === "cloudy" ? "Cloudy" : "Clear Skies"}',\n  subtitle: '${v.night === "cloudy" ? "Cloud cover hides most of the sky" : "Perfect visibility for observation"}',\n  cloud: ${v.cloud},${v.night === "polar" ? "\n  sunrise: '03:40', sunset: '22:18', // no moon times: those cells show --:--" : "\n  sunrise: '06:12', sunset: '18:47', moonrise: '21:30', moonset: '08:02',"}\n)`,
+  },
+  "sky-hero": {
+    controls: [
+      { kind: "segment", key: "state", label: "State", options: [{ value: "data", label: "Data" }, { value: "stale", label: "Stale" }, { value: "loading", label: "Loading" }, { value: "unavailable", label: "Unavailable" }, { value: "no-night", label: "No night" }] },
+      { kind: "segment", key: "cause", label: "Cause", options: [{ value: "light", label: "Light" }, { value: "cloud", label: "Cloud" }, { value: "moon", label: "Moon" }, { value: "none", label: "None" }] },
+    ],
+    initial: { state: "data", cause: "light" },
+    preview: (v) => <AppSkyHero {...heroProps(v)} />,
+    react: (v) => `<AppSkyHero${Object.entries(heroProps(v)).map(([k, val]) => (typeof val === "number" ? ` ${k}={${val}}` : ` ${k}="${val}"`)).join("")} />`,
+    flutter: (v) => `AstrSkyHero(\n${Object.entries(heroProps(v)).map(([k, val]) => (k === "state" ? `  state: AstrHeroState.${val === "no-night" ? "noNight" : val},` : typeof val === "number" ? `  ${k}: ${val},` : `  ${k}: '${val}',`)).join("\n")}\n)`,
   },
   "sky-state": {
     controls: [{ kind: "segment", key: "state", label: "State", options: [{ value: "milkyWayVisible", label: "Milky Way" }, { value: "starrySkies", label: "Starry" }, { value: "planetsVisible", label: "Planets" }, { value: "fewStars", label: "Few stars" }, { value: "cloudy", label: "Cloudy" }, { value: "tooMuchLight", label: "Too much light" }] }],

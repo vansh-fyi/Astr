@@ -157,6 +157,30 @@ class _AstrCardHead extends StatelessWidget {
   }
 }
 
+/// The zone pill (`.app-zone-pill`): deep space two hundred at magnitude four
+/// with its edge; quiet (track and muted) when the zone is not known.
+class _AstrZonePill extends StatelessWidget {
+  const _AstrZonePill(this.text, {this.known = true});
+
+  final String text;
+  final bool known;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f8, vertical: AstrSpace.f3),
+      decoration: ShapeDecoration(
+        shape: StadiumBorder(side: BorderSide(color: known ? AstrRoles.accent : AstrRoles.hairStrong)),
+        color: known ? AstrRoles.accent.withValues(alpha: Mag.m4) : AstrRoles.track,
+      ),
+      child: Text(
+        text,
+        style: AstrText.micro.copyWith(fontWeight: FontWeight.w700, color: known ? AstrRoles.accentInk : AstrRoles.muted),
+      ),
+    );
+  }
+}
+
 /// The Astr zone as a pill, the sky label, the sky brightness and five rating
 /// bars. Zone 1 lights five bars and zone 9 lights one. Stale adds its age;
 /// loading and unavailable show no zone and light no bars.
@@ -197,20 +221,7 @@ class AstrVisibilityCard extends StatelessWidget {
           label: 'VISIBILITY',
           trailing: state == AstrDataState.loading
               ? const _AstrSpinner()
-              : Container(
-                  padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f8, vertical: AstrSpace.f3),
-                  decoration: ShapeDecoration(
-                    shape: StadiumBorder(side: BorderSide(color: known ? AstrRoles.accent : AstrRoles.hairStrong)),
-                    color: known ? AstrRoles.accent.withValues(alpha: Mag.m4) : AstrRoles.track,
-                  ),
-                  child: Text(
-                    known ? 'Zone $zone' : 'No data',
-                    style: AstrText.micro.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: known ? AstrRoles.accentInk : AstrRoles.muted,
-                    ),
-                  ),
-                ),
+              : _AstrZonePill(known ? 'Zone $zone' : 'No data', known: known),
         ),
         Expanded(
           child: Column(
@@ -435,6 +446,105 @@ class AstrConditionsCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// What the sky hero can show (`AppHeroState`). No night means the Sun never
+/// reaches -18 degrees: there is no verdict.
+enum AstrHeroState { data, stale, loading, unavailable, noNight }
+
+/// A quiet chip (`.app-chip`): a short fact on the glass material.
+class _AstrChip extends StatelessWidget {
+  const _AstrChip(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f8, vertical: AstrSpace.f3),
+      decoration: astrGlassSurface(radius: AstrRadius.f34),
+      child: Text(text, maxLines: 1, softWrap: false, style: AstrText.micro.copyWith(color: AstrRoles.text)),
+    );
+  }
+}
+
+/// The home hero: the night's sky state, what limits it, and chips for the
+/// zone, the best window and right now. Every value arrives as words, so the
+/// screen supplies the labels and the hero only lays them out.
+class AstrSkyHero extends StatelessWidget {
+  const AstrSkyHero({
+    super.key,
+    this.state = AstrHeroState.data,
+    this.title,
+    this.cause,
+    this.zone,
+    this.window,
+    this.now,
+    this.note,
+  });
+
+  final AstrHeroState state;
+
+  /// The night state, such as "Starry skies".
+  final String? title;
+
+  /// What limits the sky, such as "Limited by cloud".
+  final String? cause;
+  final int? zone;
+
+  /// The best window, such as "21:00 – 02:00"; null shows "No usable window".
+  final String? window;
+
+  /// The state right now, such as "Starry skies", "Twilight" or "Daylight".
+  final String? now;
+
+  /// Stale: the age. Unavailable: the reason.
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    if (state == AstrHeroState.loading) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AstrSpace.f8,
+        children: <Widget>[
+          const _AstrSpinner(),
+          Text('Reading the sky', style: AstrText.heading.copyWith(color: AstrRoles.muted)),
+        ],
+      );
+    }
+    final bool verdict = state == AstrHeroState.data || state == AstrHeroState.stale;
+    final String? heading = switch (state) {
+      AstrHeroState.noNight => 'No astronomical night',
+      AstrHeroState.unavailable => 'No verdict',
+      _ => title,
+    };
+    final String? why = switch (state) {
+      AstrHeroState.noNight => 'The Sun stays above \u221218\u00b0 all night',
+      AstrHeroState.unavailable => note ?? 'Sky data is missing',
+      _ => cause,
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: AstrSpace.f8,
+      children: <Widget>[
+        if (heading != null)
+          Text(heading, textAlign: TextAlign.center, maxLines: 2, style: AstrText.display(4)),
+        if (why != null) Text(why, textAlign: TextAlign.center, style: AstrText.heading.copyWith(color: AstrRoles.muted)),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: AstrSpace.f8,
+          runSpacing: AstrSpace.f8,
+          children: <Widget>[
+            if (zone != null) _AstrZonePill('Zone $zone'),
+            if (verdict) _AstrChip(window == null ? 'No usable window' : 'Best $window'),
+            if (now != null) _AstrChip('Now \u00b7 $now'),
+          ],
+        ),
+        if (state == AstrHeroState.stale) Text(note ?? 'Stale', style: AstrText.labelSm),
+      ],
     );
   }
 }

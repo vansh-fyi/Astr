@@ -78,6 +78,13 @@
 .app-rating i { display: block; flex: 1; height: var(--spacing-f5); border-radius: var(--radius-full); background: var(--track); }
 .app-rating i.on { background: var(--c-accent); box-shadow: var(--glow); }
 
+/* Sky hero: the night's state, why, and its chips. The words carry every state, so it survives the red overlay. */
+.app-hero { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-f8); text-align: center; }
+.app-hero-title { font-size: var(--text-s4); line-height: var(--text-s4--line-height); letter-spacing: var(--text-s4--letter-spacing); font-weight: 700; color: var(--c-text); text-wrap: balance; }
+.app-hero-cause { font-size: var(--text-s0); line-height: var(--text-s0--line-height); font-weight: 500; color: var(--c-muted); }
+.app-hero-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--spacing-f8); }
+.app-chip { padding: var(--spacing-f3) var(--spacing-f8); border-radius: var(--radius-full); border: var(--spacing-f1) solid var(--hair-strong); background: var(--sheen), var(--fill); font-size: var(--text-s-2); line-height: 1.3; font-weight: 500; color: var(--c-text); white-space: nowrap; }
+
 /* Cloud bar */
 .app-cloudbar {
   box-sizing: border-box;

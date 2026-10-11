@@ -1,0 +1,91 @@
+export const meta = {
+  title: "Sky hero",
+  group: "Components",
+  description:
+    "The home hero: the night's sky state, what limits it, and chips for the zone, the best window and right now. It also says when there is no verdict and why.",
+  sections: [
+    { id: "preview", title: "Preview" },
+    { id: "variants", title: "Variants" },
+    { id: "implementation", title: "Implementation" },
+    { id: "api", title: "API reference" },
+    { id: "tokens", title: "Design tokens" },
+  ],
+};
+
+<DocSection id="preview" title="Preview" description="The hero follows the best window tonight, with a separate chip for right now (see Sky states). Offline and stale are normal states, and the words carry every state, so it survives the red overlay.">
+
+<Gallery>
+  <AppSkyHero title="Starry skies" cause="Limited by light pollution" zone={4} window="21:00 – 02:00" now="Starry skies" />
+  <AppSkyHero title="Cloudy" cause="Limited by cloud" zone={4} now="Cloudy" />
+  <AppSkyHero title="Planets visible" cause="Limited by the moon" zone={3} window="22:00 – 03:00" now="Twilight" state="stale" note="Updated 3 hours ago" />
+  <AppSkyHero state="loading" />
+  <AppSkyHero state="unavailable" note="Weather does not cover tonight" zone={4} />
+  <AppSkyHero state="no-night" zone={2} now="Daylight" />
+</Gallery>
+
+</DocSection>
+
+<DocSection id="variants" title="Variants" description="Pick a state and a cause with the controls. The preview and both code blocks follow.">
+
+<Playground name="sky-hero" />
+
+</DocSection>
+
+<DocSection id="implementation" title="Implementation" description="The React tab is this site's own component, the same source that draws the preview, styled by the CSS below it. The Flutter tab is the Dart a screen builds it with, from the app's tokens.">
+
+<CodeTabs labels={["React", "Flutter"]} second={<>
+<CodeBlock lang="dart" filename="Usage" code={`AstrSkyHero(
+  title: 'Starry skies',
+  cause: 'Limited by light pollution',
+  zone: 4,
+  window: '21:00 – 02:00',
+  now: 'Starry skies',
+)
+AstrSkyHero(state: AstrHeroState.unavailable, note: 'Weather does not cover tonight')`} />
+
+<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrHeroState", "_AstrZonePill", "_AstrChip", "AstrSkyHero"]} />
+
+</>}>
+<CodeBlock lang="javascript" filename="Usage" code={`<AppSkyHero title="Starry skies" cause="Limited by light pollution" zone={4} window="21:00 – 02:00" now="Starry skies" />
+<AppSkyHero state="unavailable" note="Weather does not cover tonight" />`} />
+
+<ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AppSkyHero"]} />
+
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-hero", ".app-hero-title", ".app-hero-cause", ".app-hero-chips", ".app-chip", ".app-zone-pill"]} />
+</CodeTabs>
+
+<DocNote>The screen turns the sky model's result into words: the state name, the cause (cloud, the moon, light pollution or nothing significant), the window in local time and the right-now state, or Twilight and Daylight when the Sun is not below −18°. The hero never computes a verdict itself. The wording is a proposal for owner review.</DocNote>
+
+</DocSection>
+
+<DocSection id="api" title="API reference">
+
+<DocTable
+  head={["React prop", "Flutter parameter", "Type", "Default", "Meaning"]}
+  rows={[
+    ["state", "state", "\"data\" | \"stale\" | \"loading\" | \"unavailable\" | \"no-night\" / AstrHeroState", "data", "Loading shows the spinner. Unavailable says No verdict and the reason. No night says so: there is no astronomical night and no verdict."],
+    ["title", "title", "string / String?", "none", "The night state, such as Starry skies."],
+    ["cause", "cause", "string / String?", "none", "What limits the sky, such as Limited by cloud."],
+    ["zone", "zone", "number / int?", "none", "The Astr zone, shown as the zone pill."],
+    ["window", "window", "string / String?", "No usable window", "The best window in local time."],
+    ["now", "now", "string / String?", "none", "The state right now, or Twilight or Daylight."],
+    ["note", "note", "string / String?", "Stale, or Sky data is missing", "Stale: the age. Unavailable: the reason."],
+  ]}
+/>
+
+</DocSection>
+
+<DocSection id="tokens" title="Design tokens" description="Every value on this component is a system token. The last column is what the app uses today.">
+
+<DocTable
+  head={["Role", "CSS token", "Dart token", "App widget today"]}
+  rows={[
+    ["Title", "--text-s4, weight 700", "AstrText.display(4)", "HeroConditionLabel: the old verdict word at 72"],
+    ["Cause", "--text-s0, muted", "AstrText.heading, AstrRoles.muted", "the old advice line"],
+    ["Chips", "--text-s-2 on the glass material, --radius-full", "AstrText.micro, astrGlassSurface", "none"],
+    ["Zone pill", "deep-space-200 at --mag-4, text deep-space-50", "_AstrZonePill", "a glass pill"],
+    ["Gap", "--spacing-f8", "AstrSpace.f8", "mixed"],
+  ]}
+/>
+
+</DocSection>

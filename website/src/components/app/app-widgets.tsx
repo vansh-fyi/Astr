@@ -101,6 +101,62 @@ export function AppVisibilityCard({
   );
 }
 
+/** What the sky hero can show. No night means the Sun never reaches -18 degrees: there is no verdict. */
+export type AppHeroState = "data" | "stale" | "loading" | "unavailable" | "no-night";
+
+/**
+ * The home hero: the night's sky state, what limits it, and chips for the zone, the best window and right now.
+ * Every value arrives as words, so a screen supplies the labels and the hero only lays them out.
+ */
+export function AppSkyHero({
+  state = "data",
+  title,
+  cause,
+  zone,
+  window: best,
+  now,
+  note,
+}: {
+  state?: AppHeroState;
+  /** The night state, such as "Starry skies". */
+  title?: string;
+  /** What limits the sky, such as "Limited by cloud". */
+  cause?: string;
+  zone?: number;
+  /** The best window, such as "21:00 – 02:00". */
+  window?: string;
+  /** The state right now, such as "Starry skies", "Twilight" or "Daylight". */
+  now?: string;
+  /** Stale: the age. Unavailable: the reason. */
+  note?: string;
+}) {
+  if (state === "loading") {
+    return (
+      <div className="app-ui app-hero">
+        <span className="app-spinner" role="status" aria-label="Loading" />
+        <span className="app-hero-cause">Reading the sky</span>
+      </div>
+    );
+  }
+  const heading = state === "no-night" ? "No astronomical night" : state === "unavailable" ? "No verdict" : title;
+  const why =
+    state === "no-night" ? "The Sun stays above \u221218\u00b0 all night" : state === "unavailable" ? (note ?? "Sky data is missing") : cause;
+  return (
+    <div className="app-ui app-hero">
+      <span className="app-hero-title">{heading}</span>
+      {why && <span className="app-hero-cause">{why}</span>}
+      <div className="app-hero-chips">
+        {zone !== undefined && <span className="app-zone-pill">Zone {zone}</span>}
+        {state !== "unavailable" && state !== "no-night" && (
+          <span className="app-chip">{best ? `Best ${best}` : "No usable window"}</span>
+        )}
+        {now && <span className="app-chip">Now · {now}</span>}
+      </div>
+      {state === "stale" && <span className="app-label-sm">{note ?? "Stale"}</span>}
+    </div>
+  );
+}
+
 /** The moon artwork and label for a phase angle, with the app's bands (moon_mini_card.dart). */
 export function moonPhase(angle: number): { asset: string; label: string } {
   const a = ((angle % 360) + 360) % 360;
