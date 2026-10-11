@@ -39,7 +39,7 @@ export const meta = {
 
 <DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrTimeCell", "AstrConditionsCard"]} />
 
-<SourceExcerpt file="lib/features/dashboard/presentation/widgets/conditions_card.dart" symbols={["ConditionsCard", "_TimeCell"]} />
+<SourceExcerpt file="lib/features/dashboard/presentation/widgets/conditions_card.dart" symbols={["ConditionsCard"]} />
 
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppConditionsCard cloud={12} title="Clear Skies" subtitle="Perfect visibility for observation" />`} />
@@ -49,7 +49,7 @@ export const meta = {
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card", ".app-card.is-conditions", ".app-card-head", ".app-cells", ".app-cell"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab starts with the Astr component a screen builds this with, from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it is the one it replaces.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrConditionsCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own.</DocNote>
 
 </DocSection>
 
@@ -84,7 +84,7 @@ export const meta = {
 
 </DocSection>
 
-<DocSection id="tokens" title="Design tokens" description="Every value on this component is a system token. The last column is what the app widget uses today, so the gap to close is visible.">
+<DocSection id="tokens" title="Design tokens" description="Every value on this component is a system token. The last column is what the app uses today.">
 
 <DocTable
   head={["Role", "CSS token", "Dart token", "App widget today"]}
@@ -93,31 +93,31 @@ export const meta = {
     "Width",
     "min(100%, --container-f377)",
     "AstrLayout (377)",
-    "345"
+    "same, through AstrConditionsCard"
   ],
   [
     "Padding, gap",
     "--spacing-f13",
     "AstrSpace.f13",
-    "16, absolute offsets 69 and 162"
+    "same, through AstrConditionsCard"
   ],
   [
     "Title, advice",
     "--text-s0, --text-s-2",
     "AstrType.s0, sNeg2",
-    "heading 16, labelSm 10"
+    "same, through AstrConditionsCard"
   ],
   [
     "Explore",
     "button, compact",
     "AstrGlassButton(compact: true)",
-    "accent pill 100 by 27"
+    "same, through AstrConditionsCard"
   ],
   [
     "Time cells",
     "--spacing-f55 high, --radius-f13",
     "AstrSize.control, AstrRadius.f13",
-    "64 high, 12"
+    "same, through AstrConditionsCard"
   ]
 ]}
 />

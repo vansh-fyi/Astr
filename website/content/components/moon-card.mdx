@@ -52,7 +52,7 @@ export const meta = {
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card", ".app-card.is-mini", ".app-card-head", ".app-moon-body", ".app-moon-img"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab starts with the Astr component a screen builds this with, from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it is the one it replaces.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrMoonCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own.</DocNote>
 
 </DocSection>
 
@@ -94,7 +94,7 @@ export const meta = {
 
 </DocSection>
 
-<DocSection id="tokens" title="Design tokens" description="Every value on this component is a system token. The last column is what the app widget uses today, so the gap to close is visible.">
+<DocSection id="tokens" title="Design tokens" description="Every value on this component is a system token. The last column is what the app uses today.">
 
 <DocTable
   head={["Role", "CSS token", "Dart token", "App widget today"]}
@@ -103,31 +103,31 @@ export const meta = {
     "Size",
     "--spacing-f144 by 144 + --spacing-f21",
     "AstrSpace.f144",
-    "164 by 154"
+    "AstrMoonCard, 144 by 165; home stretches it to half the row until the home layout is migrated"
   ],
   [
     "Artwork",
     "--spacing-f89 square",
     "AstrSpace.f89",
-    "98 by 92"
+    "same, through AstrMoonCard"
   ],
   [
     "Name",
     "--text-s-1",
     "AstrType.sNeg1",
-    "labelMd 12"
+    "same, through AstrMoonCard"
   ],
   [
     "Caption",
     "--text-s-2",
     "AstrType.sNeg2",
-    "labelSm 10"
+    "same, through AstrMoonCard"
   ],
   [
     "Surface",
     "glass card",
     "AstrGlassCard",
-    "surfaceOverlay + borderPrimary"
+    "AstrMoonCard on astrGlassSurface"
   ]
 ]}
 />

@@ -54,7 +54,7 @@ export const meta = {
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card", ".app-card.is-mini", ".app-card-head", ".app-vis-body", ".app-vis-label", ".app-zone-pill", ".app-rating", ".app-rating i", ".app-rating i.on"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab starts with the Astr component a screen builds this with, from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it is the one it replaces.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrVisibilityCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own.</DocNote>
 
 </DocSection>
 
@@ -96,7 +96,7 @@ export const meta = {
 
 </DocSection>
 
-<DocSection id="tokens" title="Design tokens" description="Every value on this component is a system token. The last column is what the app widget uses today, so the gap to close is visible.">
+<DocSection id="tokens" title="Design tokens" description="Every value on this component is a system token. The last column is what the app uses today.">
 
 <DocTable
   head={["Role", "CSS token", "Dart token", "App widget today"]}
@@ -105,43 +105,43 @@ export const meta = {
     "Size",
     "--spacing-f144 by 144 + --spacing-f21",
     "AstrSpace.f144",
-    "164 by 154"
+    "AstrVisibilityCard, 144 by 165; home stretches it to half the row until the home layout is migrated"
   ],
   [
     "Radius, padding",
     "--radius-f21, --spacing-f13",
     "AstrRadius.f21, AstrSpace.f13",
-    "16, 15"
+    "same, through AstrVisibilityCard"
   ],
   [
     "Surface",
     "glass: --sheen over space-grey-950 at --mag-1",
     "AstrGlassCard",
-    "surfaceOverlay + borderPrimary"
+    "AstrVisibilityCard on astrGlassSurface"
   ],
   [
     "Zone pill",
     "--radius-full, deep-space-200 at --mag-4, text deep-space-50",
     "AstrColors.deepSpace[200], [50]",
-    "zonePillFill, zonePillText"
+    "same, through AstrVisibilityCard"
   ],
   [
     "Sky label",
     "--text-s1 (20)",
     "AstrType.s1",
-    "title 28 scaled to 20"
+    "same, through AstrVisibilityCard"
   ],
   [
     "SQM line",
     "--text-s-2",
     "AstrType.sNeg2",
-    "labelSm 10"
+    "same, through AstrVisibilityCard"
   ],
   [
     "Bars",
     "--spacing-f5 high, gap f5, lit deep-space-200",
     "AstrSpace.f5",
-    "5 high, gap 5, ratingBarActive"
+    "same, through AstrVisibilityCard"
   ]
 ]}
 />
