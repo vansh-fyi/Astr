@@ -7,7 +7,6 @@ import 'package:intl/intl.dart';
 import 'package:ionicons/ionicons.dart';
 
 import '../../../core/design/app_colors.dart';
-import '../../../core/design/app_spacing.dart';
 import '../../../core/engine/models/sky_state.dart';
 import '../../../core/services/toast_service.dart';
 import '../../astronomy/domain/entities/astronomy_state.dart';
@@ -19,7 +18,6 @@ import '../../splash/presentation/providers/smart_launch_provider.dart';
 import 'providers/visibility_provider.dart';
 import 'providers/weather_provider.dart';
 import 'widgets/conditions_card.dart';
-import 'widgets/dashboard_header.dart';
 import 'widgets/home_sky_hero.dart';
 import 'widgets/highlights_feed.dart';
 import 'widgets/moon_mini_card.dart';
@@ -29,6 +27,7 @@ import '../../../core/design/astr_nav.dart';
 import '../../../core/design/astr_spacing.dart';
 import 'providers/sky_verdict_provider.dart';
 import '../../../core/design/astr_roles.dart';
+import '../../../core/design/astr_layout.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -190,7 +189,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
             bottom: false,
             child: Column(
               children: <Widget>[
-                const DashboardHeader(),
                 SizeTransition(
                   sizeFactor: CurvedAnimation(
                     parent: _bannerController,
@@ -236,29 +234,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                     child: SingleChildScrollView(
                       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                       padding: EdgeInsets.only(
-                        top: AppSpacing.lg,
+                        top: AstrSpace.f21,
                         bottom: AstrNavBar.height + AstrSpace.f55 + MediaQuery.of(context).padding.bottom,
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f21),
                         child: Column(
                           children: <Widget>[
                             const HomeSkyHero(),
-                            const SizedBox(height: AppSpacing.lg),
+                            const SizedBox(height: AstrSpace.f21),
                             const ConditionsCard(),
-                            const SizedBox(height: AppSpacing.md),
-                            Row(
-                              children: <Widget>[
-                                Expanded(
-                                  child: VisibilityMiniCard(state: visibilityState),
-                                ),
-                                const SizedBox(width: AppSpacing.md),
-                                Expanded(
-                                  child: MoonMiniCard(astronomy: astronomyAsync),
-                                ),
-                              ],
+                            const SizedBox(height: AstrSpace.f13),
+                            // Mini cards keep their documented 144 by 165 and align with the
+                            // conditions card's edges: sizes are fixed, layout is liquid.
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: AstrLayout.w377),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: <Widget>[
+                                  VisibilityMiniCard(state: visibilityState),
+                                  MoonMiniCard(astronomy: astronomyAsync),
+                                ],
+                              ),
                             ),
-                            const SizedBox(height: AppSpacing.md),
+                            const SizedBox(height: AstrSpace.f13),
                             const HighlightsFeed(),
                           ],
                         ),
