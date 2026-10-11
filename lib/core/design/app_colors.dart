@@ -1,29 +1,32 @@
 import 'package:flutter/material.dart';
 
-class AppColors {
-  const AppColors._();
+import 'astr_colors.dart';
+import 'astr_opacity.dart';
+import 'astr_roles.dart';
 
-  static const Color surface = Color(0xFF0C0F11);
-  static const Color oledBlack = Color(0xFF000000);
-  static const Color surfaceOverlay = Color(0x800C0F11);
-  static const Color surfaceGlass = Color(0xCC0C0F11);
-  static const Color accent = Color(0xFF448AFF);
-  static const Color accentSecondary = Color(0xFF3A96FF);
-  static const Color borderPrimary = Color(0xFF1B3766);
-  static const Color borderSubtle = Color(0xFF0C1E33);
-  static const Color borderSurface = Color(0xFF303A46);
-  static const Color textPrimary = Color(0xFFF4F5F5);
-  static const Color textSecondary = Color(0xFFDDDFE2);
-  static const Color textMuted = Color(0xFFB3B7BC);
-  static const Color textSubdued = Color(0xFF7D8792);
-  static const Color zonePillFill = Color(0x333A96FF);
-  static const Color zonePillText = Color(0xFFB0D5FF);
-  static const Color ratingBarActive = Color(0xFF3A96FF);
-  static const Color ratingBarInactive = Color(0x4D3C4957);
-  static const Color cloudTrack = Color(0x4D3C4957);
-
-  static const List<BoxShadow> glowShadow = <BoxShadow>[
-    BoxShadow(color: Color(0x40FFFFFF), blurRadius: 1),
-    BoxShadow(color: Color(0xFF3A7FFF), blurRadius: 12.2, offset: Offset(0, 1)),
-  ];
+/// Deprecated bridge to the Astr roles (docs/next-steps.md A4, Appendix A).
+/// Every old name now resolves to a design-system role so all widgets change
+/// at once. Migrate each widget to [AstrRoles], [AstrText] and the Astr
+/// components, then delete this file.
+@Deprecated('Use AstrRoles and the Astr components')
+abstract final class AppColors {
+  static final Color surface = AstrRoles.ink;
+  static final Color oledBlack = AstrRoles.ink;
+  static final Color surfaceOverlay = AstrRoles.fill;
+  static final Color surfaceGlass = AstrRoles.fill;
+  static final Color accent = AstrRoles.accent;
+  static final Color accentSecondary = AstrRoles.accent;
+  static final Color borderPrimary = AstrRoles.hairStrong;
+  static final Color borderSubtle = AstrRoles.hairStrong;
+  static final Color borderSurface = AstrRoles.hairStrong;
+  static final Color textPrimary = AstrRoles.text;
+  static final Color textSecondary = AstrRoles.muted;
+  static final Color textMuted = AstrRoles.muted;
+  static final Color textSubdued = AstrColors.spaceGrey[400]!;
+  static final Color zonePillFill = AstrRoles.accent.withValues(alpha: Mag.m4);
+  static final Color zonePillText = AstrRoles.accentInk;
+  static final Color ratingBarActive = AstrRoles.accent;
+  static final Color ratingBarInactive = AstrRoles.track;
+  static final Color cloudTrack = AstrRoles.track;
+  static final List<BoxShadow> glowShadow = AstrRoles.glow;
 }

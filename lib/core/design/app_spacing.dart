@@ -1,51 +1,39 @@
-class AppSpacing {
-  const AppSpacing._();
+import 'astr_layout.dart';
+import 'astr_spacing.dart';
 
-  // Base scale (doubles)
-  static const double xs = 4;
-  static const double sm = 8;
-  static const double md = 16;
-  static const double lg = 24;
-  static const double xl = 32;
-  static const double xxl = 48;
-  static const double xxxl = 64;
+/// Deprecated bridge to the Astr scale (docs/next-steps.md A4, Appendix A and
+/// the conversion table in website/AGENTS.md). Only names still in use remain.
+/// Migrate each widget to [AstrSpace], [AstrRadius] and [AstrSize], then delete
+/// this file.
+@Deprecated('Use AstrSpace, AstrRadius and AstrSize')
+abstract final class AppSpacing {
+  static const double sm = AstrSpace.f8;
+  static const double md = AstrSpace.f13;
+  static const double lg = AstrSpace.f21;
 
-  // Figma-exact constants (doubles)
-  static const double kPillHeight = 28;
-  static const double kPillRadius = 17;
-  static const double kCardRadius = 16;
-  static const double kInnerRadius = 12;
-  static const double kBadgeRadius = 70;
-  static const double kExploreButtonRadius = 8;
-  static const double kExploreButtonWidth = 100;
-  static const double kExploreButtonHeight = 27;
+  static const double kCardRadius = AstrRadius.f21;
+  static const double kInnerRadius = AstrRadius.f13;
+  static const double kCardPadding = AstrSpace.f13;
+
+  /// Pill ends: half the drawn height.
+  static const double kBadgeRadius = AstrSize.controlCompact / 2;
+  static const double kExploreButtonRadius = AstrSize.controlCompact / 2;
+  static const double kExploreButtonWidth = AstrSpace.f89;
+  static const double kExploreButtonHeight = AstrSize.controlCompact;
+
+  static const double kMiniCardWidth = AstrSpace.f144;
+  static const double kMiniCardHeight = AstrSpace.f144 + AstrSpace.f21;
+  static const double kCloudTrackHeight = AstrSpace.f8;
+  static const double kRatingBarHeight = AstrSpace.f5;
+  static const double kRatingBarGap = AstrSpace.f5;
+  static const double kSunMoonCellHeight = AstrSize.control;
+
+  // Not bridged: the conditions card's fixed frame and absolute offsets. The
+  // documented card is a flow layout up to 377 wide with height from content;
+  // these go when that card is migrated (Appendix B), not by re-pointing.
   static const double kConditionsCardWidth = 345;
   static const double kConditionsCardHeight = 242;
-  static const double kMiniCardWidth = 164;
-  static const double kMiniCardHeight = 154;
-  static const double kSunMoonCellWidth = 72;
-  static const double kSunMoonCellHeight = 64;
-  static const double kCloudTrackHeight = 8;
-  static const double kRatingBarHeight = 5;
-  static const double kRatingBarGap = 5;
-  static const double kRatingBarsWidth = 132;
-  static const double kFabSize = 52;
-  static const double kFabAboveNav = 27;
-  static const double kScreenHPadding = 24;
-  static const double kHeaderBarHeight = 44;
-  static const double kNavBarHMargin = 20;
-  static const double kNavTabGap = 32;
-  static const double kNavFabNotchGap = 4;
-  static const double kCardPadding = 16;
   static const double kCloudSectionTop = 69;
-  static const double kCloudLabelTop = 20;
-  static const double kCloudTrackTop = 49;
-  static const double kCloudTrackLeft = 18;
-  static const double kCloudTrackWidth = 273;
   static const double kSunMoonLabelTop = 12;
   static const double kSunMoonTimeTop = 31;
-  static const double kHeaderContentOffset = 55;
-  static const double kNavDatePillGap = 6;
-  static const double kLogoSize = 35;
-  static const double kLogoTopOffset = 40;
 }

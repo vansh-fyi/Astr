@@ -97,7 +97,7 @@ class ConditionsCard extends ConsumerWidget {
                             borderRadius: BorderRadius.circular(AppSpacing.kExploreButtonRadius),
                           ),
                           alignment: Alignment.center,
-                          child: const Text(
+                          child: Text(
                             'Explore',
                             style: AppTypography.labelMd,
                           ),

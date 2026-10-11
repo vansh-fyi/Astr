@@ -160,7 +160,7 @@ class _HighlightItemWidget extends ConsumerWidget {
                   ),
                 ),
                 // Arrow
-                const Icon(
+                Icon(
                   Ionicons.chevron_forward,
                   color: AppColors.textMuted,
                   size: 16,

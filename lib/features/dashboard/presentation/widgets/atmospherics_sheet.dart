@@ -315,7 +315,7 @@ class AtmosphericsSheet extends ConsumerWidget {
                   filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       // Story 4.4: Pure OLED black for header (NFR-09)
                       color: AppColors.oledBlack,
                       border: Border(
@@ -328,7 +328,7 @@ class AtmosphericsSheet extends ConsumerWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: <Widget>[
-                            const Text(
+                            Text(
                               'Atmospherics',
                               style: TextStyle(
                                 fontSize: 24,
@@ -343,14 +343,14 @@ class AtmosphericsSheet extends ConsumerWidget {
                                   onPressed: () {
                                     ref.read(weatherProvider.notifier).refresh();
                                   },
-                                  icon: const Icon(Ionicons.refresh_circle, color: AppColors.textMuted, size: 28),
+                                  icon: Icon(Ionicons.refresh_circle, color: AppColors.textMuted, size: 28),
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(),
                                 ),
                                 const SizedBox(width: 16),
                                 IconButton(
                                   onPressed: () => Navigator.pop(context),
-                                  icon: const Icon(Ionicons.close_circle, color: AppColors.textMuted, size: 28),
+                                  icon: Icon(Ionicons.close_circle, color: AppColors.textMuted, size: 28),
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(),
                                 ),

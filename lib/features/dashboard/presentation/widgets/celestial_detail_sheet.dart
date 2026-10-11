@@ -23,12 +23,14 @@ class CelestialDetailSheet extends ConsumerWidget {
     required this.objectId,
     required this.title,
     required this.subtitle,
-    this.themeColor = AppColors.accent,
+    this.themeColor,
   });
   final String objectId;
   final String title;
   final String subtitle;
-  final Color themeColor;
+  final Color? themeColor;
+
+  Color get _tone => themeColor ?? AppColors.accent;
 
   @override
   @override
@@ -96,7 +98,7 @@ class CelestialDetailSheet extends ConsumerWidget {
                     // Visibility Graph (Real Data)
                     VisibilityGraphWidget(
                       objectId: objectId,
-                      highlightColor: themeColor,
+                      highlightColor: _tone,
                     ),
                     
                     const SizedBox(height: 24),
@@ -126,7 +128,7 @@ class CelestialDetailSheet extends ConsumerWidget {
                             style: AppTypography.title.copyWith(
                               fontSize: 24,
                               fontWeight: FontWeight.w500,
-                              color: themeColor,
+                              color: _tone,
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -160,7 +162,7 @@ class CelestialDetailSheet extends ConsumerWidget {
                     Row(
                       children: <Widget>[
                         // _buildStat('Altitude', altitude, Colors.white), // Removed for now as we don't have real current altitude easily
-                        _buildStat('Transit', transitTime, themeColor),
+                        _buildStat('Transit', transitTime, _tone),
                         _buildStat('Set', setTime, AppColors.textPrimary),
                         _buildStat('Timezone', offsetLabel, AppColors.textPrimary),
                       ],
@@ -184,7 +186,7 @@ class CelestialDetailSheet extends ConsumerWidget {
                     padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
                     decoration: BoxDecoration(
                       color: AppColors.surfaceOverlay.withValues(alpha: 0.7),
-                      border: const Border(
+                      border: Border(
                         bottom: BorderSide(color: AppColors.borderSurface),
                       ),
                     ),
@@ -205,14 +207,14 @@ class CelestialDetailSheet extends ConsumerWidget {
                             Text(
                               subtitle,
                               style: AppTypography.heading.copyWith(
-                                color: themeColor,
+                                color: _tone,
                               ),
                             ),
                           ],
                         ),
                         IconButton(
                           onPressed: () => Navigator.pop(context),
-                          icon: const Icon(Ionicons.close_circle, color: AppColors.textMuted, size: 28),
+                          icon: Icon(Ionicons.close_circle, color: AppColors.textMuted, size: 28),
                         ),
                       ],
                     ),

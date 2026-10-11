@@ -45,7 +45,7 @@ class _CloudBarState extends State<CloudBar> {
                 style: AppTypography.labelMd.copyWith(color: AppColors.textPrimary),
               ),
               if (widget.isLoading)
-                const SizedBox(
+                SizedBox(
                   width: 12,
                   height: 12,
                   child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.textPrimary),

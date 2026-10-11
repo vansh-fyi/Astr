@@ -101,7 +101,7 @@ class _DashboardGridState extends ConsumerState<DashboardGrid> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      const Text(
+                      Text(
                         'Clear Skies',
                         style: TextStyle(
                           fontSize: 18,
@@ -255,7 +255,7 @@ class _DashboardGridState extends ConsumerState<DashboardGrid> {
 
                       Text(
                         _getMoonPhaseLabel(widget.moonPhaseInfo),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
                           color: AppColors.textPrimary,

@@ -135,7 +135,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
                               }
                               ref.read(astrContextProvider.notifier).updateDate(nextDate);
                             },
-                            child: const SizedBox(
+                            child: SizedBox(
                               width: 30,
                               height: 30,
                               child: Icon(Ionicons.chevron_back, color: AppColors.textMuted, size: 14),
@@ -161,7 +161,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
                                 builder: (BuildContext context, Widget? child) {
                                   return Theme(
                                     data: Theme.of(context).copyWith(
-                                      colorScheme: const ColorScheme.dark(
+                                      colorScheme: ColorScheme.dark(
                                         primary: AppColors.accent,
                                         onPrimary: AppColors.textPrimary,
                                         surface: Color(0xFF141419),
@@ -203,7 +203,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
                               }
                               ref.read(astrContextProvider.notifier).updateDate(nextDate);
                             },
-                            child: const SizedBox(
+                            child: SizedBox(
                               width: 30,
                               height: 30,
                               child: Icon(Ionicons.chevron_forward, color: AppColors.textMuted, size: 14),

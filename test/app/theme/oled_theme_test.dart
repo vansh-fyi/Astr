@@ -1,53 +1,30 @@
+// The theme is built from the Astr roles (docs/next-steps.md A4). The ground
+// is ink, space grey nine hundred fifty, the near-black the design system
+// defines for filled surfaces (Appendix A replaces the old pure #000000).
 import 'package:astr/app/theme/app_theme.dart';
-import 'package:astr/core/design/app_colors.dart';
+import 'package:astr/core/design/astr_roles.dart';
+import 'package:astr/core/design/astr_type.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('OLED Theme Tests (Story 4.2 - NFR-09)', () {
-    test('AppColors.oledBlack should be pure black (#000000)', () {
-      // Arrange & Act
-      const Color oledBlack = AppColors.oledBlack;
+  final ThemeData theme = AppTheme.darkTheme;
 
-      // Assert
-      expect(oledBlack.value, equals(0xFF000000));
-      expect(oledBlack.red, equals(0));
-      expect(oledBlack.green, equals(0));
-      expect(oledBlack.blue, equals(0));
-      expect(oledBlack.alpha, equals(255));
-    });
+  test('dark ground, surface and text come from the roles', () {
+    expect(theme.brightness, Brightness.dark);
+    expect(theme.scaffoldBackgroundColor, AstrRoles.ink);
+    expect(theme.colorScheme.surface, AstrRoles.ink);
+    expect(theme.colorScheme.onSurface, AstrRoles.text);
+    expect(theme.colorScheme.primary, AstrRoles.accent);
+    expect(theme.colorScheme.onPrimary, AstrRoles.ink);
+    expect(theme.colorScheme.error, AstrRoles.error);
+  });
 
-    test('darkTheme should use AppColors.oledBlack for scaffoldBackground', () {
-      // Arrange
-      final ThemeData theme = AppTheme.darkTheme;
-
-      // Act
-      final Color scaffoldBg = theme.scaffoldBackgroundColor;
-
-      // Assert
-      expect(scaffoldBg, equals(AppColors.oledBlack));
-    });
-
-    test('darkTheme should use AppColors.oledBlack for surface color', () {
-      // Arrange
-      final ThemeData theme = AppTheme.darkTheme;
-
-      // Act
-      final Color surface = theme.colorScheme.surface;
-
-      // Assert
-      expect(surface, equals(AppColors.oledBlack));
-    });
-
-    test('onPrimary should use AppColors.oledBlack for high contrast', () {
-      // Arrange
-      final ThemeData theme = AppTheme.darkTheme;
-
-      // Act
-      final Color onPrimary = theme.colorScheme.onPrimary;
-
-      // Assert: onPrimary should match the surface background color
-      expect(onPrimary, equals(AppColors.oledBlack));
-    });
+  test('text styles are type steps', () {
+    expect(theme.textTheme.bodyLarge!.fontSize, AstrType.s0);
+    expect(theme.textTheme.bodyLarge!.fontFamily, 'Inter');
+    expect(theme.textTheme.headlineSmall!.fontSize, AstrType.s2);
+    expect(theme.textTheme.headlineSmall!.fontFamily, 'Satoshi');
+    expect(theme.textTheme.labelLarge!.fontFamily, 'Satoshi');
   });
 }
