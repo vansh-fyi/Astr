@@ -2,10 +2,10 @@ export const meta = {
   title: "Components",
   group: "Components",
   description:
-    "The widgets the app draws, redrawn for the web at their real sizes from the app's own colours, spacing and artwork. Each component has its own page with a preview, React and Flutter code, variants, an API table and the tokens it uses.",
+    "The components every Astr interface is built from, at their real sizes. The site defines each one first; the Flutter app follows it. Each component has its own page with a preview, React and Flutter code, variants, an API table and the tokens it uses.",
   sections: [
     { id: "index", title: "All components" },
-    { id: "tokens", title: "Tokens" },
+    { id: "tokens", title: "Roles" },
     { id: "conventions", title: "Conventions" },
   ],
 };
@@ -27,47 +27,41 @@ export const meta = {
     ["Cards", "[Sky state background](/components/sky-state)", "The six illustrated skies."],
     ["Graphs", "[Conditions graph](/components/conditions-graph)", "Cloud, moon, prime view and now on one night."],
     ["Graphs", "[Cloud cover graph](/components/cloud-cover-graph)", "The hourly cloud area."],
+    ["Graphs", "[Object visibility graph](/components/object-graph)", "An object's altitude or visibility through the night."],
   ]}
 />
 
 </DocSection>
 
-<DocSection id="tokens" title="Tokens" description="Every widget is built from three Dart files. One pixel on this page is one logical pixel in the app, so the previews are the real sizes.">
+<DocSection id="tokens" title="Roles" description="Components and screens take colour and text from these roles. Each role is a colour stop, at an opacity step where it is mixed, or a type step. The CSS defines them; the Dart mirrors them value for value.">
 
 <DocTable
-  head={["Token", "Value", "Used for"]}
+  head={["Role", "CSS", "Dart", "Used for"]}
   rows={[
-    ["surface", "`#0C0F11`", "the app background"],
-    ["surfaceOverlay", "`#0C0F11` at 50%", "card fill, behind a 2 px blur"],
-    ["surfaceGlass", "`#0C0F11` at 80%", "inner panels: the cloud bar and time cells"],
-    ["borderPrimary", "`#1B3766`", "card outline"],
-    ["borderSubtle", "`#0C1E33`", "inner panel outline"],
-    ["accent", "`#448AFF`", "Explore button, zone pill outline"],
-    ["accentSecondary", "`#3A96FF`", "cloud fill, lit rating bars"],
-    ["cardRadius, innerRadius", "16, 12", "card and inner panel corners"],
-    ["miniCard", "164 by 154", "visibility and moon cards"],
-    ["conditionsCard", "345 by 242", "the headline card"],
+    ["Ink", "`--c-ink`", "`AstrRoles.ink`", "space grey nine hundred fifty: filled surfaces and text on a filled tone"],
+    ["Text", "`--c-text`", "`AstrRoles.text`", "space grey fifty: headings and primary text"],
+    ["Muted", "`--c-muted`", "`AstrRoles.muted`", "space grey three hundred: secondary text"],
+    ["Accent", "`--c-accent`", "`AstrRoles.accent`", "deep space two hundred: focus, selection, the default tone; never small text"],
+    ["Accent ink", "`--c-accent-ink`", "`AstrRoles.accentInk`", "deep space fifty: text on the accent"],
+    ["Error", "`--c-error`", "`AstrRoles.error`", "oxygen airglow four hundred, always with a label or mark"],
+    ["Hairline", "`--hair`, `--hair-strong`", "`AstrRoles.hair`, `AstrRoles.hairStrong`", "text at magnitude six and five: dividers and card edges"],
+    ["Fill", "`--fill`", "`AstrRoles.fill`", "ink at magnitude one, under the card sheen"],
+    ["Track", "`--track`", "`AstrRoles.track`", "space grey five hundred at magnitude four: the unfilled part of a bar"],
+    ["Glow", "`--glow`", "`AstrRoles.glow`", "buttons, tiles, toggles and lit tracks only"],
+    ["Label, small", "`.app-label-sm`", "`AstrText.labelSm`", "step minus two, Satoshi 500, muted"],
+    ["Label", "`.app-label-md`", "`AstrText.labelMd`", "step minus one, Satoshi 500"],
+    ["Heading", "`.app-heading`", "`AstrText.heading`", "step zero, Satoshi 500"],
+    ["Title", "`.app-title`", "`AstrText.title`", "step one, Satoshi 500"],
+    ["Micro", "`.app-micro`", "`AstrText.micro`", "step minus two, Satoshi 500, colour from its context"],
+    ["Body", "body text", "`AstrText.body`", "step zero, Inter 400"],
+    ["Headline", "steps two to six", "`AstrText.display(n)`", "Satoshi 700"],
   ]}
 />
 
-<details className="app-source">
-<summary>Dart source</summary>
-
-<CodeTabs labels={["Dart", "CSS"]} second={<CodeBlock lang="css" filename="app-ui.css" code={`.app-ui {
-  --app-surface: #0c0f11;
-  --app-overlay: rgb(12 15 17 / 0.5);
-  --app-glass: rgb(12 15 17 / 0.8);
-  --app-accent: #448aff;
-  --app-accent-2: #3a96ff;
-  --app-border-primary: #1b3766;
-  --app-border-subtle: #0c1e33;
-  --app-glow: 0 0 1px rgb(255 255 255 / 0.25), 0 1px 12.2px #3a7fff;
-}`} />}>
-  <SourceExcerpt file="lib/core/design/app_colors.dart" symbols={["AppColors"]} />
+<CodeTabs labels={["CSS", "Flutter"]} flutter={<DartSource file="astr_roles.dart" />}>
+  <CssExcerpt file="src/components/app/app-ui.css" selectors={[":root, .app-ui", ".app-label-sm", ".app-label-md", ".app-heading", ".app-title", ".app-micro"]} />
 </CodeTabs>
 
-
-</details>
 </DocSection>
 
 
@@ -76,11 +70,11 @@ export const meta = {
 <DocTable
   head={["Rule", "Why"]}
   rows={[
-    ["The app's Dart is the source of truth. The web redraw follows it.", "A change belongs in the app first; the page then follows."],
+    ["This site defines every component first. The Flutter app follows it.", "The app is being rebuilt to match the system, not the other way round."],
+    ["A new piece of interface goes page, then Flutter component, then screen.", "A screen never draws its own card, state, label style or colour, so every screen stays one system."],
+    ["React uses `app-ui.css` and `tokens.ts`; Flutter uses the Astr tokens, `AstrRoles` and `AstrText`.", "Neither side invents a value the other does not have."],
     ["One CSS pixel is one logical pixel in the app.", "Previews are the real sizes, so spacing carries over unchanged."],
-    ["React uses the CSS in `app-ui.css`, Flutter uses the Dart tokens.", "Neither side invents a value the other does not have."],
-    ["Colour comes from a system stop, never a new hex, for anything new.", "The glass tile and button take their tones from the stops."],
-    ["Each component page shows source that is read from the file that draws the preview.", "The code on the page cannot drift from the component."],
+    ["Each component page shows source read from the file that draws the preview.", "The code on the page cannot drift from the component."],
   ]}
 />
 

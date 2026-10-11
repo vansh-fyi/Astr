@@ -240,7 +240,7 @@ function staticChecks() {
     dartFiles.every((f) => f.includes(`${join(ROOT, "content", "flutter")}/`) || f.includes(`${join(ROOT, "content", "source")}/`)),
     "a .dart file lives outside website/content/flutter and website/content/source",
   );
-  for (const name of ["astr_colors.dart", "astr_opacity.dart", "astr_gradients.dart", "astr_spacing.dart", "astr_type.dart", "astr_layout.dart"])
+  for (const name of ["astr_colors.dart", "astr_opacity.dart", "astr_gradients.dart", "astr_spacing.dart", "astr_type.dart", "astr_layout.dart", "astr_roles.dart"])
     assert(
       dartFiles.some((f) => f.endsWith(`/${name}`)),
       `content/flutter/${name} is missing`,

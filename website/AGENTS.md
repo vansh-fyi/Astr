@@ -44,7 +44,7 @@ Each thing is defined in exactly one place. Everything else reads it or mirrors 
 | Component roles (the glass material, the shared custom properties, every component rule) | `src/components/app/app-ui.css` | the components, the docs chrome |
 | Stops and sizes for run-time code (graphs, SVG) | `src/components/app/tokens.ts` | the TypeScript components |
 | The docs shell | `src/components/docs/docs.css` | the shell only |
-| Flutter mirror of the above | `content/flutter/astr_*.dart` | the app, the pages |
+| Flutter mirror of the above, including the component roles (`astr_roles.dart`) | `content/flutter/astr_*.dart` | the app, the pages |
 | Real source shown on the sky science pages | the repository, copied to `content/source` | the pages |
 
 The colour stops are absolute. Never edit, round, reorder, reformat, add or remove a stop, and never change an opacity step, even to fix a visual problem. If a stop looks wrong, tell the owner and stop. The check records a hash of `globals.css` and fails if it changes.
@@ -120,7 +120,7 @@ Follow every step. Do not skip any.
 
 1. Write the roles in `app-ui.css` using only tokens. No hex, no `rgb()`, no pixel numbers. Put pressed, hover, focus and disabled in the same change.
 2. Write the React in `src/components/app/`, using `tokens.ts` for run-time colour and size. A stop picked at run time must also be listed in `src/app/styles.css`, or Tailwind drops it from the build.
-3. Write the Flutter in `content/flutter/astr_glass.dart` (or a new `astr_*.dart`), using only `AstrColors`, `Mag`, `AstrSpace`, `AstrRadius`, `AstrSize`, `AstrType`, `AstrLayout`. Keep it analyser-clean. Give every pressable widget a pressed state.
+3. Write the Flutter in `content/flutter/astr_glass.dart` (or a new `astr_*.dart`), using only `AstrColors`, `Mag`, `AstrSpace`, `AstrRadius`, `AstrSize`, `AstrType`, `AstrLayout`, and the roles `AstrRoles` and `AstrText` from `astr_roles.dart`. Keep it analyser-clean. Give every pressable widget a pressed state.
 4. Write the page at `content/components/<name>.mdx`: Preview, Variants (the playground), Implementation (the one `CodeTabs`, React and Flutter), API reference, Design tokens. The Design tokens table has four columns: role, CSS token, Dart token, and what the app uses today.
 5. Add the playground in `src/components/app/playground.tsx`, with controls for every variant and code generated for both tabs.
 6. Register the component in `src/mdx-components.tsx`, the page route under `src/app/components/<name>/page.tsx`, the sidebar entry in `src/lib/docs-nav.ts`, the page and label lists in `scripts/check-docs.mjs`, and a row in the Components overview.
@@ -143,7 +143,7 @@ The site's own interface is built from the same components. Do not style chrome 
 
 The app is being migrated to this system. When you write or change Flutter:
 
-- Use only `AstrColors`, `Mag`, `AstrSpace`, `AstrRadius`, `AstrSize`, `AstrType`, `AstrLayout`. Never `AppColors`, `AppSpacing`, `AppTypography`, `Colors.something`, `Color(0x...)`, a numeric `EdgeInsets`, a numeric `SizedBox` or a numeric `fontSize`.
+- Use only `AstrColors`, `Mag`, `AstrSpace`, `AstrRadius`, `AstrSize`, `AstrType`, `AstrLayout`, `AstrRoles` and `AstrText`. Prefer a role over a raw stop. Never `AppColors`, `AppSpacing`, `AppTypography`, `Colors.something`, `Color(0x...)`, a numeric `EdgeInsets`, a numeric `SizedBox` or a numeric `fontSize`.
 - Do not edit the token files in `lib/` without changing the site first. The site's `content/flutter/astr_*.dart` is the source; the app's copy mirrors it byte for byte.
 - A widget is migrated when it uses the Astr components and tokens only, has every state, has a widget test, and is documented on its component page. Update that page's "app uses today" column in the same change.
 - Run `flutter analyze` and the widget tests for every file you change. Report the results.
