@@ -1,5 +1,5 @@
 {
-  "date": "2026-10-11",
+  "date": "2026-10-12",
   "status": "experimental calculation layer; not wired to app",
   "source": {
     "kernelSha256": "54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c",
@@ -9,37 +9,39 @@
   "reference": {
     "spiceypy": "8.2.0",
     "toolkit": "CSPICE_N0067",
-    "scope": "CSPICE model parity; no apparent sky acceptance"
+    "scope": "CSPICE model parity (CN and CN+S); no apparent sky acceptance"
   },
   "predeclaredTolerance": {
     "timeSeconds": 2e-06,
     "bodyFixedKm": 1e-09,
     "receptionPositionKm": 1e-05,
-    "lightTimeSeconds": 1e-09
+    "lightTimeSeconds": 1e-09,
+    "stellarPositionKm": 1e-05
   },
   "checks": {
     "fullFlutter": {
-      "passed": 654,
+      "passed": 696,
       "skipped": 31,
       "failed": 0
     },
-    "focusedEphemerisTests": 38,
+    "focusedEphemerisTests": 80,
     "prototypeAnalysis": "No issues found",
     "referenceRegeneration": "byte-identical",
     "lightTime": {
       "passed": true,
       "vectors": 40,
       "maxComponentErrorKm": 3.4570693969726562e-06,
+      "maxStellarComponentErrorKm": 3.337860107421875e-06,
       "maxLightTimeErrorSeconds": 3.637978807091713e-12,
       "emissionOutsideCoverageRejected": true,
-      "scope": "Reception CN geometric light time only; not stellar aberration or apparent sky"
+      "scope": "Reception CN+S model parity; no topocentric or physical sky qualification"
     }
   },
   "unverified": [
     "current/future UTC offset publication and expiry policy",
     "Earth orientation UT1/polar motion/precession/nutation",
     "MSL-to-ellipsoid datum transformation",
-    "stellar aberration, gravitational deflection, refraction",
+    "gravitational deflection and refraction (stellar aberration matches CSPICE CN+S only)",
     "independent apparent sky accuracy and event/magnitude models",
     "supplemental kernel binary validation and selection",
     "mobile performance and complete replacement packaging"
@@ -49,10 +51,12 @@
     "lib/core/engine/ephemeris/geodetic_site.dart": "a4e138899c73e1575cf467601d839aed482c63538df5764dfa278dd861b2e18c",
     "lib/core/engine/ephemeris/light_time.dart": "0a311c67bd4f5f61d5c5c763c9160037d51d672438e6d0327969742fd4e1a39c",
     "test/core/engine/ephemeris/observer_layer_test.dart": "7ec0ed7023b4ea583eb56036535594c7780523175c5d1535017ee1e789f56b61",
-    "test/fixtures/ephemeris/observer_layer_reference.json": "2947b63194bbbd39ff22c829aaf91b0a8744a74c7fe2461e18a232626a00de0b",
-    "scripts/ephemeris/generate_layer_reference.py": "f03de5465551fc46f69ffcacfa41c945f826f11b07ffb23dee1b813ab0e4ac5c",
-    "scripts/ephemeris/validate_light_time.dart": "00f313f2e4addbc319c3af03a8d30ade05b790518a31bc494d41f0640cb90221",
+    "test/fixtures/ephemeris/observer_layer_reference.json": "c8cf5eb3090353e595c6fe40b5b7736b3a5687a533797e238d0960067d4ee015",
+    "scripts/ephemeris/generate_layer_reference.py": "75c1788f0a4e6762357f354ca637e4f0ab63a218a0dc150ff51cc0193f852c10",
+    "scripts/ephemeris/validate_light_time.dart": "33b34e064cf3038c8080509e4832a138f571085a5e6d305c10e8aeae9350f7cb",
     "scripts/ephemeris/inventory_centres.py": "31c4162ca553588613a93adbc478dfb815f4801f0579594e16b0189aba8dc4ef",
-    "docs/data/ephemeris-centre-candidates.json": "3c6097243c4e5d9f1ed53324516714785fbe06c52789a0623a7c940a305e6b3d"
+    "docs/data/ephemeris-centre-candidates.json": "3c6097243c4e5d9f1ed53324516714785fbe06c52789a0623a7c940a305e6b3d",
+    "lib/core/engine/ephemeris/stellar_aberration.dart": "e6fd92b74b24a767a9e3c15acf986e76537f2c543568f0941d81fcb05f382ae3",
+    "test/core/engine/ephemeris/stellar_aberration_test.dart": "992f32b84861fe2f48453f7aa67ae5c679e9c392c31b966a5f8bb784d3326f4c"
   }
 }

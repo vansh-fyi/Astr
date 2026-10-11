@@ -23,7 +23,8 @@ def generate(kernel, lsk):
     spice.furnsh(str(kernel))
     # Frozen before testing the Dart layer. Model-parity limits only.
     limits = {'timeSeconds': 2e-6, 'bodyFixedKm': 1e-9,
-              'receptionPositionKm': 1e-5, 'lightTimeSeconds': 1e-9}
+              'receptionPositionKm': 1e-5, 'lightTimeSeconds': 1e-9,
+              'stellarPositionKm': 1e-5}
     utc_cases = [('1972-01-01T00:00:00.000000Z', 10),
                  ('1972-06-30T23:59:59.500000Z', 10),
                  ('1972-07-01T00:00:00.500000Z', 11),
@@ -43,8 +44,13 @@ def generate(kernel, lsk):
     for target in [10, 301, 199, 299, 4, 5, 6, 7, 8, 9]:
         for et in [-3e9, 0, 844128069.184, 3e9]:
             state, lt = spice.spkez(target, et, 'J2000', 'CN', 399)
+            apparent, _ = spice.spkez(target, et, 'J2000', 'CN+S', 399)
+            observer, _ = spice.spkez(399, et, 'J2000', 'NONE', 0)
             positions.append({'target': target, 'observer': 399, 'receptionTdbSeconds': et,
-                              'j2000Km': list(map(float, state[:3])), 'lightTimeSeconds': float(lt)})
+                              'j2000Km': list(map(float, state[:3])),
+                              'observerVelocityKmPerSecond': list(map(float, observer[3:])),
+                              'stellarJ2000Km': list(map(float, apparent[:3])),
+                              'lightTimeSeconds': float(lt)})
     result = {'sources': {'kernelSha256': expected_kernel, 'lskSha256': expected_lsk,
                           'lskUrl': 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls'},
               'reference': {'spiceypy': spice.__version__, 'toolkit': spice.tkvrsn('TOOLKIT'),

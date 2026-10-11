@@ -62,6 +62,10 @@ The original `naif0012.tls` was downloaded to `/tmp` and pinned at SHA-256 `678e
 
 Verification: **654 full-suite tests passed, 31 skipped; 38 focused ephemeris tests passed; prototype code/tooling/tests have zero analysis findings**. All 40 reception vectors pass the predeclared 1e-5 km position-component and 1e-9 second light-time limits; maxima are 3.4570693969726562e-6 km and 3.637978807091713e-12 seconds. Reference regeneration is byte-identical. See [observer layer evidence](data/observer-layer-checkpoint.json). This is model parity, not final apparent-sky accuracy.
 
+### Stellar aberration — 2026-10-12
+
+`stellarAberration` implements the CSPICE `stelab` reception model for an observer's barycentric velocity. The 40 reception vectors now also carry the observer velocity and the CSPICE `CN+S` position. All pass the predeclared 1e-5 km component limit; the maximum is 3.337860107421875e-6 km, both in the unit test and end to end through the Dart reader and light-time layer with the pinned kernel. Regeneration from the pinned DE442s and `naif0012.tls` is byte-identical. This is still geocentric model parity: no topocentric observer velocity, gravitational deflection, refraction, Earth orientation or physical sky accuracy is established. **696 full-suite tests pass, 31 skip; 80 focused ephemeris tests pass.** See [observer layer evidence](data/observer-layer-checkpoint.json).
+
 ### Missing planet-centre candidates
 
 The [NAIF satellite summary](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/aa_summaries.txt) reports the required centre-to-system-barycentre links in these investigation candidates:

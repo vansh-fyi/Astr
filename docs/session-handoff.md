@@ -119,6 +119,10 @@ Important finding: weather elevation is mean-sea-level height, not ellipsoidal h
 
 A [centre-kernel shortlist](data/ephemeris-centre-candidates.json) is extracted from the official NAIF summary for Mars through Pluto. No large satellite binaries were downloaded or adopted. Some also carry Sun/Earth/barycentre segments, so load order must not silently override the chosen planetary solution. The next layer must establish explicit source/coverage ownership. See [the replacement plan](astronomy-replacement.md) for precise boundaries and next gates.
 
+## B6/D2 stellar aberration — latest checkpoint
+
+Finished the interrupted stellar-aberration step: `lib/core/engine/ephemeris/stellar_aberration.dart` (CSPICE `stelab` model) now compiles (explicit `fold<double>`), and its 40 CSPICE `CN+S` comparisons pass in unit tests and end to end with the pinned kernel (max 3.34e-6 km against a predeclared 1e-5 km). The regenerated layer fixture is byte-identical. Still disconnected from the app and geocentric only. **696 full-suite tests pass, 31 skip, 0 fail; 0 analysis errors.**
+
 ## Next session: start here
 
 1. **Continue B6/D2 first**, as authorised by the owner. Use the tested Dart type-2 prototype as the next experiment, while keeping production selection open. Qualify supplemental centre kernels, choose the Earth-orientation/time-source and ellipsoidal-height policy, and freeze per-family apparent-position tolerances; then validate apparent outputs against independent references before wiring the backend. Do not redo the 600-vector reader comparison unless its inputs or implementation change. The existing Swiss backend must not be the accuracy oracle.

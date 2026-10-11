@@ -71,8 +71,9 @@ dart run scripts/ephemeris/validate_light_time.dart /tmp/astr-de442s.bsp test/fi
 ```
 
 This adds nine UTC cases, eight TT cases, ten ellipsoid sites and 40 reception
-light-time vectors. `CN` is compared without stellar aberration, gravitational
-deflection, refraction or Earth rotation. Tolerances are pinned in the fixture
+light-time vectors, each also with the observer's barycentric velocity and the
+CSPICE `CN+S` position. `CN` and `CN+S` (stellar aberration) are compared; there
+is no gravitational deflection, refraction or Earth rotation. Tolerances are pinned in the fixture
 before comparison; there is still no accepted apparent-position/event accuracy.
 The validation explicitly rejects emission instants outside kernel coverage.
 
