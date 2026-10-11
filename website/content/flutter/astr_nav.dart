@@ -69,9 +69,17 @@ class AstrNavBar extends StatelessWidget {
               Positioned.fill(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f21),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: <Widget>[tab(0), tab(1), const SizedBox(width: AstrSpace.f89), tab(2), tab(3)],
+                  // Each tab gets at most a quarter of the room beside the notch, so a
+                  // long label at a large text size truncates instead of overflowing.
+                  child: LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints box) {
+                      final double slot = (box.maxWidth - AstrSpace.f89) / 4;
+                      Widget fit(int i) => ConstrainedBox(constraints: BoxConstraints(maxWidth: slot), child: tab(i));
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: <Widget>[fit(0), fit(1), const SizedBox(width: AstrSpace.f89), fit(2), fit(3)],
+                      );
+                    },
                   ),
                 ),
               ),
@@ -103,38 +111,46 @@ class _AstrNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The whole tab selects, as `.app-navbar-tab` does on the web.
     return Semantics(
       selected: active,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: AstrSpace.f3,
-        children: <Widget>[
-          AstrGlassTile(
-            icon: tab.icon,
-            label: tab.label,
-            size: AstrTileSize.sm,
-            tone: active ? AstrTone.deepSpace : AstrTone.spaceGrey,
-            selected: active,
-            onPressed: onTap,
-          ),
-          ExcludeSemantics(
-            child: AnimatedDefaultTextStyle(
-              duration: (MediaQuery.maybeDisableAnimationsOf(context) ?? false)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 300),
-              style: AstrText.micro.copyWith(
-                color: active ? AstrRoles.text : AstrRoles.muted,
-                shadows: active
-                    ? <Shadow>[
-                        Shadow(color: AstrRoles.accent, blurRadius: AstrSpace.f13, offset: const Offset(0, AstrSpace.f1)),
-                        Shadow(color: AstrRoles.text.withValues(alpha: Mag.m3), blurRadius: AstrSpace.f1),
-                      ]
-                    : null,
-              ),
-              child: Text(tab.label),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: AstrSpace.f3,
+          children: <Widget>[
+            AstrGlassTile(
+              icon: tab.icon,
+              label: tab.label,
+              size: AstrTileSize.sm,
+              tone: active ? AstrTone.deepSpace : AstrTone.spaceGrey,
+              selected: active,
+              onPressed: onTap,
             ),
-          ),
-        ],
+            ExcludeSemantics(
+              child: AnimatedDefaultTextStyle(
+                duration: (MediaQuery.maybeDisableAnimationsOf(context) ?? false)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 300),
+                style: AstrText.micro.copyWith(
+                  color: active ? AstrRoles.text : AstrRoles.muted,
+                  shadows: active
+                      ? <Shadow>[
+                          Shadow(
+                              color: AstrRoles.accent,
+                              blurRadius: AstrSpace.f13,
+                              offset: const Offset(0, AstrSpace.f1)),
+                          Shadow(color: AstrRoles.text.withValues(alpha: Mag.m3), blurRadius: AstrSpace.f1),
+                        ]
+                      : null,
+                ),
+                child: Text(tab.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -295,7 +311,8 @@ class AstrTopBar extends StatelessWidget {
               Row(
                 spacing: AstrSpace.f5,
                 children: <Widget>[
-                  AstrGlassTile(icon: previousIcon, label: 'Previous day', size: AstrTileSize.sm, onPressed: onPreviousDay),
+                  AstrGlassTile(
+                      icon: previousIcon, label: 'Previous day', size: AstrTileSize.sm, onPressed: onPreviousDay),
                   AstrGlassButton(label: date, variant: AstrButtonVariant.glass, compact: true, onPressed: onDate),
                   AstrGlassTile(icon: nextIcon, label: 'Next day', size: AstrTileSize.sm, onPressed: onNextDay),
                 ],
