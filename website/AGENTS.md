@@ -91,6 +91,8 @@ The colour stops are absolute. Never edit, round, reorder, reformat, add or remo
 
 The components are documented on their own pages under `/components`. They are the only way to build an interface.
 
+Every piece of app interface goes through one pipeline, in this order: (1) the component page and roles on this site, (2) the Flutter component in `content/flutter/astr_*.dart`, mirrored byte for byte into `lib/core/design/`, (3) only then a screen uses it. A screen never draws its own card, state, label style or colour. This includes loading, stale, offline, error and empty states: if a screen needs one that is not documented, document it here first.
+
 | Component | Web | Flutter |
 | --- | --- | --- |
 | Icon tile | `AppIconTile` | `AstrGlassTile` |
@@ -145,7 +147,7 @@ The app is being migrated to this system. When you write or change Flutter:
 - Do not edit the token files in `lib/` without changing the site first. The site's `content/flutter/astr_*.dart` is the source; the app's copy mirrors it byte for byte.
 - A widget is migrated when it uses the Astr components and tokens only, has every state, has a widget test, and is documented on its component page. Update that page's "app uses today" column in the same change.
 - Run `flutter analyze` and the widget tests for every file you change. Report the results.
-- The app edits are separate commits at the repository root, never mixed with website commits.
+- The app edits are separate commits at the repository root, never mixed with website commits. Synced copies under `content/source` and page edits caused by an app change are website files: commit them separately, after the app commit.
 - Follow `docs/next-steps.md` for the order of work. Do not reorder phases without asking.
 
 ## Sky science pages
@@ -187,9 +189,9 @@ These pages document logic, not design. They read the application's real code an
 
 ## Workflow
 
-- Start edits through the project's quick-task workflow, as the root instructions require.
+- Do not start a GSD workflow (quick task or any other) unless the owner explicitly asks for one. `docs/next-steps.md` §11 governs; where a root instruction file says otherwise, this rule wins for this repository.
 - Before coding, read the page or component you are changing, and the check script's rules for it.
-- Verification, in this order, every time: `npx tsc --noEmit`, `npm run lint`, `npm run build`, `npm run build:turbo`, `npm run check`, then `npm run check -- --http prod`. For Flutter files also `flutter analyze` and the tests. Report each result. The two builds matter: the dev server uses Turbopack and the build script uses webpack, and a stylesheet can pass one and fail the other.
+- Verification, in this order, every time: `npx tsc --noEmit`, `npm run lint`, `npm run build`, `npm run build:turbo`, `npm run check`, then `npm run check -- --http prod`. Ad-hoc requests to a server do not replace the HTTP check. For Flutter files also `flutter analyze` and the tests. Report each result. The two builds matter: the dev server uses Turbopack and the build script uses webpack, and a stylesheet can pass one and fail the other.
 - After changing a file in the source manifest, run `node scripts/sync-source.mjs`. After changing a specification or reference implementation, run its Python and Dart tests before the site's checks.
 - Look at the result. For any visual change, take a screenshot and review it at desktop width and at a narrow width. The headless browser's minimum window width is about five hundred pixels. A new graph or component must be seen, not assumed.
 - Stop only servers you started. Do not stop a dev server the owner may be running. Do not run a production build into the output folder while a dev server uses it. If the owner reports a stale CSS error, ask them to stop the server, delete `.next` and restart.
