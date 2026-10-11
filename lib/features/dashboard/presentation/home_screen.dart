@@ -12,7 +12,6 @@ import '../../../core/engine/models/condition_result.dart';
 import '../../../core/engine/models/sky_state.dart';
 import '../../../core/services/toast_service.dart';
 import '../../astronomy/domain/entities/astronomy_state.dart';
-import '../../astronomy/domain/entities/moon_phase_info.dart';
 import '../../astronomy/presentation/providers/astronomy_provider.dart';
 import '../../context/domain/entities/astr_context.dart';
 import '../../context/presentation/providers/astr_context_provider.dart';
@@ -259,16 +258,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                             Row(
                               children: <Widget>[
                                 Expanded(
-                                  child: VisibilityMiniCard(
-                                    lightPollution: visibilityState.lightPollution,
-                                  ),
+                                  child: VisibilityMiniCard(state: visibilityState),
                                 ),
                                 const SizedBox(width: AppSpacing.md),
                                 Expanded(
-                                  child: MoonMiniCard(
-                                    moonPhaseInfo: astronomyAsync.valueOrNull?.moonPhaseInfo ??
-                                        const MoonPhaseInfo(illumination: 0, phaseAngle: 0),
-                                  ),
+                                  child: MoonMiniCard(astronomy: astronomyAsync),
                                 ),
                               ],
                             ),

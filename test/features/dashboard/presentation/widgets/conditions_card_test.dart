@@ -7,6 +7,9 @@ import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
 import 'package:astr/features/catalog/domain/repositories/i_catalog_repository.dart';
 import 'package:astr/features/catalog/presentation/providers/object_detail_notifier.dart';
 import 'package:astr/features/catalog/presentation/providers/rise_set_provider.dart';
+import 'package:astr/features/context/domain/entities/astr_context.dart';
+import 'package:astr/features/context/domain/entities/geo_location.dart';
+import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/features/dashboard/domain/entities/weather.dart';
 import 'package:astr/features/dashboard/presentation/providers/condition_quality_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
@@ -15,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
 
 class MockWeatherNotifier extends AsyncNotifier<Weather> implements WeatherNotifier {
   @override
@@ -60,73 +64,91 @@ class _FakeRef implements Ref {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+class FixedObserver extends AstrContextNotifier {
+  FixedObserver(this.location);
+  final GeoLocation location;
+  @override
+  Future<AstrContext> build() async => AstrContext(selectedDate: DateTime.utc(2025, 1, 1, 20), location: location);
+}
+
+class FailingWeather extends AsyncNotifier<Weather> implements WeatherNotifier {
+  @override
+  Future<Weather> build() async => throw Exception('offline');
+  @override
+  Future<void> refresh() async {}
+}
+
 void main() {
-  testWidgets('ConditionsCard builds and renders with default loading states', (WidgetTester tester) async {
-    final sunObject = CelestialObject(
-      id: 'sun',
-      name: 'Sun',
-      type: CelestialType.star,
-      iconPath: '',
-      magnitude: -26.74,
-    );
+  setUpAll(tz_data.initializeTimeZones);
 
-    final moonObject = CelestialObject(
-      id: 'moon',
-      name: 'Moon',
-      type: CelestialType.satellite,
-      iconPath: '',
-      magnitude: -12.74,
-    );
+  final CelestialObject sunObject = CelestialObject(
+      id: 'sun', name: 'Sun', type: CelestialType.star, iconPath: '', magnitude: -26.74);
+  final CelestialObject moonObject = CelestialObject(
+      id: 'moon', name: 'Moon', type: CelestialType.satellite, iconPath: '', magnitude: -12.74);
+  const GeoLocation london = GeoLocation(latitude: 51.5, longitude: 0);
+  const GeoLocation delhi = GeoLocation(latitude: 28.6, longitude: 77.2);
 
+  Future<void> pump(
+    WidgetTester tester, {
+    GeoLocation observer = london,
+    AsyncNotifier<Weather> Function()? weather,
+    Override? verdict,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: <Override>[
-          weatherProvider.overrideWith(() => MockWeatherNotifier()),
-          conditionQualityProvider.overrideWith((ref) => const ConditionResult(
-            quality: ConditionQuality.excellent,
-            shortSummary: 'Clear Skies',
-            detailedAdvice: 'Perfect visibility for observation',
-            statusColor: Colors.green,
-            skyState: SkyState.milkyWayVisible,
-          )),
-          objectDetailNotifierProvider.overrideWith((ref, id) {
-            if (id == 'sun') return FakeObjectDetailNotifier(sunObject);
-            return FakeObjectDetailNotifier(moonObject);
-          }),
-          riseSetProvider.overrideWith((ref, object) async {
-            return <String, DateTime?>{
-              'rise': DateTime(2025, 1, 1, 6, 0),
-              'set': DateTime(2025, 1, 1, 18, 0),
-            };
-          }),
+          astrContextProvider.overrideWith(() => FixedObserver(observer)),
+          weatherProvider.overrideWith(weather as WeatherNotifier Function()? ?? MockWeatherNotifier.new),
+          verdict ??
+              conditionQualityProvider.overrideWith((Ref ref) => const ConditionResult(
+                    quality: ConditionQuality.excellent,
+                    shortSummary: 'Clear Skies',
+                    detailedAdvice: 'Perfect visibility for observation',
+                    statusColor: Colors.green,
+                    skyState: SkyState.milkyWayVisible,
+                  )),
+          objectDetailNotifierProvider.overrideWith(
+              (Ref ref, String id) => FakeObjectDetailNotifier(id == 'sun' ? sunObject : moonObject)),
+          riseSetProvider.overrideWith((Ref ref, CelestialObject object) async => <String, DateTime?>{
+                'rise': DateTime.utc(2025, 1, 1, 6),
+                'set': DateTime.utc(2025, 1, 1, 18),
+              }),
         ],
-        child: const MaterialApp(
-          home: Scaffold(
-            body: ConditionsCard(),
-          ),
-        ),
+        child: const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: ConditionsCard()))),
       ),
     );
-
     await tester.pump();
     await tester.pump();
+  }
 
-    // Verify Title/Subtitle (no leading whitespace — WR-002 fix)
+  testWidgets('shows the verdict, cloud cover and the four times in the observer zone', (WidgetTester tester) async {
+    await pump(tester);
     expect(find.text('Clear Skies'), findsOneWidget);
     expect(find.text('Perfect visibility for observation'), findsOneWidget);
-
-    // Verify Cloud Cover display
     expect(find.text('Cloud Cover'), findsOneWidget);
     expect(find.text('10%'), findsOneWidget);
+    for (final String label in <String>['SUNRISE', 'SUNSET', 'MOONRISE', 'MOONSET']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.text('06:00'), findsNWidgets(2));
+    expect(find.text('18:00'), findsNWidgets(2));
+  });
 
-    // Verify 4 Rise/Set Cells and labels
-    expect(find.text('SUNRISE'), findsOneWidget);
-    expect(find.text('SUNSET'), findsOneWidget);
-    expect(find.text('MOONRISE'), findsOneWidget);
-    expect(find.text('MOONSET'), findsOneWidget);
+  testWidgets('a remote place shows its own local time, not the phone time', (WidgetTester tester) async {
+    await pump(tester, observer: delhi);
+    expect(find.text('11:30'), findsNWidgets(2));
+    expect(find.text('23:30'), findsNWidgets(2));
+  });
 
-    // Verify 06:00 and 18:00 displays
-    expect(find.text('06:00'), findsNWidgets(2)); // Sunrise and Moonrise
-    expect(find.text('18:00'), findsNWidgets(2)); // Sunset and Moonset
+  testWidgets('without a verdict it says so instead of implying clear skies', (WidgetTester tester) async {
+    await pump(tester, verdict: conditionQualityProvider.overrideWith((Ref ref) => Future<ConditionResult>.error(Exception('x'))));
+    expect(find.text('Conditions unavailable'), findsOneWidget);
+    expect(find.text('Clear Skies'), findsNothing);
+  });
+
+  testWidgets('a weather failure shows the cloud bar error, not 0%', (WidgetTester tester) async {
+    await pump(tester, weather: FailingWeather.new);
+    expect(find.text('Weather unavailable'), findsOneWidget);
+    expect(find.text('0%'), findsNothing);
   });
 }

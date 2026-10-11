@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fpdart/fpdart.dart';
 
-import '../../../../core/error/failure.dart';
+import '../../../../core/data/data_envelope.dart';
 import '../../../../features/context/domain/entities/geo_location.dart';
 import '../../../../features/context/presentation/providers/astr_context_provider.dart';
 import '../../../context/domain/entities/astr_context.dart';
@@ -32,6 +31,8 @@ class VisibilityState {
     required this.lightPollution,
     this.isLoading = false,
     this.error,
+    this.availability,
+    this.reason,
   });
 
   factory VisibilityState.initial() => VisibilityState(lightPollution: LightPollution.unknown());
@@ -39,15 +40,25 @@ class VisibilityState {
   final bool isLoading;
   final String? error;
 
+  /// Availability of the last result; null before any result.
+  final Availability? availability;
+
+  /// Why the last result failed or is stale, when known.
+  final FailureReason? reason;
+
   VisibilityState copyWith({
     LightPollution? lightPollution,
     bool? isLoading,
     String? error,
+    Availability? availability,
+    FailureReason? reason,
   }) {
     return VisibilityState(
       lightPollution: lightPollution ?? this.lightPollution,
       isLoading: isLoading ?? this.isLoading,
       error: error,
+      availability: availability ?? this.availability,
+      reason: reason,
     );
   }
 }
@@ -71,14 +82,19 @@ class VisibilityNotifier extends StateNotifier<VisibilityState> {
 
     state = VisibilityState(lightPollution: LightPollution.unknown(), isLoading: true);
 
-    final Either<Failure, LightPollution> result = await _repository.getLightPollution(location);
+    final DataEnvelope<LightPollution> result = await _repository.getLightPollutionData(location);
 
     if (!mounted || generation != _generation) return;
 
-    result.fold(
-      (Failure failure) => state = state.copyWith(isLoading: false, error: failure.message),
-      (LightPollution data) => state = state.copyWith(isLoading: false, lightPollution: data),
-    );
+    final LightPollution? data = result.payload;
+    state = data == null
+        ? state.copyWith(
+            isLoading: false,
+            error: result.message ?? result.availability.name,
+            availability: result.availability,
+            reason: result.reason,
+          )
+        : state.copyWith(isLoading: false, lightPollution: data, availability: result.availability, reason: result.reason);
   }
 }
 
