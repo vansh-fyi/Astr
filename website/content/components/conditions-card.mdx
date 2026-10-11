@@ -2,7 +2,7 @@ export const meta = {
   title: "Conditions card",
   group: "Components",
   description:
-    "The headline card: a title and advice from the condition result, the Explore button, the cloud bar and four rise and set cells.",
+    "The night's facts card: the dark hours and moon time, the Explore button, the cloud bar and four rise and set cells. The verdict itself is the sky hero's.",
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
@@ -30,8 +30,8 @@ export const meta = {
 
 <CodeTabs labels={["React", "Flutter"]} second={<>
 <CodeBlock lang="dart" filename="Usage" code={`AstrConditionsCard(
-  title: 'Clear Skies',
-  subtitle: 'Perfect visibility for observation',
+  title: 'Tonight',
+  subtitle: '8 dark hours, moon down',
   cloud: 12,
   sunrise: '06:12', sunset: '18:47', moonrise: '21:30', moonset: '08:02',
   onExplore: () {},
@@ -42,7 +42,7 @@ export const meta = {
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/conditions_card.dart" symbols={["ConditionsCard"]} />
 
 </>}>
-<CodeBlock lang="javascript" filename="Usage" code={`<AppConditionsCard cloud={12} title="Clear Skies" subtitle="Perfect visibility for observation" />`} />
+<CodeBlock lang="javascript" filename="Usage" code={`<AppConditionsCard cloud={12} title="Tonight" subtitle="8 dark hours, moon down" />`} />
 
 <ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AppTimeCell", "AppConditionsCard"]} />
 
@@ -60,14 +60,14 @@ export const meta = {
   rows={[
   [
     "title, subtitle",
-    "conditionQuality.shortSummary, detailedAdvice",
-    "string",
-    "Clear Skies",
-    "Headline and advice."
+    "title, subtitle",
+    "string / String",
+    "Tonight, 8 dark hours, moon down",
+    "Tonight or the selected night, with the dark hours and moon time from the sky model."
   ],
   [
     "cloud",
-    "weather.cloudCover",
+    "cloud",
     "number",
     "12",
     "Cloud bar value."
@@ -102,7 +102,7 @@ export const meta = {
     "same, through AstrConditionsCard"
   ],
   [
-    "Title, advice",
+    "Title, facts",
     "--text-s0, --text-s-2",
     "AstrType.s0, sNeg2",
     "same, through AstrConditionsCard"

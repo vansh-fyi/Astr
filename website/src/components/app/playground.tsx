@@ -202,13 +202,13 @@ const CONFIGS: Record<string, Config> = {
   },
   "conditions-card": {
     controls: [
-      { kind: "segment", key: "night", label: "Night", options: [{ value: "clear", label: "Clear" }, { value: "cloudy", label: "Cloudy" }, { value: "polar", label: "No moon times" }] },
+      { kind: "segment", key: "night", label: "Night", options: [{ value: "clear", label: "Clear" }, { value: "cloudy", label: "Cloudy" }, { value: "polar", label: "Polar summer" }] },
       { kind: "range", key: "cloud", label: "Cloud cover", min: 0, max: 100, unit: "%" },
     ],
     initial: { night: "clear", cloud: 12 },
-    preview: (v) => <AppConditionsCard title={v.night === "cloudy" ? "Cloudy" : "Clear Skies"} subtitle={v.night === "cloudy" ? "Cloud cover hides most of the sky" : "Perfect visibility for observation"} cloud={Number(v.cloud)} times={v.night === "polar" ? { sunrise: "03:40", sunset: "22:18" } : undefined} />,
-    react: (v) => `<AppConditionsCard\n  title="${v.night === "cloudy" ? "Cloudy" : "Clear Skies"}"\n  subtitle="${v.night === "cloudy" ? "Cloud cover hides most of the sky" : "Perfect visibility for observation"}"\n  cloud={${v.cloud}}${v.night === "polar" ? '\n  times={{ sunrise: "03:40", sunset: "22:18" }}' : ""}\n/>`,
-    flutter: (v) => `AstrConditionsCard(\n  title: '${v.night === "cloudy" ? "Cloudy" : "Clear Skies"}',\n  subtitle: '${v.night === "cloudy" ? "Cloud cover hides most of the sky" : "Perfect visibility for observation"}',\n  cloud: ${v.cloud},${v.night === "polar" ? "\n  sunrise: '03:40', sunset: '22:18', // no moon times: those cells show --:--" : "\n  sunrise: '06:12', sunset: '18:47', moonrise: '21:30', moonset: '08:02',"}\n)`,
+    preview: (v) => <AppConditionsCard title="Tonight" subtitle={v.night === "polar" ? "No astronomical night" : v.night === "cloudy" ? "7 dark hours, moon up for 2" : "8 dark hours, moon down"} cloud={Number(v.cloud)} times={v.night === "polar" ? { sunrise: "03:40", sunset: "22:18" } : undefined} />,
+    react: (v) => `<AppConditionsCard\n  title="Tonight"\n  subtitle="${v.night === "polar" ? "No astronomical night" : v.night === "cloudy" ? "7 dark hours, moon up for 2" : "8 dark hours, moon down"}"\n  cloud={${v.cloud}}${v.night === "polar" ? '\n  times={{ sunrise: "03:40", sunset: "22:18" }}' : ""}\n/>`,
+    flutter: (v) => `AstrConditionsCard(\n  title: 'Tonight',\n  subtitle: '${v.night === "polar" ? "No astronomical night" : v.night === "cloudy" ? "7 dark hours, moon up for 2" : "8 dark hours, moon down"}',\n  cloud: ${v.cloud},${v.night === "polar" ? "\n  sunrise: '03:40', sunset: '22:18', // no moon times: those cells show --:--" : "\n  sunrise: '06:12', sunset: '18:47', moonrise: '21:30', moonset: '08:02',"}\n)`,
   },
   "sky-hero": {
     controls: [

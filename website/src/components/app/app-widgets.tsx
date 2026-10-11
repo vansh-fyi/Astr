@@ -222,8 +222,8 @@ export function AppTimeCell({ label, time }: { label: string; time?: string }) {
 
 /** ConditionsCard: headline, the Explore button, the cloud bar and the four time cells. */
 export function AppConditionsCard({
-  title = "Clear Skies",
-  subtitle = "Perfect visibility for observation",
+  title = "Tonight",
+  subtitle = "8 dark hours, moon down",
   cloud = 12,
   times = { sunrise: "06:12", sunset: "18:47", moonrise: "21:30", moonset: "08:02" },
 }: {

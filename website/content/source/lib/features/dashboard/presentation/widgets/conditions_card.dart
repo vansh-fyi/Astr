@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/design/astr_widgets.dart';
-import '../../../../core/engine/models/condition_result.dart';
+import '../../../../core/data/data_envelope.dart';
 import '../../../catalog/domain/entities/celestial_object.dart';
 import '../../../catalog/presentation/providers/object_detail_notifier.dart';
 import '../../../catalog/presentation/providers/rise_set_provider.dart';
@@ -10,26 +10,28 @@ import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/observer_timezone.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../domain/entities/weather.dart';
-import '../providers/condition_quality_provider.dart';
+import '../../domain/logic/sky_verdict.dart';
+import '../providers/sky_verdict_provider.dart';
 import '../providers/weather_provider.dart';
 import 'atmospherics_sheet.dart';
 
-/// Home's conditions card: maps the verdict, weather and rise/set times to
-/// the documented [AstrConditionsCard]. Without a verdict it says so instead
-/// of implying clear skies.
+/// Home's conditions card: maps the night's facts, weather and rise/set times
+/// to the documented [AstrConditionsCard]. The verdict itself is the hero's;
+/// the card states the dark hours and moon time, or why they are missing.
 class ConditionsCard extends ConsumerWidget {
   const ConditionsCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<Weather> weather = ref.watch(weatherProvider);
-    final AsyncValue<ConditionResult> verdict = ref.watch(conditionQualityProvider);
+    final AsyncValue<DataEnvelope<SkyVerdict>> verdict = ref.watch(skyVerdictProvider);
     final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
 
-    final (String title, String subtitle) = switch (verdict) {
-      AsyncData<ConditionResult>(:final ConditionResult value) => (value.shortSummary, value.detailedAdvice),
-      AsyncError<ConditionResult>() => ('Conditions unavailable', 'Weather or sky data is missing'),
-      _ => ('Checking the sky', 'Waiting for weather and darkness'),
+    final String title = observer == null || observer.isCurrentTime ? 'Tonight' : 'Selected night';
+    final String subtitle = switch (verdict) {
+      AsyncData<DataEnvelope<SkyVerdict>>(:final DataEnvelope<SkyVerdict> value) => _facts(value.payload),
+      AsyncError<DataEnvelope<SkyVerdict>>() => 'Sky data is missing',
+      _ => 'Reading the sky',
     };
 
     Map<String, DateTime?>? times(String id) {
@@ -69,5 +71,13 @@ class ConditionsCard extends ConsumerWidget {
         builder: (BuildContext context) => const AtmosphericsSheet(),
       ),
     );
+  }
+
+  /// Dark hours and moon time over them (docs/astr_sky_synthesis.md, Moon time).
+  static String _facts(SkyVerdict? v) {
+    if (v == null) return 'Sky data is missing';
+    if (!v.hasAstronomicalNight) return 'No astronomical night';
+    final String hours = v.darkHours == 1 ? '1 dark hour' : '${v.darkHours} dark hours';
+    return v.moonUpHours == 0 ? '$hours, moon down' : '$hours, moon up for ${v.moonUpHours}';
   }
 }
