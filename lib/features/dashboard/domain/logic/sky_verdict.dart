@@ -1,0 +1,154 @@
+import 'package:flutter/foundation.dart';
+
+import '../../../../core/engine/models/sky_state.dart';
+import '../../../../core/utils/astr_sky_model.dart';
+import '../../../../core/utils/astr_zone_scale.dart';
+
+/// Inputs for one hour of the observing night, `[time, time + 1 h)`.
+@immutable
+class SkyHourInput {
+  const SkyHourInput({
+    required this.time,
+    required this.sunAltitude,
+    required this.moonAltitude,
+    required this.cloudPercent,
+  });
+
+  /// Start of the hour, UTC.
+  final DateTime time;
+
+  /// Sun altitude in degrees at the middle of the hour.
+  final double sunAltitude;
+
+  /// Moon altitude in degrees at the middle of the hour.
+  final double moonAltitude;
+
+  /// Forecast cloud cover in percent; null when the forecast has no value.
+  final double? cloudPercent;
+}
+
+/// The night's verdict from the sky model (docs/astr_sky_synthesis.md §8–9).
+@immutable
+class SkyVerdict {
+  const SkyVerdict({
+    required this.state,
+    required this.cause,
+    required this.windowStart,
+    required this.windowEnd,
+    required this.now,
+    required this.darkHours,
+    required this.moonUpHours,
+  });
+
+  /// The night state; null when there is no astronomical night (the Sun never
+  /// reaches -18 degrees), which has no verdict.
+  final SkyState? state;
+
+  /// What limits the sky over the window, or over the dark hours without one.
+  final SkyCause? cause;
+
+  /// The best window, UTC, or null when no run of usable hours is long enough.
+  final DateTime? windowStart;
+  final DateTime? windowEnd;
+
+  /// The "right now" state; null unless [SkyVerdictCalculator.compute]'s `now`
+  /// falls in a dark hour.
+  final SkyState? now;
+
+  /// Hours with the Sun at or below -18 degrees.
+  final int darkHours;
+
+  /// Dark hours with the moon above the horizon.
+  final int moonUpHours;
+
+  bool get hasAstronomicalNight => darkHours > 0;
+}
+
+/// Why a verdict could not be computed from complete inputs.
+enum SkyVerdictGap { weatherHours, zone }
+
+/// Builds the hourly model inputs and runs [AstrSkyModel]. Pure: the provider
+/// gathers the inputs, this never invents one.
+abstract final class SkyVerdictCalculator {
+  /// [radiance] is the zone's stored radiance (nW/cm²/sr). Until the rebuilt
+  /// dataset (B3) stores the ratio, it is converted with the legacy chain the
+  /// zone scale page specifies. [elevationM] null computes extinction at sea
+  /// level; the caller must then report the verdict as partial.
+  ///
+  /// Returns the gap instead of a verdict when an hour has no cloud value.
+  static (SkyVerdict?, SkyVerdictGap?) compute({
+    required List<SkyHourInput> hours,
+    required double radiance,
+    required double moonIllumination,
+    required double? elevationM,
+    required DateTime now,
+  }) {
+    if (!radiance.isFinite || radiance < 0) return (null, SkyVerdictGap.zone);
+    if (hours.any((SkyHourInput h) => h.cloudPercent == null || !h.cloudPercent!.isFinite)) {
+      return (null, SkyVerdictGap.weatherHours);
+    }
+    final double rArt = AstrZoneScale.legacyRatioFromRadiance(radiance);
+    final double kV = AstrSkyModel.extinctionKV(elevationM: elevationM ?? 0);
+    final double phase = AstrSkyModel.phaseAngleFromIllumination(moonIllumination.clamp(0, 1));
+
+    final List<SkyHour> model = <SkyHour>[
+      for (final SkyHourInput h in hours)
+        AstrSkyModel.hourQuality(
+          dark: h.sunAltitude <= AstrSkyModel.sunAltitudeDark,
+          cloud: h.cloudPercent!.clamp(0, 100) / 100,
+          rArt: rArt,
+          // Looking at the zenith, the separation from the moon is its zenith angle.
+          bMoon: AstrSkyModel.moonRatio(
+            obsZenithDeg: 0,
+            moonZenithDeg: 90 - h.moonAltitude,
+            separationDeg: 90 - h.moonAltitude,
+            phaseAngleDeg: phase,
+            kV: kV,
+          ),
+        ),
+    ];
+
+    final NightSky? night = AstrSkyModel.nightState(model);
+    final SkyWindow? window = night?.window;
+    final List<SkyHour> span = window != null
+        ? model.sublist(window.start, window.end)
+        : model.where((SkyHour h) => h.dark).toList();
+    SkyCause? cause;
+    if (span.isNotEmpty) {
+      double mean(double Function(SkyHour) f) => span.fold<double>(0, (double a, SkyHour h) => a + f(h)) / span.length;
+      final double meanArt = mean((SkyHour h) => h.rArt);
+      cause = AstrSkyModel.why(
+        cloud: mean((SkyHour h) => h.cloud),
+        rArt: meanArt,
+        rEff: meanArt + mean((SkyHour h) => h.bMoon),
+      );
+    }
+
+    SkyState? nowState;
+    for (int i = 0; i < hours.length; i++) {
+      final DateTime start = hours[i].time;
+      if (!now.isBefore(start) && now.isBefore(start.add(const Duration(hours: 1)))) {
+        nowState = AstrSkyModel.instantState(model[i]);
+        break;
+      }
+    }
+
+    final (int moonUp, int _) = AstrSkyModel.moonHours(
+      <bool>[for (final SkyHour h in model) h.dark],
+      <double>[for (final SkyHourInput h in hours) h.moonAltitude],
+    );
+
+    return (
+      SkyVerdict(
+        state: night?.state,
+        cause: cause,
+        windowStart: window == null ? null : hours[window.start].time,
+        windowEnd: window == null ? null : hours[window.end - 1].time.add(const Duration(hours: 1)),
+        now: nowState,
+        darkHours: model.where((SkyHour h) => h.dark).length,
+        moonUpHours: moonUp,
+      ),
+      null,
+    );
+  }
+}
