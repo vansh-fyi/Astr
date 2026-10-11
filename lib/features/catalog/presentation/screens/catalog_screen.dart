@@ -8,6 +8,8 @@ import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/celestial_type.dart';
 import '../providers/catalog_notifier.dart';
 import '../widgets/object_list_item.dart';
+import '../../../../core/design/astr_nav.dart';
+import '../../../../core/design/astr_spacing.dart';
 
 /// Main catalog screen showing list of celestial objects
 class CatalogScreen extends ConsumerWidget {
@@ -124,7 +126,7 @@ class CatalogScreen extends ConsumerWidget {
                                       left: 20,
                                       right: 20,
                                       top: 20,
-                                      bottom: 70 + MediaQuery.of(context).padding.bottom + 20,
+                                      bottom: AstrNavBar.height + AstrSpace.f55 + MediaQuery.of(context).padding.bottom,
                                     ),
                                     itemCount: state.objects.length,
                                     separatorBuilder: (_, __) => const SizedBox(height: 12),

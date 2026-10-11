@@ -10,6 +10,8 @@ import '../../context/presentation/providers/astr_context_provider.dart';
 import '../../dashboard/presentation/widgets/nebula_background.dart';
 import '../domain/entities/daily_forecast.dart';
 import 'providers/forecast_provider.dart';
+import '../../../core/design/astr_nav.dart';
+import '../../../core/design/astr_spacing.dart';
 
 class ForecastScreen extends ConsumerStatefulWidget {
   const ForecastScreen({super.key});
@@ -121,7 +123,7 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen> with SingleTick
                             left: 20,
                             right: 20,
                             top: 20,
-                            bottom: 70 + MediaQuery.of(context).padding.bottom + 20,
+                            bottom: AstrNavBar.height + AstrSpace.f55 + MediaQuery.of(context).padding.bottom,
                           ),
                           itemCount: forecasts.length,
                           separatorBuilder: (_, __) => const SizedBox(height: 12),

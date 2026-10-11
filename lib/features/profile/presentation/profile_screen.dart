@@ -10,6 +10,8 @@ import '../../../constants/external_urls.dart';
 import '../../../core/widgets/glass_panel.dart';
 import '../../dashboard/presentation/widgets/nebula_background.dart';
 import 'providers/settings_provider.dart';
+import '../../../core/design/astr_nav.dart';
+import '../../../core/design/astr_spacing.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -55,7 +57,7 @@ class ProfileScreen extends ConsumerWidget {
                         left: 20,
                         right: 20,
                         top: 20,
-                        bottom: 70 + MediaQuery.of(context).padding.bottom + 20,
+                        bottom: AstrNavBar.height + AstrSpace.f55 + MediaQuery.of(context).padding.bottom,
                       ),
                       children: <Widget>[
                         // Red Mode Card

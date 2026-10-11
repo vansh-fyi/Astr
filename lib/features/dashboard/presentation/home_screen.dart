@@ -27,6 +27,8 @@ import 'widgets/highlights_feed.dart';
 import 'widgets/moon_mini_card.dart';
 import 'widgets/sky_state_background.dart';
 import 'widgets/visibility_mini_card.dart';
+import '../../../core/design/astr_nav.dart';
+import '../../../core/design/astr_spacing.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -239,7 +241,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                       padding: EdgeInsets.only(
                         top: AppSpacing.lg,
-                        bottom: 70 + MediaQuery.of(context).padding.bottom + AppSpacing.md,
+                        bottom: AstrNavBar.height + AstrSpace.f55 + MediaQuery.of(context).padding.bottom,
                       ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),

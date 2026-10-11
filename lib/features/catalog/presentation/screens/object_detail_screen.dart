@@ -11,6 +11,8 @@ import '../../domain/entities/celestial_type.dart';
 import '../providers/object_detail_notifier.dart';
 import '../providers/rise_set_provider.dart';
 import '../widgets/visibility_graph_widget.dart';
+import '../../../../core/design/astr_nav.dart';
+import '../../../../core/design/astr_spacing.dart';
 
 /// Full-featured object detail page (AC: 1-6)
 class ObjectDetailScreen extends ConsumerWidget {
@@ -85,7 +87,7 @@ class ObjectDetailScreen extends ConsumerWidget {
                                       left: 20,
                                       right: 20,
                                       top: 20,
-                                      bottom: 70 + MediaQuery.of(context).padding.bottom + 20,
+                                      bottom: AstrNavBar.height + AstrSpace.f55 + MediaQuery.of(context).padding.bottom,
                                     ),
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,

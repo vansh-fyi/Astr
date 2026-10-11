@@ -9,15 +9,17 @@ import 'astr_roles.dart';
 import 'astr_spacing.dart';
 import 'astr_type.dart';
 
-/// The five accent tones for glass tiles and buttons, named by the colour they
-/// are. Each is a stop from [AstrColors], so a tone can never drift from the
-/// colour system.
+/// The tones for glass tiles and buttons, named by the colour they are: five
+/// accents and the neutral space grey that inactive navigation uses
+/// (`.app-navbar-tab .app-tile`). Each is a stop from [AstrColors], so a tone
+/// can never drift from the colour system.
 enum AstrTone {
   deepSpace,
   auroraGreen,
   auroraPink,
   sodiumAirglow,
-  oxygenAirglow;
+  oxygenAirglow,
+  spaceGrey;
 
   Color get color => switch (this) {
         AstrTone.deepSpace => AstrColors.deepSpace[200]!,
@@ -25,6 +27,7 @@ enum AstrTone {
         AstrTone.auroraPink => AstrColors.auroraPink[400]!,
         AstrTone.sodiumAirglow => AstrColors.sodiumAirglow[400]!,
         AstrTone.oxygenAirglow => AstrColors.oxygenAirglow[400]!,
+        AstrTone.spaceGrey => AstrColors.spaceGrey[300]!,
       };
 }
 
@@ -54,6 +57,7 @@ class AstrGlassTile extends StatefulWidget {
     this.tone = AstrTone.deepSpace,
     this.size = AstrTileSize.md,
     this.selected = false,
+    this.round = false,
     this.onPressed,
   });
 
@@ -64,6 +68,9 @@ class AstrGlassTile extends StatefulWidget {
   final AstrTone tone;
   final AstrTileSize size;
   final bool selected;
+
+  /// A fully rounded tile (`.app-tile.is-round`), as the nav bar's centre action.
+  final bool round;
   final VoidCallback? onPressed;
 
   @override
@@ -78,7 +85,7 @@ class _AstrGlassTileState extends State<AstrGlassTile> {
     final Color c = widget.tone.color;
     final AstrTileSize size = widget.size;
     final bool selected = widget.selected;
-    final BorderRadius radius = BorderRadius.circular(size.edge * AstrLayout.minor);
+    final BorderRadius radius = BorderRadius.circular(widget.round ? size.edge / 2 : size.edge * AstrLayout.minor);
 
     return Semantics(
       button: true,
@@ -242,13 +249,17 @@ class _AstrGlassButtonState extends State<AstrGlassButton> {
                       Icon(widget.icon, size: AstrSize.icon, color: variant == AstrButtonVariant.glass ? c : fg),
                       const SizedBox(width: AstrSpace.f8),
                     ],
-                    Text(
-                      widget.label,
-                      style: TextStyle(
-                        fontFamily: 'Satoshi',
-                        fontSize: widget.compact ? AstrType.sNeg1 : AstrType.s0,
-                        fontWeight: filled ? FontWeight.w700 : FontWeight.w500,
-                        color: fg,
+                    Flexible(
+                      child: Text(
+                        widget.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Satoshi',
+                          fontSize: widget.compact ? AstrType.sNeg1 : AstrType.s0,
+                          fontWeight: filled ? FontWeight.w700 : FontWeight.w500,
+                          color: fg,
+                        ),
                       ),
                     ),
                   ],

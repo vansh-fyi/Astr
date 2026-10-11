@@ -1,3 +1,4 @@
+import 'package:astr/core/design/astr_nav.dart';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/app/router/app_router.dart';
@@ -234,8 +235,10 @@ void main() {
     // Verify Home Screen is displayed by default
     expect(find.text('Home'), findsOneWidget);
 
-    // Verify custom nav bar elements are present (app uses custom nav, not BottomAppBar)
-    expect(find.byType(FloatingActionButton), findsOneWidget);
+    // The shell is built from the documented nav components.
+    expect(find.byType(AstrNavBar), findsOneWidget);
+    expect(find.byType(AstrTopBar), findsOneWidget);
+    expect(find.bySemanticsLabel('Sky map'), findsOneWidget);
     // Nav bar labels from ScaffoldWithNavBar
     expect(find.text('Objects'), findsOneWidget);
     expect(find.text('Forecast'), findsOneWidget);
