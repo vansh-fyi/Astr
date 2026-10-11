@@ -329,7 +329,8 @@ class AstrMoonCard extends StatelessWidget {
   }
 }
 
-/// One rise or set cell: a small label over the local time, or `--:--`.
+/// One rise or set cell: a small label over the local time, or `--:--`. At
+/// least 55 tall; it grows rather than clipping when large text wraps.
 class AstrTimeCell extends StatelessWidget {
   const AstrTimeCell({super.key, required this.label, this.time});
 
@@ -341,13 +342,15 @@ class AstrTimeCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: AstrSpace.f55,
+      constraints: const BoxConstraints(minHeight: AstrSpace.f55),
+      padding: const EdgeInsets.symmetric(vertical: AstrSpace.f5),
+      alignment: Alignment.center,
       decoration: astrGlassSurface(radius: AstrRadius.f13, edge: AstrRoles.hair),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Text(label, style: AstrText.labelSm),
-          Text(time ?? '--:--', style: AstrText.labelMd),
+          Text(label, textAlign: TextAlign.center, style: AstrText.labelSm),
+          Text(time ?? '--:--', textAlign: TextAlign.center, style: AstrText.labelMd),
         ],
       ),
     );

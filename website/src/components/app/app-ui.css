@@ -102,7 +102,9 @@
   display: grid;
   align-content: center;
   justify-items: center;
-  height: var(--spacing-f55);
+  text-align: center;
+  min-height: var(--spacing-f55);
+  padding-block: var(--spacing-f5);
   border-radius: var(--radius-f13);
   border: var(--spacing-f1) solid var(--hair);
   background: var(--sheen), var(--fill);
