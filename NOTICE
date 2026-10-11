@@ -4,8 +4,9 @@ Copyright 2025 Vansh Grover
 Licensed under the Apache License, Version 2.0 (see LICENSE). Source code, documentation and original
 design in this repository are covered by that licence unless a file or section below says otherwise.
 
-Data packs and derived datasets that Astr publishes are intended to be released under CC BY-SA 4.0 and
-under each upstream source's own terms (owner decision D6, 2026-10-09).
+Data packs and derived datasets retain each upstream source's applicable terms. Each published pack
+requires its own rights and attribution manifest; there is no blanket CC BY-SA relicensing of upstream
+data. See docs/catalogue-spec.md and docs/catalogue-d0-report.md (owner decisions, 2026-10-10).
 
 --------------------------------------------------------------------------------
 Data and services in use today
@@ -21,8 +22,10 @@ VIIRS Nighttime Lights (VNL) v2 annual composite, 2024
 
 Weather data
   Weather data by Open-Meteo.com, licensed CC BY 4.0. https://open-meteo.com/
-  Subject to Open-Meteo's terms of use. Free use is for non-commercial purposes; confirm that a free,
-  open-source, tip-based app qualifies before the first store release.
+  Subject to Open-Meteo's terms of use: https://open-meteo.com/en/terms
+  Astr is strictly non-commercial, with no advertising, purchases, tips or donation links tied to it.
+  Free-service usage limits and production request volume must be respected; see
+  docs/execution-readiness.md for the 2026-10-11 review.
 
 H3 geospatial indexing
   Uber H3, Apache-2.0, through the h3_flutter package. https://h3geo.org/
@@ -42,12 +45,14 @@ Swiss Ephemeris, through the sweph package
 Files in this repository that are not licensed under Apache-2.0
 --------------------------------------------------------------------------------
 
-Satoshi typeface (not in the repository)
-  Indian Type Foundry, ITF Free Font License. Free for commercial use, but the font files may not be
-  redistributed, which includes uploading them to a public server. The files are therefore git-ignored and
-  downloaded from Fontshare by website/scripts/fetch-fonts.mjs (run automatically before the website's dev
-  and build; run it with --app for the Flutter app's copy in assets/fonts). An earlier version of the
-  repository committed the font files, and they remain in its git history.
+Satoshi typeface (font files excluded from the working source tree)
+  Indian Type Foundry, ITF Free Font License 2.0, 17 Aug 2026, verified in the official download
+  on 2026-10-11. App embedding and self-hosting for the licensee's own applications are permitted;
+  independent font redistribution and unauthorised modification, including subsetting/conversion,
+  are restricted. https://www.fontshare.com/licenses/itf-ffl
+  Fetch original files from Fontshare using website/scripts/fetch-fonts.mjs (--app for Flutter).
+  Do not commit font files. Prior committed copies remain in git history.
+  Archive and licence hashes and packaging obligations: docs/execution-readiness.md.
 
 Inter typeface
   SIL Open Font License 1.1.
@@ -63,7 +68,14 @@ Planned data sources (not yet shipped)
 --------------------------------------------------------------------------------
 
 JPL planetary ephemerides (DE440), JPL Small-Body Database, Minor Planet Center orbits, CelesTrak GP data,
-Gaia DR3 (CC BY-SA 3.0 IGO), Hipparcos/Tycho-2, OpenNGC (CC BY-SA 4.0), HyperLEDA, SIMBAD, NED,
+Gaia DR3 (CC BY-NC 3.0 IGO; strictly non-commercial use with attribution), Hipparcos/Tycho-2,
+OpenNGC (CC BY-SA 4.0), HyperLEDA, SIMBAD, NED,
 Globe at Night (CC BY 4.0). Each will be listed here with its licence when it is first included.
+
+Gaia terms checked 2026-10-10: https://www.cosmos.esa.int/web/gaia-users/license
+and https://www.cosmos.esa.int/web/esdc/terms-and-conditions. Preserve the non-commercial
+terms and required attribution in any derived pack; selected releases and pack contents still
+require the source-specific checks in the catalogue plan.
+See docs/catalogue-d0-report.md for the source-by-source investigation.
 
 Dart and Flutter packages keep their own licences; the app shows them through Flutter's licence page.

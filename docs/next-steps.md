@@ -2,11 +2,29 @@
 
 Prepared 2026-10-10. This is the plan for turning the current Flutter app into the finished Astr app, using everything the design system, the specifications and the old app give us.
 
-Read `website/AGENTS.md` first. Its rules apply to every line of Flutter below. The short version: every colour is a stop, every length is a Fibonacci step, every font size is a type step, and every component already has a page under `/components`.
+Read `website/AGENTS.md` first. Its rules apply to every line of Flutter below. The short version: every colour is a stop, every length is a Fibonacci step, every font size is a type step, and components are specified on the website before app implementation. Several required components still need pages (section 6).
 
 ## 1. Where we are
 
-**Done and verified**
+**Verified checkpoint, 2026-10-11; paused for a new session at the owner’s request.** On `feat/reliability-foundation`, the current suite passes 537 tests (29 skipped), Worker tests pass all 14 cases, and website consistency checks pass. Application analysis has 673 findings and no errors. R2/R3 and the full A foundation remain incomplete; automated success is not visual/device or contract acceptance. Resume from [the session handoff](session-handoff.md), which records the latest verification, unverified edits and next actions. Existing code is evidence to audit, not a design or correctness authority.
+
+### Discussion state — 2026-10-11
+
+Planning discussion resumed on 2026-10-11. Product behaviour is substantially agreed; catalogue D0 feasibility is still open. Prerequisite R and bounded D0 investigation can begin; dependent implementation and launch remain gated as recorded in [execution readiness](execution-readiness.md). Implementation is authorised within these decisions; consult the handoff before continuing. The search-index delivery and typo-handling decisions below are accepted and do not need to be asked again.
+
+**Owner decision — 2026-10-11: rebuilding and validating the zone database is a launch requirement.** Apply the documented zone model consistently, recheck all 25 reference locations and investigate the three historical failures, verify the satellite-measurement-to-sky-brightness conversion, show “zone unavailable” for missing data, and preserve a rollback dataset. Rebuilding alone does not prove accuracy; validation and adoption criteria must be met before launch. Shipping the legacy chain first is no longer a launch option. Existing unknown-data recovery requirements remain agreed independently.
+
+**Owner decision — 2026-10-11: follow the guidelines built in `website/` as binding design authority.** Do not reopen choices those guidelines already settle. Use Satoshi for headings, component labels and the wordmark, Inter for body text, the documented navigation components, and the prescribed proportions, scales, materials and interaction states. The old app is not an alternative design authority. Font embedding rights are verified in [execution readiness](execution-readiness.md). Remaining work in section 10 is catalogue evidence, baseline contracts and release validation. Continue ordinary planning; no GSD workflow has been requested.
+
+Previously agreed: permit a separate search index of names, aliases and object-ID/source pointers, independent of the 20-object Recents detail cache. Eviction deletes fetched details/orbits/calculations, not the ability to find the object again. This accepts the metadata mechanism in principle, not a provider, full-corpus download or unmeasured storage budget. The detailed contract is in [catalogue spec, cache lifecycle](catalogue-spec.md#cache-lifecycle--popular-and-20-object-recents).
+
+Already settled: extensive catalogue with exact/name/prefix/typo discovery; search + Popular + at most 20 Recents; naked-eye launch guidance; interactive map later; one shared location/time selection defaulting to current location/current time on open/resume. Weather retains today ±2 local days for the selected location plus two recent other locations, refreshes on open/resume and every 30 minutes in the foreground, and removes extra-location weather after six days without a visit. The acquisition/fallback and race-handling details below remain part of these decisions.
+
+**Search-index delivery agreed:** bundled popular-object names/aliases, online provider search, and small on-demand static index portions to fill gaps. Downloaded portions use a separate bounded cache with least-recently-used eviction; failed updates preserve the previous usable index version. Numerical budgets and update frequency require measurement. Numeric-ID typo behaviour is agreed: exact match first; on a confirmed miss, offer clearly labelled possible matches for user selection, never silently change digits or open another identity. Continue with the remaining product decisions; measure realistic corpus size/downloads/read counts before closing D0. Quaero is a candidate, not an adopted source. Confirm source rights, fixed-sky/satellite coverage and numeric-ID typo handling before closing D0. Then reconcile the website's older local-only fuzzy-search description and return to the remaining owner decisions in section 10.
+
+Evidence: [search feasibility report](catalogue-search-feasibility.md), [measurement record](data/catalogue-search-feasibility.json), and [offline prototype](../scripts/catalogue_search_feasibility.py). The OpenNGC experiment and bounded provider probes do not establish global fuzzy coverage or guaranteed zero cost at scale. Raw inputs/responses in `/tmp/astr-d0` and `/tmp/astr-search-feasibility` are temporary; check availability before rerunning and use the recorded versions/hashes if reacquiring them. No production search integration or new provider adoption was completed. Existing working-tree changes remain uncommitted.
+
+**Existing foundations (historical verification; not a launch certification)**
 
 - The design system site (`website/`): colour stops, opacity ladder, gradients, spacing, type, layout, and 13 component pages with live playgrounds, React and Flutter code, API tables and token tables. Checked by `npm run check`.
 - The sky science, written as specifications with test vectors and three matching implementations (Python, Dart, TypeScript):
@@ -29,7 +47,7 @@ Read `website/AGENTS.md` first. Its rules apply to every line of Flutter below. 
 | References to `AppColors`, `AppSpacing`, `AppTypography` | 212 |
 | Routes | splash, tos, add-location, and a four-tab shell: home, catalog (with object detail), forecast, settings (with locations) |
 
-The planning state (`.planning/STATE.md`) says phase 3 (design system and home screen) was open and not approved, with 2 of 9 phases complete. This plan replaces phases 3 to 7 of the old roadmap. Phases 1 and 2 (archive and zone validation) stand, and phases 8 and 9 (testing, store submission) become the last two phases here.
+The planning state (`.planning/STATE.md`) says phase 3 (design system and home screen) was open and not approved, with 2 of 9 phases complete. This plan replaces phases 3 to 7 of the old roadmap. Phase 1 (archive) stands. Phase 2 remains evidence for the old dataset, not certification of new zone data: its UAT records 22/25 location matches and three accepted failures. Phases 8 and 9 (testing, store submission) become the last two phases here. Testing accompanies every phase; phase E is release qualification.
 
 **Known problems in the old app** (from the sky science pages, which read the real code)
 
@@ -40,7 +58,19 @@ The planning state (`.planning/STATE.md`) says phase 3 (design system and home s
 - The prime view window is a weighted average that is always three to five hours and is dropped above a fixed score.
 - The stored zone data is built from radiance thresholds (the legacy chain), not the ratio ladder.
 - Naming debt: the JSON field and the Dart field called `bortle`/`ratio` do not hold what they say (see "Names to fix" on the zone scale page).
-- The bundled object catalogue is tiny.
+- The active catalogue repository serves a hard-coded list; the tiny bundled SQLite seed is a separate path. Expanding the seed alone does not expand the screen.
+- An uncached failed zone request becomes Zone 1. Unknown data must not produce a pristine-sky verdict.
+- Some forecast paths use a longitude-based timezone approximation; cache date normalisation reconstructs date fields rather than converting instants.
+- The site component overview still lists old tokens and says the app is authoritative. Reconcile this with the website-first rules before migration.
+- The plan promises no tracking, but `lib/main.dart` initialises Clarity. Resolve implementation and policy together.
+
+## Launch scope agreed on 2026-10-10
+
+The launch includes the dependable planner **and extensive catalogue discovery**, including obscure stars and deep-sky objects, comets, minor bodies and interstellar visitors. The scope also covers planets, natural satellites and publicly catalogued artificial satellites as specified in [the catalogue specification](catalogue-spec.md).
+
+The interactive star map is the next major phase. It must not cause catalogue breadth to be deferred. Online searchable coverage is distinct from bundled/downloaded coverage. The catalogue has no operating cost beyond the app-store fees and Astr is strictly non-commercial (no advertising, purchases, tips or donation links tied to it); where Astr does not host a source, the device asks the service that does.
+
+The catalogue specification is authoritative for Phase D scope, contracts, staged delivery and outstanding source decisions. Its numerical budgets and architecture are proposals until benchmarked. It does not claim those systems exist today.
 
 ## 2. Principles for this work
 
@@ -48,7 +78,7 @@ The planning state (`.planning/STATE.md`) says phase 3 (design system and home s
 2. **Tokens first, then widgets, then screens.** Nothing is built on the old tokens again.
 3. **Logic follows the specifications.** The zone scale and sky synthesis implementations already pass the shared vectors. Wire the app to them, do not reimplement.
 4. **One widget at a time.** A widget is done when it uses only Astr tokens, has all its states, has a widget test, and its component page says so.
-5. **The site is the design authority.** Figma gives layout intent. Values come from the scale. When Figma and the scale disagree, use the nearest step and flag it.
+5. **The site is the design authority.** Figma gives layout intent. Values come from the scale. When Figma and the scale disagree, use the nearest step and flag it. **Owner confirmed 2026-10-11: follow the design system strictly for proportions and scale.** Spacing, dimensions, radii and layout proportions use the documented tokens and composition rules; font size, leading and tracking use the documented type steps together. Keep token sizes fixed and layout liquid. Adapt the structure when content does not fit; do not invent intermediate sizes or scale components to the viewport. Mini cards use the documented 144 by 165 dimensions (`f144` by `f144 + f21`), replacing 164 by 154. The owner also confirmed that all website design guidelines are binding, including font roles and documented components. Do not ask for reconfirmation of established design decisions; verify external constraints such as font embedding rights separately.
 6. **Nothing ships on a guess.** Anything unverified stays marked unverified in the app's copy as well.
 7. **Small commits, each verified.** `flutter analyze` and the relevant tests pass before every commit.
 
@@ -56,14 +86,14 @@ The planning state (`.planning/STATE.md`) says phase 3 (design system and home s
 
 | Area | Decision | Notes |
 | --- | --- | --- |
-| `core/engine` (AstroEngine, isolates, rise/set, coordinate maths) | Keep | Planet and moon positions. Later move the ephemeris to free JPL data (decided). |
-| `features/astronomy` | Keep | Swiss Ephemeris init, rise/set/transit. |
-| `features/data_layer` (H3, zone repository, remote zone service, Hive cache) | Keep | The zone lookup is correct. The data regeneration is a separate track (phase B3). |
-| Weather (`core/services/weather`, Open-Meteo service, cached repository, pruning, background sync) | Keep | Add hourly aerosol and surface pressure when the sky model needs them. |
+| `core/engine` (AstroEngine, isolates, rise/set, coordinate maths) | Audit and adapt | Consolidate engine contracts; JPL-based replacement is a launch dependency (B6/D2), not an unspecified later change. |
+| `features/astronomy` | Replace engine dependency | Preserve useful interfaces only after caller inventory and reference tests; remove distributed Swiss Ephemeris code/assets. |
+| `features/data_layer` (H3, zone repository, remote zone service, Hive cache) | Harden | Distinguish confirmed implicit dark cells, missing coverage, stale data and request failures; version datasets and caches (R/B3). |
+| Weather (`core/services/weather`, Open-Meteo service, cached repository, pruning, background sync) | Audit and harden | Specify freshness/coverage, correct timezone handling and invalidation; add required atmosphere inputs. |
 | `features/context` (selected place and date) | Keep | Restyle `LocationSheet`. |
 | `features/profile` locations repository and providers | Keep | Rebuild its screens. |
 | `features/splash` init sequence | Keep | Rebuild the screen. |
-| `features/catalog` (SQLite catalogue, rise/set, visibility graph data) | Keep | Rebuild the screens and widgets. The catalogue grows in phase D. |
+| `features/catalog` (currently a hard-coded repository) | Replace data path, adapt presentation | One local/remote catalogue repository, stable IDs, search, upgrades and per-family observing support (D0–D6). |
 | `core/utils/astr_zone_scale.dart`, `astr_sky_model.dart` | Keep, wire up | These are the new verdict logic. |
 | `DarknessCalculator`, `QualitativeConditionService`, `prime_view_calculator` | Replace | By `hourQuality`, `bestWindow`, `skyState`, `why` from `astr_sky_model.dart`. Delete after the replacement passes. |
 | `BortleMpsasConverter`, `QualityCalculator`, `StargazingLogic`, `bortle_bar.dart` | Delete | Verify no references first. |
@@ -72,15 +102,37 @@ The planning state (`.planning/STATE.md`) says phase 3 (design system and home s
 | Every dashboard, catalog, forecast, profile and splash widget | Rebuild | In the order in section 6. |
 | `GlassPanel`, `GlassToast`, `CosmicLoader`, `RedModeOverlay` | Restyle | Red mode stays and must be tested against the new tokens. |
 
-## 4. Phase A: foundations (do first, about a day)
+## Reliability prerequisite R: define before wiring new screens
+
+Retain the A–F labels for continuity. This prerequisite specifies the data behaviour that A/C presentation work consumes; no time estimate is credible until this baseline is established. The [runtime contracts](runtime-contracts.md) define the implementation interfaces, cache ownership and acceptance scenarios; [execution readiness](execution-readiness.md) records evidence and dependencies.
+
+- **R1 — authoritative baseline:** inventory active providers, engine interfaces, database paths and existing test failures. Reconcile the site overview and architecture documents. Record what is implemented, proposed and independently validated separately.
+- **R2 — observer context (owner confirmed):** one app-wide selected location and observing date shared by Home, Forecast and object details; changes from any screen update all screens, with no per-screen overrides. Context includes real timezone, elevation, civil observing date and UTC interval. Define tonight across midnight, DST, fractional offsets and polar cases. Test rapid place/date changes and ignore obsolete async responses.
+- **Owner decision — open/resume context:** start at the device's current location and current time, shared across Home, Forecast and object details; do not silently restore a manually selected place or historical/future date. Derive the observing date from the resolved location's timezone. Current-time mode advances with the clock; manual selections remain shared while the app is in use and reset on the next open/resume. A successful open at the current location counts as a visit for recent-location caching. Permission prompts, a cancelled picker or a brief system interruption must not repeatedly reset an active interaction. When fresh location is unavailable or permission is denied, do not label a previous fix as current or substitute a default place silently. Owner-approved fallback: offer manual location search and, when available, an explicitly labelled last-known location. Let the user choose; never silently substitute it for a current fix. Show its recorded age when available. On first launch without a usable fix or previous location, offer manual selection. Current time remains the default, with local dates derived once the location is resolved. Owner-approved acquisition policy: show available cached content immediately with its actual location and update time, while attempting a current fix for at most 10 seconds. Count this timeout from the acquisition attempt, excluding time spent answering the OS permission prompt. Manual location selection is always available. On timeout, offer manual search or the labelled last-known location; permission denial offers the fallback immediately. Never mix cached content from one location with another location label. Cancel or ignore late fixes after a fallback/manual choice so they cannot overwrite the shared selection.
+- **R3 — data/cache contract:** for zones, weather, catalogue identity and orbits, specify key, source/schema/model version, fetch time, validity interval, freshness, stale limits, refresh, eviction, concurrent request deduplication and migration. Distinguish unknown, partial, stale, offline and confirmed absence. No network failure may become Zone 1 or an empty successful search.
+- **R4 — recovery:** test cold offline launch, corrupt cache, failed persistence, partial forecast, resume after midnight and denied location permission. Background sync is opportunistic; foreground operation must recover independently.
+
+**Owner decision — offline and weather cache:** offline mode shows Popular and cached Recents, calculates only with scientifically valid inputs, and identifies unavailable live search/weather. For each eligible location, retain weather for two days before today, today and two days after today (five local calendar days). Interpret the window relative to today's date in that location's timezone, not an arbitrary date selected for viewing. The owner revised selected-only caching: retain the selected location plus the two most recently visited distinct other locations (at most three locations total). An extra location is eligible only while less than six elapsed days have passed since its last visit. A visit means explicitly selecting/opening that location in the app, not physically travelling there; background refresh and prefetch never update last-visited time. The selected location remains eligible while selected. Other saved locations are not prefetched or periodically refreshed. The today-based anchor is the working interpretation of the requested ±2-day window.
+
+Show cached weather immediately and request a refresh for eligible locations on app open/resume, then every 30 minutes while foregrounded, prioritising the selected location. Deduplicate overlapping requests, stop the foreground timer when suspended, and refresh on return; background work remains opportunistic, not a promise of execution every 30 minutes while closed. On a location switch, load the new selected location’s weather and fetch missing or stale coverage. Recompute the eligible set after a location switch: the previous location may remain as one of the two recent extras. Disable refresh and remove weather payloads for locations displaced from that set or reaching six days without a visit. Check eligibility on open/resume, switches and refresh cycles; if the app is suspended when a cutoff passes, perform cleanup on its next run. Discard late cache writes for ineligible locations and superseded UI responses; saved location metadata remains intact. Never display the previous location’s weather as the new location’s data. Provider errors/rate limits use backoff and never erase the last successful cache or relabel it fresh.
+
+Persist hourly timestamps, source, location/timezone, coverage and last successful fetch time. Roll the window at local midnight using timezone-aware calendar boundaries, including daylight-saving transitions. Merge valid refreshed hours, retain usable prior hours when responses are partial, and prune hours outside the retained window. The two past days must be fetched when supported, including first installation; never pretend previously cached forecasts are verified observations. The documented endpoint supports this date window; see [weather evidence](execution-readiness.md#weather). Actual DST-boundary coverage and free-tier request volume still require validation.
+
+Weather storage is separate from the 20-object Recents cache. Evicting an object does not delete shared weather. Offline displays show the last update time and distinguish stale/missing weather from valid astronomical calculations; dates outside cached coverage cannot receive a fabricated weather-based verdict. Acceptance covers first-open ±2-day coverage, immediate cached rendering, refresh/open-timer deduplication, a failed refresh, partial data, offline restart, location changes, deduplication of the selected location from recent extras, eviction on a fourth distinct visit, six-day expiry without background-refresh renewal, midnight and daylight-saving boundaries.
+
+- **R5 — evidence and operations:** choose representative physical devices, capture current startup/query/frame/memory behaviour, define diagnostics with location redaction, and record CI/release checks. Catalogue-specific budgets are in its specification.
+
+Acceptance: contracts and fixture cases exist, current defects are tracked, and automated failure-path tests are in place before dependent screens are accepted. A fresh-looking UI alone cannot close R.
+
+## 4. Phase A: foundations
 
 Goal: the app compiles on the new tokens, and nothing can be written on the old ones.
 
-**A1. Branch and workflow.** Work on a branch. Start through the quick-task workflow the root instructions require.
+**A1. Branch and workflow.** Work on an implementation branch. Root instructions require GSD only when explicitly invoked; this plan does not implicitly invoke it.
 
-**A2. Bring the tokens in.** Copy the six `astr_*.dart` files from `website/content/flutter/` to `lib/core/design/`. The website copy is the source. Add a test that fails if the two copies differ. Add `astr_glass.dart` to `lib/core/widgets/` the same way, with the same test.
+**A2. Bring the tokens in.** Copy the six `astr_*.dart` files from `website/content/flutter/` to `lib/core/design/`. The website copy is the source. Add a test that fails if the two copies differ. Keep `astr_glass.dart` beside its relative token imports, or change the authoritative website layout first and mirror that structure. A byte-identical copy into a different directory must not break imports. Add the same match test for it.
 
-**A3. Fonts.** The type system names Satoshi for headings and Inter for body. The app currently ships Satoshi only (the files are not tracked in git, correctly). Decide Inter for body text and add it (it is OFL licensed). Run the fonts script with its application flag on a fresh checkout. **Open risk:** confirm Satoshi's licence allows embedding in a distributed app binary. The licence forbids redistributing the font files, and an app bundle contains them. Treat this as unverified until checked, and have a fallback plan.
+**A3. Fonts — design settled.** Follow the website font roles: Satoshi for headings, component labels and the wordmark; Inter for body text. The app currently ships Satoshi only. Add Inter and apply the documented type steps, leading and tracking. Run the fonts script with its application flag on a fresh checkout; do not commit Satoshi font files. **Rights verified 2026-10-11:** the official Satoshi archive includes FFL 2.0, explicitly permitting app embedding; Inter is OFL 1.1. See [evidence and build obligations](execution-readiness.md#fonts). Preserve original Satoshi files without subsetting/conversion, keep them out of git, and include the required font notices.
 
 **A4. The bridge, then the replacement.**
 
@@ -108,13 +160,15 @@ Goal: the verdict the app shows is the one the specifications define.
 
 **B2. Moon inputs.** For each hour compute the moon altitude, azimuth and illuminated fraction from the engine and feed them to the moonlight model. Extinction uses surface pressure and, when available, aerosol optical depth. Until aerosol data is wired in, use the documented default and say so.
 
-**B3. Zone data.** The model needs the ratio r. Until the zone database is regenerated on the ladder, convert stored radiance with the legacy chain exactly as the zone scale page specifies. Then regenerate the data (the pipeline scripts are in `archive/data-pipeline`), rename the fields as listed in "Names to fix", and ship the new file. Run the validation set (25 places) before and after.
+**B3. Zone data — launch requirement (owner confirmed 2026-10-11).** Regenerate and validate the zone database before launch. The model needs the ratio r. During development only, until the regenerated dataset meets validation and adoption criteria, convert stored radiance with the legacy chain exactly as the zone scale page specifies; this interim path does not satisfy the launch gate. Inventory the active pipeline in `scripts/` and archived predecessors before regeneration. Separate applying the new ladder from calibrating satellite radiance to ground sky brightness: relabelling the existing data does not establish physical accuracy. Rename fields through a versioned API/cache migration, publish a coverage/version/hash manifest, reconcile D1 and downloadable artifacts, and retain rollback. Run all 25 validation places before/after with the three historic failures explicit. Establish a region-held-out ground-data baseline and adoption criteria before claiming calibration; see `docs/astr_zone_scale.md`.
 
 **B4. One zone vocabulary.** Delete the three label sets. Show the zone number, the sky brightness and, where room allows, the limiting magnitude.
 
 **B5. Delete the old logic** once B1 passes: `DarknessCalculator`, `QualitativeConditionService`, `prime_view_calculator` and the unused helpers.
 
-**Acceptance for phase B:** the Python, Dart and TypeScript vector tests pass, and a manual walk-through of five known places gives the verdicts the validation page lists.
+**B6. Astronomy replacement.** Deliver D2 from the catalogue specification before release: inventory all `sweph` callers, select JPL data and the implementation, establish supported date ranges and per-family accuracy/validity limits, and test against independent reference fixtures. This is shared infrastructure for home, forecast and catalogue.
+
+**Acceptance for phase B:** shared Python/Dart/TypeScript vectors pass; real observer-context integration passes; the rebuilt zone database meets documented validation and adoption criteria, with all 25 reference locations rechecked, the three historical failures investigated, the satellite-to-sky-brightness conversion verified, and integrity, coverage and rollback evidence recorded; model accuracy is reported separately from formula consistency; the reference-tested replacement serves the required launch capabilities. Five manual places alone cannot establish correctness.
 
 ## 6. Phase C: screens, one at a time
 
@@ -122,10 +176,10 @@ For every screen, in this order: confirm the components it needs exist, build th
 
 | Order | Screen | Components | Notes |
 | --- | --- | --- | --- |
-| C1 | Navigation shell | `AstrNavBar` bottom and top | Four tabs, the sky-map action opens a "coming soon" state until the star map exists. |
+| C1 | Navigation shell | `AstrNavBar` bottom and top | Four working tabs. Proposed launch variant omits the inactive map action; document that variant on the website before implementation. |
 | C2 | Home | Sky state background, hero label with zone, conditions card, visibility card, moon card, highlights feed, hourly list, weather summary | The hero shows the best window state, the chip shows now, the cause line is always present. |
 | C3 | Atmospherics sheet | Conditions graph, cloud graph, tiles, hourly list | Prime view band near the top. Show the best window, not the old three-to-five-hour average. |
-| C4 | Objects (catalogue) and object detail sheet | Object list item, object visibility graph (both variants), time cells, stats | Draw the "optimal hours" the old code computed and never showed. |
+| C4 | Objects (catalogue) and object detail sheet | Object list item, object visibility graph (both variants), time cells, stats | Depends on D1 contracts and D2–D5 capabilities. Include global search, aliases, partial/offline results, pack states and real observing windows; a hard-coded list is not acceptance. |
 | C5 | Forecast | Forecast day rows | Each day gets the night state and cause, not just cloud. |
 | C6 | Settings, locations, add location, location sheet | Text field, toggle, button, list rows | Search uses the text field's search type. |
 | C7 | Splash and terms of service | Loader, button | Keep the init sequence. |
@@ -134,56 +188,77 @@ For every screen, in this order: confirm the components it needs exist, build th
 
 **Acceptance for each screen:** zero hex, `Colors.*`, numeric size or numeric font in its files; every state has a test; a screenshot at one phone width and one narrow width is reviewed; no regressions in the other tests.
 
-## 7. Phase D: the object corpus and the star map (planned, not started)
+## 7. Phase D: extensive catalogue and observing support (launch requirement)
 
-Decided: free, open source, tip-funded; the corpus should match the best planetarium apps; core bundled data plus optional region packs; include the literal interstellar visitors; the ephemeris moves to free JPL data.
+Implementation contract: [Extensive catalogue specification](catalogue-spec.md). The former combined corpus/star-map phase is replaced by:
 
-Before any code, write the specification and get the owner's answers on:
+Evidence: [D0 source and capacity investigation](catalogue-d0-report.md), including real source samples, local prototypes of three lookup paths (local index, static blocks, live lookups) and the site page [Catalogue lookup](../website/content/catalogue-paths.mdx). D0 is still open: laptop measurements do not establish source clearance, reconciled deep coverage or phone and object-storage performance.
 
-- Which catalogues form the core (stars, Messier, NGC and IC, planets and moons, comets, satellites), with the licence of each. Only data that is compatible with Apache-2.0 for code and CC BY-SA for data packs.
-- The size budget of the bundled core and of each region pack.
-- The projection and rendering approach for the star map, and its performance target on a mid-range phone.
-- How visibility intelligence per object is computed (altitude window, moon angle cost, cloud), reusing the sky model.
+**Hosting decision (2026-10-10):** no catalogue server and no operating cost. Packs and static index files share the R2 allowance the zone data already uses (716 MB of 10 GB, bucket contents unchecked); Gaia is reached by live lookup (VizieR, ESA archive as backup) and is not hosted; comets, asteroids and satellites are looked up live from the device. Multiple Cloudflare accounts are not part of the design. The earlier $77–117/month scenarios are withdrawn. Remaining costs are the store fees; R2 overage is billed to the card on file and is not capped, so usage alerts and a local fall-back are required.
 
-Pages for these (object corpus, star map) go on the website first.
+Contract follow-up: explicit namespace routing and family refinement replace number-length guessing; completeness is scoped independently of connectivity. Range corruption must never become absence. Offline Python/Dart routing, state and corruption tests run with `npm run check:catalogue` from `website/`; the website build only checks displayed source, not those tests. Production domain/range-cache validation and zero-spend enforcement remain open gates (R2 alerts are not a cap).
 
-## 8. Phase E: tests
+| Stage | Deliverable |
+| --- | --- |
+| D0 | Exact source/coverage and rights matrix; three-path lookup prototype; measured size; phone and R2 measurements still to do |
+| D1 | Stable identities, aliases, local/remote repository and migration contracts |
+| D2 | Shared astronomy replacement and per-family reference validation (also B6) |
+| D3 | Restartable build pipeline (local or GitHub Actions), block and index files, names and aliases, coverage manifest, atomic publication by release pointer |
+| D4 | Bundled core, optional packs, offline retention and recoverable upgrades |
+| D5 | Object search/detail and naked-eye observing guidance on Astr components |
+| D6 | Coverage, recovery, performance and release qualification |
 
-- Keep the 83 existing tests, repairing the ones the migration breaks.
+D0/D1 must precede final C4 implementation. D2 and D3 may proceed after contracts stabilise. Build one complete search-to-observing flow, then expand through the required corpus; the first slice is not the launch scope. Website pages for catalogue behaviour and states precede UI implementation.
+
+The owner example `C/2025 R3` was verified against JPL as `C/2025 R3 (PANSTARRS)`, SPK ID `1004093`, and passes local designation-resolution checks. Production search and observing calculations still require implementation and validation. Source selection must include deep stellar and deep-sky coverage; a popular-object seed or OpenNGC alone does not satisfy the scope.
+
+The **interactive star map follows this launch**. Reuse IDs, spatial partitions, coordinates, packs and engine; projection, rendering, sensor pointing and map gestures are excluded from A–F.
+
+## 8. Phase E: release qualification (tests also run in every stage)
+
+- Inventory the existing test files and actual cases; record the baseline. Preserve valid behaviour tests and replace obsolete expectations deliberately, rather than equating file count with coverage.
 - Add a widget test per component and per screen state, and a golden test per component variant that matters.
 - Keep the shared vector tests (zone scale, sky synthesis) in CI for all three languages.
 - Add the token guard and the token-copy match test (A2, A5).
 - Add a red-mode test (A7).
 - An integration test for the first-launch flow: splash, terms, home, switching place and date (the two known provider staleness bugs from the old roadmap must be covered).
 
+Additional release gates: source/pack contract tests, independent ephemeris fixtures, location/date races, unknown-zone handling, partial/stale forecasts, dataset/API/cache upgrades, full catalogue coverage reconciliation, interrupted downloads, restore/rollback, and measured search/startup/frame/memory/cost results. Exercise real Android/iOS devices with large text, screen readers, reduced motion and red mode. A widget render alone does not prove that meaning survives the overlay.
+
 ## 9. Phase F: store submission
 
-- Licences: confirm and record every dependency and asset in `NOTICE`. Open items: the VIIRS nighttime lights licence for the 2024 composite (marked unverified on the site), the Satoshi embedding question (A3), the catalogue licences (phase D).
-- Privacy: location is requested at runtime with a clear reason; no account; no tracking. Write the privacy text and the store data-safety answers truthfully.
-- Tips: the product is tip-funded through the stores. Add the in-app tip products on both stores, and link the Ko-fi page from the website.
+- Licences: confirm and record every dependency and asset in `NOTICE`. Open items: the VIIRS nighttime lights licence for the 2024 composite (marked unverified on the site), font packaging and licence notices (A3; embedding rights verified), the catalogue licences (phase D).
+- Privacy: intended policy is no account and no tracking. Remove Clarity initialisation and its dependency to implement that intent before making the claim. Document third-party network requests and diagnostics; request only needed permissions and write store disclosures from the resulting implementation.
+- Monetisation: none in the app. No tips, purchases or donation links in the app or on the store listings. Any support is handled outside the app (Reddit, Ko-fi) and is not referenced in the app or public documentation.
 - Store assets: icons, screenshots from the finished screens (dark only), descriptions, age rating.
 - Terms of service screen content reviewed.
-- Release builds on both platforms from a clean checkout, with background sync tested on a real device.
+- Release builds on both platforms from a clean checkout, with background sync tested on a real device. Verify `sweph` is absent from release dependencies, bundled assets and native binaries, in accordance with `NOTICE`. Rehearse data rollback and recovery before submission.
 
-## 10. Open decisions for the owner
+Catalogue discussion update: exact designation, name/alias and exploratory prefix/typo searches are all required across the declared online corpus. The owner requires fetching, calculations, caching and automatic cache removal. The previous local-only fuzzy-search restriction is superseded; provider/index feasibility remains open. The catalogue keeps search and Popular, with a Recents tab capped at 20 distinct opened objects. Reopening moves an object to the top; opening the 21st evicts the oldest and deletes its temporary fetched/calculated cache. Bundled data and installed packs survive; saved references do not implicitly pin temporary payloads. Freshness and technical byte/time limits remain separate from this retention rule. See the catalogue specification, sections 5 and 7. Website/prototype descriptions of local-only fuzzy matching must be reconciled when that retrieval design is selected.
 
-1. Inter for body text in the app, or Satoshi throughout (the app uses Satoshi throughout today; the type system says Inter for body)?
-2. Satoshi embedding in the app: confirm the licence, or choose a fallback.
-3. Adopt the nav bar as documented (icon-tile tabs, round action, rounded corners), or keep the app's bare icons?
-4. The mini cards: 144 by 165 (token sizes) instead of 164 by 154. Confirm.
-5. Phase D scope and order: object corpus before the star map, or together?
-6. Whether to regenerate the zone database before launch (recommended) or ship the legacy chain first.
+Owner decision: launch observing assessments are naked-eye only. Binocular/telescope modes and equipment controls are deferred; extensive catalogue search is unchanged.
 
-## 11. Tomorrow's order of work
+Search feasibility follow-up: [provider capabilities and index experiment](catalogue-search-feasibility.md). Quaero returned PANSTARRS candidates for name, prefix and typo probes. The owner accepted separate names/alias search metadata in principle, without changing the 20-object detail-cache policy. Fixed-sky/global numeric typo coverage, source rights, index implementation and static-index read budgets remain open. Delivery is agreed as bundled metadata plus providers and bounded on-demand portions; numeric suggestions require explicit selection. No new provider is selected yet.
 
-1. Read `website/AGENTS.md`. Create the branch and start the quick task.
+## 10. Remaining evidence and decisions
+
+The website guidelines settle typography, navigation styling, component choice, proportions and scale. Apply them without asking the owner to choose again. The launch navigation variant must support the agreed four tabs and deferred map scope, using the documented component and website-first process (C1).
+
+1. Font embedding rights are verified; implement and check the packaging obligations in [execution readiness](execution-readiness.md).
+2. Complete D0 source rights, coverage, phone performance and storage/read measurements. Establish catalogue core and pack budgets from that evidence (the storage ceiling is proposed at 5 GB of the shared 10 GB R2 allowance). Extensive catalogue now, no operating cost, strictly non-commercial, and interactive map next are already decided.
+
+**Settled 2026-10-11:** rebuilding and validating the zone database is required before launch; see B3 and phase B acceptance. Follow all design guidelines in `website/`, including Satoshi headings and component labels, Inter body text, documented navigation styling and mini cards at 144 by 165. These decisions do not need another owner confirmation.
+
+## 11. Execution order
+
+1. Start R1 baseline and R2–R3 contracts; execute the bounded D0 evidence tasks in [execution readiness](execution-readiness.md). Freeze catalogue-specific choices only when their evidence gates pass. Reconcile authoritative docs. Start GSD only if explicitly requested.
 2. A2: copy the tokens and add the match test.
 3. A4 step 1 and 2: the aliases and the new theme. Run the app and the tests.
 4. A5: the token guard with the allow-list.
 5. A6: `AstrNavBar` and the card components.
 6. C1: the navigation shell on the new nav bar.
 7. B1: wire the sky model behind the home screen's hero and chip (it can be developed against the existing home screen).
-8. C2: the home screen, component by component.
+8. C2: one complete home flow using R/B contracts, then component-by-component completion. Progress D1–D4 before final C4; do not postpone catalogue architecture until all screens are built.
 9. At each step: `flutter analyze`, the tests, a screenshot, a commit. Update the component page for each migrated widget.
 
 ## Appendix A: old token to new token

@@ -1,0 +1,46 @@
+{
+  "date": "2026-10-11",
+  "analysis": {
+    "exit_code": 1,
+    "findings": 2406,
+    "by_path": {
+      "archive": {
+        "error": 2,
+        "info": 3
+      },
+      "lib": {
+        "info": 660,
+        "warning": 45
+      },
+      "scripts": {
+        "info": 29,
+        "warning": 1
+      },
+      "test": {
+        "info": 941,
+        "warning": 36
+      },
+      "website": {
+        "info": 155,
+        "error": 512,
+        "warning": 22
+      }
+    },
+    "log": "/tmp/astr-planning-analyze.log"
+  },
+  "tests": {
+    "exit_code": 1,
+    "passed": 521,
+    "skipped": 29,
+    "failed": 5,
+    "failures": [
+      "00:04 +237 ~11 -1: /Users/hp/Desktop/Work/Repositories/Astr/test/features/splash/domain/services/smart_launch_controller_test.dart: SmartLaunchController Zone Data Failure Path should return LaunchTimeout when zone data fetch fails (silent fail) [E]",
+      "00:04 +237 ~11 -2: /Users/hp/Desktop/Work/Repositories/Astr/test/features/splash/domain/services/smart_launch_controller_test.dart: SmartLaunchController Zone Data Failure Path should handle zone data cache miss gracefully [E]",
+      "00:11 +368 ~17 -3: /Users/hp/Desktop/Work/Repositories/Astr/test/features/dashboard/presentation/widgets/dashboard_header_test.dart: DashboardHeader Widget Tests (Story 4.2 - FR-13) displays location name from AstrContext [E]",
+      "00:11 +370 ~17 -4: /Users/hp/Desktop/Work/Repositories/Astr/test/features/dashboard/presentation/widgets/dashboard_header_test.dart: DashboardHeader Widget Tests (Story 4.2 - FR-13) displays \"Current Location\" when location name is null [E]",
+      "00:13 +388 ~17 -5: /Users/hp/Desktop/Work/Repositories/Astr/test/features/dashboard/presentation/widgets/highlights_feed_test.dart: HighlightsFeed hides when no highlights available [E]"
+    ],
+    "log": "/tmp/astr-planning-tests.log"
+  },
+  "note": "Existing working tree; no application code changed during this baseline. Native-library skips are not validation."
+}

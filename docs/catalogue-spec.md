@@ -1,0 +1,265 @@
+# Extensive catalogue: launch specification
+
+Prepared 2026-10-10, revised the same day around the zero-operating-cost and non-commercial decisions and the measured three-path prototype. Status: product scope agreed; architecture and numerical budgets proposed pending the evidence gates below. This is a specification, not a claim that these capabilities exist.
+
+Evidence: [D0 investigation](catalogue-d0-report.md) pins evaluation sources, verifies the comet example and reports the measurements. The site page [Catalogue lookup](../website/content/catalogue-paths.mdx) documents the three lookup paths. D0 remains open for source rights, deep-source reconciliation, and every phone and object-storage measurement.
+
+## 1. Release boundary
+
+The launch includes a dependable stargazing planner and extensive astronomical object discovery. A Stellarium-like interactive star map is the next major phase, not part of this launch. Catalogue breadth must not be deferred with the map.
+
+The owner requires obscure and newly catalogued objects to be discoverable, including comet designations such as `C/2025 R3`. Three constraints bind the design:
+
+- **No operating cost.** Beyond app-store fees, nothing is paid to run the catalogue. No catalogue server is operated. Storage shares the Cloudflare R2 allowance the zone data already uses.
+- **Strictly non-commercial.** No advertising, purchases, tips or donation links tied to Astr. The product is free and open source.
+- **Breadth is not reduced** to meet the cost constraint. Where Astr does not host a source, it asks the service that does.
+
+Core story: search an object's designation or name, resolve its identity, inspect its data and provenance, and obtain observing information for the selected place and time where the available data supports it. If an upstream source contains the object, popularity must not determine whether Astr can find it.
+
+“Everything” means broad, documented coverage across object families, not a scientifically impossible guarantee about every object ever observed. Publish a coverage manifest listing source releases, record counts, selection rules, excluded records and reasons. Missing data must not be presented as non-existence. Scope reductions require an explicit product decision; implementation stages below do not shrink launch scope.
+
+## 2. Coverage contract
+
+| Family | Launch requirement | Source and route (see section 6) |
+| --- | --- | --- |
+| Stars | Deep survey identifiers plus popular names; bright-star coverage, multiple systems and variable-star classifications where provided | Gaia DR3 for deep coverage, reached by live lookup (VizieR first, ESA archive as backup) and not hosted by Astr; a bundled bright subset and Hipparcos for the core. Both are ESA CC BY-NC 3.0 IGO and credited to ESA. Full selected-release identifier lookup is the target, not a small magnitude-limited list. |
+| Deep-sky objects | Galaxies, nebulae, clusters and other supported extended-object classes, well beyond Messier | OpenNGC including its addendum for the core; PGC2003 and 2MASS XSC as packs or blocks once their rights are known. Assess HyperLEDA, NED and CDS catalogues separately for export, redistribution and alias rights. OpenNGC alone does not satisfy the ambition. |
+| Solar system | Sun, planets, dwarf planets and natural satellites; catalogue identity even when a particular moon lacks a supported position model | JPL data; select planetary and satellite kernels and verify redistribution. A planetary kernel alone must not be assumed to cover every moon. |
+| Small bodies | Comets, asteroids and other minor bodies, including interstellar designations and fragments | JPL SBDB called live from the device for identity and orbital solutions. A bundled dated set needs SBDB redistribution cleared; without it small bodies are live-only. MPC is not used. No popularity filter on identity search. |
+| Artificial satellites | Publicly catalogued satellites, with current available elements; historical/decayed objects labelled appropriately | CelesTrak GP and SATCAT called live from the device. Packs of elements are not published until CelesTrak confirms redistribution. No implication of coverage of non-public objects. |
+| Constellations and asterisms | Searchable familiar groupings, distinct from physical objects | Select attributed identity/geometry sources; artwork and cultural datasets have separate rights. |
+
+Stellarium's own product page advertises billion-scale stellar coverage and millions of deep-sky objects, with reduced offline datasets. This is a breadth benchmark, not evidence that we may redistribute its catalogues or code. Match coverage through suitable upstream sources, not by scraping a competitor. [Stellarium product description](https://www.stellarium-labs.com/stellarium-mobile-plus/).
+
+D0 must produce a coverage matrix against that benchmark, including long-tail identifier lookup and representative catalogue families. It must name the exact stellar release and deep-sky sources. Until those are selected and measured, do not claim catalogue parity or mark D0 complete.
+
+Search-mode evidence: [names, prefixes and typo feasibility](catalogue-search-feasibility.md) records bounded live probes and an OpenNGC alias-index experiment. Quaero is a new candidate for small-body discovery, not yet an adopted provider. Global fuzzy coverage, index rights and production read budgets remain open; the 20-object Recents rule is unchanged.
+
+## 3. Current code and migration boundary
+
+- `lib/features/catalog/presentation/providers/catalog_repository_provider.dart` selects `CatalogRepositoryImpl`, which currently serves a hard-coded list.
+- `lib/core/engine/database/` is a separate SQLite path. Growing its seed alone does not change the catalogue screen.
+- The mobile database initialiser copies an asset only when the file does not exist and opens version 1. Existing installations need an explicit upgrade path.
+- Two `IAstroEngine` interfaces exist, under `core/engine/interfaces` and `features/astronomy/domain/repositories`. Inventory callers and unify behind an adapter before replacing implementations.
+- Existing visibility code depends directly on `sweph`. The repository's `NOTICE` makes removal from distributed builds a release gate.
+
+Preserve usable UI/domain code behind adapters. Introduce one catalogue contract for screens, local packs, static blocks and live lookups. Saved references use stable Astr IDs; migrate legacy IDs via a permanent redirect table. Migrations must preserve saved locations and preferences, and any persisted object references found during the inventory.
+
+## 4. Identity and data model
+
+Use separate, versioned records rather than one object structure with an untyped bag of optional numbers:
+
+| Record | Required information |
+| --- | --- |
+| Object | Stable opaque `object_id`, family, subtype, display name, source identifiers, record version, merged/retired status |
+| Alias | Original text, source namespace, normalised lookup key, language where relevant, ambiguity and target ID(s) |
+| Astrometry | Frame, reference epoch and time scale, RA/Dec with units; proper motion convention and units, parallax, radial velocity and uncertainty when present |
+| Photometry | Value, passband, uncertainty, source epoch and variability; unknown is null, never zero |
+| Extended-object data | Angular axes, position angle and wavelength context, surface brightness where available; parent/component relationships |
+| Orbit solution | Source solution ID, epoch/time scale, centre/frame, representation and units, applicable interval, retrieval timestamp, uncertainty/quality fields and propagator |
+| Derived result | Observer/time interval, model version, input versions, frame, quality state and validity interval |
+| Provenance | Source release/URL, upstream ID, retrieval time, file hash, licence/attribution reference, field-level precedence where sources disagree |
+
+Keep large upstream identifiers as strings across JSON and JavaScript, and as 64-bit integers in binary files. Never coerce Gaia IDs or H3 indexes through a floating-point number. An Astr ID must survive source upgrades, renames and merged records. Store redirects for merges; explicitly model split records and ambiguous matches.
+
+Normalisation recognises designation grammar. Support case, spacing and leading-zero variations such as `C/2025 R3`, `c/2025 r3`, `c2025r3` and `c2025 r03`, which share one key, without collapsing distinct comet fragments (`C/2025 R3-A` and `-B`) or unrelated namespaces. The normaliser has shared test vectors in `docs/data/catalogue-paths-vectors.json`, passed by the Python and Dart prototypes. Common names such as PAN-STARRS may refer to many objects: show disambiguated results, not a single guessed match. Positional proximity alone is insufficient evidence to merge sources.
+
+## 5. Lookup contract
+
+There is no catalogue API server. The app contains one repository that answers a query from three paths and merges the results by stable ID.
+
+**Owner decision: all search modes are launch requirements across the declared online corpus.** Exact designations, common names/aliases, and exploratory prefix/typo searches must not be restricted to bundled or installed data. The runtime flow is fetch missing or stale source data, validate it, calculate supported observing information, cache reusable inputs/results, and remove disposable cache entries. Check reusable cached data first; opening the same object must not force another fetch or calculation. This is the required behaviour, not evidence that the current providers or prototypes implement it.
+
+The earlier local-only fuzzy-search restriction is superseded. **Owner-approved delivery approach:** bundle a compact popular-object name/alias index for immediate offline search; use online providers for wider discovery; fill search gaps with small on-demand portions of permitted static name indexes. Downloaded portions have a separate bounded storage budget and least-recently-used eviction. Replace index versions safely, retaining the previous usable version if an update fails. Opening an object fetches missing details and calculates supported visibility under the unchanged 20-object Recents policy. Provider selection, index format, numerical byte/read budgets, update frequency and full-corpus feasibility remain D0 gates within the zero-cost constraint. Catalogue-source coverage and search-mode coverage must both be demonstrated; exact-ID access alone does not satisfy this decision.
+
+| Path | Used for | Contract |
+| --- | --- | --- |
+| 1. Local index | bundled core and installed packs | SQLite alias table. Exact key first, then prefix, at most 50 results, deduplicated. Bounded queries, no full scans. Never waits for the network. |
+| 2. Static blocks | identifier tables Astr may publish and that fit the storage allowance | Sorted fixed-size blocks behind a two-level index of first identifiers, read by HTTP range requests of plain files. With a cached root, a lookup uses at most two reads: one index page and one data block; a cold root adds a request. Only validated absence returns null. Corruption is an error, never a miss. |
+| 3. Live lookups | the long tail others already serve | One request at a time per service, an identifying User-Agent, results cached with fetch time, back-off on errors, and a stop on any non-200 from CelesTrak. Bounded identifier or supported candidate-search requests only; no full-table scans or unbounded per-keystroke calls. |
+
+**Owner-approved typo behaviour:** names may produce spelling suggestions. For catalogue designations, try the exact identity first, including the permitted grammar normalisation above. If no exact match exists, present available possible matches as clearly labelled suggestions and require the user to choose. Never silently alter digits, change identity or open a suggested object automatically. An existing exact ID must not be treated as a typo merely because another object is more popular. A timeout or unavailable source is not a confirmed exact miss. Candidate retrieval and numeric-ID typo coverage still need D0 validation; this interaction decision does not establish that every source supports them.
+
+Routing uses explicit namespaces and recognised designation grammar, never number length:
+
+| Input | Route / behaviour |
+| --- | --- |
+| `Gaia DR3 <id>` | VizieR DR3, ESA DR3 backup; retain the release in identity |
+| `NORAD <id>` or `SATCAT <id>` | SATCAT identity first, then GP if current elements exist; no GP result does not mean no satellite |
+| `C/2025 R3`, `73P-B`, `2024 YR4`, `MPC 1` | JPL small-body adapter; preserve fragments and translate the internal key to the provider's supported designation syntax |
+| `M31`, `NGC 224`, `PGC <id>` | Local aliases, then a declared fixed-catalogue resolver or published identifier index |
+| Bare number, including a long number | Show local candidates and request a namespace choice; never silently assume Gaia or NORAD |
+| `Halley`, `ISS`, `PANSTARRS` or another name | Local candidates first. Let the person select stars/deep sky, small bodies or satellites; the selected family routes to Sesame, JPL name search or SATCAT respectively. Do not send every name to every service. |
+
+Name search is not equivalent to exact identifier resolution. Each adapter declares exact, alias, prefix and disambiguation capabilities, pagination and known exclusions. JPL ambiguous matches must remain candidates; a survey/discoverer name such as PANSTARRS must not collapse to one comet. If a provider cannot supply that candidate search, return an unsupported-query reason and offer a designation or family refinement. The required PANSTARRS candidate experience remains a launch gate until an adapter or permitted local alias index demonstrates it. Exploratory and typo matching must cover the declared online corpus; cached/local suggestions may appear first, with their scope labelled until broader retrieval completes. These routing rules are shared Python/Dart fixtures; provider adapters themselves are not implemented.
+
+Return these independent fields with results: query mode and family, connectivity (`online`, `offline`, `unknown`), completeness, source/release coverage, truncation/next cursor, and per-source status/reason. Source status distinguishes pending, valid match, confirmed miss, timeout, rate limit, unavailable service, invalid response and unsupported query. Never use HTTP success as a completeness flag.
+
+| Evidence | Completeness |
+| --- | --- |
+| Required work is still outstanding | `pending` (local results may already be shown) |
+| Every source required for the declared query scope validated its answer, without truncation | `complete` |
+| Scope is incomplete, failed, unsupported or truncated, but there are usable results | `partial` |
+| Scope cannot be answered and there are no usable results | `unavailable` |
+
+Completeness is scoped: an exact identifier can be resolved without proving every alias is searchable. An empty `complete` search is a confirmed miss only in the declared source release/query scope. A successful fallback may complete an exact query only if it covers the same release and semantics. A fully installed offline pack can completely answer a search explicitly scoped to that pack; it cannot complete global search. Show offline separately from an upstream failure on an online phone.
+
+Only validated, complete misses may enter the proposed 15-minute negative cache. Never cache outages, malformed responses, unsupported searches or truncated answers as absence. Include source release, query mode, namespace and normaliser version in cache keys. Invalidate misses when relevant packs/releases change. Keep search keys separate from display labels and provider request syntax. Local results appear immediately; merge only through established identity/crossmatch mappings, never name or position alone. Cancel or ignore old responses after a new query. Changing location or date must not let old visibility results overwrite the new context.
+
+Acceptance fixtures include ambiguous bare numbers, explicit Gaia IDs, periodic and fragmented comets, PANSTARRS candidate search, satellite identity without GP, valid empty answers, HTTP-200 error payloads, pagination, rate limits, primary failure with valid fallback, and mixed local/remote results. Each adapter needs representative real permitted fixtures before its family is launch-ready.
+
+Static files published for the app:
+
+- `coverage` manifest: source versions, record counts, known gaps and supported query modes.
+- `packs` manifest: versioned packs, sizes, dependencies, hashes and client compatibility.
+- The block files and their index pages, each immutable and named by release.
+
+Search does not need device coordinates, and location-dependent calculations run locally. A live lookup sends the search text and the device's network address to the service, so the privacy policy must say so, and the app must keep queries free of location.
+
+Acceptance for the owner's example: a dated upstream lookup must first establish whether `C/2025 R3` exists and what identity and aliases it has. If present, capture a permitted source fixture and require exact and normalised searches to resolve the same identity. If absent, preserve the example as a pending discovery case and use another verified comet fixture for the positive path. Do not fabricate its name or orbit to make the test pass.
+
+## 6. Architecture: no catalogue server
+
+```mermaid
+flowchart LR
+  Sources[Upstream catalogues] --> Build[Build on the owner's machine or GitHub Actions]
+  Build --> R2[Immutable files on R2: blocks, index pages, packs, manifests]
+  App[Flutter catalogue repository] --> Local[Bundled core and installed packs, SQLite]
+  App -->|range reads| R2
+  App -->|keyed requests, cached| Live[CDS, ESA, JPL, CelesTrak]
+  App --> Engine[Shared astronomy and visibility engine]
+```
+
+Range clients require HTTP 206, the exact Content-Range and total length, identity encoding, and the expected body length before decoding. Bound response bytes even if a host ignores Range. Root, pages and blocks belong to one immutable release; validate schema, sorted fences and per-block integrity against its manifest. Refresh a root atomically and retain the previous release during use. Byte/range validation is prototyped; manifest publication, schema validation and cryptographic integrity remain D3 work.
+
+R2 holds immutable, versioned files only; it is not a query engine and runs nothing. Use a catalogue prefix or bucket separate from the zone dataset so publishing a catalogue release cannot replace zone data. Builds run off-line from the app: on the owner's machine or in GitHub Actions, which is free for public repositories (not re-verified).
+
+Retired from the first draft of this specification: the Worker catalogue API, the D1 alias index and ingestion registry, the resolution queue and the paid-tier assumptions. The D1 limits that motivated sharding (500 MB per database on the free plan) no longer apply because D1 is not used.
+
+For deep numeric identifiers, the block layout and the index sizes are measured arithmetic: a fixed block holds 1,820 records of 36 bytes, an index page holds 512 fences, and a table the size of all Gaia DR3 would need a 15,560-byte top level and 7,963,560 bytes of pages. Astr does not host a table of that size. The layout is for smaller tables whose licences allow publication; Gaia is reached through path 3. Neither path may scan an entire catalogue.
+
+The later star map needs spatial access. Retain frame-aware coordinates and prototype a celestial spatial partition (for example HEALPix) in the data build. Do not reuse terrestrial H3 zone partitions as an assumed sky indexing solution. Geographic packs remain appropriate for zone data; celestial packs should be partitioned by sky area, depth or object family.
+
+## 7. Ingestion and publication
+
+Each adapter owns source-specific parsing, request policy and schema detection. Preserve permitted raw inputs and a manifest with hashes, source version and retrieval time. Stages are fetch → validate → normalise → resolve identities → build blocks, indexes and packs → compare coverage → publish.
+
+- Check duplicate IDs, coordinates and units, missing required fields, count deltas and alias collisions before publication. Quarantine invalid records with reasons; never silently drop them.
+- Jobs are resumable and idempotent. Version changes or unexpected large deletions stop publication for review.
+- Publish immutable files first, verify index and pack consistency, then switch a small release pointer file. Cursors and caches retain a release ID; a rollback switches the pointer back. Keep at least one previous usable release, inside the storage ceiling.
+- Upstream failure during a build leaves the last good release in place with a stale status. Record last attempted and last successful build separately.
+- Derived calculations are cached by object or solution, observer context, time interval and engine and model version. A new orbit invalidates dependent calculations.
+
+There is no server to poll upstream services for new comets. Newly designated objects become discoverable when the selected upstream service has ingested them and its lookup supports the designation; do not promise immediate coverage of discoveries absent from SBDB. A bundled or pack set of moving objects is a dated convenience for offline use and carries its retrieval date.
+
+JPL requires serial requests, caching, backoff, an identifying User-Agent and response-version checks; the device client therefore holds one queue for JPL. [JPL API policy](https://ssd-api.jpl.nasa.gov/doc/index.php). CelesTrak currently specifies GP updates every two hours and stopping automated queries on non-200 responses; the client implements a circuit breaker rather than a generic retry loop. Prefer supported GP JSON/CSV/OMM representations capable of larger catalogue numbers; do not make legacy five-digit TLE identifiers the schema limit. [Usage policy](https://celestrak.org/usage-policy.php), [GP formats](https://celestrak.org/NORAD/documentation/gp-data-formats.php). The application-traffic limits of VizieR and the ESA archive are not read from a primary source and must be established before launch.
+
+### Cache lifecycle — Popular and 20-object Recents
+
+Keep fetched source data and derived calculations in separate caches. A location/date change invalidates affected calculations, not the object's identity or an otherwise valid orbital solution. A source/solution/model update invalidates dependent calculations. Cache identity, search results, orbital inputs and observing results with their own freshness and validity rules.
+
+**Owner decision:** retain the search bar and popular celestial-object catalogue, and add a **Recents** tab within the catalogue screen (not a new main-navigation destination). Recents contains at most 20 distinct objects, ordered by most recent activity.
+
+Activity is defined here as opening an identified object's detail view. Typing a query, seeing a result, background refresh and recalculation do not count. Opening an existing recent object moves it to the top without creating a duplicate. Opening a new distinct object when 20 are present adds it at the top and evicts the oldest, leaving exactly 20. Failed identity resolution does not consume a slot; identified objects with unavailable observing data may still appear. Persist the order across restarts using stable object IDs, merging aliases of the same object.
+
+On eviction, delete that object's disposable fetched details, orbital inputs and derived calculation cache. Remove query-cache references to the evicted object so an old result cache cannot silently restore its payload. Cancel or discard late fetch/calculation writes for an evicted entry. Opening it again retrieves missing data and recalculates as required. Update membership and object-cache ownership consistently so interrupted cleanup is recoverable.
+
+Popular/core records, explicitly installed packs and shared engine assets are not temporary recent-object cache and are not deleted by eviction. A popular object may also appear in Recents; eviction deletes its disposable extra data only. Existing user references/settings survive, but a saved reference does not implicitly pin temporary payloads beyond the 20-object rule. Automatic permanent offline retention for saved objects is no longer assumed; that would require a separate product decision.
+
+**Owner decision (2026-10-10):** allow a separate search index containing names, aliases and stable object-ID/source pointers. This metadata is independent of Recents: removing an object's fetched payload must not remove its discoverability. Reopening an evicted object fetches missing details again. This is not permission to retain all candidate details or download the entire sky catalogue. Bundled metadata and any downloaded index fragments need explicit size, version, update and eviction policies; transient query results remain bounded and cannot restore evicted payloads. The mechanism is accepted in principle; full-corpus size, source rights, distribution and zero-cost feasibility are still D0 gates. See [search feasibility](catalogue-search-feasibility.md).
+
+The 20-object rule controls retention, not scientific validity. Refresh stale inputs on demand under provider rules; never use an expired orbit for a prediction merely because it remains recent. Bound stored calculation windows, per-object bytes and temporary search-response caches separately so one object or an unselected search cannot grow without limit. Those technical byte/time budgets remain to be measured; they must not turn Recents into an unlimited hidden cache. No permanent cache is retained for every displayed search candidate.
+
+Acceptance: 21 distinct opens retain only the newest 20; reopening an existing object reorders without eviction; aliases do not duplicate slots; background refresh does not reorder; eviction removes owned payloads and blocks late writes; reopening an evicted object fetches missing data; restart restores ordering; bundled/installed/shared data survives eviction; stale recent data never becomes a valid prediction by virtue of retention.
+
+## 8. Offline and pack lifecycle
+
+**Owner decision:** offline mode shows Popular and cached Recents, uses only valid inputs for calculations, and clearly marks unavailable online search or weather. Weather has a separate five-day cache for the selected location and up to two most recently visited distinct other locations (today ±2 local calendar days in each location’s timezone), refreshed on app open/resume and every 30 minutes in the foreground. Preserve the last successful data on failure and display its update time. The detailed refresh, rollover and coverage contract is recorded under R3/R4 in [next steps](next-steps.md); object eviction must not delete shared weather. The two extra locations stop being cached/refreshed after six elapsed days without a visit, and their weather payloads are removed on the next eligibility check. A visit means selecting/opening a location; automatic refresh does not renew it. Keep at most three distinct location caches, evict displaced extras, and preserve saved location metadata. Other saved locations are not prefetched or refreshed.
+
+
+Bundle a useful core and allow optional depth, family and sky-area packs. Online coverage must not depend on downloading packs. Define actual core membership from measured size and observing usefulness in D0.
+
+A pack manifest contains pack, release and schema IDs, supported client versions, content and coverage summary, compressed and installed bytes, hash, attribution, **licence terms** and dependencies. A pack built from non-commercial data says so and credits its source. Install to staging, check available space including temporary overhead, resume only against the same version, verify hash and schema, then atomically activate. Interrupted or corrupt installation must leave the previous pack usable. Deletion removes pack content but preserves user references.
+
+Keep identity metadata when dynamic elements expire. Distinguish record freshness, orbit epoch, prediction validity and weather coverage. Never apply a universal TTL to all four. A stale orbit can still support identity search while being disallowed for position predictions. Recent objects can reuse valid cached live data offline until eviction. A saved reference alone does not promise retained payloads, future weather or indefinite orbital accuracy. Explicitly installed packs have a separate lifecycle; an uncached live lookup is unavailable offline.
+
+Local indexes use bounded queries and pagination. Do not load the full downloaded catalogue into a Dart list, or propagate every object merely to display a search page.
+
+## 9. Astronomy and visibility contract
+
+**Owner decision — object detail experience:** use the currently selected location and date by default, consistent with Home and Forecast, with controls to change them. Show available identity/basic details immediately; fetch missing inputs and calculate position, rise/set events and the observing window progressively. Present an observing verdict such as “Visible now”, “Best at…” or “Not observable tonight” with its reason, supported by brightness, altitude and naked-eye guidance where the data permits. These example labels must adapt to the selected date/time rather than calling a future date “now”.
+
+Keep object details visible if a calculation is unavailable, and state the missing input or unsupported capability. A failed calculation is not evidence that the object is unobservable. Context changes must trigger the relevant recalculation and discard superseded results. Owner decision: location and observing date are one shared app-wide selection. Opening/resuming the app resets that shared context to the device’s current location and current time; current-time mode advances with the clock. If permission is denied or a current fix is unavailable, offer manual location search and an explicitly labelled last-known location when available. The user chooses the fallback; never silently present an old fix as current. Show cached content immediately with its actual location/update time and allow up to 10 seconds to acquire a current fix, excluding the OS permission prompt. Manual selection is always available; denial or timeout offers the fallback. Ignore late fixes after a manual/fallback choice. Changes from object details, Home, Forecast or location controls update that same context; no screen keeps an independent override. Recalculate affected results and discard replies from superseded contexts. Changing the observing date does not shift the today-anchored weather retention window or count as visiting a different location. Offline presentation follows section 8; this decision does not establish scientific accuracy or implement the screen.
+
+
+Replace distributed `sweph` dependencies behind the shared engine contract before store release. JPL-based data remains the chosen direction; kernel selection, reader and library implementation, asset terms, date range and size are explicit deliverables. Planetary ephemerides, natural satellites, small-body propagation and Earth satellite propagation are separate capabilities.
+
+Define UTC input, internal time scales, coordinate frames, observer elevation, refraction convention and event definitions. Use the selected location's real timezone for civil dates and labels. Cover daylight saving, fractional offsets, polar day and night, circumpolar objects, never-rising objects and events spanning midnight.
+
+Small-body support must handle elliptic, near-parabolic and hyperbolic cases. A two-body implementation is not automatically adequate for close encounters or long extrapolation. Bound supported intervals using reference comparisons and solution quality; return unavailable outside them. Satellites require a validated SGP4-compatible path and frame transforms, with element-age and decay handling. One propagator does not cover every family.
+
+Every object declares capabilities independently: identity, position, rise and set, brightness estimate, observing window. Missing capabilities have reasons. Catalogue coverage must not be reduced just because an object lacks photometry, but broad search alone does not satisfy observing support for otherwise supported classes.
+
+Separate geometric accessibility from likely visibility. Altitude, darkness, moon separation, cloud and sky brightness are inputs, not guarantees. Stellar limiting magnitude cannot be directly applied to extended galaxies or diffuse nebulae. Store photometric passbands, account for object size and surface brightness where possible, label comet brightness estimates, and treat missing satellite brightness as unknown. Launch guidance assesses naked-eye observing only, using documented assumptions and calibrated rules; do not invent a precise confidence percentage. Binocular/telescope modes, equipment selection, aperture and magnification inputs are deferred. Full catalogue search remains available, including objects too faint for naked-eye observation; distinguish “above the horizon” from “likely visible to the naked eye”, and label unknown visibility when evidence is insufficient.
+
+Validate positions and events against pinned independent reference outputs with recorded frame, time scale, observer, refraction settings and tolerances. JPL Horizons is a reference candidate, not a per-screen runtime dependency. [Horizons manual](https://ssd.jpl.nasa.gov/horizons/manual.html). D2 must establish per-family tolerance and validity tables before implementation is accepted; no unsupported accuracy number is asserted here.
+
+## 10. Performance, cost and operations
+
+Proposed budgets, to be measured on named physical phones and frozen with device and network definitions:
+
+| Metric | Proposed initial target | Prototype evidence (laptop, not a phone) |
+| --- | --- | --- |
+| First local search page | p95 ≤100 ms repository query | 0.007 ms median, 0.03 ms slowest, 65,765 real aliases |
+| Static identifier lookup | p95 ≤1 s at 150 ms simulated round trip; two reads with cached root, three cold | 2.0 reads and 69 KB per lookup; 17 ms per read to a Cloudflare edge, modelled 34 ms on a warm connection; 63 to 354 ms for the first request on a new connection |
+| Live lookup | no latency promise; a pending state after 400 ms and a timeout after 10 s (both proposals) | 0.5 s (VizieR Gaia, Sesame) to 0.9 s (JPL) to 1.4 s (CelesTrak) to 4.2 s (ESA backup) |
+| Search page | At most 50 results and 100 KB compressed | not measured |
+| Catalogue core | ≤50 MB compressed, excluding ephemeris and unrelated app assets; measure installed size separately | not built |
+| Optional pack | ≤250 MB compressed per resumable unit; larger collections composed of units | not built |
+| Request path | Bounded memory and reads; no full scans; no unbounded upstream fan-out | range body and block lengths checked; live parsing/fan-out/cancellation still unimplemented |
+
+Measure representative cold and warm identifier, prefix, ambiguous-name and typo queries over the full planned local index, not only the bundled core, together with UI frame timings, peak memory and cancellation behaviour on Android and iOS. No custom catalogue server needs a load test, but production static-host range responses, cache misses, throttling and free-allowance consumption still require validation. Do not load-test public research APIs; use local response fixtures for failure and concurrency tests.
+
+**Cost.** The target is no operating cost. R2 rates for reference: $0.015 per GB-month, $4.50 per million Class A and $0.36 per million Class B operations, free egress, a free allowance of 10 GB-month, 1 million Class A and 10 million Class B operations. The allowance is not a hard cap and is shared with the zone data (716 MB per the site's offline page). Catalogue files stay under a working ceiling of 5 GB (proposal). Record stored bytes, retained releases, reads per lookup and downloads in the capacity report; set usage alerts; and define the fall-back to local data. [R2 pricing](https://developers.cloudflare.com/r2/pricing/). Another bucket by itself does not solve capacity, and multiplying accounts to multiply allowances is not part of the design.
+
+Operational signals, with no server to emit them: client diagnostics for lookup failures, timeouts, stale sources and pack failures, redacting precise location and raw search text by default, and R2 usage alerts. Published files need immutable names and cache headers. The app accepts only registered source IDs and host names, never user-supplied URLs.
+
+## 11. Data rights and source register
+
+Treat code licensing, dataset licensing, images and service access rules separately. Public API access is not proof of permission to redistribute a bulk dataset. Do not relabel upstream data as CC BY-SA; preserve its terms and establish compatibility for each published pack. Because Astr is non-commercial, a pack of non-commercial data is allowed, and it must say so.
+
+| Source | Verified here | Required before production use |
+| --- | --- | --- |
+| Gaia DR3 | ESA states CC BY-NC 3.0 IGO; archive terms require authorisation for use that directly or indirectly generates financial gain | Keep Astr free of any financial gain; credit ESA/Gaia/DPAC; live lookups and a bundled bright subset only. An ESA confirmation is optional. |
+| Hipparcos and Tycho | ESA states CC BY-NC 3.0 IGO and "Credit: ESA"; a third-party list calls them public domain, which ESA's page overrides | Same conditions as Gaia; or choose a source with clearer terms |
+| OpenNGC | Maintainer documents CC BY-SA 4.0, source attribution and the addendum | Pin release/hash, carry attribution, validate core completeness including non-NGC/IC Messier entries |
+| JPL SBDB/Horizons/kernels | API fair-use policy reviewed; SSD FAQ asks publishers for permission | Live calls follow the policy. A bundled orbit set needs permission. Verify kernel redistribution terms and provenance. |
+| CelesTrak | Access policy reviewed; it says nothing on redistribution | Live device calls only until redistribution is confirmed |
+| CDS (Simbad, VizieR, Sesame) | Datasets follow their own licences; cite the service | Use as a lookup service; keep each dataset's terms |
+| MPC | Candidate only | Not used at launch |
+| Legacy Surveys, Pan-STARRS, SDSS | Legacy images CC BY 4.0; catalogue licence not found; PS1 states none; SDSS described as public domain (secondary) | Establish each catalogue licence before any pack |
+| PGC2003, 2MASS XSC | Candidates; XSC acknowledgement names no redistribution restriction | Release-specific terms before any pack |
+
+[OpenNGC source and terms](https://github.com/mattiaverga/OpenNGC), [Gaia data access](https://www.cosmos.esa.int/web/gaia/data-access), [ESA archive terms](https://www.cosmos.esa.int/web/esdc/terms-and-conditions). Evidence date: 2026-10-10. Recheck changing service policies before implementation. Record approved assets and dependencies in `NOTICE` when actually adopted.
+
+## 12. Delivery stages and release gates
+
+| Stage | Deliverable | Completion evidence |
+| --- | --- | --- |
+| D0 — source and capacity proof | Exact coverage and source matrix, rights register, identifier, alias and block prototypes, selected core and pack membership | Defensibly extrapolated benchmark with measured samples on a named phone; unresolved rights and export blockers identified; no parity claim from OpenNGC alone |
+| D1 — catalogue contracts | Stable schema and IDs; the repository over local, static and live paths; result and availability states; the live-lookup client contract (queueing, cache, back-off, circuit breaker); migration design | Contract fixtures and legacy-reference migration tests; duplicate interface and path inventory resolved |
+| D2 — engine replacement | Shared engine adapters, planetary, moon, small-body and satellite capability matrix | Independent reference tests, per-family accuracy and validity limits, no `sweph` in release dependency, assets or native binaries |
+| D3 — build and lookup | Restartable build pipeline run locally or in Actions; block and index files; names and aliases; coverage manifest | Real source samples, coverage reconciliation, publication and rollback rehearsal, free-allowance headroom check |
+| D4 — offline distribution | Bundled core, packs, 20-object recent cache, upgrades | Offline first launch, interrupted and corrupt download, low disk, incompatible version, upgrade and rollback tests |
+| D5 — observing experience | Catalogue discovery and detail and observing windows on Astr components | Website-first UI states; real-device tests for naked-eye assessments and missing inputs |
+| D6 — release qualification | Coverage report, runbook, allowance and cost check, full flow tests | All rows below pass or scope exceptions are explicitly agreed and visible |
+
+D0/D1 precede final catalogue screen implementation. D2 and D3 proceed once interfaces are stable. D4 depends on the D1 schema and D3 file format. D5 uses D2–D4. These are dependencies within Phase D, not a decision to defer broad coverage past launch.
+
+Release fixtures must cover: exact comet designation and aliases; ambiguous PAN-STARRS names; deep stellar IDs beyond the core; non-Messier DSOs; parent and component identity; renamed and fragmented comets; hyperbolic orbit; missing photometry; natural satellite with unsupported kernel; large satellite identifiers; stale and decayed satellite elements; **an upstream service down, slow or returning errors**; offline miss versus upstream outage; rapid query, location and date changes; failed publication; interrupted pack upgrade; preservation of user data.
+
+Ship only with a published coverage manifest, verified pack rights, independent astronomy checks, no false empty results on service failure, recoverable updates, measured performance, and the allowance check. Unresolved accuracy for an entire required object family is a launch blocker, not something to hide behind a generic unavailable label.
+
+## 13. Next phase: interactive star map
+
+Reuse the catalogue IDs, spatial partitions, coordinate conventions, engine, packs and provenance. Projection and rendering, level-of-detail drawing, labels, gestures, sensor pointing, calibration and map-specific performance budgets belong to the next phase. Telescope control, imagery parity and a Stellarium-like renderer are not implied launch deliverables.

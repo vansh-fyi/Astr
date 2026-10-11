@@ -1,0 +1,162 @@
+{
+  "environment": {
+    "platform": "macOS-26.5-arm64-arm-64bit-Mach-O",
+    "python": "3.14.6",
+    "sqlite": "3.53.3"
+  },
+  "method": "Laptop measurements. Path 1 is local. Path 2 reads over loopback HTTP and adds modelled network time. Path 3 is real internet time from this machine. None of this is a phone measurement.",
+  "local_index": {
+    "aliases": 65765,
+    "queries": 2000,
+    "exact_then_prefix": {
+      "n": 2000,
+      "min_ms": 0.006625001333304681,
+      "median_ms": 0.007207998351077549,
+      "max_ms": 0.028667000151472166
+    },
+    "prefix_only_short": {
+      "n": 2000,
+      "min_ms": 0.006665999535471201,
+      "median_ms": 0.017874999684863724,
+      "max_ms": 0.029832999643986113
+    }
+  },
+  "static_blocks": {
+    "synthetic_rows": 5000000,
+    "queries": 500,
+    "reads_per_lookup": 2.0,
+    "bytes_per_lookup": 69382.72,
+    "loopback_time": {
+      "n": 500,
+      "min_ms": 0.3218750007363269,
+      "median_ms": 0.35841700082528405,
+      "max_ms": 0.5320410000422271
+    },
+    "root_bytes_cached": 48,
+    "gaia_scale_manifest": {
+      "rows": 1811709771,
+      "blocks": 995445,
+      "pages": 1945,
+      "root_bytes": 15560,
+      "page_bytes": 7963560
+    },
+    "modelled_total_ms": {
+      "per_read_ms": 17.200709000462666,
+      "two_reads_ms": 34.40141800092533,
+      "two_reads_with_new_connection_ms": 80.07829300004232
+    }
+  },
+  "edge_round_trip": {
+    "host": "www.cloudflare.com",
+    "first_request_ms_with_tls": 62.877583999579656,
+    "reused_connection": {
+      "n": 9,
+      "min_ms": 16.085540999483783,
+      "median_ms": 17.200709000462666,
+      "max_ms": 18.42887500060897
+    }
+  },
+  "simbad_gaia_coverage": {
+    "sampled_random_gaia_ids": 200,
+    "status": 200,
+    "milliseconds": 1002.476249999745,
+    "known_to_simbad": 3
+  },
+  "live": [
+    {
+      "name": "jpl_sbdb_comet",
+      "url": "https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=C/2025%20R3",
+      "statuses": [
+        200,
+        200,
+        200,
+        200,
+        200
+      ],
+      "bytes": 1967,
+      "first_request_ms": 883.6184589999903,
+      "later_requests": {
+        "n": 4,
+        "min_ms": 916.5028750012425,
+        "median_ms": 940.8376659994246,
+        "max_ms": 941.6414579991397
+      }
+    },
+    {
+      "name": "cds_sesame_name",
+      "url": "https://cds.unistra.fr/cgi-bin/nph-sesame/-oI/SNV?M31",
+      "statuses": [
+        200,
+        200,
+        200,
+        200,
+        200
+      ],
+      "bytes": 1290,
+      "first_request_ms": 2124.3708330002846,
+      "later_requests": {
+        "n": 4,
+        "min_ms": 479.3603329999314,
+        "median_ms": 484.3056669997168,
+        "max_ms": 513.5137500001292
+      }
+    },
+    {
+      "name": "cds_vizier_gaia_id",
+      "url": "https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync?request=doQuery&lang=ADQL&format=csv&query=SELECT+%22Source%22%2C%22RA_ICRS%22%2C%22DE_ICRS%22%2C%22Gmag%22+FROM+%22I%2F355%2Fgaiadr3%22+WHERE+%22Source%22%3D242301477657992064",
+      "statuses": [
+        200,
+        200,
+        200,
+        200,
+        200
+      ],
+      "bytes": 87,
+      "first_request_ms": 569.2738750003628,
+      "later_requests": {
+        "n": 4,
+        "min_ms": 505.81770799908554,
+        "median_ms": 545.5960420003976,
+        "max_ms": 549.9357910011895
+      }
+    },
+    {
+      "name": "esa_gaia_archive_id",
+      "url": "https://gea.esac.esa.int/tap-server/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=SELECT+source_id%2Cra%2Cdec%2Cphot_g_mean_mag+FROM+gaiadr3.gaia_source+WHERE+source_id%3D242301477657992064",
+      "statuses": [
+        200,
+        200,
+        200,
+        200,
+        200
+      ],
+      "bytes": 98,
+      "first_request_ms": 3757.636459000423,
+      "later_requests": {
+        "n": 4,
+        "min_ms": 3897.3148339991894,
+        "median_ms": 4202.7891670004465,
+        "max_ms": 4513.922291998824
+      }
+    },
+    {
+      "name": "celestrak_gp_iss",
+      "url": "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=json",
+      "statuses": [
+        200,
+        200,
+        200,
+        200,
+        200
+      ],
+      "bytes": 424,
+      "first_request_ms": 1143.983041998581,
+      "later_requests": {
+        "n": 4,
+        "min_ms": 1124.3847080004343,
+        "median_ms": 1360.0060419994406,
+        "max_ms": 2214.5674160001363
+      }
+    }
+  ]
+}

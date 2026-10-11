@@ -1,0 +1,209 @@
+{
+  "normalise": [
+    {
+      "input": "C/2025 R3",
+      "key": "C/2025R3"
+    },
+    {
+      "input": "c/2025 r3",
+      "key": "C/2025R3"
+    },
+    {
+      "input": "c2025r3",
+      "key": "C/2025R3"
+    },
+    {
+      "input": "c2025 r03",
+      "key": "C/2025R3"
+    },
+    {
+      "input": "C/2025 R3-A",
+      "key": "C/2025R3-A"
+    },
+    {
+      "input": "C/2025 R3-B",
+      "key": "C/2025R3-B"
+    },
+    {
+      "input": "IC 0001",
+      "key": "IC1"
+    },
+    {
+      "input": "m 31",
+      "key": "M31"
+    },
+    {
+      "input": "NGC 224",
+      "key": "NGC224"
+    },
+    {
+      "input": "ngc 7000a",
+      "key": "NGC7000A"
+    },
+    {
+      "input": "Pan-STARRS",
+      "key": "PAN-STARRS"
+    }
+  ],
+  "availability": [
+    {
+      "input": {
+        "online": true,
+        "pending": true,
+        "covered": false,
+        "truncated": false,
+        "local_hits": 2
+      },
+      "state": "pending"
+    },
+    {
+      "input": {
+        "online": true,
+        "pending": false,
+        "covered": true,
+        "truncated": false,
+        "local_hits": 0
+      },
+      "state": "complete"
+    },
+    {
+      "input": {
+        "online": true,
+        "pending": false,
+        "covered": false,
+        "truncated": false,
+        "local_hits": 2
+      },
+      "state": "partial"
+    },
+    {
+      "input": {
+        "online": true,
+        "pending": false,
+        "covered": false,
+        "truncated": false,
+        "local_hits": 0
+      },
+      "state": "unavailable"
+    },
+    {
+      "input": {
+        "online": false,
+        "pending": false,
+        "covered": false,
+        "truncated": false,
+        "local_hits": 2
+      },
+      "state": "partial"
+    },
+    {
+      "input": {
+        "online": false,
+        "pending": false,
+        "covered": true,
+        "truncated": false,
+        "local_hits": 1
+      },
+      "state": "complete"
+    },
+    {
+      "input": {
+        "online": true,
+        "pending": false,
+        "covered": true,
+        "truncated": true,
+        "local_hits": 2
+      },
+      "state": "partial"
+    },
+    {
+      "input": {
+        "online": true,
+        "pending": false,
+        "covered": true,
+        "truncated": true,
+        "local_hits": 0
+      },
+      "state": "unavailable"
+    }
+  ],
+  "routing": {
+    "rows": 1000000,
+    "base": 1000000000000000000,
+    "step": 17,
+    "found": [
+      0,
+      1819,
+      1820,
+      931839,
+      931840,
+      931841,
+      999999
+    ],
+    "absent_offsets": [
+      -1,
+      1,
+      16,
+      18,
+      31000000
+    ]
+  },
+  "queries": [
+    {
+      "input": "Gaia DR3 242301477657992064",
+      "route": "gaia_dr3"
+    },
+    {
+      "input": "NORAD 25544",
+      "route": "satcat"
+    },
+    {
+      "input": "SATCAT 100001",
+      "route": "satcat"
+    },
+    {
+      "input": "25544",
+      "route": "choose_namespace"
+    },
+    {
+      "input": "242301477657992064",
+      "route": "choose_namespace"
+    },
+    {
+      "input": "C/2025 R3",
+      "route": "small_body"
+    },
+    {
+      "input": "73P-B",
+      "route": "small_body"
+    },
+    {
+      "input": "2024 YR4",
+      "route": "small_body"
+    },
+    {
+      "input": "MPC 1",
+      "route": "small_body"
+    },
+    {
+      "input": "M31",
+      "route": "fixed_catalogue"
+    },
+    {
+      "input": "PANSTARRS",
+      "route": "name_candidates"
+    },
+    {
+      "input": "Halley",
+      "route": "name_candidates"
+    },
+    {
+      "input": "ISS",
+      "route": "name_candidates"
+    },
+    {
+      "input": "",
+      "route": "empty"
+    }
+  ]
+}

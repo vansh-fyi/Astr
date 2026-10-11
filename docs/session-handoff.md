@@ -1,0 +1,66 @@
+# Session handoff — 2026-10-11
+
+Wrapped up as a verified checkpoint at the owner's request. Resume implementation on `feat/reliability-foundation`; do not restart planning or assume the working changes are accepted. Implementation checkpoint committed as `4e32e35` on `feat/reliability-foundation`; no deployment was made. Read `website/AGENTS.md`, [next steps](next-steps.md), [runtime contracts](runtime-contracts.md) and [execution readiness](execution-readiness.md).
+
+## Binding decisions
+
+- Follow the design system in `website/` strictly, including proportions, scale, materials and interactions. Website component documentation precedes component migration. Satoshi headings/component labels, Inter body text, mini cards 144 × 165. Existing application code is not an alternative authority.
+- Rebuild and validate the zone database before launch. Missing coverage must never imply pristine sky. Legacy rollback does not waive launch validation.
+- Shared location/time defaults to fresh current context on genuine open/resume; fallback to a stored location requires explicit selection. Manual selection wins over late asynchronous results.
+- Weather retains today ±2 local days for the selected location and two recent other locations; extras expire after six days without a visit. Foreground refresh is every 30 minutes.
+- Catalogue scope, 20-object Recents, source-rights and zero-operating-cost gates remain as documented. Do not reopen settled product decisions. No GSD workflow was requested.
+
+## Working changes, not yet accepted
+
+**Observer:** injectable last-location storage and clock; explicit fallback choice; selection generation guards; current/manual time modes; IANA timezone and DST-aware weather window. Smart launch uses the shared observer rather than acquiring separate GPS. Home no longer overwrites manual selection with a late launch result. Location selection UI offers the last-known location explicitly. Lifecycle handling now distinguishes permission interruptions and uses a 30-second paused threshold for resume acquisition; unit tests cover the policy, while physical-device behaviour remains unverified.
+
+**Zones:** typed unavailable reasons, validation and in-flight deduplication; stale provenance and persistence status; removed pristine fallback. The actual Worker used HTTP 200 with `implicit: true` for absent cells: the client now rejects it and requires matching H3 identity. New cache keys `zone_explicit_v1_*` ignore legacy entries that cannot distinguish implicit fake Zone 1 from measured data. Worker source now returns missing coverage as 404; it is not deployed. This is transitional validation, not the versioned B3 dataset release.
+
+**Weather:** one hourly cache feeds current and daily weather. Versioned cache keys, per-hour fetch timestamps, selected-plus-two retention, six-day expiry, deduplication, backoff and late-write guards are implemented. Open-Meteo requests Unix timestamps with boundary guard days, validates arrays and skips invalid/missing hours. Local retention trims to the five-day window. Merging uses UTC epoch keys after a test exposed timezone-object equality duplicates. Forecast now reads the shared repository. Legacy background refresh was redirected to eligible cache locations, and was subsequently deferred to preserve foreground-only cache ownership (see below).
+
+**Presentation and calculations:** unavailable/stale inputs no longer produce the home verdict or a pristine zone display. Context changes guard visibility results and object graph updates. Moon calculation failures no longer become a new moon in the changed paths. Header place label restored; highlights test updated to expect the existing explicit empty state. These are behaviour fixes, not completed component/design migrations. Other fallback and mock graph paths remain to audit.
+
+**Design foundation:** seven `website/content/flutter/astr_*.dart` token files copied byte-for-byte into `lib/core/design/`, with a mirror test. Do not format the copies independently. Aliases, theme, font packaging, token guard, nav and full component migration are still pending.
+
+## Verified checkpoint — final wrap-up, 2026-10-11
+
+This supersedes the earlier 518/532-test counts and outdated resume tasks. The owner requested an accurate wrap-up before moving to a new session. Reliability work has a passing automated checkpoint; **R2/R3 and the full A foundation are not accepted as complete**. Implementation checkpoint committed as `4e32e35` on `feat/reliability-foundation`; no deployment was made.
+
+| Check rerun at wrap-up | Result | Limit |
+| --- | --- | --- |
+| `flutter test --reporter expanded` | **537 passed, 29 skipped, 0 failed** | Native/device skips remain |
+| `flutter analyze lib` | **673 findings, 0 errors**, exit 1 | Warnings and informational findings remain |
+| `npm test` in `cloudflare/` | **14 passed** | No Worker deployment |
+| `npm run check` in `website/` | **Passed**, all 56 source copies match | Does not establish production build or visual acceptance |
+
+Durable counts, analysis severity breakdown and SHA-256 hashes of the changed application/test/Worker files are in [reliability-checkpoint.json](data/reliability-checkpoint.json). Logs from these runs: `/tmp/astr-wrap-tests.log`, `/tmp/astr-wrap-analyze.log`, `/tmp/astr-wrap-website-check.log`. Temporary logs are not durable evidence. Earlier baseline counts remain in [execution-baseline.json](data/execution-baseline.json); the old `/tmp/astr-planning-tests.log` was overwritten and is not evidence.
+
+Code generation previously completed successfully (21 seconds, 16 outputs). Generated provider changes are source hashes; the smart-launch mock reflects the repository interface. The four deleted Mockito files have no remaining test references or generation annotations in their former callers. The full suite passes without them. Do not regenerate them merely because they appear deleted.
+
+## Completed since the initial pause
+
+- **Background cache ownership is resolved by deferring background refresh.** WorkManager callbacks now finish without accessing Hive; initialization cancels the previously registered task. Foreground open/resume and interval refresh own the cache. Background refresh may return only with a single-writer design. The old `WeatherBackgroundSyncService` is unused legacy code.
+- Last-known selection and later place-name resolution preserve the original `recordedAt`.
+- Weather restore skips malformed/out-of-range rows individually, clamps future visits and drops a selected id without a visit. Future fetch times are stale. Tests cover repeated same-coordinate visits and half-hour timezone coverage with on-the-hour data.
+- Resume policy is extracted into `shouldReacquireOnResume` and the 30-second threshold, with unit tests. Device permission-dialog behaviour is still unverified.
+- `VisibilityServiceImpl` fails when the moon curve is shorter than the object curve rather than assuming no moonlight.
+- Remote-zone malformed-value fixtures now include the correct H3 identity, so they reach value validation. Separate cases cover missing/wrong identity, invalid zone range, negative ratio and invalid SQM. Five added cases account for the increase from 532 to 537 passing tests.
+- Website source copies are synchronized and the consistency check passes. New files were formatted in the prior session; broad reformatting of existing files was deliberately avoided because HEAD itself is not format-clean. Token mirrors must remain byte-identical.
+
+## Next session: start here
+
+1. Read the current diff and preserve unrelated work. Use the durable checkpoint to identify subsequent changes. Do not repeat already-completed fixes or reopen settled design choices.
+2. Finish and verify the remaining **R contract gaps**: observer elevation/observing intervals, common availability/provenance/version envelopes and dataset-release integrity. Audit remaining mock/fallback callers. The mock `AltitudeGraph` remains visible on the website object-graph page; replace it with real samples before deleting it. The hourly forecast entity's older 24-hour stale comment also needs reconciliation with the repository's 30-minute policy.
+3. Complete visual and device evidence for touched presentation and lifecycle flows. Run the full website TypeScript, lint, both build modes and production HTTP checks required by `website/AGENTS.md`; the consistency check alone is not that gate. Protect any user dev server/output directory. Update component documentation before further UI migration.
+4. Continue A in the main plan's order: aliases/theme, font packaging, token guard, documented components/navigation. Only the seven token mirrors and their passing comparison test are in place; there is no completed theme or navigation migration.
+5. Make scoped commits for subsequent changes after the relevant acceptance checks; keep unrelated edits separate. No blanket staging. The implementation checkpoint is committed; subsequent work still requires its own acceptance checks.
+
+Catalogue D0 and B3 source/measurement/validation gates remain open. Do not deploy or publish based on automated unit checks alone. Physical-device qualification and the remaining R/A contracts are substantive work, not documentation-only follow-ups.
+
+## Workspace and remaining inputs
+
+Pre-existing edits included `.gitignore`, `CLAUDE.md`, `NOTICE`, `README.md`, `docs/next-steps.md`, website guidelines/science pages/manifest/check tooling/navigation, and untracked catalogue planning, reports, scripts and pages. Do not revert them. The implementation/test changes are captured in commit `4e32e35`. Documentation ignore exceptions now expose this handoff, readiness, runtime contracts and baseline JSON for future scoped commits.
+
+No production Worker deployment, dataset publication, bulk source adoption or messages to providers are authorised by this handoff. Catalogue source rights, enforced zero-cost delivery, rebuilt zone validation, tracking removal, sweph replacement and physical-device evidence remain open. Clarity is still present; do not claim no tracking yet. Satoshi embedding rights were checked, but fonts are not packaged; preserve the licence evidence referenced in readiness before temporary files disappear.
+
+Physical Android/iOS models and a real public JPL contact were requested but not supplied. They do not block local foundation work. Resume without asking the owner to reconfirm the design system or already-authorised implementation.

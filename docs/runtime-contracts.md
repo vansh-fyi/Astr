@@ -1,0 +1,56 @@
+# Runtime contracts for implementation
+
+Prepared 2026-10-11. Specifies the agreed behaviour in [next steps](next-steps.md); this document defines interfaces and invariants, not completed code. Website guidelines remain authoritative for all presentation. Numerical performance limits remain in the catalogue measurement gate.
+
+**Implementation status at pause:** partial R2/R3 implementation has a passing automated checkpoint (537 tests, 29 skipped); background refresh is deferred to keep cache writes in the foreground; this contract remains the target, not a claim of completion. See [session handoff](session-handoff.md) for gaps and verification.
+
+## Observer selection and asynchronous work
+
+One app-wide observer selection serves Home, Forecast and object detail. A resolved selection contains coordinates, elevation with provenance, IANA timezone, selection origin, current-time/manual-time mode, selected UTC instant, civil observing date and the corresponding UTC observing interval. Preserve instants as instants; never reconstruct date fields to pretend a timezone conversion occurred. Night interval calculation uses the science specification, including no-darkness and polar cases.
+
+Use a monotonically increasing selection generation. Every location/date change increments it. A request carries its generation and full scientific input key. Only a matching generation may update the visible state. Cancellation is best effort; generation checks remain mandatory after completion. A late geolocation response cannot replace an explicit manual/fallback selection.
+
+Acquisition states: unresolved, acquiring, resolved, fallback-choice-required. An OS permission prompt suspends the acquisition timeout; actual acquisition has a ten-second budget. Permission denial immediately offers fallback. Display cached content only with its real place and fetch time. A stored fix remains last-known until selected; never label it current. Current-time mode advances with the clock, while manual selections stay shared until a genuine open/resume resets them. Permission dialogs, pickers and brief system interruptions must not trigger that reset. Lifecycle classification and threshold tests belong to R2; do not use every inactive-to-resumed transition indiscriminately.
+
+## Common data envelope
+
+Each repository returns availability separately from its optional payload:
+
+- Availability: available, partial, stale, missing coverage, confirmed absence, unavailable, corrupt.
+- Provenance: provider, upstream identity/release, schema version, model version when applicable, successful fetch UTC, covered interval or spatial coverage, hash for published artifacts.
+- Failure reason: offline, timeout, denied, rate limited, provider unavailable, malformed response, unsupported request or persistence failure.
+
+A cache hit never changes the successful fetch timestamp. A failed refresh preserves valid previous data. Retention eligibility does not imply scientific validity. Repository adapters validate response type, identities, bounds and version before publishing or persisting. Deduplicate identical in-flight keys; obsolete callers cannot mutate the new context. A persistence failure can leave validated data usable in memory but must not imply successful offline retention.
+
+## Cache ownership
+
+| Dataset | Key and version | Refresh and retention | Invalidation |
+| --- | --- | --- | --- |
+| Zones | H3 resolution/cell, dataset release, schema and zone model | Published immutable release; refresh its manifest/version according to measured policy; use old data only with provenance and applicable validity | Versioned activation; never combine fields from different releases; preserve rollback |
+| Weather | Exact provider location/grid metadata, IANA timezone, hourly UTC instant, schema/provider | Selected location plus two distinct recent extras; today ±2 local days; open/resume and 30-minute foreground refresh, with dedup/backoff | Six elapsed days since last explicit visit expires extras; fourth location evicts least recent extra; local-midnight pruning; late writes check current eligibility |
+| Object details/orbits | Canonical identity, source solution/release, schema, validity interval | At most 20 distinct opened objects; refresh scientifically stale inputs under provider rules | Eviction deletes owned fetched and calculated payloads; reopening fetches again; aliases never create extra slots |
+| Calculations | Canonical identity, input solution hashes, observer coordinates/elevation, UTC interval, algorithm/model version | Reuse only with exact input match and valid inputs; belongs to retained object or bounded current-screen computation | Observer changes invalidate visible output; object eviction invalidates writes through an ownership generation |
+| Search metadata | Namespace, index release, normaliser/schema version, partition ID/hash | Bundled popular metadata plus bounded LRU on-demand portions; numerical caps measured in D0 | Atomic version replacement; failed updates retain previous usable version; detail eviction does not remove discoverability |
+| Search responses | Query mode, namespace/family, normalised query, source/release, cursor | Bounded transient cache; incomplete/failing responses never become successful misses | Clear on source/index version change; stale query generations cannot overwrite current results |
+
+Saved locations and saved references are metadata, not implicit permission to pin fetched object payloads. Bundled assets and installed packs are independently owned. Background refresh never updates visit/Recents ordering. All writes check the relevant ownership generation, even if the network request began while the object/location was eligible.
+
+## Zone failure semantics
+
+A missing sparse-table cell can mean implicit darkness only when a validated manifest explicitly guarantees coverage at that cell and defines omitted cells that way. HTTP 404, null, transport failure and unsupported coverage never imply Zone 1. Until those distinctions exist end to end, show zone unavailable and withhold any verdict requiring that input. A compatible stale release may be displayed as stale; it must not be relabelled fresh.
+
+## Updates and recovery
+
+Install into staging, verify bytes/hash/schema/coverage and available storage including temporary overhead, then atomically activate. Readers finish against one immutable version. Interrupted updates preserve the last usable version. Recover corrupt caches by isolating invalid entries and reacquiring where possible; offline failure remains explicit. Never delete saved user metadata while repairing transient data. Record migration and rollback fixtures before changing schema/API field names.
+
+## Required acceptance scenarios
+
+1. Rapid place A → B and date changes: A responses cannot appear under B; late fixes cannot undo manual selection.
+2. Cold launch without permission, offline launch, acquisition timeout, permission prompt, picker round trip and real resume: default/reset rules stay distinct.
+3. Weather first install, partial refresh, failure, timezone/DST midnight, fourth-location visit, exact six-day expiry and suspended cleanup: payload eligibility and calendar coverage stay correct.
+4. Zone confirmed sparse omission versus missing coverage, timeout, malformed response, corrupt cache and old dataset: no fabricated pristine verdict.
+5. Twenty-one distinct object opens, alias reopens, eviction while fetch is in flight, restart and stale orbit: exactly the agreed Recents retention, no invalid predictions.
+6. Index/pack interrupted update, hash mismatch, incompatible schema, no disk space and rollback: old valid data remains usable.
+7. Scientific calculations with stale/missing weather or unsupported orbital dates: availability is explicit; no mock or assumed inputs produce confident guidance.
+
+Implement these tests against repository boundaries and controllable clocks/network fixtures. Live provider calls do not belong in routine unit tests. R2/R3 acceptance requires the implemented fixtures to pass; this contract alone does not close R.

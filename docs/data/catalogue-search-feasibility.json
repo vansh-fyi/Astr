@@ -1,0 +1,156 @@
+{
+  "evidence_date": "2026-10-10",
+  "method": "Six serial requests with requested six-row limits, 30-second timeout and 200 KB transfer cap; curl completed successfully and JSON parsed. HTTP status/headers and latency were not recorded. SATCAT returned seven rows despite MAX=6. No JPL live request or GP download. Raw payloads remain outside repository; row limits do not prove bounded upstream work.",
+  "live_probes": [
+    {
+      "probe": "simbad-exact",
+      "url": "https://simbad.cds.unistra.fr/simbad/sim-tap/sync?request=doQuery&lang=ADQL&format=json&query=SELECT+TOP+6+id%2Coidref+FROM+ident+WHERE+id+IN+%28%27NAME+Sirius%27%2C%27NAME+Siriuss%27%29",
+      "bytes": 237,
+      "sha256": "d8e35401243ff13f83b66b489fc1212b7ef2c637dd8bcf92d7b9d31166e9c681",
+      "returned_rows": 1,
+      "exact_present_typo_absent": true,
+      "requested_limit": 6
+    },
+    {
+      "probe": "simbad-prefix",
+      "url": "https://simbad.cds.unistra.fr/simbad/sim-tap/sync?request=doQuery&lang=ADQL&format=json&query=SELECT+TOP+6+id%2Coidref+FROM+ident+WHERE+id+LIKE+%27NAME+Siri%25%27",
+      "bytes": 369,
+      "sha256": "1120b5089168578e9b7d24b721242d2f991e7f0f6984e827c94a28789e1c5555",
+      "returned_rows": 6,
+      "unique_object_ids": 3,
+      "requested_limit": 6
+    },
+    {
+      "probe": "satcat-name",
+      "url": "https://celestrak.org/satcat/records.php?NAME=ISS&FORMAT=JSON&MAX=6",
+      "bytes": 2348,
+      "sha256": "8ec9ca5babf6efffbf54a7c10f00a89e63fe9f3da2ff8f10b9bac44f550aea2f",
+      "returned_rows": 7,
+      "contains_iss_25544": true,
+      "contains_decayed": true,
+      "requested_limit": 6
+    },
+    {
+      "probe": "quaero-name",
+      "url": "https://api.ssodnet.imcce.fr/quaero/1/sso/search?q=type%3AComet+AND+panstarrs&limit=6",
+      "bytes": 2028,
+      "sha256": "44efbf2abe2ede7f0baeb1398d1f27c89428e75629cae46ac97aa01c119bbb87",
+      "returned_rows": 6,
+      "reported_total": 393,
+      "all_rows_comets": true,
+      "all_rows_panstarrs": true,
+      "requested_limit": 6
+    },
+    {
+      "probe": "quaero-typo",
+      "url": "https://api.ssodnet.imcce.fr/quaero/1/sso/search?q=type%3AComet+AND+panstars~1&limit=6",
+      "bytes": 2029,
+      "sha256": "a5b5b8b7e6e983dbef1609ac3e653b3db7872571ad5e763c6ac7277e974f9c32",
+      "returned_rows": 6,
+      "reported_total": 394,
+      "all_rows_comets": true,
+      "all_rows_panstarrs": true,
+      "requested_limit": 6
+    },
+    {
+      "probe": "quaero-prefix",
+      "url": "https://api.ssodnet.imcce.fr/quaero/1/sso/search?q=type%3AComet+AND+pansta%2A&limit=6",
+      "bytes": 2051,
+      "sha256": "c0e1029458ab32aa3b8be2c2b1d51d91fa0d1ace280deacc452b63463c94c12e",
+      "returned_rows": 6,
+      "reported_total": 394,
+      "all_rows_comets": true,
+      "all_rows_panstarrs": true,
+      "requested_limit": 6
+    }
+  ],
+  "offline_index": {
+    "scope": "OpenNGC sample only; no cloud/mobile timing or global coverage proof",
+    "input_sha256": {
+      "NGC.csv": "840fe0c9ee1332e551b2e722a0e92726cd7b157914a3d2177602832aadd3aa9e",
+      "addendum.csv": "1d8f0914e643ada325a5a94d88d8fefad6a4937a2f77cc34f21483af22b11983"
+    },
+    "unique_normalised_aliases": 65277,
+    "alias_object_pairs": 65762,
+    "deletion_keys": 672369,
+    "postings": 809659,
+    "largest_posting_terms": 35,
+    "static_shards": 256,
+    "shards_gzip_bytes": 10213622,
+    "max_shard_gzip_bytes": 42365,
+    "median_shard_gzip_bytes": 39840,
+    "example_typo_shard_reads": 15,
+    "example_typo_download_bytes": 598848,
+    "distance_oracle_checks": 68,
+    "cases": [
+      {
+        "query": "Andromeda Galaxy",
+        "expected": "NGC0224",
+        "truncated": false,
+        "objects": [
+          "NGC0224"
+        ],
+        "candidate_terms": 1,
+        "results_truncated": false
+      },
+      {
+        "query": "Andromdea Galaxy",
+        "expected": "NGC0224",
+        "truncated": false,
+        "objects": [
+          "NGC0224"
+        ],
+        "candidate_terms": 1,
+        "results_truncated": false
+      },
+      {
+        "query": "Andromeda Galaxi",
+        "expected": "NGC0224",
+        "truncated": false,
+        "objects": [
+          "NGC0224"
+        ],
+        "candidate_terms": 1,
+        "results_truncated": false
+      },
+      {
+        "query": "Pleiades",
+        "expected": "Mel022",
+        "truncated": false,
+        "objects": [
+          "Mel022"
+        ],
+        "candidate_terms": 1,
+        "results_truncated": false
+      },
+      {
+        "query": "Pleiads",
+        "expected": "Mel022",
+        "truncated": false,
+        "objects": [
+          "Mel022"
+        ],
+        "candidate_terms": 1,
+        "results_truncated": false
+      },
+      {
+        "query": "M31",
+        "expected": "NGC0224",
+        "truncated": false,
+        "objects": [
+          "NGC0224"
+        ],
+        "candidate_terms": 1,
+        "results_truncated": false
+      }
+    ],
+    "checks": "passed positive aliases/typos, prefix, negative, truncation, independent distance oracle",
+    "limitations": [
+      "ASCII-normalised retrieval keys only; never use these as canonical identity",
+      "one-edit whole-name matching only, not multiple errors or multilingual search",
+      "no source reconciliation; OpenNGC duplicates remain candidates",
+      "numeric near matches are suggestions and must never replace exact IDs",
+      "shard compression does not bound memory or download sizes for other sources"
+    ]
+  }
+}

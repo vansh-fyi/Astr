@@ -85,7 +85,24 @@ _bmad-output/
 .codex/
 .github/
 .opencode/
-docs/
+docs/*
+!docs/catalogue-spec.md
+!docs/execution-readiness.md
+!docs/runtime-contracts.md
+!docs/session-handoff.md
+!docs/catalogue-d0-report.md
+!docs/catalogue-source-questions.md
+!docs/catalogue-search-feasibility.md
+!docs/data/
+docs/data/*
+!docs/data/catalogue-d0-benchmark.json
+!docs/data/catalogue-d0-benchmark-5m.json
+!docs/data/catalogue-d0-costs.json
+!docs/data/catalogue-paths-vectors.json
+!docs/data/catalogue-paths-measurements.json
+!docs/data/catalogue-search-feasibility.json
+!docs/data/execution-baseline.json
+!docs/data/reliability-checkpoint.json
 
 
 # Documentation files to exclude (keep these if you want to exclude them)

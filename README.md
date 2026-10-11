@@ -210,14 +210,6 @@ See [`cloudflare/README.md`](cloudflare/README.md) for deployment setup and [`do
 
 ---
 
-## Support
-
-If you enjoy using Astr, consider supporting development:
-
-[Support on Ko-fi](https://ko-fi.com/vanshgrover)
-
----
-
 ## Fonts
 
 The Satoshi typeface is free to use but its licence forbids redistributing the files, so they are not in the

@@ -1,0 +1,147 @@
+{
+  "status": "Illustrative workload model; not measured production usage or authorised spend",
+  "assumptions": {
+    "searches_per_dau_day": 8,
+    "details_per_search": 0.5,
+    "days": 30,
+    "pack_requests_per_dau_month": 0.2,
+    "cpu_ms_per_request": 7,
+    "r2_stored_gb": 500,
+    "r2_class_a_per_month": 2000000,
+    "r2_reads_per_uncached_request": 3,
+    "d1_stored_gb": 5,
+    "d1_rows_per_uncached_request": 50,
+    "d1_writes_month": 60000000,
+    "reserve": "$30 batch compute + $10 independent backup + $10 monitoring, placeholders not vendor quotes"
+  },
+  "exclusions": [
+    "initial full import compute",
+    "taxes",
+    "paid source licences",
+    "dedicated search service",
+    "engineering",
+    "other Astr usage consumes shared allowances",
+    "request retries/abuse beyond model"
+  ],
+  "sources": [
+    "https://developers.cloudflare.com/r2/pricing/",
+    "https://developers.cloudflare.com/workers/platform/pricing/",
+    "https://developers.cloudflare.com/d1/platform/pricing/"
+  ],
+  "scenarios": [
+    {
+      "dau": 1000,
+      "cache_hit_rate": 0.8,
+      "monthly_requests": 360200.0,
+      "r2_reads": 216199.99999999994,
+      "d1_rows_read": 3599999.999999999,
+      "components_usd": {
+        "workers_base": 5,
+        "worker_requests": 0.0,
+        "worker_cpu": 0.0,
+        "r2_storage": 7.35,
+        "r2_class_a": 4.5,
+        "r2_class_b": 0.0,
+        "d1": 10.0
+      },
+      "cloudflare_subtotal_usd": 26.85,
+      "planning_reserve_usd": 50,
+      "planning_total_usd": 76.85
+    },
+    {
+      "dau": 1000,
+      "cache_hit_rate": 0.2,
+      "monthly_requests": 360200.0,
+      "r2_reads": 864200.0,
+      "d1_rows_read": 14400000.0,
+      "components_usd": {
+        "workers_base": 5,
+        "worker_requests": 0.0,
+        "worker_cpu": 0.0,
+        "r2_storage": 7.35,
+        "r2_class_a": 4.5,
+        "r2_class_b": 0.0,
+        "d1": 10.0
+      },
+      "cloudflare_subtotal_usd": 26.85,
+      "planning_reserve_usd": 50,
+      "planning_total_usd": 76.85
+    },
+    {
+      "dau": 10000,
+      "cache_hit_rate": 0.8,
+      "monthly_requests": 3602000.0,
+      "r2_reads": 2161999.9999999995,
+      "d1_rows_read": 35999999.99999999,
+      "components_usd": {
+        "workers_base": 5,
+        "worker_requests": 0.0,
+        "worker_cpu": 0.0,
+        "r2_storage": 7.35,
+        "r2_class_a": 4.5,
+        "r2_class_b": 0.0,
+        "d1": 10.0
+      },
+      "cloudflare_subtotal_usd": 26.85,
+      "planning_reserve_usd": 50,
+      "planning_total_usd": 76.85
+    },
+    {
+      "dau": 10000,
+      "cache_hit_rate": 0.2,
+      "monthly_requests": 3602000.0,
+      "r2_reads": 8642000.0,
+      "d1_rows_read": 144000000.0,
+      "components_usd": {
+        "workers_base": 5,
+        "worker_requests": 0.0,
+        "worker_cpu": 0.0,
+        "r2_storage": 7.35,
+        "r2_class_a": 4.5,
+        "r2_class_b": 0.0,
+        "d1": 10.0
+      },
+      "cloudflare_subtotal_usd": 26.85,
+      "planning_reserve_usd": 50,
+      "planning_total_usd": 76.85
+    },
+    {
+      "dau": 100000,
+      "cache_hit_rate": 0.8,
+      "monthly_requests": 36020000.0,
+      "r2_reads": 21619999.999999993,
+      "d1_rows_read": 359999999.9999999,
+      "components_usd": {
+        "workers_base": 5,
+        "worker_requests": 7.81,
+        "worker_cpu": 4.44,
+        "r2_storage": 7.35,
+        "r2_class_a": 4.5,
+        "r2_class_b": 4.32,
+        "d1": 10.0
+      },
+      "cloudflare_subtotal_usd": 43.42,
+      "planning_reserve_usd": 50,
+      "planning_total_usd": 93.42
+    },
+    {
+      "dau": 100000,
+      "cache_hit_rate": 0.2,
+      "monthly_requests": 36020000.0,
+      "r2_reads": 86420000.0,
+      "d1_rows_read": 1440000000.0,
+      "components_usd": {
+        "workers_base": 5,
+        "worker_requests": 7.81,
+        "worker_cpu": 4.44,
+        "r2_storage": 7.35,
+        "r2_class_a": 4.5,
+        "r2_class_b": 27.72,
+        "d1": 10.0
+      },
+      "cloudflare_subtotal_usd": 66.82,
+      "planning_reserve_usd": 50,
+      "planning_total_usd": 116.82
+    }
+  ]
+}

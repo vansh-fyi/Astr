@@ -1,0 +1,148 @@
+{
+  "environment": {
+    "platform": "macOS-26.5-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.14.6",
+    "sqlite": "3.53.3"
+  },
+  "method": "Local sequential requests; OS cache not flushed; first pass is NOT cold storage; no cloud/network/mobile timings",
+  "inputs": {
+    "NGC.csv": {
+      "bytes": 3876288,
+      "sha256": "840fe0c9ee1332e551b2e722a0e92726cd7b157914a3d2177602832aadd3aa9e"
+    },
+    "addendum.csv": {
+      "bytes": 17484,
+      "sha256": "1d8f0914e643ada325a5a94d88d8fefad6a4937a2f77cc34f21483af22b11983"
+    },
+    "gaia-sample.csv": {
+      "bytes": 989532,
+      "sha256": "2a91f0736d10a348e2ef82a1b742a0e72b95bf9f56274a6eff3da25a3e90a7af"
+    },
+    "comet.json": {
+      "bytes": 2116,
+      "sha256": "7c2b266d6d8bb3cbe911e478da4c7dfcc8499f822f4c29c455975c9e39e64696"
+    }
+  },
+  "comet_identity": {
+    "neo": false,
+    "des_alt": [],
+    "orbit_class": {
+      "code": "HYP",
+      "name": "Hyperbolic Comet"
+    },
+    "des": "2025 R3",
+    "spkid": "1004093",
+    "kind": "cu",
+    "pha": false,
+    "fullname": "C/2025 R3 (PANSTARRS)",
+    "prefix": "C",
+    "orbit_id": "33"
+  },
+  "openngc": {
+    "records": 14033,
+    "aliases_including_comet": 65766,
+    "types": {
+      "**": 244,
+      "G": 10521,
+      "Dup": 652,
+      "Other": 419,
+      "RfN": 38,
+      "HII": 83,
+      "NonEx": 10,
+      "*": 546,
+      "GPair": 231,
+      "*Ass": 64,
+      "OCl": 663,
+      "GTrpl": 26,
+      "PN": 130,
+      "Neb": 94,
+      "Cl+N": 67,
+      "SNR": 11,
+      "GGroup": 13,
+      "GCl": 208,
+      "Nova": 3,
+      "EmN": 8,
+      "DrkN": 2
+    },
+    "messier_designations": 109
+  },
+  "gaia": {
+    "sample_rows": 10000,
+    "packed_bytes": 360000,
+    "gzip_bytes": 327262,
+    "bytes_per_row": 36,
+    "missing_pmra": 1867,
+    "spatial_grid": "64 RA bins x 32 sin(dec) bins; occupancy only",
+    "occupied_cells": 1358,
+    "max_sample_rows_per_cell": 130
+  },
+  "sqlite": {
+    "synthetic_rows": 1000000,
+    "file_bytes": 43851776,
+    "build_seconds": 0.9222646250000253,
+    "exact_first_pass": {
+      "n": 2000,
+      "p50_ms": 0.006208,
+      "p95_ms": 0.00725,
+      "max_ms": 0.02475
+    },
+    "exact_warm": {
+      "n": 2000,
+      "p50_ms": 0.006291,
+      "p95_ms": 0.007666,
+      "max_ms": 0.051917
+    },
+    "prefix": {
+      "n": 2000,
+      "p50_ms": 0.017791,
+      "p95_ms": 0.019708,
+      "max_ms": 0.129959
+    },
+    "miss": {
+      "n": 500,
+      "p50_ms": 0.004875,
+      "p95_ms": 0.005083,
+      "max_ms": 0.013625
+    },
+    "query_plans": {
+      "exact": [
+        [
+          3,
+          0,
+          56,
+          "SEARCH aliases USING PRIMARY KEY (key=?)"
+        ]
+      ],
+      "prefix": [
+        [
+          4,
+          0,
+          155,
+          "SEARCH aliases USING PRIMARY KEY (key>? AND key<?)"
+        ]
+      ]
+    }
+  },
+  "binary": {
+    "synthetic_rows": 1000000,
+    "file_bytes": 36000000,
+    "block_rows": 1820,
+    "manifest_entries": 550,
+    "first_pass": {
+      "n": 2000,
+      "p50_ms": 0.009458,
+      "p95_ms": 0.011625,
+      "max_ms": 0.025292
+    },
+    "warm": {
+      "n": 2000,
+      "p50_ms": 0.009208,
+      "p95_ms": 0.011,
+      "max_ms": 0.034209
+    },
+    "max_read_bytes": 65520,
+    "reads_per_lookup_with_cached_manifest": 1
+  },
+  "checks": "Passed: designation variants, distinct fragments, M31/M45, miss, ambiguity, indexed plans, 64-bit IDs, block boundaries and absent IDs"
+}
