@@ -15,7 +15,7 @@ export const meta = {
 <DocSection id="preview" title="Preview">
 
 <Gallery column>
-  <AppNavBar variant="top" />
+  <AppNavBar variant="top" place="Greater London, United Kingdom" updated="Updated now" />
   <AppNavBar />
 </Gallery>
 
@@ -78,24 +78,31 @@ AstrTopBar(
   rows={[
   [
     "variant",
-    "the two bars of ScaffoldWithNavBar",
+    "AstrNavBar or AstrTopBar",
     "bottom, top",
     "bottom",
     "The tab bar with a notch, or the header."
   ],
   [
     "active",
-    "navigationShell.currentIndex",
-    "home, objects, forecast, settings",
+    "currentIndex",
+    "home, objects, forecast, settings / int",
     "home",
     "The selected tab. The web bar keeps its own state when you tap."
   ],
   [
     "action",
-    "floatingActionButton",
-    "boolean",
+    "actionIcon (null hides it)",
+    "boolean / IconData?",
     "true",
     "The centre action in the notch (the sky map)."
+  ],
+  [
+    "place, updated",
+    "place, updated",
+    "string / String?",
+    "none",
+    "Top bar caption: the resolved place name and how fresh the data is, in words."
   ]
 ]}
 />

@@ -30,6 +30,12 @@ interface Config {
 const opts = (...values: string[]): Opt[] => values.map((value) => ({ value }));
 const TONES: Opt[] = (Object.keys(TONE_LABEL) as Tone[]).map((value) => ({ value, label: TONE_LABEL[value] }));
 const tone = (v: Values) => v.tone as TileTone;
+/** App artwork for each sky state, as SKY_STATE_ASSETS names it. */
+const SKY_IMAGE: Record<string, string> = {
+  milkyWayVisible: "milky_way", starrySkies: "starry_sky", planetsVisible: "planets",
+  fewStars: "few_stars", cloudy: "cloudy", tooMuchLight: "excessive_light_pollution",
+};
+
 /** Example hero values for each state and cause. */
 const HERO_CAUSE: Record<string, { title: string; cause: string; window?: string }> = {
   light: { title: "Starry skies", cause: "Limited by light pollution", window: "21:00 \u2013 02:00" },
@@ -150,12 +156,12 @@ const CONFIGS: Record<string, Config> = {
     ],
     initial: { variant: "bottom", active: "home", action: true },
     column: true,
-    preview: (v) => <AppNavBar key={`${v.variant}-${v.active}-${v.action}`} variant={v.variant as "bottom"} active={v.active as NavTab} action={Boolean(v.action)} />,
+    preview: (v) => <AppNavBar key={`${v.variant}-${v.active}-${v.action}`} variant={v.variant as "bottom"} active={v.active as NavTab} action={Boolean(v.action)} {...(v.variant === "top" ? { place: "Greater London, United Kingdom", updated: "Updated now" } : {})} />,
     react: (v) => `<AppNavBar${attrs([["variant", v.variant, "bottom"], ["active", v.active, "home"], ["action", v.action ? "" : "false", ""]]).replace(' action="false"', " action={false}")} />`,
     flutter: (v) =>
       v.variant === "bottom"
         ? `AstrNavBar(\n  tabs: navTabs, // Home, Objects, Forecast, Settings\n  currentIndex: ${["home", "objects", "forecast", "settings"].indexOf(String(v.active))},\n  onSelect: (int i) {},${v.action ? "\n  actionIcon: Ionicons.map,\n  actionLabel: 'Sky map',\n  onAction: () {}," : ""}\n)`
-        : "AstrTopBar(\n  location: 'Current Location',\n  date: 'Oct 10',\n  logo: const AssetImage('assets/icons/astr/logo.png'),\n  locationIcon: Ionicons.location,\n  previousIcon: Ionicons.chevron_back,\n  nextIcon: Ionicons.chevron_forward,\n)",
+        : "AstrTopBar(\n  location: 'Current Location',\n  date: 'Oct 10',\n  logo: const AssetImage('assets/icons/astr/logo.png'),\n  locationIcon: Ionicons.location,\n  previousIcon: Ionicons.chevron_back,\n  nextIcon: Ionicons.chevron_forward,\n  place: 'Greater London, United Kingdom',\n  updated: 'Updated now',\n)",
   },
   toggle: {
     controls: [
@@ -225,7 +231,7 @@ const CONFIGS: Record<string, Config> = {
     initial: { state: "starrySkies" },
     preview: (v) => <AppSkyState state={v.state as SkyStateKey} />,
     react: (v) => `<AppSkyState state="${v.state}" />`,
-    flutter: (v) => `SkyStateBackground(skyState: SkyState.${v.state})`,
+    flutter: (v) => `AstrSkyBackground(image: const AssetImage('assets/img/${SKY_IMAGE[String(v.state)]}.jpg'))`,
   },
   "conditions-graph": {
     controls: [

@@ -34,9 +34,9 @@ export const meta = {
 <DocSection id="implementation" title="Implementation" description="The React tab is this site's own component, the same source that draws the preview, styled by the CSS below it. The Flutter tab is the Dart a screen builds it with, from the app's tokens.">
 
 <CodeTabs labels={["React", "Flutter"]} second={<>
-<CodeBlock lang="dart" filename="Usage" code={`SkyStateBackground(skyState: SkyState.starrySkies)`} />
+<CodeBlock lang="dart" filename="Usage" code={`AstrSkyBackground(image: const AssetImage('assets/img/starry_sky.jpg'))`} />
 
-<DartExcerpt file="content/flutter/astr_glass.dart" symbols={["AstrGlassCard"]} />
+<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrSkyBackground"]} />
 
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/sky_state_background.dart" symbols={["SkyStateBackground", "SkyStateAssets"]} />
 
@@ -48,7 +48,7 @@ export const meta = {
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-state", ".app-state img", ".app-state::after", ".app-state > div"]} />
 </CodeTabs>
 
-<DocNote>The cards use the glass surface: the Flutter tab starts with <code>AstrGlassCard</code>, the proposed shell. The app widget below it is the current outlined card, which adopts <code>AstrGlassCard</code> as its container.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrSkyBackground</code>, the full-screen picture behind home: the artwork at magnitude one under a wash of deep space two hundred at magnitude four, the same values as the tile. The app widget below it chooses the artwork for the night state.</DocNote>
 
 </DocSection>
 

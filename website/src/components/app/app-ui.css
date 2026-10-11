@@ -405,6 +405,8 @@
 .app-navbar-date { display: flex; align-items: center; gap: var(--spacing-f5); }
 .app-navbar-loc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-navbar.is-top > .app-button { min-width: 0; max-width: var(--spacing-f144); }
+.app-navbar-caption { display: flex; justify-content: flex-end; gap: var(--spacing-f5); width: min(100%, var(--container-f377)); margin: var(--spacing-f5) auto 0; padding-inline: var(--spacing-f13); box-sizing: border-box; font-size: var(--text-s-2); line-height: var(--text-s-2--line-height); font-weight: 500; color: var(--c-muted); }
+.app-navbar-caption > :first-child { color: var(--c-text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /*
  * Pressed state. Hover lifts and glows; pressing settles back down (a small squeeze) and keeps the glow, so a press

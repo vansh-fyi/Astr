@@ -548,3 +548,35 @@ class AstrSkyHero extends StatelessWidget {
     );
   }
 }
+
+/// The sky state picture behind a screen (`.app-state`): the artwork at
+/// magnitude one over ink, under a wash of deep space two hundred at magnitude
+/// four. The screen chooses the artwork for the night state; without a state
+/// it shows no picture.
+class AstrSkyBackground extends StatelessWidget {
+  const AstrSkyBackground({super.key, required this.image});
+
+  final ImageProvider image;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        ColoredBox(color: AstrRoles.ink),
+        Opacity(opacity: Mag.m1, child: Image(image: image, fit: BoxFit.cover)),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              // Fades to the accent at zero alpha: Flutter interpolates unpremultiplied,
+              // so fading to transparent black would darken the middle, unlike CSS.
+              colors: <Color>[AstrRoles.accent.withValues(alpha: Mag.m4), AstrRoles.accent.withValues(alpha: 0)],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

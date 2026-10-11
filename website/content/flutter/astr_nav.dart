@@ -259,6 +259,8 @@ class AstrTopBar extends StatelessWidget {
     this.onDate,
     this.onPreviousDay,
     this.onNextDay,
+    this.place,
+    this.updated,
   });
 
   /// Place label, such as "Current Location" or a place name.
@@ -277,8 +279,46 @@ class AstrTopBar extends StatelessWidget {
   final VoidCallback? onPreviousDay;
   final VoidCallback? onNextDay;
 
+  /// Caption under the bar: the resolved place name, such as "Greater London".
+  final String? place;
+
+  /// Caption under the bar: data freshness in words, such as "Updated now".
+  final String? updated;
+
   @override
   Widget build(BuildContext context) {
+    final Widget bar = _bar();
+    if (place == null && updated == null) return bar;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        bar,
+        Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AstrLayout.w377),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(AstrSpace.f13, AstrSpace.f5, AstrSpace.f13, 0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                spacing: AstrSpace.f5,
+                children: <Widget>[
+                  if (place != null)
+                    Flexible(
+                      child: Text(place!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: AstrText.labelSm.copyWith(color: AstrRoles.text)),
+                    ),
+                  if (updated != null) Text(updated!, style: AstrText.labelSm),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _bar() {
     return Center(
       heightFactor: 1,
       child: ConstrainedBox(
