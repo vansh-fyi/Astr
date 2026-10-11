@@ -12,7 +12,8 @@ void main() {
       'layout',
       'glass',
       'roles',
-      'widgets'
+      'widgets',
+      'nav'
     ]) {
       expect(File('lib/core/design/astr_$name.dart').readAsBytesSync(),
           File('website/content/flutter/astr_$name.dart').readAsBytesSync(),
