@@ -15,7 +15,7 @@ class SkyStateBackground extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        const ColoredBox(color: AppColors.surface),
+        ColoredBox(color: AppColors.surface),
         Image.asset(
           SkyStateAssets.pathFor(skyState),
           fit: BoxFit.cover,

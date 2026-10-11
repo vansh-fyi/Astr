@@ -104,19 +104,19 @@ class VisibilityMiniCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   // Rating bars
+                  // Bars share the card width, as in `.app-rating i { flex: 1 }`.
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    spacing: AppSpacing.kRatingBarGap,
                     children: List<Widget>.generate(5, (int index) {
                       final bool isActive = index < activeBars;
-                      return Container(
-                        width: (AppSpacing.kRatingBarsWidth - 4 * AppSpacing.kRatingBarGap) / 5,
+                      return Expanded(child: Container(
                         height: AppSpacing.kRatingBarHeight,
                         decoration: BoxDecoration(
                           color: isActive ? AppColors.ratingBarActive : AppColors.ratingBarInactive,
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: isActive ? AppColors.glowShadow : null,
                         ),
-                      );
+                      ));
                     }),
                   ),
                 ],
