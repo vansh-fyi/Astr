@@ -47,18 +47,50 @@ export const skyLabel = (zone: number): string =>
 /** Lit bars on the rating row: zone 1 lights five, zone 9 lights one (visibility_mini_card.dart). */
 export const activeBars = (zone: number): number => Math.min(5, Math.max(0, 5 - Math.floor((zone - 1) / 2)));
 
-/** VisibilityMiniCard: a 164 by 154 card with the zone pill, sky label, SQM figure and rating bars. */
-export function AppVisibilityCard({ zone, mpsas }: { zone: number; mpsas: number }) {
-  const bars = activeBars(zone);
+/**
+ * What a card can show. Stale data is shown with its age; loading and unavailable never show a value.
+ * Offline and stale are normal states, not errors.
+ */
+export type AppDataState = "data" | "stale" | "loading" | "unavailable";
+
+/** VisibilityMiniCard: a 144 by 165 card with the zone pill, sky label, SQM figure and rating bars. */
+export function AppVisibilityCard({
+  zone,
+  mpsas,
+  state = "data",
+  note,
+}: {
+  zone: number;
+  mpsas: number;
+  state?: AppDataState;
+  /** Stale: the age, such as "Updated 3 days ago". Unavailable: the reason, such as "Not covered". */
+  note?: string;
+}) {
+  const known = state === "data" || state === "stale";
+  const bars = known ? activeBars(zone) : 0;
   return (
     <div className="app-ui app-card is-mini">
       <div className="app-card-head">
         <span className="app-label-sm">VISIBILITY</span>
-        <span className="app-zone-pill">Zone {zone}</span>
+        {state === "loading" ? (
+          <span className="app-spinner" role="status" aria-label="Loading" />
+        ) : (
+          <span className={known ? "app-zone-pill" : "app-zone-pill is-quiet"}>{known ? `Zone ${zone}` : "No data"}</span>
+        )}
       </div>
       <div className="app-vis-body">
-        <span className="app-title app-vis-label">{skyLabel(zone)}</span>
-        <span className="app-label-sm">{mpsas.toFixed(2)} MPSAS</span>
+        {known ? (
+          <>
+            <span className="app-title app-vis-label">{skyLabel(zone)}</span>
+            <span className="app-label-sm">{mpsas.toFixed(2)} MPSAS</span>
+            {state === "stale" && <span className="app-label-sm">{note ?? "Stale"}</span>}
+          </>
+        ) : state === "unavailable" ? (
+          <>
+            <span className="app-title app-vis-label">Unavailable</span>
+            <span className="app-label-sm">{note ?? "No zone data"}</span>
+          </>
+        ) : null}
       </div>
       <div className="app-rating">
         {Array.from({ length: 5 }, (_, i) => (
@@ -82,21 +114,42 @@ export function moonPhase(angle: number): { asset: string; label: string } {
   return { asset: "moon_waning_crescent", label: "Waning Crescent" };
 }
 
-/** MoonMiniCard: the painted moon, illumination and phase name. */
-export function AppMoonCard({ angle, illumination }: { angle: number; illumination?: number }) {
+/** MoonMiniCard: the painted moon, illumination and phase name. Loading and unavailable never draw a moon. */
+export function AppMoonCard({
+  angle,
+  illumination,
+  state = "data",
+  note,
+}: {
+  angle: number;
+  illumination?: number;
+  state?: Exclude<AppDataState, "stale">;
+  /** Unavailable: the reason. */
+  note?: string;
+}) {
   const { asset, label } = moonPhase(angle);
   const lit = Math.round((illumination ?? (1 - Math.cos((angle * Math.PI) / 180)) / 2) * 100);
   return (
     <div className="app-ui app-card is-mini">
       <div className="app-card-head">
         <span className="app-label-sm">MOON</span>
-        <span className="app-label-sm" style={{ color: "var(--c-text)" }}>{lit}%</span>
+        {state === "loading" ? (
+          <span className="app-spinner" role="status" aria-label="Loading" />
+        ) : state === "data" ? (
+          <span className="app-label-sm" style={{ color: "var(--c-text)" }}>{lit}%</span>
+        ) : null}
       </div>
       <div className="app-moon-body">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="app-moon-img" src={`/app/${asset}.webp`} alt={label} />
+        {state === "data" ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="app-moon-img" src={`/app/${asset}.webp`} alt={label} />
+        ) : state === "unavailable" ? (
+          <span className="app-label-md">Unavailable</span>
+        ) : null}
       </div>
-      <span className="app-label-md app-moon-name">{label}</span>
+      <span className={state === "data" ? "app-label-md app-moon-name" : "app-label-sm app-moon-name"}>
+        {state === "data" ? label : state === "unavailable" ? (note ?? "Moon data unavailable") : "\u00a0"}
+      </span>
     </div>
   );
 }

@@ -9,8 +9,35 @@ import 'astr_opacity.dart';
 import 'astr_roles.dart';
 import 'astr_spacing.dart';
 
+/// What a card can show (`AppDataState`). Stale data is shown with its age;
+/// loading and unavailable never show a value. Offline and stale are normal
+/// states, not errors.
+enum AstrDataState { data, stale, loading, unavailable }
+
 /// The cloud bar's states (`state` on `AppCloudBar`).
 enum AstrCloudBarState { data, loading, error }
+
+/// The loading mark (`.app-spinner`): a 13 ring in the text role with a gap.
+/// Still when the platform asks for reduced motion.
+class _AstrSpinner extends StatelessWidget {
+  const _AstrSpinner();
+
+  @override
+  Widget build(BuildContext context) {
+    final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return Semantics(
+      label: 'Loading',
+      child: SizedBox.square(
+        dimension: AstrSpace.f13,
+        child: CircularProgressIndicator(
+          strokeWidth: AstrSpace.f2,
+          color: AstrRoles.text,
+          value: still ? Mag.m1 : null,
+        ),
+      ),
+    );
+  }
+}
 
 /// Cloud cover as a glowing track: label and percentage over an 8-high track
 /// whose fill grows to the value. Loading shows a spinner and an empty track;
@@ -35,17 +62,7 @@ class AstrCloudBar extends StatelessWidget {
     final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final double fraction = state == AstrCloudBarState.loading ? 0 : value.clamp(0, 100) / 100;
     final Widget trailing = switch (state) {
-      AstrCloudBarState.loading => Semantics(
-          label: 'Loading',
-          child: SizedBox.square(
-            dimension: AstrSpace.f13,
-            child: CircularProgressIndicator(
-              strokeWidth: AstrSpace.f2,
-              color: AstrRoles.text,
-              value: still ? Mag.m1 : null,
-            ),
-          ),
-        ),
+      AstrCloudBarState.loading => const _AstrSpinner(),
       AstrCloudBarState.error => Semantics(
           label: 'Error',
           child: Text('!', style: AstrText.heading.copyWith(color: AstrRoles.error)),
@@ -141,15 +158,27 @@ class _AstrCardHead extends StatelessWidget {
 }
 
 /// The Astr zone as a pill, the sky label, the sky brightness and five rating
-/// bars. Zone 1 lights five bars and zone 9 lights one.
+/// bars. Zone 1 lights five bars and zone 9 lights one. Stale adds its age;
+/// loading and unavailable show no zone and light no bars.
 class AstrVisibilityCard extends StatelessWidget {
-  const AstrVisibilityCard({super.key, required this.zone, required this.mpsas});
+  const AstrVisibilityCard({
+    super.key,
+    required this.zone,
+    required this.mpsas,
+    this.state = AstrDataState.data,
+    this.note,
+  });
 
-  /// The Astr zone, 1 to 9.
+  /// The Astr zone, 1 to 9. Ignored unless [state] is data or stale.
   final int zone;
 
   /// Sky brightness in magnitudes per square arcsecond.
   final double mpsas;
+  final AstrDataState state;
+
+  /// Stale: the age, such as "Updated 3 days ago". Unavailable: the reason,
+  /// such as "Not covered".
+  final String? note;
 
   /// Sky label as the card words it.
   static String skyLabel(int zone) =>
@@ -160,30 +189,42 @@ class AstrVisibilityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final int bars = activeBars(zone);
+    final bool known = state == AstrDataState.data || state == AstrDataState.stale;
+    final int bars = known ? activeBars(zone) : 0;
     return _AstrMiniCard(
       children: <Widget>[
         _AstrCardHead(
           label: 'VISIBILITY',
-          trailing: Container(
-            padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f8, vertical: AstrSpace.f3),
-            decoration: ShapeDecoration(
-              shape: StadiumBorder(side: BorderSide(color: AstrRoles.accent)),
-              color: AstrRoles.accent.withValues(alpha: Mag.m4),
-            ),
-            child: Text(
-              'Zone $zone',
-              style: AstrText.micro.copyWith(fontWeight: FontWeight.w700, color: AstrRoles.accentInk),
-            ),
-          ),
+          trailing: state == AstrDataState.loading
+              ? const _AstrSpinner()
+              : Container(
+                  padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f8, vertical: AstrSpace.f3),
+                  decoration: ShapeDecoration(
+                    shape: StadiumBorder(side: BorderSide(color: known ? AstrRoles.accent : AstrRoles.hairStrong)),
+                    color: known ? AstrRoles.accent.withValues(alpha: Mag.m4) : AstrRoles.track,
+                  ),
+                  child: Text(
+                    known ? 'Zone $zone' : 'No data',
+                    style: AstrText.micro.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: known ? AstrRoles.accentInk : AstrRoles.muted,
+                    ),
+                  ),
+                ),
         ),
         Expanded(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: AstrSpace.f2,
             children: <Widget>[
-              Text(skyLabel(zone), maxLines: 1, softWrap: false, style: AstrText.title),
-              Text('${mpsas.toStringAsFixed(2)} MPSAS', style: AstrText.labelSm),
+              if (known) ...<Widget>[
+                Text(skyLabel(zone), maxLines: 1, softWrap: false, style: AstrText.title),
+                Text('${mpsas.toStringAsFixed(2)} MPSAS', style: AstrText.labelSm),
+                if (state == AstrDataState.stale) Text(note ?? 'Stale', style: AstrText.labelSm),
+              ] else if (state == AstrDataState.unavailable) ...<Widget>[
+                Text('Unavailable', maxLines: 1, softWrap: false, style: AstrText.title),
+                Text(note ?? 'No zone data', textAlign: TextAlign.center, style: AstrText.labelSm),
+              ],
             ],
           ),
         ),
@@ -209,20 +250,28 @@ class AstrVisibilityCard extends StatelessWidget {
 }
 
 /// The painted moon for a phase angle, its illuminated percentage and the
-/// phase name.
+/// phase name. Loading and unavailable never draw a moon.
 class AstrMoonCard extends StatelessWidget {
   const AstrMoonCard({
     super.key,
     required this.angle,
     this.illumination,
+    this.state = AstrDataState.data,
+    this.note,
     this.assetDirectory = 'assets/img/',
-  });
+  }) : assert(state != AstrDataState.stale, 'The moon is calculated, never stale');
 
   /// Phase angle in degrees: 0 new, 180 full.
   final double angle;
 
   /// Illuminated fraction, 0 to 1; derived from [angle] when omitted.
   final double? illumination;
+
+  /// Data, loading or unavailable.
+  final AstrDataState state;
+
+  /// Unavailable: the reason.
+  final String? note;
 
   /// Folder holding the `moon_*.webp` artwork.
   final String assetDirectory;
@@ -244,24 +293,37 @@ class AstrMoonCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ({String asset, String label}) p = phase(angle);
     final int lit = ((illumination ?? (1 - math.cos(angle * math.pi / 180)) / 2) * 100).round();
+    final bool data = state == AstrDataState.data;
     return _AstrMiniCard(
       children: <Widget>[
         _AstrCardHead(
           label: 'MOON',
-          trailing: Text('$lit%', style: AstrText.labelSm.copyWith(color: AstrRoles.text)),
+          trailing: switch (state) {
+            AstrDataState.loading => const _AstrSpinner(),
+            AstrDataState.data => Text('$lit%', style: AstrText.labelSm.copyWith(color: AstrRoles.text)),
+            _ => const SizedBox.shrink(),
+          },
         ),
         Expanded(
           child: Center(
-            child: Image.asset(
-              '$assetDirectory${p.asset}.webp',
-              width: AstrSpace.f89,
-              height: AstrSpace.f89,
-              fit: BoxFit.contain,
-              semanticLabel: p.label,
-            ),
+            child: switch (state) {
+              AstrDataState.data => Image.asset(
+                  '$assetDirectory${p.asset}.webp',
+                  width: AstrSpace.f89,
+                  height: AstrSpace.f89,
+                  fit: BoxFit.contain,
+                  semanticLabel: p.label,
+                ),
+              AstrDataState.unavailable => Text('Unavailable', style: AstrText.labelMd),
+              _ => const SizedBox.shrink(),
+            },
           ),
         ),
-        Text(p.label, textAlign: TextAlign.center, style: AstrText.labelMd),
+        Text(
+          data ? p.label : state == AstrDataState.unavailable ? (note ?? 'Moon data unavailable') : '',
+          textAlign: TextAlign.center,
+          style: data ? AstrText.labelMd : AstrText.labelSm,
+        ),
       ],
     );
   }

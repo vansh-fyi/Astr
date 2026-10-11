@@ -9,7 +9,7 @@ import { AppNavBar, type NavTab } from "./app-nav-bar";
 import { TONE_LABEL, dartTone, type Tone } from "./tokens";
 import { AppCloudCoverGraph, AppConditionsGraph } from "./app-graphs";
 import { AppObjectGraph } from "./app-object-graph";
-import { AppStage, AppCloudBar, AppConditionsCard, AppMoonCard, AppSkyState, AppVisibilityCard, type SkyStateKey, moonPhase } from "./app-widgets";
+import { AppStage, AppCloudBar, AppConditionsCard, AppMoonCard, AppSkyState, AppVisibilityCard, type AppDataState, type SkyStateKey, moonPhase } from "./app-widgets";
 
 type Opt = { value: string; label?: string };
 type Control =
@@ -30,6 +30,10 @@ interface Config {
 const opts = (...values: string[]): Opt[] => values.map((value) => ({ value }));
 const TONES: Opt[] = (Object.keys(TONE_LABEL) as Tone[]).map((value) => ({ value, label: TONE_LABEL[value] }));
 const tone = (v: Values) => v.tone as TileTone;
+/** Example notes for the visibility card states. */
+const visNote = (state: unknown): string | undefined =>
+  state === "stale" ? "Updated 3 days ago" : state === "unavailable" ? "Not covered" : undefined;
+
 const ZONE_MPSAS = [22.0, 21.85, 21.6, 21.3, 20.9, 20.4, 19.8, 19.0, 18.2];
 /** Phase angle in degrees (0 new, 180 full) for an illuminated percentage, on the waxing or the waning side. */
 const moonAngle = (v: Values): number => {
@@ -152,21 +156,25 @@ const CONFIGS: Record<string, Config> = {
     flutter: (v) => (v.state === "data" ? `AstrCloudBar(value: ${v.value})` : v.state === "loading" ? "AstrCloudBar(value: 0, state: AstrCloudBarState.loading)" : "AstrCloudBar(value: 0, state: AstrCloudBarState.error, message: 'Weather unavailable')"),
   },
   "visibility-card": {
-    controls: [{ kind: "range", key: "zone", label: "Astr zone", min: 1, max: 9 }],
-    initial: { zone: 5 },
-    preview: (v) => <AppVisibilityCard zone={Number(v.zone)} mpsas={ZONE_MPSAS[Number(v.zone) - 1]} />,
-    react: (v) => `<AppVisibilityCard zone={${v.zone}} mpsas={${ZONE_MPSAS[Number(v.zone) - 1]}} />`,
-    flutter: (v) => `AstrVisibilityCard(zone: ${v.zone}, mpsas: ${ZONE_MPSAS[Number(v.zone) - 1]})`,
+    controls: [
+      { kind: "segment", key: "state", label: "State", options: [{ value: "data", label: "Data" }, { value: "stale", label: "Stale" }, { value: "loading", label: "Loading" }, { value: "unavailable", label: "Unavailable" }] },
+      { kind: "range", key: "zone", label: "Astr zone", min: 1, max: 9 },
+    ],
+    initial: { state: "data", zone: 5 },
+    preview: (v) => <AppVisibilityCard zone={Number(v.zone)} mpsas={ZONE_MPSAS[Number(v.zone) - 1]} state={v.state as AppDataState} note={visNote(v.state)} />,
+    react: (v) => `<AppVisibilityCard zone={${v.zone}} mpsas={${ZONE_MPSAS[Number(v.zone) - 1]}}${v.state === "data" ? "" : ` state="${v.state}"`}${visNote(v.state) ? ` note="${visNote(v.state)}"` : ""} />`,
+    flutter: (v) => `AstrVisibilityCard(zone: ${v.zone}, mpsas: ${ZONE_MPSAS[Number(v.zone) - 1]}${v.state === "data" ? "" : `, state: AstrDataState.${v.state}`}${visNote(v.state) ? `, note: '${visNote(v.state)}'` : ""})`,
   },
   "moon-card": {
     controls: [
+      { kind: "segment", key: "state", label: "State", options: [{ value: "data", label: "Data" }, { value: "loading", label: "Loading" }, { value: "unavailable", label: "Unavailable" }] },
       { kind: "segment", key: "side", label: "Cycle", options: [{ value: "waxing", label: "Waxing" }, { value: "waning", label: "Waning" }] },
       { kind: "range", key: "lit", label: "Illuminated", min: 0, max: 100, unit: "%" },
     ],
-    initial: { side: "waxing", lit: 85 },
-    preview: (v) => <AppMoonCard angle={moonAngle(v)} illumination={Number(v.lit) / 100} />,
-    react: (v) => `<AppMoonCard angle={${moonAngle(v)}} illumination={${Number(v.lit) / 100}} />`,
-    flutter: (v) => `AstrMoonCard(angle: ${moonAngle(v)}, illumination: ${Number(v.lit) / 100}) // ${moonPhase(moonAngle(v)).label}`,
+    initial: { state: "data", side: "waxing", lit: 85 },
+    preview: (v) => <AppMoonCard angle={moonAngle(v)} illumination={Number(v.lit) / 100} state={v.state as "data" | "loading" | "unavailable"} />,
+    react: (v) => `<AppMoonCard angle={${moonAngle(v)}} illumination={${Number(v.lit) / 100}}${v.state === "data" ? "" : ` state="${v.state}"`} />`,
+    flutter: (v) => `AstrMoonCard(angle: ${moonAngle(v)}, illumination: ${Number(v.lit) / 100}${v.state === "data" ? "" : `, state: AstrDataState.${v.state}`})${v.state === "data" ? ` // ${moonPhase(moonAngle(v)).label}` : ""}`,
   },
   "conditions-card": {
     controls: [

@@ -23,11 +23,13 @@ export const meta = {
   <AppMoonCard angle={225} />
   <AppMoonCard angle={270} />
   <AppMoonCard angle={315} />
+  <AppMoonCard angle={0} state="loading" />
+  <AppMoonCard angle={0} state="unavailable" note="Ephemeris not loaded" />
 </Gallery>
 
 </DocSection>
 
-<DocSection id="variants" title="Variants" description="Pick a variant with the controls. The preview and both code blocks follow.">
+<DocSection id="variants" title="Variants" description="Pick a state, the cycle and the lit share with the controls. The preview and both code blocks follow. A card never draws a moon it has not calculated.">
 
 <Playground name="moon-card" />
 
@@ -61,17 +63,31 @@ export const meta = {
   rows={[
   [
     "angle",
-    "moonPhaseInfo.phaseAngle",
+    "angle",
     "degrees",
     "required",
     "0 new, 180 full."
   ],
   [
     "illumination",
-    "moonPhaseInfo.illumination",
+    "illumination",
     "0 to 1",
     "derived",
-    "The lit share. Without it the web card computes (1 \u2212 cos angle) / 2; the app passes the ephemeris value."
+    "The lit share. Without it the card computes (1 \u2212 cos angle) / 2; the app passes the ephemeris value."
+  ],
+  [
+    "state",
+    "state",
+    "\"data\" | \"loading\" | \"unavailable\" / AstrDataState",
+    "data",
+    "Loading shows the spinner and no moon. Unavailable shows the word and the reason. The moon is calculated, so it is never stale."
+  ],
+  [
+    "note",
+    "note",
+    "string / String?",
+    "Moon data unavailable",
+    "Unavailable: the reason."
   ]
 ]}
 />

@@ -24,11 +24,14 @@ export const meta = {
   <AppVisibilityCard zone={7} mpsas={19.8} />
   <AppVisibilityCard zone={8} mpsas={19.0} />
   <AppVisibilityCard zone={9} mpsas={18.2} />
+  <AppVisibilityCard zone={4} mpsas={21.3} state="stale" note="Updated 3 days ago" />
+  <AppVisibilityCard zone={1} mpsas={0} state="loading" />
+  <AppVisibilityCard zone={1} mpsas={0} state="unavailable" note="Not covered" />
 </Gallery>
 
 </DocSection>
 
-<DocSection id="variants" title="Variants" description="Pick a variant with the controls. The preview and both code blocks follow.">
+<DocSection id="variants" title="Variants" description="Pick a state and a zone with the controls. The preview and both code blocks follow. Offline and stale are normal states, not errors: the words carry the state, so it survives the red overlay.">
 
 <Playground name="visibility-card" />
 
@@ -62,17 +65,31 @@ export const meta = {
   rows={[
   [
     "zone",
-    "lightPollution.visibilityIndex",
+    "zone",
     "1 to 9",
     "required",
     "The Astr zone."
   ],
   [
     "mpsas",
-    "lightPollution.mpsas",
+    "mpsas",
     "number / double",
     "required",
     "Sky brightness, mag/arcsec\u00b2."
+  ],
+  [
+    "state",
+    "state",
+    "\"data\" | \"stale\" | \"loading\" | \"unavailable\" / AstrDataState",
+    "data",
+    "Stale keeps the value and adds its age. Loading shows the spinner. Unavailable shows No data and the reason. Neither lights a bar."
+  ],
+  [
+    "note",
+    "note",
+    "string / String?",
+    "Stale or No zone data",
+    "Stale: the age. Unavailable: the reason, such as Not covered or Offline."
   ]
 ]}
 />

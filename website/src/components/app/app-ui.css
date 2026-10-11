@@ -71,6 +71,9 @@
   white-space: nowrap;
 }
 
+/* A quiet pill for a zone that is not known: the words carry the meaning, not the hue. */
+.app-zone-pill.is-quiet { background: var(--track); border-color: var(--hair-strong); color: var(--c-muted); }
+
 .app-rating { display: flex; gap: var(--spacing-f5); }
 .app-rating i { display: block; flex: 1; height: var(--spacing-f5); border-radius: var(--radius-full); background: var(--track); }
 .app-rating i.on { background: var(--c-accent); box-shadow: var(--glow); }
