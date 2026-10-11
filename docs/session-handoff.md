@@ -71,6 +71,24 @@ Checks: `flutter test` **578 passed, 31 skipped, 0 failed**; `flutter analyze li
 
 Owner rule recorded 2026-10-11: new components go website documentation → app design system → screen; no one-off screen UI. The temporary "The Sun does not set on this date." text in the conditions sheet violates this and must be replaced by a documented empty/unavailable component.
 
+## Design-system makeover — 2026-10-11, later session
+
+Owner direction: build the new look strictly through the design system; every component goes website page → Flutter component in `website/content/flutter` (mirrored byte for byte into `lib/core/design`) → screen. Agent rules updated (`website/AGENTS.md`; root `AGENTS.md` locally). App and website commits are separate; history was split accordingly (backup branch `backup/pre-split-7d8b31c`).
+
+Done, each with its website commit first and verification (check, `tsc`, lint, both builds, `check -- --http prod`, screenshots) and app tests:
+- A3: Inter 4.1 (400, 600) bundled with its OFL notice and registered licence; Satoshi stays fetched.
+- Roles: `astr_roles.dart` (`AstrRoles`, `AstrText`) mirrors the `app-ui.css` roles; the components overview documents them.
+- A4: `AppColors`/`AppSpacing`/`AppTypography` are deprecated aliases of the roles and scale; `AppTheme` is built from roles; FlexColorScheme removed. Conversions are listed in the commit message.
+- A5: token guard test with a shrinking allow-list (39 files left).
+- A6: `astr_widgets.dart` (cloud bar, visibility, moon, time cell, conditions card, sky hero) with stale/loading/unavailable states; `astr_nav.dart` (nav bar, top bar); glass surface fix (cards now show their fill).
+- C1: shell rebuilt on `AstrTopBar` and `AstrNavBar`.
+- B1: `SkyVerdictCalculator` and `skyVerdictProvider` feed `AstrSkyModel` with real hourly inputs (legacy radiance chain until B3).
+- C2 (partial): home hero, conditions, visibility and moon cards use the components; times are in the observed place's zone; no invented verdicts, moons or clear skies.
+
+Checks at this point: `flutter test` 619 passed, 31 skipped, 0 failed; 0 analysis errors. State copy and the sky hero wording are proposals for owner review.
+
+Remaining for the new look, in order: home layout (fixed 144 mini cards), the place line under the top bar and the highlights feed (pages to write), sky state background migration, conditions/cloud/object graphs on real data (then B5 deletes DarknessCalculator, QualitativeConditionService, prime_view_calculator), the atmospherics and celestial sheets, forecast, catalogue, profile, location and splash screens (Appendix B), then removing the deprecated aliases.
+
 ## Next session: start here
 
 1. Read the current diff and preserve unrelated work. Use the durable checkpoint to identify subsequent changes. Do not repeat already-completed fixes or reopen settled design choices.
