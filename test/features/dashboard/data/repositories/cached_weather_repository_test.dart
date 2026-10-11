@@ -1,20 +1,22 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/domain/entities/observer_timezone.dart';
 import 'package:astr/features/dashboard/data/models/weather_cache_entry.dart';
 import 'package:astr/features/dashboard/data/repositories/cached_weather_repository.dart';
 import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
-import 'package:astr/features/dashboard/domain/repositories/i_weather_repository.dart';
+import 'package:astr/features/dashboard/domain/entities/weather_forecast.dart';
+import 'package:astr/features/dashboard/domain/repositories/i_weather_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:timezone/data/latest.dart' as tz;
 
-class WeatherMock extends Mock implements IWeatherRepository {}
+class WeatherMock extends Mock implements IWeatherSource {}
 
 void main() {
   tz.initializeTimeZones();
@@ -33,6 +35,11 @@ void main() {
     final (DateTime start, DateTime end) = weatherWindow(place, now);
     return <HourlyForecast>[for (DateTime t = start; t.isBefore(end); t = t.add(const Duration(hours: 1))) hour(t)];
   }
+  const WeatherGrid grid = WeatherGrid(latitude: 40.7, longitude: -74, elevationM: 10);
+  DataEnvelope<WeatherForecast> ok(List<HourlyForecast> hours, [WeatherGrid cell = grid]) => DataEnvelope<WeatherForecast>(
+    availability: Availability.available, payload: WeatherForecast(hours: hours, grid: cell),
+    provenance: const Provenance(provider: 'test', schemaVersion: 1));
+  const DataEnvelope<WeatherForecast> offline = DataEnvelope<WeatherForecast>.failed(FailureReason.offline);
   List<HourlyForecast> unwrap(Either<Failure, List<HourlyForecast>> r) => r.fold((Failure f) => throw StateError(f.message), (List<HourlyForecast> h) => h);
   setUp(() async {
     now = DateTime.utc(2026, 10, 11, 12);
@@ -42,7 +49,7 @@ void main() {
     box = await Hive.openBox<WeatherCacheEntry>('weather');
     source = WeatherMock();
     for (final GeoLocation p in <GeoLocation>[a, b, c, d]) {
-      when(() => source.getHourlyForecast(p)).thenAnswer((_) async => Right(allHours(p)));
+      when(() => source.fetchForecast(p)).thenAnswer((_) async => ok(allHours(p)));
     }
     repo = CachedWeatherRepository(innerRepository: source, cacheBox: box, now: () => now);
     await repo.selectLocation(a);
@@ -54,41 +61,41 @@ void main() {
     expect(h.length, 120); expect(h.first.time, DateTime.utc(2026, 10, 9, 4));
     final weather = await repo.getWeather(a);
     expect(weather.isRight(), isTrue);
-    verify(() => source.getHourlyForecast(a)).called(1);
+    verify(() => source.fetchForecast(a)).called(1);
   });
   test('concurrent callers share a request and cached rendering does not wait for refresh', () async {
-    final Completer<Either<Failure, List<HourlyForecast>>> pending = Completer<Either<Failure, List<HourlyForecast>>>();
-    when(() => source.getHourlyForecast(a)).thenAnswer((_) => pending.future);
+    final Completer<DataEnvelope<WeatherForecast>> pending = Completer<DataEnvelope<WeatherForecast>>();
+    when(() => source.fetchForecast(a)).thenAnswer((_) => pending.future);
     final Future<Either<Failure, List<HourlyForecast>>> first = repo.getHourlyForecast(a);
     final Future<Either<Failure, List<HourlyForecast>>> second = repo.getHourlyForecast(a);
-    pending.complete(Right(allHours(a)));
+    pending.complete(ok(allHours(a)));
     await Future.wait(<Future<Object>>[first, second]);
-    verify(() => source.getHourlyForecast(a)).called(1);
+    verify(() => source.fetchForecast(a)).called(1);
     now = now.add(const Duration(minutes: 31));
-    final Completer<Either<Failure, List<HourlyForecast>>> refreshing = Completer<Either<Failure, List<HourlyForecast>>>();
-    when(() => source.getHourlyForecast(a)).thenAnswer((_) => refreshing.future);
+    final Completer<DataEnvelope<WeatherForecast>> refreshing = Completer<DataEnvelope<WeatherForecast>>();
+    when(() => source.fetchForecast(a)).thenAnswer((_) => refreshing.future);
     expect(unwrap(await repo.getHourlyForecast(a)).first.isStale, isTrue);
-    refreshing.complete(const Left(ServerFailure('offline')));
+    refreshing.complete(offline);
     await repo.refreshLocation(a);
   });
   test('partial response retains old hours with original fetch times', () async {
     final List<HourlyForecast> initial = unwrap(await repo.getHourlyForecast(a));
     final DateTime fetched = initial.first.lastUpdated!;
     now = now.add(const Duration(minutes: 31));
-    when(() => source.getHourlyForecast(a)).thenAnswer((_) async => Right(<HourlyForecast>[hour(initial[1].time, 80)]));
+    when(() => source.fetchForecast(a)).thenAnswer((_) async => ok(<HourlyForecast>[hour(initial[1].time, 80)]));
     final List<HourlyForecast> merged = unwrap(await repo.refreshLocation(a));
     expect(merged.length, 120); expect(merged.first.lastUpdated, fetched);
     expect(merged.first.isStale, isTrue); expect(merged[1].cloudCover, 80);
     expect(merged[1].lastUpdated, now);
   });
   test('fourth visit evicts oldest and late response cannot restore its payload', () async {
-    final Completer<Either<Failure, List<HourlyForecast>>> pending = Completer<Either<Failure, List<HourlyForecast>>>();
-    when(() => source.getHourlyForecast(a)).thenAnswer((_) => pending.future);
+    final Completer<DataEnvelope<WeatherForecast>> pending = Completer<DataEnvelope<WeatherForecast>>();
+    when(() => source.fetchForecast(a)).thenAnswer((_) => pending.future);
     final Future<Either<Failure, List<HourlyForecast>>> request = repo.refreshLocation(a);
     for (final GeoLocation p in <GeoLocation>[b, c, d]) {
       now = now.add(const Duration(seconds: 1)); await repo.selectLocation(p);
     }
-    pending.complete(Right(allHours(a)));
+    pending.complete(ok(allHours(a)));
     expect((await request).isLeft(), isTrue);
     expect(repo.eligibleLocations, <GeoLocation>[d, c, b]); expect(repo.cachedHours(a), isNull);
   });
@@ -102,7 +109,7 @@ void main() {
   test('offline restart preserves update time, cache and eligibility', () async {
     final DateTime fetched = unwrap(await repo.getHourlyForecast(a)).first.lastUpdated!;
     repo.dispose(); now = now.add(const Duration(hours: 1));
-    when(() => source.getHourlyForecast(a)).thenAnswer((_) async => const Left(ServerFailure('offline')));
+    when(() => source.fetchForecast(a)).thenAnswer((_) async => offline);
     repo = CachedWeatherRepository(innerRepository: source, cacheBox: box, now: () => now);
     final List<HourlyForecast> h = unwrap(await repo.getHourlyForecast(a));
     expect(h.first.lastUpdated, fetched); expect(h.first.isStale, isTrue);
@@ -110,7 +117,7 @@ void main() {
   });
   test('corrupt payload is replaced from source rather than shown as clear weather', () async {
     await repo.getHourlyForecast(a);
-    final dynamic key = box.keys.firstWhere((dynamic k) => k.toString().startsWith('weather_v2_hours_'));
+    final dynamic key = box.keys.firstWhere((dynamic k) => k.toString().startsWith('weather_v3_hours_'));
     await box.put(key, WeatherCacheEntry(h3Index: '', date: now, jsonData: 'broken', fetchedAt: now, cacheKey: key as String));
     now = now.add(const Duration(minutes: 31));
     expect(unwrap(await repo.getHourlyForecast(a)).length, 120);
@@ -148,12 +155,69 @@ void main() {
   test('on-the-hour data is complete for a half-hour offset zone', () async {
     final (DateTime start, DateTime end) = weatherWindow(b, now);
     final DateTime first = DateTime.utc(start.year, start.month, start.day, start.hour).add(const Duration(hours: 1));
-    when(() => source.getHourlyForecast(b)).thenAnswer((_) async => Right(<HourlyForecast>[
+    when(() => source.fetchForecast(b)).thenAnswer((_) async => ok(<HourlyForecast>[
       for (DateTime t = first; t.isBefore(end); t = t.add(const Duration(hours: 1))) hour(t)]));
     await repo.selectLocation(b);
     final List<HourlyForecast> h = unwrap(await repo.getHourlyForecast(b));
     await repo.getHourlyForecast(b);
-    verify(() => source.getHourlyForecast(b)).called(1);
+    verify(() => source.fetchForecast(b)).called(1);
     expect(h.first.time.minute, 0);
+  });
+  group('envelope', () {
+    test('reports grid, elevation and fetch time; a restart and cache hits keep them', () async {
+      final DataEnvelope<WeatherForecast> first = await repo.getForecast(a);
+      expect(first.availability, Availability.available);
+      expect(first.payload!.grid, grid);
+      expect(first.provenance!.fetchedAt, now);
+      expect(first.provenance!.upstreamId, grid.id);
+      final DateTime fetched = now;
+      repo.dispose(); now = now.add(const Duration(minutes: 10));
+      repo = CachedWeatherRepository(innerRepository: source, cacheBox: box, now: () => now);
+      final DataEnvelope<WeatherForecast> restored = await repo.getForecast(a);
+      expect(restored.payload!.grid.elevationM, 10);
+      expect(restored.provenance!.fetchedAt, fetched);
+      verify(() => source.fetchForecast(a)).called(1);
+    });
+    test('old hours are stale, and a failed refresh keeps them with its reason', () async {
+      await repo.getForecast(a);
+      now = now.add(const Duration(minutes: 31));
+      when(() => source.fetchForecast(a)).thenAnswer((_) async => offline);
+      expect(repo.cachedForecast(a)!.availability, Availability.stale);
+      final DataEnvelope<WeatherForecast> result = await repo.refreshForecast(a);
+      expect(result.availability, Availability.stale);
+      expect(result.reason, FailureReason.offline);
+      expect(result.payload!.hours, hasLength(120));
+    });
+    test('without retained data a failure is unavailable with its reason', () async {
+      when(() => source.fetchForecast(a)).thenAnswer((_) async => offline);
+      final DataEnvelope<WeatherForecast> result = await repo.getForecast(a);
+      expect(result.availability, Availability.unavailable);
+      expect(result.reason, FailureReason.offline);
+      expect(result.payload, isNull);
+    });
+    test('hours from a different grid cell are not merged', () async {
+      final List<HourlyForecast> initial = unwrap(await repo.getHourlyForecast(a));
+      now = now.add(const Duration(minutes: 31));
+      const WeatherGrid moved = WeatherGrid(latitude: 40.75, longitude: -74, elevationM: 30);
+      when(() => source.fetchForecast(a)).thenAnswer((_) async => ok(<HourlyForecast>[hour(initial[1].time, 80)], moved));
+      final DataEnvelope<WeatherForecast> result = await repo.refreshForecast(a);
+      expect(result.payload!.grid, moved);
+      expect(result.payload!.hours, hasLength(1));
+      expect(result.availability, Availability.partial);
+    });
+    test('legacy entries without a grid are discarded', () async {
+      await box.put('weather_v2_hours_40.7:-74', WeatherCacheEntry(h3Index: '', date: now, fetchedAt: now,
+        cacheKey: 'weather_v2_hours_40.7:-74', jsonData: '[]'));
+      await repo.prune();
+      expect(box.containsKey('weather_v2_hours_40.7:-74'), isFalse);
+      expect(repo.cachedForecast(a), isNull);
+    });
+    test('validated data that cannot be persisted is usable but flagged', () async {
+      await box.close();
+      final DataEnvelope<WeatherForecast> result = await repo.refreshForecast(a);
+      expect(result.payload!.hours, hasLength(120));
+      expect(result.reason, FailureReason.persistenceFailure);
+      box = await Hive.openBox<WeatherCacheEntry>('weather');
+    });
   });
 }

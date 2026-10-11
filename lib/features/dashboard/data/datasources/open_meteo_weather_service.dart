@@ -49,6 +49,14 @@ class OpenMeteoWeatherService {
       throw const FormatException('Invalid weather response');
     }
     final Map<String, dynamic> data = response.data as Map<String, dynamic>;
+    final Object? gridLat = data['latitude'];
+    final Object? gridLon = data['longitude'];
+    // The provider grid cell is the data's identity; without it the hours cannot be attributed.
+    if (gridLat is! num || gridLon is! num || !gridLat.isFinite || !gridLon.isFinite ||
+        gridLat.abs() > 90 || gridLon.abs() > 180) {
+      throw const FormatException('Weather response has no grid identity');
+    }
+    final Object? elevation = data['elevation'];
     final Map<String, dynamic> hourly = data['hourly'] as Map<String, dynamic>;
     final List<dynamic> times = hourly['time'] as List<dynamic>;
     const Map<String, String> fields = <String, String>{
@@ -56,6 +64,13 @@ class OpenMeteoWeatherService {
       'cloudCover': 'cloud_cover', 'windSpeed': 'wind_speed_10m', 'weatherCode': 'weather_code',
     };
     final Map<String, dynamic> result = <String, dynamic>{
+      'grid': <String, double?>{
+        'latitude': gridLat.toDouble(),
+        'longitude': gridLon.toDouble(),
+        // Unknown elevation stays unknown rather than becoming sea level.
+        'elevation': elevation is num && elevation.isFinite && elevation >= -500 && elevation <= 9000
+            ? elevation.toDouble() : null,
+      },
       'time': <String>[], for (final String key in fields.keys) key: <double>[],
     };
     for (final String field in fields.values) {

@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:hive_ce/hive.dart';
 
+import '../../../../core/data/data_envelope.dart';
 import '../../../../core/error/failure.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/geo_location.dart';
+import '../../../context/domain/entities/observer_elevation.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../data/datasources/open_meteo_weather_service.dart';
 import '../../data/models/weather_cache_entry.dart';
@@ -15,6 +17,7 @@ import '../../data/repositories/cached_weather_repository.dart';
 import '../../data/repositories/weather_repository_impl.dart';
 import '../../domain/entities/hourly_forecast.dart';
 import '../../domain/entities/weather.dart';
+import '../../domain/entities/weather_forecast.dart';
 import '../../domain/repositories/i_weather_repository.dart';
 
 final Provider<Dio> dioProvider = Provider<Dio>((Ref ref) {
@@ -53,6 +56,36 @@ final FutureProvider<List<HourlyForecast>> hourlyForecastProvider = FutureProvid
   final IWeatherRepository repository = ref.watch(weatherRepositoryProvider);
   final Either<Failure, List<HourlyForecast>> result = await repository.getHourlyForecast(context.location);
   return result.fold((Failure failure) => throw failure, (List<HourlyForecast> hours) => hours);
+});
+
+/// Weather for the selected location with availability and provenance.
+final FutureProvider<DataEnvelope<WeatherForecast>> weatherForecastProvider =
+    FutureProvider<DataEnvelope<WeatherForecast>>((Ref ref) async {
+  ref.watch(weatherRevisionProvider);
+  final AstrContext context = await ref.watch(astrContextProvider.future);
+  final IWeatherRepository repository = ref.watch(weatherRepositoryProvider);
+  if (repository is! CachedWeatherRepository) {
+    return const DataEnvelope<WeatherForecast>.failed(FailureReason.unsupportedRequest);
+  }
+  return repository.getForecast(context.location);
+});
+
+/// Elevation of the selected observer, from the weather grid cell. Terrain does
+/// not go stale with the weather, so a retained cell elevation stays available.
+final FutureProvider<DataEnvelope<ObserverElevation>> observerElevationProvider =
+    FutureProvider<DataEnvelope<ObserverElevation>>((Ref ref) async {
+  final DataEnvelope<WeatherForecast> forecast = await ref.watch(weatherForecastProvider.future);
+  final double? metres = forecast.payload?.grid.elevationM;
+  final Provenance? provenance = forecast.provenance;
+  if (metres == null || provenance == null) {
+    return DataEnvelope<ObserverElevation>.failed(forecast.reason ?? FailureReason.providerUnavailable,
+        message: 'Elevation unavailable.');
+  }
+  return DataEnvelope<ObserverElevation>(
+    availability: Availability.available,
+    payload: ObserverElevation(metres: metres, source: ElevationSource.weatherGrid, provenance: provenance),
+    provenance: provenance,
+  );
 });
 
 class WeatherNotifier extends AsyncNotifier<Weather> {

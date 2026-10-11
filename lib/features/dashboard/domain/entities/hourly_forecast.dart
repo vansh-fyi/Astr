@@ -2,8 +2,8 @@ import 'package:equatable/equatable.dart';
 
 /// Hourly weather forecast data.
 ///
-/// The [isStale] flag indicates whether this data is older than 24 hours
-/// and should be displayed with a "stale data" warning (FR-09).
+/// The [isStale] flag marks hours whose fetch time is at least the repository
+/// refresh interval (30 minutes) old, or unprovable (FR-09).
 class HourlyForecast extends Equatable {
 
   const HourlyForecast({
@@ -26,7 +26,7 @@ class HourlyForecast extends Equatable {
   final int seeingScore;
   final String seeingLabel;
 
-  /// Indicates whether this weather data is older than 24 hours (FR-09).
+  /// Whether this hour is due for refresh under the 30-minute policy (FR-09).
   final bool isStale;
   final DateTime? lastUpdated;
   final int? weatherCode;

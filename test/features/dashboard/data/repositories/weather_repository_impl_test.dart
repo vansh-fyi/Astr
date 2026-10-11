@@ -32,7 +32,8 @@ void main() {
     test('should return list of DailyWeatherData when service call is successful', () async {
       // Arrange
       const int count = 168;
-      final Map<String, List<Object>> mockHourlyData = <String, List<Object>>{
+      final Map<String, Object> mockHourlyData = <String, Object>{
+        'grid': <String, double?>{'latitude': 0.0, 'longitude': 0.0, 'elevation': null},
         'time': List.generate(count, (int i) => DateTime.now().add(Duration(hours: i)).toIso8601String()),
         'temperature': List.filled(count, 20.0),
         'humidity': List.filled(count, 50.0),
@@ -77,7 +78,8 @@ void main() {
       // Arrange
       const int count = 24;
       final DateTime now = DateTime.now();
-      final Map<String, List<Object>> mockHourlyData = <String, List<Object>>{
+      final Map<String, Object> mockHourlyData = <String, Object>{
+        'grid': <String, double?>{'latitude': 0.0, 'longitude': 0.0, 'elevation': null},
         'time': List.generate(count, (int i) => now.add(Duration(hours: i)).toIso8601String()),
         'temperature': List.filled(count, 15.0),
         'humidity': List.filled(count, 60.0),

@@ -26,6 +26,7 @@ void main() {
     test('should return Weather with humidity and temperature when service call is successful', () async {
       // Arrange
       final Map<String, dynamic> tHourlyData = <String, dynamic>{
+        'grid': <String, double?>{'latitude': 0.0, 'longitude': 0.0, 'elevation': null},
         'time': <String>[DateTime.now().toUtc().subtract(const Duration(minutes: 1)).toIso8601String()],
         'weatherCode': <double>[0],
         'cloudCover': <double>[10],
