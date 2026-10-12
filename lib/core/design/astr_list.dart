@@ -1,11 +1,114 @@
 import 'package:flutter/material.dart';
 
+import 'astr_feedback.dart';
 import 'astr_glass.dart';
 import 'astr_layout.dart';
 import 'astr_opacity.dart';
 import 'astr_roles.dart';
+import 'astr_screen.dart';
 import 'astr_spacing.dart';
 import 'astr_widgets.dart';
+
+/// Caller-formatted values for one hour; the caller decides which hour is now.
+class AstrHour {
+  const AstrHour(
+      {required this.time,
+      required this.cloud,
+      required this.temperature,
+      required this.wind,
+      required this.seeing,
+      this.now = false});
+  final String time;
+  final String cloud;
+  final String temperature;
+  final String wind;
+  final String seeing;
+  final bool now;
+}
+
+/// The hourly forecast as five flexible columns, with words marking Now.
+/// Empty data is a normal AstrStatus, and numeric readouts use tabular figures.
+class AstrHourlyList extends StatelessWidget {
+  const AstrHourlyList(
+      {super.key,
+      required this.hours,
+      this.title = 'HOURLY FORECAST',
+      this.note});
+  final List<AstrHour> hours;
+  final String title;
+  final String? note;
+  @override
+  Widget build(BuildContext context) {
+    if (hours.isEmpty) {
+      return AstrStatus(
+          kind: AstrStatusKind.empty,
+          title: note ?? 'No hourly forecast for this night');
+    }
+    final TextStyle values = AstrText.labelMd.copyWith(
+        fontFeatures: const <FontFeature>[FontFeature.tabularFigures()]);
+    Widget cell(String value, TextStyle style) => Expanded(
+        child: Text(value,
+            style: style, maxLines: 1, overflow: TextOverflow.ellipsis));
+    return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AstrSpace.f8,
+        children: <Widget>[
+          AstrSectionHeader(title),
+          ClipRRect(
+              borderRadius: BorderRadius.circular(AstrRadius.f13),
+              child: DecoratedBox(
+                  decoration: astrGlassSurface(
+                      radius: AstrRadius.f13, edge: AstrRoles.hair),
+                  child:
+                      Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
+                    Padding(
+                        padding: const EdgeInsets.symmetric(
+                            vertical: AstrSpace.f8, horizontal: AstrSpace.f13),
+                        child: Row(children: <Widget>[
+                          for (final String name in const <String>[
+                            'TIME',
+                            'CLOUD',
+                            'TEMP',
+                            'WIND',
+                            'SEEING'
+                          ])
+                            cell(name, AstrText.labelSm),
+                        ])),
+                    for (final AstrHour hour in hours)
+                      Container(
+                          padding: const EdgeInsets.symmetric(
+                              vertical: AstrSpace.f8,
+                              horizontal: AstrSpace.f13),
+                          decoration: BoxDecoration(
+                              color: hour.now
+                                  ? AstrRoles.accent.withValues(alpha: Mag.m4)
+                                  : null,
+                              border: Border(
+                                  top: BorderSide(color: AstrRoles.hair))),
+                          child: Row(children: <Widget>[
+                            Expanded(
+                                child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    spacing: AstrSpace.f2,
+                                    children: <Widget>[
+                                  if (hour.now) const AstrPill('Now'),
+                                  Text(hour.time,
+                                      style: values,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis),
+                                ])),
+                            cell(hour.cloud, values),
+                            cell(hour.temperature, values),
+                            cell(hour.wind, values),
+                            cell(hour.seeing, values),
+                          ])),
+                  ]))),
+        ]);
+  }
+}
 
 /// A row of a list (the `.app-hour` cell roles): plain glass at least
 /// [AstrSize.touchTarget] tall, with a leading [icon] or [leading] mark, the
@@ -75,7 +178,8 @@ class AstrListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final Color c = tone.color;
     final BorderRadius radius = BorderRadius.circular(AstrRadius.f13);
-    final BoxDecoration glass = astrGlassSurface(radius: AstrRadius.f13, edge: selected ? c : AstrRoles.hair);
+    final BoxDecoration glass = astrGlassSurface(
+        radius: AstrRadius.f13, edge: selected ? c : AstrRoles.hair);
     final Gradient? sheen = glass.gradient;
     final BoxDecoration surface = selected && sheen is LinearGradient
         ? glass.copyWith(
@@ -83,7 +187,8 @@ class AstrListRow extends StatelessWidget {
               begin: sheen.begin,
               end: sheen.end,
               colors: <Color>[
-                for (final Color s in sheen.colors) Color.alphaBlend(c.withValues(alpha: Mag.m4), s),
+                for (final Color s in sheen.colors)
+                  Color.alphaBlend(c.withValues(alpha: Mag.m4), s),
               ],
             ),
           )
@@ -93,7 +198,8 @@ class AstrListRow extends StatelessWidget {
           duration: state.duration,
           curve: Curves.easeOutCubic,
           constraints: const BoxConstraints(minHeight: AstrSize.touchTarget),
-          padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f13, vertical: AstrSpace.f8),
+          padding: const EdgeInsets.symmetric(
+              horizontal: AstrSpace.f13, vertical: AstrSpace.f8),
           decoration: surface.copyWith(
             boxShadow: state.active
                 ? <BoxShadow>[
@@ -118,15 +224,23 @@ class AstrListRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AstrText.heading),
+                    Text(title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AstrText.heading),
                     if (subtitle != null)
-                      Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AstrText.labelSm),
+                      Text(subtitle!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AstrText.labelSm),
                   ],
                 ),
               ),
               if (trailing != null) trailing!,
               if (selected) AstrPill(selectedLabel),
-              if (trailingIcon != null) Icon(trailingIcon, size: AstrSize.iconSmall, color: AstrRoles.muted),
+              if (trailingIcon != null)
+                Icon(trailingIcon,
+                    size: AstrSize.iconSmall, color: AstrRoles.muted),
             ],
           ),
         );
@@ -147,16 +261,22 @@ class AstrListRow extends StatelessWidget {
       enabled: enabled,
       selected: selected ? true : null,
       semanticLabel: semanticLabel,
-      builder: (BuildContext context, AstrPressState state) => TweenAnimationBuilder<double>(
+      builder: (BuildContext context, AstrPressState state) =>
+          TweenAnimationBuilder<double>(
         tween: Tween<double>(end: state.lift(AstrSpace.f2)),
         duration: state.duration,
         curve: Curves.easeOutCubic,
-        builder: (BuildContext context, double dy, Widget? child) => Transform.translate(offset: Offset(0, dy), child: child),
+        builder: (BuildContext context, double dy, Widget? child) =>
+            Transform.translate(offset: Offset(0, dy), child: child),
         child: AnimatedScale(
           scale: state.scale,
           duration: state.duration,
           curve: Curves.easeOutCubic,
-          child: AstrFocusRing(visible: state.focused, color: c, radius: radius, child: cell(state)),
+          child: AstrFocusRing(
+              visible: state.focused,
+              color: c,
+              radius: radius,
+              child: cell(state)),
         ),
       ),
     );
@@ -231,13 +351,18 @@ class AstrChoiceGroup<T> extends StatelessWidget {
               shrinkWrap: true,
               padding: EdgeInsets.zero,
               itemCount: items.length,
-              separatorBuilder: (BuildContext context, int index) => const SizedBox(width: AstrSpace.f8),
+              separatorBuilder: (BuildContext context, int index) =>
+                  const SizedBox(width: AstrSpace.f8),
               itemBuilder: (BuildContext context, int index) => items[index],
             ),
           )
         : Wrap(spacing: AstrSpace.f8, children: items);
 
-    return Semantics(container: true, explicitChildNodes: true, label: semanticLabel, child: group);
+    return Semantics(
+        container: true,
+        explicitChildNodes: true,
+        label: semanticLabel,
+        child: group);
   }
 }
 
@@ -257,7 +382,8 @@ class AstrReadout extends StatelessWidget {
     this.icon,
     this.meter,
     this.state = AstrDataState.data,
-  }) : assert(meter == null || (meter >= 0 && meter <= 1), 'meter is a fraction from 0 to 1');
+  }) : assert(meter == null || (meter >= 0 && meter <= 1),
+            'meter is a fraction from 0 to 1');
 
   final String label;
   final String? value;
@@ -273,12 +399,18 @@ class AstrReadout extends StatelessWidget {
     final bool loading = state == AstrDataState.loading;
     final bool unavailable = state == AstrDataState.unavailable;
     final double? lit = loading || unavailable ? null : meter;
-    final String? note = state == AstrDataState.stale ? (detail ?? 'Stale') : loading ? null : detail;
+    final String? note = state == AstrDataState.stale
+        ? (detail ?? 'Stale')
+        : loading
+            ? null
+            : detail;
 
     return MergeSemantics(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f13, vertical: AstrSpace.f8),
-        decoration: astrGlassSurface(radius: AstrRadius.f13, edge: AstrRoles.hair),
+        padding: const EdgeInsets.symmetric(
+            horizontal: AstrSpace.f13, vertical: AstrSpace.f8),
+        decoration:
+            astrGlassSurface(radius: AstrRadius.f13, edge: AstrRoles.hair),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -287,24 +419,40 @@ class AstrReadout extends StatelessWidget {
             Row(
               spacing: AstrSpace.f5,
               children: <Widget>[
-                Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AstrText.labelSm)),
-                if (icon != null) Icon(icon, size: AstrSize.iconSmall, color: AstrRoles.muted),
+                Expanded(
+                    child: Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AstrText.labelSm)),
+                if (icon != null)
+                  Icon(icon, size: AstrSize.iconSmall, color: AstrRoles.muted),
               ],
             ),
             if (loading)
               const Align(alignment: Alignment.centerLeft, child: AstrSpinner())
             else if (unavailable)
-              Text('Unavailable', maxLines: 1, overflow: TextOverflow.ellipsis, style: AstrText.title)
+              Text('Unavailable',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AstrText.title)
             else if (value != null)
-              Text(value!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AstrText.title),
-            if (note != null) Text(note, maxLines: 2, overflow: TextOverflow.ellipsis, style: AstrText.labelSm),
+              Text(value!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AstrText.title),
+            if (note != null)
+              Text(note,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AstrText.labelSm),
             if (lit != null)
               Semantics(
                 value: '${(lit * 100).round()}%',
                 child: Container(
                   height: AstrSpace.f5,
                   alignment: Alignment.centerLeft,
-                  decoration: ShapeDecoration(shape: const StadiumBorder(), color: AstrRoles.track),
+                  decoration: ShapeDecoration(
+                      shape: const StadiumBorder(), color: AstrRoles.track),
                   child: FractionallySizedBox(
                     widthFactor: lit,
                     heightFactor: 1,
@@ -338,7 +486,8 @@ class AstrReadoutGrid extends StatelessWidget {
   static int columnsFor(double width, int count) {
     if (count < 1) return 1;
     if (!width.isFinite) return count;
-    final int fit = ((width + AstrSpace.f8) / (AstrSpace.f144 + AstrSpace.f8)).floor();
+    final int fit =
+        ((width + AstrSpace.f8) / (AstrSpace.f144 + AstrSpace.f8)).floor();
     return fit.clamp(1, count);
   }
 
@@ -361,7 +510,10 @@ class AstrReadoutGrid extends StatelessWidget {
                 spacing: AstrSpace.f8,
                 children: <Widget>[
                   for (int i = start; i < start + columns; i++)
-                    Expanded(child: i < children.length ? children[i] : const SizedBox.shrink()),
+                    Expanded(
+                        child: i < children.length
+                            ? children[i]
+                            : const SizedBox.shrink()),
                 ],
               ),
           ],
