@@ -1,3 +1,6 @@
+import 'package:astr/core/design/astr_glass.dart';
+import 'package:astr/core/design/astr_graph.dart';
+import 'package:astr/core/design/astr_spacing.dart';
 import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:astr/features/catalog/domain/entities/time_range.dart';
 import 'package:astr/features/catalog/domain/entities/visibility_graph_data.dart';
@@ -11,149 +14,44 @@ import 'package:mockito/mockito.dart';
 import 'visibility_graph_painter_test.mocks.dart';
 
 void main() {
-  final DateTime startTime = DateTime(2025, 12, 3, 18); // 6 PM
-  final DateTime endTime = DateTime(2025, 12, 4, 6); // 6 AM (12 hours)
-  
-  // Sample Data: Simple linear rise from 0 to 90 degrees over 6 hours, then set
-  // 18:00 -> 0 deg
-  // 00:00 -> 90 deg
-  // 06:00 -> 0 deg
-  final List<GraphPoint> objectCurve = <GraphPoint>[
-    GraphPoint(time: startTime, value: 0),
-    GraphPoint(time: startTime.add(const Duration(hours: 6)), value: 90), // Peak at midnight
-    GraphPoint(time: endTime, value: 0),
-  ];
+  final DateTime start = DateTime(2025, 12, 3, 18);
+  final DateTime end = DateTime(2025, 12, 4, 6);
+  final VisibilityGraphData data = VisibilityGraphData(objectCurve: <GraphPoint>[
+    GraphPoint(time: start, value: 0), GraphPoint(time: start.add(const Duration(hours: 6)), value: 90), GraphPoint(time: end, value: 0),
+  ], moonCurve: const <GraphPoint>[], optimalWindows: const <TimeRange>[]);
+  VisibilityGraphPainter painter({DateTime? now, AstrTone tone = AstrTone.deepSpace, double pulse = 0, VisibilityGraphData? curve}) => VisibilityGraphPainter(
+    data: curve ?? data, scrubberPosition: -1, startTime: start, endTime: end, currentTime: now ?? start.add(const Duration(hours: 3)), tone: tone, pulse: pulse);
 
-  final VisibilityGraphData data = VisibilityGraphData(
-    objectCurve: objectCurve,
-    moonCurve: <GraphPoint>[],
-    optimalWindows: <TimeRange>[],
-  );
-
-  test('VisibilityGraphPainter draws current position indicator at correct coordinates', () {
+  test('current position is interpolated at the expected coordinates', () {
     final MockCanvas canvas = MockCanvas();
-    const Size size = Size(400, 200); // 400px width, 200px height
-    
-    // Test Time: 21:00 (3 hours after start)
-    // This is 25% of the total 12-hour duration.
-    // X should be 0.25 * 400 = 100.
-    // Altitude at 21:00 should be 45 degrees (halfway between 0 and 90).
-    // Y should be height - (45/90 * height) = 200 - (0.5 * 200) = 100.
-    final DateTime currentTime = startTime.add(const Duration(hours: 3));
-
-    final VisibilityGraphPainter painter = VisibilityGraphPainter(
-      data: data,
-      scrubberPosition: -1,
-      startTime: startTime,
-      endTime: endTime,
-      currentTime: currentTime,
-      highlightColor: Colors.orange,
-    );
-
-    painter.paint(canvas, size);
-
-    // Verify drawCircle calls for the indicator
-    // We expect 3 calls: Glow (radius 8), Stroke (radius 5), Fill (radius 5)
-    
-    // Verify Glow
-    verify(canvas.drawCircle(
-      const Offset(100, 130.0), 
-      8, 
-      argThat(isA<Paint>()),
-    )).called(1);
-
-    // Verify Stroke & Fill (Radius 5)
-    verify(canvas.drawCircle(
-      const Offset(100, 130.0), 
-      5, 
-      argThat(isA<Paint>()),
-    )).called(2);
+    painter().paint(canvas, const Size(400, 200));
+    verify(canvas.drawCircle(const Offset(100, 130), AstrSpace.f8, any)).called(1);
+    verify(canvas.drawCircle(const Offset(100, 130), AstrSpace.f5, any)).called(2);
   });
-
-  test('VisibilityGraphPainter uses correct highlight color', () {
+  test('object curve uses its named tone and f3/f5 strokes', () {
     final MockCanvas canvas = MockCanvas();
-    const Size size = Size(400, 200);
-    final DateTime currentTime = startTime.add(const Duration(hours: 3));
-
-    final VisibilityGraphPainter painter = VisibilityGraphPainter(
-      data: data,
-      scrubberPosition: -1,
-      startTime: startTime,
-      endTime: endTime,
-      currentTime: currentTime,
-      highlightColor: Colors.blue, // Testing Blue
-    );
-
-    painter.paint(canvas, size);
-
-    // Capture the Paint object used for the stroke
-    final VerificationResult paintVerification = verify(canvas.drawCircle(
-      any, 
-      5, 
-      captureAny,
-    ));
-    
-    paintVerification.called(3); // Glow, Stroke, Fill
-    
-    // Check captured paints
-    final List<Paint> paints = paintVerification.captured.cast<Paint>();
-    expect(paints.length, 3);
-
-    // Debug: Print styles and colors if needed (can't see console easily, so rely on logic)
-    
-    // Find Stroke (Blue)
-    final Paint strokePaint = paints.firstWhere((Paint p) => 
-      p.style == PaintingStyle.stroke && 
-      p.color.value == Colors.blue.value,
-      orElse: () => throw Exception('Stroke paint not found. Paints: ${paints.map((Paint p) => '${p.style}, ${p.color}').toList()}'),
-    );
-    
-    // Find Fill (White)
-    final Paint fillPaint = paints.firstWhere((Paint p) => 
-      p.style == PaintingStyle.fill && 
-      p.color.value == Colors.white.value &&
-      p.maskFilter == null, // Ensure it's not the glow (glow might be fill? No, glow is drawCircle with mask)
-      orElse: () => throw Exception('Fill paint not found'),
-    );
-    
-    // Find Glow (Remaining one)
-    final Paint glowPaint = paints.firstWhere((Paint p) => 
-      p != strokePaint && p != fillPaint,
-      orElse: () => throw Exception('Glow paint not found'),
-    );
-    
-    expect(strokePaint.strokeWidth, 3);
-    expect(glowPaint.color.value & 0x00FFFFFF, Colors.blue.value & 0x00FFFFFF); // Check RGB matches Blue
-    // expect(glowPaint.color.alpha, lessThan(255)); // Check it has transparency (Flaky in test env)
+    painter(tone: AstrTone.oxygenAirglow).paint(canvas, const Size(400, 200));
+    final List<Paint> paints = verify(canvas.drawPath(any, captureAny)).captured.cast<Paint>();
+    expect(paints.where((Paint p) => p.strokeWidth == AstrSpace.f3 && p.color == AstrTone.oxygenAirglow.color), isNotEmpty);
+    expect(paints.where((Paint p) => p.strokeWidth == AstrSpace.f5 && p.color == AstrTone.oxygenAirglow.color && p.maskFilter != null), isNotEmpty);
+    final List<Paint> circles = verify(canvas.drawCircle(const Offset(100, 130), AstrSpace.f5, captureAny)).captured.cast<Paint>();
+    expect(circles.any((Paint p) => p.style == PaintingStyle.fill && p.color == AstrGraphColors.ink), isTrue);
+    expect(circles.any((Paint p) => p.style == PaintingStyle.stroke && p.strokeWidth == AstrSpace.f3 && p.color == AstrTone.oxygenAirglow.color), isTrue);
   });
-
-  test('VisibilityGraphPainter does NOT draw indicator if time is out of range', () {
+  test('outside the window there is no current-position indicator', () {
     final MockCanvas canvas = MockCanvas();
-    const Size size = Size(400, 200);
-    
-    // Time before start
-    final DateTime currentTime = startTime.subtract(const Duration(hours: 1));
-
-    final VisibilityGraphPainter painter = VisibilityGraphPainter(
-      data: data,
-      scrubberPosition: -1,
-      startTime: startTime,
-      endTime: endTime,
-      currentTime: currentTime,
-    );
-
-    painter.paint(canvas, size);
-
-    // Should verify NO drawCircle calls for the indicator logic
-    // Note: Other things might draw circles (Peak indicator, Moon rise), so we need to be careful.
-    // In our test data, peak is at midnight (inside range), so peak indicator might draw.
-    // But our currentTime is outside range, so NO indicator should be drawn.
-    
-    // Let's check specifically that no circle is drawn at the "would be" coordinates (-something X)
-    verifyNever(canvas.drawCircle(
-      argThat(predicate((Offset offset) => offset.dx < 0)), 
-      any, 
-      any,
-    ));
+    painter(now: start.subtract(const Duration(hours: 1))).paint(canvas, const Size(400, 200));
+    verifyNever(canvas.drawCircle(argThat(predicate<Offset>((Offset p) => p.dx < 0)), any, any));
+  });
+  test('missing cloud data draws no fabricated path', () {
+    final MockCanvas canvas = MockCanvas();
+    painter(curve: const VisibilityGraphData(objectCurve: <GraphPoint>[], moonCurve: <GraphPoint>[], optimalWindows: <TimeRange>[]),
+      now: start.subtract(const Duration(hours: 1))).paint(canvas, const Size(400, 200));
+    verifyNever(canvas.drawPath(any, any));
+  });
+  test('tone and pulse changes trigger repaint', () {
+    expect(painter(tone: AstrTone.auroraPink).shouldRepaint(painter()), isTrue);
+    expect(painter(pulse: 0.5).shouldRepaint(painter()), isTrue);
+    expect(painter().shouldRepaint(painter()), isFalse);
   });
 }
