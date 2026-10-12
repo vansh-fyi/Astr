@@ -78,15 +78,22 @@ void main() {
       visibilityIndex: 1, brightnessRatio: 0.05, mpsas: 21.9, source: LightPollutionSource.precise, zone: '1');
   const Provenance tProv = Provenance(provider: 'open-meteo', schemaVersion: 1);
 
-  DataEnvelope<WeatherForecast> weather({double cloud = 5, Availability availability = Availability.available}) =>
+  /// [phase] shifts the hour marks off the UTC hour, as Open-Meteo's local hours are in UTC+5:30;
+  /// [count] hours from 17:00 UTC (plus [phase]).
+  DataEnvelope<WeatherForecast> weather({
+    double cloud = 5,
+    Availability availability = Availability.available,
+    Duration phase = Duration.zero,
+    int count = 14,
+  }) =>
       DataEnvelope<WeatherForecast>(
         availability: availability,
         payload: WeatherForecast(
           grid: const WeatherGrid(latitude: 51.5, longitude: 0, elevationM: 30),
           hours: <HourlyForecast>[
-            for (int i = 0; i < 14; i++)
+            for (int i = 0; i < count; i++)
               HourlyForecast(
-                time: DateTime.utc(2026, 10, 11, 17).add(Duration(hours: i)),
+                time: DateTime.utc(2026, 10, 11, 17).add(phase).add(Duration(hours: i)),
                 cloudCover: cloud, temperatureC: 10, humidity: 50, windSpeedKph: 5, seeingScore: 5, seeingLabel: 'Good'),
           ],
         ),
@@ -125,6 +132,19 @@ void main() {
     expect(result.payload!.state, SkyState.milkyWayVisible);
     expect(result.payload!.windowStart, DateTime.utc(2026, 10, 11, 20));
     expect(result.payload!.darkHours, 8);
+  });
+
+  test('a forecast on half-hour UTC marks still covers the night', () async {
+    // India (UTC+5:30): Open-Meteo's local hours fall at :30 UTC.
+    final DataEnvelope<SkyVerdict> result = await verdict(forecast: weather(phase: const Duration(minutes: 30)));
+    expect(result.payload, isNotNull, reason: result.message);
+    expect(result.payload!.state, SkyState.milkyWayVisible);
+  });
+
+  test('a forecast that stops before sunrise withholds the verdict', () async {
+    final DataEnvelope<SkyVerdict> result = await verdict(forecast: weather(count: 6));
+    expect(result.payload, isNull);
+    expect(result.message, 'Weather does not cover tonight');
   });
 
   test('missing zone coverage withholds the verdict', () async {

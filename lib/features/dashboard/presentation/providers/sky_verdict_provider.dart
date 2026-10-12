@@ -54,14 +54,16 @@ final FutureProvider<DataEnvelope<SkyVerdict>> skyVerdictProvider =
 
   final AstronomyState astronomy = await ref.watch(astronomyProvider.future);
 
-  // Every hour that overlaps the night, on the forecast's UTC hour marks.
+  // Every hour that overlaps the night, on the forecast's own hour marks:
+  // Open-Meteo returns local hours, which fall at :30 or :45 UTC in zones
+  // such as India or Nepal. A missing hour stays missing (weatherHours gap).
   final DateTime start = observingNight.start.toUtc();
   final DateTime end = observingNight.end.toUtc();
+  final int phaseMinutes = forecast.hours.isEmpty ? 0 : forecast.hours.first.time.toUtc().minute;
+  DateTime firstHour = DateTime.utc(start.year, start.month, start.day, start.hour, phaseMinutes);
+  if (firstHour.isAfter(start)) firstHour = firstHour.subtract(const Duration(hours: 1));
   final List<DateTime> hours = <DateTime>[
-    for (DateTime h = DateTime.utc(start.year, start.month, start.day, start.hour);
-        h.isBefore(end);
-        h = h.add(const Duration(hours: 1)))
-      h,
+    for (DateTime h = firstHour; h.isBefore(end); h = h.add(const Duration(hours: 1))) h,
   ];
   final IObservingEphemeris ephemeris = ref.watch(observingEphemerisProvider);
   final double lat = selection.location.latitude;
