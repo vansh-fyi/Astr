@@ -1,8 +1,8 @@
-import 'package:fpdart/fpdart.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
+import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/error/failure.dart';
-import '../../../astronomy/domain/services/astronomy_service.dart';
+import '../../../astronomy/domain/services/i_observing_ephemeris.dart';
 import '../../../context/domain/entities/geo_location.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/graph_point.dart';

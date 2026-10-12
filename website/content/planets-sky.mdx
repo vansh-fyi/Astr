@@ -10,8 +10,8 @@ export const meta = {
     { id: "night", title: "The night window" },
     { id: "moon", title: "Moon phase and the moon curve" },
     { id: "catalogue", title: "The catalogue today" },
-    { id: "licence", title: "The licence problem" },
-    { id: "target", title: "The plan" },
+    { id: "licence", title: "Licences" },
+    { id: "target", title: "What is still open" },
     { id: "implementation", title: "Implementation" },
   ],
 };
@@ -34,40 +34,54 @@ Everything about where things are, and when, is computed on the device. Nothing 
 
 <DocSection id="method" title="Method today">
 
-The app uses the Swiss Ephemeris through the `sweph` package. A position is a call to the ephemeris for a body at a Julian day, then a conversion from equatorial coordinates to altitude and azimuth for the observer.
+The app reads **JPL's DE442s planetary ephemeris** with its own Dart code and turns the vectors into a sky position through a chain of corrections. The file ships unmodified inside the app: 32,701,440 bytes, covering 1849-12-26 to 2150-01-22, read in place without copying.
 
 <DocTable
-  head={["Step", "Swiss Ephemeris call"]}
+  head={["Step", "What the app does"]}
   rows={[
-    ["Julian day from a UTC time", "`swe_julday`"],
-    ["Position of a body", "`swe_calc_ut`, equatorial coordinates from the Swiss Ephemeris files"],
-    ["Altitude and azimuth", "`swe_azalt` from equatorial coordinates for the observer; the app uses the true altitude, without refraction"],
-    ["Rise, set and transit", "`swe_rise_trans` with the topocentric flag; the pressure and temperature arguments are left at 0"],
-    ["Moon phase and illuminated fraction", "`swe_pheno_ut`, element 1"],
+    ["Time scales", "UTC to TT through the leap-second table (verified to 2027-07-01; later instants are flagged), then TT to TDB. UT1 is taken equal to UTC, a policy that costs at most 0.9 seconds of Earth rotation"],
+    ["Body position", "Chebyshev segments from DE442s, solar-system barycentric in the J2000 frame"],
+    ["Observer", "the site on the WGS84 ellipsoid at height 0, rotated into the sky frame with IAU 2006 precession and IAU 2000B nutation, ported from ERFA; no polar motion"],
+    ["Apparent direction", "light time from the observer to the body, then stellar and diurnal aberration"],
+    ["Altitude and azimuth", "the local ellipsoid horizon; altitudes are geometric, without refraction"],
+    ["Rise and set", "a 10-minute scan for crossings of a standard altitude, each refined by bisection to 0.1 seconds"],
+    ["Moon illuminated fraction", "from the Sun–Moon–Earth phase angle $i$ as $(1 + \\cos i)/2$"],
   ]}
 />
 
-Fixed objects such as stars and deep-sky objects skip the ephemeris and go straight to `swe_azalt` with their right ascension and declination. The bundled catalogue stores no proper motion, so positions are used as given.
+The standard altitudes are common almanac practice and a **proposal** for owner review: $h_0 = -0.8333^\circ$ for the Sun (34′ of refraction plus a 16′ semidiameter), $h_0 = -34' - s_\text{Moon}$ for the Moon, where $s_\text{Moon}$ is its topocentric semidiameter, and $h_0 = -34'$ for planets and stars. A search returns the events in time order, or that the body stayed above or below $h_0$ throughout. It never returns an invented time.
 
-One accuracy note: rise and set use the topocentric flag, but the 15-minute altitude trajectories take geocentric positions and only then convert for the observer. For the Moon that leaves out parallax, which is up to about one degree, so the moon curve can differ from the true altitude by that much (the size of the effect is from general astronomy, **unverified** here).
+DE442s holds the Sun, Mercury, Venus, the Moon and Earth themselves, but only the **system barycentres** of Mars to Pluto. The app uses those barycentres in place of the planets. Seen from Earth, the offset is at most 0.11″: measured for Pluto at 0.1025″, and estimated for the others with a margin. Fixed objects such as stars and deep-sky objects go through the same aberration and horizon steps from their catalogue right ascension and declination. The bundled catalogue stores no proper motion or parallax, so its positions are used as given.
+
+<DocTable
+  head={["Check against an independent reference", "Cases", "Largest difference", "Limit"]}
+  rows={[
+    ["Altitude and azimuth vs CSPICE `azlcpo` with measured Earth orientation and IERS UT1", "180", "0.43″", "1″"],
+    ["The same with the app's UT1 = UTC policy", "180", "8.8″", "20″"],
+    ["Rise and set times vs the same definitions on CSPICE altitudes", "72 windows, 132 events", "0.15 s, no outcome mismatches", "5 s"],
+    ["Moon illuminated fraction vs CSPICE `phaseq`", "per fixture", "below $10^{-6}$", "$10^{-6}$"],
+  ]}
+/>
+
+The sites cover sea level to 4,205 m, the tropics, the Arctic and the antimeridian, between 2005 and 2026. Dates outside that span are not yet tested. The refraction convention is not checked against observations.
 
 </DocSection>
 
 <DocSection id="time" title="Time and place">
 
-A location's time zone comes from its coordinates, and "midnight" for a date is local midnight converted to UTC, so daylight saving shifts are handled by the time-zone database and not by hand. Altitudes are true altitudes. The sky model needs altitude, azimuth and the Moon's illuminated fraction, and these are what the ephemeris returns.
+A location's time zone comes from its coordinates, and "midnight" for a date is local midnight converted to UTC, so daylight saving shifts are handled by the time-zone database and not by hand. Altitudes are geometric, without refraction. The sky model needs altitude, azimuth and the Moon's illuminated fraction, and these are what the ephemeris returns. The observer's height is taken as 0 m on the ellipsoid, because the interface carries no height yet; for the Moon from a 3 km site that moves its position by less than 2″.
 
 </DocSection>
 
 <DocSection id="night" title="The night window">
 
-The night runs from a sunset to the next sunrise. Each night is framed from local noon to the next local noon, so a sunset after midnight still belongs to the evening before. Before noon, the night that began yesterday evening is shown until its sunrise, and after that the coming night. In polar night a missing sunset or sunrise is bounded by the frame and flagged, never assumed. In polar day there is no night and no verdict. The window uses sunset and sunrise, not the astronomical-darkness limit of −18° that the [sky model](/sky-states) applies hour by hour inside it.
+The night runs from a sunset to the next sunrise. Each night is framed from local noon to the next local noon, so a sunset after midnight still belongs to the evening before. Before noon, the night that began yesterday evening is shown until its sunrise, and after that the coming night. In polar night a missing sunset or sunrise is bounded by the frame and flagged, never assumed. In polar day there is no night and no verdict. The night uses the Sun's standard altitude above, sampled from the same chain. It uses sunset and sunrise, not the astronomical-darkness limit of −18° that the [sky model](/sky-states) applies hour by hour inside it.
 
 </DocSection>
 
 <DocSection id="moon" title="Moon phase and the moon curve">
 
-The moon's illuminated fraction comes from the phase function: 0 at new moon, 1 at full. The phase angle, used to name the phase, comes from the same ephemeris.
+The moon's illuminated fraction comes from the phase function: 0 at new moon, 1 at full. The phase angle used to name the phase is the Moon's elongation from the Sun along the ecliptic of date, 0° to 360°, from the same chain.
 
 <Gallery>
   <AppMoonCard angle={0} />
@@ -102,20 +116,28 @@ That is a seed, not a catalogue. The object corpus is a core goal of the project
 
 </DocSection>
 
-<DocSection id="licence" title="The licence problem">
+<DocSection id="licence" title="Licences">
 
-The Swiss Ephemeris is dual-licensed: GNU AGPL, which would put the whole app under the AGPL, or a paid Professional License. The choice must be made before distributing. The `sweph` package carries the same terms. The app is licensed under Apache-2.0, and AGPL-licensed code is a known conflict with store terms, so a store build must not include it. This is recorded in the repository's NOTICE file.
+Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU AGPL or a paid licence, and could not ship in an Apache-2.0 app. It has been removed from the code and the dependencies, and a test fails if it returns. Everything that replaced it can be redistributed:
+
+<DocTable
+  head={["Part", "Source", "Terms"]}
+  rows={[
+    ["Planetary ephemeris", "DE442s from NASA/JPL, through NAIF", "NAIF permits redistribution of unmodified kernels; the file is shipped unmodified, with its hash pinned"],
+    ["Precession, nutation, sidereal time", "ported from ERFA 2.0.1", "BSD 3-clause, reproduced in NOTICE"],
+    ["Planet magnitudes", "formulas ported from Astronomy Engine 2.1.19", "MIT, reproduced in NOTICE"],
+  ]}
+/>
 
 </DocSection>
 
-<DocSection id="target" title="The plan">
+<DocSection id="target" title="What is still open">
 
-The decision is to replace the ephemeris with a free, permanent one built on **JPL's planetary ephemerides** (DE440), read by the app's own code. DE440 is NASA/JPL data for 1550 to 2650 in a file of about 128 MB. A reduced file, DE440s, is about 31 MB and covers 1849 to 2150 with no loss of precision in that range. Positions are stored as Chebyshev polynomials, which are simple to evaluate. The public-domain status of the files should be confirmed before relying on it (**unverified**).
-
-- **Frame transforms** (precession and nutation, sidereal time, aberration, light time, refraction, topocentric correction) will be ported from the IERS Conventions and the BSD-licensed ERFA library. The star map needs them too.
-- **Small bodies**: orbital elements from the JPL Small-Body Database and the Minor Planet Center, advanced as two-body orbits, with hyperbolic orbits for interstellar objects. **Satellites**: CelesTrak data with SGP4.
-- **Fallback**: Astronomy Engine (MIT licence, about one arcminute) if the new reader slips. One arcminute is less than a pixel on a phone showing a 60° field of view.
-- **Tests**: JPL Horizons output as the reference, with `sweph` used only as a comparison in development and never shipped.
+- **Release builds**: the Android and iOS release artifacts must still be inspected to confirm that no Swiss code or data remains.
+- **Typed events in the interface**: the search returns typed outcomes, but the app interface still reports a missing rise or set as an empty value.
+- **Planet centres**: Mars to Pluto use their system barycentres, as above. Centres need supplementary satellite kernels.
+- **Observer height and UT1**: both are policies today, height 0 and UT1 = UTC, with the errors stated above.
+- **Small bodies and satellites** (planned): orbital elements from the JPL Small-Body Database and the Minor Planet Center, advanced as two-body orbits; satellites from CelesTrak data with SGP4.
 
 </DocSection>
 
@@ -123,9 +145,9 @@ The decision is to replace the ephemeris with a free, permanent one built on **J
 
 Excerpts of the real files, cut out by name, copied into the site and checked against the repository on every build.
 
-<CodeTabs labels={["Ephemeris service", "Visibility windows"]} second={<SourceExcerpt file="lib/features/catalog/data/services/visibility_service_impl.dart" symbols={["calculateVisibility"]} />}>
+<CodeTabs labels={["Ephemeris service", "Night window"]} second={<SourceExcerpt file="lib/features/astronomy/domain/logic/observing_night_logic.dart" symbols={["observingNightFrom", "observingNightAt"]} />}>
 
-<SourceExcerpt file="lib/features/astronomy/domain/services/astronomy_service.dart" symbols={["calculateRiseSetTransit", "calculateAltitudeTrajectory", "calculateMoonTrajectory", "getMoonPhase", "getObservingNight", "observingNightFor"]} />
+<SourceExcerpt file="lib/features/astronomy/data/jpl_observing_ephemeris.dart" symbols={["naifId", "calculateAltitudeTrajectory", "calculateRiseSetTransit", "getObservingNight"]} />
 
 </CodeTabs>
 
