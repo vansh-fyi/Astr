@@ -10,43 +10,87 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 
-@GenerateNiceMocks(<MockSpec>[MockSpec<Canvas>()])
+@GenerateNiceMocks(<MockSpec<Canvas>>[MockSpec<Canvas>()])
 import 'visibility_graph_painter_test.mocks.dart';
 
 void main() {
   final DateTime start = DateTime(2025, 12, 3, 18);
   final DateTime end = DateTime(2025, 12, 4, 6);
-  final VisibilityGraphData data = VisibilityGraphData(objectCurve: <GraphPoint>[
-    GraphPoint(time: start, value: 0), GraphPoint(time: start.add(const Duration(hours: 6)), value: 90), GraphPoint(time: end, value: 0),
+  final VisibilityGraphData data =
+      VisibilityGraphData(objectCurve: <GraphPoint>[
+    GraphPoint(time: start, value: 0),
+    GraphPoint(time: start.add(const Duration(hours: 6)), value: 90),
+    GraphPoint(time: end, value: 0),
   ], moonCurve: const <GraphPoint>[], optimalWindows: const <TimeRange>[]);
-  VisibilityGraphPainter painter({DateTime? now, AstrTone tone = AstrTone.deepSpace, double pulse = 0, VisibilityGraphData? curve}) => VisibilityGraphPainter(
-    data: curve ?? data, scrubberPosition: -1, startTime: start, endTime: end, currentTime: now ?? start.add(const Duration(hours: 3)), tone: tone, pulse: pulse);
+  VisibilityGraphPainter painter(
+          {DateTime? now,
+          AstrTone tone = AstrTone.deepSpace,
+          double pulse = 0,
+          VisibilityGraphData? curve}) =>
+      VisibilityGraphPainter(
+          data: curve ?? data,
+          scrubberPosition: -1,
+          startTime: start,
+          endTime: end,
+          currentTime: now ?? start.add(const Duration(hours: 3)),
+          tone: tone,
+          pulse: pulse);
 
   test('current position is interpolated at the expected coordinates', () {
     final MockCanvas canvas = MockCanvas();
     painter().paint(canvas, const Size(400, 200));
-    verify(canvas.drawCircle(const Offset(100, 130), AstrSpace.f8, any)).called(1);
-    verify(canvas.drawCircle(const Offset(100, 130), AstrSpace.f5, any)).called(2);
+    verify(canvas.drawCircle(const Offset(100, 130), AstrSpace.f8, any))
+        .called(1);
+    verify(canvas.drawCircle(const Offset(100, 130), AstrSpace.f5, any))
+        .called(2);
   });
   test('object curve uses its named tone and f3/f5 strokes', () {
     final MockCanvas canvas = MockCanvas();
     painter(tone: AstrTone.oxygenAirglow).paint(canvas, const Size(400, 200));
-    final List<Paint> paints = verify(canvas.drawPath(any, captureAny)).captured.cast<Paint>();
-    expect(paints.where((Paint p) => p.strokeWidth == AstrSpace.f3 && p.color == AstrTone.oxygenAirglow.color), isNotEmpty);
-    expect(paints.where((Paint p) => p.strokeWidth == AstrSpace.f5 && p.color == AstrTone.oxygenAirglow.color && p.maskFilter != null), isNotEmpty);
-    final List<Paint> circles = verify(canvas.drawCircle(const Offset(100, 130), AstrSpace.f5, captureAny)).captured.cast<Paint>();
-    expect(circles.any((Paint p) => p.style == PaintingStyle.fill && p.color == AstrGraphColors.ink), isTrue);
-    expect(circles.any((Paint p) => p.style == PaintingStyle.stroke && p.strokeWidth == AstrSpace.f3 && p.color == AstrTone.oxygenAirglow.color), isTrue);
+    final List<Paint> paints =
+        verify(canvas.drawPath(any, captureAny)).captured.cast<Paint>();
+    expect(
+        paints.where((Paint p) =>
+            p.strokeWidth == AstrSpace.f3 &&
+            p.color.toARGB32() == AstrTone.oxygenAirglow.color.toARGB32()),
+        isNotEmpty);
+    expect(
+        paints.where((Paint p) =>
+            p.strokeWidth == AstrSpace.f5 &&
+            p.color.toARGB32() == AstrTone.oxygenAirglow.color.toARGB32() &&
+            p.maskFilter != null),
+        isNotEmpty);
+    final List<Paint> circles = verify(
+            canvas.drawCircle(const Offset(100, 130), AstrSpace.f5, captureAny))
+        .captured
+        .cast<Paint>();
+    expect(
+        circles.any((Paint p) =>
+            p.style == PaintingStyle.fill && p.color.toARGB32() == AstrGraphColors.ink.toARGB32()),
+        isTrue);
+    expect(
+        circles.any((Paint p) =>
+            p.style == PaintingStyle.stroke &&
+            p.strokeWidth == AstrSpace.f3 &&
+            p.color.toARGB32() == AstrTone.oxygenAirglow.color.toARGB32()),
+        isTrue);
   });
   test('outside the window there is no current-position indicator', () {
     final MockCanvas canvas = MockCanvas();
-    painter(now: start.subtract(const Duration(hours: 1))).paint(canvas, const Size(400, 200));
-    verifyNever(canvas.drawCircle(argThat(predicate<Offset>((Offset p) => p.dx < 0)), any, any));
+    painter(now: start.subtract(const Duration(hours: 1)))
+        .paint(canvas, const Size(400, 200));
+    verifyNever(canvas.drawCircle(
+        argThat(predicate<Offset>((Offset p) => p.dx < 0)), any, any));
   });
   test('missing cloud data draws no fabricated path', () {
     final MockCanvas canvas = MockCanvas();
-    painter(curve: const VisibilityGraphData(objectCurve: <GraphPoint>[], moonCurve: <GraphPoint>[], optimalWindows: <TimeRange>[]),
-      now: start.subtract(const Duration(hours: 1))).paint(canvas, const Size(400, 200));
+    painter(
+            curve: const VisibilityGraphData(
+                objectCurve: <GraphPoint>[],
+                moonCurve: <GraphPoint>[],
+                optimalWindows: <TimeRange>[]),
+            now: start.subtract(const Duration(hours: 1)))
+        .paint(canvas, const Size(400, 200));
     verifyNever(canvas.drawPath(any, any));
   });
   test('tone and pulse changes trigger repaint', () {

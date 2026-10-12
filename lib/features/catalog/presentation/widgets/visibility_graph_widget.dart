@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/design/astr_glass.dart';
 
 import '../../../dashboard/domain/entities/hourly_forecast.dart';
 import '../../../dashboard/presentation/providers/weather_provider.dart';
@@ -225,7 +226,7 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
                               startTime: startTime,
                               endTime: endTime,
                               currentTime: DateTime.now(),
-                              highlightColor: highlightColor,
+                              tone: AstrTone.deepSpace,
                               cloudCoverData: cloudCoverData,
                             ),
                           ),
