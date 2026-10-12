@@ -1,0 +1,372 @@
+import 'package:flutter/material.dart';
+
+import 'astr_glass.dart';
+import 'astr_layout.dart';
+import 'astr_opacity.dart';
+import 'astr_roles.dart';
+import 'astr_spacing.dart';
+import 'astr_widgets.dart';
+
+/// A row of a list (the `.app-hour` cell roles): plain glass at least
+/// [AstrSize.touchTarget] tall, with a leading [icon] or [leading] mark, the
+/// [title] and an optional [subtitle], then [trailing], the selected pill and
+/// a [trailingIcon] at the end.
+///
+/// With [onPressed] or [onLongPress] it is pressable: hovered, it lifts by 2
+/// and glows in its [tone]; pressed, it squeezes to 0.97 and glows
+/// (`.app-hour:active`); focused from the keyboard, it shows a ring in its
+/// tone; disabled is [Mag.m2]. It never glows at rest. Without callbacks it is
+/// a static row: not a button, full strength unless [enabled] is false.
+///
+/// [selected] draws the tone edge and a wash of the tone over the sheen
+/// (`.app-hour[aria-pressed="true"]`), and also shows [selectedLabel] in a pill
+/// and reports the selected state, so the meaning never rests on the hue.
+class AstrListRow extends StatelessWidget {
+  const AstrListRow({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.icon,
+    this.leading,
+    this.trailing,
+    this.trailingIcon,
+    this.selected = false,
+    this.selectedLabel = 'Selected',
+    this.tone = AstrTone.deepSpace,
+    this.onPressed,
+    this.onLongPress,
+    this.enabled = true,
+    this.semanticLabel,
+  });
+
+  final String title;
+
+  /// A second line, up to two lines, at the small label step.
+  final String? subtitle;
+
+  /// A glyph at the start, drawn at [AstrSize.icon] in the [tone].
+  final IconData? icon;
+
+  /// A mark at the start, held in an [AstrSize.mark] square. Ignored when
+  /// [icon] is set.
+  final Widget? leading;
+
+  /// A widget at the end, such as a value or a pill.
+  final Widget? trailing;
+
+  /// A glyph at the very end, such as a chevron, at [AstrSize.iconSmall] in
+  /// the muted role.
+  final IconData? trailingIcon;
+  final bool selected;
+
+  /// The words that say the row is selected.
+  final String selectedLabel;
+  final AstrTone tone;
+  final VoidCallback? onPressed;
+  final VoidCallback? onLongPress;
+
+  /// False draws the row at [Mag.m2] and ignores input.
+  final bool enabled;
+
+  /// Accessible name. Leave null when the row's own text names it.
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color c = tone.color;
+    final BorderRadius radius = BorderRadius.circular(AstrRadius.f13);
+    final BoxDecoration glass = astrGlassSurface(radius: AstrRadius.f13, edge: selected ? c : AstrRoles.hair);
+    final Gradient? sheen = glass.gradient;
+    final BoxDecoration surface = selected && sheen is LinearGradient
+        ? glass.copyWith(
+            gradient: LinearGradient(
+              begin: sheen.begin,
+              end: sheen.end,
+              colors: <Color>[
+                for (final Color s in sheen.colors) Color.alphaBlend(c.withValues(alpha: Mag.m4), s),
+              ],
+            ),
+          )
+        : glass;
+
+    Widget cell(AstrPressState state) => AnimatedContainer(
+          duration: state.duration,
+          curve: Curves.easeOutCubic,
+          constraints: const BoxConstraints(minHeight: AstrSize.touchTarget),
+          padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f13, vertical: AstrSpace.f8),
+          decoration: surface.copyWith(
+            boxShadow: state.active
+                ? <BoxShadow>[
+                    BoxShadow(
+                      color: c,
+                      offset: const Offset(0, AstrSpace.f8),
+                      blurRadius: AstrSpace.f21,
+                      spreadRadius: -AstrSpace.f8,
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            spacing: AstrSpace.f13,
+            children: <Widget>[
+              if (icon != null)
+                Icon(icon, size: AstrSize.icon, color: c)
+              else if (leading != null)
+                SizedBox.square(dimension: AstrSize.mark, child: leading),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AstrText.heading),
+                    if (subtitle != null)
+                      Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AstrText.labelSm),
+                  ],
+                ),
+              ),
+              if (trailing != null) trailing!,
+              if (selected) AstrPill(selectedLabel),
+              if (trailingIcon != null) Icon(trailingIcon, size: AstrSize.iconSmall, color: AstrRoles.muted),
+            ],
+          ),
+        );
+
+    if (onPressed == null && onLongPress == null) {
+      final Widget still = cell(AstrPressState(enabled: enabled, still: true));
+      return Semantics(
+        container: true,
+        selected: selected ? true : null,
+        label: semanticLabel,
+        child: enabled ? still : Opacity(opacity: Mag.m2, child: still),
+      );
+    }
+
+    return AstrPressable(
+      onPressed: onPressed,
+      onLongPress: onLongPress,
+      enabled: enabled,
+      selected: selected ? true : null,
+      semanticLabel: semanticLabel,
+      builder: (BuildContext context, AstrPressState state) => TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: state.lift(AstrSpace.f2)),
+        duration: state.duration,
+        curve: Curves.easeOutCubic,
+        builder: (BuildContext context, double dy, Widget? child) => Transform.translate(offset: Offset(0, dy), child: child),
+        child: AnimatedScale(
+          scale: state.scale,
+          duration: state.duration,
+          curve: Curves.easeOutCubic,
+          child: AstrFocusRing(visible: state.focused, color: c, radius: radius, child: cell(state)),
+        ),
+      ),
+    );
+  }
+}
+
+/// One choice of an [AstrChoiceGroup]: the [value] it stands for, the words
+/// on its button and an optional glyph.
+@immutable
+class AstrChoice<T> {
+  const AstrChoice({required this.value, required this.label, this.icon});
+
+  final T value;
+  final String label;
+  final IconData? icon;
+}
+
+/// A single choice from a few (`.app-button.is-glass[aria-selected]`): compact
+/// glass buttons, 8 apart, each in a 55 hit area, with the [selected] one
+/// filled with the [tone] and reported as selected in a mutually exclusive
+/// group. A Wrap by default; with [scroll], one horizontally scrolling line
+/// (the caller gives the padding).
+class AstrChoiceGroup<T> extends StatelessWidget {
+  const AstrChoiceGroup({
+    super.key,
+    required this.choices,
+    required this.selected,
+    required this.onSelected,
+    this.scroll = false,
+    this.tone = AstrTone.deepSpace,
+    this.semanticLabel,
+  });
+
+  final List<AstrChoice<T>> choices;
+
+  /// The chosen value; null when nothing is chosen yet.
+  final T? selected;
+  final ValueChanged<T> onSelected;
+  final bool scroll;
+  final AstrTone tone;
+
+  /// Accessible name of the group.
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<Widget> items = <Widget>[
+      for (final AstrChoice<T> choice in choices)
+        Semantics(
+          container: true,
+          inMutuallyExclusiveGroup: true,
+          child: AstrHitTarget(
+            onPressed: () => onSelected(choice.value),
+            child: AstrGlassButton(
+              label: choice.label,
+              icon: choice.icon,
+              tone: tone,
+              variant: AstrButtonVariant.glass,
+              compact: true,
+              selected: choice.value == selected,
+              onPressed: () => onSelected(choice.value),
+            ),
+          ),
+        ),
+    ];
+
+    final Widget group = scroll
+        ? SizedBox(
+            height: AstrSize.touchTarget,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              itemCount: items.length,
+              separatorBuilder: (BuildContext context, int index) => const SizedBox(width: AstrSpace.f8),
+              itemBuilder: (BuildContext context, int index) => items[index],
+            ),
+          )
+        : Wrap(spacing: AstrSpace.f8, children: items);
+
+    return Semantics(container: true, explicitChildNodes: true, label: semanticLabel, child: group);
+  }
+}
+
+/// A readout cell (`.app-readout > div`): plain glass with a small [label] and
+/// an optional [icon], the [value] at the title step, a [detail] line, and an
+/// optional [meter] (0 to 1) drawn as a lit track. Loading shows a spinner in
+/// place of the value and no meter; unavailable says "Unavailable" with the
+/// detail as the reason and no meter; stale keeps the value and shows the
+/// detail as its age ("Stale" when none is given). Never glows; only the lit
+/// track does.
+class AstrReadout extends StatelessWidget {
+  const AstrReadout({
+    super.key,
+    required this.label,
+    this.value,
+    this.detail,
+    this.icon,
+    this.meter,
+    this.state = AstrDataState.data,
+  }) : assert(meter == null || (meter >= 0 && meter <= 1), 'meter is a fraction from 0 to 1');
+
+  final String label;
+  final String? value;
+  final String? detail;
+  final IconData? icon;
+
+  /// The lit fraction of the track, 0 to 1. Null draws no track.
+  final double? meter;
+  final AstrDataState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool loading = state == AstrDataState.loading;
+    final bool unavailable = state == AstrDataState.unavailable;
+    final double? lit = loading || unavailable ? null : meter;
+    final String? note = state == AstrDataState.stale ? (detail ?? 'Stale') : loading ? null : detail;
+
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f13, vertical: AstrSpace.f8),
+        decoration: astrGlassSurface(radius: AstrRadius.f13, edge: AstrRoles.hair),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          spacing: AstrSpace.f2,
+          children: <Widget>[
+            Row(
+              spacing: AstrSpace.f5,
+              children: <Widget>[
+                Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AstrText.labelSm)),
+                if (icon != null) Icon(icon, size: AstrSize.iconSmall, color: AstrRoles.muted),
+              ],
+            ),
+            if (loading)
+              const Align(alignment: Alignment.centerLeft, child: AstrSpinner())
+            else if (unavailable)
+              Text('Unavailable', maxLines: 1, overflow: TextOverflow.ellipsis, style: AstrText.title)
+            else if (value != null)
+              Text(value!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AstrText.title),
+            if (note != null) Text(note, maxLines: 2, overflow: TextOverflow.ellipsis, style: AstrText.labelSm),
+            if (lit != null)
+              Semantics(
+                value: '${(lit * 100).round()}%',
+                child: Container(
+                  height: AstrSpace.f5,
+                  alignment: Alignment.centerLeft,
+                  decoration: ShapeDecoration(shape: const StadiumBorder(), color: AstrRoles.track),
+                  child: FractionallySizedBox(
+                    widthFactor: lit,
+                    heightFactor: 1,
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        shape: const StadiumBorder(),
+                        color: AstrRoles.accent,
+                        shadows: AstrRoles.glow,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A grid of readouts (`.app-readout`: `repeat(auto-fit, minmax(144, 1fr))`,
+/// gap 8): as many columns at least [AstrSpace.f144] wide as the width holds,
+/// sharing it equally, never more columns than children. Each row's cells are
+/// top-aligned.
+class AstrReadoutGrid extends StatelessWidget {
+  const AstrReadoutGrid({super.key, required this.children});
+
+  final List<Widget> children;
+
+  /// floor((width + 8) / (144 + 8)), clamped to 1 and [count].
+  static int columnsFor(double width, int count) {
+    if (count < 1) return 1;
+    if (!width.isFinite) return count;
+    final int fit = ((width + AstrSpace.f8) / (AstrSpace.f144 + AstrSpace.f8)).floor();
+    return fit.clamp(1, count);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (children.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final int columns = columnsFor(constraints.maxWidth, children.length);
+        // Rows of equal Expanded cells, not a Wrap, so rounding never pushes a
+        // cell onto the next line.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          spacing: AstrSpace.f8,
+          children: <Widget>[
+            for (int start = 0; start < children.length; start += columns)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AstrSpace.f8,
+                children: <Widget>[
+                  for (int i = start; i < start + columns; i++)
+                    Expanded(child: i < children.length ? children[i] : const SizedBox.shrink()),
+                ],
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
