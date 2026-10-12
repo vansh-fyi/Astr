@@ -1,175 +1,75 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:ionicons/ionicons.dart';
 
-import '../../../../core/design/app_colors.dart';
-import '../../../../core/design/app_spacing.dart';
-import '../../../../core/design/app_typography.dart';
-import '../../../astronomy/domain/entities/astronomy_state.dart';
+import '../../../../core/data/data_envelope.dart';
+import '../../../../core/design/astr_widgets.dart';
 import '../../../astronomy/domain/entities/celestial_body.dart';
-import '../../../astronomy/presentation/providers/astronomy_provider.dart';
-import '../../domain/entities/highlight_item.dart';
-import '../../domain/logic/highlights_logic.dart';
-import '../providers/highlight_time_provider.dart';
+import '../../../context/domain/entities/astr_context.dart';
+import '../../../context/domain/entities/observer_timezone.dart';
+import '../../../context/presentation/providers/astr_context_provider.dart';
+import '../../domain/entities/tonight_highlights.dart';
+import '../providers/tonight_highlights_provider.dart';
 import 'celestial_detail_sheet.dart';
 
+/// Home's highlights: puts [tonightHighlightsProvider] into words for the
+/// documented [AstrHighlights], with times in the observed place's zone.
+/// Computes nothing and hides no failure.
 class HighlightsFeed extends ConsumerWidget {
   const HighlightsFeed({super.key});
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<AstronomyState> astronomyState = ref.watch(astronomyProvider);
-
-    return astronomyState.when(
-      data: (AstronomyState state) {
-        final List<HighlightItem> highlights = HighlightsLogic.selectTop3(positions: state.positions);
-
-        if (highlights.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    "TONIGHT'S HIGHLIGHTS",
-                    style: AppTypography.micro.copyWith(
-                      letterSpacing: 1.5,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Center(
-                  child: Text(
-                    'No bright objects above the horizon right now',
-                    style: AppTypography.labelMd.copyWith(color: AppColors.textMuted),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(
-                "TONIGHT'S HIGHLIGHTS",
-                style: AppTypography.micro.copyWith(
-                  letterSpacing: 1.5,
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            ...highlights.map((HighlightItem item) => _HighlightItemWidget(item: item)),
-          ],
-        );
-      },
-      loading: () => const SizedBox.shrink(),
-      error: (_, __) => const SizedBox.shrink(),
-    );
+  /// A magnitude with a true minus sign and one decimal.
+  static String magnitude(double m) {
+    final String digits = m.abs().toStringAsFixed(1);
+    return m < 0 ? '−$digits' : digits;
   }
-}
 
-class _HighlightItemWidget extends ConsumerWidget {
-
-  const _HighlightItemWidget({required this.item});
-  final HighlightItem item;
+  static String detail(TonightHighlight h, String Function(DateTime) local) =>
+      'Highest at ${local(h.time)}, ${h.altitude.round()}° up · magnitude ${magnitude(h.magnitude)}';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<DateTime?> asyncTime = ref.watch(highlightTimeProvider(item.body));
-    final String timeStr = asyncTime.when(
-      data: (DateTime? time) => time != null ? DateFormat('HH:mm').format(time) : '--:--',
-      loading: () => '...',
-      error: (_, __) => '--:--',
-    );
+    final AsyncValue<DataEnvelope<TonightHighlights>> result = ref.watch(tonightHighlightsProvider);
+    final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppColors.surfaceOverlay,
-          border: Border.all(color: AppColors.borderPrimary),
-          borderRadius: BorderRadius.circular(AppSpacing.kCardRadius),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppSpacing.kCardRadius),
-          onTap: () {
-            showModalBottomSheet<void>(
+    String local(DateTime instant) {
+      final DateTime t = observer == null ? instant : observerTime(observer.location, instant);
+      return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    }
+
+    return switch (result) {
+      AsyncData<DataEnvelope<TonightHighlights>>(:final DataEnvelope<TonightHighlights> value) =>
+        _present(context, value, local),
+      AsyncError<DataEnvelope<TonightHighlights>>() => const AstrHighlights(state: AstrHighlightsState.unavailable),
+      _ => const AstrHighlights(state: AstrHighlightsState.loading),
+    };
+  }
+
+  Widget _present(BuildContext context, DataEnvelope<TonightHighlights> result, String Function(DateTime) local) {
+    final TonightHighlights? tonight = result.payload;
+    if (tonight == null) return AstrHighlights(state: AstrHighlightsState.unavailable, note: result.message);
+    if (!tonight.hasDarkSky) return const AstrHighlights(state: AstrHighlightsState.noNight);
+    if (tonight.items.isEmpty) return const AstrHighlights(state: AstrHighlightsState.empty);
+    return AstrHighlights(
+      window: '${local(tonight.windowStart!)} – ${local(tonight.windowEnd!)}',
+      items: <AstrHighlight>[
+        for (final TonightHighlight h in tonight.items)
+          AstrHighlight(
+            icon: h.body == CelestialBody.moon ? Ionicons.moon : Ionicons.planet,
+            name: h.body.displayName,
+            detail: detail(h, local),
+            onPressed: () => showModalBottomSheet<void>(
               context: context,
               backgroundColor: Colors.transparent,
               isScrollControlled: true,
               builder: (BuildContext context) => CelestialDetailSheet(
-                objectId: item.body.name.toLowerCase(),
-                title: item.body.displayName,
-                subtitle: 'Best view: $timeStr',
+                objectId: h.body.name,
+                title: h.body.displayName,
+                subtitle: 'Highest at ${local(h.time)}',
               ),
-            );
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: <Widget>[
-                // Icon Box
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.accent.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.borderPrimary),
-                  ),
-                  child: Center(
-                    child: Icon(
-                      item.body == CelestialBody.moon ? Ionicons.moon_outline : Ionicons.planet_outline,
-                      color: AppColors.accent,
-                      size: 20,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                // Content
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        item.body.displayName,
-                        style: AppTypography.labelMd.copyWith(
-                          color: AppColors.textPrimary,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Best view: $timeStr',
-                        style: AppTypography.labelMd.copyWith(
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // Arrow
-                Icon(
-                  Ionicons.chevron_forward,
-                  color: AppColors.textMuted,
-                  size: 16,
-                ),
-              ],
             ),
           ),
-        ),
-      ),
+      ],
     );
   }
 }

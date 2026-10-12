@@ -31,8 +31,6 @@ const List<String> notYetMigrated = <String>[
   'lib/features/dashboard/presentation/widgets/dashboard_grid.dart',
   'lib/features/dashboard/presentation/widgets/data_card.dart',
   'lib/features/dashboard/presentation/widgets/graph_legend_item.dart',
-  'lib/features/dashboard/presentation/widgets/highlight_card.dart',
-  'lib/features/dashboard/presentation/widgets/highlights_feed.dart',
   'lib/features/dashboard/presentation/widgets/hourly_forecast_list.dart',
   'lib/features/dashboard/presentation/widgets/moon_phase_card.dart',
   'lib/features/dashboard/presentation/widgets/nebula_background.dart',

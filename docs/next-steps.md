@@ -184,7 +184,7 @@ For every screen, in this order: confirm the components it needs exist, build th
 | C6 | Settings, locations, add location, location sheet | Text field, toggle, button, list rows | Search uses the text field's search type. |
 | C7 | Splash and terms of service | Loader, button | Keep the init sequence. |
 
-**Components with no page yet** (write the page and the Flutter before the screen needs them, on the website first, one at a time): hourly forecast list, weather summary card, highlights feed, object list item, forecast day row, list row, bottom sheet, toast, the loader, the atmospherics sheet layout and the location sheet. Each follows the eight-step "Adding or changing a component" list in `website/AGENTS.md`.
+**Components with no page yet** (write the page and the Flutter before the screen needs them, on the website first, one at a time): hourly forecast list, weather summary card, object list item, forecast day row, list row, bottom sheet, toast, the loader, the atmospherics sheet layout and the location sheet. Each follows the eight-step "Adding or changing a component" list in `website/AGENTS.md`.
 
 **Acceptance for each screen:** zero hex, `Colors.*`, numeric size or numeric font in its files; every state has a test; a screenshot at one phone width and one narrow width is reviewed; no regressions in the other tests.
 
@@ -314,9 +314,10 @@ Use this for the bridge in A4 and for reading old code. Do not add new code agai
 | `ScaffoldWithNavBar`, `NavBarClipper`, `NotchShinePainter`, `_NavBarItem` | nav bar | documented, app not migrated |
 | `GlassPanel`, `GlassToast` | card material, toast (page to write) | |
 | `BortleBar`, `DarknessCalculator` callers | delete | old verdict |
-| `MoonPhaseCard`, `DataCard`, `TimeCard`, `HighlightCard`, `SummaryText`, `SkyPortal`, `NebulaBackground`, `DashboardHeader`, `DashboardGrid` | check usage, then rebuild or delete | not documented yet |
+| `MoonPhaseCard`, `DataCard`, `TimeCard`, `SummaryText`, `SkyPortal`, `NebulaBackground`, `DashboardHeader`, `DashboardGrid` | check usage, then rebuild or delete | not documented yet |
 | `HeroConditionLabel` | hero label (page to write) | |
-| `HourlyForecastList`, `WeatherSummaryCard`, `HighlightsFeed` | pages to write first | |
+| `HourlyForecastList`, `WeatherSummaryCard` | pages to write first | |
+| `HighlightsFeed` | migrated to `AstrHighlights` (website: Highlights feed); tonight's brightest objects | 2026-10-12 |
 | `AtmosphericsSheet`, `CelestialDetailSheet` | sheet layouts (pages to write first) | |
 | `ObjectListItem` | page to write first | |
 | `LocationSheet`, locations and add-location screens, ToS and splash screens | rebuild from text field, button, toggle | |
