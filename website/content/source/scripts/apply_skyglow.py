@@ -244,6 +244,7 @@ def write_zones_db(accum_path, output_path):
     conn = sqlite3.connect(str(accum_path))
     total = conn.execute('SELECT COUNT(*) FROM cells').fetchone()[0]
     print(f"\nWriting {total:,} cells to {output_path}")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
 
     written = 0
     skipped = 0
@@ -332,7 +333,7 @@ def main():
         print(f"Using GZIP driver: {tif_path.name}")
 
     accum_path = Path(args.accum) if args.accum else tif_path.parent / 'zones_accumulator.db'
-    output_path = Path(__file__).parent.parent / 'assets' / 'db' / 'zones.db'
+    output_path = Path(__file__).parent.parent / 'data' / 'zones' / 'zones.db'
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     if args.reset_accum:
@@ -384,7 +385,7 @@ def main():
 
     print("\nNext steps:")
     print("  1. python validate_zones_db.py")
-    print("  2. cd ../cloudflare && npx wrangler r2 object put astr-zones/zones.db --file ../assets/db/zones.db")
+    print("  2. cd ../cloudflare && npx wrangler r2 object put astr-zones/zones.db --file ../data/zones/zones.db")
 
 if __name__ == '__main__':
     main()
