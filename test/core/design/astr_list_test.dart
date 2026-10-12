@@ -1,0 +1,372 @@
+// List rows, choice groups and readouts (website/AGENTS.md, Components,
+// "States", and prime rule 7). A row is plain glass at least 55 tall with the
+// `.app-hour` cell states: pressed squeezes to 0.97 and glows, hover lifts and
+// glows, focus shows a ring, disabled is Mag.m2, and no glow at rest. A
+// selected row says "Selected" and reports it, so red mode never relies on the
+// hue. A choice group marks one compact glass button selected. Readouts mirror
+// `.app-readout`; the grid fits as many 144-minimum columns as the width allows.
+import 'package:astr/core/design/astr_glass.dart';
+import 'package:astr/core/design/astr_layout.dart';
+import 'package:astr/core/design/astr_list.dart';
+import 'package:astr/core/design/astr_opacity.dart';
+import 'package:astr/core/design/astr_roles.dart';
+import 'package:astr/core/design/astr_spacing.dart';
+import 'package:astr/core/design/astr_widgets.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Widget _host(Widget child, {bool still = false, double width = AstrLayout.w377}) => MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (BuildContext context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: still),
+            child: Center(child: SizedBox(width: width, child: child)),
+          ),
+        ),
+      ),
+    );
+
+final Finder _row = find.byType(AstrListRow);
+
+Finder _inside<T>(Finder of) => find.descendant(of: of, matching: find.byType(T));
+
+BoxDecoration _decoration(WidgetTester tester) =>
+    tester.widget<AnimatedContainer>(_inside<AnimatedContainer>(_row).first).decoration! as BoxDecoration;
+
+Rect _box(WidgetTester tester) => tester.getRect(_inside<AnimatedContainer>(_row).first);
+
+double _scale(WidgetTester tester) => tester.widget<AnimatedScale>(_inside<AnimatedScale>(_row)).scale;
+
+Iterable<double> _opacities(WidgetTester tester, Finder of) =>
+    tester.widgetList<Opacity>(find.descendant(of: of, matching: find.byType(Opacity))).map((Opacity o) => o.opacity);
+
+void main() {
+  group('AstrListRow', () {
+    testWidgets('is at least 55 tall, plain glass at rest, and calls onPressed', (WidgetTester tester) async {
+      int presses = 0;
+      await tester.pumpWidget(_host(AstrListRow(title: 'Paris', subtitle: '48.85, 2.35', onPressed: () => presses++)));
+
+      expect(tester.getSize(_row).height, greaterThanOrEqualTo(AstrSize.touchTarget));
+      expect(tester.widget<Text>(find.text('Paris')).style, AstrText.heading);
+      expect(tester.widget<Text>(find.text('Paris')).maxLines, 1);
+      expect(tester.widget<Text>(find.text('48.85, 2.35')).style, AstrText.labelSm);
+      expect(tester.widget<Text>(find.text('48.85, 2.35')).maxLines, 2);
+
+      final BoxDecoration rest = _decoration(tester);
+      expect(rest.boxShadow, isNull);
+      expect(rest.borderRadius, BorderRadius.circular(AstrRadius.f13));
+      expect((rest.border! as Border).top.color, AstrRoles.hair);
+
+      await tester.tap(_row);
+      expect(presses, 1);
+    });
+
+    for (final bool still in <bool>[false, true]) {
+      testWidgets('squeezes${still ? ' only with motion' : ''} and glows in its tone while held', (WidgetTester tester) async {
+        await tester.pumpWidget(_host(
+            AstrListRow(title: 'Paris', tone: AstrTone.auroraGreen, onPressed: () {}),
+            still: still));
+        expect(_scale(tester), 1);
+
+        final TestGesture gesture = await tester.startGesture(tester.getCenter(_row));
+        await tester.pump(kPressTimeout);
+        await tester.pumpAndSettle();
+        expect(_scale(tester), still ? 1 : 0.97);
+        final BoxShadow glow = _decoration(tester).boxShadow!.single;
+        expect(glow.color, AstrTone.auroraGreen.color);
+        expect(glow.offset, const Offset(0, AstrSpace.f8));
+        expect(glow.blurRadius, AstrSpace.f21);
+        expect(glow.spreadRadius, -AstrSpace.f8);
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(_scale(tester), 1);
+        expect(_decoration(tester).boxShadow, isNull);
+      });
+
+      testWidgets('${still ? 'glows without lifting' : 'lifts and glows'} under the mouse', (WidgetTester tester) async {
+        await tester.pumpWidget(_host(AstrListRow(title: 'Paris', onPressed: () {}), still: still));
+        final Rect rest = _box(tester);
+        final TestGesture mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        await tester.pump();
+        await mouse.moveTo(tester.getCenter(_row));
+        await tester.pumpAndSettle();
+
+        expect(_decoration(tester).boxShadow, isNotNull);
+        expect(_box(tester).top, rest.top - (still ? 0 : AstrSpace.f2));
+      });
+    }
+
+    testWidgets('shows a focus ring in its tone from the keyboard and activates', (WidgetTester tester) async {
+      int presses = 0;
+      await tester.pumpWidget(_host(AstrListRow(title: 'Paris', tone: AstrTone.auroraPink, onPressed: () => presses++)));
+      AstrFocusRing ring() => tester.widget<AstrFocusRing>(_inside<AstrFocusRing>(_row));
+      expect(ring().visible, isFalse);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(ring().visible, isTrue);
+      expect(ring().color, AstrTone.auroraPink.color);
+      expect(ring().radius, BorderRadius.circular(AstrRadius.f13));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(presses, 1);
+    });
+
+    testWidgets('a selected row shows a Selected pill, the tone edge and the wash', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(AstrListRow(title: 'Paris', selected: true, onPressed: () {})));
+      expect(find.widgetWithText(AstrPill, 'Selected'), findsOneWidget);
+      final BoxDecoration selected = _decoration(tester);
+      expect((selected.border! as Border).top.color, AstrTone.deepSpace.color);
+
+      await tester.pumpWidget(_host(AstrListRow(title: 'Paris', onPressed: () {})));
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrPill), findsNothing);
+      final BoxDecoration plain = _decoration(tester);
+      expect((plain.border! as Border).top.color, AstrRoles.hair);
+      expect((selected.gradient! as LinearGradient).colors, isNot((plain.gradient! as LinearGradient).colors));
+    });
+
+    testWidgets('a custom selectedLabel is shown', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrListRow(title: 'Paris', selected: true, selectedLabel: 'Current')));
+      expect(find.widgetWithText(AstrPill, 'Current'), findsOneWidget);
+    });
+
+    testWidgets('red mode: selected and unselected differ by words and semantics, not only hue', (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_host(Column(children: <Widget>[
+        AstrListRow(title: 'Paris', selected: true, onPressed: () {}),
+        AstrListRow(title: 'Lyon', onPressed: () {}),
+      ])));
+
+      final Finder paris = find.widgetWithText(AstrListRow, 'Paris');
+      final Finder lyon = find.widgetWithText(AstrListRow, 'Lyon');
+      expect(find.descendant(of: paris, matching: find.text('Selected')), findsOneWidget);
+      expect(find.descendant(of: lyon, matching: find.text('Selected')), findsNothing);
+      expect(tester.getSemantics(find.text('Paris')), containsSemantics(isSelected: true, isButton: true));
+      expect(tester.getSemantics(find.text('Lyon')), containsSemantics(isSelected: false, hasSelectedState: false));
+      semantics.dispose();
+    });
+
+    testWidgets('without callbacks it is static: no button, full opacity, no squeeze', (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_host(const AstrListRow(title: 'Zone', subtitle: 'Bright suburb')));
+
+      expect(find.descendant(of: _row, matching: find.byType(AstrPressable)), findsNothing);
+      expect(find.descendant(of: _row, matching: find.byType(AnimatedScale)), findsNothing);
+      expect(_opacities(tester, _row).every((double o) => o == 1), isTrue);
+      expect(tester.getSemantics(find.text('Zone')), containsSemantics(isButton: false));
+
+      final TestGesture gesture = await tester.startGesture(tester.getCenter(_row));
+      await tester.pump(kPressTimeout);
+      await tester.pumpAndSettle();
+      expect(_decoration(tester).boxShadow, isNull);
+      await gesture.up();
+      semantics.dispose();
+    });
+
+    testWidgets('disabled is drawn at Mag.m2, static or pressable, and ignores taps', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrListRow(title: 'Zone', enabled: false)));
+      expect(_opacities(tester, _row), contains(Mag.m2));
+
+      int presses = 0;
+      await tester.pumpWidget(_host(AstrListRow(title: 'Paris', enabled: false, onPressed: () => presses++)));
+      expect(_opacities(tester, _row), contains(Mag.m2));
+      await tester.tap(_row, warnIfMissed: false);
+      expect(presses, 0);
+    });
+
+    testWidgets('onLongPress fires on a long press', (WidgetTester tester) async {
+      int longPresses = 0;
+      await tester.pumpWidget(_host(AstrListRow(title: 'Paris', onLongPress: () => longPresses++)));
+      await tester.longPress(_row);
+      expect(longPresses, 1);
+    });
+
+    testWidgets('icon, leading, trailing and trailingIcon sit in order', (WidgetTester tester) async {
+      const Key trailing = Key('trailing');
+      await tester.pumpWidget(_host(AstrListRow(
+        title: 'Paris',
+        icon: Icons.place,
+        tone: AstrTone.sodiumAirglow,
+        trailing: const SizedBox.square(key: trailing, dimension: AstrSpace.f13),
+        trailingIcon: Icons.chevron_right,
+        onPressed: () {},
+      )));
+
+      final Icon lead = tester.widget<Icon>(find.byIcon(Icons.place));
+      expect(lead.size, AstrSize.icon);
+      expect(lead.color, AstrTone.sodiumAirglow.color);
+      final Icon chevron = tester.widget<Icon>(find.byIcon(Icons.chevron_right));
+      expect(chevron.size, AstrSize.iconSmall);
+      expect(chevron.color, AstrRoles.muted);
+
+      expect(tester.getCenter(find.byIcon(Icons.place)).dx, lessThan(tester.getCenter(find.text('Paris')).dx));
+      expect(tester.getCenter(find.byKey(trailing)).dx, lessThan(tester.getCenter(find.byIcon(Icons.chevron_right)).dx));
+    });
+
+    testWidgets('a leading widget is held in a 55 square', (WidgetTester tester) async {
+      const Key mark = Key('mark');
+      await tester.pumpWidget(_host(const AstrListRow(title: 'Jupiter', leading: SizedBox.expand(key: mark))));
+      expect(tester.getSize(find.byKey(mark)), const Size.square(AstrSize.mark));
+    });
+  });
+
+  group('AstrChoiceGroup', () {
+    const List<AstrChoice<int>> choices = <AstrChoice<int>>[
+      AstrChoice<int>(value: 1, label: '1'),
+      AstrChoice<int>(value: 2, label: '2'),
+      AstrChoice<int>(value: 3, label: '3'),
+    ];
+
+    testWidgets('marks exactly one choice selected, visually and in semantics', (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_host(AstrChoiceGroup<int>(choices: choices, selected: 2, onSelected: (_) {})));
+
+      final List<AstrGlassButton> buttons = tester.widgetList<AstrGlassButton>(find.byType(AstrGlassButton)).toList();
+      expect(buttons, hasLength(3));
+      expect(buttons.where((AstrGlassButton b) => b.selected), hasLength(1));
+      expect(buttons.singleWhere((AstrGlassButton b) => b.selected).label, '2');
+      for (final AstrGlassButton b in buttons) {
+        expect(b.variant, AstrButtonVariant.glass);
+        expect(b.compact, isTrue);
+      }
+
+      expect(tester.getSemantics(find.text('2')), containsSemantics(isSelected: true, isInMutuallyExclusiveGroup: true, isButton: true));
+      expect(tester.getSemantics(find.text('1')), containsSemantics(isSelected: false, isInMutuallyExclusiveGroup: true));
+      semantics.dispose();
+    });
+
+    testWidgets('tapping a choice reports its value; each tap area is 55 tall', (WidgetTester tester) async {
+      final List<int> picked = <int>[];
+      await tester.pumpWidget(_host(AstrChoiceGroup<int>(choices: choices, selected: 2, onSelected: picked.add)));
+
+      for (final Element e in find.byType(AstrHitTarget).evaluate()) {
+        expect(tester.getSize(find.byWidget(e.widget)).height, greaterThanOrEqualTo(AstrSize.touchTarget));
+      }
+      await tester.tap(find.text('3'));
+      expect(picked, <int>[3]);
+      // The hit area's margin, above the drawn button, picks it too.
+      await tester.tapAt(tester.getTopLeft(find.widgetWithText(AstrHitTarget, '1')) + const Offset(AstrSpace.f21, AstrSpace.f3));
+      expect(picked, <int>[3, 1]);
+    });
+
+    testWidgets('a Wrap by default, a horizontal list with scroll', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(AstrChoiceGroup<int>(choices: choices, selected: null, onSelected: (_) {})));
+      expect(tester.widget<Wrap>(find.byType(Wrap)).spacing, AstrSpace.f8);
+      expect(find.byType(ListView), findsNothing);
+      expect(tester.widgetList<AstrGlassButton>(find.byType(AstrGlassButton)).where((AstrGlassButton b) => b.selected), isEmpty);
+
+      final List<AstrChoice<int>> many = <AstrChoice<int>>[
+        for (int i = 0; i < 13; i++) AstrChoice<int>(value: i, label: 'Night $i'),
+      ];
+      await tester.pumpWidget(_host(AstrChoiceGroup<int>(choices: many, selected: 0, scroll: true, onSelected: (_) {})));
+      final ListView list = tester.widget<ListView>(find.byType(ListView));
+      expect(list.scrollDirection, Axis.horizontal);
+      expect(find.text('Night 12'), findsNothing);
+      await tester.drag(find.byType(ListView), const Offset(-AstrSpace.f144 * AstrSpace.f13, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Night 12'), findsOneWidget);
+    });
+  });
+
+  group('AstrReadout', () {
+    testWidgets('shows the label, value, detail and a meter lit to its fraction', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrReadout(label: 'SEEING', value: '8', detail: 'Good', meter: 0.8, icon: Icons.visibility)));
+
+      expect(tester.widget<Text>(find.text('SEEING')).style, AstrText.labelSm);
+      expect(tester.widget<Text>(find.text('8')).style, AstrText.title);
+      expect(tester.widget<Text>(find.text('Good')).style, AstrText.labelSm);
+      final Icon icon = tester.widget<Icon>(find.byIcon(Icons.visibility));
+      expect(icon.size, AstrSize.iconSmall);
+      expect(icon.color, AstrRoles.muted);
+
+      final FractionallySizedBox lit = tester.widget<FractionallySizedBox>(find.byType(FractionallySizedBox));
+      expect(lit.widthFactor, 0.8);
+      final ShapeDecoration fill = tester
+          .widget<DecoratedBox>(find.descendant(of: find.byType(FractionallySizedBox), matching: find.byType(DecoratedBox)))
+          .decoration as ShapeDecoration;
+      expect(fill.color, AstrRoles.accent);
+      expect(fill.shadows, AstrRoles.glow);
+
+      final BoxDecoration cell = tester
+          .widget<Container>(find.descendant(of: find.byType(AstrReadout), matching: find.byType(Container)).first)
+          .decoration! as BoxDecoration;
+      expect(cell.boxShadow, isNull);
+      expect((cell.border! as Border).top.color, AstrRoles.hair);
+    });
+
+    testWidgets('loading shows a spinner and no value or meter', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrReadout(label: 'SEEING', value: '8', meter: 0.8, state: AstrDataState.loading)));
+      expect(find.byType(AstrSpinner), findsOneWidget);
+      expect(find.text('8'), findsNothing);
+      expect(find.byType(FractionallySizedBox), findsNothing);
+    });
+
+    testWidgets('unavailable says so with the detail and no meter', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrReadout(
+        label: 'SEEING',
+        value: '8',
+        detail: 'No forecast',
+        meter: 0.8,
+        state: AstrDataState.unavailable,
+      )));
+      expect(find.text('Unavailable'), findsOneWidget);
+      expect(find.text('No forecast'), findsOneWidget);
+      expect(find.text('8'), findsNothing);
+      expect(find.byType(FractionallySizedBox), findsNothing);
+    });
+
+    testWidgets('stale keeps the value and shows the age, or Stale', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrReadout(label: 'CLOUD', value: '21%', detail: '2 h ago', state: AstrDataState.stale)));
+      expect(find.text('21%'), findsOneWidget);
+      expect(find.text('2 h ago'), findsOneWidget);
+
+      await tester.pumpWidget(_host(const AstrReadout(label: 'CLOUD', value: '21%', state: AstrDataState.stale)));
+      expect(find.text('Stale'), findsOneWidget);
+    });
+  });
+
+  group('AstrReadoutGrid', () {
+    test('columns = floor((w + 8) / (144 + 8)), clamped to 1 and the child count', () {
+      expect(AstrReadoutGrid.columnsFor(320, 6), 2);
+      expect(AstrReadoutGrid.columnsFor(AstrLayout.w377, 6), 2);
+      expect(AstrReadoutGrid.columnsFor(AstrLayout.w610, 6), 4);
+      expect(AstrReadoutGrid.columnsFor(AstrLayout.w610, 3), 3);
+      expect(AstrReadoutGrid.columnsFor(AstrSpace.f89, 6), 1);
+    });
+
+    for (final (double width, int columns) in <(double, int)>[(320, 2), (AstrLayout.w377, 2), (AstrLayout.w610, 4)]) {
+      testWidgets('lays out $columns columns at $width, 8 apart', (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(AstrLayout.w987, AstrLayout.w987);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(_host(
+          AstrReadoutGrid(children: <Widget>[
+            for (int i = 0; i < 5; i++) AstrReadout(label: 'L$i', value: '$i'),
+          ]),
+          width: width,
+        ));
+
+        final List<Rect> cells = <Rect>[
+          for (int i = 0; i < 5; i++) tester.getRect(find.widgetWithText(AstrReadout, 'L$i')),
+        ];
+        final double cellWidth = (width - AstrSpace.f8 * (columns - 1)) / columns;
+        for (final Rect r in cells) {
+          expect(r.width, closeTo(cellWidth, 0.001));
+        }
+        // The first row holds `columns` cells; the next one starts a new row.
+        for (int i = 1; i < columns; i++) {
+          expect(cells[i].top, cells[0].top);
+          expect(cells[i].left - cells[i - 1].right, closeTo(AstrSpace.f8, 0.001));
+        }
+        expect(cells[columns].top, cells[0].bottom + AstrSpace.f8);
+        expect(cells[columns].left, cells[0].left);
+      });
+    }
+  });
+}
