@@ -41,7 +41,7 @@ class HorizontalPosition {
   final double lightTimeSeconds;
 }
 
-const double _c = 299792.458;
+const double _c0 = 299792.458;
 const double _secondsPerDay = 86400;
 const double _jdJ2000 = 2451545;
 
@@ -59,72 +59,138 @@ HorizontalPosition topocentricHorizontal({
   required UtcTaiOffset utcTaiOffset,
   required double ut1MinusUtcSeconds,
   required ObservingSite site,
-}) {
-  if (!ut1MinusUtcSeconds.isFinite || ut1MinusUtcSeconds.abs() > 0.9) {
-    throw ArgumentError.value(ut1MinusUtcSeconds, 'ut1MinusUtcSeconds', 'UT1 - UTC must be within 0.9 s');
-  }
-  final double tdb = EphemerisTime.utcToTdbSeconds(utc, utcTaiOffset);
-  final double utcSeconds = utc.difference(DateTime.utc(2000, 1, 1, 12)).inMicroseconds / 1e6;
-  final double tt = utcSeconds + utcTaiOffset.seconds + 32.184;
-  final Matrix3 c = celestialToTerrestrial(
-      _jdJ2000, (utcSeconds + ut1MinusUtcSeconds) / _secondsPerDay, _jdJ2000, tt / _secondsPerDay);
+}) =>
+    TopocentricFrame(
+      kernel: kernel,
+      utc: utc,
+      utcTaiOffset: utcTaiOffset,
+      ut1MinusUtcSeconds: ut1MinusUtcSeconds,
+      site: site,
+    ).body(target);
 
-  final List<double> siteItrs = geodeticToBodyFixed(
-    latitudeDegrees: site.latitudeDegrees,
-    longitudeDegrees: site.longitudeDegrees,
-    ellipsoidHeightMetres: site.ellipsoidHeightMetres,
-    equatorialRadiusKm: site.equatorialRadiusKm,
-    flattening: site.flattening,
-  );
-  final List<double> siteVelocityItrs = <double>[
-    -_earthRotationRate * siteItrs[1],
-    _earthRotationRate * siteItrs[0],
-    0,
-  ];
-  final List<double> siteGcrs = _transposeTimes(c, siteItrs);
-  final List<double> siteVelocityGcrs = _transposeTimes(c, siteVelocityItrs);
-
-  final List<double> earth = kernel.state(399, 0, tdb);
-  final List<double> observer = List<double>.generate(3, (int i) => earth[i] + siteGcrs[i]);
-  final List<double> observerVelocity = List<double>.generate(3, (int i) => earth[i + 3] + siteVelocityGcrs[i]);
-
-  // Converged one-way light time with the observer held at reception.
-  double delay = 0;
-  List<double>? relative;
-  for (int iteration = 0; iteration < 10; iteration++) {
-    final List<double> t = kernel.state(target, 0, tdb - delay);
-    final List<double> r = List<double>.generate(3, (int i) => t[i] - observer[i]);
-    final double next = _norm(r) / _c;
-    relative = r;
-    if ((next - delay).abs() <= 1e-9) {
-      delay = next;
-      break;
+/// The observer's state and orientation at one instant, shared by every body
+/// and fixed direction evaluated at that instant.
+class TopocentricFrame {
+  factory TopocentricFrame({
+    required SpkType2 kernel,
+    required DateTime utc,
+    required UtcTaiOffset utcTaiOffset,
+    required double ut1MinusUtcSeconds,
+    required ObservingSite site,
+  }) {
+    if (!ut1MinusUtcSeconds.isFinite || ut1MinusUtcSeconds.abs() > 0.9) {
+      throw ArgumentError.value(ut1MinusUtcSeconds, 'ut1MinusUtcSeconds', 'UT1 - UTC must be within 0.9 s');
     }
-    delay = next;
-    if (iteration == 9) throw StateError('Light-time iteration did not converge');
+    final double tdb = EphemerisTime.utcToTdbSeconds(utc, utcTaiOffset);
+    final double utcSeconds = utc.difference(DateTime.utc(2000, 1, 1, 12)).inMicroseconds / 1e6;
+    final double tt = utcSeconds + utcTaiOffset.seconds + 32.184;
+    final Matrix3 c = celestialToTerrestrial(
+        _jdJ2000, (utcSeconds + ut1MinusUtcSeconds) / _secondsPerDay, _jdJ2000, tt / _secondsPerDay);
+
+    final List<double> siteItrs = geodeticToBodyFixed(
+      latitudeDegrees: site.latitudeDegrees,
+      longitudeDegrees: site.longitudeDegrees,
+      ellipsoidHeightMetres: site.ellipsoidHeightMetres,
+      equatorialRadiusKm: site.equatorialRadiusKm,
+      flattening: site.flattening,
+    );
+    final List<double> siteVelocityItrs = <double>[
+      -_earthRotationRate * siteItrs[1],
+      _earthRotationRate * siteItrs[0],
+      0,
+    ];
+    final List<double> siteGcrs = _transposeTimes(c, siteItrs);
+    final List<double> siteVelocityGcrs = _transposeTimes(c, siteVelocityItrs);
+    final List<double> earth = kernel.state(399, 0, tdb);
+    final double lat = site.latitudeDegrees * math.pi / 180;
+    final double lon = site.longitudeDegrees * math.pi / 180;
+    return TopocentricFrame._(
+      kernel: kernel,
+      tdb: tdb,
+      c: c,
+      observer: List<double>.generate(3, (int i) => earth[i] + siteGcrs[i]),
+      observerVelocity: List<double>.generate(3, (int i) => earth[i + 3] + siteVelocityGcrs[i]),
+      east: <double>[-math.sin(lon), math.cos(lon), 0],
+      north: <double>[-math.sin(lat) * math.cos(lon), -math.sin(lat) * math.sin(lon), math.cos(lat)],
+      up: <double>[math.cos(lat) * math.cos(lon), math.cos(lat) * math.sin(lon), math.sin(lat)],
+    );
   }
 
-  final List<double> apparent =
-      stellarAberration(positionKm: relative!, observerBarycentricVelocityKmPerSecond: observerVelocity);
-  final List<double> local = _times(c, apparent);
-  final double length = _norm(local);
+  TopocentricFrame._({
+    required SpkType2 kernel,
+    required this.tdb,
+    required Matrix3 c,
+    required List<double> observer,
+    required List<double> observerVelocity,
+    required List<double> east,
+    required List<double> north,
+    required List<double> up,
+  })  : _kernel = kernel,
+        _c = c,
+        _observer = observer,
+        _observerVelocity = observerVelocity,
+        _east = east,
+        _north = north,
+        _up = up;
 
-  final double lat = site.latitudeDegrees * math.pi / 180;
-  final double lon = site.longitudeDegrees * math.pi / 180;
-  final List<double> east = <double>[-math.sin(lon), math.cos(lon), 0];
-  final List<double> north = <double>[-math.sin(lat) * math.cos(lon), -math.sin(lat) * math.sin(lon), math.cos(lat)];
-  final List<double> up = <double>[math.cos(lat) * math.cos(lon), math.cos(lat) * math.sin(lon), math.sin(lat)];
-  double dot(List<double> a) => (a[0] * local[0] + a[1] * local[1] + a[2] * local[2]) / length;
+  final SpkType2 _kernel;
 
-  final double altitude = math.asin(dot(up).clamp(-1.0, 1.0)) * 180 / math.pi;
-  double azimuth = math.atan2(dot(east), dot(north)) * 180 / math.pi;
-  if (azimuth < 0) azimuth += 360;
-  return HorizontalPosition(
-    altitudeDegrees: altitude,
-    azimuthDegrees: azimuth,
-    distanceKm: _norm(relative),
-    lightTimeSeconds: delay,
-  );
+  /// TDB seconds from J2000 at this instant.
+  final double tdb;
+  final Matrix3 _c;
+  final List<double> _observer;
+  final List<double> _observerVelocity;
+  final List<double> _east;
+  final List<double> _north;
+  final List<double> _up;
+
+  /// A solar-system body: topocentric light time, then stellar plus diurnal
+  /// aberration.
+  HorizontalPosition body(int target) {
+    double delay = 0;
+    List<double>? relative;
+    for (int iteration = 0; iteration < 10; iteration++) {
+      final List<double> t = _kernel.state(target, 0, tdb - delay);
+      final List<double> r = List<double>.generate(3, (int i) => t[i] - _observer[i]);
+      final double next = _norm(r) / _c0;
+      relative = r;
+      if ((next - delay).abs() <= 1e-9) {
+        delay = next;
+        break;
+      }
+      delay = next;
+      if (iteration == 9) throw StateError('Light-time iteration did not converge');
+    }
+    final (double altitude, double azimuth) = _horizontal(relative!);
+    return HorizontalPosition(
+      altitudeDegrees: altitude,
+      azimuthDegrees: azimuth,
+      distanceKm: _norm(relative),
+      lightTimeSeconds: delay,
+    );
+  }
+
+  /// A fixed direction given as GCRS (J2000) right ascension and declination
+  /// in degrees, with stellar plus diurnal aberration. No proper motion or
+  /// parallax: the catalogue position is used as given.
+  (double, double) direction(double raDegrees, double decDegrees) {
+    final double ra = raDegrees * math.pi / 180;
+    final double dec = decDegrees * math.pi / 180;
+    return _horizontal(<double>[math.cos(dec) * math.cos(ra), math.cos(dec) * math.sin(ra), math.sin(dec)]);
+  }
+
+  /// Altitude and azimuth, degrees, of a GCRS vector after aberration.
+  (double, double) _horizontal(List<double> gcrs) {
+    final List<double> apparent =
+        stellarAberration(positionKm: gcrs, observerBarycentricVelocityKmPerSecond: _observerVelocity);
+    final List<double> local = _times(_c, apparent);
+    final double length = _norm(local);
+    double dot(List<double> a) => (a[0] * local[0] + a[1] * local[1] + a[2] * local[2]) / length;
+    final double altitude = math.asin(dot(_up).clamp(-1.0, 1.0)) * 180 / math.pi;
+    double azimuth = math.atan2(dot(_east), dot(_north)) * 180 / math.pi;
+    if (azimuth < 0) azimuth += 360;
+    return (altitude, azimuth);
+  }
 }
 
 double _norm(List<double> v) => math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);

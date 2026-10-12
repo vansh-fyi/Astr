@@ -5,8 +5,14 @@ import 'dart:typed_data';
 /// No UTC conversion, light-time, aberration, Earth rotation or refraction.
 /// Based on NAIF's DAF and SPK required reading; no Swiss implementation used.
 class SpkType2 {
-  SpkType2(Uint8List bytes)
-      : _data = ByteData.sublistView(Uint8List.fromList(bytes)) {
+  /// Copies [bytes], so later changes by the caller cannot alter states.
+  SpkType2(Uint8List bytes) : this._(ByteData.sublistView(Uint8List.fromList(bytes)));
+
+  /// Reads [data] in place without copying. For bytes nobody can change, such
+  /// as a bundled asset, so a 32 MB kernel is not held twice in memory.
+  SpkType2.view(ByteData data) : this._(data);
+
+  SpkType2._(this._data) {
     if (_data.lengthInBytes < 1024 || _text(0, 8).trim() != 'DAF/SPK') {
       throw const FormatException('Not a DAF/SPK file');
     }

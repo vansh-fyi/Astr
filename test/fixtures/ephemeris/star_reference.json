@@ -1,0 +1,1337 @@
+{
+  "sources": {
+    "kernel": {
+      "sha256": "54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp"
+    },
+    "lsk": {
+      "sha256": "678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls"
+    },
+    "pck": {
+      "sha256": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc"
+    },
+    "eop": {
+      "sha256": "652b02c0b3a5a283d393497f7f96e1fe4aa47ee6dcc035a089eb9e6b5df86643",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/earth_620120_260806.bpc"
+    },
+    "finals": {
+      "sha256": "0baf00f67a39ab362a3e4f07d2a1f084842178523f56bcf5a861e7ac084d411a",
+      "url": "https://datacenter.iers.org/data/9/finals2000A.all"
+    }
+  },
+  "reference": {
+    "spiceypy": "8.2.0",
+    "toolkit": "CSPICE_N0067",
+    "method": "pxform/sxform ITRF93, spkssb, stelab, ellipsoid horizon",
+    "python": "3.14.6",
+    "host": "macOS-26.5-arm64-arm-64bit-Mach-O"
+  },
+  "ellipsoid": {
+    "equatorialRadiusKm": 6378.1366,
+    "flattening": 0.0033528131084554717
+  },
+  "tolerance": {
+    "realUt1SeparationArcsec": 1.0,
+    "policyUt1SeparationArcsec": 20.0
+  },
+  "cases": [
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Sirius",
+      "raDegrees": 101.287155,
+      "decDegrees": -16.716116,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": 16.257591512766687,
+      "azimuthDegrees": 212.0515042089283
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Vega",
+      "raDegrees": 279.234735,
+      "decDegrees": 38.783689,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": 5.077538180910851,
+      "azimuthDegrees": 26.102343504235982
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Polaris",
+      "raDegrees": 37.954561,
+      "decDegrees": 89.264109,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": 51.41629050355137,
+      "azimuthDegrees": 358.86682190578205
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Betelgeuse",
+      "raDegrees": 88.792939,
+      "decDegrees": 7.407064,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": 32.71630668452929,
+      "azimuthDegrees": 235.88276092386582
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Canopus",
+      "raDegrees": 95.987958,
+      "decDegrees": -52.695661,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": -18.833315028343932,
+      "azimuthDegrees": 202.92044498360295
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Acrux",
+      "raDegrees": 186.649563,
+      "decDegrees": -63.099093,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": -31.966941085329054,
+      "azimuthDegrees": 154.7303235242124
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Sirius",
+      "raDegrees": 101.287155,
+      "decDegrees": -16.716116,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": -45.565147992077925,
+      "azimuthDegrees": 308.3786375854411
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Vega",
+      "raDegrees": 279.234735,
+      "decDegrees": 38.783689,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": 63.88586991777645,
+      "azimuthDegrees": 106.05736623441751
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Polaris",
+      "raDegrees": 37.954561,
+      "decDegrees": 89.264109,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": 50.86138258283257,
+      "azimuthDegrees": 0.4122118766439737
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Betelgeuse",
+      "raDegrees": 88.792939,
+      "decDegrees": 7.407064,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": -28.0127137054183,
+      "azimuthDegrees": 334.5255732547481
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Canopus",
+      "raDegrees": 95.987958,
+      "decDegrees": -52.695661,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": -71.92042444618878,
+      "azimuthDegrees": 254.46390646922595
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Acrux",
+      "raDegrees": 186.649563,
+      "decDegrees": -63.099093,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": -33.79983897201826,
+      "azimuthDegrees": 207.91257258438677
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Sirius",
+      "raDegrees": 101.287155,
+      "decDegrees": -16.716116,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": 21.007173831003342,
+      "azimuthDegrees": 192.084060118924
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Vega",
+      "raDegrees": 279.234735,
+      "decDegrees": 38.783689,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": 1.0983419332921167,
+      "azimuthDegrees": 10.783745890267236
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Polaris",
+      "raDegrees": 37.954561,
+      "decDegrees": 89.264109,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": 51.720406630134725,
+      "azimuthDegrees": 359.0653108754067
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Betelgeuse",
+      "raDegrees": 88.792939,
+      "decDegrees": 7.407064,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": 41.624132265346546,
+      "azimuthDegrees": 212.95152274916003
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Canopus",
+      "raDegrees": 95.987958,
+      "decDegrees": -52.695661,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": -15.188450186491322,
+      "azimuthDegrees": 190.71642129554078
+    },
+    {
+      "site": "Greenwich",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Acrux",
+      "raDegrees": 186.649563,
+      "decDegrees": -63.099093,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": -38.30167049473076,
+      "azimuthDegrees": 146.6075169913314
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Sirius",
+      "raDegrees": 101.287155,
+      "decDegrees": -16.716116,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": -36.34152408315478,
+      "azimuthDegrees": 96.57793049618
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Vega",
+      "raDegrees": 279.234735,
+      "decDegrees": 38.783689,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": 36.36563797658452,
+      "azimuthDegrees": 304.1532620771122
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Polaris",
+      "raDegrees": 37.954561,
+      "decDegrees": 89.264109,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": 20.164013582988883,
+      "azimuthDegrees": 0.6601686009057686
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Betelgeuse",
+      "raDegrees": 88.792939,
+      "decDegrees": 7.407064,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": -16.753206808156765,
+      "azimuthDegrees": 75.4256130228438
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Canopus",
+      "raDegrees": 95.987958,
+      "decDegrees": -52.695661,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": -32.50463557425943,
+      "azimuthDegrees": 140.62334254136368
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Acrux",
+      "raDegrees": 186.649563,
+      "decDegrees": -63.099093,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": -42.48562291752061,
+      "azimuthDegrees": 197.12449755336453
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Sirius",
+      "raDegrees": 101.287155,
+      "decDegrees": -16.716116,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": 52.03537116574584,
+      "azimuthDegrees": 163.62640808830614
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Vega",
+      "raDegrees": 279.234735,
+      "decDegrees": 38.783689,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": -30.855040572864603,
+      "azimuthDegrees": 352.43365588082486
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Polaris",
+      "raDegrees": 37.954561,
+      "decDegrees": 89.264109,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": 20.2721091256142,
+      "azimuthDegrees": 359.47524338676914
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Betelgeuse",
+      "raDegrees": 88.792939,
+      "decDegrees": 7.407064,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": 77.43413813969444,
+      "azimuthDegrees": 189.2404450508882
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Canopus",
+      "raDegrees": 95.987958,
+      "decDegrees": -52.695661,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": 17.343867850644013,
+      "azimuthDegrees": 176.80680485249005
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Acrux",
+      "raDegrees": 186.649563,
+      "decDegrees": -63.099093,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": -20.233754337593133,
+      "azimuthDegrees": 151.4403394761131
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Sirius",
+      "raDegrees": 101.287155,
+      "decDegrees": -16.716116,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": -55.450304334649346,
+      "azimuthDegrees": 90.94447448036355
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Vega",
+      "raDegrees": 279.234735,
+      "decDegrees": 38.783689,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": 51.89087805654218,
+      "azimuthDegrees": 308.3075991022485
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Polaris",
+      "raDegrees": 37.954561,
+      "decDegrees": 89.264109,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": 19.83592441602823,
+      "azimuthDegrees": 0.6687979280888321
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Betelgeuse",
+      "raDegrees": 88.792939,
+      "decDegrees": 7.407064,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": -34.85363608002394,
+      "azimuthDegrees": 65.28425269997632
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Canopus",
+      "raDegrees": 95.987958,
+      "decDegrees": -52.695661,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": -44.020742956475615,
+      "azimuthDegrees": 145.86213771843194
+    },
+    {
+      "site": "Mauna Kea",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Acrux",
+      "raDegrees": 186.649563,
+      "decDegrees": -63.099093,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": -35.439897464011935,
+      "azimuthDegrees": 204.69246180503947
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Sirius",
+      "raDegrees": 101.287155,
+      "decDegrees": -16.716116,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": -39.31924744695327,
+      "azimuthDegrees": 175.84564320029762
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Vega",
+      "raDegrees": 279.234735,
+      "decDegrees": 38.783689,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": 17.188454075393352,
+      "azimuthDegrees": 355.57657827017505
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Polaris",
+      "raDegrees": 37.954561,
+      "decDegrees": 89.264109,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": -34.14542556498305,
+      "azimuthDegrees": 0.7811997699081453
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Betelgeuse",
+      "raDegrees": 88.792939,
+      "decDegrees": 7.407064,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": -59.777111199783256,
+      "azimuthDegrees": 147.47522485974815
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Canopus",
+      "raDegrees": 95.987958,
+      "decDegrees": -52.695661,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": -3.1104926567745,
+      "azimuthDegrees": 174.74344040657041
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Acrux",
+      "raDegrees": 186.649563,
+      "decDegrees": -63.099093,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": 26.41719991732068,
+      "azimuthDegrees": 209.98837387963505
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Sirius",
+      "raDegrees": 101.287155,
+      "decDegrees": -16.716116,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": 30.80746996921245,
+      "azimuthDegrees": 90.20906654971144
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Vega",
+      "raDegrees": 279.234735,
+      "decDegrees": 38.783689,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": -41.02294556110578,
+      "azimuthDegrees": 294.61997988485916
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Polaris",
+      "raDegrees": 37.954561,
+      "decDegrees": 89.264109,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": -33.19181287978379,
+      "azimuthDegrees": 0.08194662338747087
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Betelgeuse",
+      "raDegrees": 88.792939,
+      "decDegrees": 7.407064,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": 26.300569948424318,
+      "azimuthDegrees": 59.68373915585073
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Canopus",
+      "raDegrees": 95.987958,
+      "decDegrees": -52.695661,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": 45.009914923131944,
+      "azimuthDegrees": 133.1462727594005
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Acrux",
+      "raDegrees": 186.649563,
+      "decDegrees": -63.099093,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": 10.122460329717123,
+      "azimuthDegrees": 166.42007483510304
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Sirius",
+      "raDegrees": 101.287155,
+      "decDegrees": -16.716116,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": -36.86724719493749,
+      "azimuthDegrees": 200.4936773908105
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Vega",
+      "raDegrees": 279.234735,
+      "decDegrees": 38.783689,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": 16.035616662377215,
+      "azimuthDegrees": 12.028245646423674
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Polaris",
+      "raDegrees": 37.954561,
+      "decDegrees": 89.264109,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": -34.350517011306096,
+      "azimuthDegrees": 0.4712412615295251
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Betelgeuse",
+      "raDegrees": 88.792939,
+      "decDegrees": 7.407064,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": -63.21969116926585,
+      "azimuthDegrees": 190.1145576525723
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Canopus",
+      "raDegrees": 95.987958,
+      "decDegrees": -52.695661,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": -2.8504559156288316,
+      "azimuthDegrees": 186.97911425871442
+    },
+    {
+      "site": "Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Acrux",
+      "raDegrees": 186.649563,
+      "decDegrees": -63.099093,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": 35.31435398848032,
+      "azimuthDegrees": 212.58870252184272
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Sirius",
+      "raDegrees": 101.287155,
+      "decDegrees": -16.716116,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": -3.474870337819659,
+      "azimuthDegrees": 228.30072449554132
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Vega",
+      "raDegrees": 279.234735,
+      "decDegrees": 38.783689,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": 25.132565216466904,
+      "azimuthDegrees": 43.56340023606849
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Polaris",
+      "raDegrees": 37.954561,
+      "decDegrees": 89.264109,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": 69.35670694639255,
+      "azimuthDegrees": 358.1556102100489
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Betelgeuse",
+      "raDegrees": 88.792939,
+      "decDegrees": 7.407064,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": 15.923360072843483,
+      "azimuthDegrees": 247.4432696035463
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Canopus",
+      "raDegrees": 95.987958,
+      "decDegrees": -52.695661,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": -38.997715809525,
+      "azimuthDegrees": 220.5118016631345
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2005-03-20T21:00:00Z",
+      "star": "Acrux",
+      "raDegrees": 186.649563,
+      "decDegrees": -63.099093,
+      "utcTai": {
+        "seconds": 32,
+        "start": "1999-01-01T00:00:00Z",
+        "end": "2006-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": -0.5650917624999999,
+      "altitudeDegrees": -44.94804281483917,
+      "azimuthDegrees": 158.91292348429852
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Sirius",
+      "raDegrees": 101.287155,
+      "decDegrees": -16.716116,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": -36.16298350388819,
+      "azimuthDegrees": 340.904466818652
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Vega",
+      "raDegrees": 279.234735,
+      "decDegrees": 38.783689,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": 58.27830802414037,
+      "azimuthDegrees": 159.11621333008569
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Polaris",
+      "raDegrees": 37.954561,
+      "decDegrees": 89.264109,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": 69.14674767107466,
+      "azimuthDegrees": 1.2532461398045485
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Betelgeuse",
+      "raDegrees": 88.792939,
+      "decDegrees": 7.407064,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": -12.903463281611469,
+      "azimuthDegrees": 356.380666877222
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Canopus",
+      "raDegrees": 95.987958,
+      "decDegrees": -52.695661,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": -72.35972359296787,
+      "azimuthDegrees": 338.39668493833307
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2017-08-21T18:25:00Z",
+      "star": "Acrux",
+      "raDegrees": 186.649563,
+      "decDegrees": -63.099093,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.33960211527777856,
+      "altitudeDegrees": -53.687598929352184,
+      "azimuthDegrees": 228.2759166533938
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Sirius",
+      "raDegrees": 101.287155,
+      "decDegrees": -16.716116,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": 0.9262503947695665,
+      "azimuthDegrees": 209.30340534091124
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Vega",
+      "raDegrees": 279.234735,
+      "decDegrees": 38.783689,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": 21.094664771060824,
+      "azimuthDegrees": 26.937887176298666
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Polaris",
+      "raDegrees": 37.954561,
+      "decDegrees": 89.264109,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": 69.68464934281477,
+      "azimuthDegrees": 358.1919954651542
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Betelgeuse",
+      "raDegrees": 88.792939,
+      "decDegrees": 7.407064,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": 21.869968172162988,
+      "azimuthDegrees": 226.96760649291008
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Canopus",
+      "raDegrees": 95.987958,
+      "decDegrees": -52.695661,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": -35.15805186605977,
+      "azimuthDegrees": 205.94662987675918
+    },
+    {
+      "site": "Tromso",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100.0,
+      "utc": "2026-07-15T12:00:00Z",
+      "star": "Acrux",
+      "raDegrees": 186.649563,
+      "decDegrees": -63.099093,
+      "utcTai": {
+        "seconds": 37,
+        "start": "2017-01-01T00:00:00Z",
+        "end": "2027-01-01T00:00:00Z"
+      },
+      "ut1MinusUtc": 0.011676800000000001,
+      "altitudeDegrees": -48.31551711215223,
+      "azimuthDegrees": 146.4684779840002
+    }
+  ]
+}

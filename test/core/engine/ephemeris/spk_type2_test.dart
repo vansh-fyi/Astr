@@ -120,4 +120,13 @@ void main() {
     bytes.fillRange(0, bytes.length, 0);
     expect(reader.state(10, 0, 5)[0], 0.5);
   });
+
+  test('a view reads the same states as the owning reader without copying', () {
+    final Uint8List bytes = kernel();
+    final SpkType2 owned = SpkType2(bytes);
+    final SpkType2 view = SpkType2.view(ByteData.sublistView(bytes));
+    for (final double t in <double>[-10, -3.5, 0, 7.25, 10]) {
+      expect(view.state(10, 0, t), owned.state(10, 0, t));
+    }
+  });
 }
