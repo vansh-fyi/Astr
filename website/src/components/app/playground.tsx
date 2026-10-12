@@ -9,7 +9,7 @@ import { AppNavBar, type NavTab } from "./app-nav-bar";
 import { TONE_LABEL, dartTone, type Tone } from "./tokens";
 import { AppCloudCoverGraph, AppConditionsGraph } from "./app-graphs";
 import { AppObjectGraph } from "./app-object-graph";
-import { AppStage, AppCloudBar, AppConditionsCard, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type SkyStateKey, moonPhase } from "./app-widgets";
+import { AppStage, AppCloudBar, AppConditionsCard, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type SkyStateKey, moonPhase } from "./app-widgets";
 
 type Opt = { value: string; label?: string };
 type Control =
@@ -35,6 +35,15 @@ const SKY_IMAGE: Record<string, string> = {
   milkyWayVisible: "milky_way", starrySkies: "starry_sky", planetsVisible: "planets",
   fewStars: "few_stars", cloudy: "cloudy", tooMuchLight: "excessive_light_pollution",
 };
+
+/** Example highlights, brightest first, and tonight's dark span. */
+const HIGHLIGHT_WINDOW = "18:40 – 05:30";
+const HIGHLIGHT_ROWS: AppHighlightItem[] = [
+  { glyph: "planet", name: "Venus", detail: "Highest at 18:50, 12° up · magnitude −4.2" },
+  { glyph: "planet", name: "Jupiter", detail: "Highest at 03:10, 58° up · magnitude −2.4" },
+  { glyph: "planet", name: "Saturn", detail: "Highest at 22:30, 41° up · magnitude 0.6" },
+];
+const highlightRows = (v: Values): AppHighlightItem[] => (v.state === "data" ? HIGHLIGHT_ROWS.slice(0, Number(v.rows)) : []);
 
 /** Example hero values for each state and cause. */
 const HERO_CAUSE: Record<string, { title: string; cause: string; window?: string }> = {
@@ -225,6 +234,22 @@ const CONFIGS: Record<string, Config> = {
     preview: (v) => <AppSkyHero {...heroProps(v)} />,
     react: (v) => `<AppSkyHero${Object.entries(heroProps(v)).map(([k, val]) => (typeof val === "number" ? ` ${k}={${val}}` : ` ${k}="${val}"`)).join("")} />`,
     flutter: (v) => `AstrSkyHero(\n${Object.entries(heroProps(v)).map(([k, val]) => (k === "state" ? `  state: AstrHeroState.${val === "no-night" ? "noNight" : val},` : typeof val === "number" ? `  ${k}: ${val},` : `  ${k}: '${val}',`)).join("\n")}\n)`,
+  },
+  highlights: {
+    controls: [
+      { kind: "segment", key: "state", label: "State", options: [{ value: "data", label: "Data" }, { value: "loading", label: "Loading" }, { value: "empty", label: "Empty" }, { value: "unavailable", label: "Unavailable" }, { value: "no-night", label: "No night" }] },
+      { kind: "segment", key: "rows", label: "Rows", options: opts("1", "2", "3") },
+    ],
+    initial: { state: "data", rows: "3" },
+    preview: (v) => <AppHighlights state={v.state as AppHighlightsState} window={v.state === "data" ? HIGHLIGHT_WINDOW : undefined} items={highlightRows(v)} />,
+    react: (v) =>
+      v.state === "data"
+        ? `<AppHighlights window="${HIGHLIGHT_WINDOW}" items={[\n${highlightRows(v).map((i) => `  { glyph: "${i.glyph}", name: "${i.name}", detail: "${i.detail}" },`).join("\n")}\n]} />`
+        : `<AppHighlights state="${v.state}" />`,
+    flutter: (v) =>
+      v.state === "data"
+        ? `AstrHighlights(\n  window: '${HIGHLIGHT_WINDOW}',\n  items: <AstrHighlight>[\n${highlightRows(v).map((i) => `    AstrHighlight(icon: ${i.glyph}Icon, name: '${i.name}', detail: '${i.detail}', onPressed: open),`).join("\n")}\n  ],\n)`
+        : `AstrHighlights(state: AstrHighlightsState.${v.state === "no-night" ? "noNight" : v.state})`,
   },
   "sky-state": {
     controls: [{ kind: "segment", key: "state", label: "State", options: [{ value: "milkyWayVisible", label: "Milky Way" }, { value: "starrySkies", label: "Starry" }, { value: "planetsVisible", label: "Planets" }, { value: "fewStars", label: "Few stars" }, { value: "cloudy", label: "Cloudy" }, { value: "tooMuchLight", label: "Too much light" }] }],

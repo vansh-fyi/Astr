@@ -59,6 +59,16 @@
 .app-card.is-conditions { width: min(100%, var(--container-f377)); gap: var(--spacing-f13); }
 .app-card-head { display: flex; justify-content: space-between; align-items: center; gap: var(--spacing-f8); }
 
+/* Highlights feed: tonight's brightest objects on the plain card. Each row's
+   icon tile is the pressable part and carries hover, pressed, focus and
+   disabled; the card and the rows never glow. */
+.app-card.is-highlights { width: min(100%, var(--container-f377)); gap: var(--spacing-f13); }
+.app-highlights-list { display: grid; gap: var(--spacing-f8); margin: 0; padding: 0; list-style: none; }
+.app-highlight { display: flex; align-items: center; gap: var(--spacing-f13); min-height: var(--spacing-f55); }
+.app-highlight-text { display: grid; min-width: 0; }
+.app-highlight-text > .app-heading { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-highlights-note { margin: 0; }
+
 .app-zone-pill {
   padding: var(--spacing-f3) var(--spacing-f8);
   border-radius: var(--radius-full);

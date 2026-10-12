@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import "./app-ui.css";
-import { AppButton } from "./app-icons";
+import { AppButton, AppIconTile, type GlyphName } from "./app-icons";
 
 /** The dark app surface that every widget sits on. */
 export function AppStage({ children, column }: { children: ReactNode; column?: boolean }) {
@@ -248,6 +248,67 @@ export function AppConditionsCard({
         <AppTimeCell label="MOONRISE" time={times.moonrise} />
         <AppTimeCell label="MOONSET" time={times.moonset} />
       </div>
+    </div>
+  );
+}
+
+/** What the highlights feed can show. No night: the Sun never gets 6° below the horizon, so nothing is ranked. */
+export type AppHighlightsState = "data" | "loading" | "empty" | "unavailable" | "no-night";
+
+/** One highlight: the glyph for its tile, its name and one line on when and how high it is. */
+export type AppHighlightItem = { glyph: GlyphName; name: string; detail: string };
+
+/** The note each state shows when it has no rows; `note` overrides it. */
+export function highlightsNote(state: AppHighlightsState): string {
+  switch (state) {
+    case "empty": return "Nothing bright clears 10° after dark tonight";
+    case "unavailable": return "Positions unavailable";
+    case "no-night": return "The sky does not get dark enough tonight";
+    default: return "";
+  }
+}
+
+/** HighlightsFeed: tonight's brightest objects, at most three. Each row's tile opens the object. */
+export function AppHighlights({
+  state = "data",
+  window,
+  items = [],
+  note,
+}: {
+  state?: AppHighlightsState;
+  /** Tonight's dark span in local time, such as "18:40 – 05:30". */
+  window?: string;
+  items?: AppHighlightItem[];
+  /** Replaces the state's own note when there are no rows. */
+  note?: string;
+}) {
+  const rows = state === "data" ? items.slice(0, 3) : [];
+  const shown: AppHighlightsState = state === "data" && rows.length === 0 ? "empty" : state;
+  return (
+    <div className="app-ui app-card is-highlights">
+      <div className="app-card-head">
+        <span className="app-label-sm">TONIGHT&apos;S HIGHLIGHTS</span>
+        {shown === "loading" ? (
+          <span className="app-spinner" role="status" aria-label="Loading" />
+        ) : shown === "data" && window ? (
+          <span className="app-label-sm">{window}</span>
+        ) : null}
+      </div>
+      {rows.length > 0 ? (
+        <ul className="app-highlights-list">
+          {rows.map((item) => (
+            <li key={item.name} className="app-highlight">
+              <AppIconTile glyph={item.glyph} label={item.name} />
+              <div className="app-highlight-text">
+                <span className="app-heading">{item.name}</span>
+                <span className="app-label-sm">{item.detail}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : shown !== "loading" ? (
+        <p className="app-label-sm app-highlights-note">{note ?? highlightsNote(shown)}</p>
+      ) : null}
     </div>
   );
 }

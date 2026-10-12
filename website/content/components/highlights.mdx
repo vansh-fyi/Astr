@@ -1,0 +1,98 @@
+export const meta = {
+  title: "Highlights feed",
+  group: "Components",
+  description:
+    "Tonight's brightest objects on Home: at most three, each with its tile, its name and when it is highest. It also says when there is nothing to show and why.",
+  sections: [
+    { id: "preview", title: "Preview" },
+    { id: "variants", title: "Variants" },
+    { id: "implementation", title: "Implementation" },
+    { id: "api", title: "API reference" },
+    { id: "tokens", title: "Design tokens" },
+  ],
+};
+
+<DocSection id="preview" title="Preview" description="The feed is about tonight, like the hero: what will be worth looking at once it is dark, not only what is up this minute. Every state is said in words, so it survives the red overlay.">
+
+<Gallery>
+  <AppHighlights window="18:40 – 05:30" items={[
+    { glyph: "planet", name: "Venus", detail: "Highest at 18:50, 12° up · magnitude −4.2" },
+    { glyph: "planet", name: "Jupiter", detail: "Highest at 03:10, 58° up · magnitude −2.4" },
+    { glyph: "planet", name: "Saturn", detail: "Highest at 22:30, 41° up · magnitude 0.6" },
+  ]} />
+  <AppHighlights window="19:10 – 05:00" items={[
+    { glyph: "moon", name: "Moon", detail: "Highest at 23:45, 52° up · magnitude −11.9" },
+  ]} />
+  <AppHighlights state="loading" />
+  <AppHighlights state="empty" />
+  <AppHighlights state="unavailable" />
+  <AppHighlights state="no-night" />
+</Gallery>
+
+</DocSection>
+
+<DocSection id="variants" title="Variants" description="Pick a state and how many rows. The preview and both code blocks follow.">
+
+<Playground name="highlights" />
+
+</DocSection>
+
+<DocSection id="implementation" title="Implementation" description="The React tab is this site's own component, the same source that draws the preview, styled by the CSS below it. The Flutter tab is the Dart a screen builds it with, from the app's tokens.">
+
+<CodeTabs labels={["React", "Flutter"]} second={<>
+<CodeBlock lang="dart" filename="Usage" code={`AstrHighlights(
+  window: '18:40 – 05:30',
+  items: <AstrHighlight>[
+    AstrHighlight(icon: planetIcon, name: 'Venus', detail: 'Highest at 18:50, 12° up · magnitude −4.2', onPressed: open),
+  ],
+)
+AstrHighlights(state: AstrHighlightsState.empty)`} />
+
+<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["_AstrPanel", "AstrHighlightsState", "AstrHighlight", "AstrHighlights", "_AstrHighlightRow"]} />
+
+</>}>
+<CodeBlock lang="javascript" filename="Usage" code={`<AppHighlights window="18:40 – 05:30" items={[{ glyph: "planet", name: "Venus", detail: "Highest at 18:50, 12° up · magnitude −4.2" }]} />
+<AppHighlights state="empty" />`} />
+
+<ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["highlightsNote", "AppHighlights"]} />
+
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card.is-highlights", ".app-highlights-list", ".app-highlight", ".app-highlight-text", ".app-highlights-note"]} />
+</CodeTabs>
+
+<DocNote>The screen chooses and words the rows; the feed computes nothing. The app's rule, a **proposal** for owner review: the Moon and the planets that rise at least 10° above the horizon while the Sun is more than 6° below it tonight, brighter than magnitude 6, ranked by magnitude, at most three. The time is when each is highest in that span, to 15 minutes. The window is the span itself. See [Graphs](/graphs) for the code.</DocNote>
+
+</DocSection>
+
+<DocSection id="api" title="API reference">
+
+<DocTable
+  head={["React prop", "Flutter parameter", "Type", "Default", "Meaning"]}
+  rows={[
+    ["state", "state", "\"data\" | \"loading\" | \"empty\" | \"unavailable\" | \"no-night\" / AstrHighlightsState", "data", "Loading shows the spinner and no rows. Empty, unavailable and no night show a note. Data with no rows reads as empty."],
+    ["items", "items", "AppHighlightItem[] / List<AstrHighlight>", "none", "The rows, brightest first; only the first three are shown."],
+    ["items[].glyph", "AstrHighlight.icon", "GlyphName / IconData", "none", "The tile's glyph: the moon or the planet."],
+    ["items[].name", "AstrHighlight.name", "string / String", "none", "The object's name, also the tile's accessible name."],
+    ["items[].detail", "AstrHighlight.detail", "string / String", "none", "When it is highest, how high, and its magnitude."],
+    ["none", "AstrHighlight.onPressed", "VoidCallback?", "none", "Opens the object. Null disables the tile."],
+    ["window", "window", "string / String?", "none", "Tonight's dark span in local time, shown in the head with data."],
+    ["note", "note", "string / String?", "the state's note", "Replaces the note of empty, unavailable or no night."],
+  ]}
+/>
+
+</DocSection>
+
+<DocSection id="tokens" title="Design tokens" description="Every value on this component is a system token. The last column is what the app uses today.">
+
+<DocTable
+  head={["Role", "CSS token", "Dart token", "App widget today"]}
+  rows={[
+    ["Card", ".app-card material, --radius-f21, up to --container-f377", "_AstrPanel, astrGlassSurface", "no card: rows straight on the page"],
+    ["Head label and window", "--text-s-2, muted", "AstrText.labelSm", "AppTypography.micro with letter spacing 1.5"],
+    ["Tile", "AppIconTile at 55", "AstrGlassTile, AstrTileSize.md", "a 40 box with a 12 radius and an Ionicons glyph"],
+    ["Name", "--text-s0", "AstrText.heading", "AppTypography.labelMd"],
+    ["Detail", "--text-s-2, muted", "AstrText.labelSm", "Best view: HH:mm in AppTypography.labelMd"],
+    ["Row gap, tile to text", "--spacing-f8, --spacing-f13", "AstrSpace.f8, AstrSpace.f13", "10 and 16"],
+  ]}
+/>
+
+</DocSection>

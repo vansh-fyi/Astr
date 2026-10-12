@@ -49,6 +49,7 @@ export const DOCS_GROUPS = [
       { href: "/components/visibility-card", label: "Visibility card" },
       { href: "/components/moon-card", label: "Moon card" },
       { href: "/components/conditions-card", label: "Conditions card" },
+      { href: "/components/highlights", label: "Highlights feed" },
       { href: "/components/sky-state", label: "Sky state background" },
     ],
   },

@@ -401,6 +401,48 @@ class AstrConditionsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return _AstrPanel(
+      children: <Widget>[
+        Row(
+          spacing: AstrSpace.f8,
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(title, style: AstrText.heading),
+                  Text(subtitle, style: AstrText.labelSm),
+                ],
+              ),
+            ),
+            AstrGlassButton(label: 'Explore', compact: true, onPressed: onExplore),
+          ],
+        ),
+        AstrCloudBar(value: cloud, state: cloudState, message: cloudMessage),
+        Row(
+          spacing: AstrSpace.f8,
+          children: <Widget>[
+            Expanded(child: AstrTimeCell(label: 'SUNRISE', time: sunrise)),
+            Expanded(child: AstrTimeCell(label: 'SUNSET', time: sunset)),
+            Expanded(child: AstrTimeCell(label: 'MOONRISE', time: moonrise)),
+            Expanded(child: AstrTimeCell(label: 'MOONSET', time: moonset)),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// A full-width card (`.app-card.is-conditions`, `.is-highlights`): the glass
+/// material up to 377 wide, 13 of padding and 13 between its children. Plain:
+/// no glow. Its height comes from its content.
+class _AstrPanel extends StatelessWidget {
+  const _AstrPanel({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: AstrLayout.w377),
       child: RepaintBoundary(
@@ -414,37 +456,121 @@ class AstrConditionsCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: AstrSpace.f13,
-                children: <Widget>[
-                  Row(
-                    spacing: AstrSpace.f8,
-                    children: <Widget>[
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(title, style: AstrText.heading),
-                            Text(subtitle, style: AstrText.labelSm),
-                          ],
-                        ),
-                      ),
-                      AstrGlassButton(label: 'Explore', compact: true, onPressed: onExplore),
-                    ],
-                  ),
-                  AstrCloudBar(value: cloud, state: cloudState, message: cloudMessage),
-                  Row(
-                    spacing: AstrSpace.f8,
-                    children: <Widget>[
-                      Expanded(child: AstrTimeCell(label: 'SUNRISE', time: sunrise)),
-                      Expanded(child: AstrTimeCell(label: 'SUNSET', time: sunset)),
-                      Expanded(child: AstrTimeCell(label: 'MOONRISE', time: moonrise)),
-                      Expanded(child: AstrTimeCell(label: 'MOONSET', time: moonset)),
-                    ],
-                  ),
-                ],
+                children: children,
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// What the highlights feed can show (`AppHighlightsState`). Positions are
+/// calculated, never stale. No night: the Sun never gets 6 degrees below the
+/// horizon, so nothing is ranked.
+enum AstrHighlightsState { data, loading, empty, unavailable, noNight }
+
+/// One highlight row (`AppHighlightItem`): the glyph for its tile, the name,
+/// one line on when and how high it is, and what pressing the tile does.
+class AstrHighlight {
+  const AstrHighlight({required this.icon, required this.name, required this.detail, this.onPressed});
+
+  final IconData icon;
+  final String name;
+
+  /// Already worded, such as "Highest at 21:40, 42° up · magnitude −2.4".
+  final String detail;
+
+  /// Opens the object; null disables the tile.
+  final VoidCallback? onPressed;
+}
+
+/// Tonight's brightest objects, at most three, on the plain card: a 55 icon
+/// tile (the pressable part), the name and a detail line per row. The head
+/// shows the dark span, or a spinner while loading; empty, unavailable and no
+/// night show a note instead of rows.
+class AstrHighlights extends StatelessWidget {
+  const AstrHighlights({
+    super.key,
+    this.items = const <AstrHighlight>[],
+    this.state = AstrHighlightsState.data,
+    this.window,
+    this.note,
+  });
+
+  final List<AstrHighlight> items;
+  final AstrHighlightsState state;
+
+  /// Tonight's dark span in local time, such as "18:40 – 05:30".
+  final String? window;
+
+  /// Replaces the state's own note when there are no rows.
+  final String? note;
+
+  /// The note each state shows when it has no rows (`highlightsNote`).
+  static String noteFor(AstrHighlightsState state) => switch (state) {
+        AstrHighlightsState.empty => 'Nothing bright clears 10° after dark tonight',
+        AstrHighlightsState.unavailable => 'Positions unavailable',
+        AstrHighlightsState.noNight => 'The sky does not get dark enough tonight',
+        _ => '',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final List<AstrHighlight> rows =
+        state == AstrHighlightsState.data ? items.take(3).toList() : const <AstrHighlight>[];
+    final AstrHighlightsState shown =
+        state == AstrHighlightsState.data && rows.isEmpty ? AstrHighlightsState.empty : state;
+    return _AstrPanel(
+      children: <Widget>[
+        _AstrCardHead(
+          label: "TONIGHT'S HIGHLIGHTS",
+          trailing: shown == AstrHighlightsState.loading
+              ? const _AstrSpinner()
+              : shown == AstrHighlightsState.data && window != null
+                  ? Text(window!, style: AstrText.labelSm)
+                  : const SizedBox.shrink(),
+        ),
+        if (rows.isNotEmpty)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AstrSpace.f8,
+            children: <Widget>[for (final AstrHighlight item in rows) _AstrHighlightRow(item)],
+          )
+        else if (shown != AstrHighlightsState.loading)
+          Text(note ?? noteFor(shown), style: AstrText.labelSm),
+      ],
+    );
+  }
+}
+
+/// One highlight (`.app-highlight`): at least 55 tall, the tile, then the name
+/// over the detail line.
+class _AstrHighlightRow extends StatelessWidget {
+  const _AstrHighlightRow(this.item);
+
+  final AstrHighlight item;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AstrSpace.f55),
+      child: Row(
+        spacing: AstrSpace.f13,
+        children: <Widget>[
+          AstrGlassTile(icon: item.icon, label: item.name, onPressed: item.onPressed),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AstrText.heading),
+                Text(item.detail, style: AstrText.labelSm),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
