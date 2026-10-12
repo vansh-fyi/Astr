@@ -17,7 +17,8 @@ void main() {
       'theme',
       'screen',
       'list',
-      'feedback'
+      'feedback',
+      'graph'
     ]) {
       expect(File('lib/core/design/astr_$name.dart').readAsBytesSync(),
           File('website/content/flutter/astr_$name.dart').readAsBytesSync(),

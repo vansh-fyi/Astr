@@ -2,12 +2,95 @@ import 'dart:ui' show PathMetric;
 
 import 'package:astr/core/design/astr_colors.dart';
 import 'package:astr/core/design/astr_graph.dart';
+import 'package:astr/core/design/astr_glass.dart';
+import 'package:astr/core/design/astr_opacity.dart';
 import 'package:astr/core/design/astr_roles.dart';
 import 'package:astr/core/design/astr_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  Widget host(Widget child, {bool still = false}) => MaterialApp(
+      home: MediaQuery(
+          data: MediaQueryData(disableAnimations: still),
+          child: Scaffold(body: child)));
+  testWidgets('legend names every layer and maps swatches to the graph',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(host(AstrLegend(items: <AstrLegendItem>[
+      for (final AstrLegendKind kind in AstrLegendKind.values)
+        AstrLegendItem(label: kind.name.toUpperCase(), kind: kind),
+    ], objectTone: AstrTone.oxygenAirglow)));
+    for (final AstrLegendKind kind in AstrLegendKind.values) {
+      expect(find.text(kind.name.toUpperCase()), findsOneWidget);
+    }
+    expect(AstrLegend.colorOf(AstrLegendKind.cloud),
+        AstrGraphColors.cloud.withValues(alpha: Mag.m3));
+    expect(AstrLegend.colorOf(AstrLegendKind.moon), AstrGraphColors.moonLine);
+    expect(AstrLegend.colorOf(AstrLegendKind.prime), AstrGraphColors.prime);
+    expect(AstrLegend.colorOf(AstrLegendKind.now), AstrGraphColors.now);
+    expect(AstrLegend.colorOf(AstrLegendKind.rise), AstrGraphColors.rise);
+    expect(
+        AstrLegend.colorOf(AstrLegendKind.object,
+            objectTone: AstrTone.oxygenAirglow),
+        AstrTone.oxygenAirglow.color);
+  });
+  testWidgets(
+      'pulse repeats over 2 seconds, stops for reduced motion and disposes',
+      (WidgetTester tester) async {
+    double value = -1;
+    Widget pulse({bool still = false}) =>
+        host(AstrGraphPulse(builder: (BuildContext context, double p) {
+          value = p;
+          return const SizedBox.shrink();
+        }), still: still);
+    await tester.pumpWidget(pulse());
+    await tester.pump(const Duration(milliseconds: 1000));
+    expect(value, closeTo(0.5, 0.01));
+    await tester.pump(const Duration(milliseconds: 2000));
+    expect(value, closeTo(0.5, 0.01));
+    await tester.pumpWidget(pulse(still: true));
+    await tester.pump();
+    expect(value, 0);
+    expect(tester.binding.transientCallbackCount, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('frame is clipped, token-sized plain glass with optional wash',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(host(const AstrGraphFrame(
+        wash: AstrTone.auroraPink, child: SizedBox.expand())));
+    final ClipRRect clip = tester.widget<ClipRRect>(find.byType(ClipRRect));
+    expect(clip.borderRadius, BorderRadius.circular(AstrRadius.f21));
+    final BoxDecoration box = tester
+        .widget<DecoratedBox>(find.descendant(
+            of: find.byType(AstrGraphFrame),
+            matching: find.byType(DecoratedBox)))
+        .decoration as BoxDecoration;
+    expect(box.boxShadow, isNull);
+    expect(box.color, AstrRoles.text.withValues(alpha: Mag.m6));
+    expect((box.border! as Border).top.color, AstrRoles.hairStrong);
+    expect((box.gradient! as LinearGradient).colors, <Color>[
+      AstrTone.auroraPink.color.withValues(alpha: Mag.m5),
+      AstrTone.auroraPink.color.withValues(alpha: 0)
+    ]);
+    expect(
+        tester.getSize(find.byType(AstrGraphFrame)).height, AstrGraph.height);
+  });
+  testWidgets('axis and tooltip display named values with token text roles',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(host(const Column(children: <Widget>[
+      AstrGraphAxis(labels: <String>['18:00', '00:00', '06:00']),
+      AstrGraphTooltip(
+          title: '21:00', value: '34°', tone: AstrTone.auroraGreen),
+      AstrGraphHead(title: 'Visibility', legend: Text('OBJECT')),
+    ])));
+    expect(tester.widget<Text>(find.text('00:00')).style,
+        AstrText.labelMd.copyWith(color: AstrRoles.muted));
+    expect(tester.widget<Text>(find.text('34°')).style!.color,
+        AstrTone.auroraGreen.color);
+    expect(find.text('Visibility'), findsOneWidget);
+    expect(find.text('OBJECT'), findsOneWidget);
+  });
   test('GRAPH colour mapping matches the website', () {
     expect(AstrGraphColors.cloud, AstrColors.spaceGrey[50]);
     expect(AstrGraphColors.ink, AstrColors.spaceGrey[50]);
@@ -19,23 +102,40 @@ void main() {
     expect(AstrGraphColors.axis, AstrColors.spaceGrey[300]);
     expect(AstrGraphColors.riseText, AstrColors.deepSpace[50]);
   });
-  testWidgets('pill width measures text with 8 padding either side', (WidgetTester tester) async {
-    final TextPainter text = TextPainter(text: TextSpan(text: 'NOW', style: AstrText.micro), textDirection: TextDirection.ltr)..layout();
-    expect(AstrGraph.pillWidth('NOW'), closeTo(text.width + AstrSpace.f8 * 2, 0.001));
+  testWidgets('pill width measures text with 8 padding either side',
+      (WidgetTester tester) async {
+    final TextPainter text = TextPainter(
+        text: TextSpan(text: 'NOW', style: AstrText.micro),
+        textDirection: TextDirection.ltr)
+      ..layout();
+    expect(AstrGraph.pillWidth('NOW'),
+        closeTo(text.width + AstrSpace.f8 * 2, 0.001));
   });
   test('smooth follows the website 0.2 tension control points', () {
-    const List<Offset> points = <Offset>[Offset(0, 20), Offset(10, 0), Offset(20, 20)];
-    final Path expected = Path()..moveTo(0, 20)..cubicTo(2, 16, 6, 0, 10, 0)..cubicTo(14, 0, 18, 16, 20, 20);
+    const List<Offset> points = <Offset>[
+      Offset(0, 20),
+      Offset(10, 0),
+      Offset(20, 20)
+    ];
+    final Path expected = Path()
+      ..moveTo(0, 20)
+      ..cubicTo(2, 16, 6, 0, 10, 0)
+      ..cubicTo(14, 0, 18, 16, 20, 20);
     final Path actual = AstrGraph.smooth(points);
     final PathMetric want = expected.computeMetrics().single;
     final PathMetric got = actual.computeMetrics().single;
     expect(got.length, closeTo(want.length, 0.001));
     for (final double fraction in <double>[0, 0.25, 0.5, 0.75, 1]) {
-      expect((got.getTangentForOffset(got.length * fraction)!.position - want.getTangentForOffset(want.length * fraction)!.position).distance, lessThan(0.001));
+      expect(
+          (got.getTangentForOffset(got.length * fraction)!.position -
+                  want.getTangentForOffset(want.length * fraction)!.position)
+              .distance,
+          lessThan(0.001));
     }
   });
   test('smoothArea closes to its baseline', () {
-    final Path path = AstrGraph.smoothArea(const <Offset>[Offset(0, 20), Offset(10, 0), Offset(20, 20)], 34);
+    final Path path = AstrGraph.smoothArea(
+        const <Offset>[Offset(0, 20), Offset(10, 0), Offset(20, 20)], 34);
     expect(path.computeMetrics().single.isClosed, isTrue);
     expect(path.contains(const Offset(10, 30)), isTrue);
     expect(path.contains(const Offset(10, 40)), isFalse);
