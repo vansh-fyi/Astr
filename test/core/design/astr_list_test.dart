@@ -43,6 +43,31 @@ Iterable<double> _opacities(WidgetTester tester, Finder of) =>
     tester.widgetList<Opacity>(find.descendant(of: of, matching: find.byType(Opacity))).map((Opacity o) => o.opacity);
 
 void main() {
+  group('AstrHourlyList', () {
+    const List<AstrHour> hours = <AstrHour>[
+      AstrHour(time: '21:00', cloud: '12%', temperature: '9°', wind: '11 km/h', seeing: 'Good', now: true),
+      AstrHour(time: '22:00', cloud: '21%', temperature: '8°', wind: '13 km/h', seeing: 'Fair'),
+    ];
+    testWidgets('shows five columns, all values and Now words', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrHourlyList(hours: hours)));
+      for (final String text in <String>['HOURLY FORECAST', 'TIME', 'CLOUD', 'TEMP', 'WIND', 'SEEING', '21:00', '12%', '9°', '11 km/h', 'Good', '22:00']) {
+        expect(find.text(text), findsOneWidget);
+      }
+      expect(find.widgetWithText(AstrPill, 'Now'), findsOneWidget);
+    });
+    testWidgets('empty list names the normal empty state and custom note', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrHourlyList(hours: <AstrHour>[])));
+      expect(find.text('No hourly forecast for this night'), findsOneWidget);
+      await tester.pumpWidget(_host(const AstrHourlyList(hours: <AstrHour>[], note: 'No night here')));
+      expect(find.text('No night here'), findsOneWidget);
+    });
+    testWidgets('at 320 rows stay inside the width and ellipsise', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrHourlyList(hours: hours), width: 320));
+      expect(find.text('11 km/h'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(tester.widget<Text>(find.text('11 km/h')).overflow, TextOverflow.ellipsis);
+    });
+  });
   group('AstrListRow', () {
     testWidgets('is at least 55 tall, plain glass at rest, and calls onPressed', (WidgetTester tester) async {
       int presses = 0;
