@@ -1,0 +1,128 @@
+{
+  "sources": {
+    "kernel": {
+      "sha256": "54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp"
+    },
+    "gm": {
+      "sha256": "924ddf4fb9ead9fe8a1aa55780bcabde40b09d00065d58226e24b68d8092f140",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc"
+    },
+    "elements": {
+      "sha256": "b4e9643bb27a4b6cd656f2b8fabb99f5f446cbf1a55f1ec5e995fdc4e320ecb8",
+      "url": "https://ssd.jpl.nasa.gov/sats/elem/sep.html"
+    }
+  },
+  "reference": {
+    "spiceypy": "8.2.0",
+    "toolkit": "CSPICE_N0067"
+  },
+  "method": "Estimates the angle between a planet's centre and its system barycentre, seen\nfrom Earth, to justify using DE442s barycentres for Mars to Pluto.\n\nEstimate (triangle inequality on mean orbits): |centre - barycentre| =\n|sum m_i r_i| / M_sys <= sum (GM_i / GM_sys) a_i (1 + e_i), with the mass of\nunlisted moons at the farthest listed apocentre. JPL's elements are mean\nelements, so real distances can exceed a(1 + e) slightly: measured offsets for\nNeptune and Pluto exceed the estimate by about 0.25 %. A 10 % margin is\ntherefore applied. Divided by the minimum Earth distance over 1990-2100 from\nDE442s. Where a centre kernel is supplied, the offset is measured directly and\ntakes precedence. Validation only; no satellite kernel ships in the app.",
+  "displayTargetArcsec": 60.0,
+  "systems": {
+    "4": {
+      "systemGm": 42828.375815756095,
+      "planetGm": 42828.37362069909,
+      "listedMoonGm": 0.0008049103031706484,
+      "unlistedMoonGm": 0.0013901467048955663,
+      "farthestApocentreKm": 23457.0,
+      "estimateOffsetKm": 0.0009715156760174603,
+      "estimateWithMarginKm": 0.0010686672436192063,
+      "minEarthDistanceKm": 55759814.358122356,
+      "estimateWithMarginArcsec": 3.953177471718484e-06,
+      "measured": {
+        "file": "mar099s.bsp",
+        "sha256": "997dc93ba640e476da7a494d2237dcdeb145e528db37be8ccee588c615e4e1ff",
+        "span": [
+          "1995 JAN 01 00:00:00.000",
+          "2050 JAN 01 00:00:00.000"
+        ],
+        "maxOffsetKm": 0.00021017000940401766,
+        "maxArcsecAtMinDistance": 7.77453740972783e-07,
+        "withinEstimate": true,
+        "withinMargin": true
+      }
+    },
+    "5": {
+      "systemGm": 126712764.0999999,
+      "planetGm": 126686531.9003704,
+      "listedMoonGm": 26230.09262497075,
+      "unlistedMoonGm": 2.107004529756523,
+      "farthestApocentreKm": 34161944.7,
+      "estimateOffsetKm": 228.64493369618216,
+      "estimateWithMarginKm": 251.5094270658004,
+      "minEarthDistanceKm": 591295270.4039214,
+      "estimateWithMarginArcsec": 0.08773542735697398
+    },
+    "6": {
+      "systemGm": 37940584.84179999,
+      "planetGm": 37931206.23436167,
+      "listedMoonGm": 9377.745276743004,
+      "unlistedMoonGm": 0.862161575427308,
+      "farthestApocentreKm": 35625602.5,
+      "estimateOffsetKm": 313.45763721575787,
+      "estimateWithMarginKm": 344.80340093733366,
+      "minEarthDistanceKm": 1201481992.968898,
+      "estimateWithMarginArcsec": 0.059194234373781476
+    },
+    "7": {
+      "systemGm": 5794556.399999998,
+      "planetGm": 5793951.256527211,
+      "listedMoonGm": 605.1434727895178,
+      "unlistedMoonGm": 0.0,
+      "farthestApocentreKm": 28487853.0,
+      "estimateOffsetKm": 44.61055083584969,
+      "estimateWithMarginKm": 49.07160591943467,
+      "minEarthDistanceKm": 2586530304.4369035,
+      "estimateWithMarginArcsec": 0.003913252154766304
+    },
+    "8": {
+      "systemGm": 6836527.100580398,
+      "planetGm": 6835103.145462294,
+      "listedMoonGm": 1431.6724783876684,
+      "unlistedMoonGm": 0.0,
+      "farthestApocentreKm": 72601299.0,
+      "estimateOffsetKm": 74.185655681698,
+      "estimateWithMarginKm": 81.6042212498678,
+      "minEarthDistanceKm": 4310540377.339685,
+      "estimateWithMarginArcsec": 0.0039048651471946857,
+      "measured": {
+        "file": "nep097.bsp",
+        "sha256": "5c1132fdc48c54e5d2e4eb663e1ed1a876911eae9433c203f29a5a1b5e1fa9b1",
+        "span": [
+          "1990 JAN 01 00:00:00.000",
+          "2100 JAN 01 00:00:00.000"
+        ],
+        "maxOffsetKm": 74.37410005711247,
+        "maxArcsecAtMinDistance": 0.003558894708127115,
+        "withinEstimate": false,
+        "withinMargin": true
+      }
+    },
+    "9": {
+      "systemGm": 975.5000000000001,
+      "planetGm": 869.6138177608749,
+      "listedMoonGm": 105.88735811589297,
+      "unlistedMoonGm": 0.0,
+      "farthestApocentreKm": 65786.79999999999,
+      "estimateOffsetKm": 2127.8082187334526,
+      "estimateWithMarginKm": 2340.589040606798,
+      "minEarthDistanceKm": 4291508525.5436554,
+      "estimateWithMarginArcsec": 0.1124968393028367,
+      "measured": {
+        "file": "plu060.bsp",
+        "sha256": "dfbb102491a26ed41ae08ca3f8963f22f0219df1d8f265ab87b9ad825a826fc6",
+        "span": [
+          "1990 JAN 01 00:00:00.000",
+          "2100 JAN 01 00:00:00.000"
+        ],
+        "maxOffsetKm": 2132.064737964309,
+        "maxArcsecAtMinDistance": 0.10247443701087923,
+        "withinEstimate": false,
+        "withinMargin": true
+      }
+    }
+  },
+  "margin": 1.1,
+  "maxArcsec": 0.10247443701087923
+}

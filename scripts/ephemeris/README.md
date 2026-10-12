@@ -154,3 +154,24 @@ dart run scripts/ephemeris/validate_events.dart /tmp/astr-de442s.bsp test/fixtur
 Tolerances, fixed before the comparison: outcomes and event kinds must match
 exactly; event times within 5 s. This checks the search and the altitudes, not
 the refraction convention itself.
+
+## Planet centres: barycentres are used (validation only)
+
+DE442s carries system barycentres, not centres, for Mars to Pluto. The app uses
+the barycentres as an explicit model choice. `bound_planet_barycentres.py`
+estimates the centre offset from GM ratios (NAIF `gm_de440.tpc`) and JPL mean
+satellite elements, with a 10 % margin because mean elements understate real
+distances (by about 0.25 % for Neptune and Pluto), and measures it directly from
+NAIF's Mars, Neptune and Pluto centre kernels. None of these files ships.
+
+```sh
+curl --fail --location https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc -o /tmp/astr-gm_de440.tpc
+curl --fail --location https://ssd.jpl.nasa.gov/sats/elem/sep.html -o /tmp/astr-sat-elem.html
+for f in mar099s nep097 plu060; do curl --fail --location https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/$f.bsp -o /tmp/astr-$f.bsp; done
+/tmp/astr-spice-validation/bin/python scripts/ephemeris/bound_planet_barycentres.py /tmp/astr-de442s.bsp /tmp/astr-gm_de440.tpc /tmp/astr-sat-elem.html /tmp/astr-bary.json 4=/tmp/astr-mar099s.bsp 8=/tmp/astr-nep097.bsp 9=/tmp/astr-plu060.bsp
+```
+
+The JPL elements page is republished; its pinned hash will change with updates.
+Result (2026-10-12): largest offset seen from Earth is Pluto, measured 0.1025
+arcsec; Jupiter's estimate with margin is 0.088 arcsec. The display target is
+60 arcsec.

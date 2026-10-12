@@ -21,7 +21,8 @@ import '../domain/services/i_observing_ephemeris.dart';
 ///
 /// Policies: UT1 = UTC; height 0 m on WGS84 because the interface carries no
 /// ellipsoidal height (for the Moon from a 3 km site, under 2 arcsec); Mars to
-/// Pluto use their system barycentres (offset bounded below 0.11 arcsec).
+/// Pluto use their system barycentres (offset measured or estimated at most
+/// 0.11 arcsec from Earth; docs/data/barycentre-offset-bound.json).
 class JplObservingEphemeris implements IObservingEphemeris {
   JplObservingEphemeris({Future<SpkType2> Function()? loadKernel})
       : _loadKernel = loadKernel ?? (() => BundledKernel.load(rootBundle));

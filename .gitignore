@@ -109,6 +109,7 @@ docs/data/*
 !docs/data/earth-orientation-checkpoint.json
 !docs/data/topocentric-checkpoint.json
 !docs/data/event-checkpoint.json
+!docs/data/barycentre-offset-bound.json
 !docs/data/ephemeris-centre-candidates.json
 
 
