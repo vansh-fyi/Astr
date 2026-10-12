@@ -10,7 +10,7 @@ import 'package:ionicons/ionicons.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/widgets/glass_panel.dart';
-import '../../../../core/widgets/glass_toast.dart';
+import '../../../../core/design/astr_feedback.dart';
 import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/domain/repositories/i_geocoding_repository.dart';
 import '../../../context/presentation/providers/geocoding_provider.dart';
@@ -164,7 +164,7 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
 
   Future<void> _saveLocation() async {
     if (_nameController.text.isEmpty || _latController.text.isEmpty || _lngController.text.isEmpty) {
-      showGlassToast(context, 'Please fill in all fields');
+      showAstrToast(context, 'Please fill in all fields', kind: AstrToastKind.error);
       return;
     }
 
@@ -177,11 +177,11 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
 
       // Validate coordinate ranges
       if (lat < -90 || lat > 90) {
-        showGlassToast(context, 'Latitude must be between -90 and 90');
+        showAstrToast(context, 'Latitude must be between -90 and 90', kind: AstrToastKind.error);
         return;
       }
       if (lng < -180 || lng > 180) {
-        showGlassToast(context, 'Longitude must be between -180 and 180');
+        showAstrToast(context, 'Longitude must be between -180 and 180', kind: AstrToastKind.error);
         return;
       }
 
@@ -198,7 +198,7 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
         });
 
         if (isDuplicate) {
-          showGlassToast(context, 'Another location already exists at these exact coordinates');
+          showAstrToast(context, 'Another location already exists at these exact coordinates', kind: AstrToastKind.error);
           return;
         }
       } else {
@@ -208,7 +208,7 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
         });
 
         if (isDuplicate) {
-          showGlassToast(context, 'This location is already saved');
+          showAstrToast(context, 'This location is already saved', kind: AstrToastKind.error);
           return;
         }
       }
@@ -223,7 +223,7 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
         await ref.read(userLocationsNotifierProvider.notifier).updateLocation(updated);
         if (mounted) {
           context.pop();
-          showGlassToast(context, 'Location updated');
+          showAstrToast(context, 'Location updated');
         }
       } else {
         // Add new location (H3 auto-resolved by provider)
@@ -238,13 +238,13 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
         }
         if (mounted) {
           context.pop();
-          showGlassToast(context, 'Location added successfully');
+          showAstrToast(context, 'Location added successfully');
         }
       }
     } on Failure catch (e) {
-      showGlassToast(context, 'Error: ${e.message}');
+      showAstrToast(context, 'Error: ${e.message}', kind: AstrToastKind.error);
     } catch (e) {
-      showGlassToast(context, 'Invalid coordinates');
+      showAstrToast(context, 'Invalid coordinates', kind: AstrToastKind.error);
     }
   }
 

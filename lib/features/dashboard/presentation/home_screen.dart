@@ -8,7 +8,7 @@ import 'package:ionicons/ionicons.dart';
 
 import '../../../core/design/app_colors.dart';
 import '../../../core/engine/models/sky_state.dart';
-import '../../../core/services/toast_service.dart';
+import '../../../core/design/astr_feedback.dart';
 import '../../astronomy/domain/entities/astronomy_state.dart';
 import '../../astronomy/presentation/providers/astronomy_provider.dart';
 import '../../context/domain/entities/astr_context.dart';
@@ -125,7 +125,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
             _hasHandledLaunchToast = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (context.mounted) {
-                ToastService.showGPSTimeout(context);
+                showAstrToast(context, 'GPS Unavailable. Restart or hit Refresh.', kind: AstrToastKind.error);
               }
             });
           }
@@ -137,9 +137,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
             _hasHandledLaunchToast = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (context.mounted) {
-                ToastService.showError(
+                showAstrToast(
                   context,
                   'Location permission denied. Tap location icon to set manually.',
+                  kind: AstrToastKind.error,
                 );
               }
             });
@@ -152,7 +153,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
             _hasHandledLaunchToast = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (context.mounted) {
-                ToastService.showInfo(
+                showAstrToast(
                   context,
                   'Location services disabled. Tap location icon to set manually.',
                 );

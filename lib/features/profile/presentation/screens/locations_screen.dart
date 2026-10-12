@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:ionicons/ionicons.dart';
 
 import '../../../../core/widgets/glass_panel.dart';
-import '../../../../core/widgets/glass_toast.dart';
+import '../../../../core/design/astr_feedback.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
@@ -312,14 +312,14 @@ class _LocationItem extends ConsumerWidget {
                 final notifier = ref.read(userLocationsNotifierProvider.notifier);
                 final newState = await notifier.togglePinned(location.id);
                 if (context.mounted) {
-                  showGlassToast(
+                  showAstrToast(
                     context,
                     newState ? 'Location pinned' : 'Location unpinned',
                   );
                 }
               } catch (e) {
                 if (context.mounted) {
-                  showGlassToast(context, 'Failed to update pin status');
+                  showAstrToast(context, 'Failed to update pin status', kind: AstrToastKind.error);
                 }
               }
             },
@@ -514,8 +514,8 @@ void _deleteLocation(BuildContext context, WidgetRef ref, UserLocation location)
 
   if (isCurrent) {
     ref.read(astrContextProvider.notifier).refreshLocation();
-    showGlassToast(context, '${location.name} deleted. Reset to current location.');
+    showAstrToast(context, '${location.name} deleted. Reset to current location.');
   } else {
-    showGlassToast(context, '${location.name} deleted');
+    showAstrToast(context, '${location.name} deleted');
   }
 }

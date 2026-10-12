@@ -11,7 +11,7 @@ import '../../core/design/astr_roles.dart';
 import '../../core/design/astr_spacing.dart';
 import '../../core/providers/global_loading_provider.dart';
 import '../../core/widgets/cosmic_loader.dart';
-import '../../core/widgets/glass_toast.dart';
+import '../../core/design/astr_feedback.dart';
 import '../../features/context/domain/entities/astr_context.dart';
 import '../../features/context/presentation/providers/astr_context_provider.dart';
 import '../../features/context/presentation/widgets/location_sheet.dart';
@@ -57,7 +57,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
       final DateTime now = DateTime.now();
       final DateTime next = selectedDate.add(Duration(days: days));
       if (next.isBefore(now.subtract(_dateRange)) || next.isAfter(now.add(_dateRange))) {
-        showGlassToast(context, 'Cloud cover forecasts reach 10 days either side of today');
+        showAstrToast(context, 'Cloud cover forecasts reach 10 days either side of today');
         return;
       }
       ref.read(astrContextProvider.notifier).updateDate(next);
@@ -135,7 +135,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
           ),
           actionIcon: Ionicons.map,
           actionLabel: 'Sky map',
-          onAction: () => showGlassToast(context, 'Sky Map coming soon!'),
+          onAction: () => showAstrToast(context, 'Sky Map coming soon!'),
         ),
       ),
     );
