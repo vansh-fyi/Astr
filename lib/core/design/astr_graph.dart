@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
@@ -177,8 +176,7 @@ abstract final class AstrGraph {
           AstrSpace.f8 * (pulseMin + (pulseMax - pulseMin) * fraction),
           Paint()
             ..color =
-                AstrGraphColors.now.withValues(alpha: Mag.m2 * (1 - fraction)));
-    canvas
+                AstrGraphColors.now.withValues(alpha: Mag.m2 * (1 - fraction)))
       ..drawCircle(
           Offset(x, top), AstrSpace.f3, Paint()..color = AstrGraphColors.now);
     paintPill(canvas,
