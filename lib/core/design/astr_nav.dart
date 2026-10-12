@@ -75,9 +75,17 @@ class AstrNavBar extends StatelessWidget {
                     builder: (BuildContext context, BoxConstraints box) {
                       final double slot = (box.maxWidth - AstrSpace.f89) / 4;
                       Widget fit(int i) => ConstrainedBox(constraints: BoxConstraints(maxWidth: slot), child: tab(i));
+                      // Home and Settings hold the edges; Objects and Forecast sit beside the notch.
                       return Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: <Widget>[fit(0), fit(1), const SizedBox(width: AstrSpace.f89), fit(2), fit(3)],
+                        children: <Widget>[
+                          fit(0),
+                          const Spacer(),
+                          fit(1),
+                          const SizedBox(width: AstrSpace.f89),
+                          fit(2),
+                          const Spacer(),
+                          fit(3),
+                        ],
                       );
                     },
                   ),
@@ -244,8 +252,10 @@ class _AstrNavBarPainter extends CustomPainter {
 }
 
 /// The header (`AppNavBar variant="top"`): the location button, the logo and
-/// the date stepper, on one glass bar. The words say whether the place and
-/// date are current, never the hue alone.
+/// the date stepper, each its own glass on the sky, at the edges of the 377
+/// column; no bar behind them. The date pill is a fixed 89 wide so the stepper
+/// never shifts. The words say whether the place and date are current, never
+/// the hue alone.
 class AstrTopBar extends StatelessWidget {
   const AstrTopBar({
     super.key,
@@ -259,8 +269,6 @@ class AstrTopBar extends StatelessWidget {
     this.onDate,
     this.onPreviousDay,
     this.onNextDay,
-    this.place,
-    this.updated,
   });
 
   /// Place label, such as "Current Location" or a place name.
@@ -279,86 +287,45 @@ class AstrTopBar extends StatelessWidget {
   final VoidCallback? onPreviousDay;
   final VoidCallback? onNextDay;
 
-  /// Caption under the bar: the resolved place name, such as "Greater London".
-  final String? place;
-
-  /// Caption under the bar: data freshness in words, such as "Updated now".
-  final String? updated;
-
   @override
   Widget build(BuildContext context) {
-    final Widget bar = _bar();
-    if (place == null && updated == null) return bar;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        bar,
-        Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: AstrLayout.w377),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(AstrSpace.f13, AstrSpace.f5, AstrSpace.f13, 0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                spacing: AstrSpace.f5,
-                children: <Widget>[
-                  if (place != null)
-                    Flexible(
-                      child: Text(place!, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: AstrText.labelSm.copyWith(color: AstrRoles.text)),
-                    ),
-                  if (updated != null) Text(updated!, style: AstrText.labelSm),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _bar() {
     return Center(
       heightFactor: 1,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: AstrLayout.w377),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f13, vertical: AstrSpace.f8),
-          decoration: astrGlassSurface(radius: AstrRadius.f21, edge: AstrRoles.hair),
-          child: Row(
-            spacing: AstrSpace.f8,
-            children: <Widget>[
-              Flexible(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: AstrSpace.f144),
-                    child: AstrGlassButton(
-                      label: location,
-                      icon: locationIcon,
-                      variant: AstrButtonVariant.glass,
-                      compact: true,
-                      onPressed: onLocation,
-                    ),
-                  ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          spacing: AstrSpace.f8,
+          children: <Widget>[
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: AstrSpace.f144),
+                child: AstrGlassButton(
+                  label: location,
+                  icon: locationIcon,
+                  variant: AstrButtonVariant.glass,
+                  compact: true,
+                  onPressed: onLocation,
                 ),
               ),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AstrRadius.f8),
-                child: Image(image: logo, width: AstrSpace.f34, height: AstrSpace.f34, semanticLabel: 'Astr'),
-              ),
-              Row(
-                spacing: AstrSpace.f5,
-                children: <Widget>[
-                  AstrGlassTile(
-                      icon: previousIcon, label: 'Previous day', size: AstrTileSize.sm, onPressed: onPreviousDay),
-                  AstrGlassButton(label: date, variant: AstrButtonVariant.glass, compact: true, onPressed: onDate),
-                  AstrGlassTile(icon: nextIcon, label: 'Next day', size: AstrTileSize.sm, onPressed: onNextDay),
-                ],
-              ),
-            ],
-          ),
+            ),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AstrRadius.f8),
+              child: Image(image: logo, width: AstrSpace.f34, height: AstrSpace.f34, semanticLabel: 'Astr'),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: AstrSpace.f5,
+              children: <Widget>[
+                AstrGlassTile(icon: previousIcon, label: 'Previous day', size: AstrTileSize.sm, onPressed: onPreviousDay),
+                SizedBox(
+                  width: AstrSpace.f89,
+                  child: AstrGlassButton(label: date, variant: AstrButtonVariant.glass, compact: true, onPressed: onDate),
+                ),
+                AstrGlassTile(icon: nextIcon, label: 'Next day', size: AstrTileSize.sm, onPressed: onNextDay),
+              ],
+            ),
+          ],
         ),
       ),
     );

@@ -46,25 +46,22 @@ const HIGHLIGHT_ROWS: AppHighlightItem[] = [
 const highlightRows = (v: Values): AppHighlightItem[] => (v.state === "data" ? HIGHLIGHT_ROWS.slice(0, Number(v.rows)) : []);
 
 /** Example hero values for each state and cause. */
-const HERO_CAUSE: Record<string, { title: string; cause: string; window?: string }> = {
-  light: { title: "Starry skies", cause: "Limited by light pollution", window: "21:00 \u2013 02:00" },
+const HERO_CAUSE: Record<string, { title: string; cause: string }> = {
+  light: { title: "Starry skies", cause: "Limited by light pollution" },
   cloud: { title: "Cloudy", cause: "Limited by cloud" },
-  moon: { title: "Planets visible", cause: "Limited by the moon", window: "22:00 \u2013 03:00" },
-  none: { title: "Milky Way visible", cause: "Nothing significant limits the sky", window: "20:00 \u2013 04:00" },
+  moon: { title: "Planets visible", cause: "Limited by the moon" },
+  none: { title: "Milky Way visible", cause: "Nothing significant limits the sky" },
 };
 const heroProps = (v: Record<string, unknown>): Record<string, string | number> => {
   const state = String(v.state) as AppHeroState;
   if (state === "loading") return { state };
-  if (state === "unavailable") return { state, zone: 4, note: "Weather does not cover tonight" };
-  if (state === "no-night") return { state, zone: 2, now: "Daylight" };
+  if (state === "unavailable") return { state, note: "Weather does not cover tonight" };
+  if (state === "no-night") return { state };
   const c = HERO_CAUSE[String(v.cause)];
   return {
     ...(state === "stale" ? { state } : {}),
     title: c.title,
     cause: c.cause,
-    zone: 4,
-    ...(c.window ? { window: c.window } : {}),
-    now: c.title,
     ...(state === "stale" ? { note: "Updated 3 hours ago" } : {}),
   };
 };
@@ -165,12 +162,12 @@ const CONFIGS: Record<string, Config> = {
     ],
     initial: { variant: "bottom", active: "home", action: true },
     column: true,
-    preview: (v) => <AppNavBar key={`${v.variant}-${v.active}-${v.action}`} variant={v.variant as "bottom"} active={v.active as NavTab} action={Boolean(v.action)} {...(v.variant === "top" ? { place: "Greater London, United Kingdom", updated: "Updated now" } : {})} />,
+    preview: (v) => <AppNavBar key={`${v.variant}-${v.active}-${v.action}`} variant={v.variant as "bottom"} active={v.active as NavTab} action={Boolean(v.action)} />,
     react: (v) => `<AppNavBar${attrs([["variant", v.variant, "bottom"], ["active", v.active, "home"], ["action", v.action ? "" : "false", ""]]).replace(' action="false"', " action={false}")} />`,
     flutter: (v) =>
       v.variant === "bottom"
         ? `AstrNavBar(\n  tabs: navTabs, // Home, Objects, Forecast, Settings\n  currentIndex: ${["home", "objects", "forecast", "settings"].indexOf(String(v.active))},\n  onSelect: (int i) {},${v.action ? "\n  actionIcon: Ionicons.map,\n  actionLabel: 'Sky map',\n  onAction: () {}," : ""}\n)`
-        : "AstrTopBar(\n  location: 'Current Location',\n  date: 'Oct 10',\n  logo: const AssetImage('assets/icons/astr/logo.png'),\n  locationIcon: Ionicons.location,\n  previousIcon: Ionicons.chevron_back,\n  nextIcon: Ionicons.chevron_forward,\n  place: 'Greater London, United Kingdom',\n  updated: 'Updated now',\n)",
+        : "AstrTopBar(\n  location: 'Current Location',\n  date: 'Oct 10',\n  logo: const AssetImage('assets/icons/astr/logo.png'),\n  locationIcon: Ionicons.location,\n  previousIcon: Ionicons.chevron_back,\n  nextIcon: Ionicons.chevron_forward,\n)",
   },
   toggle: {
     controls: [

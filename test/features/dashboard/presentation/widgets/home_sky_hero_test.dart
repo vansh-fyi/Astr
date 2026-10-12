@@ -1,7 +1,7 @@
 import 'dart:async';
 
-// HomeSkyHero puts the sky verdict into words for AstrSkyHero, with window
-// times in the observed place's zone, and never invents a verdict.
+// HomeSkyHero puts the sky verdict into words for AstrSkyHero (the state and
+// its cause) and never invents a verdict.
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/models/sky_state.dart';
@@ -69,20 +69,15 @@ void main() {
     return tester.widget<AstrSkyHero>(find.byType(AstrSkyHero));
   }
 
-  testWidgets('a verdict shows the state, cause, zone, window in local time and right now', (WidgetTester tester) async {
+  testWidgets('a verdict shows the state and its cause, and no chips', (WidgetTester tester) async {
     final AstrSkyHero hero = await pump(tester, () async =>
         DataEnvelope<SkyVerdict>(availability: Availability.available, payload: tVerdict));
     expect(hero.state, AstrHeroState.data);
     expect(find.text('Starry skies'), findsOneWidget);
     expect(find.text('Limited by light pollution'), findsOneWidget);
-    expect(find.text('Zone 4'), findsOneWidget);
-    expect(find.text('Best 21:00 – 02:00'), findsOneWidget, reason: 'Delhi is UTC+5:30');
-    expect(find.text('Now · Starry skies'), findsOneWidget);
-  });
-
-  testWidgets('a chosen date has no right-now chip', (WidgetTester tester) async {
-    await pump(tester, () async => DataEnvelope<SkyVerdict>(availability: Availability.available, payload: tVerdict),
-        current: false);
+    // The zone, best-window and right-now chips were removed (owner, 2026-10-12).
+    expect(find.text('Zone 4'), findsNothing);
+    expect(find.textContaining('Best'), findsNothing);
     expect(find.textContaining('Now ·'), findsNothing);
   });
 

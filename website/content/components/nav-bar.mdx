@@ -15,7 +15,7 @@ export const meta = {
 <DocSection id="preview" title="Preview">
 
 <Gallery column>
-  <AppNavBar variant="top" place="Greater London, United Kingdom" updated="Updated now" />
+  <AppNavBar variant="top" />
   <AppNavBar />
 </Gallery>
 
@@ -67,7 +67,7 @@ AstrTopBar(
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-navbar", ".app-navbar.is-bottom > svg", ".app-navbar-items", ".app-navbar-gap", ".app-tile.is-round", ".app-navbar-tab", ".app-navbar-tab[data-active] .app-micro", ".app-navbar-action", ".app-navbar.is-top", ".app-navbar-date"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab starts with <code>AstrNavBar</code> and <code>AstrTopBar</code> from <code>astr_nav.dart</code>, which draw the same shapes as the web bar from the same tokens. The tabs and the centre action are glass tiles; inactive tabs use the neutral space grey tone. The app source below them is the shell that uses them: it only wires the selection, the date range and the tabs.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrNavBar</code> and <code>AstrTopBar</code> from <code>astr_nav.dart</code>, which draw the same shapes as the web bar from the same tokens. The tabs and the centre action are glass tiles; inactive tabs use the neutral space grey tone. Home and Settings hold the bar's edges and Objects and Forecast sit beside the notch, so the four tabs read as evenly spaced. The top bar draws no bar of its own: the location pill, the logo and the date stepper sit on the sky, each its own glass, at the edges of the 377 column; the date pill is a fixed 89 wide. The place-and-freshness caption was removed at the owner's request on 2026-10-12. The app source below them is the shell that uses them: it only wires the selection, the date range and the tabs.</DocNote>
 
 </DocSection>
 
@@ -96,13 +96,6 @@ AstrTopBar(
     "boolean / IconData?",
     "true",
     "The centre action in the notch (the sky map)."
-  ],
-  [
-    "place, updated",
-    "place, updated",
-    "string / String?",
-    "none",
-    "Top bar caption: the resolved place name and how fresh the data is, in words."
   ]
 ]}
 />
@@ -164,9 +157,21 @@ AstrTopBar(
   ],
   [
     "Top bar",
-    "pills --spacing-f34 tall, --radius-full",
+    "no bar of its own: each pill and tile is its own glass on the sky, --spacing-f34 tall, at the column's edges",
     "AstrSize.controlCompact",
     "same, through AstrTopBar"
+  ],
+  [
+    "Date pill",
+    "a fixed --spacing-f89 wide, so the stepper never shifts as the date changes",
+    "AstrSpace.f89",
+    "same, through AstrTopBar"
+  ],
+  [
+    "Tab spacing",
+    "Home and Settings at the bar's edges, Objects and Forecast beside the notch",
+    "Spacer on each side of the notch",
+    "same, through AstrNavBar"
   ]
 ]}
 />

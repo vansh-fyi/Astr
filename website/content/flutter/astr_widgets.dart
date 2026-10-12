@@ -340,6 +340,27 @@ class AstrMoonCard extends StatelessWidget {
   }
 }
 
+/// Two mini cards sharing a row (`AppCardPair`), as on Home: each takes an
+/// equal half of the free width, 13 apart, up to 377, and keeps its 165
+/// height. Sizes stay fixed; the layout is liquid.
+class AstrCardPair extends StatelessWidget {
+  const AstrCardPair({super.key, required this.first, required this.second});
+
+  final Widget first;
+  final Widget second;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: AstrLayout.w377),
+      child: Row(
+        spacing: AstrSpace.f13,
+        children: <Widget>[Expanded(child: first), Expanded(child: second)],
+      ),
+    );
+  }
+}
+
 /// One rise or set cell: a small label over the local time, or `--:--`. At
 /// least 55 tall; it grows rather than clipping when large text wraps.
 class AstrTimeCell extends StatelessWidget {
@@ -580,34 +601,15 @@ class _AstrHighlightRow extends StatelessWidget {
 /// reaches -18 degrees: there is no verdict.
 enum AstrHeroState { data, stale, loading, unavailable, noNight }
 
-/// A quiet chip (`.app-chip`): a short fact on the glass material.
-class _AstrChip extends StatelessWidget {
-  const _AstrChip(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f8, vertical: AstrSpace.f3),
-      decoration: astrGlassSurface(radius: AstrRadius.f34),
-      child: Text(text, maxLines: 1, softWrap: false, style: AstrText.micro.copyWith(color: AstrRoles.text)),
-    );
-  }
-}
-
-/// The home hero: the night's sky state, what limits it, and chips for the
-/// zone, the best window and right now. Every value arrives as words, so the
-/// screen supplies the labels and the hero only lays them out.
+/// The home hero: the night's sky state and what limits it. Every value
+/// arrives as words, so the screen supplies the labels and the hero only lays
+/// them out.
 class AstrSkyHero extends StatelessWidget {
   const AstrSkyHero({
     super.key,
     this.state = AstrHeroState.data,
     this.title,
     this.cause,
-    this.zone,
-    this.window,
-    this.now,
     this.note,
   });
 
@@ -618,13 +620,6 @@ class AstrSkyHero extends StatelessWidget {
 
   /// What limits the sky, such as "Limited by cloud".
   final String? cause;
-  final int? zone;
-
-  /// The best window, such as "21:00 – 02:00"; null shows "No usable window".
-  final String? window;
-
-  /// The state right now, such as "Starry skies", "Twilight" or "Daylight".
-  final String? now;
 
   /// Stale: the age. Unavailable: the reason.
   final String? note;
@@ -641,7 +636,6 @@ class AstrSkyHero extends StatelessWidget {
         ],
       );
     }
-    final bool verdict = state == AstrHeroState.data || state == AstrHeroState.stale;
     final String? heading = switch (state) {
       AstrHeroState.noNight => 'No astronomical night',
       AstrHeroState.unavailable => 'No verdict',
@@ -659,16 +653,6 @@ class AstrSkyHero extends StatelessWidget {
         if (heading != null)
           Text(heading, textAlign: TextAlign.center, maxLines: 2, style: AstrText.display(4)),
         if (why != null) Text(why, textAlign: TextAlign.center, style: AstrText.heading.copyWith(color: AstrRoles.muted)),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: AstrSpace.f8,
-          runSpacing: AstrSpace.f8,
-          children: <Widget>[
-            if (zone != null) _AstrZonePill('Zone $zone'),
-            if (verdict) _AstrChip(window == null ? 'No usable window' : 'Best $window'),
-            if (now != null) _AstrChip('Now \u00b7 $now'),
-          ],
-        ),
         if (state == AstrHeroState.stale) Text(note ?? 'Stale', style: AstrText.labelSm),
       ],
     );

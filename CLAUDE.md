@@ -4,9 +4,9 @@
 
 **Astr**
 
-Astr is a Flutter stargazing conditions app for iOS and Android. It tells you exactly how good your current location is for observing the night sky tonight — and lets you explore any location in the world. It uses a custom Astr Zone system (based on light pollution Zenith Brightness data with skyglow diffusion) combined with live weather data to calculate one of 6 sky states, each with a distinct illustrated background. Beyond conditions, it shows astronomical data: moon phase, visible planets, and deep sky objects from a bundled SQLite catalog.
+Astr is a Flutter stargazing conditions app for iOS and Android. It tells you exactly how good your current location is for observing the night sky tonight, and lets you explore any location in the world. It uses a custom Astr Zone system (based on light pollution Zenith Brightness data with skyglow diffusion) combined with live weather data to calculate one of 6 sky states, each with a distinct illustrated background. Beyond conditions, it shows astronomical data: moon phase, visible planets, and deep sky objects from a bundled SQLite catalog.
 
-**Core Value:** Know instantly whether tonight's sky is worth going outside — and if not, know why.
+**Core Value:** Know instantly whether tonight's sky is worth going outside and if not, know why.
 
 ### Constraints
 
@@ -250,22 +250,22 @@ Astr is a Flutter stargazing conditions app for iOS and Android. It tells you ex
 
 ## Component Responsibilities
 
-| Component | Responsibility | File / Path |
-|-----------|----------------|-------------|
-| `MyApp` | Root widget, GoRouter wiring, red-mode overlay | `lib/my_app.dart` |
-| `AppRouter` | Declarative routing, splash/ToS/deep-link redirects | `lib/app/router/app_router.dart` |
-| `AstronomyService` | Swiss Ephemeris init, rise/set/transit calculations | `lib/features/astronomy/domain/services/astronomy_service.dart` |
-| `AstroEngine` | Meeus-algorithm position calculations, isolate offload | `lib/core/engine/astro_engine.dart` |
-| `EngineIsolateManager` | Spawns/manages Dart Isolates for CPU-heavy calc | `lib/core/engine/isolates/engine_isolate_manager.dart` |
-| `WeatherNotifier` | Async Riverpod notifier, fetches/caches weather | `lib/features/dashboard/presentation/providers/weather_provider.dart` |
-| `OpenMeteoWeatherService` | HTTP client for Open-Meteo weather API | `lib/features/dashboard/data/datasources/open_meteo_weather_service.dart` |
-| `CachedWeatherRepository` | Cache-first weather data with Hive CE | `lib/features/dashboard/data/repositories/cached_weather_repository.dart` |
-| `LocationRepositoryImpl` | SQLite-backed user location CRUD | `lib/features/profile/data/repositories/location_repository_impl.dart` |
-| `DsoRepository` / `StarRepository` | SQLite read-only celestial catalog | `lib/core/engine/database/dso_repository.dart`, `star_repository.dart` |
-| `H3Service` | H3 hexagonal grid for zone/light-pollution lookup | `lib/features/data_layer/services/h3_service.dart` |
-| `BackgroundSyncHandler` | WorkManager-based background weather prefetch | `lib/core/platform/background_sync_handler.dart` |
-| `WeatherCachePruningService` | Evicts stale Hive cache entries on resume | `lib/features/dashboard/data/services/weather_cache_pruning_service.dart` |
-| `InitializationNotifier` | Tracks splash-screen init sequence gate | `lib/features/splash/presentation/providers/initialization_provider.dart` |
+| Component                              | Responsibility                                         | File / Path                                                                 |
+| -------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `MyApp`                              | Root widget, GoRouter wiring, red-mode overlay         | `lib/my_app.dart`                                                         |
+| `AppRouter`                          | Declarative routing, splash/ToS/deep-link redirects    | `lib/app/router/app_router.dart`                                          |
+| `AstronomyService`                   | Swiss Ephemeris init, rise/set/transit calculations    | `lib/features/astronomy/domain/services/astronomy_service.dart`           |
+| `AstroEngine`                        | Meeus-algorithm position calculations, isolate offload | `lib/core/engine/astro_engine.dart`                                       |
+| `EngineIsolateManager`               | Spawns/manages Dart Isolates for CPU-heavy calc        | `lib/core/engine/isolates/engine_isolate_manager.dart`                    |
+| `WeatherNotifier`                    | Async Riverpod notifier, fetches/caches weather        | `lib/features/dashboard/presentation/providers/weather_provider.dart`     |
+| `OpenMeteoWeatherService`            | HTTP client for Open-Meteo weather API                 | `lib/features/dashboard/data/datasources/open_meteo_weather_service.dart` |
+| `CachedWeatherRepository`            | Cache-first weather data with Hive CE                  | `lib/features/dashboard/data/repositories/cached_weather_repository.dart` |
+| `LocationRepositoryImpl`             | SQLite-backed user location CRUD                       | `lib/features/profile/data/repositories/location_repository_impl.dart`    |
+| `DsoRepository` / `StarRepository` | SQLite read-only celestial catalog                     | `lib/core/engine/database/dso_repository.dart`, `star_repository.dart`  |
+| `H3Service`                          | H3 hexagonal grid for zone/light-pollution lookup      | `lib/features/data_layer/services/h3_service.dart`                        |
+| `BackgroundSyncHandler`              | WorkManager-based background weather prefetch          | `lib/core/platform/background_sync_handler.dart`                          |
+| `WeatherCachePruningService`         | Evicts stale Hive cache entries on resume              | `lib/features/dashboard/data/services/weather_cache_pruning_service.dart` |
+| `InitializationNotifier`             | Tracks splash-screen init sequence gate                | `lib/features/splash/presentation/providers/initialization_provider.dart` |
 
 ## Pattern Overview
 
@@ -373,6 +373,7 @@ Astr is a Flutter stargazing conditions app for iOS and Android. It tells you ex
 ## Project Skills
 
 No project skills found. Add skills to any of: `.claude/skills/`, `.agents/skills/`, `.cursor/skills/`, `.github/skills/`, or `.codex/skills/` with a `SKILL.md` index file.
+
 <!-- GSD:skills-end -->
 
 <!-- GSD:workflow-start source:GSD defaults -->
@@ -388,6 +389,7 @@ Use these entry points:
 - `/gsd-execute-phase` for planned phase work
 
 Do not make direct repo edits outside a GSD workflow unless the user explicitly asks to bypass it.
+
 <!-- GSD:workflow-end -->
 
 <!-- GSD:profile-start -->
@@ -396,4 +398,5 @@ Do not make direct repo edits outside a GSD workflow unless the user explicitly 
 
 > Profile not yet configured. Run `/gsd-profile-user` to generate your developer profile.
 > This section is managed by `generate-claude-profile` -- do not edit manually.
+
 <!-- GSD:profile-end -->

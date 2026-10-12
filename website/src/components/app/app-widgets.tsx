@@ -105,16 +105,13 @@ export function AppVisibilityCard({
 export type AppHeroState = "data" | "stale" | "loading" | "unavailable" | "no-night";
 
 /**
- * The home hero: the night's sky state, what limits it, and chips for the zone, the best window and right now.
- * Every value arrives as words, so a screen supplies the labels and the hero only lays them out.
+ * The home hero: the night's sky state and what limits it. Every value arrives as words, so a screen supplies the
+ * labels and the hero only lays them out.
  */
 export function AppSkyHero({
   state = "data",
   title,
   cause,
-  zone,
-  window: best,
-  now,
   note,
 }: {
   state?: AppHeroState;
@@ -122,11 +119,6 @@ export function AppSkyHero({
   title?: string;
   /** What limits the sky, such as "Limited by cloud". */
   cause?: string;
-  zone?: number;
-  /** The best window, such as "21:00 – 02:00". */
-  window?: string;
-  /** The state right now, such as "Starry skies", "Twilight" or "Daylight". */
-  now?: string;
   /** Stale: the age. Unavailable: the reason. */
   note?: string;
 }) {
@@ -145,13 +137,6 @@ export function AppSkyHero({
     <div className="app-ui app-hero">
       <span className="app-hero-title">{heading}</span>
       {why && <span className="app-hero-cause">{why}</span>}
-      <div className="app-hero-chips">
-        {zone !== undefined && <span className="app-zone-pill">Zone {zone}</span>}
-        {state !== "unavailable" && state !== "no-night" && (
-          <span className="app-chip">{best ? `Best ${best}` : "No usable window"}</span>
-        )}
-        {now && <span className="app-chip">Now · {now}</span>}
-      </div>
       {state === "stale" && <span className="app-label-sm">{note ?? "Stale"}</span>}
     </div>
   );
@@ -208,6 +193,11 @@ export function AppMoonCard({
       </span>
     </div>
   );
+}
+
+/** Two mini cards sharing a row, as on Home: equal halves of the free width, 13 apart, up to 377. */
+export function AppCardPair({ children }: { children: ReactNode }) {
+  return <div className="app-ui app-card-pair">{children}</div>;
 }
 
 /** One of the four rise and set cells of the conditions card. */

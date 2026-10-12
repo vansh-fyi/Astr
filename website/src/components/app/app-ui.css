@@ -56,6 +56,9 @@
   overflow: hidden;
 }
 .app-card.is-mini { width: var(--spacing-f144); height: calc(var(--spacing-f144) + var(--spacing-f21)); flex: none; }
+/* Two mini cards sharing a row (Home): equal halves of the free width, 13 apart, up to 377. */
+.app-card-pair { display: flex; gap: var(--spacing-f13); width: min(100%, var(--container-f377)); }
+.app-card-pair > .app-card.is-mini { flex: 1 1 0; width: auto; min-width: 0; }
 .app-card.is-conditions { width: min(100%, var(--container-f377)); gap: var(--spacing-f13); }
 .app-card-head { display: flex; justify-content: space-between; align-items: center; gap: var(--spacing-f8); }
 
@@ -92,8 +95,6 @@
 .app-hero { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-f8); text-align: center; }
 .app-hero-title { font-size: var(--text-s4); line-height: var(--text-s4--line-height); letter-spacing: var(--text-s4--letter-spacing); font-weight: 700; color: var(--c-text); text-wrap: balance; }
 .app-hero-cause { font-size: var(--text-s0); line-height: var(--text-s0--line-height); font-weight: 500; color: var(--c-muted); }
-.app-hero-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--spacing-f8); }
-.app-chip { padding: var(--spacing-f3) var(--spacing-f8); border-radius: var(--radius-full); border: var(--spacing-f1) solid var(--hair-strong); background: var(--sheen), var(--fill); font-size: var(--text-s-2); line-height: 1.3; font-weight: 500; color: var(--c-text); white-space: nowrap; }
 
 /* Cloud bar */
 .app-cloudbar {
@@ -406,17 +407,20 @@
 .app-micro { font-size: var(--text-s-2); line-height: var(--text-s-2--line-height); font-weight: 500; color: inherit; }
 .app-navbar { position: relative; width: min(100%, var(--container-f377)); margin-inline: auto; }
 .app-navbar.is-bottom > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.app-navbar-items { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--spacing-f21); }
+.app-navbar-items { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 var(--spacing-f21); }
+/* Home and Settings hold the edges; Objects and Forecast sit beside the notch. */
+.app-navbar-items > :nth-child(2),
+.app-navbar-items > :nth-child(5) { margin-inline-start: auto; }
 .app-navbar-gap { flex: 0 0 var(--spacing-f89); }
 .app-navbar-action { position: absolute; left: 50%; top: calc(var(--spacing-f55) / -2); transform: translateX(-50%); }
 .app-navbar-action:hover { transform: translate(-50%, calc(var(--spacing-f3) * -1)); }
-.app-navbar.is-top { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f8); padding: var(--spacing-f8) var(--spacing-f13); border-radius: var(--radius-f21); border: var(--spacing-f1) solid var(--hair); background: var(--sheen), var(--fill); box-shadow: var(--highlight); box-sizing: border-box; }
+/* The header has no bar of its own: each control is its own glass and sits on the sky, at the column's edges. */
+.app-navbar.is-top { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f8); }
 .app-navbar-logo { flex: none; width: var(--spacing-f34); height: var(--spacing-f34); border-radius: var(--radius-f8); }
 .app-navbar-date { display: flex; align-items: center; gap: var(--spacing-f5); }
+.app-navbar-date > .app-button { width: var(--spacing-f89); }
 .app-navbar-loc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-navbar.is-top > .app-button { min-width: 0; max-width: var(--spacing-f144); }
-.app-navbar-caption { display: flex; justify-content: flex-end; gap: var(--spacing-f5); width: min(100%, var(--container-f377)); margin: var(--spacing-f5) auto 0; padding-inline: var(--spacing-f13); box-sizing: border-box; font-size: var(--text-s-2); line-height: var(--text-s-2--line-height); font-weight: 500; color: var(--c-muted); }
-.app-navbar-caption > :first-child { color: var(--c-text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /*
  * Pressed state. Hover lifts and glows; pressing settles back down (a small squeeze) and keeps the glow, so a press

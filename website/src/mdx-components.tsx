@@ -28,7 +28,7 @@ import { SkyCalculator, ZoneCalculator } from "@/components/docs/demos/sky-calcu
 import { ExtinctionTable, KernelParameters, KernelTable, LegacyBridgeTable, MoonGrid, ValidationTable, VectorStatus, ZoneImpactTable, ZoneLadderTable } from "@/components/docs/demos/sky-tables";
 import { AppLadderAxis, AppMoonCostChart, AppNightStrip } from "@/components/app/science";
 import { KernelFalloff } from "@/components/docs/viz/kernel-chart";
-import { AppCloudBar, AppConditionsCard, AppHighlights, AppMoonCard, AppSkyHero, AppSkyState, AppStage, AppVisibilityCard } from "@/components/app/app-widgets";
+import { AppCardPair, AppCloudBar, AppConditionsCard, AppHighlights, AppMoonCard, AppSkyHero, AppSkyState, AppStage, AppVisibilityCard } from "@/components/app/app-widgets";
 import { AppCloudCoverGraph, AppConditionsGraph, AppLegend } from "@/components/app/app-graphs";
 import { AppButton, AppIconTile } from "@/components/app/app-icons";
 import { CssExcerpt, DartExcerpt, ReactExcerpt } from "@/components/app/source";
@@ -84,6 +84,7 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
     AppNightStrip,
     AppCloudBar,
     AppConditionsCard,
+    AppCardPair,
     AppHighlights,
     AppMoonCard,
     AppSkyHero,

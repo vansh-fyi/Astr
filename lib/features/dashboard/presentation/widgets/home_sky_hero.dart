@@ -4,15 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../../../core/engine/models/sky_state.dart';
-import '../../../context/domain/entities/astr_context.dart';
-import '../../../context/domain/entities/observer_timezone.dart';
-import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../domain/logic/sky_verdict.dart';
 import '../providers/sky_verdict_provider.dart';
-import '../providers/visibility_provider.dart';
 
 /// Home's hero: puts the sky verdict into words for the documented
-/// [AstrSkyHero]. Computes nothing and invents nothing.
+/// [AstrSkyHero]: the state and its cause. Computes nothing and invents nothing.
 class HomeSkyHero extends ConsumerWidget {
   const HomeSkyHero({super.key});
 
@@ -41,40 +37,22 @@ class HomeSkyHero extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<DataEnvelope<SkyVerdict>> verdict = ref.watch(skyVerdictProvider);
-    final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
-    final VisibilityState zone = ref.watch(visibilityProvider);
-    final int? zoneNumber = zone.lightPollution.isAvailable ? zone.lightPollution.visibilityIndex : null;
-
-    String local(DateTime instant) {
-      final DateTime t = observer == null ? instant : observerTime(observer.location, instant);
-      return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-    }
-
     return switch (verdict) {
-      AsyncData<DataEnvelope<SkyVerdict>>(:final DataEnvelope<SkyVerdict> value) => _present(value, zoneNumber, observer, local),
+      AsyncData<DataEnvelope<SkyVerdict>>(:final DataEnvelope<SkyVerdict> value) => _present(value),
       AsyncError<DataEnvelope<SkyVerdict>>() =>
-        AstrSkyHero(state: AstrHeroState.unavailable, zone: zoneNumber, note: 'Sky data is missing'),
+        const AstrSkyHero(state: AstrHeroState.unavailable, note: 'Sky data is missing'),
       _ => const AstrSkyHero(state: AstrHeroState.loading),
     };
   }
 
-  Widget _present(DataEnvelope<SkyVerdict> result, int? zone, AstrContext? observer, String Function(DateTime) local) {
+  Widget _present(DataEnvelope<SkyVerdict> result) {
     final SkyVerdict? v = result.payload;
-    if (v == null) return AstrSkyHero(state: AstrHeroState.unavailable, zone: zone, note: unavailableLabel(result));
-    if (!v.hasAstronomicalNight || v.state == null) return AstrSkyHero(state: AstrHeroState.noNight, zone: zone);
-    final DateTime? start = v.windowStart;
-    final DateTime? end = v.windowEnd;
-    // The right-now chip only means something when the date is the current time.
-    final String? now = observer != null && observer.isCurrentTime
-        ? (v.now != null ? stateLabel(v.now!) : 'No dark sky yet')
-        : null;
+    if (v == null) return AstrSkyHero(state: AstrHeroState.unavailable, note: unavailableLabel(result));
+    if (!v.hasAstronomicalNight || v.state == null) return const AstrSkyHero(state: AstrHeroState.noNight);
     return AstrSkyHero(
       state: result.availability == Availability.stale ? AstrHeroState.stale : AstrHeroState.data,
       title: stateLabel(v.state!),
       cause: v.cause == null ? null : causeLabel(v.cause!.primary),
-      zone: zone,
-      window: start == null || end == null ? null : '${local(start)} – ${local(end)}',
-      now: now,
       note: result.availability == Availability.stale ? 'Some inputs are out of date' : null,
     );
   }

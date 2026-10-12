@@ -33,29 +33,23 @@ const notchPath = (w: number): string => {
 /**
  * The app's two navigation bars. "bottom" is the tab bar with a notch for the centre action: four tabs, the active
  * one lit with a glow under its label, and the map action in the notch. "top" is the header: the location pill, the
- * logo, and the date stepper.
+ * logo and the date stepper, each its own glass on the sky, with no bar behind them.
  */
 export function AppNavBar({
   variant = "bottom",
   active: initial = "home",
   action = true,
-  place,
-  updated,
 }: {
   variant?: "bottom" | "top";
   active?: NavTab;
   /** Show the centre action in the notch (bottom bar). */
   action?: boolean;
-  /** Top bar caption: the resolved place name, such as "Greater London". */
-  place?: string;
-  /** Top bar caption: data freshness, such as "Updated now" or "Updated 3 h ago, out of date". */
-  updated?: string;
 }) {
   const [active, setActive] = useState<NavTab>(initial);
   const [ref, w] = useElementWidth<HTMLDivElement>(377);
 
   if (variant === "top") {
-    const bar = (
+    return (
       <div className="app-ui app-navbar is-top">
         <button type="button" className="app-ui app-button is-glass is-sm">
           <Glyph name="pin" />
@@ -67,17 +61,6 @@ export function AppNavBar({
           <button type="button" className="app-ui app-tile is-sm" aria-label="Previous day"><Glyph name="chevron-left" /></button>
           <button type="button" className="app-ui app-button is-glass is-sm">Oct 10</button>
           <button type="button" className="app-ui app-tile is-sm" aria-label="Next day"><Glyph name="chevron-right" /></button>
-        </div>
-      </div>
-    );
-    if (!place && !updated) return bar;
-    // The caption names the resolved place and says how fresh the data is, in words.
-    return (
-      <div className="app-ui">
-        {bar}
-        <div className="app-navbar-caption">
-          {place && <span>{place}</span>}
-          {updated && <span>{updated}</span>}
         </div>
       </div>
     );

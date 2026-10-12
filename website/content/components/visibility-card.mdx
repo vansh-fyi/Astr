@@ -29,6 +29,15 @@ export const meta = {
   <AppVisibilityCard zone={1} mpsas={0} state="unavailable" note="Not covered" />
 </Gallery>
 
+On Home the visibility card shares a row with the [moon card](/components/moon-card) in a card pair: each takes an equal half of the free width, 13 apart, up to 377, and keeps its 165 height. Sizes stay fixed and the layout is liquid, so the pair closes the gap a fixed 144 left at phone widths.
+
+<Gallery column>
+  <AppCardPair>
+    <AppVisibilityCard zone={7} mpsas={18.69} />
+    <AppMoonCard angle={30} illumination={0.03} />
+  </AppCardPair>
+</Gallery>
+
 </DocSection>
 
 <DocSection id="variants" title="Variants" description="Pick a state and a zone with the controls. The preview and both code blocks follow. Offline and stale are normal states, not errors: the words carry the state, so it survives the red overlay.">
@@ -40,18 +49,26 @@ export const meta = {
 <DocSection id="implementation" title="Implementation" description="The React tab is this site's own component, the same source that draws the preview, styled by the CSS below it. The Flutter tab is the Dart a screen builds it with, from the app's tokens.">
 
 <CodeTabs labels={["React", "Flutter"]} second={<>
-<CodeBlock lang="dart" filename="Usage" code={`AstrVisibilityCard(zone: 5, mpsas: 20.9)`} />
+<CodeBlock lang="dart" filename="Usage" code={`AstrVisibilityCard(zone: 5, mpsas: 20.9)
+AstrCardPair(
+  first: AstrVisibilityCard(zone: 7, mpsas: 18.69),
+  second: AstrMoonCard(angle: 30, illumination: 0.03),
+)`} />
 
-<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrVisibilityCard", "_AstrMiniCard", "_AstrCardHead"]} />
+<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrVisibilityCard", "_AstrMiniCard", "_AstrCardHead", "AstrCardPair"]} />
 
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/visibility_mini_card.dart" symbols={["VisibilityMiniCard"]} />
 
 </>}>
-<CodeBlock lang="javascript" filename="Usage" code={`<AppVisibilityCard zone={5} mpsas={20.9} />`} />
+<CodeBlock lang="javascript" filename="Usage" code={`<AppVisibilityCard zone={5} mpsas={20.9} />
+<AppCardPair>
+  <AppVisibilityCard zone={7} mpsas={18.69} />
+  <AppMoonCard angle={30} illumination={0.03} />
+</AppCardPair>`} />
 
-<ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["skyLabel", "activeBars", "AppVisibilityCard"]} />
+<ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["skyLabel", "activeBars", "AppVisibilityCard", "AppCardPair"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card", ".app-card.is-mini", ".app-card-head", ".app-vis-body", ".app-vis-label", ".app-zone-pill", ".app-rating", ".app-rating i", ".app-rating i.on"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card", ".app-card.is-mini", ".app-card-pair", ".app-card-pair > .app-card.is-mini", ".app-card-head", ".app-vis-body", ".app-vis-label", ".app-zone-pill", ".app-rating", ".app-rating i", ".app-rating i.on"]} />
 </CodeTabs>
 
 <DocNote>The Flutter tab starts with <code>AstrVisibilityCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own.</DocNote>
@@ -105,7 +122,7 @@ export const meta = {
     "Size",
     "--spacing-f144 by 144 + --spacing-f21",
     "AstrSpace.f144",
-    "AstrVisibilityCard, 144 by 165; home stretches it to half the row until the home layout is migrated"
+    "AstrVisibilityCard, 144 by 165 alone; on Home an equal half of the row in AstrCardPair, still 165 tall"
   ],
   [
     "Radius, padding",

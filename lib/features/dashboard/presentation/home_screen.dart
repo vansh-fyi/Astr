@@ -27,7 +27,7 @@ import '../../../core/design/astr_nav.dart';
 import '../../../core/design/astr_spacing.dart';
 import 'providers/sky_verdict_provider.dart';
 import '../../../core/design/astr_roles.dart';
-import '../../../core/design/astr_layout.dart';
+import '../../../core/design/astr_widgets.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -245,17 +245,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                             const SizedBox(height: AstrSpace.f21),
                             const ConditionsCard(),
                             const SizedBox(height: AstrSpace.f13),
-                            // Mini cards keep their documented 144 by 165 and align with the
-                            // conditions card's edges: sizes are fixed, layout is liquid.
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: AstrLayout.w377),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: <Widget>[
-                                  VisibilityMiniCard(state: visibilityState),
-                                  MoonMiniCard(astronomy: astronomyAsync),
-                                ],
-                              ),
+                            AstrCardPair(
+                              first: VisibilityMiniCard(state: visibilityState),
+                              second: MoonMiniCard(astronomy: astronomyAsync),
                             ),
                             const SizedBox(height: AstrSpace.f13),
                             const HighlightsFeed(),

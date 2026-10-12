@@ -244,6 +244,7 @@ class _AstrGlassButtonState extends State<AstrGlassButton> {
                 padding: EdgeInsets.symmetric(horizontal: widget.compact ? AstrSpace.f13 : AstrSpace.f21),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
                     if (widget.icon != null) ...<Widget>[
                       Icon(widget.icon, size: AstrSize.icon, color: variant == AstrButtonVariant.glass ? c : fg),

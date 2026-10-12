@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:ionicons/ionicons.dart';
-import 'package:timeago/timeago.dart' as timeago;
 
+import '../../core/design/astr_layout.dart';
 import '../../core/design/astr_nav.dart';
 import '../../core/design/astr_opacity.dart';
 import '../../core/design/astr_roles.dart';
@@ -15,8 +15,6 @@ import '../../core/widgets/glass_toast.dart';
 import '../../features/context/domain/entities/astr_context.dart';
 import '../../features/context/presentation/providers/astr_context_provider.dart';
 import '../../features/context/presentation/widgets/location_sheet.dart';
-import '../../features/dashboard/domain/entities/weather.dart';
-import '../../features/dashboard/presentation/providers/weather_provider.dart';
 
 /// The navigation shell: [AstrTopBar] over the page and [AstrNavBar] under it.
 class ScaffoldWithNavBar extends ConsumerWidget {
@@ -34,6 +32,9 @@ class ScaffoldWithNavBar extends ConsumerWidget {
     AstrNavTab(label: 'Settings', icon: Ionicons.settings),
   ];
 
+  /// Room the top bar takes under the status bar: its 34 controls and 5 above and below.
+  static const double topBarExtent = AstrSize.controlCompact + AstrSpace.f5 * 2;
+
   /// The place label says what the place is, so no colour has to.
   static String locationLabel(AstrContext? observer) {
     if (observer == null) return 'Choose a location';
@@ -45,29 +46,9 @@ class ScaffoldWithNavBar extends ConsumerWidget {
     };
   }
 
-  /// The resolved place name for the caption, when geocoding has found one.
-  static String? placeCaption(AstrContext? observer) =>
-      observer?.location.placeName ?? observer?.location.name;
-
-  /// How fresh the weather is, in words: "Updated 23 minutes ago", "Updated 2:34 PM",
-  /// or with ", out of date" once it is due for refresh.
-  static String? updatedCaption(Weather? weather, {DateTime? now}) {
-    final DateTime? at = weather?.lastUpdated;
-    if (at == null) return null;
-    final DateTime clock = now ?? DateTime.now();
-    final Duration age = clock.difference(at);
-    final String when = age.inMinutes < 1
-        ? 'Updated now'
-        : age.inHours < 1 || age.inHours >= 24
-            ? 'Updated ${timeago.format(at, clock: clock)}'
-            : 'Updated ${DateFormat.jm().format(at)}';
-    return weather!.isStale ? '$when, out of date' : when;
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
-    final Weather? weather = ref.watch(weatherProvider).valueOrNull;
     final DateTime selectedDate = observer?.selectedDate ?? DateTime.now();
     final double bottomInset = MediaQuery.paddingOf(context).bottom;
     final bool isLoading = ref.watch(globalLoadingProvider);
@@ -99,8 +80,12 @@ class ScaffoldWithNavBar extends ConsumerWidget {
       extendBody: true,
       body: Stack(
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(top: AstrSpace.f89),
+          // The pages draw from the top of the screen, so a background fills it behind the
+          // status bar; their SafeArea keeps content below the top bar.
+          MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              padding: MediaQuery.paddingOf(context).copyWith(top: MediaQuery.paddingOf(context).top + topBarExtent),
+            ),
             child: navigationShell,
           ),
           Positioned(
@@ -110,7 +95,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
             child: SafeArea(
               bottom: false,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f13, vertical: AstrSpace.f5),
+                padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f21, vertical: AstrSpace.f5),
                 child: AstrTopBar(
                   location: locationLabel(observer),
                   date: DateFormat('MMM d').format(selectedDate),
@@ -126,8 +111,6 @@ class ScaffoldWithNavBar extends ConsumerWidget {
                   onDate: pickDate,
                   onPreviousDay: () => step(-1),
                   onNextDay: () => step(1),
-                  place: placeCaption(observer),
-                  updated: updatedCaption(weather),
                 ),
               ),
             ),
