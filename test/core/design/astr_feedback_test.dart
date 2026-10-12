@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_layout.dart';
@@ -18,81 +19,131 @@ Widget host(Widget child, {bool still = false}) => MaterialApp(
 
 void main() {
   group('AstrSheet', () {
-    Future<void> open(WidgetTester tester, {bool expand = true, bool many = false}) async {
+    Future<void> open(WidgetTester tester,
+        {bool expand = true, bool many = false}) async {
       late BuildContext c;
-      await tester.pumpWidget(host(Builder(builder: (context) { c = context; return const SizedBox.shrink(); })));
-      showAstrSheet<void>(context: c, builder: (context) => AstrSheet(
-        title: 'Atmospherics', subtitle: 'Tonight', closeIcon: Icons.close, onClose: () => Navigator.pop(context),
-        trailing: const <Widget>[Text('Updated')], expand: expand,
-        children: <Widget>[for (int i = 0; i < (many ? 21 : 1); i++) SizedBox(height: AstrSpace.f55, child: Text('Row $i'))],
-      ));
+      await tester.pumpWidget(host(Builder(builder: (BuildContext context) {
+        c = context;
+        return const SizedBox.shrink();
+      })));
+      unawaited(showAstrSheet<void>(
+          context: c,
+          builder: (BuildContext context) => AstrSheet(
+                title: 'Atmospherics',
+                subtitle: 'Tonight',
+                closeIcon: Icons.close,
+                onClose: () => Navigator.pop(context),
+                trailing: const <Widget>[Text('Updated')],
+                expand: expand,
+                children: <Widget>[
+                  for (int i = 0; i < (many ? 21 : 1); i++)
+                    SizedBox(height: AstrSpace.f55, child: Text('Row $i'))
+                ],
+              )));
       await tester.pumpAndSettle();
     }
-    testWidgets('opens on the fill barrier with title, subtitle, trailing and close hit area', (tester) async {
+
+    testWidgets(
+        'opens on the fill barrier with title, subtitle, trailing and close hit area',
+        (WidgetTester tester) async {
       await open(tester);
       expect(find.text('Atmospherics'), findsOneWidget);
       expect(find.text('Tonight'), findsOneWidget);
       expect(find.text('Updated'), findsOneWidget);
-      expect(tester.widget<ModalBarrier>(find.byType(ModalBarrier).last).color, AstrRoles.fill);
-      final target = find.byType(AstrHitTarget);
-      expect(tester.getSize(target).height, greaterThanOrEqualTo(AstrSize.touchTarget));
-      await tester.tapAt(tester.getTopLeft(target) + const Offset(AstrSpace.f21, AstrSpace.f3));
+      expect(tester.widget<ModalBarrier>(find.byType(ModalBarrier).last).color,
+          AstrRoles.fill);
+      final Finder target = find.byType(AstrHitTarget);
+      expect(tester.getSize(target).height,
+          greaterThanOrEqualTo(AstrSize.touchTarget));
+      await tester.tapAt(tester.getTopLeft(target) +
+          const Offset(AstrSpace.f21, AstrSpace.f3));
       await tester.pumpAndSettle();
       expect(find.byType(AstrSheet), findsNothing);
     });
-    testWidgets('expanding sheet starts at major and snaps at minor and major', (tester) async {
+    testWidgets('expanding sheet starts at major and snaps at minor and major',
+        (WidgetTester tester) async {
       await open(tester, many: true);
       expect(find.byType(DraggableScrollableSheet), findsOneWidget);
-      final sheet = tester.widget<DraggableScrollableSheet>(find.byType(DraggableScrollableSheet));
+      final DraggableScrollableSheet sheet =
+          tester.widget<DraggableScrollableSheet>(
+              find.byType(DraggableScrollableSheet));
       expect(sheet.initialChildSize, AstrLayout.major);
       expect(sheet.minChildSize, AstrLayout.minor);
       expect(sheet.maxChildSize, AstrLayout.major);
       expect(sheet.snap, isTrue);
       expect(sheet.snapSizes, <double>[AstrLayout.minor, AstrLayout.major]);
-      expect(tester.getSize(find.byType(ClipRRect).last).height, closeTo(600 * AstrLayout.major, 0.01));
+      expect(tester.getSize(find.byType(ClipRRect).last).height,
+          closeTo(600 * AstrLayout.major, 0.01));
       await tester.drag(find.byType(ListView), const Offset(0, AstrSpace.f144));
       await tester.pumpAndSettle();
       expect(find.byType(AstrSheet), findsOneWidget);
-      expect(tester.getSize(find.byType(ClipRRect).last).height, closeTo(600 * AstrLayout.minor, 0.01));
+      expect(tester.getSize(find.byType(ClipRRect).last).height,
+          closeTo(600 * AstrLayout.minor, 0.01));
     });
-    testWidgets('content-fit sheet stays short and caps overflowing content', (tester) async {
+    testWidgets('content-fit sheet stays short and caps overflowing content',
+        (WidgetTester tester) async {
       await open(tester, expand: false);
       expect(find.text('Row 0'), findsOneWidget);
       expect(find.byType(DraggableScrollableSheet), findsNothing);
-      expect(tester.getSize(find.byType(AstrSheet)).height, lessThan(600 * AstrLayout.major));
+      expect(tester.getSize(find.byType(AstrSheet)).height,
+          lessThan(600 * AstrLayout.major));
       await tester.tapAt(const Offset(AstrSpace.f21, AstrSpace.f21));
       await tester.pumpAndSettle();
       await open(tester, expand: false, many: true);
-      expect(tester.getSize(find.byType(AstrSheet)).height, closeTo(600 * AstrLayout.major, 0.01));
-      await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -AstrSpace.f144 * AstrSpace.f13));
+      expect(tester.getSize(find.byType(AstrSheet)).height,
+          closeTo(600 * AstrLayout.major, 0.01));
+      await tester.drag(find.byType(SingleChildScrollView),
+          const Offset(0, -AstrSpace.f144 * AstrSpace.f13));
       await tester.pumpAndSettle();
       expect(find.text('Row 20').hitTestable(), findsOneWidget);
     });
-    testWidgets('overflow scrolls with the draggable controller', (tester) async {
+    testWidgets('overflow scrolls with the draggable controller',
+        (WidgetTester tester) async {
       await open(tester, many: true);
       expect(find.text('Row 0'), findsOneWidget);
-      await tester.drag(find.byType(ListView), const Offset(0, -AstrSpace.f144 * AstrSpace.f13));
+      await tester.drag(find.byType(ListView),
+          const Offset(0, -AstrSpace.f144 * AstrSpace.f13));
       await tester.pumpAndSettle();
       expect(find.text('Row 20').hitTestable(), findsOneWidget);
     });
   });
   group('AstrDialog', () {
-    for (final action in <String>['Delete', 'Cancel', 'Barrier']) {
-      testWidgets('$action returns ${action == 'Delete'}', (tester) async {
+    for (final String action in <String>['Delete', 'Cancel', 'Barrier']) {
+      testWidgets('$action returns ${action == 'Delete'}',
+          (WidgetTester tester) async {
         late BuildContext c;
-        await tester.pumpWidget(host(Builder(builder: (context) { c = context; return const SizedBox.shrink(); })));
-        final result = showAstrDialog(context: c, title: 'Delete Paris?', message: 'Remove this place.', confirmLabel: 'Delete', confirmTone: AstrTone.oxygenAirglow);
+        await tester.pumpWidget(host(Builder(builder: (BuildContext context) {
+          c = context;
+          return const SizedBox.shrink();
+        })));
+        final Future<bool> result = showAstrDialog(
+            context: c,
+            title: 'Delete Paris?',
+            message: 'Remove this place.',
+            confirmLabel: 'Delete',
+            confirmTone: AstrTone.oxygenAirglow);
         await tester.pumpAndSettle();
         expect(find.text('Delete Paris?'), findsOneWidget);
         expect(find.text('Remove this place.'), findsOneWidget);
-        expect(tester.getSize(find.byType(AstrDialog)).width, lessThanOrEqualTo(AstrLayout.w377));
-        final confirm = tester.widget<AstrGlassButton>(find.widgetWithText(AstrGlassButton, 'Delete'));
-        final cancel = tester.widget<AstrGlassButton>(find.widgetWithText(AstrGlassButton, 'Cancel'));
+        expect(tester.getSize(find.byType(AstrDialog)).width,
+            lessThanOrEqualTo(AstrLayout.w377));
+        final AstrGlassButton confirm = tester.widget<AstrGlassButton>(
+            find.widgetWithText(AstrGlassButton, 'Delete'));
+        final AstrGlassButton cancel = tester.widget<AstrGlassButton>(
+            find.widgetWithText(AstrGlassButton, 'Cancel'));
         expect(confirm.variant, AstrButtonVariant.filled);
         expect(confirm.tone, AstrTone.oxygenAirglow);
         expect(cancel.variant, AstrButtonVariant.glass);
-        expect(tester.getSize(find.widgetWithText(AstrGlassButton, 'Delete')).height, AstrSize.control);
-        expect(tester.getSize(find.widgetWithText(AstrGlassButton, 'Cancel')).height, AstrSize.control);
+        expect(
+            tester
+                .getSize(find.widgetWithText(AstrGlassButton, 'Delete'))
+                .height,
+            AstrSize.control);
+        expect(
+            tester
+                .getSize(find.widgetWithText(AstrGlassButton, 'Cancel'))
+                .height,
+            AstrSize.control);
         if (action == 'Barrier') {
           await tester.tapAt(const Offset(AstrSpace.f21, AstrSpace.f21));
         } else {
@@ -104,15 +155,17 @@ void main() {
     }
   });
   group('AstrStatus', () {
-    testWidgets('loading shows its title and a spinner', (tester) async {
+    testWidgets('loading shows its title and a spinner',
+        (WidgetTester tester) async {
       await tester.pumpWidget(host(const AstrStatus(
           kind: AstrStatusKind.loading, title: 'Loading objects')));
       expect(find.text('Loading objects'), findsOneWidget);
       expect(find.byType(AstrSpinner), findsOneWidget);
       expect(find.text('!'), findsNothing);
     });
-    testWidgets('error names its meaning and shows detail', (tester) async {
-      final handle = tester.ensureSemantics();
+    testWidgets('error names its meaning and shows detail',
+        (WidgetTester tester) async {
+      final SemanticsHandle handle = tester.ensureSemantics();
       await tester.pumpWidget(host(const AstrStatus(
           kind: AstrStatusKind.error,
           title: 'Could not load',
@@ -123,12 +176,12 @@ void main() {
       expect(tester.widget<Text>(find.text('!')).style!.color, AstrRoles.error);
       handle.dispose();
     });
-    for (final kind in [
+    for (final AstrStatusKind kind in <AstrStatusKind>[
       AstrStatusKind.empty,
       AstrStatusKind.offline,
       AstrStatusKind.unavailable
     ]) {
-      testWidgets('$kind is a normal muted state', (tester) async {
+      testWidgets('$kind is a normal muted state', (WidgetTester tester) async {
         await tester.pumpWidget(host(AstrStatus(
             kind: kind, title: 'No objects', detail: 'Try another night')));
         expect(find.text('No objects'), findsOneWidget);
@@ -140,20 +193,20 @@ void main() {
       });
     }
     testWidgets('Retry calls its action, including the compact hit margin',
-        (tester) async {
+        (WidgetTester tester) async {
       int presses = 0;
       await tester.pumpWidget(host(AstrStatus(
           kind: AstrStatusKind.error,
           title: 'Could not load',
           actionLabel: 'Retry',
           onAction: () => presses++)));
-      final button =
+      final AstrGlassButton button =
           tester.widget<AstrGlassButton>(find.byType(AstrGlassButton));
       expect(button.compact, isTrue);
       expect(button.variant, AstrButtonVariant.glass);
       await tester.tap(find.text('Retry'));
       expect(presses, 1);
-      final target = find.widgetWithText(AstrHitTarget, 'Retry');
+      final Finder target = find.widgetWithText(AstrHitTarget, 'Retry');
       expect(tester.getSize(target).height,
           greaterThanOrEqualTo(AstrSize.touchTarget));
       await tester.tapAt(tester.getTopLeft(target) +
@@ -162,12 +215,51 @@ void main() {
     });
   });
   group('AstrToast', () {
+    testWidgets('info expires at 3 seconds; error lasts 5 and announces Error',
+        (WidgetTester tester) async {
+      late BuildContext c;
+      final SemanticsHandle handle = tester.ensureSemantics();
+      await tester.pumpWidget(host(Builder(builder: (BuildContext context) {
+        c = context;
+        return const SizedBox.shrink();
+      })));
+      showAstrToast(c, 'Saved');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('Saved'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(AstrToast), findsNothing);
+      showAstrToast(c, 'Could not save', kind: AstrToastKind.error);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('!'), findsOneWidget);
+      expect(
+          tester.getSemantics(find.byType(AstrToast)),
+          containsSemantics(
+              isLiveRegion: true, label: 'Error: Could not save'));
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.byType(AstrToast), findsNothing);
+      handle.dispose();
+    });
+    testWidgets('overlay teardown cancels toast timers',
+        (WidgetTester tester) async {
+      late BuildContext c;
+      await tester.pumpWidget(host(Builder(builder: (BuildContext context) {
+        c = context;
+        return const SizedBox.shrink();
+      })));
+      showAstrToast(c, 'Saved');
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 5));
+      expect(tester.takeException(), isNull);
+    });
     testWidgets(
         'red mode: error has a mark and Error semantics; info has neither',
-        (tester) async {
-      final handle = tester.ensureSemantics();
+        (WidgetTester tester) async {
+      final SemanticsHandle handle = tester.ensureSemantics();
       await tester.pumpWidget(
-          host(const Column(mainAxisSize: MainAxisSize.min, children: [
+          host(const Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
         AstrToast(message: 'Saved'),
         AstrToast(message: 'Could not save', kind: AstrToastKind.error),
       ])));
@@ -178,10 +270,10 @@ void main() {
       handle.dispose();
     });
     testWidgets('root overlay announces one toast, replaces it and expires',
-        (tester) async {
+        (WidgetTester tester) async {
       late BuildContext c;
-      final handle = tester.ensureSemantics();
-      await tester.pumpWidget(host(Builder(builder: (context) {
+      final SemanticsHandle handle = tester.ensureSemantics();
+      await tester.pumpWidget(host(Builder(builder: (BuildContext context) {
         c = context;
         return const SizedBox.shrink();
       })));
@@ -203,9 +295,10 @@ void main() {
       expect(find.byType(AstrToast), findsNothing);
       handle.dispose();
     });
-    testWidgets('tap dismisses; reduced motion has no slide', (tester) async {
+    testWidgets('tap dismisses; reduced motion has no slide',
+        (WidgetTester tester) async {
       late BuildContext c;
-      await tester.pumpWidget(host(Builder(builder: (context) {
+      await tester.pumpWidget(host(Builder(builder: (BuildContext context) {
         c = context;
         return const SizedBox.shrink();
       }), still: true));

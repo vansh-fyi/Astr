@@ -196,7 +196,9 @@ class _AstrToastPresentationState extends State<_AstrToastPresentation>
   Widget build(BuildContext context) {
     Widget toast = Semantics(
         liveRegion: true,
-        label: widget.message,
+        label: widget.kind == AstrToastKind.error
+            ? 'Error: ${widget.message}'
+            : widget.message,
         child: ExcludeSemantics(
             child: AstrToast(
                 message: widget.message,
@@ -229,3 +231,207 @@ class _AstrFeedbackGlass extends StatelessWidget {
                   .copyWith(borderRadius: radius),
               child: child)));
 }
+
+/// Glass modal chrome, with golden snap heights or content-fit scrolling.
+/// The close glyph is supplied by the caller, keeping app icon packages out.
+class AstrSheet extends StatelessWidget {
+  const AstrSheet(
+      {super.key,
+      this.title,
+      this.subtitle,
+      this.trailing = const <Widget>[],
+      this.onClose,
+      this.closeIcon,
+      required this.children,
+      this.expand = true})
+      : assert(onClose == null || closeIcon != null,
+            'A close action needs a closeIcon');
+  final String? title;
+  final String? subtitle;
+  final List<Widget> trailing;
+  final VoidCallback? onClose;
+  final IconData? closeIcon;
+  final List<Widget> children;
+  final bool expand;
+  @override
+  Widget build(BuildContext context) {
+    final EdgeInsets padding = EdgeInsets.only(
+        left: AstrSpace.f21,
+        right: AstrSpace.f21,
+        bottom: AstrSpace.f34 + MediaQuery.paddingOf(context).bottom);
+    const BorderRadius radius =
+        BorderRadius.vertical(top: Radius.circular(AstrRadius.f21));
+    Widget pane(Widget body) => _AstrFeedbackGlass(radius: radius, child: body);
+    if (expand) {
+      return DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: AstrLayout.major,
+        minChildSize: AstrLayout.minor,
+        maxChildSize: AstrLayout.major,
+        snap: true,
+        snapSizes: const <double>[AstrLayout.minor, AstrLayout.major],
+        shouldCloseOnMinExtent: false,
+        builder: (BuildContext context, ScrollController controller) =>
+            pane(Column(children: <Widget>[
+          _header(),
+          Expanded(
+              child: ListView.separated(
+                  controller: controller,
+                  padding: padding,
+                  itemCount: children.length,
+                  itemBuilder: (_, int i) => children[i],
+                  separatorBuilder: (_, int i) =>
+                      const SizedBox(height: AstrSpace.f21))),
+        ])),
+      );
+    }
+    return ConstrainedBox(
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * AstrLayout.major),
+        child: pane(SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
+          _header(),
+          Padding(
+              padding: padding,
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AstrSpace.f21,
+                  children: children)),
+        ]))));
+  }
+
+  Widget _header() => Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
+        Padding(
+            padding: const EdgeInsets.only(top: AstrSpace.f8),
+            child: Center(
+                child: Container(
+                    width: AstrSpace.f34,
+                    height: AstrSpace.f3,
+                    decoration: ShapeDecoration(
+                        color: AstrRoles.track,
+                        shape: const StadiumBorder())))),
+        Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AstrSpace.f21, AstrSpace.f13, AstrSpace.f21, AstrSpace.f13),
+            child: Row(spacing: AstrSpace.f8, children: <Widget>[
+              Expanded(
+                  child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                    if (title != null)
+                      Semantics(
+                          header: true,
+                          child: Text(title!, style: AstrText.title)),
+                    if (subtitle != null)
+                      Text(subtitle!, style: AstrText.labelSm),
+                  ])),
+              ...trailing,
+              if (onClose != null)
+                AstrHitTarget(
+                    onPressed: onClose,
+                    child: AstrGlassTile(
+                        icon: closeIcon!,
+                        label: 'Close',
+                        size: AstrTileSize.sm,
+                        onPressed: onClose)),
+            ])),
+      ]);
+}
+
+/// Opens system modal routing around Astr's sheet chrome. Transparent background
+/// uses the stop-at-alpha-zero idiom, and the barrier uses the fill role.
+Future<T?> showAstrSheet<T>(
+        {required BuildContext context,
+        required WidgetBuilder builder,
+        bool useRootNavigator = true}) =>
+    showModalBottomSheet<T>(
+        context: context,
+        builder: builder,
+        useRootNavigator: useRootNavigator,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: false,
+        backgroundColor: AstrRoles.ink.withValues(alpha: 0),
+        barrierColor: AstrRoles.fill,
+        elevation: 0,
+        sheetAnimationStyle:
+            (MediaQuery.maybeDisableAnimationsOf(context) ?? false)
+                ? AnimationStyle.noAnimation
+                : null);
+
+/// A plain-glass confirmation. Only its explicit confirm action returns true.
+class AstrDialog extends StatelessWidget {
+  const AstrDialog(
+      {super.key,
+      required this.title,
+      this.message,
+      required this.confirmLabel,
+      this.cancelLabel = 'Cancel',
+      this.confirmTone = AstrTone.deepSpace});
+  final String title;
+  final String? message;
+  final String confirmLabel;
+  final String cancelLabel;
+  final AstrTone confirmTone;
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: AstrLayout.w377),
+      child: Material(
+          type: MaterialType.transparency,
+          child: _AstrFeedbackGlass(
+              radius: BorderRadius.circular(AstrRadius.f21),
+              child: Padding(
+                  padding: const EdgeInsets.all(AstrSpace.f21),
+                  child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: AstrSpace.f13,
+                      children: <Widget>[
+                        Semantics(
+                            header: true,
+                            child: Text(title, style: AstrText.title)),
+                        if (message != null)
+                          Text(message!,
+                              style: AstrText.body
+                                  .copyWith(color: AstrRoles.muted)),
+                        Row(spacing: AstrSpace.f8, children: <Widget>[
+                          Expanded(
+                              child: AstrGlassButton(
+                                  label: cancelLabel,
+                                  variant: AstrButtonVariant.glass,
+                                  onPressed: () =>
+                                      Navigator.pop(context, false))),
+                          Expanded(
+                              child: AstrGlassButton(
+                                  label: confirmLabel,
+                                  tone: confirmTone,
+                                  onPressed: () =>
+                                      Navigator.pop(context, true))),
+                        ]),
+                      ])))));
+}
+
+/// Barrier dismiss, back and Cancel all resolve false.
+Future<bool> showAstrDialog(
+        {required BuildContext context,
+        required String title,
+        String? message,
+        required String confirmLabel,
+        String cancelLabel = 'Cancel',
+        AstrTone confirmTone = AstrTone.deepSpace}) async =>
+    await showDialog<bool>(
+        context: context,
+        barrierColor: AstrRoles.fill,
+        builder: (_) => SafeArea(
+            child: Padding(
+                padding: const EdgeInsets.all(AstrSpace.f21),
+                child: Center(
+                    child: AstrDialog(
+                        title: title,
+                        message: message,
+                        confirmLabel: confirmLabel,
+                        cancelLabel: cancelLabel,
+                        confirmTone: confirmTone))))) ??
+    false;
