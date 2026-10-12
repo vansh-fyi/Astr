@@ -17,10 +17,10 @@ enum AstrDataState { data, stale, loading, unavailable }
 /// The cloud bar's states (`state` on `AppCloudBar`).
 enum AstrCloudBarState { data, loading, error }
 
-/// The loading mark (`.app-spinner`): a 13 ring in the text role with a gap.
-/// Still when the platform asks for reduced motion.
-class _AstrSpinner extends StatelessWidget {
-  const _AstrSpinner();
+/// The loading mark (`.app-spinner`): a 13 ring in the text role with a gap,
+/// read as "Loading". Still when the platform asks for reduced motion.
+class AstrSpinner extends StatelessWidget {
+  const AstrSpinner({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +62,7 @@ class AstrCloudBar extends StatelessWidget {
     final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final double fraction = state == AstrCloudBarState.loading ? 0 : value.clamp(0, 100) / 100;
     final Widget trailing = switch (state) {
-      AstrCloudBarState.loading => const _AstrSpinner(),
+      AstrCloudBarState.loading => const AstrSpinner(),
       AstrCloudBarState.error => Semantics(
           label: 'Error',
           child: Text('!', style: AstrText.heading.copyWith(color: AstrRoles.error)),
@@ -157,25 +157,67 @@ class _AstrCardHead extends StatelessWidget {
   }
 }
 
-/// The zone pill (`.app-zone-pill`): deep space two hundred at magnitude four
-/// with its edge; quiet (track and muted) when the zone is not known.
-class _AstrZonePill extends StatelessWidget {
-  const _AstrZonePill(this.text, {this.known = true});
+/// A short tag in a pill (`.app-zone-pill`), such as a zone: the accent at
+/// magnitude four with its edge and accent ink text at step -2, bold. [quiet]
+/// (`.is-quiet`) is for a value that is not known: the track fill, the strong
+/// hairline and muted text, so the words carry the meaning, not the hue.
+class AstrPill extends StatelessWidget {
+  const AstrPill(this.text, {super.key, this.quiet = false});
 
   final String text;
-  final bool known;
+  final bool quiet;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f8, vertical: AstrSpace.f3),
       decoration: ShapeDecoration(
-        shape: StadiumBorder(side: BorderSide(color: known ? AstrRoles.accent : AstrRoles.hairStrong)),
-        color: known ? AstrRoles.accent.withValues(alpha: Mag.m4) : AstrRoles.track,
+        shape: StadiumBorder(side: BorderSide(color: quiet ? AstrRoles.hairStrong : AstrRoles.accent)),
+        color: quiet ? AstrRoles.track : AstrRoles.accent.withValues(alpha: Mag.m4),
       ),
       child: Text(
         text,
-        style: AstrText.micro.copyWith(fontWeight: FontWeight.w700, color: known ? AstrRoles.accentInk : AstrRoles.muted),
+        maxLines: 1,
+        softWrap: false,
+        style: AstrText.micro.copyWith(fontWeight: FontWeight.w700, color: quiet ? AstrRoles.muted : AstrRoles.accentInk),
+      ),
+    );
+  }
+}
+
+/// A rating as a row of [count] bars (`.app-rating`), [lit] of them lit from
+/// the left: each takes an equal share of the width, 5 tall and 5 apart. A lit
+/// bar is the accent and glows, as a lit track may; the rest are the track.
+/// Read as "3 of 5", so the count never depends on the hue.
+class AstrRatingBars extends StatelessWidget {
+  const AstrRatingBars({super.key, required this.lit, this.count = 5})
+      : assert(count > 0, 'A rating has at least one bar'),
+        assert(lit >= 0 && lit <= count, 'lit is between 0 and count');
+
+  final int lit;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '$lit of $count',
+      child: ExcludeSemantics(
+        child: Row(
+          spacing: AstrSpace.f5,
+          children: List<Widget>.generate(count, (int i) {
+            final bool on = i < lit;
+            return Expanded(
+              child: Container(
+                height: AstrSpace.f5,
+                decoration: ShapeDecoration(
+                  shape: const StadiumBorder(),
+                  color: on ? AstrRoles.accent : AstrRoles.track,
+                  shadows: on ? AstrRoles.glow : null,
+                ),
+              ),
+            );
+          }),
+        ),
       ),
     );
   }
@@ -214,14 +256,13 @@ class AstrVisibilityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool known = state == AstrDataState.data || state == AstrDataState.stale;
-    final int bars = known ? activeBars(zone) : 0;
     return _AstrMiniCard(
       children: <Widget>[
         _AstrCardHead(
           label: 'VISIBILITY',
           trailing: state == AstrDataState.loading
-              ? const _AstrSpinner()
-              : _AstrZonePill(known ? 'Zone $zone' : 'No data', known: known),
+              ? const AstrSpinner()
+              : AstrPill(known ? 'Zone $zone' : 'No data', quiet: !known),
         ),
         Expanded(
           child: Column(
@@ -239,22 +280,7 @@ class AstrVisibilityCard extends StatelessWidget {
             ],
           ),
         ),
-        Row(
-          spacing: AstrSpace.f5,
-          children: List<Widget>.generate(5, (int i) {
-            final bool on = i < bars;
-            return Expanded(
-              child: Container(
-                height: AstrSpace.f5,
-                decoration: ShapeDecoration(
-                  shape: const StadiumBorder(),
-                  color: on ? AstrRoles.accent : AstrRoles.track,
-                  shadows: on ? AstrRoles.glow : null,
-                ),
-              ),
-            );
-          }),
-        ),
+        AstrRatingBars(lit: known ? activeBars(zone) : 0),
       ],
     );
   }
@@ -310,7 +336,7 @@ class AstrMoonCard extends StatelessWidget {
         _AstrCardHead(
           label: 'MOON',
           trailing: switch (state) {
-            AstrDataState.loading => const _AstrSpinner(),
+            AstrDataState.loading => const AstrSpinner(),
             AstrDataState.data => Text('$lit%', style: AstrText.labelSm.copyWith(color: AstrRoles.text)),
             _ => const SizedBox.shrink(),
           },
@@ -548,7 +574,7 @@ class AstrHighlights extends StatelessWidget {
         _AstrCardHead(
           label: "TONIGHT'S HIGHLIGHTS",
           trailing: shown == AstrHighlightsState.loading
-              ? const _AstrSpinner()
+              ? const AstrSpinner()
               : shown == AstrHighlightsState.data && window != null
                   ? Text(window!, style: AstrText.labelSm)
                   : const SizedBox.shrink(),
@@ -631,7 +657,7 @@ class AstrSkyHero extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: AstrSpace.f8,
         children: <Widget>[
-          const _AstrSpinner(),
+          const AstrSpinner(),
           Text('Reading the sky', style: AstrText.heading.copyWith(color: AstrRoles.muted)),
         ],
       );
