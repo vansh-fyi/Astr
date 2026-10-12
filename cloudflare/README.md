@@ -31,8 +31,8 @@ curl https://astr-zones.<YOUR_SUBDOMAIN>.workers.dev/zone/882a100d63fffff
 | Endpoint | Description | Response |
 |---|---|---|
 | `GET /zone/{h3hex}` | Zone lookup | `{ bortle, ratio, sqm, h3 }` |
-| `GET /health` | Health + record count | `{ status: "ok", records: N }` |
-| `GET /stats` | Record count + backend | `{ records, backend: "d1" }` |
+| `GET /health` | D1 reachable and zones present (reads one row) | `{ status: "ok" }` |
+| `GET /stats` | Record count stored at import (reads one row; `null` with `reason: "not_recorded"` until `zones_meta.sql` is loaded) | `{ records, backend: "d1" }` |
 | `GET /download` | Stream zones.db from R2 | Binary file (~913 MB) |
 
 **Not-found behavior:** If an H3 index is absent, the API returns HTTP 404 with `reason: "missing_coverage"`. Sparse omission is not evidence of darkness without a validated coverage manifest. The app also rejects the old `implicit: true` response and ignores the old unversioned zone-cache namespace. This source change must be deployed separately; no deployment is implied.

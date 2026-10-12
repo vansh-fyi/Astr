@@ -57,6 +57,9 @@ The pipeline outputs `data/zones/zones.db` (binary format for offline) and SQL f
 wrangler d1 execute astr-zones-db --file=../data/zones/zones_part1.sql --remote
 wrangler d1 execute astr-zones-db --file=../data/zones/zones_part2.sql --remote
 # ... continue for all parts
+# Last, the record count that /stats returns (never count the table: D1 bills
+# every row read, and count(*) reads all 37.5M, over the free daily limit)
+wrangler d1 execute astr-zones-db --file=../data/zones/zones_meta.sql --remote
 
 # Upload zones.db to R2 for offline download endpoint
 wrangler r2 object put astr-zones/zones.db --file ../data/zones/zones.db
@@ -80,8 +83,8 @@ curl https://astr-zones.astr-vansh-fyi.workers.dev/zone/862a100d7ffffff
 | Endpoint | Description | Response |
 |----------|-------------|----------|
 | `GET /zone/{h3hex}` | Zone lookup by H3 index | `{ bortle, ratio, sqm, h3 }` |
-| `GET /health` | Health + record count | `{ status: "ok", records: N }` |
-| `GET /stats` | Record count + backend | `{ records, backend: "d1" }` |
+| `GET /health` | D1 reachable and zones present (reads one row) | `{ status: "ok" }` |
+| `GET /stats` | Record count stored at import (reads one row; `null` with `reason: "not_recorded"` until `zones_meta.sql` is loaded) | `{ records, backend: "d1" }` |
 | `GET /download` | Stream zones.db from R2 | Binary file (~913 MB) |
 
 ## 6. Global Coverage Logic

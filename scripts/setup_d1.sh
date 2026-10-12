@@ -79,6 +79,7 @@ for sql_file in "$ZONES_DIR"/zones_part*.sql; do
     filename=$(basename "$sql_file")
     echo "npx wrangler d1 execute astr-zones-db --file=data/zones/$filename --remote"
 done
+echo "npx wrangler d1 execute astr-zones-db --file=data/zones/zones_meta.sql --remote  # last: the record count for /stats"
 
 echo ""
 echo "See docs/cloudflare_d1_setup.md for full details."

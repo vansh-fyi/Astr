@@ -6,13 +6,17 @@
  * 
  * API:
  *   GET /zone/{h3_index_hex}  → { bortle, ratio, sqm } or missing coverage
- *   GET /health               → { status: "ok", records: N }
- *   GET /stats                → { records, version }
+ *   GET /health               → { status: "ok" } (reads one row)
+ *   GET /stats                → { records, backend } (reads one meta row)
  *   GET /download             → streams zones.db from R2 (for offline mode)
  * 
  * wrangler.toml bindings:
  *   DB          → D1 database "astr-zones-db"
  *   ZONE_BUCKET → R2 bucket "astr-zones" (for /download endpoint)
+ *
+ * Cost rule: every D1 query here reads at most one row. D1 bills rows read,
+ * and `count(*)` on the zones table reads all 37.5M of them, over the free
+ * daily limit in one public request. Never count the table in a handler.
  */
 
 // Cache zone data for 1 hour (it's static satellite data)
@@ -122,33 +126,37 @@ async function handleZoneLookup(h3Hex, env) {
 }
 
 
+/**
+ * D1 is reachable and the zones table has data: one row read.
+ */
 async function handleHealth(env) {
     try {
-        const result = await env.DB.prepare(
-            'SELECT count(*) as count FROM zones'
-        ).first();
-
-        return jsonResponse({
-            status: 'ok',
-            records: result?.count ?? 0,
-        });
+        const row = await env.DB.prepare('SELECT 1 AS ok FROM zones LIMIT 1').first();
+        if (!row) {
+            return jsonResponse({ status: 'error', message: 'zones table is empty' }, 503);
+        }
+        return jsonResponse({ status: 'ok' });
     } catch (e) {
         return jsonResponse({ status: 'error', message: e.message }, 503);
     }
 }
 
 
+/**
+ * The record count written at import time (zones_meta.sql): one row read.
+ * Missing until that file has been loaded; reported as such, never counted.
+ */
 async function handleStats(env) {
     try {
-        const result = await env.DB.prepare(
-            'SELECT count(*) as count FROM zones'
-        ).first();
-
-        return jsonResponse({
-            records: result?.count ?? 0,
-            backend: 'd1',
-        });
+        const row = await env.DB.prepare("SELECT value FROM meta WHERE key = 'records'").first();
+        if (!row) {
+            return jsonResponse({ records: null, backend: 'd1', reason: 'not_recorded' });
+        }
+        return jsonResponse({ records: row.value, backend: 'd1' });
     } catch (e) {
+        if (/no such table/i.test(e.message)) {
+            return jsonResponse({ records: null, backend: 'd1', reason: 'not_recorded' });
+        }
         return jsonResponse({ error: e.message }, 500);
     }
 }

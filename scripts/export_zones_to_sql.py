@@ -15,6 +15,32 @@ from tqdm import tqdm
 # We target 10MB chunks for reliable remote imports.
 MAX_CHUNK_SIZE = 10 * 1024 * 1024  
 
+def write_meta(output_dir: Path, records: int):
+    """Write zones_meta.sql: the record count in a one-row-per-key table.
+
+    The Worker's /stats reads this single row instead of counting the zones
+    table, which would read every row (37.5M) against D1's daily read limit.
+    Run it after every zones_part file.
+    """
+    output_dir.mkdir(parents=True, exist_ok=True)
+    path = output_dir / "zones_meta.sql"
+    with open(path, 'w') as f:
+        f.write("-- Cloudflare D1 Import - record count; run after every zones_part file\n")
+        f.write("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);\n")
+        f.write(f"INSERT OR REPLACE INTO meta (key, value) VALUES ('records', {records});\n")
+    print(f"Wrote {path} (records = {records:,})")
+
+
+def header_count(db_path: Path) -> int:
+    """Record count from the zones.db header."""
+    with open(db_path, 'rb') as f:
+        header = f.read(16)
+    if len(header) < 16:
+        print("Error: File too short")
+        sys.exit(1)
+    return struct.unpack('<Q', header[8:16])[0]
+
+
 def export_to_sql(db_path: Path, output_dir: Path):
     if not db_path.exists():
         print(f"Error: Database not found: {db_path}")
@@ -28,7 +54,7 @@ def export_to_sql(db_path: Path, output_dir: Path):
     
     current_chunk = 1
     current_size = 0
-    record_count = 0
+    written = 0
     
     # Open first chunk
     f_sql = open(f"{base_name}{current_chunk}.sql", 'w')
@@ -99,6 +125,7 @@ def export_to_sql(db_path: Path, output_dir: Path):
                 # Format string for SQL
                 # Use replace to handle potential float weirdness, though struct.unpack gives standard floats
                 batch.append(f"({h3_int}, {zone}, {radiance:.6f}, {sqm:.2f})")
+                written += 1
                 
                 if len(batch) >= batch_size:
                     flush_batch()
@@ -110,7 +137,11 @@ def export_to_sql(db_path: Path, output_dir: Path):
         pbar.close()
         
     f_sql.close()
+    if written != count:
+        print(f"Error: header says {count:,} records but {written:,} were written")
+        sys.exit(1)
     print(f"\nSuccess! Created {current_chunk} SQL files in {output_dir}")
+    write_meta(output_dir, written)
 
 def main():
     script_dir = Path(__file__).parent
@@ -119,10 +150,15 @@ def main():
     parser = argparse.ArgumentParser(description='Convert zones.db to SQL')
     parser.add_argument('--db', type=str, default=str(zones_dir / 'zones.db'))
     parser.add_argument('--out', type=str, default=str(zones_dir))
-    
+    parser.add_argument('--meta-only', action='store_true',
+                        help='write only zones_meta.sql, from the zones.db header count')
+
     args = parser.parse_args()
-    
-    export_to_sql(Path(args.db), Path(args.out))
+
+    if args.meta_only:
+        write_meta(Path(args.out), header_count(Path(args.db)))
+    else:
+        export_to_sql(Path(args.db), Path(args.out))
 
 if __name__ == '__main__':
     main()

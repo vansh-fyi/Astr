@@ -120,15 +120,26 @@ describe('Cloudflare Worker', () => {
     });
 
     describe('GET /health', () => {
-        it('returns ok with record count', async () => {
-            const env = { DB: mockD1({ count: 42000 }), ZONE_BUCKET: mockR2(null, 0) };
+        it('returns ok when the zones table has a row', async () => {
+            const db = mockD1({ ok: 1 });
+            const env = { DB: db, ZONE_BUCKET: mockR2(null, 0) };
 
             const res = await worker.fetch(makeRequest('/health'), env);
             const body = await res.json();
 
             expect(res.status).toBe(200);
             expect(body.status).toBe('ok');
-            expect(body.records).toBe(42000);
+            expect(db.prepare).toHaveBeenCalledWith(expect.stringMatching(/LIMIT 1$/));
+        });
+
+        it('returns 503 when the zones table is empty', async () => {
+            const env = { DB: mockD1(null), ZONE_BUCKET: mockR2(null, 0) };
+
+            const res = await worker.fetch(makeRequest('/health'), env);
+            const body = await res.json();
+
+            expect(res.status).toBe(503);
+            expect(body.message).toContain('empty');
         });
 
         it('returns 503 on D1 error', async () => {
@@ -143,23 +154,54 @@ describe('Cloudflare Worker', () => {
     });
 
     describe('GET /stats', () => {
-        it('returns records and backend type', async () => {
-            const env = { DB: mockD1({ count: 100000 }), ZONE_BUCKET: mockR2(null, 0) };
+        it('returns the record count stored at import time', async () => {
+            const db = mockD1({ value: 37528537 });
+            const env = { DB: db, ZONE_BUCKET: mockR2(null, 0) };
 
             const res = await worker.fetch(makeRequest('/stats'), env);
             const body = await res.json();
 
             expect(res.status).toBe(200);
-            expect(body.records).toBe(100000);
+            expect(body.records).toBe(37528537);
             expect(body.backend).toBe('d1');
+            expect(db.prepare).toHaveBeenCalledWith(expect.stringContaining('FROM meta'));
         });
 
-        it('returns 500 on D1 error', async () => {
+        it('reports a missing count instead of counting the table', async () => {
+            const env = { DB: mockD1Error('D1_ERROR: no such table: meta'), ZONE_BUCKET: mockR2(null, 0) };
+
+            const res = await worker.fetch(makeRequest('/stats'), env);
+            const body = await res.json();
+
+            expect(res.status).toBe(200);
+            expect(body.records).toBeNull();
+            expect(body.reason).toBe('not_recorded');
+        });
+
+        it('returns 500 on other D1 errors', async () => {
             const env = { DB: mockD1Error('timeout'), ZONE_BUCKET: mockR2(null, 0) };
 
             const res = await worker.fetch(makeRequest('/stats'), env);
 
             expect(res.status).toBe(500);
+        });
+    });
+
+    describe('D1 read cost', () => {
+        // D1 bills rows read; one count(*) on the zones table read 37.5M rows
+        // and exhausted the free daily limit. Every query must read one row.
+        it('no route counts a table or reads more than one row', async () => {
+            const statements = [];
+            for (const path of ['/zone/8a2a1072b59ffff', '/health', '/stats', '/download', '/unknown']) {
+                const db = mockD1({ zone: 3, radiance: 0.1, sqm: 21, ok: 1, value: 1 });
+                await worker.fetch(makeRequest(path), { DB: db, ZONE_BUCKET: mockR2(null, 0) });
+                statements.push(...db.prepare.mock.calls.map((call) => call[0]));
+            }
+            expect(statements.length).toBeGreaterThan(0);
+            for (const sql of statements) {
+                expect(sql).not.toMatch(/count\s*\(/i);
+                expect(sql).toMatch(/LIMIT 1$|WHERE h3 = \?$|WHERE key = 'records'$/);
+            }
         });
     });
 
