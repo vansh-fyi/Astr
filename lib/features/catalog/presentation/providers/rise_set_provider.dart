@@ -1,11 +1,12 @@
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lat_lng_to_timezone/lat_lng_to_timezone.dart' as tzmap;
-import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../../core/utils/timezone_helper.dart';
 import '../../../astronomy/domain/entities/observing_night.dart';
-import '../../../astronomy/domain/services/astronomy_service.dart';
+import '../../../astronomy/domain/services/i_observing_ephemeris.dart';
+import '../../../astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../domain/entities/celestial_object.dart';
@@ -30,7 +31,7 @@ final Provider<String> locationOffsetLabelProvider = Provider<String>((ProviderR
 });
 
 final FutureProviderFamily<Map<String, DateTime?>, CelestialObject> riseSetProvider = FutureProvider.family<Map<String, DateTime?>, CelestialObject>((FutureProviderRef<Map<String, DateTime?>> ref, CelestialObject object) async {
-  final IObservingEphemeris astronomyService = ref.watch(astronomyServiceProvider);
+  final IObservingEphemeris astronomyService = ref.watch(observingEphemerisProvider);
   final AsyncValue<AstrContext> contextState = ref.watch(astrContextProvider);
   
   if (!contextState.hasValue) {

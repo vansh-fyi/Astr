@@ -1,14 +1,15 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/providers/observer_selection_provider.dart';
 import '../../../astronomy/domain/entities/astronomy_state.dart';
 import '../../../astronomy/domain/entities/observing_night.dart';
-import '../../../astronomy/domain/services/astronomy_service.dart';
+import '../../../astronomy/domain/services/i_observing_ephemeris.dart';
 import '../../../astronomy/presentation/providers/astronomy_provider.dart';
+import '../../../astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import '../../../catalog/domain/entities/graph_point.dart';
 import '../../../context/domain/entities/observer_selection.dart';
 import '../../domain/entities/hourly_forecast.dart';
@@ -62,7 +63,7 @@ final FutureProvider<DataEnvelope<SkyVerdict>> skyVerdictProvider =
         h = h.add(const Duration(hours: 1)))
       h,
   ];
-  final IObservingEphemeris ephemeris = ref.watch(astronomyServiceProvider);
+  final IObservingEphemeris ephemeris = ref.watch(observingEphemerisProvider);
   final double lat = selection.location.latitude;
   final double long = selection.location.longitude;
   final Duration span = Duration(hours: hours.length - 1);

@@ -7,7 +7,7 @@ part of 'initialization_provider.dart';
 // **************************************************************************
 
 String _$initializationNotifierHash() =>
-    r'a08ccb624762beeac94ce41ec31d75020caa9e92';
+    r'261ec603c8bcfaf49b19cf0ea643c08f8b8d959c';
 
 /// Provider that tracks app initialization state
 ///

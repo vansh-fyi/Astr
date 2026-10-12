@@ -1,6 +1,5 @@
 import 'package:astr/core/error/failure.dart';
-import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
-import 'package:astr/features/astronomy/domain/services/astronomy_service.dart';
+import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
 import 'package:astr/features/catalog/data/services/visibility_service_impl.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
@@ -14,14 +13,14 @@ import 'package:mockito/mockito.dart';
 
 import 'visibility_service_test.mocks.dart';
 
-@GenerateMocks(<Type>[AstronomyService])
+@GenerateMocks(<Type>[IObservingEphemeris])
 void main() {
   late VisibilityServiceImpl visibilityService;
-  late MockAstronomyService mockAstronomyService;
+  late MockIObservingEphemeris mockEphemeris;
 
   setUp(() {
-    mockAstronomyService = MockAstronomyService();
-    visibilityService = VisibilityServiceImpl(mockAstronomyService);
+    mockEphemeris = MockIObservingEphemeris();
+    visibilityService = VisibilityServiceImpl(mockEphemeris);
   });
 
   const CelestialObject tCelestialObject = CelestialObject(
@@ -54,7 +53,7 @@ void main() {
       // Arrange
       // Mock object trajectory (always rising)
       final objectPoints = createTrajectory(45, 48);
-      when(mockAstronomyService.calculateAltitudeTrajectory(
+      when(mockEphemeris.calculateAltitudeTrajectory(
         body: anyNamed('body'),
 
         startTime: anyNamed('startTime'),
@@ -65,7 +64,7 @@ void main() {
 
       // Mock moon trajectory (below horizon)
       final moonPoints = createTrajectory(-10, 48);
-      when(mockAstronomyService.calculateMoonTrajectory(
+      when(mockEphemeris.calculateMoonTrajectory(
         startTime: anyNamed('startTime'),
         lat: anyNamed('lat'),
         long: anyNamed('long'),
@@ -73,7 +72,7 @@ void main() {
       )).thenAnswer((_) async => moonPoints);
 
       // Mock Rise/Set
-      when(mockAstronomyService.calculateRiseSetTransit(
+      when(mockEphemeris.calculateRiseSetTransit(
         body: anyNamed('body'),
         date: anyNamed('date'),
         lat: anyNamed('lat'),
@@ -103,7 +102,7 @@ void main() {
       // Arrange
       // Object at 45 deg
       final objectPoints = createTrajectory(45, 48);
-      when(mockAstronomyService.calculateAltitudeTrajectory(
+      when(mockEphemeris.calculateAltitudeTrajectory(
         body: anyNamed('body'),
 
         startTime: anyNamed('startTime'),
@@ -123,14 +122,14 @@ void main() {
       // If `calculateMoonTrajectory` returns altitude, then logic is simplified/wrong in service or tests.
       // But assuming `calculateMoonTrajectory` returns what logic consumes:
       final moonPoints = createTrajectory(30.0, 48);
-      when(mockAstronomyService.calculateMoonTrajectory(
+      when(mockEphemeris.calculateMoonTrajectory(
         startTime: anyNamed('startTime'),
         lat: anyNamed('lat'),
         long: anyNamed('long'),
         duration: anyNamed('duration'),
       )).thenAnswer((_) async => moonPoints);
 
-      when(mockAstronomyService.calculateRiseSetTransit(
+      when(mockEphemeris.calculateRiseSetTransit(
         body: anyNamed('body'),
         date: anyNamed('date'),
         lat: anyNamed('lat'),
@@ -153,7 +152,7 @@ void main() {
         () async {
       // Object > 30
       final objectPoints = createTrajectory(45, 48);
-      when(mockAstronomyService.calculateAltitudeTrajectory(
+      when(mockEphemeris.calculateAltitudeTrajectory(
         body: anyNamed('body'),
 
         startTime: anyNamed('startTime'),
@@ -164,14 +163,14 @@ void main() {
 
       // Interference < 30
       final moonPoints = createTrajectory(10, 48);
-      when(mockAstronomyService.calculateMoonTrajectory(
+      when(mockEphemeris.calculateMoonTrajectory(
         startTime: anyNamed('startTime'),
         lat: anyNamed('lat'),
         long: anyNamed('long'),
         duration: anyNamed('duration'),
       )).thenAnswer((_) async => moonPoints);
 
-      when(mockAstronomyService.calculateRiseSetTransit(
+      when(mockEphemeris.calculateRiseSetTransit(
         body: anyNamed('body'),
         date: anyNamed('date'),
         lat: anyNamed('lat'),

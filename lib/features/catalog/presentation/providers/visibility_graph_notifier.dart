@@ -3,7 +3,8 @@ import 'package:fpdart/src/either.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../astronomy/domain/entities/observing_night.dart';
-import '../../../astronomy/domain/services/astronomy_service.dart';
+import '../../../astronomy/domain/services/i_observing_ephemeris.dart';
+import '../../../astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../domain/entities/celestial_object.dart';
@@ -144,7 +145,7 @@ final StateNotifierProviderFamily<VisibilityGraphNotifier, VisibilityGraphState,
     // Watch context to trigger rebuild when location/date changes
     ref.watch(astrContextProvider);
     
-    final IObservingEphemeris astronomyService = ref.read(astronomyServiceProvider);
+    final IObservingEphemeris astronomyService = ref.read(observingEphemerisProvider);
     
     // Watch object detail to trigger rebuild when object is loaded
     final ObjectDetailState objectState = ref.watch(objectDetailNotifierProvider(objectId));

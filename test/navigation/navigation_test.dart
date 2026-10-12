@@ -1,25 +1,28 @@
-import 'package:astr/core/design/astr_nav.dart';
-import 'package:astr/core/data/data_envelope.dart';
-import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/app/router/app_router.dart';
+import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/design/astr_nav.dart';
 import 'package:astr/core/error/failure.dart';
-import 'package:astr/features/context/domain/entities/astr_context.dart';
-import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/core/services/i_location_service.dart';
 import 'package:astr/core/services/location_service_provider.dart';
 import 'package:astr/core/widgets/astr_rive_animation.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_state.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
-import 'package:astr/features/astronomy/domain/services/astronomy_service.dart';
+import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
+import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/presentation/providers/astronomy_provider.dart';
+import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
+import 'package:astr/features/catalog/domain/entities/graph_point.dart';
+import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
+import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/features/dashboard/domain/entities/bortle_scale.dart';
 import 'package:astr/features/dashboard/domain/entities/light_pollution.dart';
 import 'package:astr/features/dashboard/domain/entities/weather.dart';
+import 'package:astr/features/dashboard/domain/repositories/i_light_pollution_service.dart';
 import 'package:astr/features/dashboard/presentation/providers/bortle_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
-import 'package:astr/features/dashboard/domain/repositories/i_light_pollution_service.dart';
 import 'package:astr/features/forecast/domain/entities/daily_forecast.dart';
 import 'package:astr/features/forecast/presentation/providers/forecast_provider.dart';
 import 'package:astr/features/profile/presentation/providers/settings_provider.dart';
@@ -27,13 +30,11 @@ import 'package:astr/features/profile/presentation/providers/tos_provider.dart';
 import 'package:astr/features/splash/domain/entities/launch_result.dart';
 import 'package:astr/features/splash/presentation/providers/initialization_provider.dart';
 import 'package:astr/features/splash/presentation/providers/smart_launch_provider.dart';
-import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:go_router/src/router.dart';
-import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:timezone/data/latest.dart' as tz;
 
 class MockLocationService implements ILocationService {
@@ -60,7 +61,7 @@ class MockSettingsNotifier extends SettingsNotifier {
   bool build() => false;
 }
 
-class MockAstronomyService extends AstronomyService {
+class FakeObservingEphemeris implements IObservingEphemeris {
   @override
   Future<void> init() async {}
 
@@ -130,8 +131,6 @@ class MockAstronomyService extends AstronomyService {
     );
   }
 
-  @override
-  Future<void> checkInitialized() async {}
 
   @override
   Future<double> getMoonPhase(DateTime date) async {
@@ -149,6 +148,12 @@ class MockAstronomyService extends AstronomyService {
     return NightInterval(civilDate: instant, frameStart: sunset, frameEnd: sunrise,
         start: sunset, end: sunrise, hasSunset: true, hasSunrise: true);
   }
+  @override
+  Future<ObservingNight> observingNightFor({
+    required DateTime civilDate,
+    required double lat,
+    required double long,
+  }) => getObservingNight(instant: civilDate.copyWith(hour: 12), lat: lat, long: long);
 }
 
 class MockVisibilityNotifier extends VisibilityNotifier {
@@ -198,7 +203,7 @@ void main() {
           astrContextProvider.overrideWith(FakeAstrContextNotifier.new),
           weatherProvider.overrideWith(MockWeatherNotifier.new),
           astronomyProvider.overrideWith(MockAstronomyNotifier.new),
-          astronomyServiceProvider.overrideWithValue(MockAstronomyService()),
+          observingEphemerisProvider.overrideWithValue(FakeObservingEphemeris()),
           visibilityProvider.overrideWith((Ref ref) => MockVisibilityNotifier()),
           bortleProvider.overrideWithValue(BortleScale.class4),
           settingsNotifierProvider.overrideWith(MockSettingsNotifier.new),

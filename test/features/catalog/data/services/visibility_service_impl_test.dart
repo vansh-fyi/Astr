@@ -1,5 +1,5 @@
 import 'package:astr/core/error/failure.dart';
-import 'package:astr/features/astronomy/domain/services/astronomy_service.dart';
+import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
 import 'package:astr/features/catalog/data/services/visibility_service_impl.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
@@ -13,9 +13,9 @@ import 'package:mockito/mockito.dart';
 
 import 'visibility_service_impl_test.mocks.dart';
 
-@GenerateMocks(<Type>[AstronomyService])
+@GenerateMocks(<Type>[IObservingEphemeris])
 void main() {
-  late MockAstronomyService mockAstronomyService;
+  late MockIObservingEphemeris mockEphemeris;
   late VisibilityServiceImpl service;
 
   const CelestialObject testObject = CelestialObject(
@@ -46,15 +46,15 @@ void main() {
   final DateTime testStartTime = DateTime(2025, 11, 29, 18); // 6 PM
 
   setUp(() {
-    mockAstronomyService = MockAstronomyService();
-    service = VisibilityServiceImpl(mockAstronomyService);
+    mockEphemeris = MockIObservingEphemeris();
+    service = VisibilityServiceImpl(mockEphemeris);
   });
 
   group('calculateVisibility', () {
     test('returns correct number of points (48 for 12h at 15min intervals)',
         () async {
       // Arrange
-      when(mockAstronomyService.calculateAltitudeTrajectory(
+      when(mockEphemeris.calculateAltitudeTrajectory(
         body: anyNamed('body'),
         startTime: anyNamed('startTime'),
         lat: anyNamed('lat'),
@@ -62,14 +62,14 @@ void main() {
         duration: anyNamed('duration'),
       )).thenAnswer((_) async => List.generate(48, (int i) => GraphPoint(time: testStartTime, value: 45)));
 
-      when(mockAstronomyService.calculateMoonTrajectory(
+      when(mockEphemeris.calculateMoonTrajectory(
         startTime: anyNamed('startTime'),
         lat: anyNamed('lat'),
         long: anyNamed('long'),
         duration: anyNamed('duration'),
       )).thenAnswer((_) async => List.generate(48, (int i) => GraphPoint(time: testStartTime, value: 0)));
 
-      when(mockAstronomyService.calculateRiseSetTransit(
+      when(mockEphemeris.calculateRiseSetTransit(
         body: anyNamed('body'),
         date: anyNamed('date'),
         lat: anyNamed('lat'),
@@ -93,7 +93,7 @@ void main() {
     test('correctly identifies Prime Window when object > 30° and moon low',
         () async {
       // Arrange
-      when(mockAstronomyService.calculateAltitudeTrajectory(
+      when(mockEphemeris.calculateAltitudeTrajectory(
         body: anyNamed('body'),
         startTime: anyNamed('startTime'),
         lat: anyNamed('lat'),
@@ -105,14 +105,14 @@ void main() {
             return GraphPoint(time: testStartTime.add(Duration(minutes: i * 15)), value: i < 24 ? 45.0 : 25.0);
           }));
 
-      when(mockAstronomyService.calculateMoonTrajectory(
+      when(mockEphemeris.calculateMoonTrajectory(
         startTime: anyNamed('startTime'),
         lat: anyNamed('lat'),
         long: anyNamed('long'),
         duration: anyNamed('duration'),
       )).thenAnswer((_) async => List.generate(48, (int i) => GraphPoint(time: testStartTime, value: 0)));
 
-      when(mockAstronomyService.calculateRiseSetTransit(
+      when(mockEphemeris.calculateRiseSetTransit(
         body: anyNamed('body'),
         date: anyNamed('date'),
         lat: anyNamed('lat'),
@@ -134,7 +134,7 @@ void main() {
 
     test('supports Deep Sky Objects (DSOs) using RA/Dec', () async {
       // Arrange
-      when(mockAstronomyService.calculateFixedObjectTrajectory(
+      when(mockEphemeris.calculateFixedObjectTrajectory(
         ra: anyNamed('ra'),
         dec: anyNamed('dec'),
         startTime: anyNamed('startTime'),
@@ -143,14 +143,14 @@ void main() {
         duration: anyNamed('duration'),
       )).thenAnswer((_) async => List.generate(48, (int i) => GraphPoint(time: testStartTime, value: 50)));
 
-      when(mockAstronomyService.calculateMoonTrajectory(
+      when(mockEphemeris.calculateMoonTrajectory(
         startTime: anyNamed('startTime'),
         lat: anyNamed('lat'),
         long: anyNamed('long'),
         duration: anyNamed('duration'),
       )).thenAnswer((_) async => List.generate(48, (int i) => GraphPoint(time: testStartTime, value: 0)));
 
-      when(mockAstronomyService.calculateRiseSetTransit(
+      when(mockEphemeris.calculateRiseSetTransit(
         body: anyNamed('body'),
         date: anyNamed('date'),
         lat: anyNamed('lat'),
@@ -169,7 +169,7 @@ void main() {
       final VisibilityGraphData graphData = result.getRight().getOrElse(() => throw Exception());
       expect(graphData.objectCurve.length, 48);
       // Verify calculateFixedObjectTrajectory was called
-      verify(mockAstronomyService.calculateFixedObjectTrajectory(
+      verify(mockEphemeris.calculateFixedObjectTrajectory(
         ra: testDSO.ra,
         dec: testDSO.dec,
         startTime: anyNamed('startTime'),
@@ -181,7 +181,7 @@ void main() {
 
     test('returns failure when astro engine fails', () async {
       // Arrange
-      when(mockAstronomyService.calculateAltitudeTrajectory(
+      when(mockEphemeris.calculateAltitudeTrajectory(
         body: anyNamed('body'),
         startTime: anyNamed('startTime'),
         lat: anyNamed('lat'),
@@ -204,7 +204,7 @@ void main() {
   group('Performance', () {
     test('calculateVisibility completes in < 200ms (AC #9)', () async {
       // Arrange
-      when(mockAstronomyService.calculateAltitudeTrajectory(
+      when(mockEphemeris.calculateAltitudeTrajectory(
         body: anyNamed('body'),
         startTime: anyNamed('startTime'),
         lat: anyNamed('lat'),
@@ -212,14 +212,14 @@ void main() {
         duration: anyNamed('duration'),
       )).thenAnswer((_) async => List.generate(48, (int i) => GraphPoint(time: testStartTime, value: 45)));
 
-      when(mockAstronomyService.calculateMoonTrajectory(
+      when(mockEphemeris.calculateMoonTrajectory(
         startTime: anyNamed('startTime'),
         lat: anyNamed('lat'),
         long: anyNamed('long'),
         duration: anyNamed('duration'),
       )).thenAnswer((_) async => List.generate(48, (int i) => GraphPoint(time: testStartTime, value: 0)));
 
-      when(mockAstronomyService.calculateRiseSetTransit(
+      when(mockEphemeris.calculateRiseSetTransit(
         body: anyNamed('body'),
         date: anyNamed('date'),
         lat: anyNamed('lat'),

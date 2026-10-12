@@ -18,7 +18,7 @@ class CelestialObject { // Declination in degrees (for Deep Sky Objects)
   final CelestialType type;
   final String iconPath;
   final double? magnitude; // Visual magnitude (null for constellations)
-  final int? ephemerisId; // swisseph ID for planets/stars (null for constellations)
+  final int? ephemerisId; // Legacy Swiss id: only its presence marks a solar-system body, resolved by name (null otherwise)
   final double? ra; // Right Ascension in degrees (for Deep Sky Objects)
   final double? dec;
 

@@ -4,10 +4,12 @@ import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/engine/models/sky_state.dart';
 import 'package:astr/core/providers/observer_selection_provider.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_state.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
-import 'package:astr/features/astronomy/domain/services/astronomy_service.dart';
+import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/presentation/providers/astronomy_provider.dart';
+import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
@@ -24,7 +26,6 @@ import 'package:astr/features/dashboard/presentation/providers/weather_provider.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
 class FakeEphemeris extends Fake implements IObservingEphemeris {
@@ -112,7 +113,7 @@ void main() {
           zone ?? const VisibilityState(lightPollution: tDark, availability: Availability.available))),
       weatherForecastProvider.overrideWith((Ref ref) async => forecast ?? weather()),
       astronomyProvider.overrideWith(FixedAstronomy.new),
-      astronomyServiceProvider.overrideWithValue(FakeEphemeris()),
+      observingEphemerisProvider.overrideWithValue(FakeEphemeris()),
     ]);
     addTearDown(container.dispose);
     return container.read(skyVerdictProvider.future);

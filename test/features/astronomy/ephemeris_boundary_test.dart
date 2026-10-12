@@ -1,26 +1,29 @@
+// Swiss Ephemeris (AGPL) was replaced by the bundled JPL DE442s chain
+// (docs/astronomy-replacement.md). It must not come back through code or
+// dependencies.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('Swiss imports stay inside the temporary backend allow-list', () {
-    const Set<String> legacy = <String>{
-      'lib/features/astronomy/domain/services/astronomy_service.dart',
-      'lib/features/astronomy/domain/services/astronomy_service_mobile.dart',
-      'lib/features/astronomy/domain/services/astronomy_service_web.dart',
-      'lib/features/astronomy/data/repositories/astro_engine_impl.dart',
-      'lib/features/astronomy/data/repositories/legacy_swiss_body.dart',
-    };
-    final List<String> leaked = Directory('lib')
-        .listSync(recursive: true)
+  test('no Dart file imports Swiss Ephemeris', () {
+    final RegExp swissImport = RegExp(r'''^\s*(import|export)\s+['"]package:sweph/''', multiLine: true);
+    final List<String> leaked = <String>['lib', 'test', 'integration_test', 'scripts']
+        .map(Directory.new)
+        .where((Directory dir) => dir.existsSync())
+        .expand((Directory dir) => dir.listSync(recursive: true))
         .whereType<File>()
         .where((File file) => file.path.endsWith('.dart'))
-        .where((File file) => file.readAsStringSync().contains('package:sweph/'))
-        .map((File file) => file.path.replaceAll(Platform.pathSeparator, '/'))
-        .where((String path) => !legacy.contains(path))
+        .where((File file) => swissImport.hasMatch(file.readAsStringSync()))
+        .map((File file) => file.path)
         .toList();
-    expect(leaked, isEmpty,
-        reason: 'New callers must use domain identities and engine interfaces. '
-            'Shrink this allow-list as B6/D2 replaces the temporary backend.');
+    expect(leaked, isEmpty);
+  });
+
+  test('sweph is not a dependency', () {
+    expect(File('pubspec.yaml').readAsStringSync(), isNot(contains('sweph')));
+    // The lockfile is git-ignored; check it when a resolve has produced one.
+    final File lock = File('pubspec.lock');
+    if (lock.existsSync()) expect(lock.readAsStringSync(), isNot(contains('sweph')));
   });
 }

@@ -9,7 +9,7 @@ import 'package:astr/features/astronomy/domain/entities/celestial_body.dart'
     as _i4;
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart'
     as _i6;
-import 'package:astr/features/astronomy/domain/services/astronomy_service.dart'
+import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart'
     as _i2;
 import 'package:astr/features/catalog/domain/entities/graph_point.dart' as _i5;
 import 'package:mockito/mockito.dart' as _i1;
@@ -29,11 +29,12 @@ import 'package:mockito/src/dummies.dart' as _i7;
 // ignore_for_file: camel_case_types
 // ignore_for_file: subtype_of_sealed_class
 
-/// A class which mocks [AstronomyService].
+/// A class which mocks [IObservingEphemeris].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockAstronomyService extends _i1.Mock implements _i2.AstronomyService {
-  MockAstronomyService() {
+class MockIObservingEphemeris extends _i1.Mock
+    implements _i2.IObservingEphemeris {
+  MockIObservingEphemeris() {
     _i1.throwOnMissingStub(this);
   }
 
@@ -210,54 +211,4 @@ class MockAstronomyService extends _i1.Mock implements _i2.AstronomyService {
           ),
         )),
       ) as _i3.Future<_i6.ObservingNight>);
-
-  @override
-  _i3.Future<DateTime?> nextSunEvent({
-    required DateTime? after,
-    required bool? rise,
-    required double? lat,
-    required double? long,
-  }) =>
-      (super.noSuchMethod(
-        Invocation.method(
-          #nextSunEvent,
-          [],
-          {
-            #after: after,
-            #rise: rise,
-            #lat: lat,
-            #long: long,
-          },
-        ),
-        returnValue: _i3.Future<DateTime?>.value(),
-      ) as _i3.Future<DateTime?>);
-
-  @override
-  _i3.Future<double> sunAltitude({
-    required DateTime? at,
-    required double? lat,
-    required double? long,
-  }) =>
-      (super.noSuchMethod(
-        Invocation.method(
-          #sunAltitude,
-          [],
-          {
-            #at: at,
-            #lat: lat,
-            #long: long,
-          },
-        ),
-        returnValue: _i3.Future<double>.value(0.0),
-      ) as _i3.Future<double>);
-
-  @override
-  _i3.Future<void> checkInitialized() => (super.noSuchMethod(
-        Invocation.method(
-          #checkInitialized,
-          [],
-        ),
-        returnValue: _i3.Future<void>.value(),
-        returnValueForMissingStub: _i3.Future<void>.value(),
-      ) as _i3.Future<void>);
 }

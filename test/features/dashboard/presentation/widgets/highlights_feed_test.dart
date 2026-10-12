@@ -1,10 +1,11 @@
-import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_state.dart';
-import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
-import 'package:astr/features/astronomy/domain/services/astronomy_service.dart';
+import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
+import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
+import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/presentation/providers/astronomy_provider.dart';
+import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
@@ -39,13 +40,11 @@ class FakeAstrContextNotifier extends AstrContextNotifier {
   }
 }
 
-/// Mock AstronomyService that avoids native FFI (sweph).
-class MockAstronomyService extends AstronomyService {
+/// Scripted observing ephemeris: fixed 06:00/18:00 events and a fixed night.
+class FakeObservingEphemeris implements IObservingEphemeris {
   @override
   Future<void> init() async {}
 
-  @override
-  Future<void> checkInitialized() async {}
 
   @override
   Future<Map<String, DateTime?>> calculateRiseSetTransit({
@@ -103,6 +102,12 @@ class MockAstronomyService extends AstronomyService {
     return NightInterval(civilDate: instant, frameStart: sunset, frameEnd: sunrise,
         start: sunset, end: sunrise, hasSunset: true, hasSunrise: true);
   }
+  @override
+  Future<ObservingNight> observingNightFor({
+    required DateTime civilDate,
+    required double lat,
+    required double long,
+  }) => getObservingNight(instant: civilDate.copyWith(hour: 12), lat: lat, long: long);
 }
 
 void main() {
@@ -147,7 +152,7 @@ void main() {
       ProviderScope(
         overrides: <Override>[
           astronomyProvider.overrideWith(() => FakeAstronomyNotifierWith(state)),
-          astronomyServiceProvider.overrideWithValue(MockAstronomyService()),
+          observingEphemerisProvider.overrideWithValue(FakeObservingEphemeris()),
           astrContextProvider.overrideWith(FakeAstrContextNotifier.new),
         ],
         child: const MaterialApp(
@@ -181,7 +186,7 @@ void main() {
       ProviderScope(
         overrides: <Override>[
           astronomyProvider.overrideWith(FakeAstronomyNotifierEmpty.new),
-          astronomyServiceProvider.overrideWithValue(MockAstronomyService()),
+          observingEphemerisProvider.overrideWithValue(FakeObservingEphemeris()),
           astrContextProvider.overrideWith(FakeAstrContextNotifier.new),
         ],
         child: const MaterialApp(

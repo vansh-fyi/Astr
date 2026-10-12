@@ -32,7 +32,6 @@ void main() async {
   // Story 3.4: Initialize background sync (WorkManager/BGTaskScheduler)
   initializeBackgroundSync();
 
-  // await AstroEngineImpl.initialize(); // Disabled for visual testing
   await setPreferredOrientations();
 
   // Platform-specific initialization (Android high refresh rate, etc.)

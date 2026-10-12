@@ -58,7 +58,6 @@ dependencies:
   device_info_plus: ^11.4.0
   crypto: ^3.0.7
   hive_ce_flutter: ^2.3.0
-  sweph: ^3.2.1+2.10.3
   geolocator: ^14.0.2
   permission_handler: ^12.0.1
   rive: ^0.13.20
