@@ -101,7 +101,7 @@ def generate_random_locations(n: int) -> list:
     return locations
 
 def main():
-    db_path = Path(__file__).parent.parent / 'assets' / 'db' / 'zones.db'
+    db_path = Path(__file__).parent.parent / 'data' / 'zones' / 'zones.db'
     
     if not db_path.exists():
         print(f"❌ zones.db not found")

@@ -47,7 +47,7 @@ python3 scripts/generate_h3_db_v2.py
 
 **Output**:
 - Downloads HDF5 files to `NASA_VIIRS/` directory (gitignored)
-- Generates `assets/db/zones.db` binary database
+- Generates `data/zones/zones.db` binary database
 - Prints SHA-256 hash for updating `BinaryReaderService.expectedZonesDbHash`
 
 ---
@@ -78,7 +78,7 @@ python3 scripts/generate_placeholder_zones_db.py
 ```
 
 **Output**:
-- `assets/db/zones.db` (216 bytes: 16-byte header + 10 × 20-byte records)
+- `data/zones/zones.db` (216 bytes: 16-byte header + 10 × 20-byte records)
 - Prints SHA-256 hash
 - Contains sample data covering Bortle classes 1-9
 

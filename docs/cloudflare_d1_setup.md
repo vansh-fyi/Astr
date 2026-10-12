@@ -48,18 +48,18 @@ python apply_skyglow.py --tif "../VNL NPP 2024 Global Masked Data.tif.gz"
 ./setup_d1.sh
 ```
 
-The pipeline outputs `assets/db/zones.db` (binary format for offline) and SQL files for D1 import.
+The pipeline outputs `data/zones/zones.db` (binary format for offline) and SQL files for D1 import.
 
 ## 3. Upload to Cloudflare
 
 ```bash
 # Import SQL parts to D1 (commands printed by setup_d1.sh)
-wrangler d1 execute astr-zones-db --file=../assets/db/zones_part1.sql --remote
-wrangler d1 execute astr-zones-db --file=../assets/db/zones_part2.sql --remote
+wrangler d1 execute astr-zones-db --file=../data/zones/zones_part1.sql --remote
+wrangler d1 execute astr-zones-db --file=../data/zones/zones_part2.sql --remote
 # ... continue for all parts
 
 # Upload zones.db to R2 for offline download endpoint
-wrangler r2 object put astr-zones/zones.db --file ../assets/db/zones.db
+wrangler r2 object put astr-zones/zones.db --file ../data/zones/zones.db
 
 # Deploy the Worker
 cd ../cloudflare && npx wrangler deploy

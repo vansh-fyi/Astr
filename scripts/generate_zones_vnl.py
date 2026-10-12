@@ -16,7 +16,7 @@ Usage:
     pip install rasterio h3 numpy tqdm
     python generate_zones_vnl.py --tif "../VNL NPP 2024 Global Configuration Data.tif.gz"
 
-Output: assets/db/zones.db
+Output: data/zones/zones.db
 """
 
 import struct
@@ -289,6 +289,7 @@ def process_vnl(tif_path: Path, output_path: Path):
     # Write binary zones.db from SQLite
     # ------------------------------------------------------------------
     print(f"\nWriting: {output_path}")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
 
     written = 0
     skipped_zone1 = 0
@@ -374,7 +375,7 @@ def process_vnl(tif_path: Path, output_path: Path):
 
     print("\nNext steps:")
     print("  1. python validate_zones_db.py")
-    print("  2. cd ../cloudflare && npx wrangler r2 object put astr-zones/zones.db --file ../assets/db/zones.db")
+    print("  2. cd ../cloudflare && npx wrangler r2 object put astr-zones/zones.db --file ../data/zones/zones.db")
 
     return file_hash
 
@@ -391,7 +392,7 @@ def main():
     data_dir = script_dir / 'data'
     data_dir.mkdir(exist_ok=True)
 
-    output_path = script_dir.parent / 'assets' / 'db' / 'zones.db'
+    output_path = script_dir.parent / 'data' / 'zones' / 'zones.db'
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     if args.tif:

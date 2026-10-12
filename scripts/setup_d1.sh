@@ -9,9 +9,9 @@ set -e
 # Paths
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
-ASSETS_DIR="$PROJECT_ROOT/assets/db"
+ZONES_DIR="$PROJECT_ROOT/data/zones"
 VENV_DIR="$SCRIPT_DIR/.venv"
-ZONES_DB="$ASSETS_DIR/zones.db"
+ZONES_DB="$ZONES_DIR/zones.db"
 SQL_SCRIPT="$SCRIPT_DIR/export_zones_to_sql.py"
 GEN_SCRIPT="$SCRIPT_DIR/generate_zones_vnl.py"
 
@@ -58,7 +58,7 @@ sleep 5
 # 2. Convert to SQL
 echo "----------------------------------------"
 echo "Converting to SQL..."
-python3 "$SQL_SCRIPT" --db "$ZONES_DB" --out "$ASSETS_DIR"
+python3 "$SQL_SCRIPT" --db "$ZONES_DB" --out "$ZONES_DIR"
 
 # 3. Cleanup
 echo "----------------------------------------"
@@ -69,15 +69,15 @@ echo "Deleted $ZONES_DB"
 # 4. Instructions
 echo "========================================"
 echo "✅ SQL Generation Complete!"
-echo "Files are located in: $ASSETS_DIR"
+echo "Files are located in: $ZONES_DIR"
 echo ""
 echo "To upload to Cloudflare D1, run the following commands (from the project root):"
 echo ""
 
 # List all generated SQL files and create wrangler commands
-for sql_file in "$ASSETS_DIR"/zones_part*.sql; do
+for sql_file in "$ZONES_DIR"/zones_part*.sql; do
     filename=$(basename "$sql_file")
-    echo "npx wrangler d1 execute astr-zones-db --file=assets/db/$filename --remote"
+    echo "npx wrangler d1 execute astr-zones-db --file=data/zones/$filename --remote"
 done
 
 echo ""

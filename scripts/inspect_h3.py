@@ -8,7 +8,7 @@ from pathlib import Path
 import h3
 
 def main():
-    db_path = Path(__file__).parent.parent / 'assets' / 'db' / 'zones.db'
+    db_path = Path(__file__).parent.parent / 'data' / 'zones' / 'zones.db'
     
     with open(db_path, 'rb') as f:
         # Read header

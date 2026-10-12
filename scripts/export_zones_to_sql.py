@@ -114,11 +114,11 @@ def export_to_sql(db_path: Path, output_dir: Path):
 
 def main():
     script_dir = Path(__file__).parent
-    assets_dir = script_dir.parent / 'assets' / 'db'
+    zones_dir = script_dir.parent / 'data' / 'zones'
     
     parser = argparse.ArgumentParser(description='Convert zones.db to SQL')
-    parser.add_argument('--db', type=str, default=str(assets_dir / 'zones.db'))
-    parser.add_argument('--out', type=str, default=str(assets_dir))
+    parser.add_argument('--db', type=str, default=str(zones_dir / 'zones.db'))
+    parser.add_argument('--out', type=str, default=str(zones_dir))
     
     args = parser.parse_args()
     

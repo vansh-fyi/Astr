@@ -123,7 +123,7 @@ def binary_search_zones_db(db_path: Path, target_h3: int) -> dict | None:
         return None
 
 def main():
-    db_path = Path(__file__).parent.parent / 'assets' / 'db' / 'zones.db'
+    db_path = Path(__file__).parent.parent / 'data' / 'zones' / 'zones.db'
 
     if not db_path.exists():
         print(f"zones.db not found at: {db_path}")

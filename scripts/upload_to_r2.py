@@ -53,7 +53,7 @@ def upload_to_r2():
 
     # Path to zones.db
     script_dir = Path(__file__).parent
-    zones_db = script_dir.parent / 'assets' / 'db' / 'zones.db'
+    zones_db = script_dir.parent / 'data' / 'zones' / 'zones.db'
 
     if not zones_db.exists():
         print(f"zones.db not found at: {zones_db}")

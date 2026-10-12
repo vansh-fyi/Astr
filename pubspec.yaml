@@ -114,8 +114,9 @@ flutter:
     - assets/favicon/
     - assets/icons/astr/
     - assets/rive/
-    - assets/maps/
-    - assets/db/
+    # Only the catalogue: zone data comes from the Cloudflare Worker, and the
+    # pipeline writes its files to data/zones/, outside the bundle.
+    - assets/db/astr.db
     - assets/lottie/
     - assets/icons/planets/
     - assets/icons/stars/

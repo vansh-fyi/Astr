@@ -126,10 +126,9 @@ NASA_Light_Pollution/
 Light_Pollution_ATLAS/
 NASA_VIIRS/
 
-# ETL intermediate database (Story 1.6 refactor - development only)
-assets/db/temp_zones.sqlite
-assets/db/temp_zones.sqlite-wal
-assets/db/temp_zones.sqlite-shm
+# Zone pipeline output (zones.db, D1 SQL parts, intermediates). Uploaded to
+# R2/D1, never committed or bundled into the app.
+data/zones/
 zone_accumulator.db
 zones_accumulator.db
 test_failures*.log

@@ -186,5 +186,5 @@ def check_coverage(db_path: Path):
 
 if __name__ == '__main__':
     script_dir = Path(__file__).parent
-    zones_db = script_dir.parent / 'assets' / 'db' / 'zones.db'
+    zones_db = script_dir.parent / 'data' / 'zones' / 'zones.db'
     check_coverage(zones_db)

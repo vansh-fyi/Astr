@@ -1,6 +1,6 @@
 import sqlite3
 
-conn = sqlite3.connect('assets/db/temp_zones.sqlite')
+conn = sqlite3.connect('data/zones/temp_zones.sqlite')
 c = conn.cursor()
 
 # Check schema
