@@ -41,7 +41,7 @@ void main() {
           ),
         ],
         child: const MaterialApp(
-          home: ObjectDetailScreen(objectId: 'mars'),
+          home: MediaQuery(data: MediaQueryData(disableAnimations: true), child: ObjectDetailScreen(objectId: 'mars')),
         ),
       ),
     );
@@ -74,7 +74,7 @@ void main() {
           ),
         ],
         child: const MaterialApp(
-          home: ObjectDetailScreen(objectId: 'mars'),
+          home: MediaQuery(data: MediaQueryData(disableAnimations: true), child: ObjectDetailScreen(objectId: 'mars')),
         ),
       ),
     );
@@ -103,7 +103,7 @@ void main() {
           ),
         ],
         child: const MaterialApp(
-          home: ObjectDetailScreen(objectId: 'mars'),
+          home: MediaQuery(data: MediaQueryData(disableAnimations: true), child: ObjectDetailScreen(objectId: 'mars')),
         ),
       ),
     );

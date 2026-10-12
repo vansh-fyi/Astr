@@ -19,8 +19,6 @@ const List<String> notYetMigrated = <String>[
   'lib/features/catalog/presentation/screens/catalog_screen.dart',
   'lib/features/catalog/presentation/screens/object_detail_screen.dart',
   'lib/features/catalog/presentation/widgets/object_list_item.dart',
-  'lib/features/catalog/presentation/widgets/visibility_graph_painter.dart',
-  'lib/features/catalog/presentation/widgets/visibility_graph_widget.dart',
   'lib/features/context/presentation/widgets/location_sheet.dart',
   'lib/features/dashboard/presentation/home_screen.dart',
   'lib/features/dashboard/presentation/theme/graph_theme.dart',

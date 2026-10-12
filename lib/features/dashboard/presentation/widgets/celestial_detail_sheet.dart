@@ -98,7 +98,6 @@ class CelestialDetailSheet extends ConsumerWidget {
                     // Visibility Graph (Real Data)
                     VisibilityGraphWidget(
                       objectId: objectId,
-                      highlightColor: _tone,
                     ),
                     
                     const SizedBox(height: 24),

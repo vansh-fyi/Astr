@@ -12,7 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class TestGraphNotifier extends StateNotifier<VisibilityGraphState> implements VisibilityGraphNotifier {
+class TestGraphNotifier extends StateNotifier<VisibilityGraphState>
+    implements VisibilityGraphNotifier {
   TestGraphNotifier(super.state);
   @override
   final String objectId = 'test';
@@ -24,22 +25,50 @@ class TestGraphNotifier extends StateNotifier<VisibilityGraphState> implements V
 
 void main() {
   final DateTime start = DateTime(2026, 10, 12, 18);
-  final VisibilityGraphData data = VisibilityGraphData(objectCurve: <GraphPoint>[
-    GraphPoint(time: start, value: 10), GraphPoint(time: start.add(const Duration(hours: 6)), value: 42.3),
+  final VisibilityGraphData data =
+      VisibilityGraphData(objectCurve: <GraphPoint>[
+    GraphPoint(time: start, value: 10),
+    GraphPoint(time: start.add(const Duration(hours: 6)), value: 42.3),
     GraphPoint(time: start.add(const Duration(hours: 12)), value: 10),
   ], moonCurve: const <GraphPoint>[], optimalWindows: const <TimeRange>[]);
-  Future<void> host(WidgetTester tester, VisibilityGraphState state, {bool cloud = false}) async {
-    await tester.pumpWidget(ProviderScope(overrides: <Override>[
-      visibilityGraphProvider('test').overrideWith((StateNotifierProviderRef<VisibilityGraphNotifier, VisibilityGraphState> ref) => TestGraphNotifier(state)),
-      hourlyForecastProvider.overrideWith((FutureProviderRef<List<HourlyForecast>> ref) async => <HourlyForecast>[
-        if (cloud) HourlyForecast(time: start, cloudCover: 50, temperatureC: 20, humidity: 50, windSpeedKph: 10, seeingScore: 5, seeingLabel: 'Good'),
-      ]),
-    ], child: MaterialApp(theme: AstrTheme.dark, home: const MediaQuery(data: MediaQueryData(disableAnimations: true),
-      child: Scaffold(body: VisibilityGraphWidget(objectId: 'test'))))));
-    await tester.pump(); await tester.pump(const Duration(milliseconds: 100));
-    addTearDown(() async { await tester.pumpWidget(const SizedBox.shrink()); });
+  Future<void> host(WidgetTester tester, VisibilityGraphState state,
+      {bool cloud = false}) async {
+    await tester.pumpWidget(ProviderScope(
+        overrides: <Override>[
+          visibilityGraphProvider('test').overrideWith(
+              (StateNotifierProviderRef<VisibilityGraphNotifier,
+                          VisibilityGraphState>
+                      ref) =>
+                  TestGraphNotifier(state)),
+          hourlyForecastProvider.overrideWith(
+              (FutureProviderRef<List<HourlyForecast>> ref) async =>
+                  <HourlyForecast>[
+                    if (cloud)
+                      HourlyForecast(
+                          time: start,
+                          cloudCover: 50,
+                          temperatureC: 20,
+                          humidity: 50,
+                          windSpeedKph: 10,
+                          seeingScore: 5,
+                          seeingLabel: 'Good'),
+                  ]),
+        ],
+        child: MaterialApp(
+            theme: AstrTheme.dark,
+            home: const MediaQuery(
+                data: MediaQueryData(disableAnimations: true),
+                child:
+                    Scaffold(body: VisibilityGraphWidget(objectId: 'test'))))));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
   }
-  testWidgets('data uses graph chrome and CLOUD legend when supplied', (WidgetTester tester) async {
+
+  testWidgets('data uses graph chrome and CLOUD legend when supplied',
+      (WidgetTester tester) async {
     await host(tester, VisibilityGraphState(graphData: data), cloud: true);
     expect(find.byType(AstrGraphHead), findsOneWidget);
     expect(find.byType(AstrGraphFrame), findsOneWidget);
@@ -47,33 +76,52 @@ void main() {
     expect(find.text('CLOUD'), findsOneWidget);
     expect(find.text('Cloud forecast unavailable'), findsNothing);
   });
-  testWidgets('without clouds the legend omits CLOUD and names the absence', (WidgetTester tester) async {
+  testWidgets('without clouds the legend omits CLOUD and names the absence',
+      (WidgetTester tester) async {
     await host(tester, VisibilityGraphState(graphData: data));
     expect(find.text('OBJECT'), findsOneWidget);
     expect(find.text('MOON'), findsOneWidget);
     expect(find.text('CLOUD'), findsNothing);
     expect(find.text('Cloud forecast unavailable'), findsOneWidget);
   });
-  for (final (VisibilityGraphState state, AstrStatusKind kind, String title) in <(VisibilityGraphState, AstrStatusKind, String)>[
-    (const VisibilityGraphState(isLoading: true), AstrStatusKind.loading, 'Calculating visibility'),
-    (const VisibilityGraphState(error: 'Offline'), AstrStatusKind.error, 'Visibility unavailable'),
-    (const VisibilityGraphState(), AstrStatusKind.empty, 'No visibility data for this night'),
+  for (final (VisibilityGraphState state, AstrStatusKind kind, String title)
+      in <(VisibilityGraphState, AstrStatusKind, String)>[
+    (
+      const VisibilityGraphState(isLoading: true),
+      AstrStatusKind.loading,
+      'Calculating visibility'
+    ),
+    (
+      const VisibilityGraphState(error: 'Offline'),
+      AstrStatusKind.error,
+      'Visibility unavailable'
+    ),
+    (
+      const VisibilityGraphState(),
+      AstrStatusKind.empty,
+      'No visibility data for this night'
+    ),
   ]) {
-    testWidgets('$kind stays inside the documented frame', (WidgetTester tester) async {
+    testWidgets('$kind stays inside the documented frame',
+        (WidgetTester tester) async {
       await host(tester, state);
       expect(find.text(title), findsOneWidget);
       expect(tester.widget<AstrStatus>(find.byType(AstrStatus)).kind, kind);
-      expect(tester.getSize(find.byType(AstrGraphFrame)).height, AstrGraph.height);
+      expect(
+          tester.getSize(find.byType(AstrGraphFrame)).height, AstrGraph.height);
     });
   }
-  testWidgets('scrubbing shows token tooltip and release hides it', (WidgetTester tester) async {
+  testWidgets('scrubbing shows token tooltip and release hides it',
+      (WidgetTester tester) async {
     await host(tester, VisibilityGraphState(graphData: data));
-    final TestGesture drag = await tester.startGesture(tester.getCenter(find.byType(AstrGraphFrame)));
+    final TestGesture drag = await tester
+        .startGesture(tester.getCenter(find.byType(AstrGraphFrame)));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(AstrGraphTooltip), findsOneWidget);
     expect(find.text('Alt: 42.3°'), findsOneWidget);
     expect(find.text('00:00'), findsOneWidget);
-    await drag.up(); await tester.pump();
+    await drag.up();
+    await tester.pump();
     expect(find.byType(AstrGraphTooltip), findsNothing);
   });
 }
