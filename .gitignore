@@ -165,3 +165,7 @@ VNL NPP 2024 Global Masked Data.tif.gz
 # website/scripts/fetch-fonts.mjs (node website/scripts/fetch-fonts.mjs --app for the Flutter app).
 assets/fonts/Satoshi-*.ttf
 website/src/fonts/Satoshi-*.ttf
+
+# JPL planetary kernel: fetched and hash-checked by scripts/ephemeris/fetch_app_kernel.sh
+assets/ephemeris/*.bsp
+assets/ephemeris/*.part

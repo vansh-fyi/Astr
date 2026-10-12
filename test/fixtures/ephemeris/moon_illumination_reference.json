@@ -1,0 +1,52 @@
+{
+  "sources": {
+    "kernel": {
+      "sha256": "54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp"
+    },
+    "lsk": {
+      "sha256": "678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls"
+    }
+  },
+  "reference": {
+    "spiceypy": "8.2.0",
+    "toolkit": "CSPICE_N0067",
+    "method": "phaseq(MOON, SUN, EARTH, 'CN')"
+  },
+  "tolerance": {
+    "illuminatedFraction": 1e-06
+  },
+  "cases": [
+    {
+      "utc": "2023-12-01T04:30:00Z",
+      "phaseAngleDegrees": 45.48876036026069,
+      "illuminatedFraction": 0.8505245841202423
+    },
+    {
+      "utc": "2024-04-08T18:00:00Z",
+      "phaseAngleDegrees": 179.61224278268404,
+      "illuminatedFraction": 1.145019456533225e-05
+    },
+    {
+      "utc": "2025-03-14T06:58:00Z",
+      "phaseAngleDegrees": 0.31562135607184266,
+      "illuminatedFraction": 0.9999924137629606
+    },
+    {
+      "utc": "2025-09-07T18:11:00Z",
+      "phaseAngleDegrees": 0.27092242109367476,
+      "illuminatedFraction": 0.9999944103600953
+    },
+    {
+      "utc": "2026-07-15T12:00:00Z",
+      "phaseAngleDegrees": 164.5987741949713,
+      "illuminatedFraction": 0.0179551386913675
+    },
+    {
+      "utc": "2026-10-10T16:50:00Z",
+      "phaseAngleDegrees": 176.0935738813252,
+      "illuminatedFraction": 0.0011616779127640586
+    }
+  ]
+}

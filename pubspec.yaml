@@ -125,6 +125,8 @@ flutter:
     - assets/icons/nebula/
     - assets/icons/cluster/
     - assets/fonts/Inter-OFL.txt
+    # JPL DE442s, unmodified; fetched by scripts/ephemeris/fetch_app_kernel.sh.
+    - assets/ephemeris/de442s.bsp
 
   fonts:
     # Body text (type steps -2 to 1). SIL OFL 1.1; licence registered at startup.
