@@ -1,5 +1,3 @@
-import '../../../context/domain/entities/geo_location.dart';
-import '../../../context/presentation/providers/astr_context_provider.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8,11 +6,13 @@ import 'package:fpdart/src/either.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ionicons/ionicons.dart';
 
+import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/widgets/glass_panel.dart';
-import '../../../../core/design/astr_feedback.dart';
+import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/domain/repositories/i_geocoding_repository.dart';
+import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../../context/presentation/providers/geocoding_provider.dart';
 import '../../../dashboard/presentation/widgets/nebula_background.dart';
 import '../../domain/entities/user_location.dart';

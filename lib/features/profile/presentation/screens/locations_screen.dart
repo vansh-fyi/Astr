@@ -3,16 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ionicons/ionicons.dart';
 
-import '../../../../core/widgets/glass_panel.dart';
 import '../../../../core/design/astr_feedback.dart';
+import '../../../../core/design/astr_nav.dart';
+import '../../../../core/design/astr_spacing.dart';
+import '../../../../core/widgets/glass_panel.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../../dashboard/presentation/widgets/nebula_background.dart';
 import '../../domain/entities/user_location.dart';
 import '../providers/user_locations_provider.dart';
-import '../../../../core/design/astr_nav.dart';
-import '../../../../core/design/astr_spacing.dart';
 
 class LocationsScreen extends ConsumerWidget {
   const LocationsScreen({super.key});

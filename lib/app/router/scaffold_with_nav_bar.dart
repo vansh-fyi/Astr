@@ -4,17 +4,16 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:ionicons/ionicons.dart';
 
+import '../../core/design/astr_feedback.dart';
 import '../../core/design/astr_layout.dart';
 import '../../core/design/astr_nav.dart';
-import '../../core/design/astr_opacity.dart';
 import '../../core/design/astr_roles.dart';
 import '../../core/design/astr_spacing.dart';
 import '../../core/providers/global_loading_provider.dart';
-import '../../core/widgets/cosmic_loader.dart';
-import '../../core/design/astr_feedback.dart';
 import '../../features/context/domain/entities/astr_context.dart';
 import '../../features/context/presentation/providers/astr_context_provider.dart';
 import '../../features/context/presentation/widgets/location_sheet.dart';
+import 'night_picker_sheet.dart';
 
 /// The navigation shell: [AstrTopBar] over the page and [AstrNavBar] under it.
 class ScaffoldWithNavBar extends ConsumerWidget {
@@ -54,9 +53,11 @@ class ScaffoldWithNavBar extends ConsumerWidget {
     final bool isLoading = ref.watch(globalLoadingProvider);
 
     void step(int days) {
-      final DateTime now = DateTime.now();
-      final DateTime next = selectedDate.add(Duration(days: days));
-      if (next.isBefore(now.subtract(_dateRange)) || next.isAfter(now.add(_dateRange))) {
+      final DateTime now = DateUtils.dateOnly(DateTime.now());
+      final DateTime next = DateTime(selectedDate.year, selectedDate.month, selectedDate.day + days);
+      final DateTime first = DateTime(now.year, now.month, now.day - _dateRange.inDays);
+      final DateTime last = DateTime(now.year, now.month, now.day + _dateRange.inDays);
+      if (next.isBefore(first) || next.isAfter(last)) {
         showAstrToast(context, 'Cloud cover forecasts reach 10 days either side of today');
         return;
       }
@@ -64,15 +65,16 @@ class ScaffoldWithNavBar extends ConsumerWidget {
     }
 
     Future<void> pickDate() async {
-      final DateTime now = DateTime.now();
-      final DateTime? picked = await showDatePicker(
-        context: context,
-        initialDate: selectedDate,
-        firstDate: now.subtract(_dateRange),
-        lastDate: now.add(_dateRange),
-        helpText: 'Cloud cover forecast available for ±10 days',
-      );
-      if (picked != null) ref.read(astrContextProvider.notifier).updateDate(picked);
+      final DateTime now = DateUtils.dateOnly(DateTime.now());
+      await showAstrSheet<void>(context: context, builder: (BuildContext sheetContext) => NightPickerSheet(
+        selected: selectedDate,
+        first: DateTime(now.year, now.month, now.day - _dateRange.inDays),
+        last: DateTime(now.year, now.month, now.day + _dateRange.inDays), today: now,
+        closeIcon: Ionicons.close, onSelect: (DateTime picked) {
+          ref.read(astrContextProvider.notifier).updateDate(picked);
+          Navigator.pop(sheetContext);
+        },
+      ));
     }
 
     return Scaffold(
@@ -118,8 +120,8 @@ class ScaffoldWithNavBar extends ConsumerWidget {
           if (isLoading)
             Positioned.fill(
               child: ColoredBox(
-                color: AstrRoles.ink.withValues(alpha: Mag.m1),
-                child: const Center(child: CosmicLoader()),
+                color: AstrRoles.fill,
+                child: const Center(child: AstrStatus(kind: AstrStatusKind.loading, title: 'Loading')),
               ),
             ),
         ],
@@ -135,7 +137,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
           ),
           actionIcon: Ionicons.map,
           actionLabel: 'Sky map',
-          onAction: () => showAstrToast(context, 'Sky Map coming soon!'),
+          onAction: () => showAstrToast(context, 'The sky map is not available yet'),
         ),
       ),
     );

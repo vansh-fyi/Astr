@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ionicons/ionicons.dart';
 
-import '../../../../core/widgets/glass_panel.dart';
+import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_glass.dart';
 import '../../../../core/design/astr_type.dart';
-import '../../../../core/design/astr_feedback.dart';
+import '../../../../core/widgets/glass_panel.dart';
 import '../../../profile/domain/entities/user_location.dart';
 import '../../../profile/presentation/providers/user_locations_provider.dart';
 import '../../domain/entities/astr_context.dart';
