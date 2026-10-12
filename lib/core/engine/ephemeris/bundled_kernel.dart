@@ -13,4 +13,9 @@ abstract final class BundledKernel {
   /// Reads the asset in place: asset bytes are immutable, so the reader does
   /// not copy them.
   static Future<SpkType2> load(AssetBundle bundle) async => SpkType2.view(await bundle.load(asset));
+
+  static Future<SpkType2>? _shared;
+
+  /// One reader for the whole app, so the 32 MB asset is loaded once.
+  static Future<SpkType2> shared() => _shared ??= load(rootBundle);
 }

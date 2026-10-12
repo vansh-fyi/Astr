@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:lat_lng_to_timezone/lat_lng_to_timezone.dart' as tzmap;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -13,6 +12,7 @@ import '../../../core/engine/ephemeris/topocentric.dart';
 import '../../catalog/domain/entities/graph_point.dart';
 import '../domain/entities/celestial_body.dart';
 import '../domain/entities/observing_night.dart';
+import '../domain/logic/observing_night_logic.dart';
 import '../domain/services/i_observing_ephemeris.dart';
 
 /// Observing operations on the bundled JPL DE442s kernel and Astr's validated
@@ -25,7 +25,7 @@ import '../domain/services/i_observing_ephemeris.dart';
 /// 0.11 arcsec from Earth; docs/data/barycentre-offset-bound.json).
 class JplObservingEphemeris implements IObservingEphemeris {
   JplObservingEphemeris({Future<SpkType2> Function()? loadKernel})
-      : _loadKernel = loadKernel ?? (() => BundledKernel.load(rootBundle));
+      : _loadKernel = loadKernel ?? BundledKernel.shared;
 
   final Future<SpkType2> Function() _loadKernel;
   Future<SpkType2>? _kernel;
@@ -230,19 +230,14 @@ class JplObservingEphemeris implements IObservingEphemeris {
     required double lat,
     required double long,
   }) async {
-    final tz.Location zone = _zone(lat, long);
-    final tz.TZDateTime local = tz.TZDateTime.from(instant, zone);
-    final DateTime today = DateTime(local.year, local.month, local.day);
-    final ObservingNight tonight = await observingNightFor(civilDate: today, lat: lat, long: long);
-    if (!instant.isBefore(tonight.frameStart)) return tonight;
-    final ObservingNight lastNight = await observingNightFor(
-        civilDate: DateTime(today.year, today.month, today.day - 1), lat: lat, long: long);
-    if (lastNight case final NightInterval night when instant.isBefore(night.end)) return night;
-    return tonight;
+    final SpkType2 kernel = await _ready;
+    return observingNightAt(
+      zone: _zone(lat, long),
+      instant: instant,
+      sunAltitude: (DateTime t) => _frame(kernel, t, lat, long).body(10).altitudeDegrees,
+    );
   }
 
-  /// Sunset to the next sunrise, framed local noon to local noon; a missing
-  /// sunset or sunrise is bounded by the frame and flagged, never assumed.
   @override
   Future<ObservingNight> observingNightFor({
     required DateTime civilDate,
@@ -250,33 +245,10 @@ class JplObservingEphemeris implements IObservingEphemeris {
     required double long,
   }) async {
     final SpkType2 kernel = await _ready;
-    final tz.Location zone = _zone(lat, long);
-    final DateTime date = DateTime(civilDate.year, civilDate.month, civilDate.day);
-    final (DateTime frameStart, DateTime frameEnd) = ObservingNight.frame(zone, date);
-    double sunAltitude(DateTime t) => _frame(kernel, t, lat, long).body(10).altitudeDegrees;
-    final HorizonEvents events = findHorizonEvents(
-      altitudeAt: sunAltitude,
-      eventAltitude: (_) => sunEventAltitudeDegrees,
-      start: frameStart.toUtc(),
-      end: frameEnd.toUtc(),
-    );
-    final List<HorizonEvent> found = events is EventsFound ? events.events : const <HorizonEvent>[];
-    final HorizonEvent? sunset = found.where((HorizonEvent e) => e.kind == HorizonEventKind.set).firstOrNull;
-    final DateTime? start = sunset != null
-        ? tz.TZDateTime.from(sunset.utc, zone)
-        : (sunAltitude(frameStart.toUtc()) > sunEventAltitudeDegrees ? null : frameStart);
-    if (start == null) return NoNight(civilDate: date, frameStart: frameStart, frameEnd: frameEnd);
-    final HorizonEvent? sunrise = found
-        .where((HorizonEvent e) => e.kind == HorizonEventKind.rise && e.utc.isAfter(start.toUtc()))
-        .firstOrNull;
-    return NightInterval(
-      civilDate: date,
-      frameStart: frameStart,
-      frameEnd: frameEnd,
-      start: start,
-      end: sunrise == null ? frameEnd : tz.TZDateTime.from(sunrise.utc, zone),
-      hasSunset: sunset != null,
-      hasSunrise: sunrise != null,
+    return observingNightFrom(
+      zone: _zone(lat, long),
+      civilDate: civilDate,
+      sunAltitude: (DateTime t) => _frame(kernel, t, lat, long).body(10).altitudeDegrees,
     );
   }
 }

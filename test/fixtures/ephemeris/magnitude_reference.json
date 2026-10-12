@@ -1,0 +1,408 @@
+{
+  "reference": {
+    "astronomy-engine": "2.1.19",
+    "licence": "MIT"
+  },
+  "tolerance": {
+    "magnitude": 0.05,
+    "moonPhaseAngleDegrees": 0.05
+  },
+  "cases": [
+    {
+      "utc": "2005-03-20T21:00:00Z",
+      "moonPhaseAngle": 123.46954560405611,
+      "bodies": [
+        {
+          "target": 10,
+          "magnitude": -26.750662034969054,
+          "phaseDegrees": 0.0,
+          "ringTilt": null
+        },
+        {
+          "target": 301,
+          "magnitude": -11.10431407444911,
+          "phaseDegrees": 56.55280810831578,
+          "ringTilt": null
+        },
+        {
+          "target": 199,
+          "magnitude": 1.7525208646878814,
+          "phaseDegrees": 136.23429153808172,
+          "ringTilt": null
+        },
+        {
+          "target": 299,
+          "magnitude": -3.942303282881801,
+          "phaseDegrees": 4.0544109665126875,
+          "ringTilt": null
+        },
+        {
+          "target": 4,
+          "magnitude": 1.0192354499265917,
+          "phaseDegrees": 36.08530018448376,
+          "ringTilt": null
+        },
+        {
+          "target": 5,
+          "magnitude": -2.4404514791808554,
+          "phaseDegrees": 2.782574287348523,
+          "ringTilt": null
+        },
+        {
+          "target": 6,
+          "magnitude": -0.11773091890016829,
+          "phaseDegrees": 5.924017253977416,
+          "ringTilt": 23.940044146003135
+        },
+        {
+          "target": 7,
+          "magnitude": 5.9336285474931865,
+          "phaseDegrees": 1.0783448446717852,
+          "ringTilt": null
+        },
+        {
+          "target": 8,
+          "magnitude": 7.961389821209608,
+          "phaseDegrees": 1.31131063972663,
+          "ringTilt": null
+        },
+        {
+          "target": 9,
+          "magnitude": 13.968479585034473,
+          "phaseDegrees": 1.8363129375842797,
+          "ringTilt": null
+        }
+      ]
+    },
+    {
+      "utc": "2017-08-21T18:25:00Z",
+      "moonPhaseAngle": 359.9475038370387,
+      "bodies": [
+        {
+          "target": 10,
+          "magnitude": -26.71719511148432,
+          "phaseDegrees": 0.0,
+          "ringTilt": null
+        },
+        {
+          "target": 301,
+          "magnitude": -3.943276536488191,
+          "phaseDegrees": 179.57025920229586,
+          "ringTilt": null
+        },
+        {
+          "target": 199,
+          "magnitude": 3.5892226520758745,
+          "phaseDegrees": 154.00292952537123,
+          "ringTilt": null
+        },
+        {
+          "target": 299,
+          "magnitude": -3.9321969335551556,
+          "phaseDegrees": 51.87395576056076,
+          "ringTilt": null
+        },
+        {
+          "target": 4,
+          "magnitude": 1.770850664723542,
+          "phaseDegrees": 5.042318968444739,
+          "ringTilt": null
+        },
+        {
+          "target": 5,
+          "magnitude": -1.7779866463838632,
+          "phaseDegrees": 8.333189425766118,
+          "ringTilt": null
+        },
+        {
+          "target": 6,
+          "magnitude": 0.23740460668857466,
+          "phaseDegrees": 5.337053753610172,
+          "ringTilt": -26.86025520376348
+        },
+        {
+          "target": 7,
+          "magnitude": 5.7495096412623985,
+          "phaseDegrees": 2.5082951548947108,
+          "ringTilt": null
+        },
+        {
+          "target": 8,
+          "magnitude": 7.821341893981182,
+          "phaseDegrees": 0.4809339426877782,
+          "ringTilt": null
+        },
+        {
+          "target": 9,
+          "magnitude": 14.232420258729277,
+          "phaseDegrees": 1.1547097014374812,
+          "ringTilt": null
+        }
+      ]
+    },
+    {
+      "utc": "2023-12-01T04:30:00Z",
+      "moonPhaseAngle": 225.37680942057668,
+      "bodies": [
+        {
+          "target": 10,
+          "magnitude": -26.772413579563363,
+          "phaseDegrees": 0.0,
+          "ringTilt": null
+        },
+        {
+          "target": 301,
+          "magnitude": -11.478037372382389,
+          "phaseDegrees": 45.49361666182189,
+          "ringTilt": null
+        },
+        {
+          "target": 199,
+          "magnitude": -0.46722843480299625,
+          "phaseDegrees": 64.78432779515441,
+          "ringTilt": null
+        },
+        {
+          "target": 299,
+          "magnitude": -4.210537287295991,
+          "phaseDegrees": 69.28396130850115,
+          "ringTilt": null
+        },
+        {
+          "target": 4,
+          "magnitude": 1.4227165043206877,
+          "phaseDegrees": 2.5119204545600557,
+          "ringTilt": null
+        },
+        {
+          "target": 5,
+          "magnitude": -2.8136742346410157,
+          "phaseDegrees": 5.965013450338635,
+          "ringTilt": null
+        },
+        {
+          "target": 6,
+          "magnitude": 0.737837372326771,
+          "phaseDegrees": 5.756146678434967,
+          "ringTilt": -10.179168553171644
+        },
+        {
+          "target": 7,
+          "magnitude": 5.632372892686062,
+          "phaseDegrees": 0.9072709705417489,
+          "ringTilt": null
+        },
+        {
+          "target": 8,
+          "magnitude": 7.866309020230781,
+          "phaseDegrees": 1.8147657163806088,
+          "ringTilt": null
+        },
+        {
+          "target": 9,
+          "magnitude": 14.516815307492086,
+          "phaseDegrees": 1.2376869990984911,
+          "ringTilt": null
+        }
+      ]
+    },
+    {
+      "utc": "2025-03-14T06:58:00Z",
+      "moonPhaseAngle": 180.02056400520192,
+      "bodies": [
+        {
+          "target": 10,
+          "magnitude": -26.75476629970817,
+          "phaseDegrees": 0.0,
+          "ringTilt": null
+        },
+        {
+          "target": 301,
+          "magnitude": -12.624488614714263,
+          "phaseDegrees": 0.315868467767799,
+          "ringTilt": null
+        },
+        {
+          "target": 199,
+          "magnitude": 0.975265175116657,
+          "phaseDegrees": 125.6769786718854,
+          "ringTilt": null
+        },
+        {
+          "target": 299,
+          "magnitude": -4.325631892706807,
+          "phaseDegrees": 157.43711731031237,
+          "ringTilt": null
+        },
+        {
+          "target": 4,
+          "magnitude": 0.05352935712760254,
+          "phaseDegrees": 32.891605747451756,
+          "ringTilt": null
+        },
+        {
+          "target": 5,
+          "magnitude": -2.227584490443257,
+          "phaseDegrees": 11.040003043880052,
+          "ringTilt": null
+        },
+        {
+          "target": 6,
+          "magnitude": 1.027727574746569,
+          "phaseDegrees": 0.2595549202412595,
+          "ringTilt": -0.5308605834630442
+        },
+        {
+          "target": 7,
+          "magnitude": 5.778067875979141,
+          "phaseDegrees": 2.527672264412077,
+          "ringTilt": null
+        },
+        {
+          "target": 8,
+          "magnitude": 7.9564001662768336,
+          "phaseDegrees": 0.1856120900395596,
+          "ringTilt": null
+        },
+        {
+          "target": 9,
+          "magnitude": 14.55608739651806,
+          "phaseDegrees": 1.2536542478197028,
+          "ringTilt": null
+        }
+      ]
+    },
+    {
+      "utc": "2026-07-15T12:00:00Z",
+      "moonPhaseAngle": 15.240473985846364,
+      "bodies": [
+        {
+          "target": 10,
+          "magnitude": -26.706714158090307,
+          "phaseDegrees": 0.0,
+          "ringTilt": null
+        },
+        {
+          "target": 301,
+          "magnitude": -5.596385436228334,
+          "phaseDegrees": 164.60302404979586,
+          "ringTilt": null
+        },
+        {
+          "target": 199,
+          "magnitude": 5.003277785615973,
+          "phaseDegrees": 165.40504633864813,
+          "ringTilt": null
+        },
+        {
+          "target": 299,
+          "magnitude": -4.18642961099421,
+          "phaseDegrees": 74.5913999252361,
+          "ringTilt": null
+        },
+        {
+          "target": 4,
+          "magnitude": 1.3073833132407726,
+          "phaseDegrees": 27.354640043088963,
+          "ringTilt": null
+        },
+        {
+          "target": 5,
+          "magnitude": -1.7872870246408592,
+          "phaseDegrees": 1.9711257742676882,
+          "ringTilt": null
+        },
+        {
+          "target": 6,
+          "magnitude": 0.596517556276499,
+          "phaseDegrees": 6.102913574062232,
+          "ringTilt": 9.15572717165689
+        },
+        {
+          "target": 7,
+          "magnitude": 5.778022873937156,
+          "phaseDegrees": 2.2476501639053414,
+          "ringTilt": null
+        },
+        {
+          "target": 8,
+          "magnitude": 7.859016228613689,
+          "phaseDegrees": 1.8472443505220948,
+          "ringTilt": null
+        },
+        {
+          "target": 9,
+          "magnitude": 14.461659296912332,
+          "phaseDegrees": 0.3480406542914853,
+          "ringTilt": null
+        }
+      ]
+    },
+    {
+      "utc": "2026-10-10T16:50:00Z",
+      "moonPhaseAngle": 0.4957179182753748,
+      "bodies": [
+        {
+          "target": 10,
+          "magnitude": -26.74516904684171,
+          "phaseDegrees": 0.0,
+          "ringTilt": null
+        },
+        {
+          "target": 301,
+          "magnitude": -4.285025479704275,
+          "phaseDegrees": 176.09379793139033,
+          "ringTilt": null
+        },
+        {
+          "target": 199,
+          "magnitude": -0.08691338140691962,
+          "phaseDegrees": 73.25083722064878,
+          "ringTilt": null
+        },
+        {
+          "target": 299,
+          "magnitude": -4.502503159774963,
+          "phaseDegrees": 149.97744848710005,
+          "ringTilt": null
+        },
+        {
+          "target": 4,
+          "magnitude": 1.0639928851080516,
+          "phaseDegrees": 36.74695791895534,
+          "ringTilt": null
+        },
+        {
+          "target": 5,
+          "magnitude": -1.9118896742326523,
+          "phaseDegrees": 8.984711844701746,
+          "ringTilt": null
+        },
+        {
+          "target": 6,
+          "magnitude": 0.22910126275536946,
+          "phaseDegrees": 0.7530007457645626,
+          "ringTilt": 7.242079519423724
+        },
+        {
+          "target": 7,
+          "magnitude": 5.62456350813083,
+          "phaseDegrees": 2.1850175711844333,
+          "ringTilt": null
+        },
+        {
+          "target": 8,
+          "magnitude": 7.812190208561504,
+          "phaseDegrees": 0.4916295883433519,
+          "ringTilt": null
+        },
+        {
+          "target": 9,
+          "magnitude": 14.561313391938947,
+          "phaseDegrees": 1.547213128905714,
+          "ringTilt": null
+        }
+      ]
+    }
+  ]
+}
