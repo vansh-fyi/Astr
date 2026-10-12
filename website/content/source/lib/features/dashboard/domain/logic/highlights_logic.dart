@@ -1,64 +1,63 @@
 import '../../../astronomy/domain/entities/celestial_body.dart';
-import '../../../astronomy/domain/entities/celestial_position.dart';
-import '../entities/highlight_item.dart';
+import '../entities/tonight_highlights.dart';
 
-class HighlightsLogic {
-  /// Selects the top 3 highlights from a list of celestial positions.
-  ///
-  /// Logic:
-  /// 1. Filter objects with Altitude > 10 degrees.
-  /// 2. Exclude the Sun (as it's not a stargazing target).
-  /// 3. Sort by Magnitude (ascending, lower is brighter).
-  /// 4. Take the top 3.
-  static List<HighlightItem> selectTop3({
-    required List<CelestialPosition> positions,
+/// Chooses tonight's highlights from sampled altitudes (website: Highlights
+/// feed, Graphs). The thresholds are proposals for owner review.
+abstract final class HighlightsLogic {
+  /// The Sun must be this far below the horizon: nautical twilight, when the
+  /// Moon and the bright planets stand out.
+  static const double darkSunAltitude = -6;
+
+  /// An object must climb at least this high in the dark span.
+  static const double minAltitude = 10;
+
+  /// Fainter than this is not a naked-eye highlight.
+  static const double faintestMagnitude = 6;
+
+  static const int maxItems = 3;
+
+  /// The bodies considered: the Moon and the planets, never the Sun.
+  static const List<CelestialBody> candidates = <CelestialBody>[
+    CelestialBody.moon,
+    CelestialBody.mercury,
+    CelestialBody.venus,
+    CelestialBody.mars,
+    CelestialBody.jupiter,
+    CelestialBody.saturn,
+    CelestialBody.uranus,
+    CelestialBody.neptune,
+  ];
+
+  /// Indices of the samples where the Sun is below [darkSunAltitude].
+  static List<int> darkSamples(List<double> sunAltitudes) =>
+      <int>[for (int i = 0; i < sunAltitudes.length; i++) if (sunAltitudes[i] < darkSunAltitude) i];
+
+  /// Each body's highest dark sample, kept only when it reaches
+  /// [minAltitude]. [altitudes] share the sample [times] of [sunAltitudes].
+  static Map<CelestialBody, ({DateTime time, double altitude})> peaks({
+    required List<DateTime> times,
+    required List<double> sunAltitudes,
+    required Map<CelestialBody, List<double>> altitudes,
   }) {
-    // 0. Determine if it's "Daytime" (Sun Altitude > -6 degrees, i.e., Civil Twilight)
-    double sunAltitude = -90;
-    try {
-      final CelestialPosition sunPos = positions.firstWhere((CelestialPosition p) => p.body == CelestialBody.sun);
-      sunAltitude = sunPos.altitude;
-    } catch (e) {
-      // Sun not found in list, assume night or handle gracefully
-    }
-
-    final bool isDaytime = sunAltitude > -6.0;
-
-    // 1. Filter visible objects
-    final List<CelestialPosition> visibleObjects = positions.where((CelestialPosition pos) {
-      // Ensure body is not null
-      if (pos.body == null) return false;
-
-      // Always exclude Sun from highlights
-      if (pos.body == CelestialBody.sun) return false;
-
-      // Basic visibility check (above horizon + buffer)
-      if (pos.altitude <= 10.0) return false;
-
-      // Daytime Logic:
-      // If it's daytime, ONLY the Moon is visible.
-      // Planets/Stars are washed out by the Sun.
-      if (isDaytime) {
-        return pos.body == CelestialBody.moon;
+    final List<int> dark = darkSamples(sunAltitudes);
+    final Map<CelestialBody, ({DateTime time, double altitude})> result =
+        <CelestialBody, ({DateTime time, double altitude})>{};
+    for (final MapEntry<CelestialBody, List<double>> entry in altitudes.entries) {
+      int? best;
+      for (final int i in dark) {
+        if (best == null || entry.value[i] > entry.value[best]) best = i;
       }
-
-      return true;
-    }).toList();
-
-    // 2. Sort by Magnitude (ascending)
-    // Note: For MVP, we treat all remaining bodies (Moon, Planets) as high priority.
-    // We sort purely by brightness.
-    visibleObjects.sort((CelestialPosition a, CelestialPosition b) => a.magnitude.compareTo(b.magnitude));
-
-    // 3. Take Top 3
-    final List<CelestialPosition> top3 = visibleObjects.take(3).toList();
-
-    // 4. Map to HighlightItem
-    return top3.map((CelestialPosition pos) => HighlightItem(
-      body: pos.body!,
-      altitude: pos.altitude,
-      magnitude: pos.magnitude,
-      isVisible: true,
-    )).toList();
+      if (best != null && entry.value[best] >= minAltitude) {
+        result[entry.key] = (time: times[best], altitude: entry.value[best]);
+      }
+    }
+    return result;
   }
+
+  /// Naked-eye objects only, brightest first, at most [maxItems].
+  static List<TonightHighlight> rank(Iterable<TonightHighlight> found) =>
+      (found.where((TonightHighlight h) => h.magnitude <= faintestMagnitude).toList()
+            ..sort((TonightHighlight a, TonightHighlight b) => a.magnitude.compareTo(b.magnitude)))
+          .take(maxItems)
+          .toList();
 }
