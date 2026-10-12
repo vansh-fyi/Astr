@@ -1,17 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../../core/design/astr_layout.dart';
-import '../../core/design/astr_opacity.dart';
-import '../../core/design/astr_roles.dart';
-import '../../core/design/astr_spacing.dart';
-import '../../core/design/astr_type.dart';
+import 'astr_colors.dart';
+import 'astr_layout.dart';
+import 'astr_opacity.dart';
+import 'astr_roles.dart';
+import 'astr_spacing.dart';
+import 'astr_type.dart';
 
-/// The app theme, built only from the Astr roles, type steps and radii
-/// (docs/next-steps.md A4). Dark only. Material widgets that are not yet
-/// replaced by Astr components inherit the system from here; screens still
-/// use the components, never theme colours picked by hand.
-abstract final class AppTheme {
-  static ThemeData get darkTheme {
+/// The minimal Material theme for what Material still draws (text selection,
+/// the refresh indicator, route barriers). Screens never read it: no Theme.of.
+///
+/// Dark only. The page ground is deep space nine hundred fifty; ink and
+/// filled surfaces are space grey nine hundred fifty ([AstrRoles.ink]).
+abstract final class AstrTheme {
+  /// The page ground, deep space nine hundred fifty.
+  static final Color _ground = AstrColors.deepSpace[950]!;
+
+  /// The app theme, built only from the roles, type steps and radii.
+  static ThemeData get dark {
     final ColorScheme scheme = ColorScheme.dark(
       primary: AstrRoles.accent,
       onPrimary: AstrRoles.ink,
@@ -48,8 +55,8 @@ abstract final class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: scheme,
-      scaffoldBackgroundColor: AstrRoles.ink,
-      canvasColor: AstrRoles.ink,
+      scaffoldBackgroundColor: _ground,
+      canvasColor: _ground,
       fontFamily: 'Inter',
       textTheme: text,
       iconTheme: IconThemeData(color: AstrRoles.text, size: AstrSize.icon),
@@ -60,9 +67,10 @@ abstract final class AppTheme {
         selectionColor: AstrRoles.accent.withValues(alpha: Mag.m3),
         selectionHandleColor: AstrRoles.accent,
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AstrRadius.f21))),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: AstrRoles.ink.withValues(alpha: 0),
+        modalBarrierColor: AstrRoles.fill,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AstrRadius.f21))),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: AstrRoles.ink,
@@ -73,4 +81,14 @@ abstract final class AppTheme {
       ),
     );
   }
+
+  /// The system bars: a clear status bar with light icons over the sky, and a
+  /// navigation bar on the page ground with light icons.
+  static final SystemUiOverlayStyle overlay = SystemUiOverlayStyle(
+    statusBarColor: _ground.withValues(alpha: 0),
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark,
+    systemNavigationBarColor: _ground,
+    systemNavigationBarIconBrightness: Brightness.light,
+  );
 }

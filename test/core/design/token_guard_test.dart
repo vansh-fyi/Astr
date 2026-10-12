@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 /// Files still carrying old-design debt. Remove a file when it is migrated.
 const List<String> notYetMigrated = <String>[
   'lib/app/router/scaffold_with_nav_bar.dart',
-  'lib/app/theme/app_theme.dart',
   'lib/core/design/app_colors.dart',
   'lib/core/design/app_spacing.dart',
   'lib/core/design/app_typography.dart',
@@ -19,7 +18,6 @@ const List<String> notYetMigrated = <String>[
   'lib/core/widgets/cosmic_loader.dart',
   'lib/core/widgets/glass_panel.dart',
   'lib/core/widgets/glass_toast.dart',
-  'lib/core/widgets/red_mode_overlay.dart',
   'lib/features/catalog/presentation/screens/catalog_screen.dart',
   'lib/features/catalog/presentation/screens/object_detail_screen.dart',
   'lib/features/catalog/presentation/widgets/object_list_item.dart',
@@ -55,7 +53,6 @@ const List<String> notYetMigrated = <String>[
   'lib/features/profile/presentation/screens/locations_screen.dart',
   'lib/features/profile/presentation/screens/tos_screen.dart',
   'lib/features/splash/presentation/splash_screen.dart',
-  'lib/my_app.dart',
 ];
 
 /// Colour rules: every collected file in lib/.

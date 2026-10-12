@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'app/router/app_router.dart';
-import 'app/theme/app_theme.dart';
+import 'core/design/astr_theme.dart';
 import 'core/widgets/red_mode_overlay.dart';
 import 'features/context/presentation/providers/astr_context_provider.dart';
 import 'features/dashboard/data/repositories/cached_weather_repository.dart';
@@ -66,8 +66,7 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
       _pausedAt = null;
       _startWeatherTimer();
       if (ref.exists(astrContextProvider)) {
-        final AstrContextNotifier observer = ref.read(astrContextProvider.notifier);
-        observer.setForeground(true);
+        final AstrContextNotifier observer = ref.read(astrContextProvider.notifier)..setForeground(true);
         // Permission/picker interruptions do not reset an active selection.
         if (shouldReacquireOnResume(
           pausedFor: pausedAt == null ? null : DateTime.now().difference(pausedAt),
@@ -89,9 +88,9 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
     return MaterialApp.router(
       routerConfig: router,
       title: 'Astr',
-      theme: AppTheme.darkTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.dark, // Force Dark Mode for "Deep Cosmos"
+      theme: AstrTheme.dark,
+      darkTheme: AstrTheme.dark,
+      themeMode: ThemeMode.dark,
       debugShowCheckedModeBanner: false,
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,
