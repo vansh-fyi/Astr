@@ -46,10 +46,296 @@ enum AstrTileSize {
 /// Text and glyphs on a filled tone.
 final Color _ink = AstrColors.spaceGrey[950]!;
 
+/// The squeeze of a pressed control (`transform: scale(0.97)` on `:active`).
+const double _squeeze = 0.97;
+
+/// How fast a control answers a press (`transition-duration: 0.1s` on `:active`).
+const Duration _pressDuration = Duration(milliseconds: 100);
+
+/// How fast a control lifts and settles (`transition: transform 0.4s`).
+const Duration _settleDuration = Duration(milliseconds: 400);
+
+/// The interaction state of a pressable control, as [AstrPressable] hands it
+/// to its builder. It mirrors the CSS pseudo-classes: `:hover` ([hovered]),
+/// `:focus-visible` ([focused]), `:active` ([pressed]) and `[disabled]`
+/// ([enabled] false). [still] is the reduced-motion preference: it drops the
+/// lift and the squeeze, and keeps the glow.
+@immutable
+class AstrPressState {
+  const AstrPressState({
+    this.hovered = false,
+    this.focused = false,
+    this.pressed = false,
+    this.enabled = true,
+    this.still = false,
+  });
+
+  /// A mouse is over the control.
+  final bool hovered;
+
+  /// The control has focus and the focus should be shown (keyboard use).
+  final bool focused;
+
+  /// A pointer is down on the control.
+  final bool pressed;
+
+  /// False when the control cannot be used.
+  final bool enabled;
+
+  /// Reduced motion: no lift and no squeeze.
+  final bool still;
+
+  /// The scale to draw at: 0.97 while pressed, unless motion is reduced.
+  double get scale => pressed && !still ? _squeeze : 1;
+
+  /// The vertical offset to draw at: up by [step] (a spacing token, such as
+  /// [AstrSpace.f3] for a tile or [AstrSpace.f2] for a button) while hovered.
+  /// A press replaces the lift with the squeeze, as `:active` replaces the
+  /// hover transform on the web. Reduced motion never lifts.
+  double lift(double step) => hovered && !pressed && !still ? -step : 0;
+
+  /// Hovered or pressed: the states that glow.
+  bool get active => hovered || pressed;
+
+  /// How long a change of state takes to draw.
+  Duration get duration => still ? Duration.zero : pressed ? _pressDuration : _settleDuration;
+}
+
+/// The shared state machine of every pressable component. It tracks hover,
+/// keyboard focus and press, activates on tap, Enter and Space, reads the
+/// reduced-motion preference, reports the semantics, and dims the control to
+/// [Mag.m2] when it is disabled. The [builder] draws the control for each
+/// [AstrPressState]; it never handles input itself.
+class AstrPressable extends StatefulWidget {
+  const AstrPressable({
+    super.key,
+    required this.builder,
+    this.onPressed,
+    this.onLongPress,
+    this.enabled = true,
+    this.selected,
+    this.toggled,
+    this.semanticLabel,
+    this.button = true,
+    this.focusNode,
+    this.autofocus = false,
+  });
+
+  /// Draws the control for its current state.
+  final Widget Function(BuildContext context, AstrPressState state) builder;
+
+  /// Called on tap, Enter and Space.
+  final VoidCallback? onPressed;
+  final VoidCallback? onLongPress;
+
+  /// False disables the control. It is also disabled when both callbacks are null.
+  final bool enabled;
+
+  /// Reported to screen readers as the selected state, when not null.
+  final bool? selected;
+
+  /// Reported to screen readers as the toggled state of a switch, when not null.
+  final bool? toggled;
+
+  /// Accessible name. Leave null when the control's own text names it.
+  final String? semanticLabel;
+
+  /// Reported to screen readers as a button. A switch sets this to false.
+  final bool button;
+  final FocusNode? focusNode;
+  final bool autofocus;
+
+  @override
+  State<AstrPressable> createState() => _AstrPressableState();
+}
+
+class _AstrPressableState extends State<AstrPressable> {
+  bool _hovered = false;
+  bool _focused = false;
+  bool _pressed = false;
+
+  bool get _enabled => widget.enabled && (widget.onPressed != null || widget.onLongPress != null);
+
+  @override
+  void didUpdateWidget(AstrPressable oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_enabled) _pressed = false;
+  }
+
+  void _setPressed(bool value) {
+    if (_pressed != value) setState(() => _pressed = value);
+  }
+
+  void _activate() => widget.onPressed?.call();
+
+  @override
+  Widget build(BuildContext context) {
+    final bool enabled = _enabled;
+    final AstrPressState state = AstrPressState(
+      hovered: enabled && _hovered,
+      focused: enabled && _focused,
+      pressed: enabled && _pressed,
+      enabled: enabled,
+      still: MediaQuery.maybeDisableAnimationsOf(context) ?? false,
+    );
+
+    return Semantics(
+      button: widget.button,
+      enabled: enabled,
+      selected: widget.selected,
+      toggled: widget.toggled,
+      label: widget.semanticLabel,
+      child: FocusableActionDetector(
+        enabled: enabled,
+        focusNode: widget.focusNode,
+        autofocus: widget.autofocus,
+        mouseCursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.forbidden,
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => _activate()),
+          ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(onInvoke: (_) => _activate()),
+        },
+        onShowFocusHighlight: (bool value) => setState(() => _focused = value),
+        // Hover follows the pointer, as `:hover` does, whatever the focus
+        // highlight mode; touches never hover.
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: GestureDetector(
+            onTapDown: enabled ? (_) => _setPressed(true) : null,
+            onTapUp: enabled ? (_) => _setPressed(false) : null,
+            onTapCancel: enabled ? () => _setPressed(false) : null,
+            onTap: enabled && widget.onPressed != null ? _activate : null,
+            onLongPress: enabled ? widget.onLongPress : null,
+            child: Opacity(
+              opacity: enabled ? 1 : Mag.m2,
+              child: widget.builder(context, state),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The lift and the squeeze of a pressable control, animated, and skipped
+/// under reduced motion. Neither changes the layout.
+class _AstrMotion extends StatelessWidget {
+  const _AstrMotion({required this.state, required this.lift, required this.child});
+
+  final AstrPressState state;
+
+  /// The hover lift, a spacing token.
+  final double lift;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: state.lift(lift)),
+      duration: state.duration,
+      curve: Curves.easeOutCubic,
+      builder: (BuildContext context, double dy, Widget? child) => Transform.translate(offset: Offset(0, dy), child: child),
+      child: AnimatedScale(
+        scale: state.scale,
+        duration: state.duration,
+        curve: Curves.easeOutCubic,
+        child: child,
+      ),
+    );
+  }
+}
+
+/// The focus outline of a control (`outline: var(--spacing-f2) solid
+/// var(--tone); outline-offset: var(--spacing-f3)`): an [AstrSize.focusRing]
+/// stroke in [color] that follows the control's rounded rectangle, set
+/// [AstrSpace.f3] outside it. It is painted over the child and outside its
+/// bounds, so it never changes the layout.
+class AstrFocusRing extends StatelessWidget {
+  const AstrFocusRing({
+    super.key,
+    required this.child,
+    required this.visible,
+    required this.color,
+    required this.radius,
+  });
+
+  final Widget child;
+
+  /// Paint the ring; true while keyboard focus is shown.
+  final bool visible;
+  final Color color;
+
+  /// The control's own corner radius; the ring grows it by its offset.
+  final BorderRadius radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      foregroundPainter: _AstrFocusRingPainter(visible: visible, color: color, radius: radius),
+      child: child,
+    );
+  }
+}
+
+class _AstrFocusRingPainter extends CustomPainter {
+  const _AstrFocusRingPainter({required this.visible, required this.color, required this.radius});
+
+  final bool visible;
+  final Color color;
+  final BorderRadius radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!visible) return;
+    // The stroke is centred on its path, so the path sits half a ring further
+    // out: the ring's inner edge is then exactly the offset away.
+    final RRect ring = radius.toRRect(Offset.zero & size).inflate(AstrSpace.f3 + AstrSize.focusRing / 2);
+    final Paint paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AstrSize.focusRing
+      ..color = color;
+    canvas.drawRRect(ring, paint);
+  }
+
+  @override
+  bool shouldRepaint(_AstrFocusRingPainter oldDelegate) =>
+      oldDelegate.visible != visible || oldDelegate.color != color || oldDelegate.radius != radius;
+}
+
+/// The invisible hit area of a compact control: at least [AstrSize.touchTarget]
+/// square (55), with the control drawn at its own size in the centre. A tap in
+/// the margin calls [onPressed], which should be the control's own action; a
+/// tap on the control reaches only the control. The margin adds no semantics
+/// node, so screen readers still hear one control.
+class AstrHitTarget extends StatelessWidget {
+  const AstrHitTarget({super.key, required this.child, this.onPressed});
+
+  final Widget child;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onPressed,
+      excludeFromSemantics: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: AstrSize.touchTarget, minHeight: AstrSize.touchTarget),
+        child: Center(widthFactor: 1, heightFactor: 1, child: child),
+      ),
+    );
+  }
+}
+
+/// A glow under a control, in its tone: `0 [y] [blur] -[spread]` in CSS.
+List<BoxShadow> _glow(Color color, {required double y, required double blur, required double spread}) =>
+    <BoxShadow>[BoxShadow(color: color, blurRadius: blur, spreadRadius: -spread, offset: Offset(0, y))];
+
 /// A tinted glass square holding one glyph, with a bloom of its tone along the
-/// bottom edge. When [selected] the tile fills with the tone. Pressed, it
-/// squeezes slightly and its glow grows, like the hover state on the web.
-class AstrGlassTile extends StatefulWidget {
+/// bottom edge. When [selected] the tile fills with the tone. Hovered, it
+/// lifts and its glow grows; pressed, it squeezes slightly and glows; focused
+/// from the keyboard, it shows a ring in its tone. Disabled is [Mag.m2].
+class AstrGlassTile extends StatelessWidget {
   const AstrGlassTile({
     super.key,
     required this.icon,
@@ -74,62 +360,54 @@ class AstrGlassTile extends StatefulWidget {
   final VoidCallback? onPressed;
 
   @override
-  State<AstrGlassTile> createState() => _AstrGlassTileState();
-}
-
-class _AstrGlassTileState extends State<AstrGlassTile> {
-  bool _pressed = false;
-
-  @override
   Widget build(BuildContext context) {
-    final Color c = widget.tone.color;
-    final AstrTileSize size = widget.size;
-    final bool selected = widget.selected;
-    final BorderRadius radius = BorderRadius.circular(widget.round ? size.edge / 2 : size.edge * AstrLayout.minor);
+    final Color c = tone.color;
+    final BorderRadius radius = BorderRadius.circular(round ? size.edge / 2 : size.edge * AstrLayout.minor);
 
-    return Semantics(
-      button: true,
+    return AstrPressable(
+      onPressed: onPressed,
       selected: selected,
-      label: widget.label,
-      child: Opacity(
-        opacity: widget.onPressed == null ? Mag.m2 : 1,
-        child: AnimatedScale(
-          scale: _pressed ? 0.97 : 1,
-          duration: const Duration(milliseconds: 100),
-          child: Material(
-            color: Colors.transparent,
-            child: Ink(
-              width: size.edge,
-              height: size.edge,
-              decoration: BoxDecoration(
-                borderRadius: radius,
-                border: Border.all(color: c.withValues(alpha: Mag.m3)),
-                color: selected ? c : null,
-                gradient: selected
-                    ? null
-                    : LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: <Color>[
-                          Color.alphaBlend(c.withValues(alpha: Mag.m4), _ink),
-                          Color.alphaBlend(c.withValues(alpha: Mag.m6), _ink),
-                        ],
-                      ),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: c.withValues(alpha: selected || _pressed ? Mag.m0 : Mag.m1),
-                    blurRadius: AstrSpace.f34,
-                    spreadRadius: _pressed ? -AstrSpace.f8 : -AstrSpace.f13,
-                    offset: const Offset(0, AstrSpace.f13),
+      semanticLabel: label,
+      builder: (BuildContext context, AstrPressState state) {
+        final bool lit = state.active;
+        return _AstrMotion(
+          state: state,
+          lift: AstrSpace.f3,
+          child: AstrFocusRing(
+            visible: state.focused,
+            color: c,
+            radius: radius,
+            child: Material(
+              type: MaterialType.transparency,
+              child: AnimatedContainer(
+                duration: state.duration,
+                curve: Curves.easeOutCubic,
+                width: size.edge,
+                height: size.edge,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(color: c.withValues(alpha: Mag.m3)),
+                  color: selected ? c : null,
+                  gradient: selected
+                      ? null
+                      : LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: <Color>[
+                            Color.alphaBlend(c.withValues(alpha: Mag.m4), _ink),
+                            Color.alphaBlend(c.withValues(alpha: Mag.m6), _ink),
+                          ],
+                        ),
+                  boxShadow: _glow(
+                    c.withValues(alpha: selected || lit ? Mag.m0 : Mag.m1),
+                    y: AstrSpace.f13,
+                    blur: AstrSpace.f34,
+                    spread: lit ? AstrSpace.f8 : AstrSpace.f13,
                   ),
-                ],
-              ),
-              child: InkWell(
-                borderRadius: radius,
-                onTap: widget.onPressed,
-                onHighlightChanged: (bool value) => setState(() => _pressed = value),
+                ),
                 child: Icon(
-                  widget.icon,
+                  icon,
                   size: size.edge * AstrLayout.minor,
                   color: selected ? _ink : c,
                   shadows: selected
@@ -139,8 +417,8 @@ class _AstrGlassTileState extends State<AstrGlassTile> {
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -150,9 +428,16 @@ enum AstrButtonVariant { filled, glass, outline }
 
 /// A pill button, [AstrSize.control] tall (55, the touch target), or
 /// [AstrSize.controlCompact] (34). Filled uses the tone as its fill with dark
-/// text; glass tints the surface; outline draws only the edge. Pressed, it
-/// squeezes slightly and glows in its tone, even the quiet variants.
-class AstrGlassButton extends StatefulWidget {
+/// text; glass tints the surface; outline draws only the edge. A glass button
+/// can be [selected] (`.app-button.is-glass[aria-selected="true"]`): it fills
+/// with its tone, like the filled button, and its label turns ink and bold.
+///
+/// Hovered, it lifts and glows; pressed, it squeezes slightly and glows in its
+/// tone, even the quiet variants. A compact glass or outline button is a quiet
+/// control, often one of many in a row: it glows only while pressed. Focused
+/// from the keyboard, it shows a ring in its tone. Disabled is [Mag.m2] with
+/// no glow. Its label is a type step: 0, or -1 when compact.
+class AstrGlassButton extends StatelessWidget {
   const AstrGlassButton({
     super.key,
     required this.label,
@@ -160,6 +445,7 @@ class AstrGlassButton extends StatefulWidget {
     this.tone = AstrTone.deepSpace,
     this.variant = AstrButtonVariant.filled,
     this.compact = false,
+    this.selected = false,
     this.onPressed,
   });
 
@@ -168,96 +454,102 @@ class AstrGlassButton extends StatefulWidget {
   final AstrTone tone;
   final AstrButtonVariant variant;
   final bool compact;
+
+  /// The selected state of a glass button, as one of a set of choices.
+  /// Ignored by the filled and outline variants.
+  final bool selected;
   final VoidCallback? onPressed;
 
   @override
-  State<AstrGlassButton> createState() => _AstrGlassButtonState();
-}
-
-class _AstrGlassButtonState extends State<AstrGlassButton> {
-  bool _pressed = false;
-
-  @override
   Widget build(BuildContext context) {
-    final Color c = widget.tone.color;
+    final Color c = tone.color;
     final Color text = AstrColors.spaceGrey[50]!;
-    final AstrButtonVariant variant = widget.variant;
-    final bool filled = variant == AstrButtonVariant.filled;
-    final Color fg = switch (variant) {
-      AstrButtonVariant.filled => _ink,
-      AstrButtonVariant.glass => text,
-      AstrButtonVariant.outline => c,
-    };
+    final bool chosen = selected && variant == AstrButtonVariant.glass;
+    final bool filled = variant == AstrButtonVariant.filled || chosen;
+    final bool quiet = compact && !filled;
+    final Color fg = filled
+        ? _ink
+        : switch (variant) {
+            AstrButtonVariant.outline => c,
+            _ => text,
+          };
+    final Color tint = Color.alphaBlend(text.withValues(alpha: Mag.m3), c);
     final BorderRadius radius = BorderRadius.circular(AstrRadius.f34 * 2);
 
-    return Opacity(
-      opacity: widget.onPressed == null ? Mag.m2 : 1,
-      child: AnimatedScale(
-        scale: _pressed ? 0.97 : 1,
-        duration: const Duration(milliseconds: 100),
-        child: Material(
-          color: Colors.transparent,
-          child: Ink(
-            height: widget.compact ? AstrSize.controlCompact : AstrSize.control,
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              border: Border.all(
-                color: switch (variant) {
-                  AstrButtonVariant.filled => Color.alphaBlend(text.withValues(alpha: Mag.m3), c),
-                  AstrButtonVariant.glass => c.withValues(alpha: Mag.m2),
-                  AstrButtonVariant.outline => c,
-                },
-              ),
-              color: variant == AstrButtonVariant.outline && _pressed ? c.withValues(alpha: Mag.m5) : null,
-              gradient: switch (variant) {
-                AstrButtonVariant.filled => LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: <Color>[Color.alphaBlend(text.withValues(alpha: Mag.m3), c), c],
+    return AstrPressable(
+      onPressed: onPressed,
+      selected: chosen ? true : null,
+      builder: (BuildContext context, AstrPressState state) {
+        final List<BoxShadow>? glow = !state.enabled
+            ? null
+            : state.pressed
+                ? quiet
+                    ? _glow(c, y: AstrSpace.f8, blur: AstrSpace.f21, spread: AstrSpace.f8)
+                    : _glow(c, y: AstrSpace.f13, blur: AstrSpace.f21, spread: AstrSpace.f5)
+                : state.hovered && !quiet && variant != AstrButtonVariant.outline
+                    ? _glow(c, y: AstrSpace.f13, blur: AstrSpace.f21, spread: AstrSpace.f5)
+                    : filled
+                        ? _glow(c, y: AstrSpace.f8, blur: AstrSpace.f21, spread: AstrSpace.f8)
+                        : null;
+
+        return _AstrMotion(
+          state: state,
+          lift: AstrSpace.f2,
+          child: AstrFocusRing(
+            visible: state.focused,
+            color: c,
+            radius: radius,
+            child: Material(
+              type: MaterialType.transparency,
+              child: AnimatedContainer(
+                duration: state.duration,
+                curve: Curves.easeOutCubic,
+                height: compact ? AstrSize.controlCompact : AstrSize.control,
+                padding: EdgeInsets.symmetric(horizontal: compact ? AstrSpace.f13 : AstrSpace.f21),
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(
+                    color: filled
+                        ? tint
+                        : switch (variant) {
+                            AstrButtonVariant.outline => c,
+                            _ => c.withValues(alpha: Mag.m2),
+                          },
                   ),
-                AstrButtonVariant.glass => LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: <Color>[
-                      Color.alphaBlend(c.withValues(alpha: Mag.m3), _ink),
-                      Color.alphaBlend(c.withValues(alpha: Mag.m5), _ink),
-                    ],
-                  ),
-                AstrButtonVariant.outline => null,
-              },
-              boxShadow: filled || _pressed
-                  ? <BoxShadow>[
-                      BoxShadow(
-                        color: c,
-                        blurRadius: AstrSpace.f21,
-                        spreadRadius: _pressed ? -AstrSpace.f5 : -AstrSpace.f8,
-                        offset: Offset(0, _pressed ? AstrSpace.f13 : AstrSpace.f8),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: InkWell(
-              borderRadius: radius,
-              onTap: widget.onPressed,
-              onHighlightChanged: (bool value) => setState(() => _pressed = value),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: widget.compact ? AstrSpace.f13 : AstrSpace.f21),
+                  color: variant == AstrButtonVariant.outline && state.pressed ? c.withValues(alpha: Mag.m5) : null,
+                  gradient: filled
+                      ? LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: <Color>[tint, c],
+                        )
+                      : switch (variant) {
+                          AstrButtonVariant.glass => LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: <Color>[
+                                Color.alphaBlend(c.withValues(alpha: Mag.m3), _ink),
+                                Color.alphaBlend(c.withValues(alpha: Mag.m5), _ink),
+                              ],
+                            ),
+                          _ => null,
+                        },
+                  boxShadow: glow,
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
-                    if (widget.icon != null) ...<Widget>[
-                      Icon(widget.icon, size: AstrSize.icon, color: variant == AstrButtonVariant.glass ? c : fg),
+                    if (icon != null) ...<Widget>[
+                      Icon(icon, size: AstrSize.icon, color: variant == AstrButtonVariant.glass && !chosen ? c : fg),
                       const SizedBox(width: AstrSpace.f8),
                     ],
                     Flexible(
                       child: Text(
-                        widget.label,
+                        label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Satoshi',
-                          fontSize: widget.compact ? AstrType.sNeg1 : AstrType.s0,
+                        style: AstrType.style(compact ? -1 : 0, fontFamily: 'Satoshi').copyWith(
                           fontWeight: filled ? FontWeight.w700 : FontWeight.w500,
                           color: fg,
                         ),
@@ -268,8 +560,8 @@ class _AstrGlassButtonState extends State<AstrGlassButton> {
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -327,8 +619,11 @@ class AstrGlassCard extends StatelessWidget {
 
 /// A switch. The track is a golden rectangle, 55 by 34, with a 21 thumb; when
 /// [compact] it steps down the Fibonacci ladder to 34 by 21 and a 13 thumb.
-/// On, the track fills with the tone and the thumb turns dark.
-class AstrGlassToggle extends StatefulWidget {
+/// On, the track fills with the tone and the thumb turns dark. Hovered or
+/// pressed, the track glows in its tone; Enter and Space flip it; focused from
+/// the keyboard, it shows a ring in its tone around the track. Null
+/// [onChanged] disables it at [Mag.m2].
+class AstrGlassToggle extends StatelessWidget {
   const AstrGlassToggle({
     super.key,
     required this.value,
@@ -349,34 +644,26 @@ class AstrGlassToggle extends StatefulWidget {
   final bool compact;
 
   @override
-  State<AstrGlassToggle> createState() => _AstrGlassToggleState();
-}
-
-class _AstrGlassToggleState extends State<AstrGlassToggle> {
-  bool _pressed = false;
-
-  @override
   Widget build(BuildContext context) {
-    final AstrGlassToggle w = widget;
-    final bool value = w.value;
-    final Color c = w.tone.color;
+    final Color c = tone.color;
     final Color text = AstrColors.spaceGrey[50]!;
-    final double trackW = w.compact ? AstrSpace.f34 : AstrSpace.f55;
-    final double trackH = w.compact ? AstrSpace.f21 : AstrSpace.f34;
-    final double thumb = w.compact ? AstrSpace.f13 : AstrSpace.f21;
+    final double trackW = compact ? AstrSpace.f34 : AstrSpace.f55;
+    final double trackH = compact ? AstrSpace.f21 : AstrSpace.f34;
+    final double thumb = compact ? AstrSpace.f13 : AstrSpace.f21;
     final double inset = (trackH - thumb) / 2;
-    const Duration duration = Duration(milliseconds: 300);
+    final ValueChanged<bool>? changed = onChanged;
 
-    return Semantics(
+    return AstrPressable(
+      onPressed: changed == null ? null : () => changed(!value),
       toggled: value,
-      label: w.label,
-      child: Opacity(
-        opacity: w.onChanged == null ? Mag.m2 : 1,
-        child: GestureDetector(
-          onTap: w.onChanged == null ? null : () => w.onChanged!(!value),
-          onTapDown: (_) => setState(() => _pressed = true),
-          onTapUp: (_) => setState(() => _pressed = false),
-          onTapCancel: () => setState(() => _pressed = false),
+      button: false,
+      semanticLabel: label,
+      builder: (BuildContext context, AstrPressState state) {
+        final Duration duration = state.still ? Duration.zero : const Duration(milliseconds: 300);
+        return AstrFocusRing(
+          visible: state.focused,
+          color: c,
+          radius: BorderRadius.circular(trackH),
           child: AnimatedContainer(
             duration: duration,
             curve: Curves.easeOutCubic,
@@ -396,8 +683,8 @@ class _AstrGlassToggleState extends State<AstrGlassToggle> {
                       end: Alignment.bottomRight,
                       colors: <Color>[text.withValues(alpha: Mag.m5), text.withValues(alpha: Mag.m8)],
                     ),
-              boxShadow: value || _pressed
-                  ? <BoxShadow>[BoxShadow(color: c, blurRadius: AstrSpace.f21, spreadRadius: -AstrSpace.f8, offset: const Offset(0, AstrSpace.f8))]
+              boxShadow: value || state.active
+                  ? _glow(c, y: AstrSpace.f8, blur: AstrSpace.f21, spread: AstrSpace.f8)
                   : null,
             ),
             child: AnimatedAlign(
@@ -417,8 +704,8 @@ class _AstrGlassToggleState extends State<AstrGlassToggle> {
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -426,7 +713,7 @@ class _AstrGlassToggleState extends State<AstrGlassToggle> {
 /// A text field on the glass material: a label above, the control with an
 /// optional leading icon, and a line of help or error text below. The control
 /// is [AstrSize.control] tall (55), or [AstrSize.controlCompact] (34); focus
-/// draws [tone] on the border.
+/// draws [tone] on the border. Its text is a type step: 0, or -1 when compact.
 class AstrGlassTextField extends StatelessWidget {
   const AstrGlassTextField({
     super.key,
@@ -461,10 +748,11 @@ class AstrGlassTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color text = AstrColors.spaceGrey[50]!;
-    final Color muted = AstrColors.spaceGrey[300]!;
-    final Color error = AstrColors.oxygenAirglow[400]!;
+    final Color text = AstrRoles.text;
+    final Color muted = AstrRoles.muted;
+    final Color error = AstrRoles.error;
     final double radius = compact ? AstrRadius.f8 : AstrRadius.f13;
+    final int step = compact ? -1 : 0;
 
     OutlineInputBorder border(Color color) => OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
@@ -476,10 +764,7 @@ class AstrGlassTextField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(
-            label,
-            style: TextStyle(fontFamily: 'Satoshi', fontSize: AstrType.sNeg1, fontWeight: FontWeight.w500, color: text),
-          ),
+          Text(label, style: AstrText.labelMd),
           const SizedBox(height: AstrSpace.f5),
           TextField(
             controller: controller,
@@ -487,15 +772,15 @@ class AstrGlassTextField extends StatelessWidget {
             onChanged: onChanged,
             keyboardType: keyboardType,
             maxLines: maxLines,
-            style: TextStyle(fontSize: compact ? AstrType.sNeg1 : AstrType.s0, color: text),
+            style: AstrType.style(step).copyWith(color: text),
             cursorColor: tone.color,
             decoration: InputDecoration(
               hintText: hintText,
-              hintStyle: TextStyle(color: muted.withValues(alpha: Mag.m1)),
+              hintStyle: AstrType.style(step).copyWith(color: muted.withValues(alpha: Mag.m1)),
               helperText: helperText,
-              helperStyle: TextStyle(fontSize: AstrType.sNeg2, color: muted),
+              helperStyle: AstrText.labelSm,
               errorText: errorText,
-              errorStyle: TextStyle(fontSize: AstrType.sNeg2, color: error),
+              errorStyle: AstrText.labelSm.copyWith(color: error),
               prefixIcon: icon == null ? null : Icon(icon, size: compact ? AstrSpace.f13 : AstrSize.icon, color: muted),
               filled: true,
               fillColor: text.withValues(alpha: Mag.m7),
