@@ -1,20 +1,19 @@
 # B6/D2: replace Swiss Ephemeris
 
-Status: boundary migration and a bounded kernel-reader prototype implemented, 2026-10-11. The owner prioritised this work before additional astronomy-dependent graphs. The app still runs the temporary Swiss backend. No new scientific backend or kernel has been accepted or shipped.
+Status, 2026-10-12: **the app runs on the JPL chain and Swiss Ephemeris is removed** from code and dependencies (see [App wiring and Swiss removal](#app-wiring-and-swiss-removal--2026-10-12)). The owner approved bundling unmodified DE442s with barycentres for Mars to Pluto. Release-artifact inspection, typed event outcomes in the interface and the open policies (UT1 = UTC, height 0, event altitudes) remain. The history below records how each layer was validated.
 
 ## Current code inventory
 
-| Surface | Current boundary/backend | Migration requirement |
+| Surface | Boundary / backend | Remaining requirement |
 | --- | --- | --- |
-| Home sky verdict, observing night, highlight times | `astronomyServiceProvider` returns `IObservingEphemeris` | Replace observing implementation; preserve domain bodies, failure visibility and selected place/time |
-| Catalogue rise/set, visibility graph | Same interface; fixed objects have a separate RA/Dec trajectory operation | Define frame/epoch/proper motion and event semantics; remove false event absence |
-| Astronomy state and forecasts | `IAstroEngine` / `AstroEngineImpl` | Replace position, moon phase and fixed-object calculations alongside observing service |
-| Swiss observing backend | `astronomy_service.dart`, mobile/web initialization helpers | Remove after JPL adapter validation; current domain placement is legacy debt |
-| Swiss position backend | `astro_engine_impl.dart` | Remove initialization and package ephemeris asset references |
-| Body translation | `legacy_swiss_body.dart` | Temporary backend-only translation; delete with backend |
-| Packaging | `pubspec.yaml`, `pubspec.lock`, iOS/macOS Pod lockfiles | Remove dependency, regenerate with toolchains, inspect Android/iOS release native binaries and assets |
+| Home sky verdict, observing night, highlight times | `observingEphemerisProvider` returns `JplObservingEphemeris` as `IObservingEphemeris` | Typed event outcomes in the interface; observer height |
+| Catalogue rise/set, visibility graph | Same interface; fixed objects use the RA/Dec path | Frame/epoch/proper motion for catalogue objects; typed event absence |
+| Astronomy state and forecasts | `astroEngineProvider` returns `JplAstroEngine` as `IAstroEngine` | Converge with `IObservingEphemeris` |
+| Observing-night selection | `observingNightFrom` / `observingNightAt` in `domain/logic/observing_night_logic.dart` | None; scripted edge cases run against it |
+| Swiss backend, platform shims, `AstroEngineImpl`, `legacy_swiss_body.dart` | Deleted | — |
+| Packaging | `sweph` removed from `pubspec.yaml`, lockfiles, Pods and plugin registrants; DE442s bundled as an asset | Inspect release artifacts (below) |
 
-The import guard's five-file allow-list is a migration constraint, not an approved permanent architecture. `CelestialBody` covers the current Sun/Moon/planet callers only; it is not the complete catalogue identity model. Do not map small bodies or satellites into this enum or silently substitute a planet-system barycentre for its centre.
+The import guard now rejects any `sweph` import or dependency. `CelestialBody` covers the current Sun/Moon/planet callers only; it is not the complete catalogue identity model. Do not map small bodies or satellites into this enum or silently substitute a planet-system barycentre for its centre.
 
 Existing defects remain evidence to investigate, not accepted science: absent events and calculation failures can collapse to null, several calls omit observer elevation, fixed-object calculations need explicit epochs/frames, and moon helpers can return zero when results are missing. Do not copy these semantics into the replacement merely to preserve outputs. `IObservingEphemeris` isolates existing operations but still needs typed event outcomes and scientific metadata; `IAstroEngine` is a second boundary that must converge with it.
 
@@ -119,4 +118,22 @@ Results against predeclared limits: **0.43″** maximum separation with IERS UT1
 4. Implement behind the neutral boundaries; propagate unavailable/unsupported outcomes. Verify position, illumination and event calculations separately, then Home/Forecast/catalogue flows and offline behaviour.
 5. Remove Swiss adapters, imports, initialization, package/assets and native linkage. Regenerate platform dependencies and inspect clean release artifacts. Only then mark B6/D2 removal complete.
 
-Checks for the current boundary: 616 Flutter tests passed, 31 skipped; application analysis 869 findings with zero errors; website consistency check passed (53 mirrors). These are refactor checks, not JPL accuracy or release acceptance.
+Historical checks for the first boundary step: 616 Flutter tests passed, 31 skipped; application analysis 869 findings with zero errors; website consistency check passed (53 mirrors). These are refactor checks, not JPL accuracy or release acceptance.
+
+## App wiring and Swiss removal — 2026-10-12
+
+**Engines.** `JplObservingEphemeris` and `JplAstroEngine` implement the two app interfaces on the bundled kernel (`BundledKernel.shared`, one reader per process, a failed load retried by the next caller). Rise, set and transit fall on the place's local civil day; transit is a golden-section refinement of the highest 10-minute sample. Mars to Pluto use system barycentres: offset from Earth measured or estimated at most 0.11″ ([bound](data/barycentre-offset-bound.json)). Height is 0 m on WGS84 because the interfaces carry no ellipsoidal height; for the Moon from a 3 km site that is under 2″.
+
+**Magnitudes and Moon.** `visual_magnitude.dart` ports the Astronomy Engine 2.1.19 formulas (MIT; notice in `NOTICE`): within 0.05 mag of Astronomy Engine on the reference set, Moon phase angle within 0.05°. Ranking grade, not photometry. Moon illumination is (1 + cos i)/2 from the light-time-corrected phase angle, within 1e-6 of CSPICE `phaseq`.
+
+**Night logic.** The noon-to-noon observing-night selection moved out of the Swiss class into pure functions that take a Sun-altitude curve. The twelve scripted edge cases (DST, a sunset after midnight, frame edges, polar transitions, events beyond the frame) run against them; event instants agree within the 0.1 s bisection precision.
+
+**Removal.** Deleted: the Swiss service and its mobile/web shims, `AstroEngineImpl`, `legacy_swiss_body.dart`, and seven Swiss-only tests (always skipped for want of the native library, or checking Swiss identifiers). `sweph` is gone from `pubspec.yaml`, the resolved lockfile, both Pod lockfiles and the Linux/Windows plugin registrants. Fakes and generated mocks implement `IObservingEphemeris`. `main.dart` had the Swiss initialisation commented out, so the old position engine always failed; this is the likely cause of the empty highlights.
+
+**Checks.** Full suite **757 passed, 12 skipped, 0 failed** (the skip count fell from 31 with the removed native-only tests). No analyser errors in `lib`, `test` or `scripts`.
+
+**Simulator (iPhone 16 Pro, iOS 18.6, debug build).** Kernel load 205 ms. Process resident memory 584 MB with Home open; a debug-build figure with no Swiss baseline, so not a measured cost of the kernel. Home showed London on 2026-10-12 with sunrise 07:18, sunset 18:13 and a 3% waxing crescent, consistent with the almanac. Highlights were below the fold and not inspected. Release-mode timing on a physical device is still to measure.
+
+**Release artifacts, 2026-10-12.** `flutter build apk --release` and `flutter build ios --release --no-codesign` both succeed. Neither contains a Swiss file, framework or native library, and `strings` finds no `swe_calc`, `sweph` or `swisseph` in any Android `.so` (arm64) or in the iOS `App` and `Runner` binaries. DE442s is present once, 32,701,440 bytes. **B6/D2 removal is complete in code, dependencies and release artifacts.**
+
+**Separate release blocker found, not caused by this work.** The APK is 827.8 MB and the iOS app 2.39 GB, because `pubspec.yaml` lists the whole `assets/db/` directory and the local checkout holds 2.1 GB of git-ignored legacy zone data there (`zones.db` at 750 MB and about 148 `zones_part*.sql` files). Neither store would accept this. It belongs to the zone data work (B3): the app should bundle only what it reads, and the zone source policy decides what that is. The files were left untouched.

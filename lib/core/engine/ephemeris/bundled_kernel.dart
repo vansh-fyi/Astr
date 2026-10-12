@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'spk_type2.dart';
@@ -12,10 +13,25 @@ abstract final class BundledKernel {
 
   /// Reads the asset in place: asset bytes are immutable, so the reader does
   /// not copy them.
-  static Future<SpkType2> load(AssetBundle bundle) async => SpkType2.view(await bundle.load(asset));
+  static Future<SpkType2> load(AssetBundle bundle) async {
+    final Stopwatch watch = Stopwatch()..start();
+    final SpkType2 kernel = SpkType2.view(await bundle.load(asset));
+    debugPrint('[BundledKernel] loaded in ${watch.elapsedMilliseconds} ms');
+    return kernel;
+  }
 
   static Future<SpkType2>? _shared;
 
-  /// One reader for the whole app, so the 32 MB asset is loaded once.
-  static Future<SpkType2> shared() => _shared ??= load(rootBundle);
+  /// One reader for the whole app, so the 32 MB asset is loaded once. A
+  /// failed load is not cached, so the next caller retries.
+  static Future<SpkType2> shared() => _shared ??= _loadShared();
+
+  static Future<SpkType2> _loadShared() async {
+    try {
+      return await load(rootBundle);
+    } catch (_) {
+      _shared = null;
+      rethrow;
+    }
+  }
 }

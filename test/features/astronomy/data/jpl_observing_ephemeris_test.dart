@@ -84,9 +84,9 @@ void main() {
     final ObservingNight greenwich =
         await sut.observingNightFor(civilDate: DateTime(2023, 12, 1), lat: 51.4779, long: -0.0015);
     expect(greenwich, isA<NightInterval>());
-    final DateTime sunset = DateTime.parse(((window('Greenwich', '2023-12-01T00:00:00Z', 10)['events'] as List<dynamic>)
+    final DateTime sunset = DateTime.parse((window('Greenwich', '2023-12-01T00:00:00Z', 10)['events'] as List<dynamic>)
         .cast<Map<String, dynamic>>()
-        .firstWhere((Map<String, dynamic> e) => e['kind'] == 'set'))['utc'] as String);
+        .firstWhere((Map<String, dynamic> e) => e['kind'] == 'set')['utc'] as String);
     expect((greenwich as NightInterval).start.difference(sunset).inMilliseconds.abs(), lessThan(5000));
     expect(greenwich.hasSunset && greenwich.hasSunrise, isTrue);
 
