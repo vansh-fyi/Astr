@@ -25,8 +25,6 @@ const List<String> notYetMigrated = <String>[
   'lib/features/dashboard/presentation/widgets/data_card.dart',
   'lib/features/dashboard/presentation/widgets/graph_legend_item.dart',
   'lib/features/dashboard/presentation/widgets/moon_phase_card.dart',
-  'lib/features/dashboard/presentation/widgets/nebula_background.dart',
-  'lib/features/profile/presentation/screens/add_location_screen.dart',
 ];
 
 /// Colour rules: every collected file in lib/.

@@ -8,22 +8,23 @@ import 'package:ionicons/ionicons.dart';
 
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/error/failure.dart';
-import '../../../../core/widgets/glass_panel.dart';
-import '../../../context/domain/entities/geo_location.dart';
+import '../../../../core/design/astr_glass.dart';
+import '../../../../core/design/astr_list.dart';
+import '../../../../core/design/astr_screen.dart';
+import '../../../../core/design/astr_spacing.dart';
 import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/domain/repositories/i_geocoding_repository.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../../context/presentation/providers/geocoding_provider.dart';
-import '../../../dashboard/presentation/widgets/nebula_background.dart';
 import '../../domain/entities/user_location.dart';
 import '../providers/user_locations_provider.dart';
 
 class AddLocationScreen extends ConsumerStatefulWidget {
-
   const AddLocationScreen({
     super.key,
     this.locationToEdit,
   });
+
   /// Location to edit, or null if adding a new location.
   final UserLocation? locationToEdit;
 
@@ -36,14 +37,13 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
   final TextEditingController _latController = TextEditingController();
   final TextEditingController _lngController = TextEditingController();
   final TextEditingController _nameController = TextEditingController();
-  
+
   List<dynamic> _searchResults = <dynamic>[];
   bool _isSearching = false;
   Timer? _debounce;
   bool _showManualEntry = false;
   bool _isNorth = true;
   bool _isEast = true;
-  String? _placeName;
 
   @override
   void initState() {
@@ -57,26 +57,6 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
       _isEast = loc.longitude >= 0;
       _showManualEntry = true;
     }
-  }
-
-  Widget _buildDirectionButton(String label, bool isSelected, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? Colors.blueAccent : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isSelected ? Colors.white : Colors.white.withValues(alpha: 0.5),
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-    );
   }
 
   @override
@@ -108,9 +88,12 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
     });
 
     try {
-      final IGeocodingRepository repository = ref.read(geocodingRepositoryProvider);
-      final Either<Failure, List<GeoLocation>> result = await repository.searchLocations(query);
+      final IGeocodingRepository repository =
+          ref.read(geocodingRepositoryProvider);
+      final Either<Failure, List<GeoLocation>> result =
+          await repository.searchLocations(query);
 
+      if (!mounted) return;
       result.fold(
         (Failure failure) {
           debugPrint('Error searching locations: ${failure.message}');
@@ -120,21 +103,25 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
         },
         (List<GeoLocation> locations) {
           setState(() {
-            _searchResults = locations.map((GeoLocation loc) => <String, Object?>{
-              'display_name': loc.name,
-              'lat': loc.latitude.toString(),
-              'lon': loc.longitude.toString(),
-              'address': <dynamic, dynamic>{}, // Open-Meteo doesn't return detailed address structure like OSM
-            }).toList();
+            _searchResults = locations
+                .map((GeoLocation loc) => <String, Object?>{
+                      'display_name': loc.name,
+                      'lat': loc.latitude.toString(),
+                      'lon': loc.longitude.toString(),
+                      'address': <dynamic,
+                          dynamic>{}, // Open-Meteo doesn't return detailed address structure like OSM
+                    })
+                .toList();
           });
         },
       );
     } catch (e) {
       debugPrint('Error searching locations: $e');
     } finally {
-      setState(() {
-        _isSearching = false;
-      });
+      if (mounted)
+        setState(() {
+          _isSearching = false;
+        });
     }
   }
 
@@ -158,13 +145,15 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
     setState(() {
       _showManualEntry = true;
       _searchResults = <dynamic>[]; // Clear results
-      _placeName = location['display_name'] as String?;
     });
   }
 
   Future<void> _saveLocation() async {
-    if (_nameController.text.isEmpty || _latController.text.isEmpty || _lngController.text.isEmpty) {
-      showAstrToast(context, 'Please fill in all fields', kind: AstrToastKind.error);
+    if (_nameController.text.isEmpty ||
+        _latController.text.isEmpty ||
+        _lngController.text.isEmpty) {
+      showAstrToast(context, 'Please fill in all fields',
+          kind: AstrToastKind.error);
       return;
     }
 
@@ -177,16 +166,19 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
 
       // Validate coordinate ranges
       if (lat < -90 || lat > 90) {
-        showAstrToast(context, 'Latitude must be between -90 and 90', kind: AstrToastKind.error);
+        showAstrToast(context, 'Latitude must be between -90 and 90',
+            kind: AstrToastKind.error);
         return;
       }
       if (lng < -180 || lng > 180) {
-        showAstrToast(context, 'Longitude must be between -180 and 180', kind: AstrToastKind.error);
+        showAstrToast(context, 'Longitude must be between -180 and 180',
+            kind: AstrToastKind.error);
         return;
       }
 
       // Check for duplicates (exclude current location if editing)
-      final List<UserLocation> currentLocations = ref.read(userLocationsNotifierProvider).value ?? <UserLocation>[];
+      final List<UserLocation> currentLocations =
+          ref.read(userLocationsNotifierProvider).value ?? <UserLocation>[];
 
       // When editing, only check if we're trying to use another location's exact coordinates
       if (widget.locationToEdit != null) {
@@ -198,7 +190,9 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
         });
 
         if (isDuplicate) {
-          showAstrToast(context, 'Another location already exists at these exact coordinates', kind: AstrToastKind.error);
+          showAstrToast(context,
+              'Another location already exists at these exact coordinates',
+              kind: AstrToastKind.error);
           return;
         }
       } else {
@@ -208,7 +202,8 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
         });
 
         if (isDuplicate) {
-          showAstrToast(context, 'This location is already saved', kind: AstrToastKind.error);
+          showAstrToast(context, 'This location is already saved',
+              kind: AstrToastKind.error);
           return;
         }
       }
@@ -220,7 +215,9 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
           latitude: lat,
           longitude: lng,
         );
-        await ref.read(userLocationsNotifierProvider.notifier).updateLocation(updated);
+        await ref
+            .read(userLocationsNotifierProvider.notifier)
+            .updateLocation(updated);
         if (mounted) {
           context.pop();
           showAstrToast(context, 'Location updated');
@@ -228,13 +225,14 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
       } else {
         // Add new location (H3 auto-resolved by provider)
         await ref.read(userLocationsNotifierProvider.notifier).addLocation(
-          name: _nameController.text,
-          latitude: lat,
-          longitude: lng,
-        );
+              name: _nameController.text,
+              latitude: lat,
+              longitude: lng,
+            );
         if (!ref.read(astrContextProvider).hasValue) {
-          await ref.read(astrContextProvider.notifier).updateLocation(GeoLocation(
-            latitude: lat, longitude: lng, name: _nameController.text));
+          await ref.read(astrContextProvider.notifier).updateLocation(
+              GeoLocation(
+                  latitude: lat, longitude: lng, name: _nameController.text));
         }
         if (mounted) {
           context.pop();
@@ -249,223 +247,100 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF020204),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => context.pop(),
-        ),
-        title: Text(widget.locationToEdit != null ? 'Edit Location' : 'Add Location', style: const TextStyle(color: Colors.white)),
-      ),
-      body: Stack(
-        children: <Widget>[
-          const NebulaBackground(),
-          SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  // Search Bar
-                  GlassPanel(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: _onSearchChanged,
-                      style: const TextStyle(color: Colors.white),
-                      decoration: InputDecoration(
-                        hintText: 'Search city, town, or place...',
-                        hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
-                        border: InputBorder.none,
-                        icon: const Icon(Ionicons.search, color: Colors.white70),
-                        suffixIcon: _isSearching
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: Center(
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              )
-                            : null,
-                      ),
-                    ),
-                  ),
-                  
-                  // Search Results
-                  if (_searchResults.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 16),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF141419),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-                      ),
-                      child: Column(
-                        children: _searchResults.cast<Map<String, dynamic>>().map((Map<String, dynamic> result) {
-                          final String displayName = result['display_name'] as String? ?? '';
-                          return ListTile(
-                            title: Text(
-                              displayName.split(',')[0],
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                            ),
-                            subtitle: Text(
-                              displayName,
-                              style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 12),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            onTap: () => _selectLocation(result),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  ],
-
-                  const SizedBox(height: 24),
-                  
-                  if (!_showManualEntry && _searchResults.isEmpty)
-                    Center(
-                      child: TextButton.icon(
-                        onPressed: () {
-                          setState(() {
-                            _showManualEntry = true;
-                          });
-                        },
-                        icon: const Icon(Ionicons.create_outline, color: Colors.blueAccent),
-                        label: const Text('Enter Coordinates Manually'),
-                      ),
-                    ),
-
-                  // Manual Entry Form
-                  if (_showManualEntry) ...<Widget>[
-                    const Text(
-                      'Location Details',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    
-                    // Name Field
-                    GlassPanel(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                      child: TextField(
-                        controller: _nameController,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: InputDecoration(
-                          hintText: 'Location Name (e.g. Home, Park)',
-                          hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
-                          border: InputBorder.none,
-                          labelStyle: const TextStyle(color: Colors.white70),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Latitude Row
+  Widget build(BuildContext context) => AstrScreen(
+      header: AstrScreenHeader(
+          title:
+              widget.locationToEdit == null ? 'Add Location' : 'Edit Location',
+          onBack: () => context.pop(),
+          backIcon: Ionicons.chevron_back),
+      body: SingleChildScrollView(
+          padding: AstrScreen.scrollPadding(context),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AstrSpace.f21,
+              children: <Widget>[
+                AstrGlassTextField(
+                    label: 'Search',
+                    hintText: 'Search city, town, or place...',
+                    icon: Ionicons.search,
+                    controller: _searchController,
+                    keyboardType: TextInputType.text,
+                    onChanged: _onSearchChanged),
+                if (_isSearching)
+                  const AstrStatus(
+                      kind: AstrStatusKind.loading, title: 'Searching'),
+                if (_searchResults.isNotEmpty)
+                  Column(
+                      spacing: AstrSpace.f8,
+                      children: _searchResults
+                          .cast<Map<String, dynamic>>()
+                          .map((Map<String, dynamic> result) {
+                        final String name =
+                            result['display_name'] as String? ?? '';
+                        return AstrListRow(
+                            title: name.split(',').first,
+                            subtitle: name,
+                            onPressed: () => _selectLocation(result));
+                      }).toList()),
+                if (!_showManualEntry && _searchResults.isEmpty)
+                  AstrGlassButton(
+                      label: 'Enter coordinates manually',
+                      icon: Ionicons.create_outline,
+                      variant: AstrButtonVariant.outline,
+                      onPressed: () => setState(() => _showManualEntry = true)),
+                if (_showManualEntry) ...<Widget>[
+                  const AstrSectionHeader('MANUAL ENTRY'),
+                  Column(spacing: AstrSpace.f8, children: <Widget>[
+                    AstrGlassTextField(
+                        label: 'Name',
+                        hintText: 'Location Name (e.g. Home, Park)',
+                        controller: _nameController),
                     Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: GlassPanel(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                            child: TextField(
-                              controller: _latController,
-                              style: const TextStyle(color: Colors.white),
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              decoration: InputDecoration(
-                                hintText: 'Latitude',
-                                hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
-                                border: InputBorder.none,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            children: <Widget>[
-                              _buildDirectionButton('N', _isNorth, () => setState(() => _isNorth = true)),
-                              _buildDirectionButton('S', !_isNorth, () => setState(() => _isNorth = false)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Longitude Row
+                        spacing: AstrSpace.f8,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: <Widget>[
+                          Expanded(
+                              child: AstrGlassTextField(
+                                  label: 'Latitude',
+                                  controller: _latController,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                          decimal: true))),
+                          AstrChoiceGroup<bool>(
+                              choices: const <AstrChoice<bool>>[
+                                AstrChoice(value: true, label: 'N'),
+                                AstrChoice(value: false, label: 'S')
+                              ],
+                              selected: _isNorth,
+                              onSelected: (bool value) =>
+                                  setState(() => _isNorth = value))
+                        ]),
                     Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: GlassPanel(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                            child: TextField(
-                              controller: _lngController,
-                              style: const TextStyle(color: Colors.white),
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              decoration: InputDecoration(
-                                hintText: 'Longitude',
-                                hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
-                                border: InputBorder.none,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            children: <Widget>[
-                              _buildDirectionButton('E', _isEast, () => setState(() => _isEast = true)),
-                              _buildDirectionButton('W', !_isEast, () => setState(() => _isEast = false)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    
-                    const SizedBox(height: 32),
-                    
-                    ElevatedButton(
-                      onPressed: _saveLocation,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blueAccent,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text(
-                        'Save Location',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
+                        spacing: AstrSpace.f8,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: <Widget>[
+                          Expanded(
+                              child: AstrGlassTextField(
+                                  label: 'Longitude',
+                                  controller: _lngController,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                          decimal: true))),
+                          AstrChoiceGroup<bool>(
+                              choices: const <AstrChoice<bool>>[
+                                AstrChoice(value: true, label: 'E'),
+                                AstrChoice(value: false, label: 'W')
+                              ],
+                              selected: _isEast,
+                              onSelected: (bool value) =>
+                                  setState(() => _isEast = value))
+                        ]),
+                  ]),
+                  AstrGlassButton(
+                      label: widget.locationToEdit == null
+                          ? 'Save Location'
+                          : 'Update Location',
+                      onPressed: _saveLocation),
                 ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+              ])));
 }
