@@ -1,6 +1,7 @@
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
-import 'package:astr/core/design/app_colors.dart';
-import 'package:astr/core/widgets/glass_panel.dart';
+import 'package:astr/core/design/astr_roles.dart';
+import 'package:astr/core/design/astr_list.dart';
+
 import 'package:astr/features/astronomy/domain/entities/astronomy_state.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
@@ -53,7 +54,8 @@ List<Override> _buildOverrides(Weather weather) {
 }
 
 void main() {
-  testWidgets('AtmosphericsSheet displays Seeing score and label correctly', (WidgetTester tester) async {
+  testWidgets('AtmosphericsSheet displays Seeing score and label correctly',
+      (WidgetTester tester) async {
     // Set a large screen size to avoid overflow
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1.0;
@@ -73,14 +75,15 @@ void main() {
         overrides: _buildOverrides(weather),
         child: const MaterialApp(
           home: Scaffold(
-            body: SingleChildScrollView(child: AtmosphericsSheet()),
+            body: AtmosphericsSheet(),
           ),
         ),
       ),
     );
 
     // Act
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
 
     // Assert
     expect(find.text('SEEING'), findsOneWidget);
@@ -94,7 +97,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   });
 
-  testWidgets('AtmosphericsSheet displays correct color for Excellent Seeing', (WidgetTester tester) async {
+  testWidgets('AtmosphericsSheet names Excellent Seeing without a score colour',
+      (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1.0;
 
@@ -112,31 +116,33 @@ void main() {
         overrides: _buildOverrides(weather),
         child: const MaterialApp(
           home: Scaffold(
-            body: SingleChildScrollView(child: AtmosphericsSheet()),
+            body: AtmosphericsSheet(),
           ),
         ),
       ),
     );
 
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
 
     final Finder seeingCardFinder = find.ancestor(
       of: find.text('SEEING'),
-      matching: find.byType(GlassPanel),
+      matching: find.byType(AstrReadout),
     );
     final Finder labelFinder = find.descendant(
       of: seeingCardFinder,
       matching: find.text('Excellent'),
     );
     final Text textWidget = tester.widget<Text>(labelFinder);
-    // Updated for Red Mode compatibility (Epic 5) - now uses Color(0xFF90EE90) instead of Colors.greenAccent
-    expect(textWidget.style?.color, const Color(0xFF90EE90));
+    // Quality is expressed in words and meter length.
+    expect(textWidget.style?.color, AstrRoles.muted);
 
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
   });
 
-  testWidgets('AtmosphericsSheet displays correct color for Poor Seeing', (WidgetTester tester) async {
+  testWidgets('AtmosphericsSheet names Poor Seeing without a score colour',
+      (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1.0;
 
@@ -154,33 +160,34 @@ void main() {
         overrides: _buildOverrides(weather),
         child: const MaterialApp(
           home: Scaffold(
-            body: SingleChildScrollView(child: AtmosphericsSheet()),
+            body: AtmosphericsSheet(),
           ),
         ),
       ),
     );
 
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
 
     final Finder seeingCardFinder = find.ancestor(
       of: find.text('SEEING'),
-      matching: find.byType(GlassPanel),
+      matching: find.byType(AstrReadout),
     );
     final Finder labelFinder = find.descendant(
       of: seeingCardFinder,
       matching: find.text('Poor'),
     );
     final Text textWidget = tester.widget<Text>(labelFinder);
-    // Updated for Red Mode compatibility (Epic 5) - now uses AppColors.textPrimary with alpha 0.6
-    expect(textWidget.style?.color, AppColors.textPrimary.withValues(alpha: 0.6));
+    // Quality is expressed in words and meter length.
+    expect(textWidget.style?.color, AstrRoles.muted);
 
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
   });
 }
 
-class MockWeatherNotifier extends AsyncNotifier<Weather> implements WeatherNotifier {
-
+class MockWeatherNotifier extends AsyncNotifier<Weather>
+    implements WeatherNotifier {
   MockWeatherNotifier(this._initialState);
   final Weather _initialState;
 
@@ -247,7 +254,8 @@ class _FakeCatalogRepository implements ICatalogRepository {
   }
 
   @override
-  Future<Either<Failure, List<CelestialObject>>> getObjectsByType(CelestialType type) async {
+  Future<Either<Failure, List<CelestialObject>>> getObjectsByType(
+      CelestialType type) async {
     return const Right(<CelestialObject>[]);
   }
 }

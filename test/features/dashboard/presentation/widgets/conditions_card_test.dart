@@ -18,6 +18,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:astr/core/design/astr_feedback.dart';
+import 'package:astr/features/dashboard/presentation/providers/night_window_provider.dart';
+import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
+import 'package:astr/features/dashboard/presentation/providers/darkness_provider.dart';
+import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 
 class MockWeatherNotifier extends AsyncNotifier<Weather> implements WeatherNotifier {
   @override
@@ -96,6 +101,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: <Override>[
+          nightWindowProvider.overrideWith((Ref ref) async => NoNight(civilDate: DateTime(2025), frameStart: DateTime(2025), frameEnd: DateTime(2025, 1, 2))),
+          hourlyForecastProvider.overrideWith((Ref ref) async => <HourlyForecast>[]),
+          darknessProvider.overrideWithValue(const AsyncValue<DarknessState>.loading()),
           astrContextProvider.overrideWith(() => FixedObserver(observer)),
           weatherProvider.overrideWith(weather as WeatherNotifier Function()? ?? MockWeatherNotifier.new),
           verdict ??
@@ -148,5 +156,14 @@ void main() {
     await pump(tester, weather: FailingWeather.new);
     expect(find.text('Weather unavailable'), findsOneWidget);
     expect(find.text('0%'), findsNothing);
+  });
+
+  testWidgets('Explore opens the shared atmospherics sheet', (WidgetTester tester) async {
+    await pump(tester);
+    await tester.tap(find.text('Explore'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.byType(AstrSheet), findsOneWidget);
+    expect(find.text('Atmospherics'), findsOneWidget);
   });
 }

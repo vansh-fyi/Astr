@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/design/astr_widgets.dart';
+import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/data/data_envelope.dart';
 import '../../../catalog/domain/entities/celestial_object.dart';
 import '../../../catalog/presentation/providers/object_detail_notifier.dart';
@@ -24,19 +25,28 @@ class ConditionsCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<Weather> weather = ref.watch(weatherProvider);
-    final AsyncValue<DataEnvelope<SkyVerdict>> verdict = ref.watch(skyVerdictProvider);
+    final AsyncValue<DataEnvelope<SkyVerdict>> verdict =
+        ref.watch(skyVerdictProvider);
     final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
 
-    final String title = observer == null || observer.isCurrentTime ? 'Tonight' : 'Selected night';
+    final String title = observer == null || observer.isCurrentTime
+        ? 'Tonight'
+        : 'Selected night';
     final String subtitle = switch (verdict) {
-      AsyncData<DataEnvelope<SkyVerdict>>(:final DataEnvelope<SkyVerdict> value) => _facts(value.payload),
+      AsyncData<DataEnvelope<SkyVerdict>>(
+        :final DataEnvelope<SkyVerdict> value
+      ) =>
+        _facts(value.payload),
       AsyncError<DataEnvelope<SkyVerdict>>() => 'Sky data is missing',
       _ => 'Reading the sky',
     };
 
     Map<String, DateTime?>? times(String id) {
-      final CelestialObject? object = ref.watch(objectDetailNotifierProvider(id)).object;
-      return object == null ? null : ref.watch(riseSetProvider(object)).valueOrNull;
+      final CelestialObject? object =
+          ref.watch(objectDetailNotifierProvider(id)).object;
+      return object == null
+          ? null
+          : ref.watch(riseSetProvider(object)).valueOrNull;
     }
 
     // Event times are shown in the observed place's time zone, not the phone's.
@@ -63,13 +73,8 @@ class ConditionsCard extends ConsumerWidget {
       sunset: local(sun?['set']),
       moonrise: local(moon?['rise']),
       moonset: local(moon?['set']),
-      onExplore: () => showModalBottomSheet<void>(
-        context: context,
-        useRootNavigator: true,
-        backgroundColor: Colors.transparent,
-        isScrollControlled: true,
-        builder: (BuildContext context) => const AtmosphericsSheet(),
-      ),
+      onExplore: () => showAstrSheet<void>(
+          context: context, builder: (_) => const AtmosphericsSheet()),
     );
   }
 
@@ -77,7 +82,10 @@ class ConditionsCard extends ConsumerWidget {
   static String _facts(SkyVerdict? v) {
     if (v == null) return 'Sky data is missing';
     if (!v.hasAstronomicalNight) return 'No astronomical night';
-    final String hours = v.darkHours == 1 ? '1 dark hour' : '${v.darkHours} dark hours';
-    return v.moonUpHours == 0 ? '$hours, moon down' : '$hours, moon up for ${v.moonUpHours}';
+    final String hours =
+        v.darkHours == 1 ? '1 dark hour' : '${v.darkHours} dark hours';
+    return v.moonUpHours == 0
+        ? '$hours, moon down'
+        : '$hours, moon up for ${v.moonUpHours}';
   }
 }
