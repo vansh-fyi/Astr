@@ -54,11 +54,15 @@ class ScaffoldWithNavBar extends ConsumerWidget {
 
     void step(int days) {
       final DateTime now = DateUtils.dateOnly(DateTime.now());
-      final DateTime next = DateTime(selectedDate.year, selectedDate.month, selectedDate.day + days);
-      final DateTime first = DateTime(now.year, now.month, now.day - _dateRange.inDays);
-      final DateTime last = DateTime(now.year, now.month, now.day + _dateRange.inDays);
+      final DateTime next = DateTime(
+          selectedDate.year, selectedDate.month, selectedDate.day + days);
+      final DateTime first =
+          DateTime(now.year, now.month, now.day - _dateRange.inDays);
+      final DateTime last =
+          DateTime(now.year, now.month, now.day + _dateRange.inDays);
       if (next.isBefore(first) || next.isAfter(last)) {
-        showAstrToast(context, 'Cloud cover forecasts reach 10 days either side of today');
+        showAstrToast(context,
+            'Cloud cover forecasts reach 10 days either side of today');
         return;
       }
       ref.read(astrContextProvider.notifier).updateDate(next);
@@ -66,15 +70,21 @@ class ScaffoldWithNavBar extends ConsumerWidget {
 
     Future<void> pickDate() async {
       final DateTime now = DateUtils.dateOnly(DateTime.now());
-      await showAstrSheet<void>(context: context, builder: (BuildContext sheetContext) => NightPickerSheet(
-        selected: selectedDate,
-        first: DateTime(now.year, now.month, now.day - _dateRange.inDays),
-        last: DateTime(now.year, now.month, now.day + _dateRange.inDays), today: now,
-        closeIcon: Ionicons.close, onSelect: (DateTime picked) {
-          ref.read(astrContextProvider.notifier).updateDate(picked);
-          Navigator.pop(sheetContext);
-        },
-      ));
+      await showAstrSheet<void>(
+          context: context,
+          builder: (BuildContext sheetContext) => NightPickerSheet(
+                selected: selectedDate,
+                first:
+                    DateTime(now.year, now.month, now.day - _dateRange.inDays),
+                last:
+                    DateTime(now.year, now.month, now.day + _dateRange.inDays),
+                today: now,
+                closeIcon: Ionicons.close,
+                onSelect: (DateTime picked) {
+                  ref.read(astrContextProvider.notifier).updateDate(picked);
+                  Navigator.pop(sheetContext);
+                },
+              ));
     }
 
     return Scaffold(
@@ -86,7 +96,8 @@ class ScaffoldWithNavBar extends ConsumerWidget {
           // status bar; their SafeArea keeps content below the top bar.
           MediaQuery(
             data: MediaQuery.of(context).copyWith(
-              padding: MediaQuery.paddingOf(context).copyWith(top: MediaQuery.paddingOf(context).top + topBarExtent),
+              padding: MediaQuery.paddingOf(context).copyWith(
+                  top: MediaQuery.paddingOf(context).top + topBarExtent),
             ),
             child: navigationShell,
           ),
@@ -97,7 +108,8 @@ class ScaffoldWithNavBar extends ConsumerWidget {
             child: SafeArea(
               bottom: false,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f21, vertical: AstrSpace.f5),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AstrSpace.f21, vertical: AstrSpace.f5),
                 child: AstrTopBar(
                   location: locationLabel(observer),
                   date: DateFormat('MMM d').format(selectedDate),
@@ -105,11 +117,8 @@ class ScaffoldWithNavBar extends ConsumerWidget {
                   locationIcon: Ionicons.location,
                   previousIcon: Ionicons.chevron_back,
                   nextIcon: Ionicons.chevron_forward,
-                  onLocation: () => showModalBottomSheet<void>(
-                    context: context,
-                    useRootNavigator: true,
-                    builder: (BuildContext context) => const LocationSheet(),
-                  ),
+                  onLocation: () => showAstrSheet<void>(
+                      context: context, builder: (_) => const LocationSheet()),
                   onDate: pickDate,
                   onPreviousDay: () => step(-1),
                   onNextDay: () => step(1),
@@ -121,13 +130,16 @@ class ScaffoldWithNavBar extends ConsumerWidget {
             Positioned.fill(
               child: ColoredBox(
                 color: AstrRoles.fill,
-                child: const Center(child: AstrStatus(kind: AstrStatusKind.loading, title: 'Loading')),
+                child: const Center(
+                    child: AstrStatus(
+                        kind: AstrStatusKind.loading, title: 'Loading')),
               ),
             ),
         ],
       ),
       bottomNavigationBar: Padding(
-        padding: EdgeInsets.fromLTRB(AstrSpace.f13, AstrSpace.f34, AstrSpace.f13, bottomInset + AstrSpace.f8),
+        padding: EdgeInsets.fromLTRB(AstrSpace.f13, AstrSpace.f34,
+            AstrSpace.f13, bottomInset + AstrSpace.f8),
         child: AstrNavBar(
           tabs: _tabs,
           currentIndex: navigationShell.currentIndex,
@@ -137,7 +149,8 @@ class ScaffoldWithNavBar extends ConsumerWidget {
           ),
           actionIcon: Ionicons.map,
           actionLabel: 'Sky map',
-          onAction: () => showAstrToast(context, 'The sky map is not available yet'),
+          onAction: () =>
+              showAstrToast(context, 'The sky map is not available yet'),
         ),
       ),
     );
