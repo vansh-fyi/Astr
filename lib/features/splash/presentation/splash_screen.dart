@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
+import '../../../core/design/astr_screen.dart';
+import '../../../core/design/astr_spacing.dart';
 
 /// Splash screen with Lottie animation
 /// AC#9: Loops animation exactly 3 times before transitioning
 class SplashScreen extends StatefulWidget {
-
   const SplashScreen({
     super.key,
     required this.onInitializationComplete,
@@ -51,8 +52,8 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0B), // Match flutter_native_splash
+    return AstrScreen(
+      underNavBar: false,
       body: Center(
         child: Lottie.asset(
           'assets/lottie/logo.json',
@@ -62,8 +63,8 @@ class _SplashScreenState extends State<SplashScreen>
               ..duration = composition.duration
               ..forward(); // Start first loop
           },
-          width: 200,
-          height: 200,
+          width: AstrSpace.f144 + AstrSpace.f89,
+          height: AstrSpace.f144 + AstrSpace.f89,
           fit: BoxFit.contain,
         ),
       ),
