@@ -8,21 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Files still carrying old-design debt. Remove a file when it is migrated.
 const List<String> notYetMigrated = <String>[
-  'lib/core/design/app_colors.dart',
-  'lib/core/design/app_spacing.dart',
-  'lib/core/design/app_typography.dart',
-  'lib/core/services/darkness_calculator.dart',
-  'lib/core/services/qualitative/qualitative_condition_service.dart',
-  'lib/core/widgets/glass_panel.dart',
-  'lib/features/dashboard/presentation/theme/graph_theme.dart',
-  'lib/features/dashboard/presentation/widgets/altitude_graph.dart',
-  'lib/features/dashboard/presentation/widgets/bortle_bar.dart',
-  'lib/features/dashboard/presentation/widgets/cloud_bar.dart',
-  'lib/features/dashboard/presentation/widgets/cloud_cover_graph_painter.dart',
-  'lib/features/dashboard/presentation/widgets/darkness_card.dart',
-  'lib/features/dashboard/presentation/widgets/data_card.dart',
-  'lib/features/dashboard/presentation/widgets/graph_legend_item.dart',
-  'lib/features/dashboard/presentation/widgets/moon_phase_card.dart',
 ];
 
 /// Colour rules: every collected file in lib/.

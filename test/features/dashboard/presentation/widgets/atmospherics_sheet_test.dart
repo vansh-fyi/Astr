@@ -29,7 +29,7 @@ List<Override> _buildOverrides(Weather weather) {
     weatherProvider.overrideWith(() => MockWeatherNotifier(weather)),
     darknessProvider.overrideWithValue(
       const AsyncValue<DarknessState>.data(
-        DarknessState(mpsas: 20.0, label: 'Rural Sky', color: 0xFF4CAF50),
+        DarknessState(mpsas: 20.0, label: 'Rural Sky'),
       ),
     ),
     nightWindowProvider.overrideWith((Ref ref) async {

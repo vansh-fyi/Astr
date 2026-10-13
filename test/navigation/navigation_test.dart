@@ -5,7 +5,6 @@ import 'package:astr/core/design/astr_nav.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/services/i_location_service.dart';
 import 'package:astr/core/services/location_service_provider.dart';
-import 'package:astr/core/widgets/astr_rive_animation.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_state.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
@@ -188,11 +187,9 @@ void main() {
   });
 
   setUp(() {
-    AstrRiveAnimation.testMode = true;
   });
 
   tearDown(() {
-    AstrRiveAnimation.testMode = false;
   });
 
   testWidgets('Navigation Shell Test', (WidgetTester tester) async {
