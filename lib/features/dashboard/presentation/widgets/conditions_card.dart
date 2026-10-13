@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/design/astr_widgets.dart';
-import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/data/data_envelope.dart';
+import '../../../../core/design/astr_feedback.dart';
+import '../../../../core/design/astr_widgets.dart';
 import '../../../catalog/domain/entities/celestial_object.dart';
 import '../../../catalog/presentation/providers/object_detail_notifier.dart';
 import '../../../catalog/presentation/providers/rise_set_provider.dart';

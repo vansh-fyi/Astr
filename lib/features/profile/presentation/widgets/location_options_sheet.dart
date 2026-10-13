@@ -43,17 +43,19 @@ Future<void> showLocationOptions(
                             final bool pinned = await ref
                                 .read(userLocationsNotifierProvider.notifier)
                                 .togglePinned(location.id);
-                            if (context.mounted)
+                            if (context.mounted) {
                               showAstrToast(
                                   context,
                                   pinned
                                       ? 'Location pinned'
                                       : 'Location unpinned');
+                            }
                           } catch (_) {
-                            if (context.mounted)
+                            if (context.mounted) {
                               showAstrToast(
                                   context, 'Failed to update pin status',
                                   kind: AstrToastKind.error);
+                            }
                           }
                         }),
                   AstrListRow(
@@ -68,9 +70,10 @@ Future<void> showLocationOptions(
                             message: 'This action cannot be undone.',
                             confirmLabel: 'Delete',
                             confirmTone: AstrTone.oxygenAirglow);
-                        if (confirmed && context.mounted)
+                        if (confirmed && context.mounted) {
                           await deleteLocationWithFeedback(
                               context, ref, location);
+                        }
                       }),
                 ]));
 
@@ -83,17 +86,20 @@ Future<void> deleteLocationWithFeedback(
     await ref
         .read(userLocationsNotifierProvider.notifier)
         .deleteLocation(location.id);
-    if (selected)
+    if (selected) {
       await ref.read(astrContextProvider.notifier).refreshLocation();
-    if (context.mounted)
+    }
+    if (context.mounted) {
       showAstrToast(
           context,
           selected
               ? '${location.name} deleted. Reset to current location.'
               : '${location.name} deleted');
+    }
   } catch (_) {
-    if (context.mounted)
+    if (context.mounted) {
       showAstrToast(context, 'Failed to delete location',
           kind: AstrToastKind.error);
+    }
   }
 }

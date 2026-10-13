@@ -26,7 +26,8 @@ import 'hourly_forecast_list.dart';
 class AtmosphericsSheet extends ConsumerWidget {
   const AtmosphericsSheet({super.key});
   // graphs.mdx: the darkness bar maps 17 to 22 mag/arcsec².
-  static const double _darkMin = 17.0, _darkMax = 22.0;
+  static const double _darkMin = 17;
+  static const double _darkMax = 22;
   static const int _seeingMax = 10;
 
   @override
@@ -43,7 +44,8 @@ class AtmosphericsSheet extends ConsumerWidget {
           : ref.watch(riseSetProvider(object)).valueOrNull;
     }
 
-    final Map<String, DateTime?>? sun = times('sun'), moon = times('moon');
+    final Map<String, DateTime?>? sun = times('sun');
+    final Map<String, DateTime?>? moon = times('moon');
     String? local(DateTime? t) => t == null ? null : DateFormat.Hm().format(t);
     Widget graphStatus(AstrStatusKind kind, String title) => SizedBox(
         height: AstrGraph.height, child: AstrStatus(kind: kind, title: title));

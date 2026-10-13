@@ -7,11 +7,11 @@ import 'package:go_router/go_router.dart';
 import 'package:ionicons/ionicons.dart';
 
 import '../../../../core/design/astr_feedback.dart';
-import '../../../../core/error/failure.dart';
 import '../../../../core/design/astr_glass.dart';
 import '../../../../core/design/astr_list.dart';
 import '../../../../core/design/astr_screen.dart';
 import '../../../../core/design/astr_spacing.dart';
+import '../../../../core/error/failure.dart';
 import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/domain/repositories/i_geocoding_repository.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
@@ -118,10 +118,11 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
     } catch (e) {
       debugPrint('Error searching locations: $e');
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _isSearching = false;
         });
+      }
     }
   }
 
@@ -210,7 +211,7 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
 
       if (widget.locationToEdit != null) {
         // Update existing location (rename)
-        final updated = widget.locationToEdit!.copyWith(
+        final UserLocation updated = widget.locationToEdit!.copyWith(
           name: _nameController.text,
           latitude: lat,
           longitude: lng,
@@ -240,8 +241,10 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
         }
       }
     } on Failure catch (e) {
+      if (!mounted) return;
       showAstrToast(context, 'Error: ${e.message}', kind: AstrToastKind.error);
     } catch (e) {
+      if (!mounted) return;
       showAstrToast(context, 'Invalid coordinates', kind: AstrToastKind.error);
     }
   }
