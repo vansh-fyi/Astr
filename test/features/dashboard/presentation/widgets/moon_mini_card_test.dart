@@ -20,6 +20,7 @@ void main() {
     expect(card.state, AstrDataState.data);
     expect(find.text('85%'), findsOneWidget);
     expect(find.text('Waxing Gibbous'), findsOneWidget);
+    expect(find.descendant(of: find.byType(MoonMiniCard), matching: find.byType(GestureDetector)), findsNothing);
   });
 
   testWidgets('while loading no moon is drawn', (WidgetTester tester) async {

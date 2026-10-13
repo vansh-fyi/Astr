@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ionicons/ionicons.dart';
 
 import '../../../../core/data/data_envelope.dart';
+import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../../astronomy/domain/entities/celestial_body.dart';
 import '../../../context/domain/entities/astr_context.dart';
@@ -29,39 +30,48 @@ class HighlightsFeed extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<DataEnvelope<TonightHighlights>> result = ref.watch(tonightHighlightsProvider);
+    final AsyncValue<DataEnvelope<TonightHighlights>> result =
+        ref.watch(tonightHighlightsProvider);
     final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
 
     String local(DateTime instant) {
-      final DateTime t = observer == null ? instant : observerTime(observer.location, instant);
+      final DateTime t =
+          observer == null ? instant : observerTime(observer.location, instant);
       return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
     }
 
     return switch (result) {
-      AsyncData<DataEnvelope<TonightHighlights>>(:final DataEnvelope<TonightHighlights> value) =>
+      AsyncData<DataEnvelope<TonightHighlights>>(
+        :final DataEnvelope<TonightHighlights> value
+      ) =>
         _present(context, value, local),
-      AsyncError<DataEnvelope<TonightHighlights>>() => const AstrHighlights(state: AstrHighlightsState.unavailable),
+      AsyncError<DataEnvelope<TonightHighlights>>() =>
+        const AstrHighlights(state: AstrHighlightsState.unavailable),
       _ => const AstrHighlights(state: AstrHighlightsState.loading),
     };
   }
 
-  Widget _present(BuildContext context, DataEnvelope<TonightHighlights> result, String Function(DateTime) local) {
+  Widget _present(BuildContext context, DataEnvelope<TonightHighlights> result,
+      String Function(DateTime) local) {
     final TonightHighlights? tonight = result.payload;
-    if (tonight == null) return AstrHighlights(state: AstrHighlightsState.unavailable, note: result.message);
-    if (!tonight.hasDarkSky) return const AstrHighlights(state: AstrHighlightsState.noNight);
-    if (tonight.items.isEmpty) return const AstrHighlights(state: AstrHighlightsState.empty);
+    if (tonight == null)
+      return AstrHighlights(
+          state: AstrHighlightsState.unavailable, note: result.message);
+    if (!tonight.hasDarkSky)
+      return const AstrHighlights(state: AstrHighlightsState.noNight);
+    if (tonight.items.isEmpty)
+      return const AstrHighlights(state: AstrHighlightsState.empty);
     return AstrHighlights(
       window: '${local(tonight.windowStart!)} – ${local(tonight.windowEnd!)}',
       items: <AstrHighlight>[
         for (final TonightHighlight h in tonight.items)
           AstrHighlight(
-            icon: h.body == CelestialBody.moon ? Ionicons.moon : Ionicons.planet,
+            icon:
+                h.body == CelestialBody.moon ? Ionicons.moon : Ionicons.planet,
             name: h.body.displayName,
             detail: detail(h, local),
-            onPressed: () => showModalBottomSheet<void>(
+            onPressed: () => showAstrSheet<void>(
               context: context,
-              backgroundColor: Colors.transparent,
-              isScrollControlled: true,
               builder: (BuildContext context) => CelestialDetailSheet(
                 objectId: h.body.name,
                 title: h.body.displayName,
