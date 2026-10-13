@@ -1,15 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:ionicons/ionicons.dart';
 
-import '../../../core/design/app_colors.dart';
 import '../../../core/design/astr_feedback.dart';
-import '../../../core/design/astr_nav.dart';
-import '../../../core/design/astr_roles.dart';
+import '../../../core/design/astr_screen.dart';
 import '../../../core/design/astr_spacing.dart';
 import '../../../core/design/astr_widgets.dart';
 import '../../../core/engine/models/sky_state.dart';
@@ -36,84 +30,43 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProviderStateMixin {
-  late AnimationController _bannerController;
-  Timer? _bannerTimer;
+class _HomeScreenState extends ConsumerState<HomeScreen> {
   DateTime? _lastSelectedDate;
-  bool _isFutureDate = false;
   bool _hasHandledLaunchToast = false;
 
-  @override
-  void initState() {
-    super.initState();
-
-    // Story 4.2: Set status bar style for OLED black background (NFR-09)
-    // Set once in initState to avoid repeated calls on every rebuild
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent, // Transparent status bar
-        statusBarIconBrightness: Brightness.light, // White icons (Android)
-        statusBarBrightness: Brightness.dark, // Dark content = light icons (iOS)
-        systemNavigationBarColor: Color(0xFF000000), // Pure black nav bar
-        systemNavigationBarIconBrightness: Brightness.light, // White nav icons
-      ),
-    );
-
-    _bannerController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 300),
-    );
-  }
-
-  @override
-  void dispose() {
-    _bannerTimer?.cancel();
-    _bannerController.dispose();
-    super.dispose();
-  }
-
-  void _handleDateChange(DateTime newDate) {
+  void _handleDateChange(DateTime date) {
     final DateTime today = DateUtils.dateOnly(DateTime.now());
-    final DateTime selected = DateUtils.dateOnly(newDate);
-
-    if (selected == today) {
-      // Today — hide banner
-      _bannerTimer?.cancel();
-      _bannerController.reverse();
-    } else if (!DateUtils.isSameDay(newDate, _lastSelectedDate)) {
-      // Different non-today date — show banner then auto-hide
-      setState(() {
-        _isFutureDate = selected.isAfter(today);
-      });
-      _bannerTimer?.cancel();
-      _bannerController.forward();
-
-      _bannerTimer = Timer(const Duration(seconds: 3), () {
+    final DateTime selected = DateUtils.dateOnly(date);
+    if (selected != today && !DateUtils.isSameDay(date, _lastSelectedDate)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          _bannerController.reverse();
+          showAstrToast(context,
+              'Viewing a ${selected.isAfter(today) ? 'future' : 'past'} night: ${DateFormat('MMM d').format(date)}');
         }
       });
     }
-    _lastSelectedDate = newDate;
+    _lastSelectedDate = date;
   }
 
   @override
   Widget build(BuildContext context) {
-    final AsyncValue<AstronomyState> astronomyAsync = ref.watch(astronomyProvider);
+    final AsyncValue<AstronomyState> astronomyAsync =
+        ref.watch(astronomyProvider);
     final VisibilityState visibilityState = ref.watch(visibilityProvider);
-    final AsyncValue<AstrContext> astrContextAsync = ref.watch(astrContextProvider);
-
-    final DateTime selectedDate = astrContextAsync.value?.selectedDate ?? DateTime.now();
+    final DateTime? selectedDate =
+        ref.watch(astrContextProvider).valueOrNull?.selectedDate;
+    if (selectedDate != null) _handleDateChange(selectedDate);
 
     // Story 4.1: Handle smart launch result (Zero-Click UX)
     // Use watch instead of listen to safely handle initial state (fixes race condition)
-    final AsyncValue<LaunchResult> launchAsync = ref.watch(launchResultProvider);
-    
+    final AsyncValue<LaunchResult> launchAsync =
+        ref.watch(launchResultProvider);
+
     // Perform state updates based on launch result (only once if needed)
     // We use a post-frame callback to avoid build-phase state modification error
     if (launchAsync.hasValue) {
       final LaunchResult result = launchAsync.value!;
-     
+
       switch (result) {
         case LaunchSuccess():
           // The shared observer already owns the launch selection.
@@ -125,11 +78,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
             _hasHandledLaunchToast = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (context.mounted) {
-                showAstrToast(context, 'GPS Unavailable. Restart or hit Refresh.', kind: AstrToastKind.error);
+                showAstrToast(
+                    context, 'GPS Unavailable. Restart or hit Refresh.',
+                    kind: AstrToastKind.error);
               }
             });
           }
-          break;
 
         case LaunchPermissionDenied():
           // Permission denied → Show toast explaining manual entry is needed
@@ -145,7 +99,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
               }
             });
           }
-          break;
 
         case LaunchServiceDisabled():
           // Location service disabled → Show toast
@@ -160,12 +113,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
               }
             });
           }
-          break;
       }
     }
 
-    // Listen for date changes only to trigger banner animation
-    ref.listen(astrContextProvider, (AsyncValue<AstrContext>? previous, AsyncValue<AstrContext> next) {
+    // Announce a change of observing night.
+    ref.listen(astrContextProvider,
+        (AsyncValue<AstrContext>? previous, AsyncValue<AstrContext> next) {
       final DateTime? newDate = next.value?.selectedDate;
       final DateTime? oldDate = previous?.value?.selectedDate;
       if (newDate != null && !DateUtils.isSameDay(newDate, oldDate)) {
@@ -174,94 +127,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     });
 
     // The background follows the verdict; without one there is no sky picture.
-    final SkyState? skyState = ref.watch(skyVerdictProvider).valueOrNull?.payload?.state;
+    final SkyState? skyState =
+        ref.watch(skyVerdictProvider).valueOrNull?.payload?.state;
 
-    return Scaffold(
-      extendBody: true,
-      extendBodyBehindAppBar: true,
-      backgroundColor: AstrRoles.ink,
-      body: Stack(
-        children: <Widget>[
-          // z=0: Background
-          if (skyState != null) SkyStateBackground(skyState: skyState),
-
-          // z=1: Content column (mirrors old working structure)
-          SafeArea(
-            bottom: false,
-            child: Column(
-              children: <Widget>[
-                SizeTransition(
-                  sizeFactor: CurvedAnimation(
-                    parent: _bannerController,
-                    curve: Curves.easeOut,
-                  ),
-                  axisAlignment: -1.0,
-                  child: Container(
-                    width: double.infinity,
-                    color: AppColors.accent,
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 8,
-                      horizontal: 16,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        const Icon(
-                          Ionicons.time_outline,
-                          color: Colors.white,
-                          size: 16,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Viewing ${_isFutureDate ? "Future" : "Past"} Data: ${DateFormat('MMM d').format(selectedDate)}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: () async {
-                      await ref.read(astrContextProvider.notifier).refreshLocation();
-                      await ref.read(weatherProvider.notifier).refresh();
-                    },
-                    color: Colors.blueAccent,
-                    backgroundColor: const Color(0xFF000000), // Pure black for OLED (NFR-09)
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                      padding: EdgeInsets.only(
-                        top: AstrSpace.f21,
-                        bottom: AstrNavBar.height + AstrSpace.f55 + MediaQuery.of(context).padding.bottom,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f21),
-                        child: Column(
-                          children: <Widget>[
-                            const HomeSkyHero(),
-                            const SizedBox(height: AstrSpace.f21),
-                            const ConditionsCard(),
-                            const SizedBox(height: AstrSpace.f13),
-                            AstrCardPair(
-                              first: VisibilityMiniCard(state: visibilityState),
-                              second: MoonMiniCard(astronomy: astronomyAsync),
-                            ),
-                            const SizedBox(height: AstrSpace.f13),
-                            const HighlightsFeed(),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+    return AstrScreen(
+      background:
+          skyState == null ? null : SkyStateBackground(skyState: skyState),
+      onRefresh: () async {
+        await ref.read(astrContextProvider.notifier).refreshLocation();
+        await ref.read(weatherProvider.notifier).refresh();
+      },
+      body: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics()),
+        padding: AstrScreen.scrollPadding(context),
+        child: Column(children: <Widget>[
+          const HomeSkyHero(),
+          const SizedBox(height: AstrSpace.f21),
+          const ConditionsCard(),
+          const SizedBox(height: AstrSpace.f13),
+          AstrCardPair(
+              first: VisibilityMiniCard(state: visibilityState),
+              second: MoonMiniCard(astronomy: astronomyAsync)),
+          const SizedBox(height: AstrSpace.f13),
+          const HighlightsFeed(),
+        ]),
       ),
     );
   }

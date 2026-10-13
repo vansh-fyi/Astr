@@ -8,11 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Files still carrying old-design debt. Remove a file when it is migrated.
 const List<String> notYetMigrated = <String>[
-  'lib/features/dashboard/presentation/home_screen.dart',
-  'lib/features/dashboard/presentation/widgets/sky_portal.dart',
-  'lib/features/dashboard/presentation/widgets/dashboard_grid.dart',
-  'lib/features/dashboard/presentation/widgets/weather_summary_card.dart',
-  'lib/features/dashboard/presentation/widgets/summary_text.dart',
   'lib/app/router/scaffold_with_nav_bar.dart',
   'lib/core/design/app_colors.dart',
   'lib/core/design/app_spacing.dart',

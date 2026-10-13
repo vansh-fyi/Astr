@@ -1,4 +1,5 @@
-import 'package:astr/core/design/astr_roles.dart';
+import 'package:astr/core/design/astr_colors.dart';
+import 'package:astr/core/design/astr_screen.dart';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_state.dart';
@@ -32,17 +33,20 @@ import 'package:intl/intl.dart';
 /// - visibilityProvider: avoids Hive (CachedZoneRepository -> zoneCacheBoxProvider)
 /// - launchResultProvider: avoids native FFI (SmartLaunchController -> H3Service)
 List<Override> _homeScreenOverrides(DateTime date) => <Override>[
-  weatherProvider.overrideWith(FakeWeatherNotifier.new),
-  astronomyProvider.overrideWith(FakeAstronomyNotifier.new),
-  bortleProvider.overrideWithValue(BortleScale.class4),
-  astrContextProvider.overrideWith(() => FakeAstrContextNotifier(date)),
-  visibilityProvider.overrideWith(
-    (Ref ref) => FakeVisibilityNotifier(),
-  ),
-  launchResultProvider.overrideWith(
-    (Ref ref) async => const LaunchTimeout(),
-  ),
-];
+      weatherProvider.overrideWith(FakeWeatherNotifier.new),
+      astronomyProvider.overrideWith(FakeAstronomyNotifier.new),
+      bortleProvider.overrideWithValue(BortleScale.class4),
+      astrContextProvider.overrideWith(() => FakeAstrContextNotifier(date)),
+      visibilityProvider.overrideWith(
+        (Ref ref) => FakeVisibilityNotifier(),
+      ),
+      launchResultProvider.overrideWith(
+        (Ref ref) async => const LaunchSuccess(
+            location: GeoLocation(latitude: 0, longitude: 0, name: 'Test'),
+            h3Index: 'test',
+            zoneData: null),
+      ),
+    ];
 
 void main() {
   setUp(() {
@@ -56,7 +60,8 @@ void main() {
     };
   });
 
-  testWidgets('HomeScreen shows banner for future date', (WidgetTester tester) async {
+  testWidgets('HomeScreen shows toast for future date',
+      (WidgetTester tester) async {
     tester.view.physicalSize = const Size(2400, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -76,11 +81,14 @@ void main() {
     // Use fixed duration pump to handle animations safely without timeout
     await tester.pump(const Duration(seconds: 2));
 
-    // Verify Banner
-    expect(find.textContaining('Viewing Future Data'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Verify toast
+    expect(find.textContaining('Viewing a future night'), findsOneWidget);
 
     // Verify Date Text (instead of "Tonight")
-    expect(find.textContaining(DateFormat('MMM d').format(futureDate)), findsOneWidget);
+    expect(find.textContaining(DateFormat('MMM d').format(futureDate)),
+        findsOneWidget);
     expect(find.text('Tonight'), findsNothing);
 
     // Drain the timer (3s total, we waited 2s, wait 2s more)
@@ -91,7 +99,47 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('HomeScreen does NOT show banner for today', (WidgetTester tester) async {
+  testWidgets('HomeScreen shows toast for past date',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(2400, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final DateTime pastDate = DateTime.now().subtract(const Duration(days: 3));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _homeScreenOverrides(pastDate),
+        child: const MaterialApp(
+          home: HomeScreen(),
+        ),
+      ),
+    );
+
+    // Use fixed duration pump to handle animations safely without timeout
+    await tester.pump(const Duration(seconds: 2));
+
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Verify toast
+    expect(find.textContaining('Viewing a past night'), findsOneWidget);
+
+    // Verify Date Text (instead of "Tonight")
+    expect(find.textContaining(DateFormat('MMM d').format(pastDate)),
+        findsOneWidget);
+    expect(find.text('Tonight'), findsNothing);
+
+    // Drain the timer (3s total, we waited 2s, wait 2s more)
+    await tester.pump(const Duration(seconds: 2));
+
+    // Force disposal
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('HomeScreen does NOT show toast for today',
+      (WidgetTester tester) async {
     tester.view.physicalSize = const Size(2400, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -111,7 +159,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
 
     // Verify Banner is absent
-    expect(find.text('Viewing Future Data'), findsNothing);
+    expect(find.text('Viewing a future night'), findsNothing);
 
     // Drain any timers (flutter_animate uses zero-duration timers)
     await tester.pump(const Duration(seconds: 5));
@@ -121,7 +169,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('HomeScreen uses the ink ground', (WidgetTester tester) async {
+  testWidgets('HomeScreen uses AstrScreen ground', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(2400, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -142,7 +190,8 @@ void main() {
 
     // The ground is the ink role (space grey nine hundred fifty), per Appendix A.
     final Scaffold scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-    expect(scaffold.backgroundColor, equals(AstrRoles.ink));
+    expect(find.byType(AstrScreen), findsOneWidget);
+    expect(scaffold.backgroundColor, equals(AstrColors.deepSpace[950]));
 
     // Drain any remaining timers (banner timer is 3s total)
     await tester.pump(const Duration(seconds: 2));
@@ -201,11 +250,14 @@ class FakeVisibilityNotifier extends VisibilityNotifier {
 
 class MockLightPollutionService implements ILightPollutionService {
   @override
-  Future<DataEnvelope<LightPollution>> getLightPollutionData(GeoLocation location) async =>
-      const DataEnvelope<LightPollution>.failed(FailureReason.providerUnavailable);
+  Future<DataEnvelope<LightPollution>> getLightPollutionData(
+          GeoLocation location) async =>
+      const DataEnvelope<LightPollution>.failed(
+          FailureReason.providerUnavailable);
 
   @override
-  Future<Either<Failure, LightPollution>> getLightPollution(GeoLocation location) async {
+  Future<Either<Failure, LightPollution>> getLightPollution(
+      GeoLocation location) async {
     return Right(LightPollution.unknown());
   }
 }
