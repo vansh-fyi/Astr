@@ -54,13 +54,16 @@ class HighlightsFeed extends ConsumerWidget {
   Widget _present(BuildContext context, DataEnvelope<TonightHighlights> result,
       String Function(DateTime) local) {
     final TonightHighlights? tonight = result.payload;
-    if (tonight == null)
+    if (tonight == null) {
       return AstrHighlights(
           state: AstrHighlightsState.unavailable, note: result.message);
-    if (!tonight.hasDarkSky)
+    }
+    if (!tonight.hasDarkSky) {
       return const AstrHighlights(state: AstrHighlightsState.noNight);
-    if (tonight.items.isEmpty)
+    }
+    if (tonight.items.isEmpty) {
       return const AstrHighlights(state: AstrHighlightsState.empty);
+    }
     return AstrHighlights(
       window: '${local(tonight.windowStart!)} – ${local(tonight.windowEnd!)}',
       items: <AstrHighlight>[
