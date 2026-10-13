@@ -1,14 +1,13 @@
 // Token guard (docs/next-steps.md A5): the app may use only the Astr tokens,
 // roles and components. Colour rules apply to every file in lib/; UI rules
 // (type, lengths, alpha, Material bypasses) apply to the files that draw.
-// Rules widened 2026-10-12 (quick 261012-p4h). The list only shrinks: each plan removes the files it migrates; plan 14 empties it.
+// Empty since 261012-p4h-14; keep it empty.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
 /// Files still carrying old-design debt. Remove a file when it is migrated.
-const List<String> notYetMigrated = <String>[
-];
+const List<String> notYetMigrated = <String>[];
 
 /// Colour rules: every collected file in lib/.
 final List<(String, RegExp)> colourRules = <(String, RegExp)>[
@@ -17,7 +16,8 @@ final List<(String, RegExp)> colourRules = <(String, RegExp)>[
   ('Colors.*', RegExp(r'\bColors\.\w+')),
   (
     'old design system',
-    RegExp(r'\b(AppColors|AppSpacing|AppTypography|AppTheme|GraphTheme|GlassPanel|GlassToast|showGlassToast|CosmicLoader|NebulaBackground|ToastService)\b'),
+    RegExp(
+        r'\b(AppColors|AppSpacing|AppTypography|AppTheme|GraphTheme|GlassPanel|GlassToast|showGlassToast|CosmicLoader|NebulaBackground|ToastService)\b'),
   ),
 ];
 
@@ -28,27 +28,44 @@ final List<(String, RegExp)> uiRules = <(String, RegExp)>[
   ('hand-built text style', RegExp(r'\bTextStyle\(')),
   ('theme lookup', RegExp(r'Theme\.of\(')),
   ('numeric EdgeInsets', RegExp(r'EdgeInsets\.\w+\((?:[^)]*?[(:,])?\s*-?\d')),
-  ('numeric SizedBox', RegExp(r'SizedBox(?:\.\w+)?\([^)]*?(?:width|height|dimension):\s*\d')),
+  (
+    'numeric SizedBox',
+    RegExp(r'SizedBox(?:\.\w+)?\([^)]*?(?:width|height|dimension):\s*\d')
+  ),
   ('numeric radius', RegExp(r'Radius\.circular\(\s*\d')),
-  ('numeric Size', RegExp(r'\bSize(?:\.\w+)?\((?:[^)]*?[(,])?\s*-?(?:[1-9]|0\.\d)')),
+  (
+    'numeric Size',
+    RegExp(r'\bSize(?:\.\w+)?\((?:[^)]*?[(,])?\s*-?(?:[1-9]|0\.\d)')
+  ),
   (
     'numeric length',
-    RegExp(r'\b(?:width|height|size|blurRadius|spreadRadius|strokeWidth|sigmaX|sigmaY|radius|thickness|indent|endIndent|spacing|runSpacing|mainAxisSpacing|crossAxisSpacing|elevation|minHeight|maxHeight|minWidth|maxWidth|top|bottom|left|right|horizontal|vertical|dimension|iconSize|itemExtent|childAspectRatio)\s*[:=]\s*-?(?:[1-9]|0\.\d)'),
+    RegExp(
+        r'\b(?:width|height|size|blurRadius|spreadRadius|strokeWidth|sigmaX|sigmaY|radius|thickness|indent|endIndent|spacing|runSpacing|mainAxisSpacing|crossAxisSpacing|elevation|minHeight|maxHeight|minWidth|maxWidth|top|bottom|left|right|horizontal|vertical|dimension|iconSize|itemExtent|childAspectRatio)\s*[:=]\s*-?(?:[1-9]|0\.\d)'),
   ),
-  ('hand-picked alpha', RegExp(r'\b(?:alpha|opacity)\s*:\s*(?:\d*\.\d+|[2-9]\d*)')),
+  (
+    'hand-picked alpha',
+    RegExp(r'\b(?:alpha|opacity)\s*:\s*(?:\d*\.\d+|[2-9]\d*)')
+  ),
   ('withOpacity', RegExp(r'\.withOpacity\(')),
   (
     'Material component',
-    RegExp(r'\b(?:ElevatedButton|TextButton|OutlinedButton|IconButton|FloatingActionButton|ListTile|SwitchListTile|Switch|Checkbox|Radio|ChoiceChip|FilterChip|ActionChip|InputChip|Chip|AlertDialog|SimpleDialog|SnackBar|AppBar|Card|Divider|CircularProgressIndicator|LinearProgressIndicator|RefreshIndicator|Dismissible|PopupMenuButton|DropdownButton|TextField|TextFormField)\('),
+    RegExp(
+        r'\b(?:ElevatedButton|TextButton|OutlinedButton|IconButton|FloatingActionButton|ListTile|SwitchListTile|Switch|Checkbox|Radio|ChoiceChip|FilterChip|ActionChip|InputChip|Chip|AlertDialog|SimpleDialog|SnackBar|AppBar|Card|Divider|CircularProgressIndicator|LinearProgressIndicator|RefreshIndicator|Dismissible|PopupMenuButton|DropdownButton|TextField|TextFormField)\('),
   ),
-  ('Material route helper', RegExp(r'\b(?:showModalBottomSheet|showDialog|showDatePicker|showTimePicker|showMenu)\s*[<(]')),
+  (
+    'Material route helper',
+    RegExp(
+        r'\b(?:showModalBottomSheet|showDialog|showDatePicker|showTimePicker|showMenu)\s*[<(]')
+  ),
   ('ScaffoldMessenger', RegExp(r'\bScaffoldMessenger\b')),
 ];
 
 /// Files that draw: feature presentation (not its providers), shared widgets,
 /// the app shell and the root widget.
 bool isUiPath(String path) =>
-    (path.startsWith('lib/features/') && path.contains('/presentation/') && !path.contains('/presentation/providers/')) ||
+    (path.startsWith('lib/features/') &&
+        path.contains('/presentation/') &&
+        !path.contains('/presentation/providers/')) ||
     path.startsWith('lib/core/widgets/') ||
     path.startsWith('lib/app/') ||
     path == 'lib/my_app.dart';
@@ -65,6 +82,20 @@ List<String> violations(String path, String source) => <String>[
 final RegExp _designSystemFile = RegExp(r'^lib/core/design/astr_[^/]*\.dart$');
 
 void main() {
+  test('the allow-list is empty', () => expect(notYetMigrated, isEmpty));
+  test('no old design names in test/', () {
+    final RegExp oldNames = colourRules.last.$2;
+    final List<String> offenders = Directory('test')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((File f) =>
+            f.path.endsWith('.dart') &&
+            !f.path.endsWith('token_guard_test.dart'))
+        .where((File f) => oldNames.hasMatch(f.readAsStringSync()))
+        .map((File f) => f.path)
+        .toList();
+    expect(offenders, isEmpty);
+  });
   final List<File> files = Directory('lib')
       .listSync(recursive: true)
       .whereType<File>()
@@ -78,16 +109,20 @@ void main() {
   test('no raw colours or sizes outside the allow-list', () {
     final List<String> offenders = <String>[
       for (final File f in files)
-        if (!notYetMigrated.contains(f.path) && violations(f.path, f.readAsStringSync()).isNotEmpty)
+        if (!notYetMigrated.contains(f.path) &&
+            violations(f.path, f.readAsStringSync()).isNotEmpty)
           '${f.path}: ${violations(f.path, f.readAsStringSync()).join(', ')}',
     ];
-    expect(offenders, isEmpty, reason: 'Use AstrRoles, AstrText, the Astr scale and components.');
+    expect(offenders, isEmpty,
+        reason: 'Use AstrRoles, AstrText, the Astr scale and components.');
   });
 
   test('migrated files leave the allow-list', () {
     final List<String> clean = <String>[
       for (final String path in notYetMigrated)
-        if (!File(path).existsSync() || violations(path, File(path).readAsStringSync()).isEmpty) path,
+        if (!File(path).existsSync() ||
+            violations(path, File(path).readAsStringSync()).isEmpty)
+          path,
     ];
     expect(clean, isEmpty, reason: 'Remove these from notYetMigrated.');
   });
@@ -124,10 +159,12 @@ void main() {
     flags('Theme.of(context).textTheme', 'theme lookup');
     passes('AstrTheme.dark', 'theme lookup');
     flags('EdgeInsets.all(16)', 'numeric EdgeInsets');
-    flags('EdgeInsets.symmetric(horizontal: AstrSpace.f8, vertical: 4)', 'numeric EdgeInsets');
+    flags('EdgeInsets.symmetric(horizontal: AstrSpace.f8, vertical: 4)',
+        'numeric EdgeInsets');
     flags('EdgeInsets.fromLTRB(AstrSpace.f8, 0, 0, 0)', 'numeric EdgeInsets');
     passes('EdgeInsets.all(AstrSpace.f21)', 'numeric EdgeInsets');
-    passes('EdgeInsets.only(left: AstrSpace.f8 + AstrSpace.f5)', 'numeric EdgeInsets');
+    passes('EdgeInsets.only(left: AstrSpace.f8 + AstrSpace.f5)',
+        'numeric EdgeInsets');
     flags('const SizedBox(height: 8)', 'numeric SizedBox');
     passes('const SizedBox(height: AstrSpace.f8)', 'numeric SizedBox');
     flags('Radius.circular(12)', 'numeric radius');
@@ -167,10 +204,12 @@ void main() {
 
     // Scope: UI rules skip logic files; colour rules do not.
     passes('fontSize: 12', 'font size', path: logic);
-    passes('fontSize: 12', 'font size', path: 'lib/features/x/presentation/providers/x.dart');
+    passes('fontSize: 12', 'font size',
+        path: 'lib/features/x/presentation/providers/x.dart');
     flags('fontSize: 12', 'font size', path: 'lib/core/widgets/x.dart');
     flags('fontSize: 12', 'font size', path: 'lib/app/router/x.dart');
     flags('fontSize: 12', 'font size', path: 'lib/my_app.dart');
-    flags('Color(0xFF000000)', 'hex colour', path: 'lib/features/x/presentation/providers/x.dart');
+    flags('Color(0xFF000000)', 'hex colour',
+        path: 'lib/features/x/presentation/providers/x.dart');
   });
 }

@@ -60,8 +60,6 @@ abstract final class AstrTheme {
       fontFamily: 'Inter',
       textTheme: text,
       iconTheme: IconThemeData(color: AstrRoles.text, size: AstrSize.icon),
-      dividerTheme: DividerThemeData(color: AstrRoles.hair, thickness: AstrSize.hairline, space: AstrSpace.f1),
-      progressIndicatorTheme: ProgressIndicatorThemeData(color: AstrRoles.accent, linearTrackColor: AstrRoles.track),
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: AstrRoles.accent,
         selectionColor: AstrRoles.accent.withValues(alpha: Mag.m3),
@@ -70,14 +68,9 @@ abstract final class AstrTheme {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: AstrRoles.ink.withValues(alpha: 0),
         modalBarrierColor: AstrRoles.fill,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AstrRadius.f21))),
-      ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: AstrRoles.ink,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AstrRadius.f21),
-          side: BorderSide(color: AstrRoles.hairStrong),
-        ),
+        shape: const RoundedRectangleBorder(
+            borderRadius:
+                BorderRadius.vertical(top: Radius.circular(AstrRadius.f21))),
       ),
     );
   }

@@ -12,7 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final ThemeData theme = AstrTheme.dark;
 
-  test('dark ground is deep space 950; surface and text come from the roles', () {
+  test('dark ground is deep space 950; surface and text come from the roles',
+      () {
     expect(theme.brightness, Brightness.dark);
     expect(theme.scaffoldBackgroundColor, AstrColors.deepSpace[950]);
     expect(theme.canvasColor, AstrColors.deepSpace[950]);
@@ -36,7 +37,14 @@ void main() {
     expect(theme.bottomSheetTheme.modalBarrierColor, AstrRoles.fill);
   });
 
-  test('system overlay: clear status bar, ground navigation bar, light icons', () {
+  test('unused Material subthemes are omitted', () {
+    expect(theme.dividerTheme.color, isNull);
+    expect(theme.dialogTheme.backgroundColor, isNull);
+    expect(theme.progressIndicatorTheme.color, isNull);
+  });
+
+  test('system overlay: clear status bar, ground navigation bar, light icons',
+      () {
     final SystemUiOverlayStyle overlay = AstrTheme.overlay;
     expect(overlay.statusBarColor!.a, 0);
     expect(overlay.statusBarIconBrightness, Brightness.light);
