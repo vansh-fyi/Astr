@@ -11,6 +11,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  for (final (ObjectDetailState state, String title) in <(ObjectDetailState, String)>[
+    (const ObjectDetailState(isLoading: true), 'Loading object'),
+    (const ObjectDetailState(error: 'offline'), 'Object unavailable'),
+    (const ObjectDetailState(), 'Object not found'),
+  ]) {
+    testWidgets(title, (WidgetTester tester) async {
+      await tester.pumpWidget(ProviderScope(overrides: <Override>[
+        objectDetailNotifierProvider('missing').overrideWith((ref) => FixedDetail(state)),
+      ], child: const MaterialApp(home: ObjectDetailScreen(objectId: 'missing'))));
+      await tester.pump();
+      expect(find.text(title), findsOneWidget);
+    });
+  }
   // Mock object data
   const CelestialObject tObject = CelestialObject(
     id: 'mars',
@@ -123,6 +136,12 @@ class FakeObjectDetailNotifier extends StateNotifier<ObjectDetailState>
   @override
   Future<void> loadObject() async {} // No-op
   
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class FixedDetail extends StateNotifier<ObjectDetailState> implements ObjectDetailNotifier {
+  FixedDetail(super.state);
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
