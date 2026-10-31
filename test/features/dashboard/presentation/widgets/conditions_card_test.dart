@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
 import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
@@ -73,6 +75,19 @@ class FixedObserver extends AstrContextNotifier {
   final GeoLocation location;
   @override
   Future<AstrContext> build() async => AstrContext(selectedDate: DateTime.utc(2025, 1, 1, 20), location: location);
+
+  void select(GeoLocation next) => state = AsyncData<AstrContext>(
+      AstrContext(selectedDate: DateTime.utc(2025, 1, 1, 20), location: next));
+}
+
+class ControlledWeather extends WeatherNotifier {
+  final Map<double, Completer<Weather>> requests = <double, Completer<Weather>>{};
+
+  @override
+  Future<Weather> build() {
+    final AstrContext observer = ref.watch(astrContextProvider).requireValue;
+    return (requests[observer.location.latitude] ??= Completer<Weather>()).future;
+  }
 }
 
 class FailingWeather extends AsyncNotifier<Weather> implements WeatherNotifier {
@@ -97,6 +112,7 @@ void main() {
     GeoLocation observer = london,
     AsyncNotifier<Weather> Function()? weather,
     Override? verdict,
+    FixedObserver? selection,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -104,7 +120,7 @@ void main() {
           nightWindowProvider.overrideWith((Ref ref) async => NoNight(civilDate: DateTime(2025), frameStart: DateTime(2025), frameEnd: DateTime(2025, 1, 2))),
           hourlyForecastProvider.overrideWith((Ref ref) async => <HourlyForecast>[]),
           darknessProvider.overrideWithValue(const AsyncValue<DarknessState>.loading()),
-          astrContextProvider.overrideWith(() => FixedObserver(observer)),
+          astrContextProvider.overrideWith(() => selection ?? FixedObserver(observer)),
           weatherProvider.overrideWith(weather as WeatherNotifier Function()? ?? MockWeatherNotifier.new),
           verdict ??
               skyVerdictProvider.overrideWith((Ref ref) async => const DataEnvelope<SkyVerdict>(
@@ -156,6 +172,34 @@ void main() {
     await pump(tester, weather: FailingWeather.new);
     expect(find.text('Weather unavailable'), findsOneWidget);
     expect(find.text('0%'), findsNothing);
+  });
+
+  testWidgets('new observer hides old cloud in the first frame and rejects late A', (WidgetTester tester) async {
+    final FixedObserver selection = FixedObserver(london);
+    final ControlledWeather weather = ControlledWeather();
+    await pump(tester, selection: selection, weather: () => weather);
+    weather.requests[london.latitude]!.complete(const Weather(cloudCover: 25));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('25%'), findsOneWidget);
+
+    final ProviderContainer container = ProviderScope.containerOf(tester.element(find.byType(ConditionsCard)));
+    weather.requests[london.latitude] = Completer<Weather>();
+    container.invalidate(weatherProvider);
+    await tester.pump();
+    expect(find.text('25%'), findsOneWidget, reason: 'same-input refresh remains quiet');
+    selection.select(delhi);
+    await tester.pump();
+    expect(find.text('25%'), findsNothing, reason: 'B must not inherit A cloud');
+    expect(find.text('Cloud Cover'), findsOneWidget);
+    weather.requests[london.latitude]!.complete(const Weather(cloudCover: 80));
+    await tester.pump();
+    expect(find.text('80%'), findsNothing);
+    weather.requests[delhi.latitude]!.complete(const Weather(cloudCover: 0));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('0%'), findsOneWidget, reason: 'genuine zero remains measured data');
+    expect(find.text('Updating'), findsNothing);
   });
 
   testWidgets('Explore opens the shared atmospherics sheet', (WidgetTester tester) async {

@@ -30,6 +30,16 @@ int _lit(WidgetTester tester, Finder rating) =>
     _bars(tester, rating).where((ShapeDecoration d) => d.color == AstrRoles.accent).length;
 
 void main() {
+  testWidgets('cloud loading has a static value placeholder under reduced motion', (WidgetTester tester) async {
+    final SemanticsHandle semantics = tester.ensureSemantics();
+    await tester.pumpWidget(_host(const AstrCloudBar(value: 25, state: AstrCloudBarState.loading), still: true));
+    expect(find.text('25%'), findsNothing);
+    expect(find.bySemanticsLabel('Cloud cover loading'), findsOneWidget);
+    expect(tester.getSize(find.bySemanticsLabel('Cloud cover loading')), const Size(AstrSpace.f55, AstrSpace.f13));
+    await tester.pumpAndSettle();
+    semantics.dispose();
+  });
+
   group('AstrSpinner', () {
     testWidgets('a 13 ring named Loading', (WidgetTester tester) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
