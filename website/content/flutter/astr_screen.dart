@@ -2,11 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'astr_colors.dart';
+import 'astr_feedback.dart';
 import 'astr_glass.dart';
+import 'astr_gradients.dart';
+import 'astr_layout.dart';
 import 'astr_nav.dart';
+import 'astr_opacity.dart';
 import 'astr_roles.dart';
 import 'astr_spacing.dart';
 import 'astr_theme.dart';
+import 'astr_widgets.dart';
 
 /// The frame of a screen: the page ground, an optional sky [background]
 /// behind everything, a fixed [header], and the [body] under it, with
@@ -179,6 +184,150 @@ class AstrSectionHeader extends StatelessWidget {
         ),
         if (trailing != null) trailing!,
       ],
+    );
+  }
+}
+
+/// The startup composition (`AppStartup`): the actual app [logo] at 89 and the
+/// Astr wordmark at display step 4, 13 apart, over the page ground and the
+/// deep space three hundred extinction sky; 34 below them, the turning star
+/// spinner with the caller's real-work [status] 8 under it.
+///
+/// The logo and the name fade in together over 300 ms; only the separate star
+/// turns, and the brand is never rotated or recoloured. Reduced motion shows
+/// the final brand at once and holds the star. Nothing here is timed: the
+/// caller sets [status] only while that work runs, and removes the composition
+/// as soon as the app is usable, even before the fade ends.
+///
+/// A critical [failure] replaces the star and status with the shared error
+/// [AstrStatus]; Retry appears only with [onRetry], when retrying can recover.
+/// The cluster is centred in the safe area and scrolls instead of clipping on
+/// a short screen or at large text.
+class AstrStartup extends StatefulWidget {
+  const AstrStartup({
+    super.key,
+    required this.logo,
+    this.status,
+    this.failure,
+    this.onRetry,
+    this.retryLabel = 'Retry',
+  });
+
+  /// The actual app icon, such as `AssetImage('assets/favicon/Icon.png')`.
+  final ImageProvider logo;
+
+  /// The step running now, such as Loading sky data. Null shows no message.
+  final String? status;
+
+  /// A failure that stops initialization. Replaces the star and [status].
+  final String? failure;
+
+  /// Retries the failed initialization. Shown with [failure] only.
+  final VoidCallback? onRetry;
+  final String retryLabel;
+
+  @override
+  State<AstrStartup> createState() => _AstrStartupState();
+}
+
+class _AstrStartupState extends State<AstrStartup> with SingleTickerProviderStateMixin {
+  // The shared 300 ms feedback motion, from the transparent endpoint to full.
+  late final AnimationController _fade =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 300));
+  late final Animation<double> _opacity = CurvedAnimation(parent: _fade, curve: Curves.easeOut);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _fade.value = Mag.m0;
+    } else if (_fade.isDismissed) {
+      _fade.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _fade.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final String? failure = widget.failure;
+    final String? status = widget.status;
+    final VoidCallback? retry = widget.onRetry;
+    final EdgeInsets padding = EdgeInsets.fromLTRB(
+        AstrSpace.f21, AstrSpace.f21, AstrSpace.f21, AstrSpace.f21 + MediaQuery.paddingOf(context).bottom);
+
+    return AstrScreen(
+      underNavBar: false,
+      background: Opacity(
+        opacity: Mag.m3,
+        child: DecoratedBox(decoration: BoxDecoration(gradient: AstrGradients.extinction(AstrColors.deepSpace[300]!))),
+      ),
+      body: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) => SingleChildScrollView(
+          padding: padding,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: (constraints.maxHeight - padding.vertical).clamp(0, double.infinity)),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: AstrLayout.w377),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    FadeTransition(
+                      opacity: _opacity,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          // The wordmark below already names the screen.
+                          ExcludeSemantics(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(AstrRadius.f21),
+                              child: Image(image: widget.logo, width: AstrSize.markLarge, height: AstrSize.markLarge),
+                            ),
+                          ),
+                          const SizedBox(height: AstrSpace.f13),
+                          Semantics(
+                            header: true,
+                            child: Text('Astr', textAlign: TextAlign.center, style: AstrText.display(4)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AstrSpace.f34),
+                    Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: failure != null
+                          ? AstrStatus(
+                              kind: AstrStatusKind.error,
+                              title: failure,
+                              actionLabel: retry == null ? null : widget.retryLabel,
+                              onAction: retry,
+                            )
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                const AstrSpinner(shape: AstrSpinnerShape.star),
+                                if (status != null) ...<Widget>[
+                                  const SizedBox(height: AstrSpace.f8),
+                                  Text(status,
+                                      textAlign: TextAlign.center,
+                                      style: AstrText.body.copyWith(color: AstrRoles.muted)),
+                                ],
+                              ],
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

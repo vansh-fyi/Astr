@@ -125,6 +125,21 @@
 .app-spinner.is-star > svg { display: block; width: var(--spacing-f21); height: var(--spacing-f21); fill: currentColor; }
 .app-spinner.is-still { animation: none; }
 @keyframes app-spin { to { transform: rotate(360deg); } }
+
+/* Startup: the brand over the deep space 300 extinction sky at magnitude three, then the star and the real step. */
+.app-startup { position: relative; isolation: isolate; width: 100%; height: 100%; overflow-y: auto; background-color: var(--color-deep-space-950); color: var(--c-text); }
+.app-startup-sky { position: absolute; inset: 0; z-index: -1; --grad-color: var(--color-deep-space-300); opacity: var(--mag-3); pointer-events: none; }
+.app-startup-body { min-height: 100%; box-sizing: border-box; padding: var(--spacing-f21); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--spacing-f34); text-align: center; }
+.app-startup-brand { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-f13); animation: app-startup-fade 0.3s ease-out both; }
+.app-startup-logo { display: block; width: var(--spacing-f89); height: var(--spacing-f89); border-radius: var(--radius-f21); }
+.app-startup-name { margin: 0; font-family: var(--font-satoshi), sans-serif; font-size: var(--text-s4); line-height: var(--text-s4--line-height); letter-spacing: var(--text-s4--letter-spacing); font-weight: 700; color: var(--c-text); }
+.app-startup-status { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-f8); width: 100%; max-width: var(--container-f377); }
+.app-startup-status > .app-body { color: var(--c-muted); overflow-wrap: break-word; }
+.app-startup-frame { width: min(100%, var(--container-f377)); height: var(--container-f610); margin-inline: auto; border-radius: var(--radius-f21); overflow: hidden; }
+.app-startup-frame.is-short { height: var(--container-f233); }
+.app-startup.is-still .app-startup-brand { animation: none; }
+@keyframes app-startup-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .app-startup-brand { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .app-spinner { animation: none; } .app-cloudbar-fill { transition: none; } }
 
 .app-cells { display: flex; gap: var(--spacing-f8); }

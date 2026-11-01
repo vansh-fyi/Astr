@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import "./app-ui.css";
 import { AppButton, AppIconTile, Glyph, type GlyphName } from "./app-icons";
 import { AppSpinner } from "./app-foundations";
+import { AppStatus } from "./app-feedback";
 
 /** The dark app surface that every widget sits on. */
 export function AppStage({ children, column }: { children: ReactNode; column?: boolean }) {
@@ -325,6 +326,33 @@ export function AppSkyState({ state, note }: { state: SkyStateKey; note?: string
       <div>
         <div className="app-heading">{label}</div>
         {note && <div className="app-label-sm">{note}</div>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Startup (`AstrStartup`): the actual app icon at 89 and the Astr wordmark at step 4 over the deep space 300
+ * extinction sky, then the separate turning star with the caller's real-work status, or the critical failure
+ * with Retry. The logo and the name fade in together over 300 ms; nothing is timed, so the caller sets the status
+ * only while that work runs and removes the composition as soon as the app is usable.
+ */
+export function AppStartup({ status, failure, onRetry, retryLabel = "Retry", logo = "/astr-icon.png", still = false }: {
+  status?: string; failure?: string; onRetry?: () => void; retryLabel?: string; logo?: string; still?: boolean;
+}) {
+  return (
+    <div className={`app-ui app-startup${still ? " is-still" : ""}`}>
+      <div className="app-startup-sky gradient-extinction" aria-hidden="true" />
+      <div className="app-startup-body">
+        <div className="app-startup-brand">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="app-startup-logo" src={logo} alt="" />
+          <p className="app-startup-name" role="heading" aria-level={2}>Astr</p>
+        </div>
+        <div className="app-startup-status" aria-live="polite">
+          {failure ? <AppStatus kind="error" title={failure} actionLabel={onRetry ? retryLabel : undefined} onAction={onRetry} />
+            : <><AppSpinner shape="star" still={still} />{status && <p className="app-body">{status}</p>}</>}
+        </div>
       </div>
     </div>
   );
