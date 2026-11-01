@@ -72,7 +72,7 @@ class AstrCloudBar extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
             Text(message ?? 'Weather unavailable',
-                style: AstrText.labelMd.copyWith(color: AstrRoles.error)),
+                style: AstrText.labelMd.copyWith(color: AstrRoles.muted)),
             _AstrCloudRetry(onPressed: onRetry),
           ],
         ),
@@ -144,26 +144,16 @@ class _AstrCloudRetry extends StatelessWidget {
         onPressed: onPressed,
         builder: (BuildContext context, AstrPressState state) => AstrFocusRing(
           visible: state.focused,
-          color: AstrRoles.error,
+          color: AstrRoles.text,
           radius: BorderRadius.circular(AstrRadius.f5),
-          child: Container(
-            constraints: const BoxConstraints(
-                minWidth: AstrSpace.f55, minHeight: AstrSpace.f55),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AstrRadius.f5),
-              color: state.pressed
-                  ? AstrRoles.error.withValues(alpha: Mag.m5)
-                  : state.hovered
-                      ? AstrRoles.error.withValues(alpha: Mag.m8)
-                      : null,
-            ),
-            child: Text('Retry',
-                style: AstrText.labelMd.copyWith(
-                    color: AstrRoles.error,
-                    decoration: TextDecoration.underline,
-                    decorationColor: AstrRoles.error)),
-          ),
+          child: Text('Retry',
+              style: AstrText.labelMd.copyWith(
+                  color: state.pressed ? AstrRoles.muted : AstrRoles.text,
+                  decoration: TextDecoration.underline,
+                  decorationThickness:
+                      state.hovered ? AstrSpace.f2 : AstrSpace.f1,
+                  decorationColor:
+                      state.pressed ? AstrRoles.muted : AstrRoles.text)),
         ),
       );
 }

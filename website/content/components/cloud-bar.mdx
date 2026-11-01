@@ -47,7 +47,7 @@ AstrCloudBar(value: null, state: AstrCloudBarState.error, message: 'Weather unav
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-cloudbar", ".app-cloudbar-head", ".app-cloudbar-track", ".app-cloudbar-fill", ".app-cloudbar-track.is-unavailable", ".app-cloudbar-problem", ".app-cloudbar-error", ".app-cloudbar-retry", ".app-spinner"]} />
 </CodeTabs>
 
-<DocNote>ConditionsCard compares the captured scientific input before showing cloud data. Changed input shows the shared spinner and empty track immediately; reduced motion holds the ring still. Same-input refreshes remain quiet. On failure the empty track remains at magnitude two, with a factual message in the error role and an underlined Retry action. Retry invokes the supplied callback; the app refreshes the selected location through WeatherNotifier.refresh. The playground demonstrates recovery using its selected example percentage; it does not fetch live weather. No exclamation icon or fabricated zero is shown.</DocNote>
+<DocNote>ConditionsCard compares the captured scientific input before showing cloud data. Changed input shows the shared spinner and empty track immediately; reduced motion holds the ring still. Same-input refreshes remain quiet. On failure the empty track remains at magnitude two, with a factual message in the muted Space Grey role and an inline underlined Retry action. Retry invokes the supplied callback; the app refreshes the selected location through WeatherNotifier.refresh. Retry has no minimum width, minimum height or filled hover/pressed chrome. Its text footprint does not change row geometry; long messages may wrap naturally. Web expands its pointer area transparently without affecting layout. Flutter uses the existing keyboard/semantics pressable at the natural inline text footprint, since its existing hit-target wrapper would enlarge layout. The playground demonstrates recovery using its selected example percentage; it does not fetch live weather. No exclamation icon or fabricated zero is shown.</DocNote>
 
 </DocSection>
 
@@ -82,7 +82,7 @@ AstrCloudBar(value: null, state: AstrCloudBarState.error, message: 'Weather unav
     "onRetry",
     "callback / VoidCallback",
     "none",
-    "Retry action; disabled without a callback. Uses error-tone underline, hover/pressed fill, focus ring and 55 hit area."
+    "Retry action; disabled without a callback. Inline Space Grey hyperlink appearance; text/focus states only, no button box or added row height."
   ]
 ]}
 />
@@ -102,9 +102,9 @@ AstrCloudBar(value: null, state: AstrCloudBarState.error, message: 'Weather unav
   ],
   [
     "Error track and recovery",
-    "--mag-2, --c-error, --spacing-f55, --radius-f5",
-    "Mag.m2, AstrRoles.error, AstrSpace.f55, AstrRadius.f5",
-    "Empty dimmed track; factual cause and underlined Retry with a 55 hit target"
+    "--mag-2, --c-muted, --c-text",
+    "Mag.m2, AstrRoles.muted, AstrRoles.text",
+    "Empty dimmed track; muted factual cause and natural-size inline Retry. Red is reserved for critical errors."
   ],
   [
     "Surface",
