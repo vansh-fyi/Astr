@@ -10,11 +10,14 @@ import 'package:astr/core/widgets/red_mode_overlay.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Widget _host(Widget child, {bool still = false}) => MaterialApp(
+Widget _host(Widget child, {bool still = false, double textScale = 1}) =>
+    MaterialApp(
       home: Scaffold(
         body: Builder(
           builder: (BuildContext context) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(disableAnimations: still),
+            data: MediaQuery.of(context).copyWith(
+                disableAnimations: still,
+                textScaler: TextScaler.linear(textScale)),
             child: Center(child: child),
           ),
         ),
@@ -47,7 +50,7 @@ void main() {
             child: AstrCloudBar(value: null, state: AstrCloudBarState.loading)),
       ),
     ))));
-    expect(find.bySemanticsLabel('Cloud cover loading'), findsOneWidget);
+    expect(find.bySemanticsLabel('Loading'), findsOneWidget);
     expect(find.byType(ColorFiltered), findsOneWidget);
     expect(find.text('0%'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -55,18 +58,51 @@ void main() {
   });
 
   testWidgets(
-      'cloud loading has a static value placeholder under reduced motion',
+      'cloud loading uses the static shared spinner under reduced motion',
       (WidgetTester tester) async {
     final SemanticsHandle semantics = tester.ensureSemantics();
     await tester.pumpWidget(_host(
         const AstrCloudBar(value: 25, state: AstrCloudBarState.loading),
         still: true));
     expect(find.text('25%'), findsNothing);
-    expect(find.bySemanticsLabel('Cloud cover loading'), findsOneWidget);
-    expect(tester.getSize(find.bySemanticsLabel('Cloud cover loading')),
-        const Size(AstrSpace.f55, AstrSpace.f13));
+    expect(find.byType(AstrSpinner), findsOneWidget);
+    expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+    expect(tester.getSize(find.byType(AstrSpinner)),
+        const Size.square(AstrSpace.f13));
     await tester.pumpAndSettle();
     semantics.dispose();
+  });
+
+  testWidgets('cloud failure retains a dimmed empty track and factual recovery',
+      (WidgetTester tester) async {
+    int retries = 0;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(_host(
+        RedModeOverlay(
+            enabled: true,
+            child: AstrCloudBar(
+                value: null,
+                state: AstrCloudBarState.error,
+                message: 'Weather request timed out',
+                onRetry: () => retries++)),
+        textScale: 2));
+    expect(tester.takeException(), isNull);
+    expect(find.text('!'), findsNothing);
+    expect(find.text('Weather request timed out'), findsOneWidget);
+    final Finder track = find.descendant(
+        of: find.byType(AstrCloudBar),
+        matching: find.byWidgetPredicate(
+            (Widget w) => w is Opacity && w.opacity == Mag.m2));
+    expect(track, findsOneWidget);
+    expect(tester.getSize(track).height, AstrSpace.f8);
+    expect(
+        find.descendant(of: track, matching: find.byType(FractionallySizedBox)),
+        findsNothing);
+    await tester.tap(find.text('Retry'));
+    expect(retries, 1);
   });
 
   group('AstrSpinner', () {

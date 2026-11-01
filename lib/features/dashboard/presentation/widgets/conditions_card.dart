@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_widgets.dart';
+import '../../../../core/error/failure.dart';
 import '../../../../core/providers/observer_input_provider.dart';
 import '../../../catalog/domain/entities/celestial_object.dart';
 import '../../../catalog/presentation/providers/object_detail_notifier.dart';
@@ -69,7 +72,10 @@ class ConditionsCard extends ConsumerWidget {
           : weather.hasError
               ? AstrCloudBarState.error
               : AstrCloudBarState.loading,
-      cloudMessage: weather.hasError ? 'Weather unavailable' : null,
+      cloudMessage: weather.hasError ? _weatherProblem(weather.error) : null,
+      onCloudRetry: weather.hasError
+          ? () => unawaited(ref.read(weatherProvider.notifier).refresh())
+          : null,
       sunrise: local(sun?['rise']),
       sunset: local(sun?['set']),
       moonrise: local(moon?['rise']),
@@ -78,6 +84,13 @@ class ConditionsCard extends ConsumerWidget {
           context: context, builder: (_) => const AtmosphericsSheet()),
     );
   }
+
+  static String _weatherProblem(Object? error) => switch (error) {
+        TimeoutFailure() => 'Weather request timed out',
+        CacheFailure() => 'Weather unavailable for this time',
+        ServerFailure() => 'Weather service unavailable',
+        _ => 'Weather unavailable',
+      };
 
   /// Dark hours and moon time over them (docs/astr_sky_synthesis.md, Moon time).
   static String _facts(SkyVerdict? v) {

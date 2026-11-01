@@ -16,6 +16,8 @@ import 'package:astr/features/dashboard/domain/entities/weather.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
 import 'package:astr/features/dashboard/presentation/widgets/conditions_card.dart';
 import 'package:flutter/material.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:astr/features/dashboard/domain/repositories/i_weather_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -102,21 +104,10 @@ class FailingWeather extends AsyncNotifier<Weather> implements WeatherNotifier {
   Future<void> refresh() async {}
 }
 
-class RecoveringWeather extends FailingWeather {
-  int retries = 0;
-  @override
-  Future<Weather> build() async => throw const TimeoutFailure('Request timed out');
-  @override
-  Future<void> refresh() async {
-    retries++;
-    state = const AsyncData<Weather>(Weather(cloudCover: 0));
-  }
-}
+class RetryWeatherRepository extends Mock implements IWeatherRepository {}
 
 void main() {
   setUpAll(tz_data.initializeTimeZones);
-
-
 
   final CelestialObject sunObject = CelestialObject(
       id: 'sun',
@@ -139,6 +130,8 @@ void main() {
     AsyncNotifier<Weather> Function()? weather,
     Override? verdict,
     FixedObserver? selection,
+    IWeatherRepository? repository,
+    bool useRealWeather = false,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -147,8 +140,11 @@ void main() {
               civilDate: DateTime(2025),
               frameStart: DateTime(2025),
               frameEnd: DateTime(2025, 1, 2))),
-          hourlyForecastProvider
-              .overrideWith((Ref ref) async => <HourlyForecast>[]),
+          if (!useRealWeather)
+            hourlyForecastProvider
+                .overrideWith((Ref ref) async => <HourlyForecast>[]),
+          if (repository != null)
+            weatherRepositoryProvider.overrideWithValue(repository),
           darknessProvider
               .overrideWithValue(const AsyncValue<DarknessState>.loading()),
           astrContextProvider
@@ -185,15 +181,43 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('cloud Retry calls weather refresh and reveals recovered measurement', (WidgetTester tester) async {
-    final RecoveringWeather weather = RecoveringWeather();
-    await pump(tester, weather: () => weather);
+  testWidgets(
+      'cloud Retry calls weather refresh and reveals recovered measurement',
+      (WidgetTester tester) async {
+    final RetryWeatherRepository source = RetryWeatherRepository();
+    final Completer<List<HourlyForecast>> fetched =
+        Completer<List<HourlyForecast>>();
+    int attempts = 0;
+    when(() => source.getHourlyForecast(london)).thenAnswer((_) async {
+      attempts++;
+      return attempts == 1
+          ? const Left<Failure, List<HourlyForecast>>(
+              TimeoutFailure('Timed out'))
+          : Right<Failure, List<HourlyForecast>>(await fetched.future);
+    });
+    await pump(tester,
+        weather: WeatherNotifier.new, repository: source, useRealWeather: true);
+    expect(find.text('Weather request timed out'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
     expect(find.text('!'), findsNothing);
     await tester.tap(find.text('Retry'));
     await tester.pump();
     await tester.pump();
-    expect(weather.retries, 1);
+    expect(attempts, 2, reason: 'Retry must issue a new repository fetch');
+    expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    fetched.complete(<HourlyForecast>[
+      HourlyForecast(
+          time: DateTime.utc(2025, 1, 1, 20),
+          cloudCover: 0,
+          temperatureC: 10,
+          humidity: 50,
+          windSpeedKph: 5,
+          seeingScore: 3,
+          seeingLabel: 'Fair')
+    ]);
+    await tester.pump();
+    await tester.pump();
     expect(find.text('0%'), findsOneWidget);
     expect(find.text('Retry'), findsNothing);
   });
