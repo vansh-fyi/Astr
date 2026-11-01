@@ -8,6 +8,7 @@ import 'package:astr/core/design/astr_spacing.dart';
 import 'package:astr/core/design/astr_theme.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -369,6 +370,94 @@ void main() {
     });
   });
   group('AstrToast', () {
+    testWidgets('an empty message shows no toast shell',
+        (WidgetTester tester) async {
+      late BuildContext c;
+      await tester.pumpWidget(host(Builder(builder: (BuildContext context) {
+        c = context;
+        return const SizedBox.shrink();
+      })));
+      showAstrToast(c, '   ');
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrToast), findsNothing);
+      await tester.pumpWidget(host(const AstrToast(message: '')));
+      expect(find.byType(BackdropFilter), findsNothing);
+    });
+    testWidgets('long factual text wraps completely inside the measure at 200% text',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const String message = 'This saved place could not be updated because the device storage is full. Free some space and try again.';
+      late BuildContext c;
+      await tester.pumpWidget(MaterialApp(theme: AstrTheme.dark,
+          builder: (BuildContext context, Widget? child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(2), disableAnimations: true),
+              child: child!),
+          home: Scaffold(body: Builder(builder: (BuildContext context) {
+            c = context;
+            return const SizedBox.shrink();
+          }))));
+      showAstrToast(c, message, kind: AstrToastKind.error);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.renderObject<RenderParagraph>(find.text(message)).didExceedMaxLines, isFalse);
+      final Rect toast = tester.getRect(find.byType(AstrToast));
+      expect(toast.width, lessThanOrEqualTo(AstrLayout.w377));
+      expect(toast.left, greaterThanOrEqualTo(AstrSpace.f21));
+      expect(toast.right, lessThanOrEqualTo(390 - AstrSpace.f21));
+      expect(toast.bottom, closeTo(844 - AstrNavBar.height - AstrSpace.f34, 0.01));
+    });
+    testWidgets('assistive technology can dismiss the announced toast',
+        (WidgetTester tester) async {
+      final SemanticsHandle handle = tester.ensureSemantics();
+      late BuildContext c;
+      await tester.pumpWidget(host(Builder(builder: (BuildContext context) {
+        c = context;
+        return const SizedBox.shrink();
+      })));
+      showAstrToast(c, 'Place saved');
+      await tester.pumpAndSettle();
+      final SemanticsNode node = tester.getSemantics(find.byType(AstrToast));
+      expect(node, containsSemantics(isLiveRegion: true, label: 'Place saved', hasTapAction: true));
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.tap);
+      await tester.pump();
+      expect(find.byType(AstrToast), findsNothing);
+      handle.dispose();
+    });
+    testWidgets('many messages replace one toast and leave no stale overlay',
+        (WidgetTester tester) async {
+      late BuildContext c;
+      await tester.pumpWidget(host(Builder(builder: (BuildContext context) {
+        c = context;
+        return const SizedBox.shrink();
+      })));
+      showAstrToast(c, 'First');
+      showAstrToast(c, 'Second');
+      showAstrToast(c, 'Third', kind: AstrToastKind.error);
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrToast), findsOneWidget);
+      expect(find.text('Third'), findsOneWidget);
+      await tester.tap(find.text('Third'));
+      await tester.pump();
+      expect(find.byType(AstrToast), findsNothing);
+      await tester.pump(const Duration(seconds: 6));
+      expect(tester.takeException(), isNull);
+      // An overlay torn down before its toast ever built leaves nothing to remove twice.
+      showAstrToast(c, 'Torn down');
+      await tester.pumpWidget(host(Builder(builder: (BuildContext context) {
+        c = context;
+        return const SizedBox.shrink();
+      })));
+      showAstrToast(c, 'Fresh');
+      await tester.pumpAndSettle();
+      expect(find.text('Fresh'), findsOneWidget);
+      expect(find.text('Torn down'), findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.byType(AstrToast), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
     testWidgets('info expires at 3 seconds; error lasts 5 and announces Error',
         (WidgetTester tester) async {
       late BuildContext c;
