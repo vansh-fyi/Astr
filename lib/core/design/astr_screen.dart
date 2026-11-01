@@ -182,3 +182,23 @@ class AstrSectionHeader extends StatelessWidget {
     );
   }
 }
+
+class AstrStartup extends StatelessWidget {
+  const AstrStartup({
+    super.key,
+    required this.logo,
+    this.status,
+    this.failure,
+    this.onRetry,
+    this.retryLabel = 'Retry',
+  });
+
+  final ImageProvider logo;
+  final String? status;
+  final String? failure;
+  final VoidCallback? onRetry;
+  final String retryLabel;
+
+  @override
+  Widget build(BuildContext context) => const AstrScreen(body: SizedBox.shrink());
+}

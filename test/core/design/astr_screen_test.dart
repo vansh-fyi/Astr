@@ -3,15 +3,26 @@
 // stays clear of the top bar and the nav bar, pull-to-refresh is drawn in the
 // text role on ink, and a pushed screen's header has a 34 back tile with a 55
 // hit area, a step-3 title and a muted subtitle. Section headers are small
-// labels with an optional trailing widget.
+// labels with an optional trailing widget. The startup composition (S1,
+// D-12-D-14) is the actual unmodified app icon at 89 and the Astr wordmark at
+// display(4), fading in together over 300 ms, over the extinction sky; then the
+// separate turning star with the caller's real-work status, or the critical
+// failure with Retry. It scrolls rather than clips at 200% text and short
+// heights, and nothing timed drives its status or readiness.
+import 'dart:typed_data';
+
 import 'package:astr/core/design/astr_colors.dart';
+import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_glass.dart';
+import 'package:astr/core/design/astr_gradients.dart';
 import 'package:astr/core/design/astr_layout.dart';
 import 'package:astr/core/design/astr_nav.dart';
+import 'package:astr/core/design/astr_opacity.dart';
 import 'package:astr/core/design/astr_roles.dart';
 import 'package:astr/core/design/astr_screen.dart';
 import 'package:astr/core/design/astr_spacing.dart';
 import 'package:astr/core/design/astr_theme.dart';
+import 'package:astr/core/design/astr_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +39,27 @@ Widget _host(Widget child, {EdgeInsets padding = _viewPadding}) => MaterialApp(
     );
 
 Text _text(WidgetTester tester, String data) => tester.widget<Text>(find.text(data));
+
+/// The actual app icon the launcher uses (pubspec flutter_launcher_icons).
+const AssetImage _logo = AssetImage('assets/favicon/Icon.png');
+
+Widget _startup(Widget child, {bool still = false, double textScale = 1}) => MaterialApp(
+      home: Builder(
+        builder: (BuildContext context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+              padding: _viewPadding, disableAnimations: still, textScaler: TextScaler.linear(textScale)),
+          child: child,
+        ),
+      ),
+    );
+
+/// The fade that carries the logo and the wordmark.
+FadeTransition _brandFade(WidgetTester tester) {
+  final Finder fade = find.ancestor(
+      of: find.text('Astr'), matching: find.descendant(of: find.byType(AstrStartup), matching: find.byType(FadeTransition)));
+  expect(fade, findsWidgets, reason: 'the logo and the wordmark fade in');
+  return tester.widget<FadeTransition>(fade.first);
+}
 
 void main() {
   group('AstrScreen', () {
@@ -154,6 +186,128 @@ void main() {
 
     test('a back action needs a back icon', () {
       expect(() => AstrScreenHeader(title: 'Locations', onBack: () {}), throwsAssertionError);
+    });
+  });
+
+  group('AstrStartup', () {
+    testWidgets('the actual logo and the Astr wordmark sit over the extinction sky', (WidgetTester tester) async {
+      await tester.pumpWidget(_startup(const AstrStartup(logo: _logo, status: 'Loading sky data'), still: true));
+
+      expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor, AstrColors.deepSpace[950]);
+      final Finder sky = find.ancestor(
+          of: find.byWidgetPredicate((Widget w) =>
+              w is DecoratedBox && (w.decoration as BoxDecoration?)?.gradient == AstrGradients.extinction(AstrColors.deepSpace[300]!)),
+          matching: find.byType(Opacity));
+      expect(sky, findsOneWidget, reason: 'the deep space 300 extinction sky behind the brand');
+      expect(tester.widget<Opacity>(sky).opacity, Mag.m3);
+
+      final Finder logo = find.byWidgetPredicate((Widget w) => w is Image && w.image == _logo);
+      expect(logo, findsOneWidget);
+      expect(tester.getSize(logo), const Size.square(AstrSize.markLarge));
+      expect(_text(tester, 'Astr').style, AstrText.display(4));
+      expect(tester.getTopLeft(find.text('Astr')).dy - tester.getBottomLeft(logo).dy, AstrSpace.f13);
+
+      final Finder star = find.byType(AstrSpinner);
+      expect(tester.widget<AstrSpinner>(star).shape, AstrSpinnerShape.star);
+      expect(tester.getTopLeft(star).dy - tester.getBottomLeft(find.text('Astr')).dy, AstrSpace.f34);
+      expect(_text(tester, 'Loading sky data').style, AstrText.body.copyWith(color: AstrRoles.muted));
+      expect(tester.getTopLeft(find.text('Loading sky data')).dy - tester.getBottomLeft(star).dy, AstrSpace.f8);
+      // Centred in the safe area.
+      final double centre = tester.getSize(find.byType(Scaffold)).width / 2;
+      expect(tester.getCenter(logo).dx, centre);
+      expect(tester.getCenter(star).dx, centre);
+    });
+
+    testWidgets('the logo and the name fade in together over 300 ms; only the star turns', (WidgetTester tester) async {
+      await tester.pumpWidget(_startup(const AstrStartup(logo: _logo, status: 'Finding your location')));
+      final FadeTransition fade = _brandFade(tester);
+      expect(find.descendant(of: find.byWidget(fade), matching: find.byWidgetPredicate((Widget w) => w is Image && w.image == _logo)),
+          findsOneWidget);
+      expect(find.descendant(of: find.byWidget(fade), matching: find.byType(AstrSpinner)), findsNothing);
+      expect(find.ancestor(of: find.text('Astr'), matching: find.byType(RotationTransition)), findsNothing);
+      expect(fade.opacity.value, 0);
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(fade.opacity.value, inExclusiveRange(0, 1));
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(fade.opacity.value, 1);
+      expect(find.text('Finding your location'), findsOneWidget);
+    });
+
+    testWidgets('reduced motion shows the final brand at once and holds the star', (WidgetTester tester) async {
+      await tester.pumpWidget(_startup(const AstrStartup(logo: _logo, status: 'Preparing Astr'), still: true));
+      expect(_brandFade(tester).opacity.value, 1);
+      expect(tester.hasRunningAnimations, isFalse);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('status is controlled by the caller, never timed', (WidgetTester tester) async {
+      await tester.pumpWidget(_startup(const AstrStartup(logo: _logo), still: true));
+      expect(find.byType(AstrSpinner), findsOneWidget);
+      await tester.pump(const Duration(seconds: 30));
+      expect(find.byType(Text), findsOneWidget, reason: 'only the wordmark: no invented status or percentage');
+
+      await tester.pumpWidget(_startup(const AstrStartup(logo: _logo, status: 'Loading sky data'), still: true));
+      expect(find.text('Loading sky data'), findsOneWidget);
+      await tester.pumpWidget(_startup(const AstrStartup(logo: _logo, status: 'Finding your location'), still: true));
+      expect(find.text('Loading sky data'), findsNothing);
+      expect(find.text('Finding your location'), findsOneWidget);
+    });
+
+    testWidgets('a critical failure replaces the busy status with the shared error status and Retry', (WidgetTester tester) async {
+      int retries = 0;
+      await tester.pumpWidget(_startup(
+          AstrStartup(logo: _logo, status: 'Loading sky data', failure: 'Astr couldn’t start. Try again.', onRetry: () => retries++),
+          still: true));
+      expect(find.byType(AstrStatus), findsOneWidget);
+      final AstrStatus status = tester.widget<AstrStatus>(find.byType(AstrStatus));
+      expect(status.kind, AstrStatusKind.error);
+      expect(status.title, 'Astr couldn’t start. Try again.');
+      expect(find.byType(AstrSpinner), findsNothing);
+      expect(find.text('Loading sky data'), findsNothing);
+      await tester.tap(find.text('Retry'));
+      expect(retries, 1);
+
+      await tester.pumpWidget(_startup(const AstrStartup(logo: _logo, failure: 'Astr couldn’t start.'), still: true));
+      expect(find.text('Retry'), findsNothing, reason: 'Retry only when the caller can recover');
+    });
+
+    testWidgets('the logo is decorative and the wordmark names the screen', (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_startup(const AstrStartup(logo: _logo, status: 'Loading sky data'), still: true));
+      expect(find.bySemanticsLabel('Astr'), findsOneWidget);
+      expect(tester.getSemantics(find.text('Astr')), containsSemantics(label: 'Astr', isHeader: true));
+      expect(find.bySemanticsLabel(RegExp('Loading sky data')), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('the caller can remove startup before the fade ends', (WidgetTester tester) async {
+      await tester.pumpWidget(_startup(const AstrStartup(logo: _logo, status: 'Loading sky data')));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpWidget(_startup(const SizedBox.shrink()));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    testWidgets('a short screen at 200% text scrolls to the full message instead of clipping', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(377, 377);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const String message = 'Astr couldn’t start because the sky data on this device could not be opened. Try again.';
+      await tester.pumpWidget(_startup(AstrStartup(logo: _logo, failure: message, onRetry: () {}), still: true, textScale: 2));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SingleChildScrollView), findsOneWidget);
+      final Text text = _text(tester, message);
+      expect(text.maxLines, isNull);
+      expect(text.overflow, isNull);
+      await tester.ensureVisible(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(tester.getBottomLeft(find.text('Retry')).dy, lessThanOrEqualTo(tester.getSize(find.byType(Scaffold)).height));
+    });
+
+    testWidgets('the actual launcher icon ships as an asset', (WidgetTester tester) async {
+      final ByteData bytes = (await tester.runAsync(() => rootBundle.load('assets/favicon/Icon.png')))!;
+      expect(bytes.lengthInBytes, greaterThan(0));
     });
   });
 
