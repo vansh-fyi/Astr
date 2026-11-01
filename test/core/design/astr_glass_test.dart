@@ -37,6 +37,32 @@ BoxDecoration _decoration(WidgetTester tester, Finder control) =>
 Rect _box(WidgetTester tester, Finder control) => tester.getRect(_inside<AnimatedContainer>(control).first);
 
 void main() {
+  testWidgets('wrapping recovery button keeps its full label at 200 percent', (WidgetTester tester) async {
+    int presses = 0;
+    final Widget recovery = AstrGlassButton(label: 'Use last-known location',
+        wrapLabel: true, onPressed: () => presses++);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: Center(
+              child: SizedBox(width: AstrSpace.f144 + AstrSpace.f89, child: recovery),
+            ),
+          ),
+        ),
+      ),
+    );
+    final Finder label = find.text('Use last-known location');
+    final Text text = tester.widget<Text>(label);
+    expect(text.maxLines, isNull);
+    expect(text.overflow, isNull);
+    expect(tester.getSize(find.byType(AstrGlassButton)).height,
+        greaterThan(AstrSize.control));
+    expect(tester.takeException(), isNull);
+    await tester.tap(label);
+    expect(presses, 1);
+  });
   final Finder tile = find.byType(AstrGlassTile);
   final Finder button = find.byType(AstrGlassButton);
   final Finder toggle = find.byType(AstrGlassToggle);

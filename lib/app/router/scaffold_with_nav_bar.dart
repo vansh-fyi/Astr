@@ -47,7 +47,14 @@ class ScaffoldWithNavBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
+    final AsyncValue<AstrContext> observerAsync =
+        ref.watch(astrContextProvider);
+    final ObserverAcquisitionState acquisition =
+        ref.watch(observerAcquisitionProvider);
+    final AstrContext? observer =
+        observerAsync.hasError || observerAsync.isLoading
+            ? null
+            : observerAsync.valueOrNull;
     final DateTime selectedDate = observer?.selectedDate ?? DateTime.now();
     final double bottomInset = MediaQuery.paddingOf(context).bottom;
     final bool isLoading = ref.watch(globalLoadingProvider);
@@ -126,13 +133,39 @@ class ScaffoldWithNavBar extends ConsumerWidget {
               ),
             ),
           ),
-          if (isLoading)
+          if (isLoading &&
+              acquisition.phase !=
+                  ObserverAcquisitionPhase.fallbackChoiceRequired)
             Positioned.fill(
+              top: MediaQuery.paddingOf(context).top + topBarExtent,
               child: ColoredBox(
                 color: AstrRoles.fill,
                 child: const Center(
                     child: AstrStatus(
                         kind: AstrStatusKind.loading, title: 'Loading')),
+              ),
+            ),
+          if (acquisition.phase ==
+              ObserverAcquisitionPhase.fallbackChoiceRequired)
+            Positioned.fill(
+              top: MediaQuery.paddingOf(context).top + topBarExtent,
+              child: ColoredBox(
+                color: AstrRoles.fill,
+                child: SingleChildScrollView(
+                  child: AstrStatus(
+                    kind: AstrStatusKind.unavailable,
+                    title: acquisition.failure == null
+                        ? 'Choose a location to see your sky.'
+                        : locationRecoveryTitle(acquisition.failure!),
+                    detail: acquisition.failure == null
+                        ? null
+                        : locationRecoveryDetail(acquisition.failure!),
+                    actionLabel: 'Choose location',
+                    onAction: () => showAstrSheet<void>(
+                        context: context,
+                        builder: (_) => const LocationSheet()),
+                  ),
+                ),
               ),
             ),
         ],

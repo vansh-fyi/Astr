@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:ionicons/ionicons.dart';
+
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_glass.dart';
 import '../../../../core/design/astr_list.dart';
-import '../../../../core/design/astr_roles.dart';
 import '../../../../core/design/astr_screen.dart';
 import '../../../../core/design/astr_spacing.dart';
 import '../../../../core/design/astr_widgets.dart';
+import '../../../../core/error/failure.dart';
 import '../../../profile/domain/entities/user_location.dart';
 import '../../../profile/presentation/providers/user_locations_provider.dart';
 import '../../../profile/presentation/widgets/location_options_sheet.dart';
@@ -32,9 +34,19 @@ class _LocationSheetState extends ConsumerState<LocationSheet> {
   @override
   Widget build(BuildContext context) {
     final AsyncValue<AstrContext> observer = ref.watch(astrContextProvider);
-    final AstrContext? current = observer.valueOrNull;
+    final ObserverAcquisitionState acquisition =
+        ref.watch(observerAcquisitionProvider);
+    final AstrContext? current =
+        observer.hasError || observer.isLoading ? null : observer.valueOrNull;
     final bool activeFix = current?.isCurrentLocation ?? false;
-    final bool acquiring = _isLoadingGPS || observer.isLoading;
+    final bool acquiring = _isLoadingGPS ||
+        acquisition.phase == ObserverAcquisitionPhase.acquiring;
+    void chooseLocation() {
+      final GoRouter router = GoRouter.of(context);
+      Navigator.pop(context);
+      router.push('/settings/locations/add');
+    }
+
     return AstrSheet(
         title: 'Location',
         onClose: () => Navigator.pop(context),
@@ -47,7 +59,6 @@ class _LocationSheetState extends ConsumerState<LocationSheet> {
                   : 'Use device location',
               icon: Ionicons.navigate,
               selected: activeFix,
-              trailing: acquiring ? const AstrSpinner() : null,
               enabled: !acquiring,
               onPressed: () async {
                 if (activeFix) {
@@ -56,30 +67,45 @@ class _LocationSheetState extends ConsumerState<LocationSheet> {
                 }
                 setState(() => _isLoadingGPS = true);
                 try {
-                  await ref
-                      .read(astrContextProvider.notifier)
-                      .refreshLocation();
-                  if (context.mounted && ref.read(astrContextProvider).hasValue) {
+                  await ref.read(astrContextProvider.notifier).refreshLocation(
+                      origin: LocationAttemptOrigin.explicitCurrent);
+                  if (context.mounted &&
+                      ref.read(astrContextProvider).hasValue) {
                     Navigator.pop(context);
                   }
                 } finally {
                   if (mounted) setState(() => _isLoadingGPS = false);
                 }
               }),
-          if (observer.error
-              case final LocationSelectionRequired error) ...<Widget>[
-            const AstrStatus(
+          if (acquiring)
+            AstrStatus(
+                kind: AstrStatusKind.loading,
+                title: 'Finding your location',
+                actionLabel: 'Choose location',
+                onAction: chooseLocation),
+          if (acquisition.failure case final Failure failure)
+            AstrStatus(
                 kind: AstrStatusKind.unavailable,
-                title: 'Current location unavailable',
-                detail: 'Search for a place or choose a saved location.'),
-            if (error.lastKnown case final LastLocation last) ...<Widget>[
-              Text(
-                  last.recordedAt == null
-                      ? 'Last-known location · age unknown'
-                      : 'Last-known location · ${DateTime.now().toUtc().difference(last.recordedAt!).inMinutes} minutes ago',
-                  style: AstrText.labelSm),
+                title: locationRecoveryTitle(failure),
+                detail: locationRecoveryDetail(failure),
+                actionLabel: 'Choose location',
+                onAction: chooseLocation),
+          if (acquisition.previousContext case final AstrContext previous)
+            AstrStatus(
+                kind: AstrStatusKind.unavailable,
+                title: 'Previous selection',
+                detail:
+                    '${locationIdentity(previous.location)}\n${DateFormat('d MMM y, HH:mm').format(previous.localTime)} · ${previous.timezone}'),
+          if (observer.hasError || acquiring) ...<Widget>[
+            if (acquisition.lastKnown case final LastLocation last) ...<Widget>[
+              AstrStatus(
+                  kind: AstrStatusKind.unavailable,
+                  title: 'Last-known location',
+                  detail:
+                      '${locationIdentity(last.location)}\n${recordedLocationAge(last.recordedAt, ref.read(observerClockProvider)())}'),
               AstrGlassButton(
                   label: 'Use last-known location',
+                  wrapLabel: true,
                   onPressed: () async {
                     await ref
                         .read(astrContextProvider.notifier)
@@ -138,11 +164,36 @@ class _LocationSheetState extends ConsumerState<LocationSheet> {
               title: 'Add location manually',
               icon: Ionicons.add,
               trailingIcon: Ionicons.chevron_forward,
-              onPressed: () {
-                final GoRouter router = GoRouter.of(context);
-                Navigator.pop(context);
-                router.push('/settings/locations/add');
-              }),
+              onPressed: chooseLocation),
         ]);
   }
 }
+
+String locationIdentity(GeoLocation location) =>
+    location.placeName ??
+    location.name ??
+    '${location.latitude.toStringAsFixed(4)}, ${location.longitude.toStringAsFixed(4)}';
+
+String recordedLocationAge(DateTime? recordedAt, DateTime now) {
+  if (recordedAt == null) return 'Age unknown';
+  final Duration age = now.toUtc().difference(recordedAt.toUtc());
+  if (age.isNegative) return 'Recorded ${recordedAt.toUtc().toIso8601String()}';
+  if (age.inDays > 0) return 'Recorded ${age.inDays} days ago';
+  if (age.inHours > 0) return 'Recorded ${age.inHours} hours ago';
+  return 'Recorded ${age.inMinutes} minutes ago';
+}
+
+String locationRecoveryTitle(Failure failure) => switch (failure) {
+      LocationServicesDisabledFailure() => 'Location services are off',
+      PermissionFailure() => 'Location access is off for Astr',
+      TimeoutFailure() => 'Couldn’t find your location',
+      _ => 'Current location unavailable',
+    };
+
+String locationRecoveryDetail(Failure failure) => switch (failure) {
+      LocationServicesDisabledFailure() =>
+        'Turn on location services in your device settings to use your current location. You can also choose a place manually.',
+      PermissionFailure() =>
+        'Choose a place manually, or allow access in your device settings.',
+      _ => 'Choose a place manually or try again.',
+    };

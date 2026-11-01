@@ -446,6 +446,7 @@ class AstrGlassButton extends StatelessWidget {
     this.variant = AstrButtonVariant.filled,
     this.compact = false,
     this.selected = false,
+    this.wrapLabel = false,
     this.onPressed,
   });
 
@@ -454,6 +455,8 @@ class AstrGlassButton extends StatelessWidget {
   final AstrTone tone;
   final AstrButtonVariant variant;
   final bool compact;
+  /// Allows a complete label to grow vertically at large text sizes.
+  final bool wrapLabel;
 
   /// The selected state of a glass button, as one of a set of choices.
   /// Ignored by the filled and outline variants.
@@ -504,8 +507,10 @@ class AstrGlassButton extends StatelessWidget {
               child: AnimatedContainer(
                 duration: state.duration,
                 curve: Curves.easeOutCubic,
-                height: compact ? AstrSize.controlCompact : AstrSize.control,
-                padding: EdgeInsets.symmetric(horizontal: compact ? AstrSpace.f13 : AstrSpace.f21),
+                height: wrapLabel ? null : compact ? AstrSize.controlCompact : AstrSize.control,
+                constraints: wrapLabel ? const BoxConstraints(minHeight: AstrSize.control) : null,
+                padding: EdgeInsets.symmetric(horizontal: compact ? AstrSpace.f13 : AstrSpace.f21,
+                    vertical: wrapLabel ? AstrSpace.f8 : 0),
                 decoration: BoxDecoration(
                   borderRadius: radius,
                   border: Border.all(
@@ -547,8 +552,9 @@ class AstrGlassButton extends StatelessWidget {
                     Flexible(
                       child: Text(
                         label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: wrapLabel ? null : 1,
+                        overflow: wrapLabel ? null : TextOverflow.ellipsis,
+                        textAlign: wrapLabel ? TextAlign.center : null,
                         style: AstrType.style(compact ? -1 : 0, fontFamily: 'Satoshi').copyWith(
                           fontWeight: filled ? FontWeight.w700 : FontWeight.w500,
                           color: fg,

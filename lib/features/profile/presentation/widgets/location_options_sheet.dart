@@ -87,7 +87,8 @@ Future<void> deleteLocationWithFeedback(
         .read(userLocationsNotifierProvider.notifier)
         .deleteLocation(location.id);
     if (selected) {
-      await ref.read(astrContextProvider.notifier).refreshLocation();
+      await ref.read(astrContextProvider.notifier).refreshLocation(
+          origin: LocationAttemptOrigin.explicitCurrent);
     }
     if (context.mounted) {
       showAstrToast(

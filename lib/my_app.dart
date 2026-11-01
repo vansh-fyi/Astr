@@ -73,7 +73,9 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
           acquiringAtPause: _acquiringAtPause,
           acquiringNow: observer.isAcquiring,
         )) {
-          unawaited(observer.refreshLocation());
+          // Explicit intent is consumed by the GPS reminder policy.
+          // ignore: avoid_redundant_argument_values
+          unawaited(observer.refreshLocation(origin: LocationAttemptOrigin.automatic));
         }
       }
       _refreshWeather();

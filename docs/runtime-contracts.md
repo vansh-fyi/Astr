@@ -15,13 +15,28 @@ accepts an injectable `LocationPlatform`, keeping `ILocationService` unchanged.
 Disabled services return `LocationServicesDisabledFailure`; permission denial
 retains `PermissionFailure.permanentlyDenied`; time limits return `TimeoutFailure`;
 unexpected service/permission/provider failures return `LocationFailure`.
-`onPermissionPromptChanged(true/false)` brackets only the actual OS permission
+`onPermissionPromptChanged(active: true/false)` brackets only the actual OS permission
 future, including exception cleanup. The platform position `timeLimit` starts
 after that future; there is no competing outer timeout. Smart launch preserves
 these causes through `LaunchServiceDisabled`, `LaunchPermissionDenied`,
 `LaunchTimeout` and `LaunchLocationUnavailable`. Zone-prefetch failure after a
 valid fix keeps `LaunchSuccess` with unavailable zone data. H3 preparation failure
 is generic unavailability, never evidence of a GPS timeout or disabled services.
+
+`observerAcquisitionProvider` exposes `ObserverAcquisitionState`: phase
+(`unresolved`, `acquiring`, `resolved`, `fallbackChoiceRequired`), attempt origin
+(`automatic`, `explicitCurrent`), generation, typed failure, optional stored fix,
+and separately identified `previousContext`/`previousRecordedAt`.
+`refreshLocation(origin: ...)` preserves manual time until a genuine reset policy
+explicitly changes it. Cold acquisition is automatic; pull-to-refresh and current
+location controls declare explicit intent; resume declares automatic intent.
+Riverpod can retain an old payload through loading/error. Retained GPS coordinates
+are relabelled last-known and shell recovery covers the prior content instead of
+promoting it to a current fix. The location sheet shows its full previous
+place/date. Manual search stays reachable while acquisition is pending and after
+failure. A last-known action exists only with a stored fix; its original recording
+time, including unknown age, survives selection and reverse geocoding. Manual
+selection invalidates pending fix/name completions.
 
 One app-wide observer selection serves Home, Forecast and object detail. A resolved selection contains coordinates, elevation with provenance, IANA timezone, selection origin, current-time/manual-time mode, selected UTC instant, civil observing date and the corresponding UTC observing interval. Preserve instants as instants; never reconstruct date fields to pretend a timezone conversion occurred. Night interval calculation uses the science specification, including no-darkness and polar cases.
 
