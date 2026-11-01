@@ -1,0 +1,29 @@
+export const meta = {
+  title: "Spinner", group: "Components",
+  description: "A small loading mark in the accent with an accessible name: a ring for ordinary loading and a star for startup. Under reduced motion it stays still.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="spinner" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="spinner" />The spinner has two shapes and no size or colour variants. The ring is the ordinary loading mark and the default, so every existing caller keeps it. The star is the startup loading mark only: the startup composition on the Screen page uses it beside a separate status message, and no other screen draws it. Both are drawn in the accent, deep space two hundred, and both are named Loading, so the meaning never depends on the hue or the movement. Both turn once a second on a linear cycle. The still preview control stops the turn; operating-system reduced motion also stops it without a prop, and the still mark keeps its name.</DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrSpinnerShape", "AstrSpinner"]} />}>
+<ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppSpinner"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-spinner", ".app-spinner.is-star", ".app-spinner.is-star > svg", ".app-spinner.is-still"]} />
+</CodeTabs>
+The star is the `star` glyph of the shared icon set, the exact `CupertinoIcons.star_fill` outline that Flutter draws, so both platforms show the same shape. Flutter draws the ring as a progress indicator: it turns as the platform's indeterminate ring, and under reduced motion it holds a fixed arc. The web ring is a border with one transparent side.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["AppSpinner()", "const AstrSpinner()", "No required parameters. Announces Loading."],
+  ["shape = \"ring\"", "shape = AstrSpinnerShape.ring", "The ordinary loading mark. The default."],
+  ["shape = \"star\"", "AstrSpinnerShape.star", "The startup loading mark, used by AppStartup and AstrStartup only."],
+  ["still = false", "No override prop", "Optional still browser preview; Flutter follows MediaQuery."],
+  ["prefers-reduced-motion", "MediaQuery.disableAnimations", "No ongoing rotation when motion is reduced; the name stays."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Ring size", "--spacing-f13", "AstrSpace.f13", "Cards, hero, highlights, readouts, location sheet and status"],
+  ["Ring stroke", "--spacing-f2", "AstrSpace.f2", "Shared loading mark"],
+  ["Star size", "--spacing-f21", "AstrSize.icon", "Startup composition (screen adoption follows the startup wiring)"],
+  ["Colour", "--c-accent", "AstrRoles.accent", "Both shapes; the Loading name carries the meaning under the red overlay"],
+  ["Turn", "app-spin 1s linear", "AnimationController, 1 s repeat", "Stopped by reduced motion"],
+]} /></DocSection>

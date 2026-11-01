@@ -120,7 +120,9 @@
 .app-cloudbar-retry:enabled:active { color: var(--c-muted); }
 .app-cloudbar-retry:focus-visible { outline: var(--spacing-f2) solid var(--c-text); outline-offset: var(--spacing-f3); }
 .app-cloudbar-retry:disabled { opacity: var(--mag-2); cursor: not-allowed; }
-.app-spinner { width: var(--spacing-f13); height: var(--spacing-f13); box-sizing: border-box; border-radius: var(--radius-full); border: var(--spacing-f2) solid var(--c-text); border-right-color: transparent; animation: app-spin 1s linear infinite; }
+.app-spinner { width: var(--spacing-f13); height: var(--spacing-f13); box-sizing: border-box; border-radius: var(--radius-full); border: var(--spacing-f2) solid var(--c-accent); border-right-color: transparent; animation: app-spin 1s linear infinite; }
+.app-spinner.is-star { width: var(--spacing-f21); height: var(--spacing-f21); border: 0; border-radius: 0; color: var(--c-accent); }
+.app-spinner.is-star > svg { display: block; width: var(--spacing-f21); height: var(--spacing-f21); fill: currentColor; }
 .app-spinner.is-still { animation: none; }
 @keyframes app-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .app-spinner { animation: none; } .app-cloudbar-fill { transition: none; } }

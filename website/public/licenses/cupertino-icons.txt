@@ -1,4 +1,4 @@
-Cupertino Icons 1.0.8 — info_circle glyph (U+F44C)
+Cupertino Icons 1.0.8 — info_circle glyph (U+F44C) and star_fill glyph (U+F822)
 Source: https://github.com/flutter/packages/tree/main/third_party/packages/cupertino_icons
 
 The MIT License (MIT)

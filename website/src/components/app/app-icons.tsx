@@ -2,7 +2,7 @@ import "./app-ui.css";
 import type { MouseEventHandler } from "react";
 import { TONE_STOP, type Tone } from "./tokens";
 
-export type GlyphName = "info-circle" | "moon" | "cloud" | "graph" | "search" | "compass" | "layers" | "telescope" | "home" | "planet" | "calendar" | "settings" | "map" | "pin" | "chevron-left" | "chevron-right";
+export type GlyphName = "info-circle" | "moon" | "cloud" | "graph" | "search" | "compass" | "layers" | "telescope" | "home" | "planet" | "calendar" | "settings" | "map" | "pin" | "chevron-left" | "chevron-right" | "star";
 
 /** Filled glyphs on a 24 grid, solid shapes so the glow reads like the reference. */
 const GLYPHS: Record<GlyphName, string> = {
@@ -23,6 +23,8 @@ const GLYPHS: Record<GlyphName, string> = {
   "chevron-left": "M14.500 5.500 8 12l6.500 6.500 1.500-1.500L11 12l5-5-1.500-1.500Z",
   "chevron-right": "M9.500 5.500 8 7l5 5-5 5 1.500 1.500L16 12 9.500 5.500Z",
   telescope: "m3 11 12-6 2 4-12 6-2-4Zm13 2 5-2.5V14l-5 2.5V13ZM9 17l-3 4h2l2-3 2 3h2l-3-4H9Z",
+  // CupertinoIcons.star_fill, cupertino_icons 1.0.8 U+F822: the startup spinner star. Exact font outline, centred/y-flipped into 24 units; MIT (public/licenses/cupertino-icons.txt).
+  star: "M5.132812 22.312500Q4.570312 21.843750 4.898438 20.765625L7.007812 14.531250L1.617188 10.640625Q0.632812 9.984375 0.914062 9.234375Q1.148438 8.531250 2.320312 8.531250L8.882812 8.578125L10.898438 2.296875Q11.273438 1.171875 12.023438 1.171875Q12.773438 1.171875 13.148438 2.296875L15.164062 8.578125L21.726562 8.531250Q22.898438 8.531250 23.132812 9.234375Q23.367188 10.031250 22.429688 10.640625L17.039062 14.531250L19.148438 20.765625Q19.476562 21.843750 18.914062 22.312500Q18.257812 22.828125 17.320312 22.078125L12.023438 18.187500L6.726562 22.078125Q5.789062 22.828125 5.132812 22.312500Z",
 };
 
 export const Glyph = ({ name }: { name: GlyphName }) => (

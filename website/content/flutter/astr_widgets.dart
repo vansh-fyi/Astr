@@ -18,24 +18,89 @@ enum AstrDataState { data, stale, loading, unavailable }
 /// The cloud bar's states (`state` on `AppCloudBar`).
 enum AstrCloudBarState { data, loading, error }
 
-/// The loading mark (`.app-spinner`): a 13 ring in the text role with a gap,
-/// read as "Loading". Still when the platform asks for reduced motion.
-class AstrSpinner extends StatelessWidget {
-  const AstrSpinner({super.key});
+/// The shape of the loading mark (`shape` on `AppSpinner`).
+enum AstrSpinnerShape {
+  /// The ordinary loading mark: a 13 ring with a gap.
+  ring,
+
+  /// The startup loading mark: a 21 star. Startup only (D-13).
+  star,
+}
+
+/// The loading mark (`.app-spinner`), in the accent and read as "Loading".
+/// The [AstrSpinnerShape.ring] (the default) is a 13 ring with an f2 stroke;
+/// [AstrSpinnerShape.star] is the shared 21 star glyph turning once a second
+/// on a linear cycle. Both hold still when the platform asks for reduced
+/// motion and keep their name, so the meaning never depends on movement or
+/// hue.
+class AstrSpinner extends StatefulWidget {
+  const AstrSpinner({super.key, this.shape = AstrSpinnerShape.ring});
+
+  final AstrSpinnerShape shape;
+
+  @override
+  State<AstrSpinner> createState() => _AstrSpinnerState();
+}
+
+class _AstrSpinnerState extends State<AstrSpinner>
+    with SingleTickerProviderStateMixin {
+  // One turn a second, as `app-spin 1s linear infinite` on the web.
+  late final AnimationController _turn =
+      AnimationController(vsync: this, duration: const Duration(seconds: 1));
+
+  bool _still = false;
+
+  // Only a star turns, and never under reduced motion.
+  void _sync() {
+    if (widget.shape == AstrSpinnerShape.star && !_still) {
+      if (!_turn.isAnimating) _turn.repeat();
+    } else {
+      _turn.stop();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(AstrSpinner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _turn.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final bool still = _still;
     return Semantics(
       label: 'Loading',
-      child: SizedBox.square(
-        dimension: AstrSpace.f13,
-        child: CircularProgressIndicator(
-          strokeWidth: AstrSpace.f2,
-          color: AstrRoles.text,
-          value: still ? Mag.m1 : null,
-        ),
-      ),
+      child: switch (widget.shape) {
+        AstrSpinnerShape.ring => SizedBox.square(
+            dimension: AstrSpace.f13,
+            child: CircularProgressIndicator(
+              strokeWidth: AstrSpace.f2,
+              color: AstrRoles.accent,
+              value: still ? Mag.m1 : null,
+            ),
+          ),
+        AstrSpinnerShape.star => SizedBox.square(
+            dimension: AstrSize.icon,
+            child: RotationTransition(
+              turns: _turn,
+              child: Icon(CupertinoIcons.star_fill,
+                  size: AstrSize.icon, color: AstrRoles.accent),
+            ),
+          ),
+      },
     );
   }
 }
