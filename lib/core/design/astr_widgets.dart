@@ -20,8 +20,12 @@ enum AstrCloudBarState { data, loading, error }
 
 /// The loading mark (`.app-spinner`): a 13 ring in the text role with a gap,
 /// read as "Loading". Still when the platform asks for reduced motion.
+enum AstrSpinnerShape { ring, star }
+
 class AstrSpinner extends StatelessWidget {
-  const AstrSpinner({super.key});
+  const AstrSpinner({super.key, this.shape = AstrSpinnerShape.ring});
+
+  final AstrSpinnerShape shape;
 
   @override
   Widget build(BuildContext context) {

@@ -1,7 +1,8 @@
 // The small public parts of the documented cards: AstrSpinner
-// (`.app-spinner`), AstrPill (`.app-zone-pill`, `.is-quiet`) and
-// AstrRatingBars (`.app-rating`), and the visibility card that is built from
-// them. See website/content/components/visibility-card.mdx.
+// (`.app-spinner`, ring and `.is-star`), AstrPill (`.app-zone-pill`,
+// `.is-quiet`) and AstrRatingBars (`.app-rating`), and the visibility card
+// that is built from them. See website/content/components/visibility-card.mdx
+// and spinner.mdx (D-11 accent ring, D-13 startup star).
 import 'package:astr/core/design/astr_layout.dart';
 import 'package:astr/core/design/astr_opacity.dart';
 import 'package:astr/core/design/astr_roles.dart';
@@ -187,6 +188,88 @@ void main() {
           isNotNull);
       // A determinate ring does not animate, so the frames settle.
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('the ring is the default, drawn in the accent with an f2 stroke',
+        (WidgetTester tester) async {
+      expect(const AstrSpinner().shape, AstrSpinnerShape.ring);
+      await tester.pumpWidget(_host(const AstrSpinner()));
+      final CircularProgressIndicator ring = tester
+          .widget<CircularProgressIndicator>(
+              find.byType(CircularProgressIndicator));
+      expect(ring.color, AstrRoles.accent);
+      expect(ring.strokeWidth, AstrSpace.f2);
+      expect(find.byType(Icon), findsNothing);
+    });
+
+    testWidgets('the star is a 21 accent star turning once a second',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+          _host(const AstrSpinner(shape: AstrSpinnerShape.star)));
+      final Finder spinner = find.byType(AstrSpinner);
+      expect(tester.getSize(spinner), const Size.square(AstrSize.icon));
+      final Icon star = tester
+          .widget<Icon>(find.descendant(of: spinner, matching: find.byType(Icon)));
+      expect(star.icon, CupertinoIcons.star_fill);
+      expect(star.color, AstrRoles.accent);
+      expect(star.size, AstrSize.icon);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+
+      final Animation<double> turns = tester
+          .widget<RotationTransition>(find.descendant(
+              of: spinner, matching: find.byType(RotationTransition)))
+          .turns;
+      expect(turns.value, 0);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(turns.value, closeTo(0.25, 0.001));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(turns.value, closeTo(0.75, 0.001));
+      semantics.dispose();
+    });
+
+    testWidgets('the star holds still and stays named Loading under reduced motion',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_host(
+          const AstrSpinner(shape: AstrSpinnerShape.star),
+          still: true));
+      expect(
+          find.descendant(
+              of: find.byType(AstrSpinner), matching: find.byType(Icon)),
+          findsOneWidget);
+      expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+      expect(tester.hasRunningAnimations, isFalse);
+      // Nothing turns, so the frames settle.
+      await tester.pumpAndSettle();
+      semantics.dispose();
+    });
+
+    testWidgets('a turning star stops when reduced motion is switched on',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+          _host(const AstrSpinner(shape: AstrSpinnerShape.star)));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.hasRunningAnimations, isTrue);
+      await tester.pumpWidget(_host(
+          const AstrSpinner(shape: AstrSpinnerShape.star),
+          still: true));
+      expect(tester.hasRunningAnimations, isFalse);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the star keeps its name under the red overlay',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_host(
+          const RedModeOverlay(
+              enabled: true,
+              child: AstrSpinner(shape: AstrSpinnerShape.star)),
+          still: true));
+      expect(find.byType(ColorFiltered), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+      semantics.dispose();
     });
   });
 
