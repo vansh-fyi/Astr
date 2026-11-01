@@ -9,6 +9,18 @@ import 'astr_context_provider.dart';
 /// 4:59.999 keeps the manual selection, 5:00 resets it.
 const Duration kResumeReacquireThreshold = Duration(minutes: 5);
 
+/// An interruption Astr itself opened.
+enum ObserverInterruptionKind { permissionPrompt, picker, system }
+
+/// Proof that an interruption is open.
+class ObserverInterruptionLease {
+  ObserverInterruptionLease._(this.kind);
+  final ObserverInterruptionKind kind;
+  bool _active = true;
+  bool get isActive => _active;
+  void release() => _active = false;
+}
+
 /// How a return to the foreground was classified.
 enum ObserverReturnKind {
   /// Away for less than [kResumeReacquireThreshold], or the clock moved back.
@@ -92,6 +104,17 @@ class ObserverLifecycleController {
         return null;
     }
   }
+
+  bool get hasActiveInterruption => false;
+
+  ObserverInterruptionLease beginInterruption(ObserverInterruptionKind kind) =>
+      ObserverInterruptionLease._(kind);
+
+  Future<T> holdInterruption<T>(
+          ObserverInterruptionKind kind, Future<T> Function() body) =>
+      body();
+
+  void permissionPromptChanged({required bool active}) {}
 
   void dispose() {
     _disposed = true;

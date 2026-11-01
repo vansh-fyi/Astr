@@ -3,7 +3,11 @@
 // app lifecycle sequences Flutter actually emits. No wall-clock sleeps.
 import 'dart:async';
 
+import 'package:astr/app/router/night_picker_sheet.dart';
+import 'package:astr/app/router/scaffold_with_nav_bar.dart';
 import 'package:astr/core/error/failure.dart';
+import 'package:astr/core/providers/global_loading_provider.dart';
+import 'package:astr/core/services/device_location_service.dart';
 import 'package:astr/core/services/i_location_service.dart';
 import 'package:astr/core/services/location_service_provider.dart';
 import 'package:astr/features/context/data/last_location_store.dart';
@@ -13,12 +17,20 @@ import 'package:astr/features/context/domain/repositories/i_geocoding_repository
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/features/context/presentation/providers/geocoding_provider.dart';
 import 'package:astr/features/context/presentation/providers/observer_lifecycle_provider.dart';
-import 'package:flutter/widgets.dart';
+import 'package:astr/features/context/presentation/widgets/location_sheet.dart';
+import 'package:astr/features/profile/domain/entities/user_location.dart';
+import 'package:astr/features/profile/presentation/providers/user_locations_provider.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:timezone/data/latest.dart' as tz;
+
+import '../profile/presentation/widgets/location_options_sheet_test.dart'
+    show LocationsSpy;
 
 class LocationMock extends Mock implements ILocationService {}
 
@@ -31,6 +43,36 @@ class MemoryStore implements LastLocationStore {
   @override
   Future<void> write(LastLocation v) async {
     value = v;
+  }
+}
+
+/// The installed Geolocator boundary, so the production location provider runs.
+class FakeGeolocator extends GeolocatorPlatform {
+  LocationPermission permission = LocationPermission.whileInUse;
+  Completer<LocationPermission>? prompt;
+  int positions = 0;
+  @override
+  Future<bool> isLocationServiceEnabled() async => true;
+  @override
+  Future<LocationPermission> checkPermission() async => permission;
+  @override
+  Future<LocationPermission> requestPermission() =>
+      prompt?.future ?? Future<LocationPermission>.value(permission);
+  @override
+  Future<Position> getCurrentPosition(
+      {LocationSettings? locationSettings}) async {
+    positions++;
+    return Position(
+        latitude: 28.6,
+        longitude: 77.2,
+        timestamp: DateTime.utc(2026),
+        accuracy: 1,
+        altitude: 0,
+        altitudeAccuracy: 0,
+        heading: 0,
+        headingAccuracy: 0,
+        speed: 0,
+        speedAccuracy: 0);
   }
 }
 
@@ -297,6 +339,273 @@ void main() {
       expect(
           await leaveFor(const Duration(minutes: 3)), ObserverReturnKind.brief);
       expect(selected(), chosen);
+    });
+  });
+
+  group('D-01/D-02 interruption leases', () {
+    test(
+        'a picker held beyond five minutes keeps the selection; closing it is not a fix attempt',
+        () async {
+      await chooseManualSelection();
+      final ObserverInterruptionLease picker =
+          lifecycle().beginInterruption(ObserverInterruptionKind.picker);
+      expect(lifecycle().hasActiveInterruption, isTrue);
+      expect(await leaveFor(const Duration(minutes: 9)),
+          ObserverReturnKind.interrupted);
+      expectManualSelectionKept();
+      picker.release();
+      await Future<void>.delayed(Duration.zero);
+      expect(lifecycle().hasActiveInterruption, isFalse);
+      expectManualSelectionKept();
+      verify(() => gps.getCurrentLocation()).called(1);
+    });
+
+    test('a lease released while away still marks that interval', () async {
+      await chooseManualSelection();
+      final ObserverInterruptionLease prompt = lifecycle()
+          .beginInterruption(ObserverInterruptionKind.permissionPrompt);
+      kLeave.forEach(lifecycle().didChangeAppLifecycleState);
+      now = now.add(const Duration(minutes: 6));
+      prompt.release();
+      expect(await leaveFor(Duration.zero, leave: <AppLifecycleState>[]),
+          ObserverReturnKind.interrupted);
+      expectManualSelectionKept();
+    });
+
+    test('a lease opened while away marks that interval', () async {
+      await chooseManualSelection();
+      kLeave.forEach(lifecycle().didChangeAppLifecycleState);
+      lifecycle()
+          .holdInterruption<void>(ObserverInterruptionKind.system, () async {})
+          .ignore();
+      now = now.add(const Duration(minutes: 6));
+      expect(await leaveFor(Duration.zero, leave: <AppLifecycleState>[]),
+          ObserverReturnKind.interrupted);
+      expectManualSelectionKept();
+    });
+
+    test(
+        'nested leases keep the selection until the last is released, then one true return resets once',
+        () async {
+      await chooseManualSelection();
+      final ObserverInterruptionLease sheet =
+          lifecycle().beginInterruption(ObserverInterruptionKind.picker);
+      final ObserverInterruptionLease options =
+          lifecycle().beginInterruption(ObserverInterruptionKind.picker);
+      options.release();
+      expect(lifecycle().hasActiveInterruption, isTrue);
+      expect(await leaveFor(const Duration(minutes: 6)),
+          ObserverReturnKind.interrupted);
+      expectManualSelectionKept();
+      sheet
+        ..release()
+        ..release();
+      expect(lifecycle().hasActiveInterruption, isFalse,
+          reason: 'Released leases never leave a stuck exemption');
+      expect(await leaveFor(const Duration(minutes: 6)),
+          ObserverReturnKind.genuine);
+      expectResetToCurrent();
+      expect(lifecycle().didChangeAppLifecycleState(AppLifecycleState.resumed),
+          isNull);
+      await Future<void>.delayed(Duration.zero);
+      verify(() => gps.getCurrentLocation()).called(2);
+    });
+
+    test('holdInterruption releases on success, cancellation and exceptions',
+        () async {
+      expect(
+          await lifecycle().holdInterruption<String>(
+              ObserverInterruptionKind.picker, () async => 'chosen'),
+          'chosen');
+      expect(lifecycle().hasActiveInterruption, isFalse);
+      expect(
+          await lifecycle().holdInterruption<String?>(
+              ObserverInterruptionKind.picker, () async => null),
+          isNull);
+      expect(lifecycle().hasActiveInterruption, isFalse);
+      await expectLater(
+          lifecycle().holdInterruption<void>(ObserverInterruptionKind.picker,
+              () async => throw StateError('picker failed')),
+          throwsStateError);
+      expect(lifecycle().hasActiveInterruption, isFalse);
+      await expectLater(
+          lifecycle().holdInterruption<void>(ObserverInterruptionKind.picker,
+              () => throw StateError('picker failed synchronously')),
+          throwsStateError);
+      expect(lifecycle().hasActiveInterruption, isFalse);
+    });
+
+    test('disposing the owner releases every lease', () {
+      final ObserverLifecycleController owner = lifecycle();
+      final ObserverInterruptionLease lease =
+          owner.beginInterruption(ObserverInterruptionKind.picker);
+      container.dispose();
+      expect(lease.isActive, isFalse);
+      expect(owner.hasActiveInterruption, isFalse);
+      container = ProviderContainer();
+    });
+  });
+
+  group('OS permission prompt through the production location service', () {
+    late GeolocatorPlatform original;
+    late FakeGeolocator platform;
+    late ProviderContainer app;
+    setUp(() {
+      original = GeolocatorPlatform.instance;
+      platform = FakeGeolocator();
+      GeolocatorPlatform.instance = platform;
+      final GeocoderMock geocoder = GeocoderMock();
+      when(() => geocoder.getPlaceName(any(), any())).thenAnswer(
+          (Invocation _) async => const Left<Failure, String>(
+              ServerFailure('Reverse geocoding offline')));
+      app = ProviderContainer(overrides: <Override>[
+        geocodingRepositoryProvider.overrideWithValue(geocoder),
+        lastLocationStoreProvider.overrideWithValue(MemoryStore()),
+        observerClockProvider.overrideWithValue(() => now),
+      ]);
+    });
+    tearDown(() {
+      app.dispose();
+      GeolocatorPlatform.instance = original;
+    });
+
+    test('the prompt hook opens and closes one interruption lease', () {
+      final ILocationService service = app.read(locationServiceProvider);
+      expect(service, isA<DeviceLocationService>());
+      final void Function({required bool active}) hook =
+          (service as DeviceLocationService).onPermissionPromptChanged!;
+      final ObserverLifecycleController owner =
+          app.read(observerLifecycleProvider);
+      hook(active: true);
+      hook(active: true);
+      expect(owner.hasActiveInterruption, isTrue);
+      hook(active: false);
+      expect(owner.hasActiveInterruption, isTrue);
+      hook(active: false);
+      hook(active: false);
+      expect(owner.hasActiveInterruption, isFalse,
+          reason: 'An unbalanced close cannot leave or invert an exemption');
+    });
+
+    test('a prompt held beyond five minutes preserves the manual selection',
+        () async {
+      await app.read(astrContextProvider.future);
+      final AstrContextNotifier observer =
+          app.read(astrContextProvider.notifier);
+      await observer.updateLocation(manual);
+      observer.updateDate(DateTime(2028, 3, 14, 22));
+      platform
+        ..permission = LocationPermission.denied
+        ..prompt = Completer<LocationPermission>();
+      final Future<void> attempt = observer.refreshLocation(
+          origin: LocationAttemptOrigin.explicitCurrent);
+      await Future<void>.delayed(Duration.zero);
+      final ObserverLifecycleController owner =
+          app.read(observerLifecycleProvider);
+      expect(owner.hasActiveInterruption, isTrue);
+      kLeave.forEach(owner.didChangeAppLifecycleState);
+      now = now.add(const Duration(minutes: 7));
+      // The prompt resolves before Flutter reports the return.
+      platform.prompt!.complete(LocationPermission.whileInUse);
+      await attempt;
+      expect(owner.hasActiveInterruption, isFalse);
+      ObserverReturnKind? kind;
+      for (final AppLifecycleState state in kBack) {
+        kind = owner.didChangeAppLifecycleState(state) ?? kind;
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(kind, ObserverReturnKind.interrupted);
+      final AstrContext result = app.read(astrContextProvider).requireValue;
+      expect(result.isCurrentTime, isFalse,
+          reason: 'The prompt return is not a genuine return');
+      expect(result.selectedDate.year, 2028);
+      expect(platform.positions, 2,
+          reason: 'Only the open fix and the explicit attempt read a position');
+    });
+  });
+
+  group('real picker entry points', () {
+    Future<void> pumpShell(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final GoRouter router =
+          GoRouter(initialLocation: '/a', routes: <RouteBase>[
+        StatefulShellRoute.indexedStack(
+            builder: (BuildContext context, GoRouterState state,
+                    StatefulNavigationShell shell) =>
+                ScaffoldWithNavBar(navigationShell: shell),
+            branches: <StatefulShellBranch>[
+              for (final String path in <String>['/a', '/b', '/c', '/d'])
+                StatefulShellBranch(routes: <RouteBase>[
+                  GoRoute(
+                      path: path,
+                      builder: (BuildContext context, GoRouterState state) =>
+                          Text('Page $path')),
+                ]),
+            ]),
+      ]);
+      addTearDown(router.dispose);
+      container = ProviderContainer(overrides: <Override>[
+        locationServiceProvider.overrideWithValue(gps),
+        geocodingRepositoryProvider.overrideWithValue(GeocoderMock()),
+        lastLocationStoreProvider.overrideWithValue(store),
+        observerClockProvider.overrideWithValue(() => now),
+        globalLoadingProvider.overrideWithValue(false),
+        userLocationsNotifierProvider
+            .overrideWith(() => LocationsSpy(locations: <UserLocation>[])),
+      ]);
+      await tester.runAsync(chooseManualSelection);
+      await tester.pumpWidget(UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(routerConfig: router)));
+      await tester.pump();
+    }
+
+    Future<void> closeShell(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      container = ProviderContainer();
+    }
+
+    testWidgets(
+        'the date picker held beyond five minutes keeps the manual selection',
+        (WidgetTester tester) async {
+      await pumpShell(tester);
+      await tester.tap(find.text('Mar 14'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NightPickerSheet), findsOneWidget);
+      kLeave.forEach(lifecycle().didChangeAppLifecycleState);
+      now = now.add(const Duration(minutes: 11));
+      ObserverReturnKind? kind;
+      for (final AppLifecycleState state in kBack) {
+        kind = lifecycle().didChangeAppLifecycleState(state) ?? kind;
+      }
+      await tester.pump();
+      expect(kind, ObserverReturnKind.interrupted);
+      expectManualSelectionKept();
+      expect(lifecycle().hasActiveInterruption, isTrue);
+      Navigator.of(tester.element(find.byType(NightPickerSheet))).pop();
+      await tester.pumpAndSettle();
+      expect(lifecycle().hasActiveInterruption, isFalse);
+      expectManualSelectionKept();
+      verify(() => gps.getCurrentLocation()).called(1);
+      await closeShell(tester);
+    });
+
+    testWidgets('the location picker holds a lease that disposal releases',
+        (WidgetTester tester) async {
+      await pumpShell(tester);
+      await tester.tap(find.text('New York'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LocationSheet), findsOneWidget);
+      expect(lifecycle().hasActiveInterruption, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(lifecycle().hasActiveInterruption, isFalse,
+          reason: 'A torn-down picker never leaves a stuck exemption');
+      container.dispose();
+      container = ProviderContainer();
     });
   });
 }
