@@ -8,8 +8,8 @@ import 'package:astr/core/design/astr_roles.dart';
 import 'package:astr/core/design/astr_spacing.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/widgets/red_mode_overlay.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget _host(Widget child, {bool still = false, double textScale = 1}) =>
@@ -38,17 +38,29 @@ int _lit(WidgetTester tester, Finder rating) => _bars(tester, rating)
     .length;
 
 void main() {
-  testWidgets('cloud info icon groups the message and separates Retry', (WidgetTester tester) async {
+  testWidgets('cloud info icon groups the message and separates Retry',
+      (WidgetTester tester) async {
     final SemanticsHandle semantics = tester.ensureSemantics();
-    await tester.pumpWidget(_host(SizedBox(width: AstrLayout.w610,
-      child: AstrCloudBar(value: null, state: AstrCloudBarState.error,
-        message: 'Weather unavailable', onRetry: () {}))));
+    await tester.pumpWidget(_host(SizedBox(
+        width: AstrLayout.w610,
+        child: AstrCloudBar(
+            value: null,
+            state: AstrCloudBarState.error,
+            message: 'Weather unavailable',
+            onRetry: () {}))));
     final Finder icon = find.byIcon(CupertinoIcons.info_circle);
     expect(icon, findsOneWidget);
     expect(tester.getSize(icon), const Size.square(AstrSpace.f13));
-    expect(tester.getTopLeft(find.text('Weather unavailable')).dx - tester.getTopRight(icon).dx, AstrSpace.f8);
-    expect(tester.getTopLeft(find.text('Retry')).dx - tester.getTopRight(find.text('Weather unavailable')).dx, AstrSpace.f21);
-    expect(find.bySemanticsLabel(RegExp('Information|info.circle')), findsNothing);
+    expect(
+        tester.getTopLeft(find.text('Weather unavailable')).dx -
+            tester.getTopRight(icon).dx,
+        AstrSpace.f8);
+    expect(
+        tester.getTopLeft(find.text('Retry')).dx -
+            tester.getTopRight(find.text('Weather unavailable')).dx,
+        AstrSpace.f21);
+    expect(
+        find.bySemanticsLabel(RegExp('Information|info.circle')), findsNothing);
     semantics.dispose();
   });
 

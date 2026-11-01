@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import 'astr_glass.dart';
@@ -67,12 +68,23 @@ class AstrCloudBar extends StatelessWidget {
     final Widget trailing = switch (state) {
       AstrCloudBarState.loading => const AstrSpinner(),
       AstrCloudBarState.error => Wrap(
-          spacing: AstrSpace.f8,
+          spacing: AstrSpace.f21,
           alignment: WrapAlignment.end,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
-            Text(message ?? 'Weather unavailable',
-                style: AstrText.labelMd.copyWith(color: AstrRoles.muted)),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                ExcludeSemantics(
+                    child: Icon(CupertinoIcons.info_circle,
+                        size: AstrSpace.f13, color: AstrRoles.muted)),
+                const SizedBox(width: AstrSpace.f8),
+                Flexible(
+                    child: Text(message ?? 'Weather unavailable',
+                        style:
+                            AstrText.labelMd.copyWith(color: AstrRoles.muted))),
+              ],
+            ),
             _AstrCloudRetry(onPressed: onRetry),
           ],
         ),

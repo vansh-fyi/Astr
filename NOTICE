@@ -176,3 +176,33 @@ require the source-specific checks in the catalogue plan.
 See docs/catalogue-d0-report.md for the source-by-source investigation.
 
 Dart and Flutter packages keep their own licences; the app shows them through Flutter's licence page.
+
+--------------------------------------------------------------------------------
+Cupertino Icons — circled-info glyph
+
+The shared web info-circle outline is extracted from the already-used cupertino_icons 1.0.8
+CupertinoIcons.ttf U+F44C, matching Flutter CupertinoIcons.info_circle. The original outline
+is centred and y-flipped into the existing 24-unit SVG registry; no new icon is drawn.
+Font SHA-256: 67c44fe9183b002e79dde7f6977e2988661c9a3e4a3c5fce968787efdbed823c
+Source: https://github.com/flutter/packages/tree/main/third_party/packages/cupertino_icons
+
+The MIT License (MIT)
+
+Copyright (c) 2016 Vladimir Kharlampidi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
