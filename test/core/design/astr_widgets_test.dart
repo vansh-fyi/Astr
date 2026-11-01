@@ -36,6 +36,23 @@ int _lit(WidgetTester tester, Finder rating) => _bars(tester, rating)
     .length;
 
 void main() {
+  testWidgets('cloud Retry stays inline without adding row height', (WidgetTester tester) async {
+    Future<Size> measure(AstrCloudBarState state, {VoidCallback? retry}) async {
+      await tester.pumpWidget(_host(SizedBox(width: 610, child: AstrCloudBar(
+        value: state == AstrCloudBarState.data ? 25 : null, state: state,
+        message: 'Weather unavailable', onRetry: retry)), still: true));
+      return tester.getSize(find.byType(AstrCloudBar));
+    }
+    final Size data = await measure(AstrCloudBarState.data);
+    expect(await measure(AstrCloudBarState.loading), data);
+    expect(await measure(AstrCloudBarState.error, retry: () {}), data,
+      reason: 'inline Retry must not enlarge the cloud bar');
+    expect(await measure(AstrCloudBarState.error), data,
+      reason: 'disabled Retry must keep the same inline geometry');
+    expect(tester.widget<Text>(find.text('Weather unavailable')).style!.color, AstrRoles.muted);
+    expect(tester.widget<Text>(find.text('Retry')).style!.color, AstrRoles.text);
+  });
+
   testWidgets('cloud loading remains labelled under Red Mode and large text',
       (WidgetTester tester) async {
     final SemanticsHandle semantics = tester.ensureSemantics();
