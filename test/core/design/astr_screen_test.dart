@@ -9,8 +9,6 @@
 // separate turning star with the caller's real-work status, or the critical
 // failure with Retry. It scrolls rather than clips at 200% text and short
 // heights, and nothing timed drives its status or readiness.
-import 'dart:typed_data';
-
 import 'package:astr/core/design/astr_colors.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_glass.dart';
