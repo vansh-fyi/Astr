@@ -111,3 +111,45 @@ app mirrors and the source-backed offline page agree.
   Android/iOS simulators or physical devices (WINDOWS entry 3). No physical-device,
   scientific or release qualification is claimed. Metadata remains uncommitted;
   app and website changes are separate scoped commits.
+
+## Plan 10-05 — GPS-off reminder, 2026-11-02
+
+`GpsReminderController` (`gpsReminderProvider`) owns the D-04 to D-06 policy and
+`GpsRecoveryHost`, mounted once in `ScaffoldWithNavBar`, presents the shared
+`showAstrDialogResult` dialog with the disabled-services copy, glass **Ignore**
+then filled **Understood**. Only `LocationServicesDisabledFailure` arms a
+reminder, services are checked again before every prompt, one due instant
+coalesces missed periods, and nothing runs in the background. Ignore is stored as
+`GpsReminderSuppression` under `gps_reminder_v1` and is cleared only by
+`explicitCurrentAttempt()`, which `AstrContextNotifier` issues for an
+`explicitCurrent` attempt. `MyApp` keeps the controller alive and feeds it
+`!isAway` from the shared lifecycle owner. The full policy is in
+`runtime-contracts.md`.
+
+New registered sources (manifest and synced copies):
+`lib/features/context/data/gps_reminder_store.dart`,
+`lib/features/context/presentation/providers/gps_reminder_provider.dart`,
+`lib/features/context/presentation/widgets/gps_recovery_host.dart`. Re-synced:
+`lib/app/router/scaffold_with_nav_bar.dart`, `lib/my_app.dart`,
+`lib/features/context/presentation/providers/astr_context_provider.dart`.
+
+- **Focused tests:** `gps_reminder_test.dart` (18), `gps_recovery_host_test.dart`
+  (9) and `astr_feedback_test.dart` pass together (60 tests).
+- **Full Flutter suite:** 981 passed, 12 skipped, 0 failed
+  (`/tmp/10-05-full-suite.log`). This is a fresh full run.
+- **Analysis of the changed files:** no errors or warnings. Three pre-existing
+  infos remain in `astr_context_provider.dart`, none introduced.
+- **Website, six ordered checks on the committed index** in
+  `/tmp/astr10-05-index/website`: tsc, lint, webpack, Turbopack, check and
+  check --http prod all passed (`/tmp/10-05-idx-*.log`). The root static check on
+  the working tree, including the owner's uncommitted pages, also passed
+  (`/tmp/10-05-root-check.log`).
+- **Widget captures** with real fonts and reduced motion of the real shell, with
+  the dialog over its location recovery at desktop, narrow, 200% text on a short
+  screen and Red Mode: `/tmp/10-05-flutter-shell-gps-*.png`. Icon glyphs draw as
+  placeholders because the harness does not load the icon font. These are
+  widget renders, not device screenshots.
+- **Not run:** simulator or device GPS-off, Ignore, Understood and dismissal,
+  recovery after enabling services in settings, and an overdue return. `MyApp`'s
+  foreground forwarding is covered by reading and analysis only; the controller's
+  foreground rules are unit-tested. Phase 20 device qualification remains open.
