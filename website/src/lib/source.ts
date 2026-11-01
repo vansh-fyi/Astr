@@ -38,7 +38,7 @@ function declarationPattern(symbol: string, lang: SourceLang): RegExp {
     return new RegExp(`^\\s*(?:async\\s+)?(?:def|class)\\s+${s}\\b|^${s}\\s*(?::[^=]+)?=`);
   if (lang === "javascript") return new RegExp(`^\\s*(?:export\\s+)?(?:async\\s+)?function\\s+${s}\\b|^\\s*(?:export\\s+)?(?:const|let)\\s+${s}\\b`);
   // Dart: a class, or a member at class level (two spaces of indent at most).
-  return new RegExp(`^ {0,2}(?:[\\w<>?,$ ()]*\\s)?${s}\\s*(?:\\(|=|\\{)|^\\s*(?:abstract\\s+|final\\s+|base\\s+)*class\\s+${s}\\b`);
+  return new RegExp(`^ {0,2}(?:[\\w<>?,$ ()]*\\s)?${s}\\s*(?:<[^>]+>\\s*)?(?:\\(|=|\\{)|^\\s*(?:abstract\\s+|final\\s+|base\\s+)*class\\s+${s}\\b`);
 }
 
 /**

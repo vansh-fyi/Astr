@@ -58,6 +58,28 @@ the clock at once without a new generation; manual time stays fixed until an exp
 date choice or a genuine return. Controlled-clock tests cover these boundaries; they
 are not device lifecycle evidence.
 
+**Interruption leases (D-01/D-02):** permission prompts and pickers are explicit
+`ObserverInterruptionLease`s owned by the same controller, never flags in screens.
+`locationServiceProvider` passes `permissionPromptChanged` as
+`DeviceLocationService.onPermissionPromptChanged`, so the real OS prompt opens a
+lease immediately before the permission future and closes it in `finally`; an
+unbalanced close is ignored. `showObserverPickerSheet` wraps the shell's date picker
+and both location-picker entry points (top-bar place and the recovery action); it
+releases its lease in `finally` and again when the sheet content is disposed, so a
+route torn down without completing cannot leak an exemption. `holdInterruption`
+releases on completion, null cancellation and synchronous or asynchronous errors.
+An away interval is interrupted if a lease was open when it began, opened during it
+or is still open at `resumed`, so a prompt answered just before Flutter reports the
+return still counts; such a return keeps the shared selection however long it lasted
+and never starts a fix. Leases nest (an options sheet or prompt inside the location
+sheet) and the exemption ends with the last release. Releasing twice is harmless,
+disposing the owner releases every lease, and the next uninterrupted five-minute
+absence resets exactly once. `hasActiveInterruption` lets later reminder flows defer
+instead of interrupting an open prompt or picker. The add-location search is a
+navigated screen, not a lease: its route can outlive any awaited future, so leasing
+it could leave a stuck exemption; a genuine return while it is open resets the
+shared selection without changing that screen.
+
 One app-wide observer selection serves Home, Forecast and object detail. A resolved selection contains coordinates, elevation with provenance, IANA timezone, selection origin, current-time/manual-time mode, selected UTC instant, civil observing date and the corresponding UTC observing interval. Preserve instants as instants; never reconstruct date fields to pretend a timezone conversion occurred. Night interval calculation uses the science specification, including no-darkness and polar cases.
 
 Use a monotonically increasing selection generation. Every location/date change increments it. A request carries its generation and full scientific input key. Only a matching generation may update the visible state. Cancellation is best effort; generation checks remain mandatory after completion. A late geolocation response cannot replace an explicit manual/fallback selection.
