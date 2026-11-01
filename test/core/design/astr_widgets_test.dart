@@ -2,6 +2,7 @@
 // (`.app-spinner`), AstrPill (`.app-zone-pill`, `.is-quiet`) and
 // AstrRatingBars (`.app-rating`), and the visibility card that is built from
 // them. See website/content/components/visibility-card.mdx.
+import 'package:astr/core/design/astr_layout.dart';
 import 'package:astr/core/design/astr_opacity.dart';
 import 'package:astr/core/design/astr_roles.dart';
 import 'package:astr/core/design/astr_spacing.dart';
@@ -36,21 +37,31 @@ int _lit(WidgetTester tester, Finder rating) => _bars(tester, rating)
     .length;
 
 void main() {
-  testWidgets('cloud Retry stays inline without adding row height', (WidgetTester tester) async {
+  testWidgets('cloud Retry stays inline without adding row height',
+      (WidgetTester tester) async {
     Future<Size> measure(AstrCloudBarState state, {VoidCallback? retry}) async {
-      await tester.pumpWidget(_host(SizedBox(width: 610, child: AstrCloudBar(
-        value: state == AstrCloudBarState.data ? 25 : null, state: state,
-        message: 'Weather unavailable', onRetry: retry)), still: true));
+      await tester.pumpWidget(_host(
+          SizedBox(
+              width: AstrLayout.w610,
+              child: AstrCloudBar(
+                  value: state == AstrCloudBarState.data ? 25 : null,
+                  state: state,
+                  message: 'Weather unavailable',
+                  onRetry: retry)),
+          still: true));
       return tester.getSize(find.byType(AstrCloudBar));
     }
+
     final Size data = await measure(AstrCloudBarState.data);
     expect(await measure(AstrCloudBarState.loading), data);
     expect(await measure(AstrCloudBarState.error, retry: () {}), data,
-      reason: 'inline Retry must not enlarge the cloud bar');
+        reason: 'inline Retry must not enlarge the cloud bar');
     expect(await measure(AstrCloudBarState.error), data,
-      reason: 'disabled Retry must keep the same inline geometry');
-    expect(tester.widget<Text>(find.text('Weather unavailable')).style!.color, AstrRoles.muted);
-    expect(tester.widget<Text>(find.text('Retry')).style!.color, AstrRoles.text);
+        reason: 'disabled Retry must keep the same inline geometry');
+    expect(tester.widget<Text>(find.text('Weather unavailable')).style!.color,
+        AstrRoles.muted);
+    expect(
+        tester.widget<Text>(find.text('Retry')).style!.color, AstrRoles.text);
   });
 
   testWidgets('cloud loading remains labelled under Red Mode and large text',
