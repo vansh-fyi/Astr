@@ -31,22 +31,12 @@ SmartLaunchController smartLaunchController(SmartLaunchControllerRef ref) {
 
 /// Provider that executes the smart launch sequence.
 ///
-/// This provider runs the launch controller and returns the result.
-/// It's a FutureProvider so it can be watched and will update when complete.
-///
-/// **Usage in InitializationProvider:**
-/// ```dart
-/// // Trigger launch in background (don't await)
-/// ref.read(launchResultProvider.future);
-/// ```
-///
-/// **Usage in Router:**
-/// ```dart
-/// final launchAsync = ref.watch(launchResultProvider);
-/// launchAsync.whenData((result) {
-///   // Handle navigation based on result
-/// });
-/// ```
+/// After the shared observer's first fix it pre-fetches that cell's zone, so
+/// Home usually finds it cached. It is an optional warm-up: the startup
+/// notifier keeps it alive without awaiting it, and its result neither
+/// decides readiness nor routes anywhere. Readiness follows the shared
+/// observer's acquisition (see `InitializationNotifier`), location recovery
+/// belongs to the shell, and a late result can never move the user.
 @riverpod
 Future<LaunchResult> launchResult(LaunchResultRef ref) async {
   // Controller is ready immediately (all sync dependencies)

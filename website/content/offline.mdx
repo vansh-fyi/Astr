@@ -6,6 +6,7 @@ export const meta = {
   sections: [
     { id: "summary", title: "What works offline" },
     { id: "location", title: "Current location recovery" },
+    { id: "startup", title: "Startup" },
     { id: "zones", title: "Zone data" },
     { id: "weather", title: "Weather" },
     { id: "prefetch", title: "Saving a location" },
@@ -110,6 +111,32 @@ device behaviour is not yet tested.
 
 </DocSection>
 
+<DocSection id="startup" title="Startup">
+
+Startup shows real work only. Nothing timed, no animation loop and no minimum
+display time decides when Astr opens.
+
+Before the app exists, the time zone database, localization and storage must be
+ready. They run behind the static native launch screen. If one of them fails, the
+shared startup screen says **Astr couldn’t start. Try again.** with **Retry**, and
+Retry reruns only the work that has not finished, showing **Preparing Astr** while
+it runs. Locking the orientation, display tuning and retiring old background sync
+are optional: a failure there is recorded and never keeps startup busy. Nothing new
+is scheduled in the background.
+
+Inside the app, startup names one step at a time: **Loading sky data** while the
+bundled ephemeris loads, then **Finding your location** while the current location
+is acquired. Astr opens as soon as that acquisition ends, with a place or with the
+manual and last-known choice described above. It does not wait for sky data,
+weather, the zone or the startup zone pre-fetch; a section whose data is not ready
+explains its own limitation. The permission prompt adds no timeout. Once open, a
+refresh never sends the app back to startup, and a late result never moves you
+away from a screen you chose. Unaccepted Terms are shown first and still gate the
+app. Controlled tests cover these rules; cold and warm starts on Android and iOS
+devices are not yet tested.
+
+</DocSection>
+
 <DocSection id="zones" title="Zone data">
 
 A zone lookup tries four things in order:
@@ -178,6 +205,11 @@ Excerpts of the real files, cut out by name, copied into the site and checked ag
 <SourceExcerpt file="lib/features/context/data/gps_reminder_store.dart" symbols={["kGpsReminderStorageKey", "GpsReminderSuppression", "StoredGpsReminder"]} />
 <SourceExcerpt file="lib/features/context/presentation/providers/gps_reminder_provider.dart" symbols={["kGpsReminderInterval", "GpsReminderController"]} />
 <SourceExcerpt file="lib/features/context/presentation/widgets/gps_recovery_host.dart" symbols={["GpsRecoveryHost"]} />
+<SourceExcerpt file="lib/main.dart" symbols={["main"]} />
+<SourceExcerpt file="lib/app/bootstrap.dart" symbols={["AppBootstrap", "BootstrapHost"]} />
+<SourceExcerpt file="lib/features/splash/presentation/providers/initialization_provider.dart" symbols={["StartupStage", "StartupState", "InitializationNotifier"]} />
+<SourceExcerpt file="lib/features/splash/presentation/splash_screen.dart" symbols={["SplashScreen"]} />
+<SourceExcerpt file="lib/app/router/app_router.dart" symbols={["goRouter"]} />
 <SourceExcerpt file="lib/features/dashboard/data/models/weather_cache_entry.dart" symbols={["isStale"]} />
 <SourceExcerpt file="lib/features/dashboard/data/models/weather_cache_key.dart" symbols={["generate", "generateDaily"]} />
 <SourceExcerpt file="lib/features/dashboard/data/services/weather_cache_pruning_service.dart" symbols={["pruneOldEntries"]} />

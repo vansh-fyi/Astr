@@ -12,13 +12,17 @@ import '../entities/launch_result.dart';
 /// 1. Get current GPS location (with 10s timeout - NFR-10)
 /// 2. Resolve H3 index at resolution 8
 /// 3. Pre-fetch zone data via remote API (Bortle, SQM, Ratio)
-/// 4. Return appropriate launch result for navigation
+/// 4. Return the launch result (not used for navigation)
 ///
 /// **Failure Modes:**
-/// - GPS timeout → LaunchTimeout (show toast, offer manual entry)
-/// - Permission denied → LaunchPermissionDenied (navigate to manual entry)
-/// - Service disabled → LaunchServiceDisabled (navigate to manual entry)
+/// - GPS timeout → LaunchTimeout
+/// - Permission denied → LaunchPermissionDenied
+/// - Service disabled → LaunchServiceDisabled
 /// - Zone data failure → LaunchSuccess with unavailable zone data (GPS succeeded)
+///
+/// The result is diagnostic only. Startup readiness and routing follow the
+/// shared observer, and the shell shows the location recovery; nothing
+/// navigates or shows a toast on this result.
 class SmartLaunchController {
   SmartLaunchController({
     required ILocationService locationService,
@@ -34,7 +38,7 @@ class SmartLaunchController {
 
   /// Execute smart launch: Auto-detect → Resolve H3 → Pre-fetch data
   ///
-  /// Returns [LaunchResult] indicating navigation target.
+  /// Returns the [LaunchResult]; the zone pre-fetch is its useful effect.
   ///
   /// **Success Path:**
   /// - Location obtained within 10s
