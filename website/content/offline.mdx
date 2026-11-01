@@ -5,6 +5,7 @@ export const meta = {
     "What works without a network today, how each cache expires, how background sync chooses locations, and what is not built yet.",
   sections: [
     { id: "summary", title: "What works offline" },
+    { id: "location", title: "Current location recovery" },
     { id: "zones", title: "Zone data" },
     { id: "weather", title: "Weather" },
     { id: "prefetch", title: "Saving a location" },
@@ -29,6 +30,21 @@ export const meta = {
     ["The full zone database", "not built", "see below"],
   ]}
 />
+
+</DocSection>
+
+<DocSection id="location" title="Current location recovery">
+
+Current location acquisition distinguishes disabled device services, denied
+permission (including permanent denial), an acquisition timeout and an unrelated
+provider failure. A zone lookup failing after a valid fix does not mean GPS is
+off. The ten-second position budget begins after the OS permission prompt has
+finished. Prompt entry and exit hooks identify that interruption to the lifecycle
+owner; a native prompt is not a genuine app return.
+
+These paths use the injectable platform boundary and typed launch results shown
+below. Controlled platform tests cover prompt time exclusion and actual failure
+mapping; they do not replace live Android/iOS permission testing.
 
 </DocSection>
 
@@ -91,6 +107,8 @@ Positions, rise and set times, moon phase and the night window need no network (
 Excerpts of the real files, cut out by name, copied into the site and checked against the repository on every build.
 
 <CodeTabs labels={["Zone cache", "Weather and sync"]} second={<>
+<SourceExcerpt file="lib/core/services/device_location_service.dart" symbols={["LocationPlatform", "DeviceLocationService"]} />
+<SourceExcerpt file="lib/features/splash/domain/entities/launch_result.dart" symbols={["LaunchLocationUnavailable"]} />
 <SourceExcerpt file="lib/features/dashboard/data/models/weather_cache_entry.dart" symbols={["isStale"]} />
 <SourceExcerpt file="lib/features/dashboard/data/models/weather_cache_key.dart" symbols={["generate", "generateDaily"]} />
 <SourceExcerpt file="lib/features/dashboard/data/services/weather_cache_pruning_service.dart" symbols={["pruneOldEntries"]} />

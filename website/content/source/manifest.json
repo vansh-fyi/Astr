@@ -55,6 +55,13 @@
     "lib/core/widgets/glass_panel.dart",
     "lib/features/dashboard/presentation/widgets/moon_phase_card.dart",
     "lib/features/dashboard/presentation/widgets/altitude_graph.dart",
-    "lib/app/router/scaffold_with_nav_bar.dart"
+    "lib/app/router/scaffold_with_nav_bar.dart",
+    "lib/core/error/failure.dart",
+    "lib/core/services/device_location_service.dart",
+    "lib/features/splash/domain/entities/launch_result.dart",
+    "lib/features/splash/domain/services/smart_launch_controller.dart",
+    "lib/features/splash/presentation/providers/smart_launch_provider.dart",
+    "lib/app/router/app_router.dart",
+    "lib/features/dashboard/presentation/home_screen.dart"
   ]
 }
