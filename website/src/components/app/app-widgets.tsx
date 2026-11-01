@@ -13,7 +13,7 @@ export function AppCloudBar({
   state = "data",
   message,
 }: {
-  value: number;
+  value: number | null;
   state?: "data" | "loading" | "error";
   message?: string;
 }) {
@@ -21,19 +21,19 @@ export function AppCloudBar({
     <div className="app-ui app-cloudbar">
       <div className="app-cloudbar-head">
         <span className="app-label-md">Cloud Cover</span>
-        {state === "loading" ? (
-          <span className="app-spinner" role="status" aria-label="Loading" />
+        {state === "loading" || (state === "data" && value === null) ? (
+          <span className="app-cloudbar-placeholder" role="status" aria-label="Cloud cover loading" />
         ) : state === "error" ? (
           <span className="app-heading" aria-label="Error" style={{ color: "var(--c-error)" }}>!</span>
         ) : (
-          <span className="app-label-md">{Math.round(value)}%</span>
+          <span className="app-label-md">{Math.round(value!)}%</span>
         )}
       </div>
       {state === "error" ? (
         <p className="app-cloudbar-error">{message ?? "Weather unavailable"}</p>
       ) : (
         <div className="app-cloudbar-track">
-          <div className="app-cloudbar-fill" style={{ width: `${state === "loading" ? 0 : Math.min(100, Math.max(0, value))}%` }} />
+          {state === "data" && value !== null && <div className="app-cloudbar-fill" style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />}
         </div>
       )}
     </div>

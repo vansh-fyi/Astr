@@ -188,8 +188,8 @@ const CONFIGS: Record<string, Config> = {
     ],
     initial: { state: "data", value: 45 },
     preview: (v) => <AppCloudBar value={Number(v.value)} state={v.state as "data"} message="Weather unavailable" />,
-    react: (v) => (v.state === "data" ? `<AppCloudBar value={${v.value}} />` : v.state === "loading" ? `<AppCloudBar value={0} state="loading" />` : `<AppCloudBar value={0} state="error" message="Weather unavailable" />`),
-    flutter: (v) => (v.state === "data" ? `AstrCloudBar(value: ${v.value})` : v.state === "loading" ? "AstrCloudBar(value: 0, state: AstrCloudBarState.loading)" : "AstrCloudBar(value: 0, state: AstrCloudBarState.error, message: 'Weather unavailable')"),
+    react: (v) => (v.state === "data" ? `<AppCloudBar value={${v.value}} />` : v.state === "loading" ? `<AppCloudBar value={null} state="loading" />` : `<AppCloudBar value={null} state="error" message="Weather unavailable" />`),
+    flutter: (v) => (v.state === "data" ? `AstrCloudBar(value: ${v.value})` : v.state === "loading" ? "AstrCloudBar(value: null, state: AstrCloudBarState.loading)" : "AstrCloudBar(value: null, state: AstrCloudBarState.error, message: 'Weather unavailable')"),
   },
   "visibility-card": {
     controls: [

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_widgets.dart';
+import '../../../../core/providers/observer_input_provider.dart';
 import '../../../catalog/domain/entities/celestial_object.dart';
 import '../../../catalog/presentation/providers/object_detail_notifier.dart';
 import '../../../catalog/presentation/providers/rise_set_provider.dart';
@@ -24,7 +25,7 @@ class ConditionsCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<Weather> weather = ref.watch(weatherProvider);
+    final CurrentInput<Weather> weather = ref.watch(weatherInputStateProvider);
     final AsyncValue<DataEnvelope<SkyVerdict>> verdict =
         ref.watch(skyVerdictProvider);
     final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
@@ -62,7 +63,7 @@ class ConditionsCard extends ConsumerWidget {
     return AstrConditionsCard(
       title: title,
       subtitle: subtitle,
-      cloud: weather.valueOrNull?.cloudCover ?? 0,
+      cloud: weather.value?.cloudCover,
       cloudState: weather.hasValue
           ? AstrCloudBarState.data
           : weather.hasError

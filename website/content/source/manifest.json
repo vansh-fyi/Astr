@@ -11,6 +11,7 @@
     "scripts/generate_zones_vnl.py",
     "cloudflare/worker.js",
     "lib/core/utils/astr_zone_scale.dart",
+    "lib/core/providers/observer_input_provider.dart",
     "lib/core/utils/astr_sky_model.dart",
     "test/fixtures/astr_zone_scale.vectors.json",
     "test/fixtures/astr_sky_model.vectors.json",

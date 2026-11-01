@@ -107,6 +107,9 @@
   box-shadow: var(--highlight);
 }
 .app-cloudbar-head { display: flex; justify-content: space-between; align-items: center; }
+.app-cloudbar-placeholder { display: block; flex-shrink: 0; width: var(--spacing-f55); height: var(--spacing-f13); border-radius: var(--radius-f5); background: color-mix(in srgb, var(--c-text) var(--mag-5), transparent); animation: app-cloud-pulse 1s steps(1, end) infinite; }
+@keyframes app-cloud-pulse { 50% { background: color-mix(in srgb, var(--c-text) var(--mag-4), transparent); } }
+@media (prefers-reduced-motion: reduce) { .app-cloudbar-placeholder { animation: none; } }
 .app-cloudbar-track { margin-top: var(--spacing-f8); height: var(--spacing-f8); border-radius: var(--radius-full); background: var(--track); }
 .app-cloudbar-fill { height: 100%; border-radius: var(--radius-full); background: var(--c-accent); box-shadow: var(--glow); transition: width 1s cubic-bezier(0.215, 0.61, 0.355, 1); }
 .app-cloudbar-error { margin-top: var(--spacing-f8); font-size: var(--text-s-2); color: var(--c-error); }
