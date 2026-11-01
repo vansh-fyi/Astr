@@ -173,6 +173,15 @@ void main() {
     });
 
     group('Service Disabled Path', () {
+      test('generic location failure is not reported as disabled GPS', () async {
+        when(mockLocationService.getCurrentLocation()).thenAnswer(
+          (_) async => const Left(LocationFailure('Provider unavailable')),
+        );
+        final LaunchResult result = await controller.executeLaunch();
+        expect(result, isNot(isA<LaunchServiceDisabled>()),
+            reason: 'Provider failure must not tell the user GPS is off');
+        expect(result, isNot(isA<LaunchTimeout>()));
+      });
       test('should return LaunchServiceDisabled when location service disabled', () async {
         // Arrange
         when(mockLocationService.getCurrentLocation()).thenAnswer(
