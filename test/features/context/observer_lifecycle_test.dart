@@ -90,9 +90,7 @@ void main() {
   Future<ObserverReturnKind?> leaveFor(Duration away,
       {List<AppLifecycleState> leave = kLeave,
       List<AppLifecycleState> back = kBack}) async {
-    for (final AppLifecycleState state in leave) {
-      lifecycle().didChangeAppLifecycleState(state);
-    }
+    leave.forEach(lifecycle().didChangeAppLifecycleState);
     now = now.add(away);
     ObserverReturnKind? result;
     for (final AppLifecycleState state in back) {
@@ -120,6 +118,33 @@ void main() {
 
   test('the genuine-return threshold is five minutes', () {
     expect(kResumeReacquireThreshold, const Duration(minutes: 5));
+  });
+
+  group('classifyObserverReturn', () {
+    ObserverReturnKind classify(Duration away,
+            {bool interrupted = false, bool acquiringNow = false}) =>
+        classifyObserverReturn(
+            awayFor: away,
+            interrupted: interrupted,
+            acquiringNow: acquiringNow);
+    test('boundary: below is brief, equality and above are genuine', () {
+      expect(
+          classify(const Duration(minutes: 4, seconds: 59, milliseconds: 999)),
+          ObserverReturnKind.brief);
+      expect(classify(const Duration(minutes: 5)), ObserverReturnKind.genuine);
+      expect(classify(const Duration(minutes: 5, milliseconds: 1)),
+          ObserverReturnKind.genuine);
+      expect(classify(const Duration(hours: 8)), ObserverReturnKind.genuine);
+    });
+    test('a clock that moved backwards is never a genuine return', () {
+      expect(classify(const Duration(minutes: -30)), ObserverReturnKind.brief);
+    });
+    test('an interruption or an active acquisition keeps the selection', () {
+      expect(classify(const Duration(hours: 1), interrupted: true),
+          ObserverReturnKind.interrupted);
+      expect(classify(const Duration(hours: 1), acquiringNow: true),
+          ObserverReturnKind.acquisitionActive);
+    });
   });
 
   group('D-01 genuine return boundary', () {
@@ -160,22 +185,20 @@ void main() {
         ..didChangeAppLifecycleState(AppLifecycleState.hidden)
         ..didChangeAppLifecycleState(AppLifecycleState.paused);
       final ObserverReturnKind? kind =
-          await leaveFor(const Duration(minutes: 1), leave: kLeave);
+          await leaveFor(const Duration(minutes: 1));
       expect(kind, ObserverReturnKind.genuine);
       expectResetToCurrent();
       verify(() => gps.getCurrentLocation()).called(2);
     });
 
-    test('a missing background notification never invents a return',
-        () async {
+    test('a missing background notification never invents a return', () async {
       await chooseManualSelection();
       // An OS alert or the notification shade only reaches inactive.
       final ObserverReturnKind? kind = await leaveFor(const Duration(hours: 2),
           leave: <AppLifecycleState>[AppLifecycleState.inactive],
           back: <AppLifecycleState>[AppLifecycleState.resumed]);
       expect(kind, isNull);
-      expect(
-          lifecycle().didChangeAppLifecycleState(AppLifecycleState.resumed),
+      expect(lifecycle().didChangeAppLifecycleState(AppLifecycleState.resumed),
           isNull);
       await Future<void>.delayed(Duration.zero);
       expectManualSelectionKept();
@@ -186,8 +209,7 @@ void main() {
       await chooseManualSelection();
       expect(await leaveFor(const Duration(minutes: 6)),
           ObserverReturnKind.genuine);
-      expect(
-          lifecycle().didChangeAppLifecycleState(AppLifecycleState.resumed),
+      expect(lifecycle().didChangeAppLifecycleState(AppLifecycleState.resumed),
           isNull);
       await Future<void>.delayed(Duration.zero);
       verify(() => gps.getCurrentLocation()).called(2);
@@ -200,8 +222,8 @@ void main() {
           Completer<Either<Failure, GeoLocation>>();
       when(() => gps.getCurrentLocation())
           .thenAnswer((Invocation _) => pending.future);
-      final Future<void> explicit =
-          owner().refreshLocation(origin: LocationAttemptOrigin.explicitCurrent);
+      final Future<void> explicit = owner()
+          .refreshLocation(origin: LocationAttemptOrigin.explicitCurrent);
       final ObserverReturnKind? kind =
           await leaveFor(const Duration(minutes: 8));
       expect(kind, ObserverReturnKind.acquisitionActive);
@@ -238,7 +260,8 @@ void main() {
           ObserverReturnKind.genuine);
       final ObserverAcquisitionState acquisition =
           container.read(observerAcquisitionProvider);
-      expect(acquisition.phase, ObserverAcquisitionPhase.fallbackChoiceRequired);
+      expect(
+          acquisition.phase, ObserverAcquisitionPhase.fallbackChoiceRequired);
       expect(acquisition.previousContext, previous,
           reason: 'Retained content keeps its actual place and date');
       await owner().updateLocation(other);
@@ -250,11 +273,11 @@ void main() {
   });
 
   group('current and manual time in the foreground', () {
-    test('a return advances current-time mode without new ownership',
-        () async {
-      final AstrContext first = await container.read(astrContextProvider.future);
-      expect(await leaveFor(const Duration(minutes: 2)),
-          ObserverReturnKind.brief);
+    test('a return advances current-time mode without new ownership', () async {
+      final AstrContext first =
+          await container.read(astrContextProvider.future);
+      expect(
+          await leaveFor(const Duration(minutes: 2)), ObserverReturnKind.brief);
       expect(selected().isCurrentTime, isTrue);
       expect(selected().selectedDate.toUtc(), now,
           reason: 'Current-time mode shows the clock as soon as Astr returns');
@@ -271,8 +294,8 @@ void main() {
         now = now.add(const Duration(minutes: 1));
         owner().advanceClock();
       }
-      expect(await leaveFor(const Duration(minutes: 3)),
-          ObserverReturnKind.brief);
+      expect(
+          await leaveFor(const Duration(minutes: 3)), ObserverReturnKind.brief);
       expect(selected(), chosen);
     });
   });

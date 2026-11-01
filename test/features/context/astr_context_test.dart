@@ -262,49 +262,4 @@ void main() {
           LocationAttemptOrigin.explicitCurrent);
     });
   });
-
-  group('resume policy', () {
-    test('brief interruptions keep the selection', () {
-      expect(
-          shouldReacquireOnResume(
-              pausedFor: const Duration(seconds: 29),
-              acquiringAtPause: false,
-              acquiringNow: false),
-          isFalse);
-    });
-    test('threshold and longer reacquire', () {
-      expect(
-          shouldReacquireOnResume(
-              pausedFor: kResumeReacquireThreshold,
-              acquiringAtPause: false,
-              acquiringNow: false),
-          isTrue);
-      expect(
-          shouldReacquireOnResume(
-              pausedFor: const Duration(hours: 8),
-              acquiringAtPause: false,
-              acquiringNow: false),
-          isTrue);
-    });
-    test('a permission prompt during acquisition never triggers a reset', () {
-      expect(
-          shouldReacquireOnResume(
-              pausedFor: const Duration(minutes: 2),
-              acquiringAtPause: true,
-              acquiringNow: false),
-          isFalse);
-      expect(
-          shouldReacquireOnResume(
-              pausedFor: const Duration(minutes: 2),
-              acquiringAtPause: false,
-              acquiringNow: true),
-          isFalse);
-    });
-    test('no recorded pause never reacquires', () {
-      expect(
-          shouldReacquireOnResume(
-              pausedFor: null, acquiringAtPause: false, acquiringNow: false),
-          isFalse);
-    });
-  });
 }

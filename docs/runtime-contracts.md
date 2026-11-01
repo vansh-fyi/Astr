@@ -27,9 +27,9 @@ is generic unavailability, never evidence of a GPS timeout or disabled services.
 (`unresolved`, `acquiring`, `resolved`, `fallbackChoiceRequired`), attempt origin
 (`automatic`, `explicitCurrent`), generation, typed failure, optional stored fix,
 and separately identified `previousContext`/`previousRecordedAt`.
-`refreshLocation(origin: ...)` preserves manual time until a genuine reset policy
-explicitly changes it. Cold acquisition is automatic; pull-to-refresh and current
-location controls declare explicit intent; resume declares automatic intent.
+`refreshLocation(origin: ...)` preserves manual time; only a genuine return
+changes it. Cold acquisition is automatic; pull-to-refresh and current location
+controls declare explicit intent; a genuine-return reset declares automatic intent.
 Riverpod can retain an old payload through loading/error. Retained GPS coordinates
 are relabelled last-known and shell recovery covers the prior content instead of
 promoting it to a current fix. The location sheet shows its full previous
@@ -38,11 +38,31 @@ failure. A last-known action exists only with a stored fix; its original recordi
 time, including unknown age, survives selection and reverse geocoding. Manual
 selection invalidates pending fix/name completions.
 
+**Phase 10 genuine return (2026-11-01, D-01):** `MyApp` forwards every
+`AppLifecycleState` to one owner, `ObserverLifecycleController`
+(`observerLifecycleProvider`, beside the shared context). `hidden` or `paused`
+starts one away interval timed by `observerClockProvider`; further `hidden`/`paused`
+signals are duplicates of the same interval and never restart it. `inactive` alone
+(OS alerts, the notification shade) starts nothing, and `resumed` without an open
+interval is not a return, so a missing notification never invents one. At `resumed`,
+`classifyObserverReturn` decides: away for less than `kResumeReacquireThreshold`
+(five minutes) is brief, including a clock that moved backwards; 4:59.999 keeps the
+selection and exactly 5:00 resets it. An acquisition still running is not restarted.
+Only a genuine return calls `AstrContextNotifier.resetToCurrentSelection()`, which
+resets both place and time: it re-acquires with automatic origin (so it can never
+clear a durable GPS Ignore) and the next resolved selection uses the current clock,
+including a place chosen manually after the reset's fix fails. The failed reset
+keeps the old manual place/date as the separately identified previous context. One
+away interval resets at most once. Every other return advances current-time mode to
+the clock at once without a new generation; manual time stays fixed until an explicit
+date choice or a genuine return. Controlled-clock tests cover these boundaries; they
+are not device lifecycle evidence.
+
 One app-wide observer selection serves Home, Forecast and object detail. A resolved selection contains coordinates, elevation with provenance, IANA timezone, selection origin, current-time/manual-time mode, selected UTC instant, civil observing date and the corresponding UTC observing interval. Preserve instants as instants; never reconstruct date fields to pretend a timezone conversion occurred. Night interval calculation uses the science specification, including no-darkness and polar cases.
 
 Use a monotonically increasing selection generation. Every location/date change increments it. A request carries its generation and full scientific input key. Only a matching generation may update the visible state. Cancellation is best effort; generation checks remain mandatory after completion. A late geolocation response cannot replace an explicit manual/fallback selection.
 
-Acquisition states: unresolved, acquiring, resolved, fallback-choice-required. An OS permission prompt suspends the acquisition timeout; actual acquisition has a ten-second budget. Permission denial immediately offers fallback. Display cached content only with its real place and fetch time. A stored fix remains last-known until selected; never label it current. Current-time mode advances with the clock, while manual selections stay shared until a genuine open/resume resets them. Permission dialogs, pickers and brief system interruptions must not trigger that reset. Lifecycle classification and threshold tests belong to R2; do not use every inactive-to-resumed transition indiscriminately.
+Acquisition states: unresolved, acquiring, resolved, fallback-choice-required. An OS permission prompt suspends the acquisition timeout; actual acquisition has a ten-second budget. Permission denial immediately offers fallback. Display cached content only with its real place and fetch time. A stored fix remains last-known until selected; never label it current. Current-time mode advances with the clock, while manual selections stay shared until a genuine open/return resets them (see the Phase 10 genuine-return contract above). Permission dialogs, pickers and brief system interruptions must not trigger that reset; never treat every inactive-to-resumed transition as a return.
 
 ## Common data envelope
 
