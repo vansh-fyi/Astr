@@ -1,6 +1,9 @@
+"use client";
+
 import type { ReactNode } from "react";
 import "./app-ui.css";
 import { AppButton, AppIconTile, type GlyphName } from "./app-icons";
+import { AppSpinner } from "./app-foundations";
 
 /** The dark app surface that every widget sits on. */
 export function AppStage({ children, column }: { children: ReactNode; column?: boolean }) {
@@ -8,34 +11,26 @@ export function AppStage({ children, column }: { children: ReactNode; column?: b
 }
 
 /** CloudBar from cloud_bar.dart: label, percentage, and an 8 dp track with the glowing fill. */
-export function AppCloudBar({
-  value,
-  state = "data",
-  message,
-}: {
+export function AppCloudBar({ value, state = "data", message, onRetry }: {
   value: number | null;
   state?: "data" | "loading" | "error";
   message?: string;
+  onRetry?: () => void;
 }) {
   return (
     <div className="app-ui app-cloudbar">
       <div className="app-cloudbar-head">
         <span className="app-label-md">Cloud Cover</span>
-        {state === "loading" || (state === "data" && value === null) ? (
-          <span className="app-cloudbar-placeholder" role="status" aria-label="Cloud cover loading" />
-        ) : state === "error" ? (
-          <span className="app-heading" aria-label="Error" style={{ color: "var(--c-error)" }}>!</span>
-        ) : (
-          <span className="app-label-md">{Math.round(value!)}%</span>
-        )}
+        {state === "loading" || (state === "data" && value === null) ? <AppSpinner /> : state === "error" ? (
+          <span className="app-cloudbar-problem">
+            <span className="app-cloudbar-error">{message ?? "Weather unavailable"}</span>
+            <button type="button" className="app-cloudbar-retry" onClick={onRetry} disabled={!onRetry}>Retry</button>
+          </span>
+        ) : <span className="app-label-md">{Math.round(value!)}%</span>}
       </div>
-      {state === "error" ? (
-        <p className="app-cloudbar-error">{message ?? "Weather unavailable"}</p>
-      ) : (
-        <div className="app-cloudbar-track">
-          {state === "data" && value !== null && <div className="app-cloudbar-fill" style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />}
-        </div>
-      )}
+      <div className={`app-cloudbar-track${state === "error" ? " is-unavailable" : ""}`}>
+        {state === "data" && value !== null && <div className="app-cloudbar-fill" style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />}
+      </div>
     </div>
   );
 }
@@ -215,11 +210,17 @@ export function AppConditionsCard({
   title = "Tonight",
   subtitle = "8 dark hours, moon down",
   cloud = 12,
+  cloudState = "data",
+  cloudMessage,
+  onCloudRetry,
   times = { sunrise: "06:12", sunset: "18:47", moonrise: "21:30", moonset: "08:02" },
 }: {
   title?: string;
   subtitle?: string;
-  cloud?: number;
+  cloud?: number | null;
+  cloudState?: "data" | "loading" | "error";
+  cloudMessage?: string;
+  onCloudRetry?: () => void;
   times?: { sunrise?: string; sunset?: string; moonrise?: string; moonset?: string };
 }) {
   return (
@@ -231,7 +232,7 @@ export function AppConditionsCard({
         </div>
         <AppButton size="sm">Explore</AppButton>
       </div>
-      <AppCloudBar value={cloud} />
+      <AppCloudBar value={cloud} state={cloudState} message={cloudMessage} onRetry={onCloudRetry} />
       <div className="app-cells">
         <AppTimeCell label="SUNRISE" time={times.sunrise} />
         <AppTimeCell label="SUNSET" time={times.sunset} />

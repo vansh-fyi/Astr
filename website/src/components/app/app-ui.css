@@ -106,14 +106,19 @@
   background: var(--sheen), var(--fill);
   box-shadow: var(--highlight);
 }
-.app-cloudbar-head { display: flex; justify-content: space-between; align-items: center; }
-.app-cloudbar-placeholder { display: block; flex-shrink: 0; width: var(--spacing-f55); height: var(--spacing-f13); border-radius: var(--radius-f5); background: color-mix(in srgb, var(--c-text) var(--mag-5), transparent); animation: app-cloud-pulse 1s steps(1, end) infinite; }
-@keyframes app-cloud-pulse { 50% { background: color-mix(in srgb, var(--c-text) var(--mag-4), transparent); } }
-@media (prefers-reduced-motion: reduce) { .app-cloudbar-placeholder { animation: none; } }
+.app-cloudbar-head { display: flex; flex-wrap: wrap; gap: var(--spacing-f5) var(--spacing-f13); justify-content: space-between; align-items: center; }
 .app-cloudbar-track { margin-top: var(--spacing-f8); height: var(--spacing-f8); border-radius: var(--radius-full); background: var(--track); }
 .app-cloudbar-fill { height: 100%; border-radius: var(--radius-full); background: var(--c-accent); box-shadow: var(--glow); transition: width 1s cubic-bezier(0.215, 0.61, 0.355, 1); }
-.app-cloudbar-error { margin-top: var(--spacing-f8); font-size: var(--text-s-2); color: var(--c-error); }
+.app-cloudbar-track.is-unavailable { opacity: var(--mag-2); }
+.app-cloudbar-problem { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--spacing-f8); margin-inline-start: auto; }
+.app-cloudbar-error { font-size: var(--text-s-1); line-height: var(--text-s-1--line-height); letter-spacing: var(--text-s-1--letter-spacing); color: var(--c-error); }
+.app-cloudbar-retry { font: inherit; font-size: var(--text-s-1); line-height: var(--text-s-1--line-height); letter-spacing: var(--text-s-1--letter-spacing); color: var(--c-error); text-decoration: underline; border: none; border-radius: var(--radius-f5); background: transparent; min-height: var(--spacing-f55); min-width: var(--spacing-f55); cursor: pointer; }
+.app-cloudbar-retry:enabled:hover { background: color-mix(in srgb, var(--c-error) var(--mag-8), transparent); }
+.app-cloudbar-retry:enabled:active { background: color-mix(in srgb, var(--c-error) var(--mag-5), transparent); }
+.app-cloudbar-retry:focus-visible { outline: var(--spacing-f2) solid var(--c-error); outline-offset: var(--spacing-f3); }
+.app-cloudbar-retry:disabled { opacity: var(--mag-2); cursor: not-allowed; }
 .app-spinner { width: var(--spacing-f13); height: var(--spacing-f13); box-sizing: border-box; border-radius: var(--radius-full); border: var(--spacing-f2) solid var(--c-text); border-right-color: transparent; animation: app-spin 1s linear infinite; }
+.app-spinner.is-still { animation: none; }
 @keyframes app-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .app-spinner { animation: none; } .app-cloudbar-fill { transition: none; } }
 

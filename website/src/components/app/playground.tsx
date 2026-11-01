@@ -105,6 +105,11 @@ const textFieldAttrs = (v: Values): string => {
   return `${attrs([["label", p.label, ""], ["type", p.type, "text"], ["placeholder", p.placeholder, ""], ["glyph", p.glyph ?? "", ""], ["help", p.help ?? "", ""], ["error", p.error ?? "", ""], ["size", p.size ?? "", ""], ["tone", p.tone, "deep-space"]])}${p.multiline ? " multiline" : ""}${p.disabled ? " disabled" : ""}`;
 };
 
+function CloudBarPreview({ value, state }: { value: number; state: "data" | "loading" | "error" }) {
+  const [retried, setRetried] = useState(false);
+  return <AppCloudBar value={value} state={retried ? "data" : state} message="Weather unavailable" onRetry={() => setRetried(true)} />;
+}
+
 const CONFIGS: Record<string, Config> = {
   "icon-tile": {
     controls: [
@@ -187,9 +192,9 @@ const CONFIGS: Record<string, Config> = {
       { kind: "range", key: "value", label: "Cloud cover", min: 0, max: 100, unit: "%" },
     ],
     initial: { state: "data", value: 45 },
-    preview: (v) => <AppCloudBar value={Number(v.value)} state={v.state as "data"} message="Weather unavailable" />,
-    react: (v) => (v.state === "data" ? `<AppCloudBar value={${v.value}} />` : v.state === "loading" ? `<AppCloudBar value={null} state="loading" />` : `<AppCloudBar value={null} state="error" message="Weather unavailable" />`),
-    flutter: (v) => (v.state === "data" ? `AstrCloudBar(value: ${v.value})` : v.state === "loading" ? "AstrCloudBar(value: null, state: AstrCloudBarState.loading)" : "AstrCloudBar(value: null, state: AstrCloudBarState.error, message: 'Weather unavailable')"),
+    preview: (v) => <CloudBarPreview key={String(v.state)} value={Number(v.value)} state={v.state as "data" | "loading" | "error"} />,
+    react: (v) => (v.state === "data" ? `<AppCloudBar value={${v.value}} />` : v.state === "loading" ? `<AppCloudBar value={null} state="loading" />` : `<AppCloudBar value={null} state="error" message="Weather unavailable" onRetry={retry} />`),
+    flutter: (v) => (v.state === "data" ? `AstrCloudBar(value: ${v.value})` : v.state === "loading" ? "AstrCloudBar(value: null, state: AstrCloudBarState.loading)" : "AstrCloudBar(value: null, state: AstrCloudBarState.error, message: 'Weather unavailable', onRetry: retry)"),
   },
   "visibility-card": {
     controls: [

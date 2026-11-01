@@ -68,9 +68,16 @@ export const meta = {
   [
     "cloud",
     "cloud",
-    "number",
+    "number or null / double?",
     "12",
-    "Cloud bar value."
+    "Measured cloud value; null while loading or unavailable."
+  ],
+  [
+    "cloudState, cloudMessage, onCloudRetry",
+    "cloudState, cloudMessage, onCloudRetry",
+    "state, string, callback",
+    "data, none, none",
+    "Pass the cloud loading/error state, factual cause and Retry action to the shared cloud bar."
   ],
   [
     "times",

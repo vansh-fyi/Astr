@@ -109,11 +109,16 @@ class WeatherNotifier extends AsyncNotifier<Weather> {
   Future<void> refresh() async {
     final IWeatherRepository repository = ref.read(weatherRepositoryProvider);
     final AstrContext? context = ref.read(astrContextProvider).asData?.value;
-    if (context != null && repository is CachedWeatherRepository) {
-      await repository.refreshLocation(context.location);
+    state = const AsyncLoading<Weather>().copyWithPrevious(state);
+    try {
+      if (context != null && repository is CachedWeatherRepository) {
+        await repository.refreshLocation(context.location);
+      }
+      ref.invalidate(hourlyForecastProvider);
+      ref.invalidateSelf();
+    } on Object catch (error, stack) {
+      state = AsyncError<Weather>(error, stack);
     }
-    ref.invalidate(hourlyForecastProvider);
-    ref.invalidateSelf();
   }
 }
 
@@ -151,5 +156,8 @@ final Provider<CurrentInput<Weather>> weatherInputStateProvider =
   final ObserverInputKey? key = ref.watch(weatherInputKeyProvider);
   final AsyncValue<CurrentInput<Weather>> result =
       ref.watch(weatherInputResultProvider);
+  if (result.isLoading && !(result.valueOrNull?.hasValue ?? false)) {
+    return CurrentInput<Weather>.pending(key);
+  }
   return result.valueOrNull?.forKey(key) ?? CurrentInput<Weather>.pending(key);
 });

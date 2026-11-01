@@ -40,14 +40,15 @@ class AstrSpinner extends StatelessWidget {
 }
 
 /// Cloud cover as a glowing track: label and percentage over an 8-high track
-/// whose fill grows to the value. Loading shows a value placeholder and an empty track;
-/// error shows a mark and a message in place of the track.
+/// whose fill grows to the value. Loading uses the shared spinner. Failure
+/// keeps an empty dimmed track, factual error text and an underlined Retry.
 class AstrCloudBar extends StatelessWidget {
   const AstrCloudBar({
     super.key,
     required this.value,
     this.state = AstrCloudBarState.data,
     this.message,
+    this.onRetry,
   });
 
   /// Cloud cover in percent, 0 to 100.
@@ -56,6 +57,7 @@ class AstrCloudBar extends StatelessWidget {
 
   /// Error text; defaults to "Weather unavailable".
   final String? message;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -63,11 +65,16 @@ class AstrCloudBar extends StatelessWidget {
     final double fraction =
         state == AstrCloudBarState.data ? value!.clamp(0, 100) / 100 : 0;
     final Widget trailing = switch (state) {
-      AstrCloudBarState.loading => const _AstrCloudPlaceholder(),
-      AstrCloudBarState.error => Semantics(
-          label: 'Error',
-          child: Text('!',
-              style: AstrText.heading.copyWith(color: AstrRoles.error)),
+      AstrCloudBarState.loading => const AstrSpinner(),
+      AstrCloudBarState.error => Wrap(
+          spacing: AstrSpace.f8,
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            Text(message ?? 'Weather unavailable',
+                style: AstrText.labelMd.copyWith(color: AstrRoles.error)),
+            _AstrCloudRetry(onPressed: onRetry),
+          ],
         ),
       AstrCloudBarState.data =>
         Text('${value!.round()}%', style: AstrText.labelMd),
@@ -82,24 +89,25 @@ class AstrCloudBar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AstrSpace.f13,
+            runSpacing: AstrSpace.f5,
             children: <Widget>[
               Text('Cloud Cover', style: AstrText.labelMd),
               trailing
             ],
           ),
           const SizedBox(height: AstrSpace.f8),
-          if (state == AstrCloudBarState.error)
-            Text(message ?? 'Weather unavailable',
-                style: AstrText.labelSm.copyWith(color: AstrRoles.error))
-          else
-            Container(
+          Opacity(
+            opacity: state == AstrCloudBarState.error ? Mag.m2 : 1,
+            child: Container(
               height: AstrSpace.f8,
               alignment: Alignment.centerLeft,
               decoration: ShapeDecoration(
                   shape: const StadiumBorder(), color: AstrRoles.track),
-              child: state == AstrCloudBarState.loading
+              child: state != AstrCloudBarState.data
                   ? null
                   : TweenAnimationBuilder<double>(
                       tween: Tween<double>(end: fraction),
@@ -120,56 +128,41 @@ class AstrCloudBar extends StatelessWidget {
                       ),
                     ),
             ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _AstrCloudPlaceholder extends StatefulWidget {
-  const _AstrCloudPlaceholder();
+class _AstrCloudRetry extends StatelessWidget {
+  const _AstrCloudRetry({this.onPressed});
+  final VoidCallback? onPressed;
 
   @override
-  State<_AstrCloudPlaceholder> createState() => _AstrCloudPlaceholderState();
-}
-
-class _AstrCloudPlaceholderState extends State<_AstrCloudPlaceholder>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse =
-      AnimationController(vsync: this, duration: const Duration(seconds: 1));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
-      _pulse
-        ..stop()
-        ..value = 0;
-    } else {
-      _pulse.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        label: 'Cloud cover loading',
-        liveRegion: true,
-        child: AnimatedBuilder(
-          animation: _pulse,
-          builder: (BuildContext context, Widget? child) => Container(
-            width: AstrSpace.f55,
-            height: AstrSpace.f13,
+  Widget build(BuildContext context) => AstrPressable(
+        onPressed: onPressed,
+        builder: (BuildContext context, AstrPressState state) => AstrFocusRing(
+          visible: state.focused,
+          color: AstrRoles.error,
+          radius: BorderRadius.circular(AstrRadius.f5),
+          child: Container(
+            constraints: const BoxConstraints(
+                minWidth: AstrSpace.f55, minHeight: AstrSpace.f55),
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AstrRadius.f5),
-              color: AstrRoles.text
-                  .withValues(alpha: _pulse.value < 0.5 ? Mag.m5 : Mag.m4),
+              color: state.pressed
+                  ? AstrRoles.error.withValues(alpha: Mag.m5)
+                  : state.hovered
+                      ? AstrRoles.error.withValues(alpha: Mag.m8)
+                      : null,
             ),
+            child: Text('Retry',
+                style: AstrText.labelMd.copyWith(
+                    color: AstrRoles.error,
+                    decoration: TextDecoration.underline,
+                    decorationColor: AstrRoles.error)),
           ),
         ),
       );
@@ -489,6 +482,7 @@ class AstrConditionsCard extends StatelessWidget {
     required this.cloud,
     this.cloudState = AstrCloudBarState.data,
     this.cloudMessage,
+    this.onCloudRetry,
     this.sunrise,
     this.sunset,
     this.moonrise,
@@ -503,6 +497,7 @@ class AstrConditionsCard extends StatelessWidget {
   final double? cloud;
   final AstrCloudBarState cloudState;
   final String? cloudMessage;
+  final VoidCallback? onCloudRetry;
   final String? sunrise;
   final String? sunset;
   final String? moonrise;
@@ -528,7 +523,7 @@ class AstrConditionsCard extends StatelessWidget {
             AstrGlassButton(label: 'Explore', compact: true, onPressed: onExplore),
           ],
         ),
-        AstrCloudBar(value: cloud, state: cloudState, message: cloudMessage),
+        AstrCloudBar(value: cloud, state: cloudState, message: cloudMessage, onRetry: onCloudRetry),
         Row(
           spacing: AstrSpace.f8,
           children: <Widget>[
