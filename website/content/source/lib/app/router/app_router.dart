@@ -54,13 +54,13 @@ GoRouter goRouter(Ref ref) {
 
       // Handle LaunchResult redirect (Story 4.1)
       final AsyncValue<LaunchResult> launchAsync = ref.watch(launchResultProvider);
-      
+
       // If launch finished successfully or with recoverable error, ensure we're on dashboard
       // Note: We don't force redirect if user is already navigating elsewhere (e.g. settings)
       // unless it's the initial launch from splash/tos
       if (launchAsync.hasValue) {
         final LaunchResult result = launchAsync.value!;
-        
+
         // If coming from splash/tos, route based on launch result
         if (isSplashRoute || isTosRoute) {
           return switch (result) {
