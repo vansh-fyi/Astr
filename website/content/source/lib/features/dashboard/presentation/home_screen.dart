@@ -11,8 +11,6 @@ import '../../astronomy/domain/entities/astronomy_state.dart';
 import '../../astronomy/presentation/providers/astronomy_provider.dart';
 import '../../context/domain/entities/astr_context.dart';
 import '../../context/presentation/providers/astr_context_provider.dart';
-import '../../splash/domain/entities/launch_result.dart';
-import '../../splash/presentation/providers/smart_launch_provider.dart';
 import 'providers/sky_verdict_provider.dart';
 import 'providers/visibility_provider.dart';
 import 'providers/weather_provider.dart';
@@ -32,7 +30,6 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   DateTime? _lastSelectedDate;
-  bool _hasHandledLaunchToast = false;
 
   void _handleDateChange(DateTime date) {
     final DateTime today = DateUtils.dateOnly(DateTime.now());
@@ -57,67 +54,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ref.watch(astrContextProvider).valueOrNull?.selectedDate;
     if (selectedDate != null) _handleDateChange(selectedDate);
 
-    // Story 4.1: Handle smart launch result (Zero-Click UX)
-    // Use watch instead of listen to safely handle initial state (fixes race condition)
-    final AsyncValue<LaunchResult> launchAsync =
-        ref.watch(launchResultProvider);
-
-    // Perform state updates based on launch result (only once if needed)
-    // We use a post-frame callback to avoid build-phase state modification error
-    if (launchAsync.hasValue) {
-      final LaunchResult result = launchAsync.value!;
-
-      switch (result) {
-        case LaunchSuccess():
-          // The shared observer already owns the launch selection.
-          break;
-
-        case LaunchTimeout():
-          // NFR-10: GPS timeout → Show toast and continue with default/cached location
-          if (!_hasHandledLaunchToast) {
-            _hasHandledLaunchToast = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (context.mounted) {
-                showAstrToast(
-                    context, 'GPS Unavailable. Restart or hit Refresh.',
-                    kind: AstrToastKind.error);
-              }
-            });
-          }
-
-        case LaunchPermissionDenied():
-          // Permission denied → Show toast explaining manual entry is needed
-          if (!_hasHandledLaunchToast) {
-            _hasHandledLaunchToast = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (context.mounted) {
-                showAstrToast(
-                  context,
-                  'Location permission denied. Tap location icon to set manually.',
-                  kind: AstrToastKind.error,
-                );
-              }
-            });
-          }
-
-        case LaunchServiceDisabled():
-          // Location service disabled → Show toast
-          if (!_hasHandledLaunchToast) {
-            _hasHandledLaunchToast = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (context.mounted) {
-                showAstrToast(
-                  context,
-                  'Location services disabled. Tap location icon to set manually.',
-                );
-              }
-            });
-          }
-        case LaunchLocationUnavailable():
-          // Persistent location recovery is available from the shared shell.
-          break;
-      }
-    }
+    // Location recovery is persistent and local: the shell's recovery area
+    // and the GPS-off dialog own it, so Home shows no one-shot launch toast.
 
     // Announce a change of observing night.
     ref.listen(astrContextProvider,
