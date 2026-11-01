@@ -2,6 +2,8 @@
 // (S1, D-12-D-14): the active stage's copy, or no message; the shared error
 // status with Retry only for a critical failure; and nothing timed, so the
 // screen never completes or changes its message on its own.
+import 'dart:io';
+
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_screen.dart';
 import 'package:astr/core/design/astr_widgets.dart';
@@ -76,5 +78,24 @@ void main() {
     expect(find.text('Finding your location'), findsOneWidget);
     expect(find.byType(AstrStartup), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  // The active startup path: native launch screen, then the bootstrap host or
+  // the startup route, then the app. None of it may load or gate on a Lottie.
+  test('no file on the active startup path uses a Lottie or a loop gate', () {
+    for (final String path in <String>[
+      'lib/main.dart',
+      'lib/my_app.dart',
+      'lib/app/bootstrap.dart',
+      'lib/app/router/app_router.dart',
+      'lib/features/splash/presentation/splash_screen.dart',
+      'lib/features/splash/presentation/providers/initialization_provider.dart',
+      'lib/features/dashboard/presentation/home_screen.dart',
+    ]) {
+      final String source = File(path).readAsStringSync();
+      expect(source.toLowerCase(), isNot(contains('lottie')), reason: path);
+      expect(source, isNot(contains('_maxLoops')), reason: path);
+      expect(source, isNot(contains('onInitializationComplete')), reason: path);
+    }
   });
 }

@@ -1,4 +1,5 @@
 import 'package:astr/core/design/astr_colors.dart';
+import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_screen.dart';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/error/failure.dart';
@@ -32,7 +33,12 @@ import 'package:intl/intl.dart';
 /// These overrides provide test-safe mocks:
 /// - visibilityProvider: avoids Hive (CachedZoneRepository -> zoneCacheBoxProvider)
 /// - launchResultProvider: avoids native FFI (SmartLaunchController -> H3Service)
-List<Override> _homeScreenOverrides(DateTime date) => <Override>[
+List<Override> _homeScreenOverrides(DateTime date,
+        {LaunchResult launch = const LaunchSuccess(
+            location: GeoLocation(latitude: 0, longitude: 0, name: 'Test'),
+            h3Index: 'test',
+            zoneData: null)}) =>
+    <Override>[
       weatherProvider.overrideWith(FakeWeatherNotifier.new),
       astronomyProvider.overrideWith(FakeAstronomyNotifier.new),
       bortleProvider.overrideWithValue(BortleScale.class4),
@@ -40,12 +46,7 @@ List<Override> _homeScreenOverrides(DateTime date) => <Override>[
       visibilityProvider.overrideWith(
         (Ref ref) => FakeVisibilityNotifier(),
       ),
-      launchResultProvider.overrideWith(
-        (Ref ref) async => const LaunchSuccess(
-            location: GeoLocation(latitude: 0, longitude: 0, name: 'Test'),
-            h3Index: 'test',
-            zoneData: null),
-      ),
+      launchResultProvider.overrideWith((Ref ref) async => launch),
     ];
 
 void main() {
@@ -200,6 +201,39 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
+
+  // S5/S1: location recovery is persistent and local (the shell's recovery
+  // area and the GPS-off dialog), so Home shows no one-shot launch toast.
+  for (final LaunchResult launch in <LaunchResult>[
+    const LaunchTimeout(),
+    const LaunchPermissionDenied(),
+    const LaunchPermissionDenied(permanentlyDenied: true),
+    const LaunchServiceDisabled(),
+    const LaunchLocationUnavailable(LocationFailure('unavailable')),
+  ]) {
+    testWidgets('a ${launch.runtimeType} launch shows no recovery toast',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(2400, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(ProviderScope(
+        overrides: _homeScreenOverrides(DateTime.now(), launch: launch),
+        child: const MaterialApp(home: HomeScreen()),
+      ));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.byType(AstrToast), findsNothing);
+      expect(find.textContaining('GPS Unavailable'), findsNothing);
+      expect(find.textContaining('Tap location icon'), findsNothing);
+
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+  }
 }
 
 class FakeAstrContextNotifier extends AstrContextNotifier {
