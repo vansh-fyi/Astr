@@ -40,7 +40,7 @@ class AstrSpinner extends StatelessWidget {
 }
 
 /// Cloud cover as a glowing track: label and percentage over an 8-high track
-/// whose fill grows to the value. Loading shows a spinner and an empty track;
+/// whose fill grows to the value. Loading shows a value placeholder and an empty track;
 /// error shows a mark and a message in place of the track.
 class AstrCloudBar extends StatelessWidget {
   const AstrCloudBar({
@@ -51,7 +51,7 @@ class AstrCloudBar extends StatelessWidget {
   });
 
   /// Cloud cover in percent, 0 to 100.
-  final double value;
+  final double? value;
   final AstrCloudBarState state;
 
   /// Error text; defaults to "Weather unavailable".
@@ -60,56 +60,119 @@ class AstrCloudBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final double fraction = state == AstrCloudBarState.loading ? 0 : value.clamp(0, 100) / 100;
+    final double fraction =
+        state == AstrCloudBarState.data ? value!.clamp(0, 100) / 100 : 0;
     final Widget trailing = switch (state) {
-      AstrCloudBarState.loading => const AstrSpinner(),
+      AstrCloudBarState.loading => const _AstrCloudPlaceholder(),
       AstrCloudBarState.error => Semantics(
           label: 'Error',
-          child: Text('!', style: AstrText.heading.copyWith(color: AstrRoles.error)),
+          child: Text('!',
+              style: AstrText.heading.copyWith(color: AstrRoles.error)),
         ),
-      AstrCloudBarState.data => Text('${value.round()}%', style: AstrText.labelMd),
+      AstrCloudBarState.data =>
+        Text('${value!.round()}%', style: AstrText.labelMd),
     };
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(AstrSpace.f21, AstrSpace.f13, AstrSpace.f21, AstrSpace.f21),
-      decoration: astrGlassSurface(radius: AstrRadius.f13, edge: AstrRoles.hair),
+      padding: const EdgeInsets.fromLTRB(
+          AstrSpace.f21, AstrSpace.f13, AstrSpace.f21, AstrSpace.f21),
+      decoration:
+          astrGlassSurface(radius: AstrRadius.f13, edge: AstrRoles.hair),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[Text('Cloud Cover', style: AstrText.labelMd), trailing],
+            children: <Widget>[
+              Text('Cloud Cover', style: AstrText.labelMd),
+              trailing
+            ],
           ),
           const SizedBox(height: AstrSpace.f8),
           if (state == AstrCloudBarState.error)
-            Text(message ?? 'Weather unavailable', style: AstrText.labelSm.copyWith(color: AstrRoles.error))
+            Text(message ?? 'Weather unavailable',
+                style: AstrText.labelSm.copyWith(color: AstrRoles.error))
           else
             Container(
               height: AstrSpace.f8,
               alignment: Alignment.centerLeft,
-              decoration: ShapeDecoration(shape: const StadiumBorder(), color: AstrRoles.track),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween<double>(end: fraction),
-                duration: still ? Duration.zero : const Duration(seconds: 1),
-                curve: Curves.easeOutCubic,
-                builder: (BuildContext context, double t, Widget? _) => FractionallySizedBox(
-                  widthFactor: t,
-                  heightFactor: 1,
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      shape: const StadiumBorder(),
-                      color: AstrRoles.accent,
-                      shadows: AstrRoles.glow,
+              decoration: ShapeDecoration(
+                  shape: const StadiumBorder(), color: AstrRoles.track),
+              child: state == AstrCloudBarState.loading
+                  ? null
+                  : TweenAnimationBuilder<double>(
+                      tween: Tween<double>(end: fraction),
+                      duration:
+                          still ? Duration.zero : const Duration(seconds: 1),
+                      curve: Curves.easeOutCubic,
+                      builder: (BuildContext context, double t, Widget? _) =>
+                          FractionallySizedBox(
+                        widthFactor: t,
+                        heightFactor: 1,
+                        child: DecoratedBox(
+                          decoration: ShapeDecoration(
+                            shape: const StadiumBorder(),
+                            color: AstrRoles.accent,
+                            shadows: AstrRoles.glow,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ),
             ),
         ],
       ),
     );
   }
+}
+
+class _AstrCloudPlaceholder extends StatefulWidget {
+  const _AstrCloudPlaceholder();
+
+  @override
+  State<_AstrCloudPlaceholder> createState() => _AstrCloudPlaceholderState();
+}
+
+class _AstrCloudPlaceholderState extends State<_AstrCloudPlaceholder>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse =
+      AnimationController(vsync: this, duration: const Duration(seconds: 1));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _pulse
+        ..stop()
+        ..value = 0;
+    } else {
+      _pulse.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'Cloud cover loading',
+        liveRegion: true,
+        child: AnimatedBuilder(
+          animation: _pulse,
+          builder: (BuildContext context, Widget? child) => Container(
+            width: AstrSpace.f55,
+            height: AstrSpace.f13,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AstrRadius.f5),
+              color: AstrRoles.text
+                  .withValues(alpha: _pulse.value < 0.5 ? Mag.m5 : Mag.m4),
+            ),
+          ),
+        ),
+      );
 }
 
 /// The mini card frame: 144 by 144 + 21, glass, blurred behind. No glow.
@@ -437,7 +500,7 @@ class AstrConditionsCard extends StatelessWidget {
   final String subtitle;
 
   /// Cloud cover in percent.
-  final double cloud;
+  final double? cloud;
   final AstrCloudBarState cloudState;
   final String? cloudMessage;
   final String? sunrise;

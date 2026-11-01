@@ -26,7 +26,8 @@ import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
 import 'package:astr/features/dashboard/presentation/providers/darkness_provider.dart';
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 
-class MockWeatherNotifier extends AsyncNotifier<Weather> implements WeatherNotifier {
+class MockWeatherNotifier extends AsyncNotifier<Weather>
+    implements WeatherNotifier {
   @override
   Future<Weather> build() async {
     return const Weather(cloudCover: 10);
@@ -60,7 +61,8 @@ class _FakeCatalogRepository implements ICatalogRepository {
   }
 
   @override
-  Future<Either<Failure, List<CelestialObject>>> getObjectsByType(CelestialType type) async {
+  Future<Either<Failure, List<CelestialObject>>> getObjectsByType(
+      CelestialType type) async {
     return Right(<CelestialObject>[_object]);
   }
 }
@@ -74,19 +76,22 @@ class FixedObserver extends AstrContextNotifier {
   FixedObserver(this.location);
   final GeoLocation location;
   @override
-  Future<AstrContext> build() async => AstrContext(selectedDate: DateTime.utc(2025, 1, 1, 20), location: location);
+  Future<AstrContext> build() async => AstrContext(
+      selectedDate: DateTime.utc(2025, 1, 1, 20), location: location);
 
   void select(GeoLocation next) => state = AsyncData<AstrContext>(
       AstrContext(selectedDate: DateTime.utc(2025, 1, 1, 20), location: next));
 }
 
 class ControlledWeather extends WeatherNotifier {
-  final Map<double, Completer<Weather>> requests = <double, Completer<Weather>>{};
+  final Map<double, Completer<Weather>> requests =
+      <double, Completer<Weather>>{};
 
   @override
   Future<Weather> build() {
     final AstrContext observer = ref.watch(astrContextProvider).requireValue;
-    return (requests[observer.location.latitude] ??= Completer<Weather>()).future;
+    return (requests[observer.location.latitude] ??= Completer<Weather>())
+        .future;
   }
 }
 
@@ -101,9 +106,17 @@ void main() {
   setUpAll(tz_data.initializeTimeZones);
 
   final CelestialObject sunObject = CelestialObject(
-      id: 'sun', name: 'Sun', type: CelestialType.star, iconPath: '', magnitude: -26.74);
+      id: 'sun',
+      name: 'Sun',
+      type: CelestialType.star,
+      iconPath: '',
+      magnitude: -26.74);
   final CelestialObject moonObject = CelestialObject(
-      id: 'moon', name: 'Moon', type: CelestialType.satellite, iconPath: '', magnitude: -12.74);
+      id: 'moon',
+      name: 'Moon',
+      type: CelestialType.satellite,
+      iconPath: '',
+      magnitude: -12.74);
   const GeoLocation london = GeoLocation(latitude: 51.5, longitude: 0);
   const GeoLocation delhi = GeoLocation(latitude: 28.6, longitude: 77.2);
 
@@ -117,64 +130,95 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: <Override>[
-          nightWindowProvider.overrideWith((Ref ref) async => NoNight(civilDate: DateTime(2025), frameStart: DateTime(2025), frameEnd: DateTime(2025, 1, 2))),
-          hourlyForecastProvider.overrideWith((Ref ref) async => <HourlyForecast>[]),
-          darknessProvider.overrideWithValue(const AsyncValue<DarknessState>.loading()),
-          astrContextProvider.overrideWith(() => selection ?? FixedObserver(observer)),
-          weatherProvider.overrideWith(weather as WeatherNotifier Function()? ?? MockWeatherNotifier.new),
+          nightWindowProvider.overrideWith((Ref ref) async => NoNight(
+              civilDate: DateTime(2025),
+              frameStart: DateTime(2025),
+              frameEnd: DateTime(2025, 1, 2))),
+          hourlyForecastProvider
+              .overrideWith((Ref ref) async => <HourlyForecast>[]),
+          darknessProvider
+              .overrideWithValue(const AsyncValue<DarknessState>.loading()),
+          astrContextProvider
+              .overrideWith(() => selection ?? FixedObserver(observer)),
+          weatherProvider.overrideWith(weather as WeatherNotifier Function()? ??
+              MockWeatherNotifier.new),
           verdict ??
-              skyVerdictProvider.overrideWith((Ref ref) async => const DataEnvelope<SkyVerdict>(
-                    availability: Availability.available,
-                    payload: SkyVerdict(
-                        state: null, cause: null, windowStart: null, windowEnd: null, now: null, darkHours: 8, moonUpHours: 3),
-                  )),
-          objectDetailNotifierProvider.overrideWith(
-              (Ref ref, String id) => FakeObjectDetailNotifier(id == 'sun' ? sunObject : moonObject)),
-          riseSetProvider.overrideWith((Ref ref, CelestialObject object) async => <String, DateTime?>{
-                'rise': DateTime.utc(2025, 1, 1, 6),
-                'set': DateTime.utc(2025, 1, 1, 18),
-              }),
+              skyVerdictProvider.overrideWith(
+                  (Ref ref) async => const DataEnvelope<SkyVerdict>(
+                        availability: Availability.available,
+                        payload: SkyVerdict(
+                            state: null,
+                            cause: null,
+                            windowStart: null,
+                            windowEnd: null,
+                            now: null,
+                            darkHours: 8,
+                            moonUpHours: 3),
+                      )),
+          objectDetailNotifierProvider.overrideWith((Ref ref, String id) =>
+              FakeObjectDetailNotifier(id == 'sun' ? sunObject : moonObject)),
+          riseSetProvider.overrideWith(
+              (Ref ref, CelestialObject object) async => <String, DateTime?>{
+                    'rise': DateTime.utc(2025, 1, 1, 6),
+                    'set': DateTime.utc(2025, 1, 1, 18),
+                  }),
         ],
-        child: const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: ConditionsCard()))),
+        child: const MaterialApp(
+            home:
+                Scaffold(body: SingleChildScrollView(child: ConditionsCard()))),
       ),
     );
     await tester.pump();
     await tester.pump();
   }
 
-  testWidgets('shows the night facts, cloud cover and the four times in the observer zone', (WidgetTester tester) async {
+  testWidgets(
+      'shows the night facts, cloud cover and the four times in the observer zone',
+      (WidgetTester tester) async {
     await pump(tester);
     expect(find.text('Tonight'), findsOneWidget);
     expect(find.text('8 dark hours, moon up for 3'), findsOneWidget);
     expect(find.text('Cloud Cover'), findsOneWidget);
     expect(find.text('10%'), findsOneWidget);
-    for (final String label in <String>['SUNRISE', 'SUNSET', 'MOONRISE', 'MOONSET']) {
+    for (final String label in <String>[
+      'SUNRISE',
+      'SUNSET',
+      'MOONRISE',
+      'MOONSET'
+    ]) {
       expect(find.text(label), findsOneWidget);
     }
     expect(find.text('06:00'), findsNWidgets(2));
     expect(find.text('18:00'), findsNWidgets(2));
   });
 
-  testWidgets('a remote place shows its own local time, not the phone time', (WidgetTester tester) async {
+  testWidgets('a remote place shows its own local time, not the phone time',
+      (WidgetTester tester) async {
     await pump(tester, observer: delhi);
     expect(find.text('11:30'), findsNWidgets(2));
     expect(find.text('23:30'), findsNWidgets(2));
   });
 
-  testWidgets('without sky data it says so instead of implying clear skies', (WidgetTester tester) async {
-    await pump(tester, verdict: skyVerdictProvider.overrideWith(
-        (Ref ref) async => const DataEnvelope<SkyVerdict>(availability: Availability.missingCoverage)));
+  testWidgets('without sky data it says so instead of implying clear skies',
+      (WidgetTester tester) async {
+    await pump(tester,
+        verdict: skyVerdictProvider.overrideWith((Ref ref) async =>
+            const DataEnvelope<SkyVerdict>(
+                availability: Availability.missingCoverage)));
     expect(find.text('Sky data is missing'), findsOneWidget);
     expect(find.textContaining('Clear'), findsNothing);
   });
 
-  testWidgets('a weather failure shows the cloud bar error, not 0%', (WidgetTester tester) async {
+  testWidgets('a weather failure shows the cloud bar error, not 0%',
+      (WidgetTester tester) async {
     await pump(tester, weather: FailingWeather.new);
     expect(find.text('Weather unavailable'), findsOneWidget);
     expect(find.text('0%'), findsNothing);
   });
 
-  testWidgets('new observer hides old cloud in the first frame and rejects late A', (WidgetTester tester) async {
+  testWidgets(
+      'new observer hides old cloud in the first frame and rejects late A',
+      (WidgetTester tester) async {
     final FixedObserver selection = FixedObserver(london);
     final ControlledWeather weather = ControlledWeather();
     await pump(tester, selection: selection, weather: () => weather);
@@ -183,14 +227,17 @@ void main() {
     await tester.pump();
     expect(find.text('25%'), findsOneWidget);
 
-    final ProviderContainer container = ProviderScope.containerOf(tester.element(find.byType(ConditionsCard)));
+    final ProviderContainer container =
+        ProviderScope.containerOf(tester.element(find.byType(ConditionsCard)));
     weather.requests[london.latitude] = Completer<Weather>();
     container.invalidate(weatherProvider);
     await tester.pump();
-    expect(find.text('25%'), findsOneWidget, reason: 'same-input refresh remains quiet');
+    expect(find.text('25%'), findsOneWidget,
+        reason: 'same-input refresh remains quiet');
     selection.select(delhi);
     await tester.pump();
-    expect(find.text('25%'), findsNothing, reason: 'B must not inherit A cloud');
+    expect(find.text('25%'), findsNothing,
+        reason: 'B must not inherit A cloud');
     expect(find.text('Cloud Cover'), findsOneWidget);
     weather.requests[london.latitude]!.complete(const Weather(cloudCover: 80));
     await tester.pump();
@@ -198,11 +245,13 @@ void main() {
     weather.requests[delhi.latitude]!.complete(const Weather(cloudCover: 0));
     await tester.pump();
     await tester.pump();
-    expect(find.text('0%'), findsOneWidget, reason: 'genuine zero remains measured data');
+    expect(find.text('0%'), findsOneWidget,
+        reason: 'genuine zero remains measured data');
     expect(find.text('Updating'), findsNothing);
   });
 
-  testWidgets('Explore opens the shared atmospherics sheet', (WidgetTester tester) async {
+  testWidgets('Explore opens the shared atmospherics sheet',
+      (WidgetTester tester) async {
     await pump(tester);
     await tester.tap(find.text('Explore'));
     await tester.pump(const Duration(seconds: 1));

@@ -7,6 +7,7 @@ import 'package:hive_ce/hive.dart';
 
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/providers/observer_input_provider.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/domain/entities/observer_elevation.dart';
@@ -118,3 +119,37 @@ class WeatherNotifier extends AsyncNotifier<Weather> {
 
 final AsyncNotifierProvider<WeatherNotifier, Weather> weatherProvider =
     AsyncNotifierProvider<WeatherNotifier, Weather>(WeatherNotifier.new);
+
+/// Hourly weather is constant within its UTC hour. Minute ticks and a reverse
+/// geocoded display name do not invalidate an otherwise matching measurement.
+final Provider<ObserverInputKey?> weatherInputKeyProvider =
+    Provider<ObserverInputKey?>((Ref ref) {
+  final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
+  if (observer == null) return null;
+  final DateTime t = observer.selectedDate.toUtc();
+  return ObserverInputKey.fromContext(observer,
+      model: 'weather-hour-v1',
+      instant: DateTime.utc(t.year, t.month, t.day, t.hour));
+});
+
+/// Capture identity before awaiting work. Riverpod may retain this tagged value
+/// during reload, but it can never be mistaken for a different observer's data.
+final FutureProvider<CurrentInput<Weather>> weatherInputResultProvider =
+    FutureProvider<CurrentInput<Weather>>((Ref ref) async {
+  final ObserverInputKey? key = ref.watch(weatherInputKeyProvider);
+  if (key == null) return const CurrentInput<Weather>.pending(null);
+  try {
+    final Weather value = await ref.watch(weatherProvider.future);
+    return CurrentInput<Weather>.ready(key, value);
+  } on Object catch (error) {
+    return CurrentInput<Weather>.failed(key, error);
+  }
+});
+
+final Provider<CurrentInput<Weather>> weatherInputStateProvider =
+    Provider<CurrentInput<Weather>>((Ref ref) {
+  final ObserverInputKey? key = ref.watch(weatherInputKeyProvider);
+  final AsyncValue<CurrentInput<Weather>> result =
+      ref.watch(weatherInputResultProvider);
+  return result.valueOrNull?.forKey(key) ?? CurrentInput<Weather>.pending(key);
+});
