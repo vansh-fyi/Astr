@@ -85,6 +85,29 @@ prompt or sheet ends, fails or is torn down, and leave no lasting exemption: the
 next uninterrupted five-minute absence resets once. The add-location search is an
 ordinary screen, not an interruption.
 
+When location services are switched off, the shared dialog says so once, with
+**Ignore** and **Understood**. A permission denial, a timeout or a failing zone or
+weather service never shows it: those keep their own local recovery. Before every
+reminder the app checks the services again, and if they are back on it shows
+nothing and stops reminding. **Understood**, or closing the dialog by its backdrop,
+Escape or back, allows another reminder after ten minutes (exactly ten minutes is
+enough) while Astr is open and the services stay off. Closing it is not
+**Ignore**. **Ignore** is stored under its own versioned key and lasts across
+restarts until the user explicitly asks for their current location again, from
+the current-location row, pull to refresh, or the reset after deleting the chosen
+place. Opening Astr, coming back to it and the five-minute reset never clear it. If
+storage cannot be written, Ignore still holds for the session, and the app does not
+claim it will survive a restart.
+
+Nothing runs in the background and no notification is scheduled. A reminder that
+falls due while Astr is away is shown at most once on return, however many periods
+were missed. A reminder due while a permission prompt, a picker, the Terms screen or
+another dialog is open waits until it closes, then checks the services again; it
+never interrupts. One dialog is shown at a time. Focus returns to the control that
+had it, or to the location recovery area after an automatic reminder. Manual search
+stays reachable throughout. Controlled-clock and widget tests cover these rules;
+device behaviour is not yet tested.
+
 </DocSection>
 
 <DocSection id="zones" title="Zone data">
@@ -152,6 +175,9 @@ Excerpts of the real files, cut out by name, copied into the site and checked ag
 <SourceExcerpt file="lib/features/context/presentation/widgets/location_sheet.dart" symbols={["locationRecoveryTitle", "locationRecoveryDetail", "recordedLocationAge"]} />
 <SourceExcerpt file="lib/features/context/presentation/providers/observer_lifecycle_provider.dart" symbols={["kResumeReacquireThreshold", "classifyObserverReturn", "ObserverInterruptionLease", "ObserverLifecycleController", "showObserverPickerSheet"]} />
 <SourceExcerpt file="lib/core/services/location_service_provider.dart" symbols={["locationServiceProvider"]} />
+<SourceExcerpt file="lib/features/context/data/gps_reminder_store.dart" symbols={["kGpsReminderStorageKey", "GpsReminderSuppression", "StoredGpsReminder"]} />
+<SourceExcerpt file="lib/features/context/presentation/providers/gps_reminder_provider.dart" symbols={["kGpsReminderInterval", "GpsReminderController"]} />
+<SourceExcerpt file="lib/features/context/presentation/widgets/gps_recovery_host.dart" symbols={["GpsRecoveryHost"]} />
 <SourceExcerpt file="lib/features/dashboard/data/models/weather_cache_entry.dart" symbols={["isStale"]} />
 <SourceExcerpt file="lib/features/dashboard/data/models/weather_cache_key.dart" symbols={["generate", "generateDaily"]} />
 <SourceExcerpt file="lib/features/dashboard/data/services/weather_cache_pruning_service.dart" symbols={["pruneOldEntries"]} />

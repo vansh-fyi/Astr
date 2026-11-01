@@ -13,7 +13,7 @@ export const meta = {
 </CodeTabs>
 The detailed APIs distinguish primary, secondary and dismissed. Escape, backdrop and back are dismissed; they never mean the user explicitly chose Ignore. The existing boolean helpers remain compatible: only primary is true. Use the detailed result for durable choices.
 
-GPS guidance uses **Location services are off** with the body **Turn on location services in your device settings to use your current location. You can also choose a place manually.** Its two actions are glass **Ignore**, then filled deep-space **Understood**. This page demonstrates the shared dialog; reminder timing and persistence belong to the app's recovery controller.
+GPS guidance uses **Location services are off** with the body **Turn on location services in your device settings to use your current location. You can also choose a place manually.** Its two actions are glass **Ignore**, then filled deep-space **Understood**. In the app, `GpsRecoveryHost` in the navigation shell opens this same dialog through `showAstrDialogResult` with no chrome of its own; `GpsReminderController` decides when. Only switched-off location services show it, never a permission denial, a timeout or a zone outage. **Understood** and a dismissal allow another reminder after ten minutes while the services stay off, **Ignore** is kept across restarts until the user next asks for their current location, and a reminder due under another dialog, sheet or permission prompt waits for it to close and checks the services again first. [Offline and sync](/offline#location) describes the policy and quotes its source.
 
 The browser's native dialog and Flutter's modal route contain focus, and the title names the modal for assistive technology. Close restores the triggering control; automatic callers may supply a recovery focus target if the trigger is gone. Only one dialog is open at a time: on both platforms a second request waits until the active dialog closes, and each caller receives only its own outcome, never another dialog's action. Content scrolls inside safe insets and actions stack, Ignore above Understood, when both full labels cannot fit side by side, including at 200% text; buttons keep their f55 height and full labels. Reduced motion removes the route transition. The deletion preview deletes no actual place.
 </DocSection>
@@ -26,9 +26,9 @@ The browser's native dialog and Flutter's modal route contain focus, and the tit
   ["confirmTone", "confirmTone = AstrTone.deepSpace", "System tone; destructive examples use oxygen airglow with Delete text."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
-  ["Measure", "--container-f377", "AstrLayout.w377", "Saved-place deletion confirmation"],
-  ["Heading", "--text-s2 tuple, Satoshi 700", "AstrText.display(2)", "Shared dialog; GPS host integration follows"],
+  ["Measure", "--container-f377", "AstrLayout.w377", "Saved-place deletion confirmation; GPS-off recovery (GpsRecoveryHost)"],
+  ["Heading", "--text-s2 tuple, Satoshi 700", "AstrText.display(2)", "Shared dialog: deletion confirmation and GPS-off recovery"],
   ["Radius and padding", "--radius-f21, --spacing-f21", "AstrRadius.f21, AstrSpace.f21", "Plain glass dialog"],
   ["Body / action gaps", "--spacing-f13 / --spacing-f8", "AstrSpace.f13 / f8", "Message and buttons"],
-  ["Controls", "--spacing-f55", "AstrSize.control, wrapLabel", "Filled confirm; glass Cancel; labels wrap rather than shrink"],
+  ["Controls", "--spacing-f55", "AstrSize.control, wrapLabel", "Filled confirm; glass Cancel or Ignore; labels wrap rather than shrink"],
 ]} /></DocSection>
