@@ -17,6 +17,24 @@ export function AppStatus({ kind, title, detail, actionLabel, onAction }: { kind
   </div>;
 }
 
+export function AppToast({ message, kind = "info", duration, onDismiss }: { message: string; kind?: "info" | "error"; duration?: number; onDismiss: () => void }) {
+  // A new message replaces the shown one and restarts its expiry; a parent re-render does not.
+  const dismiss = useRef(onDismiss);
+  useEffect(() => { dismiss.current = onDismiss; }, [onDismiss]);
+  const empty = message.trim() === "";
+  useEffect(() => {
+    if (empty) return;
+    const timer = window.setTimeout(() => dismiss.current(), duration ?? (kind === "error" ? 5000 : 3000));
+    return () => window.clearTimeout(timer);
+  }, [empty, message, kind, duration]);
+  if (empty) return null;
+  return <div className="app-ui app-toast" role="status" aria-live="polite" aria-atomic="true">
+    {kind === "error" && <span className="app-error-mark" role="img" aria-label="Error">!</span>}
+    <span className="app-label-md app-toast-message">{message}</span>
+    <AppHitTarget><AppButton variant="glass" size="sm" onClick={() => dismiss.current()}>Dismiss</AppButton></AppHitTarget>
+  </div>;
+}
+
 let activeModal: HTMLDialogElement | null = null;
 
 function useModal(open: boolean, fallbackFocus?: HTMLElement | null) {

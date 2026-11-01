@@ -496,3 +496,5 @@
 .app-dialog .app-modal-body { gap: var(--spacing-f13); }
 .app-dialog .app-modal-body p { margin: 0; }
 .app-dialog .app-modal-actions > .app-button { flex: 1 0 0; min-width: fit-content; }
+.app-toast { display: flex; align-items: center; gap: var(--spacing-f8); max-width: var(--container-f377); padding: var(--spacing-f13) var(--spacing-f21); border-radius: calc(var(--radius-f34) * 2); border: var(--spacing-f1) solid var(--hair-strong); background: var(--sheen), var(--fill); backdrop-filter: blur(var(--spacing-f13)); }
+.app-toast-message { flex: 1; min-width: 0; overflow-wrap: anywhere; }

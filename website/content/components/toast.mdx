@@ -1,0 +1,32 @@
+export const meta = {
+  title: "Toast", group: "Components",
+  description: "A temporary factual notification for one known event. One at a time, wrapped in full, with a named error mark, manual dismissal and expiry.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="toast" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="toast" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_feedback.dart" symbols={["AstrToastKind", "AstrToast", "showAstrToast"]} />}>
+<ReactExcerpt file="src/components/app/app-feedback.tsx" symbols={["AppToast"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-toast", ".app-toast-message"]} />
+</CodeTabs>
+A toast reports one actual event, usually the result of something the user just did, such as a saved or deleted place. With no message there is nothing to show: a blank message renders no toast and no empty shell. Routine refreshes, automatically recovered data and partial results never raise a toast; they stay quiet or are explained beside the affected value. A toast never stands in for long-running loading or for an instruction the user needs time to act on: loading uses the shared placeholders or spinner, recoverable unavailable data uses the local status, and decisions such as the location services prompt use the dialog.
+
+There is only ever one toast. Flutter's `showAstrToast(context, message)` removes the active root-overlay toast before inserting the new one, so messages replace each other instead of stacking. Dismissal, expiry and the overlay going away all release the active toast, and a toast that has already been removed is never removed again. On the web the caller owns a single toast slot: a new message replaces the shown one and restarts its expiry. Info expires after three seconds and error after five; a supplied duration overrides that.
+
+The toast announces its message politely, once. An error adds the exclamation mark named Error, so the meaning survives Red Mode. Dismiss it at any time: on the web with its Dismiss button, in Flutter by tapping the toast or with the screen reader's activate gesture. Text wraps in full within the f377 measure and the f21 side insets at any text size; it is never truncated or shrunk. Flutter places the toast above the nav bar, clear of it by f34 plus the bottom safe inset. The browser demo is inline so that it stays inside the example.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["message", "message", "Factual text, wrapped in full; a blank message shows nothing."],
+  ["kind = info", "AstrToastKind.info", "Info or error; error includes a word/mark."],
+  ["duration (milliseconds)", "duration (Duration)", "Optional expiry override."],
+  ["onDismiss", "AstrToast.onDismiss / showAstrToast handle", "Browser caller removes its single toast; the Flutter helper owns replacement, expiry and teardown."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Glass / measure", "--sheen, --fill, --hair-strong; --container-f377", "astrGlassSurface; AstrLayout.w377", "Save/delete/settings and date feedback"],
+  ["Padding / blur", "--spacing-f21, --spacing-f13", "AstrSpace.f21, f13", "Root-overlay toast"],
+  ["Radius", "--radius-f34 × 2", "AstrRadius.f34 * 2", "A pill on one line; wrapped text keeps the same corners"],
+  ["Type / error", ".app-label-md, --c-error", "AstrText.labelMd, AstrRoles.error", "Words and error semantics"],
+  ["Bottom clearance", "App-specific overlay placement", "AstrNavBar.height + AstrSpace.f34 + inset", "Flutter overlay helper"],
+]} /></DocSection>

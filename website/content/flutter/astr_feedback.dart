@@ -71,7 +71,8 @@ class _AstrErrorMark extends StatelessWidget {
 
 enum AstrToastKind { info, error }
 
-/// Plain glass; error has an exclamation mark as well as the message.
+/// Plain glass; error has an exclamation mark as well as the message. Text
+/// wraps in full; a blank message draws nothing.
 class AstrToast extends StatelessWidget {
   const AstrToast(
       {super.key,
@@ -82,33 +83,41 @@ class AstrToast extends StatelessWidget {
   final AstrToastKind kind;
   final VoidCallback? onDismiss;
   @override
-  Widget build(BuildContext context) => GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onDismiss,
-      child: _AstrFeedbackGlass(
-          radius: BorderRadius.circular(AstrRadius.f34 * 2),
-          child: Padding(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: AstrSpace.f21, vertical: AstrSpace.f13),
-              child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: AstrSpace.f8,
-                  children: <Widget>[
-                    if (kind == AstrToastKind.error) const _AstrErrorMark(),
-                    Flexible(
-                        child: Text(message,
-                            style: AstrText.labelMd,
-                            textAlign: TextAlign.center,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis)),
-                  ]))));
+  Widget build(BuildContext context) {
+    if (message.trim().isEmpty) return const SizedBox.shrink();
+    // The root overlay has no Material; supply one so text never inherits the
+    // fallback style.
+    return Material(
+        type: MaterialType.transparency,
+        child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onDismiss,
+            child: _AstrFeedbackGlass(
+                radius: BorderRadius.circular(AstrRadius.f34 * 2),
+                child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AstrSpace.f21, vertical: AstrSpace.f13),
+                    child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: AstrSpace.f8,
+                        children: <Widget>[
+                          if (kind == AstrToastKind.error)
+                            const _AstrErrorMark(),
+                          Flexible(
+                              child: Text(message,
+                                  style: AstrText.labelMd,
+                                  textAlign: TextAlign.center)),
+                        ])))));
+  }
 }
 
 _AstrToastHandle? _activeToast;
 
-/// Replaces the active toast above the nav bar in the root overlay.
+/// Replaces the active toast above the nav bar in the root overlay. One toast
+/// at a time; a blank message shows nothing and leaves the active toast.
 void showAstrToast(BuildContext context, String message,
     {AstrToastKind kind = AstrToastKind.info, Duration? duration}) {
+  if (message.trim().isEmpty) return;
   _activeToast?.dismiss();
   final OverlayState overlay = Overlay.of(context, rootOverlay: true);
   final _AstrToastHandle handle = _AstrToastHandle();
@@ -200,6 +209,8 @@ class _AstrToastPresentationState extends State<_AstrToastPresentation>
         label: widget.kind == AstrToastKind.error
             ? 'Error: ${widget.message}'
             : widget.message,
+        onTap: widget.handle.dismiss,
+        onTapHint: 'Dismiss',
         child: ExcludeSemantics(
             child: AstrToast(
                 message: widget.message,
