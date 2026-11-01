@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useId, useRef, type MouseEvent } from "react";
 import { AppButton } from "./app-icons";
 import { AppHitTarget, AppSpinner } from "./app-foundations";
 import "./app-ui.css";
+import type { Tone } from "./tokens";
 
 export type StatusKind = "loading" | "empty" | "offline" | "unavailable" | "error";
 
@@ -13,4 +15,73 @@ export function AppStatus({ kind, title, detail, actionLabel, onAction }: { kind
     <p className="app-heading">{title}</p>{detail && <p className="app-label-sm">{detail}</p>}
     {onAction && actionLabel && <AppHitTarget><AppButton variant="glass" size="sm" wrapLabel onClick={onAction}>{actionLabel}</AppButton></AppHitTarget>}
   </div>;
+}
+
+let activeModal: HTMLDialogElement | null = null;
+
+function useModal(open: boolean, fallbackFocus?: HTMLElement | null) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    let previousFocus: Element | null = null;
+    // Restore focus before a waiting modal opens, so the next one records the real trigger.
+    const release = () => {
+      const target = previousFocus instanceof HTMLElement && previousFocus.isConnected && !dialog.contains(previousFocus)
+        ? previousFocus : fallbackFocus;
+      previousFocus = null;
+      target?.focus();
+      if (activeModal === dialog) {
+        activeModal = null;
+        window.dispatchEvent(new Event("astr-modal-change"));
+      }
+    };
+    const sync = () => {
+      if (open && !dialog.open && !activeModal) {
+        previousFocus = document.activeElement;
+        activeModal = dialog;
+        dialog.showModal();
+      } else if (!open && dialog.open) dialog.close();
+    };
+    dialog.addEventListener("close", release);
+    window.addEventListener("astr-modal-change", sync);
+    sync();
+    return () => {
+      window.removeEventListener("astr-modal-change", sync);
+      dialog.removeEventListener("close", release);
+      if (dialog.open) dialog.close();
+      if (activeModal === dialog) release();
+    };
+  }, [open, fallbackFocus]);
+  return ref;
+}
+
+function outside(event: MouseEvent<HTMLDialogElement>) {
+  if (event.target !== event.currentTarget) return false;
+  const rect = event.currentTarget.getBoundingClientRect();
+  return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+}
+
+export type AppDialogResult = "primary" | "secondary" | "dismissed";
+
+export function AppDialog({ open, title, message, confirmLabel, cancelLabel = "Cancel", confirmTone = "deep-space", onResult, onActionResult, fallbackFocus }: {
+  open: boolean; title: string; message: string; confirmLabel: string; cancelLabel?: string; confirmTone?: Tone;
+  onResult?: (confirmed: boolean) => void;
+  onActionResult?: (result: AppDialogResult) => void;
+  fallbackFocus?: HTMLElement | null;
+}) {
+  const ref = useModal(open, fallbackFocus);
+  const id = useId();
+  const description = useId();
+  const finish = (result: AppDialogResult) => {
+    onActionResult?.(result);
+    onResult?.(result === "primary");
+  };
+  return <dialog ref={ref} className="app-ui app-modal app-dialog" aria-labelledby={id} aria-describedby={description} onCancel={(event) => { event.preventDefault(); finish("dismissed"); }} onClick={(event) => { if (outside(event)) finish("dismissed"); }}>
+    <div className="app-modal-head"><h3 id={id}>{title}</h3></div>
+    <div className="app-modal-body"><p id={description} className="app-body">{message}</p><div className="app-modal-actions">
+      <AppButton variant="glass" wrapLabel onClick={() => finish("secondary")}>{cancelLabel}</AppButton>
+      <AppButton tone={confirmTone} wrapLabel onClick={() => finish("primary")}>{confirmLabel}</AppButton>
+    </div></div>
+  </dialog>;
 }

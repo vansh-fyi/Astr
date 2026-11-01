@@ -483,3 +483,16 @@
 .app-status p { margin: 0; }
 
 .app-error-mark { color: var(--c-error); font-weight: 700; }
+
+.app-body { font-family: var(--font-inter), sans-serif; font-size: var(--text-s0); line-height: var(--text-s0--line-height); letter-spacing: var(--text-s0--letter-spacing); margin: 0; }
+.app-modal { margin: auto; color: var(--c-text); font-family: var(--font-satoshi), sans-serif; border: var(--spacing-f1) solid var(--hair-strong); border-radius: var(--radius-f21); background: var(--sheen), var(--fill); backdrop-filter: blur(var(--spacing-f13)); padding: var(--spacing-f21); width: min(calc(100% - var(--spacing-f21) * 2), var(--container-f377)); box-sizing: border-box; }
+.app-modal::backdrop { background: var(--fill); }
+.app-modal-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f8); }
+.app-modal-head h3 { margin: 0; font-size: var(--text-s1); line-height: var(--text-s1--line-height); letter-spacing: var(--text-s1--letter-spacing); font-weight: 500; }
+.app-modal-body { display: grid; gap: var(--spacing-f21); margin-top: var(--spacing-f13); }
+.app-modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--spacing-f8); }
+.app-dialog { max-height: calc(100% - var(--spacing-f21) * 2); overflow-y: auto; }
+.app-dialog .app-modal-head h3 { font-size: var(--text-s2); line-height: var(--text-s2--line-height); letter-spacing: var(--text-s2--letter-spacing); font-weight: 700; }
+.app-dialog .app-modal-body { gap: var(--spacing-f13); }
+.app-dialog .app-modal-body p { margin: 0; }
+.app-dialog .app-modal-actions > .app-button { flex: 1 0 0; min-width: fit-content; }

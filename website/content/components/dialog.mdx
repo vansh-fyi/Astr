@@ -1,0 +1,34 @@
+export const meta = {
+  title: "Dialog", group: "Components",
+  description: "A plain glass dialog with explicit primary, secondary and dismissed outcomes, scrolling content and full-label actions.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="dialog" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="dialog" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_feedback.dart" symbols={["AstrDialogResult", "AstrDialog", "showAstrDialogResult", "showAstrDialog"]} />}>
+<ReactExcerpt file="src/components/app/app-feedback.tsx" symbols={["AppDialog"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-modal", ".app-modal::backdrop", ".app-modal-head", ".app-modal-actions", ".app-dialog"]} />
+</CodeTabs>
+The detailed APIs distinguish primary, secondary and dismissed. Escape, backdrop and back are dismissed; they never mean the user explicitly chose Ignore. The existing boolean helpers remain compatible: only primary is true. Use the detailed result for durable choices.
+
+GPS guidance uses **Location services are off** with the body **Turn on location services in your device settings to use your current location. You can also choose a place manually.** Its two actions are glass **Ignore**, then filled deep-space **Understood**. This page demonstrates the shared dialog; reminder timing and persistence belong to the app's recovery controller.
+
+The browser's native dialog and Flutter's modal route contain focus, and the title names the modal for assistive technology. Close restores the triggering control; automatic callers may supply a recovery focus target if the trigger is gone. Only one dialog is open at a time: on both platforms a second request waits until the active dialog closes, and each caller receives only its own outcome, never another dialog's action. Content scrolls inside safe insets and actions stack, Ignore above Understood, when both full labels cannot fit side by side, including at 200% text; buttons keep their f55 height and full labels. Reduced motion removes the route transition. The deletion preview deletes no actual place.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["open, onResult", "await showAstrDialog(context: …)", "Controlled modal; only confirm returns true."],
+  ["onActionResult(AppDialogResult)", "showAstrDialogResult → AstrDialogResult", "primary / secondary / dismissed; additive detailed outcome."],
+  ["fallbackFocus (HTMLElement)", "fallbackFocus (FocusNode)", "Recovery target when the original trigger is no longer attached."],
+  ["title, message", "title, message", "Required title; Flutter message is optional."],
+  ["confirmLabel, cancelLabel", "confirmLabel, cancelLabel = Cancel", "Named confirm and recovery actions."],
+  ["confirmTone", "confirmTone = AstrTone.deepSpace", "System tone; destructive examples use oxygen airglow with Delete text."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Measure", "--container-f377", "AstrLayout.w377", "Saved-place deletion confirmation"],
+  ["Heading", "--text-s2 tuple, Satoshi 700", "AstrText.display(2)", "Shared dialog; GPS host integration follows"],
+  ["Radius and padding", "--radius-f21, --spacing-f21", "AstrRadius.f21, AstrSpace.f21", "Plain glass dialog"],
+  ["Body / action gaps", "--spacing-f13 / --spacing-f8", "AstrSpace.f13 / f8", "Message and buttons"],
+  ["Controls", "--spacing-f55", "AstrSize.control, wrapLabel", "Filled confirm; glass Cancel; labels wrap rather than shrink"],
+]} /></DocSection>
