@@ -153,3 +153,56 @@ New registered sources (manifest and synced copies):
   recovery after enabling services in settings, and an overdue return. `MyApp`'s
   foreground forwarding is covered by reading and analysis only; the controller's
   foreground rules are unit-tested. Phase 20 device qualification remains open.
+
+## Plan 10-07 — real startup readiness, 2026-11-02
+
+`AppBootstrap` (`lib/app/bootstrap.dart`) runs time zones, localization and
+storage as required work behind the static native launch screen; a failure shows
+`BootstrapHost` with the shared startup Retry, and Retry reruns only unfinished
+required steps. Orientation, display tuning and background-sync retirement are
+optional and never block. `InitializationNotifier` now publishes `StartupState`
+(stage, usable, failed, limitations) from the JPL kernel load and the shared
+observer's acquisition; it is usable once the acquisition is terminal and does not
+wait for sky data, weather, zones or the smart-launch warm-up. The router is built
+once with a refresh listenable on Terms and `usable`; Terms come first; every
+terminal location outcome opens the shell's own recovery instead of the forced
+add-location screen; a late launch result no longer rebuilds the router or moves
+a navigating user (proved RED against the old router: `/catalog` became
+`/settings/locations/add`). `SplashScreen` draws `AstrStartup` from state, and
+Home's one-shot launch toasts are gone. Full contract in `runtime-contracts.md`.
+
+New registered sources (manifest and synced copies): `lib/main.dart`,
+`lib/app/bootstrap.dart`,
+`lib/features/splash/presentation/providers/initialization_provider.dart`,
+`lib/features/splash/presentation/splash_screen.dart`. Re-synced:
+`lib/app/router/app_router.dart`,
+`lib/features/splash/domain/services/smart_launch_controller.dart`,
+`lib/features/splash/presentation/providers/smart_launch_provider.dart`,
+`lib/features/dashboard/presentation/home_screen.dart`.
+
+Loader and native audit (scoped ledger): no Lottie is referenced in `lib/`;
+`assets/lottie/loader.json`, `assets/lottie/logo.json` and the `lottie`
+dependency are unused and were left in place. The native launch screen is static
+and claims no progress, but `flutter_native_splash` in `pubspec.yaml` still points
+at the legacy 64 px glyph `assets/img/logo.png`, generated into
+`android/app/src/main/res/drawable*/`, `android/app/src/main/res/values*/styles.xml`
+and `ios/Runner/Assets.xcassets/LaunchImage.imageset`. It is not the current Astr
+icon. Not changed: it needs an owner artwork decision (native size, Android 12
+icon mask) and regenerated, device-verified platform resources.
+
+- **Focused tests:** `bootstrap_test.dart` (11), `initialization_provider_test.dart`
+  (9), `startup_routing_test.dart` (6), `splash_screen_test.dart` (9), the Home
+  no-launch-toast cases (5) and `astr_screen_test.dart` pass.
+- **Full Flutter suite:** 1020 passed, 12 skipped, 0 failed
+  (`/tmp/10-07-full-suite.log`). Fresh full run.
+- **Analysis of the changed files:** no errors or warnings. Remaining infos are
+  pre-existing (route builder type annotations in `app_router.dart`, the end of
+  `main.dart`, smart-launch imports).
+- **Website, six ordered checks** passed on the committed index export
+  `/tmp/astr10-07-index/website` (`/tmp/10-07-idx-*.log`) and on the working tree
+  copy including the owner's uncommitted pages `/tmp/astr10-07/website`
+  (`/tmp/10-07-wt2-*.log`). Page captures: `/tmp/10-07-site-*.png`.
+- **Not run:** simulator or device cold and warm starts, the native-to-Flutter
+  handoff, a slow or failing initialization, GPS prompt, denial and disabled
+  services at startup, reduced motion on device. Phase 20 device qualification
+  remains open.
