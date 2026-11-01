@@ -61,10 +61,19 @@ The location sheet identifies the previous place and date explicitly.
 Choosing a manual or last-known place invalidates pending fix and name results.
 
 An explicit current-location attempt is distinguished from an automatic open or
-resume attempt. Explicit retry and fallback preserve a manually selected UTC
-instant. The separate five-minute genuine-return/interruption policy is planned
-in the following lifecycle slice; the current historical resume helper is not
-qualification of that policy.
+genuine-return attempt. Explicit retry and fallback preserve a manually selected
+UTC instant.
+
+Returning to Astr after five minutes or more away resets both the place and the
+time to current. A shorter switch keeps a manual place and date. One lifecycle
+owner times the absence from the first hidden or paused signal, so duplicate
+signals count once, and a return with no background signal is not a return at
+all. The reset is an automatic attempt; it never restarts an acquisition already
+running. If its fix fails, the old place and date stay identified as the previous
+selection, and a place chosen next uses the current time. Every other return
+brings current-time mode up to the clock without touching a manual time.
+Controlled-clock tests cover the 4:59.999, 5:00 and 5:00.001 boundaries; device
+lifecycle behaviour is not yet tested.
 
 </DocSection>
 

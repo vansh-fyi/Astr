@@ -82,6 +82,10 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
   DateTime? _previousRecordedAt;
   LocationAttemptOrigin _attemptOrigin = LocationAttemptOrigin.automatic;
 
+  /// Set by a genuine return: the next resolved selection uses the current
+  /// clock even if acquisition fails and the user then picks a place manually.
+  bool _resetToCurrentTime = false;
+
   bool get isAcquiring => _acquiring;
   LastLocation? get lastKnown {
     try {
@@ -143,7 +147,9 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
         state = AsyncValue<AstrContext>.error(error, StackTrace.current);
       }, (GeoLocation location) {
         final AstrContext? previous = _selection ?? _previousContext;
-        final bool currentTime = previous?.isCurrentTime ?? true;
+        final bool currentTime =
+            _resetToCurrentTime || (previous?.isCurrentTime ?? true);
+        _resetToCurrentTime = false;
         _publish(AstrContext(
             selectedDate: observerTime(
                 location,
@@ -194,10 +200,20 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
     await _acquire(origin: origin);
   }
 
+  /// D-01 genuine return: reset both place and time to current. The attempt
+  /// stays automatic, so it can never clear a durable GPS Ignore, and an
+  /// acquisition that is already running is not restarted.
+  Future<void> resetToCurrentSelection() async {
+    if (_acquiring) return;
+    _resetToCurrentTime = true;
+    await refreshLocation();
+  }
+
   void updateDate(DateTime date) {
     final AstrContext? selected = _selection;
     if (selected == null) return;
     _acquiring = false;
+    _resetToCurrentTime = false;
     _previousContext = null;
     _previousRecordedAt = null;
     _publish(selected.copyWith(
@@ -226,7 +242,11 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
     }
     final int generation = ++_generation;
     _acquiring = false;
-    final AstrContext? previous = _selection ?? _previousContext;
+    // After a genuine return the manual place starts from the current time.
+    final bool resetTime = _resetToCurrentTime;
+    _resetToCurrentTime = false;
+    final AstrContext? previous =
+        resetTime ? null : _selection ?? _previousContext;
     _publish(AstrContext(
       location: location,
       selectedDate: observerTime(location,
@@ -300,22 +320,6 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
     });
   }
 }
-
-/// Shortest background time that counts as a genuine resume. Shorter pauses
-/// (permission dialogs, pickers, notification shade) keep the active selection.
-const Duration kResumeReacquireThreshold = Duration(seconds: 30);
-
-/// Whether returning to the foreground should discard the selection and
-/// acquire a fresh current location.
-bool shouldReacquireOnResume({
-  required Duration? pausedFor,
-  required bool acquiringAtPause,
-  required bool acquiringNow,
-}) =>
-    pausedFor != null &&
-    pausedFor >= kResumeReacquireThreshold &&
-    !acquiringAtPause &&
-    !acquiringNow;
 
 final AsyncNotifierProvider<AstrContextNotifier, AstrContext>
     astrContextProvider =
