@@ -178,11 +178,13 @@ See docs/catalogue-d0-report.md for the source-by-source investigation.
 Dart and Flutter packages keep their own licences; the app shows them through Flutter's licence page.
 
 --------------------------------------------------------------------------------
-Cupertino Icons — circled-info glyph
+Cupertino Icons — circled-info and star glyphs
 
 The shared web info-circle outline is extracted from the already-used cupertino_icons 1.0.8
 CupertinoIcons.ttf U+F44C, matching Flutter CupertinoIcons.info_circle. The original outline
 is centred and y-flipped into the existing 24-unit SVG registry; no new icon is drawn.
+The startup spinner star is extracted the same way from U+F822, matching Flutter
+CupertinoIcons.star_fill.
 Font SHA-256: 67c44fe9183b002e79dde7f6977e2988661c9a3e4a3c5fce968787efdbed823c
 Source: https://github.com/flutter/packages/tree/main/third_party/packages/cupertino_icons
 
