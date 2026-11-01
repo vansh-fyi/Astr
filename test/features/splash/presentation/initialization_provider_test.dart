@@ -193,6 +193,12 @@ void main() {
 
   testWidgets('a long permission prompt adds no startup timeout or fallback',
       (WidgetTester tester) async {
+    // Fresh fakes inside the fake-time zone, so their futures follow it.
+    container.dispose();
+    gps = _Gps();
+    ephemeris = _Ephemeris();
+    warmUp = Completer<LaunchResult>();
+    container = create();
     container.listen(initializationNotifierProvider, (_, __) {});
     ephemeris.load.complete();
     await tester.pump();
@@ -208,6 +214,7 @@ void main() {
     await tester.pump();
     expect(read().usable, isTrue);
     container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
     container = create();
   });
 }

@@ -143,7 +143,7 @@ void main() {
       await tester.pump();
 
       expect(find.byType(AstrStartup), findsOneWidget);
-      expect(find.text(kStartupPreparing), findsOneWidget);
+      expect(find.text(StartupStage.preparing.label), findsOneWidget);
       expect(find.byType(AstrSpinner), findsOneWidget);
       expect(find.text('APP'), findsNothing);
 
@@ -152,7 +152,7 @@ void main() {
       await tester.pump();
 
       expect(find.byType(AstrSpinner), findsNothing);
-      expect(find.text(kStartupPreparing), findsNothing);
+      expect(find.text(StartupStage.preparing.label), findsNothing);
       final AstrStatus status = tester.widget(find.byType(AstrStatus));
       expect(status.kind, AstrStatusKind.error);
       expect(status.title, kStartupFailureMessage);
@@ -184,7 +184,7 @@ void main() {
       await tester.tap(find.text('Retry'));
       await tester.pump();
       expect(find.text(kStartupFailureMessage), findsNothing);
-      expect(find.text(kStartupPreparing), findsOneWidget);
+      expect(find.text(StartupStage.preparing.label), findsOneWidget);
       expect(find.byType(AstrSpinner), findsOneWidget);
 
       storage.complete();

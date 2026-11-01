@@ -8,10 +8,10 @@
 import 'dart:async';
 
 import 'package:astr/app/router/app_router.dart';
+import 'package:astr/core/design/astr_screen.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/services/i_location_service.dart';
 import 'package:astr/core/services/location_service_provider.dart';
-import 'package:astr/core/design/astr_screen.dart';
 import 'package:astr/features/astronomy/presentation/providers/astronomy_provider.dart';
 import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import 'package:astr/features/context/data/last_location_store.dart';

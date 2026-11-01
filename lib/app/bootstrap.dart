@@ -3,8 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../core/design/astr_screen.dart';
 import '../core/design/astr_theme.dart';
+import '../features/splash/presentation/providers/initialization_provider.dart';
+import '../features/splash/presentation/splash_screen.dart';
+
+export '../features/splash/presentation/providers/initialization_provider.dart'
+    show StartupStage, StartupState, kStartupFailureMessage;
 
 /// One piece of work that runs before the app shell can be built.
 typedef BootstrapWork = FutureOr<void> Function();
@@ -37,6 +41,17 @@ class BootstrapState {
   /// Optional steps that threw, by name. They never block startup; the
   /// failure is kept here and logged, and the app opens without them.
   final Map<String, Object> optionalFailures;
+
+  /// The shared startup presentation of this state: Preparing Astr while
+  /// required work runs, the critical failure, or usable.
+  StartupState get startup => switch (phase) {
+        BootstrapPhase.idle ||
+        BootstrapPhase.running =>
+          const StartupState(stage: StartupStage.preparing),
+        BootstrapPhase.failed =>
+          const StartupState(stage: StartupStage.preparing, failed: true),
+        BootstrapPhase.ready => const StartupState(usable: true),
+      };
 }
 
 /// Runs the work that must finish before the normal app shell exists.
@@ -119,16 +134,10 @@ class AppBootstrap extends ChangeNotifier {
   }
 }
 
-/// S1 critical failure copy (Copywriting Contract).
-const String kStartupFailureMessage = 'Astr couldn’t start. Try again.';
-
-/// S1 copy for real initialization that is neither data nor location work.
-const String kStartupPreparing = 'Preparing Astr';
-
 /// The recovery surface for the work that must finish before the app shell.
 ///
-/// While [bootstrap] runs it draws the shared [AstrStartup] with
-/// [kStartupPreparing]; a required failure replaces that with the shared
+/// While [bootstrap] runs it draws the startup route's [SplashScreen] with
+/// Preparing Astr; a required failure replaces that with the shared
 /// error status and Retry. It needs no storage, localization or provider
 /// scope, only the bundled logo and fonts. Once the bootstrap is ready it
 /// builds [app] once and keeps that instance; if the bootstrap is already
@@ -161,18 +170,16 @@ class _BootstrapHostState extends State<BootstrapHost> {
           if (_app != null || state.phase == BootstrapPhase.ready) {
             return _app ??= widget.app(context);
           }
-          final bool failed = state.phase == BootstrapPhase.failed;
           return MaterialApp(
             title: 'Astr',
             theme: AstrTheme.dark,
             darkTheme: AstrTheme.dark,
             themeMode: ThemeMode.dark,
             debugShowCheckedModeBanner: false,
-            home: AstrStartup(
+            home: SplashScreen(
+              state: state.startup,
               logo: widget.logo,
-              status: failed ? null : kStartupPreparing,
-              failure: failed ? kStartupFailureMessage : null,
-              onRetry: failed ? widget.bootstrap.retry : null,
+              onRetry: widget.bootstrap.retry,
             ),
           );
         },

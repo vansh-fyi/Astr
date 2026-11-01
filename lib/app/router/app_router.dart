@@ -14,8 +14,6 @@ import '../../features/profile/presentation/screens/add_location_screen.dart';
 import '../../features/profile/presentation/screens/locations_screen.dart';
 import '../../features/profile/presentation/screens/tos_screen.dart';
 import '../../features/splash/presentation/providers/initialization_provider.dart';
-import '../../features/splash/domain/entities/launch_result.dart';
-import '../../features/splash/presentation/providers/smart_launch_provider.dart';
 import '../../features/splash/presentation/splash_screen.dart';
 import 'scaffold_with_nav_bar.dart';
 
@@ -29,62 +27,49 @@ GoRouter goRouter(Ref ref) {
   final GlobalKey<NavigatorState> shellNavigatorForecastKey = GlobalKey<NavigatorState>(debugLabel: 'shellForecast');
   final GlobalKey<NavigatorState> shellNavigatorProfileKey = GlobalKey<NavigatorState>(debugLabel: 'shellProfile');
 
-  // Watch the provider to rebuild the router when state changes.
-  // This ensures the redirect logic is re-evaluated.
-  final bool tosAccepted = ref.watch(tosNotifierProvider);
-  final bool initialized = ref.watch(initializationNotifierProvider).usable;
+  // Built once. Redirects read the current Terms and startup state when they
+  // run, and only a change of either one asks for a redirect, so progress
+  // stages and late results never recreate the router or lose navigation.
+  final ValueNotifier<int> redirects = ValueNotifier<int>(0);
+  ref
+    ..onDispose(redirects.dispose)
+    ..listen<bool>(tosNotifierProvider, (bool? _, bool __) => redirects.value++)
+    ..listen<bool>(initializationNotifierProvider.select((StartupState startup) => startup.usable),
+        (bool? _, bool __) => redirects.value++);
 
-  return GoRouter(
+  final GoRouter router = GoRouter(
     initialLocation: '/splash',
     navigatorKey: rootNavigatorKey,
     debugLogDiagnostics: true,
+    refreshListenable: redirects,
     redirect: (BuildContext context, GoRouterState state) {
       final bool isSplashRoute = state.uri.path == '/splash';
       final bool isTosRoute = state.uri.path == '/tos';
 
-      // Show splash during initialization
-      if (!initialized) {
-        return isSplashRoute ? null : '/splash';
-      }
-
-      // After initialization, handle ToS redirect
-      if (!tosAccepted) {
+      // Terms are enforced first; they need no location or sky data.
+      if (!ref.read(tosNotifierProvider)) {
         return isTosRoute ? null : '/tos';
       }
 
-      // Handle LaunchResult redirect (Story 4.1)
-      final AsyncValue<LaunchResult> launchAsync = ref.watch(launchResultProvider);
-
-      // If launch finished successfully or with recoverable error, ensure we're on dashboard
-      // Note: We don't force redirect if user is already navigating elsewhere (e.g. settings)
-      // unless it's the initial launch from splash/tos
-      if (launchAsync.hasValue) {
-        final LaunchResult result = launchAsync.value!;
-
-        // If coming from splash/tos, route based on launch result
-        if (isSplashRoute || isTosRoute) {
-          return switch (result) {
-            LaunchSuccess() => '/', // Dashboard
-            LaunchTimeout() => '/', // Dashboard (with toast shown in UI)
-            LaunchPermissionDenied() => '/settings/locations/add', // Force setup
-            LaunchServiceDisabled() => '/settings/locations/add', // Force setup
-            LaunchLocationUnavailable() => '/settings/locations/add',
-          };
-        }
+      // Startup stays up only while real work keeps the app from being usable.
+      if (!ref.read(initializationNotifierProvider).usable) {
+        return isSplashRoute ? null : '/splash';
       }
 
-      if (isTosRoute || isSplashRoute) {
-        // Fallback default
-        return '/';
-      }
+      // Usable: a resolved place, or the shell's own manual/last-known choice
+      // and GPS recovery. Only the startup and Terms routes are left; any
+      // other route the user chose is never redirected.
+      if (isTosRoute || isSplashRoute) return '/';
 
       return null;
     },
     routes: <RouteBase>[
       GoRoute(
         path: '/splash',
-        builder: (BuildContext context, GoRouterState state) =>
-            SplashScreen(state: ref.read(initializationNotifierProvider)),
+        builder: (BuildContext context, GoRouterState state) => Consumer(
+          builder: (BuildContext context, WidgetRef ref, Widget? child) =>
+              SplashScreen(state: ref.watch(initializationNotifierProvider)),
+        ),
       ),
       GoRoute(
         path: '/tos',
@@ -177,4 +162,6 @@ GoRouter goRouter(Ref ref) {
       ),
     ],
   );
+  ref.onDispose(router.dispose);
+  return router;
 }
