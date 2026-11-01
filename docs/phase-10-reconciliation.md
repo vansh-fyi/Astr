@@ -12,7 +12,7 @@ The working tree contains an owner-authored documentation/component pass, includ
 
 | Feature | Authoritative page | Actual React/CSS | Canonical Flutter and app | Runtime/source mirror | States and evidence |
 | --- | --- | --- | --- | --- | --- |
-| Cloud value | `website/content/components/cloud-bar.mdx` | `AppCloudBar` in `app-widgets.tsx`; `.app-cloudbar-placeholder` in `app-ui.css`; working cloud-bar playground | `website/content/flutter/astr_widgets.dart` → byte-identical `lib/core/design/astr_widgets.dart` | `ConditionsCard` and `weather_provider.dart`; generated copies in `website/content/source/` | Measured data, genuine 0%, pending new input, local error; 21 focused widget/mirror/Red Mode tests pass |
+| Cloud value | `website/content/components/cloud-bar.mdx` | `AppCloudBar` in `app-widgets.tsx`; `.app-spinner`, error-track and Retry roles in `app-ui.css`; working cloud-bar playground | `website/content/flutter/astr_widgets.dart` → byte-identical `lib/core/design/astr_widgets.dart` | `ConditionsCard` and `weather_provider.dart`; generated copies in `website/content/source/` | Measured data, genuine 0%, pending new input, local error; 26 focused widget/mirror/Red Mode tests pass |
 | Scientific input guard | This ledger and `runtime-contracts.md` | Component receives a value/state; no PWA data service introduced | `ObserverInputKey` / `CurrentInput<T>` in `lib/core/providers/observer_input_provider.dart` | Registered in source manifest and copied by sync | First B frame removes A; late A cannot appear under B; matching-input refresh stays quiet |
 | Baseline and platform inventory | This ledger, `runtime-contracts.md`, `session-handoff.md` | No new account or submission UI | No account or signing changes | Separate scoped nonwebsite and website commits | Official prerequisites below; account-specific access remains unknown |
 
@@ -20,22 +20,22 @@ The working tree contains an owner-authored documentation/component pass, includ
 
 `CurrentInput<T>` has `pending(key)`, `ready(key, value)` and `failed(key, error)` constructors; exposes `key`, `value`, `error`, `isLoading`, `hasValue`, `hasError`; `forKey(current)` returns pending unless the non-null key matches. It does not replace `DataEnvelope` or remove repository provenance. `weatherInputResultProvider` captures the key before awaiting `weatherProvider.future`; `weatherInputStateProvider` compares it with the current synchronous key before retention. Other consumers are intentionally unchanged until their later Phase 10 plans.
 
-The cloud APIs accept null when loading/unavailable; a data value is a measured percentage. Loading removes the proportional fill immediately, shows a neutral f55×f13/f5 value block alternating text at m5/m4, and exposes “Cloud cover loading”. Reduced motion holds the m5 block still. Ordinary refreshes do not add Updating/stale notices. The API/playground/examples and source tabs describe the implementation above.
+The cloud APIs accept null when loading/unavailable; a data value is a measured percentage. Loading removes the proportional fill immediately and uses the shared AstrSpinner/AppSpinner ring with accessible “Loading” semantics, held still under reduced motion. Owner tracer feedback replaces the initial cloud-only skeleton. On failure the empty track stays visible at m2, with a factual problem in AstrRoles.error (oxygen airglow) and an underlined Retry action. The shared cloud API accepts onRetry; the composite accepts onCloudRetry. Retry has a 55 hit area, hover/pressed treatment, keyboard focus and a disabled state without a callback. The app invokes WeatherNotifier.refresh, issues another repository fetch, shows loading while no valid value exists and reveals recovery without a popup. Ordinary refreshes do not add Updating/stale notices. The API/playground/examples and source tabs describe the implementation above.
 
 ## Fresh verification — 2026-11-01
 
 | Check | Actual result | Evidence |
 | --- | --- | --- |
-| Focused Flutter tests | 21 passed, no failures/skips | `/tmp/10-01-green.log`: ConditionsCard, Astr widgets, token mirrors and existing Red Mode components |
+| Focused Flutter tests | 26 passed, no failures/skips | `/tmp/10-01-revision-green.log`: ConditionsCard, Astr widgets, token mirrors and existing Red Mode components |
 | TDD RED | Real first-B-frame assertion failed on retained A=25%; RED committed `6773fb2` | Full TAP record persists in `.planning/phases/10-current-baseline-and-runtime-consistency/10-01-red-evidence.json`; GSD classifier returned RED_EVIDENCE_OK; the TAP adapter executes the actual Flutter target |
-| Focused Flutter analysis | Four pre-existing info findings, zero errors and zero introduced findings | `/tmp/10-01-focused-analysis.log`; comparison at pre-production `6773fb2` in `/tmp/10-01-baseline-analysis.log` with identical lint configuration |
+| Focused Flutter analysis | Four pre-existing info findings, zero errors and zero introduced findings | `/tmp/10-01-revision-analysis.log`; comparison at pre-production `6773fb2` in `/tmp/10-01-baseline-analysis.log` with identical lint configuration |
 | Whole lib/test analysis | 1,356 findings, zero errors; broad existing lint debt remains | `/tmp/10-01-analysis.log`; not a clean-analysis claim |
-| TypeScript | Passed using installed compiler | `/tmp/10-01-tsc.log` |
-| ESLint | Passed | `/tmp/10-01-lint.log` |
-| webpack build | Passed | `/tmp/10-01-webpack.log` |
-| Turbopack build | Passed | `/tmp/10-01-turbo.log` |
-| Static website check | Passed: immutable tokens, source consistency, excerpts and other existing checks | `/tmp/10-01-check.log`; root `/tmp/10-01-root-check.log` also verifies tracked-font rules unavailable in the scratch copy |
-| Production HTTP check | All registered pages return 200; Chrome console and server checks recorded by the required checker | `/tmp/10-01-http.log` |
+| TypeScript | Passed using installed compiler | `/tmp/10-01-revision-tsc.log` |
+| ESLint | Passed | `/tmp/10-01-revision-lint.log` |
+| webpack build | Passed | `/tmp/10-01-revision-webpack.log` |
+| Turbopack build | Passed | `/tmp/10-01-revision-turbo.log` |
+| Static website check | Passed: immutable tokens, source consistency, excerpts and other existing checks | `/tmp/10-01-revision-check.log`; root `/tmp/10-01-revision-root-check.log` also verifies tracked-font rules unavailable in the scratch copy |
+| Production HTTP check | All registered pages return 200; Chrome console and server checks recorded by the required checker | `/tmp/10-01-revision-http.log` |
 | Source/mirror parity | 47 registered source copies match; canonical/app widgets byte-identical | Sync script, static checks and token-mirror test |
 | Whitespace | `git diff --check` passed before scoped commits | Working-tree check, not a claim about uninspected history |
 
@@ -43,9 +43,9 @@ Website verification runs in `/tmp/astr10-01/website` with its own cloned depend
 
 ## Visual evidence and limits
 
-Headless Chrome screenshots were captured and reviewed at desktop width 1440 and narrow width 390: `/tmp/10-01-cloud-desktop.png`, `/tmp/10-01-cloud-narrow.png`, `/tmp/10-01-cloud-reduced.png`, `/tmp/10-01-cloud-text200.png`, `/tmp/10-01-cloud-error.png`. `/tmp/10-01-visual.json` records the exact 55×13 placeholder bounds, non-transparent background, reduced-motion animation `none`, keyboard activation and no page errors. The 200% image scales text while preserving the system's fixed spacing tokens. An earlier whole-root scaling experiment also scaled spacing and was superseded by this text-only check.
+The original skeleton screenshots `/tmp/10-01-cloud-*.png` are superseded by the owner-directed spinner/error-recovery revision. Current reviewed screenshots: `/tmp/10-01-revision-desktop-loading.png`, `/tmp/10-01-revision-desktop-error.png`, `/tmp/10-01-revision-narrow-error.png`, `/tmp/10-01-revision-text200-error.png`, `/tmp/10-01-revision-reduced-loading.png` and `/tmp/10-01-revision-focus.png`. Desktop width is 1440, narrow width 390. Text-only 200% scaling preserves fixed spacing tokens. `/tmp/10-01-revision-visual.json` records the shared 13×13 spinner, visible dimmed empty error track, underlined 55 hit target, keyboard Retry demonstration, reduced-motion stillness and browser errors.
 
-The pending percentage region and neutral track fit in the reviewed narrow and large-text component. Keyboard Enter changes the focused Data control; Error displays “Weather unavailable”. Flutter tests verify loading semantics under the actual Red Mode overlay at 200% text and reduced motion. These tests are not a visual Red Mode screenshot or physical-device acceptance.
+Flutter coverage uses the real WeatherNotifier with a controlled repository: timeout → Retry → second repository fetch → pending spinner → measured 0%. The existing A→B/late-A and quiet same-input refresh tests still pass. Shared error/Retry is tested at narrow width and 200% text under the actual Red Mode overlay; loading semantics and reduced motion are covered too. These tests are not a live Red Mode visual screenshot or physical-device acceptance.
 
 **Open:** live simulator first-frame selection behaviour, live Red Mode visual review and owner mobile visual acceptance were not run. No physical Android/iOS model or hardware has been observed. No new release timing, memory, scientific accuracy or signing qualification is claimed. The app-wide full test suite was not rerun for this slice. In-scope design improvements remain part of verify-work in the same session with corresponding docs/code/checks; no separate fix-planning cycle is introduced.
 
