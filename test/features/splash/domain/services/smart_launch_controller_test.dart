@@ -185,7 +185,7 @@ void main() {
       test('should return LaunchServiceDisabled when location service disabled', () async {
         // Arrange
         when(mockLocationService.getCurrentLocation()).thenAnswer(
-          (_) async => const Left(LocationFailure('Location services are disabled.')),
+          (_) async => const Left(LocationServicesDisabledFailure()),
         );
 
         // Act
@@ -253,7 +253,7 @@ void main() {
     });
 
     group('H3 Calculation Edge Cases', () {
-      test('should handle H3 calculation error and return LaunchTimeout', () async {
+      test('H3 preparation failure is unavailable, not a GPS timeout', () async {
         // Arrange: Location succeeds, but H3 throws error
         final mockLocation = GeoLocation(latitude: 90.0, longitude: 0.0); // North Pole
         when(mockLocationService.getCurrentLocation())
@@ -266,8 +266,8 @@ void main() {
         // Act
         final result = await controller.executeLaunch();
 
-        // Assert: H3 error → LaunchTimeout
-        expect(result, isA<LaunchTimeout>());
+        // Position succeeded; a preparation error is not an acquisition timeout.
+        expect(result, isA<LaunchLocationUnavailable>());
         verify(mockLocationService.getCurrentLocation()).called(1);
         verify(mockH3Service.latLonToH3(90.0, 0.0, 8)).called(1);
 

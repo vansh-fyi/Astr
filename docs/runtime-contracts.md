@@ -10,6 +10,19 @@ Prepared 2026-10-11. Specifies the agreed behaviour in [next steps](next-steps.m
 
 ## Observer selection and asynchronous work
 
+**Phase 10 acquisition boundary (2026-11-01):** `DeviceLocationService`
+accepts an injectable `LocationPlatform`, keeping `ILocationService` unchanged.
+Disabled services return `LocationServicesDisabledFailure`; permission denial
+retains `PermissionFailure.permanentlyDenied`; time limits return `TimeoutFailure`;
+unexpected service/permission/provider failures return `LocationFailure`.
+`onPermissionPromptChanged(true/false)` brackets only the actual OS permission
+future, including exception cleanup. The platform position `timeLimit` starts
+after that future; there is no competing outer timeout. Smart launch preserves
+these causes through `LaunchServiceDisabled`, `LaunchPermissionDenied`,
+`LaunchTimeout` and `LaunchLocationUnavailable`. Zone-prefetch failure after a
+valid fix keeps `LaunchSuccess` with unavailable zone data. H3 preparation failure
+is generic unavailability, never evidence of a GPS timeout or disabled services.
+
 One app-wide observer selection serves Home, Forecast and object detail. A resolved selection contains coordinates, elevation with provenance, IANA timezone, selection origin, current-time/manual-time mode, selected UTC instant, civil observing date and the corresponding UTC observing interval. Preserve instants as instants; never reconstruct date fields to pretend a timezone conversion occurred. Night interval calculation uses the science specification, including no-darkness and polar cases.
 
 Use a monotonically increasing selection generation. Every location/date change increments it. A request carries its generation and full scientific input key. Only a matching generation may update the visible state. Cancellation is best effort; generation checks remain mandatory after completion. A late geolocation response cannot replace an explicit manual/fallback selection.

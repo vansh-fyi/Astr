@@ -64,15 +64,18 @@ class SmartLaunchController {
         if (failure is PermissionFailure) {
           // Permission denied → Manual entry screen
           debugPrint('[SmartLaunchController] Permission denied');
-          return const LaunchPermissionDenied();
+          return LaunchPermissionDenied(permanentlyDenied: failure.permanentlyDenied);
         }
 
-        // Location service disabled → Manual entry screen
-        debugPrint('[SmartLaunchController] Location service disabled: ${failure.message}');
-        return const LaunchServiceDisabled();
+        if (failure is LocationServicesDisabledFailure) {
+          debugPrint('[SmartLaunchController] Location services disabled');
+          return const LaunchServiceDisabled();
+        }
+        debugPrint('[SmartLaunchController] Location unavailable');
+        return LaunchLocationUnavailable(failure);
       },
       (location) async {
-        debugPrint('[SmartLaunchController] Location obtained: ${location.latitude}, ${location.longitude}');
+        debugPrint('[SmartLaunchController] Location obtained');
 
         // Step 2: Resolve H3 index (Epic 1 Story 1.3)
         try {
@@ -81,7 +84,6 @@ class SmartLaunchController {
             location.longitude,
             8, // PRD: Resolution 8
           );
-          debugPrint('[SmartLaunchController] H3 index resolved: $h3Index');
 
           // Step 3: Pre-fetch zone data via remote API (Bortle, SQM, Ratio)
           try {
@@ -108,7 +110,8 @@ class SmartLaunchController {
         } catch (e) {
           // H3 calculation error (edge cases: poles, invalid coords)
           debugPrint('[SmartLaunchController] H3 calculation error: $e');
-          return const LaunchTimeout();
+          return const LaunchLocationUnavailable(
+              LocationFailure('Sky data could not be prepared for this location.'));
         }
       },
     );

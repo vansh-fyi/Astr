@@ -68,6 +68,7 @@ GoRouter goRouter(Ref ref) {
             LaunchTimeout() => '/', // Dashboard (with toast shown in UI)
             LaunchPermissionDenied() => '/settings/locations/add', // Force setup
             LaunchServiceDisabled() => '/settings/locations/add', // Force setup
+            LaunchLocationUnavailable() => '/settings/locations/add',
           };
         }
       }

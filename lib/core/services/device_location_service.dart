@@ -2,68 +2,108 @@ import 'dart:async';
 
 import 'package:fpdart/fpdart.dart';
 import 'package:geolocator/geolocator.dart';
+
 import '../../features/context/domain/entities/geo_location.dart';
 import '../error/failure.dart';
 import 'i_location_service.dart';
 
+/// Platform boundary kept injectable without changing ILocationService callers.
+abstract interface class LocationPlatform {
+  Future<bool> isLocationServiceEnabled();
+  Future<LocationPermission> checkPermission();
+  Future<LocationPermission> requestPermission();
+  Future<Position> getCurrentPosition(LocationSettings settings);
+}
+
+class GeolocatorLocationPlatform implements LocationPlatform {
+  const GeolocatorLocationPlatform();
+  @override
+  Future<bool> isLocationServiceEnabled() =>
+      Geolocator.isLocationServiceEnabled();
+  @override
+  Future<LocationPermission> checkPermission() => Geolocator.checkPermission();
+  @override
+  Future<LocationPermission> requestPermission() =>
+      Geolocator.requestPermission();
+  @override
+  Future<Position> getCurrentPosition(LocationSettings settings) =>
+      Geolocator.getCurrentPosition(locationSettings: settings);
+}
+
 class DeviceLocationService implements ILocationService {
   DeviceLocationService({
-    this.timeoutDuration = const Duration(seconds: 10), // NFR-10: Default 10s timeout
+    this.timeoutDuration = const Duration(seconds: 10),
+    this.platform = const GeolocatorLocationPlatform(),
+    this.onPermissionPromptChanged,
   });
 
   final Duration timeoutDuration;
+  final LocationPlatform platform;
+
+  /// True immediately before the OS prompt, false in finally after it resolves.
+  /// The lifecycle owner can attach its interruption lease to this boundary.
+  final void Function({required bool active})? onPermissionPromptChanged;
 
   @override
   Future<Either<Failure, GeoLocation>> getCurrentLocation() async {
-    bool serviceEnabled;
-    LocationPermission permission;
-
-    // Test if location services are enabled.
-    serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      return const Left(LocationFailure('Location services are disabled.'));
-    }
-
-    permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) {
-        return const Left(PermissionFailure('Location permissions are denied'));
-      }
-    }
-
-    if (permission == LocationPermission.deniedForever) {
-      return const Left(PermissionFailure(
-          'Location permissions are permanently denied, we cannot request permissions.'));
-    }
-
     try {
-      // NFR-10: GPS timeout after configured duration (default 10s)
-      // Note: Only use LocationSettings.timeLimit — do NOT add an outer .timeout()
-      // as it races with the platform-level timeout on Android, causing premature
-      // termination where GPS loads for ~1s then dies.
-      final Position position = await Geolocator.getCurrentPosition(
-        locationSettings: LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: timeoutDuration,
-        ),
-      );
-
-      return Right(GeoLocation(
-        latitude: position.latitude,
-        longitude: position.longitude,
-      ));
-    } on TimeoutException {
-      // NFR-10: Specific timeout failure with user-friendly message
-      return const Left(TimeoutFailure('GPS Unavailable. Restart or hit Refresh.'));
-    } catch (e) {
-      // On Android, geolocator_android throws platform exceptions for timeouts
-      // that surface as generic Exception with 'TimeLimit' in the message.
-      final String msg = e.toString();
-      if (msg.contains('TimeLimit') || msg.contains('timeout')) {
-        return const Left(TimeoutFailure('GPS Unavailable. Restart or hit Refresh.'));
+      if (!await platform.isLocationServiceEnabled()) {
+        return const Left<Failure, GeoLocation>(
+            LocationServicesDisabledFailure());
       }
-      return Left(LocationFailure(msg));
+      LocationPermission permission = await platform.checkPermission();
+      if (permission == LocationPermission.denied) {
+        onPermissionPromptChanged?.call(active: true);
+        try {
+          permission = await platform.requestPermission();
+        } finally {
+          onPermissionPromptChanged?.call(active: false);
+        }
+      }
+      if (permission == LocationPermission.deniedForever ||
+          permission == LocationPermission.denied) {
+        return Left<Failure, GeoLocation>(PermissionFailure(
+            'Location access is off for Astr.',
+            permanentlyDenied: permission == LocationPermission.deniedForever));
+      }
+      if (permission != LocationPermission.whileInUse &&
+          permission != LocationPermission.always) {
+        return const Left<Failure, GeoLocation>(
+            LocationFailure('Current location is unavailable.'));
+      }
+      // The position budget begins after the permission future, never around it.
+      // An outer timeout competes with the native Android acquisition timeout.
+      final Position position = await platform.getCurrentPosition(
+        LocationSettings(
+            accuracy: LocationAccuracy.high, timeLimit: timeoutDuration),
+      );
+      if (!position.latitude.isFinite ||
+          !position.longitude.isFinite ||
+          position.latitude.abs() > 90 ||
+          position.longitude.abs() > 180) {
+        return const Left<Failure, GeoLocation>(
+            LocationFailure('Current location is unavailable.'));
+      }
+      return Right<Failure, GeoLocation>(GeoLocation(
+          latitude: position.latitude, longitude: position.longitude));
+    } on LocationServiceDisabledException {
+      return const Left<Failure, GeoLocation>(
+          LocationServicesDisabledFailure());
+    } on PermissionDeniedException {
+      return const Left<Failure, GeoLocation>(
+          PermissionFailure('Location access is off for Astr.'));
+    } on TimeoutException {
+      return const Left<Failure, GeoLocation>(
+          TimeoutFailure('Couldn’t find your location.'));
+    } catch (error) {
+      // Some native Geolocator adapters expose their time-limit error as text.
+      final String message = error.toString().toLowerCase();
+      if (message.contains('timelimit') || message.contains('timeout')) {
+        return const Left<Failure, GeoLocation>(
+            TimeoutFailure('Couldn’t find your location.'));
+      }
+      return const Left<Failure, GeoLocation>(
+          LocationFailure('Current location is unavailable.'));
     }
   }
 }

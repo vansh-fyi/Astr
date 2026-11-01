@@ -66,6 +66,8 @@ class _SharedObserverLocationService implements ILocationService {
       return Right(context.location);
     } on LocationSelectionRequired catch (error) {
       return Left(error.failure);
+    } catch (_) {
+      return const Left<Failure, GeoLocation>(LocationFailure('Current location is unavailable.'));
     }
   }
 }

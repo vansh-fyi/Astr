@@ -113,6 +113,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               }
             });
           }
+        case LaunchLocationUnavailable():
+          // Persistent location recovery is available from the shared shell.
+          break;
       }
     }
 

@@ -22,8 +22,13 @@ class LocationFailure extends Failure {
   const LocationFailure(super.message);
 }
 
+class LocationServicesDisabledFailure extends LocationFailure {
+  const LocationServicesDisabledFailure() : super('Location services are off.');
+}
+
 class PermissionFailure extends Failure {
-  const PermissionFailure(super.message);
+  const PermissionFailure(super.message, {this.permanentlyDenied = false});
+  final bool permanentlyDenied;
 }
 
 class DatabaseFailure extends Failure {
