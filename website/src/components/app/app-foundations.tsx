@@ -12,4 +12,3 @@ export function AppHitTarget({ children }: { children: ReactNode }) {
     if (event.target === event.currentTarget) event.currentTarget.querySelector<HTMLButtonElement>("button")?.click();
   }}>{children}</span>;
 }
-

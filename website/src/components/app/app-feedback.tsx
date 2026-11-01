@@ -14,4 +14,3 @@ export function AppStatus({ kind, title, detail, actionLabel, onAction }: { kind
     {onAction && actionLabel && <AppHitTarget><AppButton variant="glass" size="sm" wrapLabel onClick={onAction}>{actionLabel}</AppButton></AppHitTarget>}
   </div>;
 }
-
