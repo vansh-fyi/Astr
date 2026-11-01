@@ -46,6 +46,26 @@ These paths use the injectable platform boundary and typed launch results shown
 below. Controlled platform tests cover prompt time exclusion and actual failure
 mapping; they do not replace live Android/iOS permission testing.
 
+Manual search remains reachable while acquisition is pending. A failed attempt
+ends with a local recovery action; unrelated loading does not hide the location
+control. A last-known choice appears only when a stored fix exists, showing its
+actual place and original recorded age. Unknown age remains unknown after it is
+selected. It is never labelled a newly acquired current fix.
+
+The shared observer exposes acquisition state separately from the selected sky
+context. A previous context carries its real place, observing instant and recorded
+time; a failed acquisition never replaces it with an invented current location.
+Riverpod may retain that previous payload through an error, so its GPS origin is
+marked last-known and the shell covers the old content with local recovery.
+The location sheet identifies the previous place and date explicitly.
+Choosing a manual or last-known place invalidates pending fix and name results.
+
+An explicit current-location attempt is distinguished from an automatic open or
+resume attempt. Explicit retry and fallback preserve a manually selected UTC
+instant. The separate five-minute genuine-return/interruption policy is planned
+in the following lifecycle slice; the current historical resume helper is not
+qualification of that policy.
+
 </DocSection>
 
 <DocSection id="zones" title="Zone data">
@@ -109,6 +129,8 @@ Excerpts of the real files, cut out by name, copied into the site and checked ag
 <CodeTabs labels={["Zone cache", "Weather and sync"]} second={<>
 <SourceExcerpt file="lib/core/services/device_location_service.dart" symbols={["LocationPlatform", "DeviceLocationService"]} />
 <SourceExcerpt file="lib/features/splash/domain/entities/launch_result.dart" symbols={["LaunchLocationUnavailable"]} />
+<SourceExcerpt file="lib/features/context/presentation/providers/astr_context_provider.dart" symbols={["LocationSelectionRequired", "ObserverAcquisitionState", "observerAcquisitionProvider"]} />
+<SourceExcerpt file="lib/features/context/presentation/widgets/location_sheet.dart" symbols={["locationRecoveryTitle", "locationRecoveryDetail", "recordedLocationAge"]} />
 <SourceExcerpt file="lib/features/dashboard/data/models/weather_cache_entry.dart" symbols={["isStale"]} />
 <SourceExcerpt file="lib/features/dashboard/data/models/weather_cache_key.dart" symbols={["generate", "generateDaily"]} />
 <SourceExcerpt file="lib/features/dashboard/data/services/weather_cache_pruning_service.dart" symbols={["pruneOldEntries"]} />

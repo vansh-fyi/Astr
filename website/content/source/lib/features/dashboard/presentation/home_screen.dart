@@ -137,7 +137,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       background:
           skyState == null ? null : SkyStateBackground(skyState: skyState),
       onRefresh: () async {
-        await ref.read(astrContextProvider.notifier).refreshLocation();
+        await ref.read(astrContextProvider.notifier).refreshLocation(
+            origin: LocationAttemptOrigin.explicitCurrent);
         await ref.read(weatherProvider.notifier).refresh();
       },
       body: SingleChildScrollView(

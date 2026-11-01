@@ -1,0 +1,31 @@
+export const meta = {
+  title: "Status", group: "Components",
+  description: "Loading, empty, offline, unavailable and error states with short factual words and an optional retry action.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="status" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="status" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_feedback.dart" symbols={["AstrStatusKind", "AstrStatus"]} />}>
+<ReactExcerpt file="src/components/app/app-feedback.tsx" symbols={["AppStatus"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-status", ".app-error-mark"]} />
+</CodeTabs>
+Offline and stale are normal conditions. Use this component for a missing body, and keep stale values in their data component with an age. Error has a named exclamation mark, so it remains an error under Red Mode. Retry calls the supplied action; it never invents a successful response.
+
+Location recovery uses the neutral unavailable state, distinct factual cause text
+and a persistent Choose location action. Action labels use the button's
+`wrapLabel` treatment: complete wording can grow vertically at large text sizes
+instead of clipping. Full previous/last-known place names and age disclosures
+belong in the wrapping detail; unknown age is not replaced by a fresh timestamp.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["kind", "AstrStatusKind", "Loading, empty, offline, unavailable or error."],
+  ["title, detail", "title, detail", "Required short title and optional reason."],
+  ["actionLabel, onAction", "actionLabel, onAction", "Both supplied for a retry or recovery action."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Measure / padding / gap", "--container-f377 / --spacing-f21 / --spacing-f8", "AstrLayout.w377 / AstrSpace.f21 / f8", "Loading and missing-data states throughout the app"],
+  ["Title / detail", ".app-heading / .app-label-sm", "AstrText.heading / labelSm", "Every status body"],
+  ["Error", "--c-error plus named mark", "AstrRoles.error", "Failures, without hue-only meaning"],
+]} /></DocSection>

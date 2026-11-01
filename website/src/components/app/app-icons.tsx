@@ -1,4 +1,5 @@
 import "./app-ui.css";
+import type { MouseEventHandler } from "react";
 import { TONE_STOP, type Tone } from "./tokens";
 
 export type GlyphName = "info-circle" | "moon" | "cloud" | "graph" | "search" | "compass" | "layers" | "telescope" | "home" | "planet" | "calendar" | "settings" | "map" | "pin" | "chevron-left" | "chevron-right";
@@ -73,6 +74,9 @@ export function AppButton({
   size,
   disabled,
   children,
+  selected,
+  onClick,
+  wrapLabel = false,
 }: {
   glyph?: GlyphName;
   tone?: TileTone;
@@ -80,10 +84,13 @@ export function AppButton({
   size?: "sm";
   disabled?: boolean;
   children: string;
+  wrapLabel?: boolean;
+  selected?: boolean;
+  onClick?: MouseEventHandler<HTMLButtonElement>;
 }) {
-  const cls = ["app-ui app-button", variant !== "filled" && `is-${variant}`, size && `is-${size}`].filter(Boolean).join(" ");
+  const cls = ["app-ui app-button", variant !== "filled" && `is-${variant}`, size && `is-${size}`, wrapLabel && "is-wrap"].filter(Boolean).join(" ");
   return (
-    <button type="button" className={cls} style={{ ["--tone" as string]: toneVar(tone) }} disabled={disabled}>
+    <button type="button" className={cls} style={{ ["--tone" as string]: toneVar(tone) }} disabled={disabled} aria-pressed={variant === "glass" ? selected : undefined} onClick={onClick}>
       {glyph && <Glyph name={glyph} />}
       {children}
     </button>

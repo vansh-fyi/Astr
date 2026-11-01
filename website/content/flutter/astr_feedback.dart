@@ -53,6 +53,7 @@ class AstrStatus extends StatelessWidget {
                             label: actionLabel!,
                             variant: AstrButtonVariant.glass,
                             compact: true,
+                            wrapLabel: true,
                             onPressed: onAction)),
                 ])),
       ));

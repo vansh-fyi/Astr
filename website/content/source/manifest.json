@@ -62,6 +62,10 @@
     "lib/features/splash/domain/services/smart_launch_controller.dart",
     "lib/features/splash/presentation/providers/smart_launch_provider.dart",
     "lib/app/router/app_router.dart",
-    "lib/features/dashboard/presentation/home_screen.dart"
+    "lib/features/dashboard/presentation/home_screen.dart",
+    "lib/features/context/presentation/providers/astr_context_provider.dart",
+    "lib/features/context/presentation/widgets/location_sheet.dart",
+    "lib/my_app.dart",
+    "lib/features/profile/presentation/widgets/location_options_sheet.dart"
   ]
 }

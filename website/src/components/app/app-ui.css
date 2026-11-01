@@ -471,3 +471,15 @@
 .app-navbar-tab .app-tile { --tone: var(--color-space-grey-300); }
 .app-navbar-tab[data-active] .app-tile { --tone: var(--color-deep-space-200); }
 @media (prefers-reduced-motion: reduce) { .app-navbar-tab .app-micro { transition: none; } }
+
+.app-button.is-wrap { white-space: normal; height: auto; min-height: var(--spacing-f55); padding-block: var(--spacing-f8); text-align: center; }
+
+.app-button.is-wrap.is-sm { height: auto; padding-block: var(--spacing-f8); }
+
+.app-hit-target { display: inline-flex; align-items: center; justify-content: center; min-width: var(--spacing-f55); min-height: var(--spacing-f55); }
+
+.app-status { display: grid; justify-items: center; gap: var(--spacing-f8); padding: var(--spacing-f21); max-width: var(--container-f377); text-align: center; }
+
+.app-status p { margin: 0; }
+
+.app-error-mark { color: var(--c-error); font-weight: 700; }
