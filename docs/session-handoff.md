@@ -1,5 +1,9 @@
 # Session handoff — 2026-10-11
 
+## Current Phase 10 checkpoint — 2026-11-01
+
+The active baseline is the completed fourteen-plan design-system migration and JPL DE442s engine, not the historical next-session tasks below. Phase 10 plan 10-01 adds the Home cloud current-input guard and shared loading placeholder. See [the reconciliation ledger](phase-10-reconciliation.md) for current evidence and open acceptance; historical test counts below were not rerun as a whole. Remaining Phase 10 plans must extend the guard to their named consumers without replaying completed UI/JPL work. Physical-device qualification and mobile visual acceptance remain open.
+
 Wrapped up as a verified checkpoint at the owner's request. Resume implementation on `feat/reliability-foundation`; do not restart planning or assume the working changes are accepted. Implementation checkpoint committed as `4e32e35` on `feat/reliability-foundation`; no deployment was made. Read `website/AGENTS.md`, [next steps](next-steps.md), [runtime contracts](runtime-contracts.md) and [execution readiness](execution-readiness.md).
 
 ## Binding decisions

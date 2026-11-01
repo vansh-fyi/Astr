@@ -1,5 +1,9 @@
 # Runtime contracts for implementation
 
+**Current baseline — 2026-11-01:** JPL DE442s is active and the fourteen design-system migration plans are built. Historical checkpoint totals below are not fresh verification. Phase 10 integration and mobile visual acceptance remain in progress; see [the reconciliation ledger](phase-10-reconciliation.md) for actual checks and remaining evidence.
+
+Home cloud cover projects a captured scientific input key before showing retained values. `ObserverInputKey` distinguishes coordinates, model, optional UTC instant/interval and object identity; irrelevant display names and selection generations are not scientific inputs. Hourly weather uses its UTC hour, so ordinary minute ticks do not reset the value. `CurrentInput<T>` separates pending, ready and failed presentation from repository envelopes: another key is pending immediately, while a matching valid value stays visible during a quiet refresh. Unknown cloud is null, never a synthetic zero. Other consumers remain to be integrated by later Phase 10 plans.
+
 Prepared 2026-10-11. Specifies the agreed behaviour in [next steps](next-steps.md); this document defines interfaces and invariants, not completed code. Website guidelines remain authoritative for all presentation. Numerical performance limits remain in the catalogue measurement gate.
 
 **Implementation status at pause:** partial R2/R3 implementation has a passing automated checkpoint (537 tests, 29 skipped); background refresh is deferred to keep cache writes in the foreground; this contract remains the target, not a claim of completion. See [session handoff](session-handoff.md) for gaps and verification.
