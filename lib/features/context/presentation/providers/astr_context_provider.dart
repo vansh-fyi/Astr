@@ -194,6 +194,8 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
     await _acquire(origin: origin);
   }
 
+  Future<void> resetToCurrentSelection() => refreshLocation();
+
   void updateDate(DateTime date) {
     final AstrContext? selected = _selection;
     if (selected == null) return;

@@ -227,6 +227,42 @@ void main() {
     expect(container.read(observerAcquisitionProvider).lastKnown, isNull);
   });
 
+  group('resetToCurrentSelection', () {
+    test('resets a manual place and a manual date to current', () async {
+      await container.read(astrContextProvider.future);
+      final AstrContextNotifier owner =
+          container.read(astrContextProvider.notifier);
+      await owner.updateLocation(b);
+      owner.updateDate(DateTime(2028, 3, 14, 22));
+      now = now.add(const Duration(minutes: 9));
+      await owner.resetToCurrentSelection();
+      final AstrContext result =
+          container.read(astrContextProvider).requireValue;
+      expect(result.location, a);
+      expect(result.origin, SelectionOrigin.currentFix);
+      expect(result.isCurrentTime, isTrue);
+      expect(result.selectedDate.toUtc(), now);
+    });
+
+    test('does not start a duplicate fix while one is acquiring', () async {
+      await container.read(astrContextProvider.future);
+      final AstrContextNotifier owner =
+          container.read(astrContextProvider.notifier);
+      final Completer<Either<Failure, GeoLocation>> fix =
+          Completer<Either<Failure, GeoLocation>>();
+      when(() => gps.getCurrentLocation())
+          .thenAnswer((Invocation _) => fix.future);
+      final Future<void> explicit =
+          owner.refreshLocation(origin: LocationAttemptOrigin.explicitCurrent);
+      final Future<void> reset = owner.resetToCurrentSelection();
+      fix.complete(const Right<Failure, GeoLocation>(a));
+      await Future.wait(<Future<void>>[explicit, reset]);
+      verify(() => gps.getCurrentLocation()).called(2);
+      expect(container.read(observerAcquisitionProvider).attemptOrigin,
+          LocationAttemptOrigin.explicitCurrent);
+    });
+  });
+
   group('resume policy', () {
     test('brief interruptions keep the selection', () {
       expect(
