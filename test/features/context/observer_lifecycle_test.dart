@@ -390,9 +390,8 @@ void main() {
       await chooseManualSelection();
       final ObserverInterruptionLease sheet =
           lifecycle().beginInterruption(ObserverInterruptionKind.picker);
-      final ObserverInterruptionLease options =
-          lifecycle().beginInterruption(ObserverInterruptionKind.picker);
-      options.release();
+      // A nested options sheet opens and closes inside the location sheet.
+      lifecycle().beginInterruption(ObserverInterruptionKind.picker).release();
       expect(lifecycle().hasActiveInterruption, isTrue);
       expect(await leaveFor(const Duration(minutes: 6)),
           ObserverReturnKind.interrupted);

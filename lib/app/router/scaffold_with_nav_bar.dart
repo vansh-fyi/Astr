@@ -12,6 +12,7 @@ import '../../core/design/astr_spacing.dart';
 import '../../core/providers/global_loading_provider.dart';
 import '../../features/context/domain/entities/astr_context.dart';
 import '../../features/context/presentation/providers/astr_context_provider.dart';
+import '../../features/context/presentation/providers/observer_lifecycle_provider.dart';
 import '../../features/context/presentation/widgets/location_sheet.dart';
 import 'night_picker_sheet.dart';
 
@@ -77,8 +78,9 @@ class ScaffoldWithNavBar extends ConsumerWidget {
 
     Future<void> pickDate() async {
       final DateTime now = DateUtils.dateOnly(DateTime.now());
-      await showAstrSheet<void>(
+      await showObserverPickerSheet<void>(
           context: context,
+          ref: ref,
           builder: (BuildContext sheetContext) => NightPickerSheet(
                 selected: selectedDate,
                 first:
@@ -124,8 +126,10 @@ class ScaffoldWithNavBar extends ConsumerWidget {
                   locationIcon: Ionicons.location,
                   previousIcon: Ionicons.chevron_back,
                   nextIcon: Ionicons.chevron_forward,
-                  onLocation: () => showAstrSheet<void>(
-                      context: context, builder: (_) => const LocationSheet()),
+                  onLocation: () => showObserverPickerSheet<void>(
+                      context: context,
+                      ref: ref,
+                      builder: (_) => const LocationSheet()),
                   onDate: pickDate,
                   onPreviousDay: () => step(-1),
                   onNextDay: () => step(1),
@@ -161,8 +165,9 @@ class ScaffoldWithNavBar extends ConsumerWidget {
                         ? null
                         : locationRecoveryDetail(acquisition.failure!),
                     actionLabel: 'Choose location',
-                    onAction: () => showAstrSheet<void>(
+                    onAction: () => showObserverPickerSheet<void>(
                         context: context,
+                        ref: ref,
                         builder: (_) => const LocationSheet()),
                   ),
                 ),
