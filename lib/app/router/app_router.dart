@@ -32,7 +32,7 @@ GoRouter goRouter(Ref ref) {
   // Watch the provider to rebuild the router when state changes.
   // This ensures the redirect logic is re-evaluated.
   final bool tosAccepted = ref.watch(tosNotifierProvider);
-  final bool initialized = ref.watch(initializationNotifierProvider);
+  final bool initialized = ref.watch(initializationNotifierProvider).usable;
 
   return GoRouter(
     initialLocation: '/splash',
@@ -83,11 +83,8 @@ GoRouter goRouter(Ref ref) {
     routes: <RouteBase>[
       GoRoute(
         path: '/splash',
-        builder: (BuildContext context, GoRouterState state) => SplashScreen(
-          onInitializationComplete: () {
-            ref.read(initializationNotifierProvider.notifier).initialize();
-          },
-        ),
+        builder: (BuildContext context, GoRouterState state) =>
+            SplashScreen(state: ref.read(initializationNotifierProvider)),
       ),
       GoRoute(
         path: '/tos',

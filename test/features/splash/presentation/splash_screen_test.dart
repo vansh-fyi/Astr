@@ -1,19 +1,80 @@
+// The startup route composes the shared AstrStartup from real startup state
+// (S1, D-12-D-14): the active stage's copy, or no message; the shared error
+// status with Retry only for a critical failure; and nothing timed, so the
+// screen never completes or changes its message on its own.
+import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_screen.dart';
-import 'package:astr/core/design/astr_spacing.dart';
+import 'package:astr/core/design/astr_widgets.dart';
+import 'package:astr/features/splash/presentation/providers/initialization_provider.dart';
 import 'package:astr/features/splash/presentation/splash_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lottie/lottie.dart';
+
+Widget _host(Widget child) => MaterialApp(home: child);
 
 void main() {
-  testWidgets('splash draws the existing logo at the compound token size',
+  for (final StartupStage stage in StartupStage.values) {
+    testWidgets('${stage.name} shows "${stage.label}" with the startup star',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(SplashScreen(state: StartupState(stage: stage))));
+      final AstrStartup startup = tester.widget(find.byType(AstrStartup));
+      expect(startup.status, stage.label);
+      expect(startup.failure, isNull);
+      expect(startup.logo, const AssetImage('assets/favicon/Icon.png'));
+      final AstrSpinner star = tester.widget(find.byType(AstrSpinner));
+      expect(star.shape, AstrSpinnerShape.star);
+      expect(find.text(stage.label), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
+  testWidgets('the copy is the Copywriting Contract wording', (WidgetTester tester) async {
+    expect(StartupStage.preparing.label, 'Preparing Astr');
+    expect(StartupStage.loadingSkyData.label, 'Loading sky data');
+    expect(StartupStage.findingLocation.label, 'Finding your location');
+    expect(kStartupFailureMessage, 'Astr couldn’t start. Try again.');
+  });
+
+  testWidgets('with no running stage only the brand and the star show',
       (WidgetTester tester) async {
-    await tester.pumpWidget(
-        MaterialApp(home: SplashScreen(onInitializationComplete: () {})));
-    expect(find.byType(AstrScreen), findsOneWidget);
-    final LottieBuilder logo = tester.widget(find.byType(LottieBuilder));
-    expect(logo.width, AstrSpace.f144 + AstrSpace.f89);
-    expect(logo.height, logo.width);
+    await tester.pumpWidget(_host(const SplashScreen(state: StartupState())));
+    final AstrStartup startup = tester.widget(find.byType(AstrStartup));
+    expect(startup.status, isNull);
+    expect(find.byType(AstrSpinner), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a critical failure shows the shared error status and Retry',
+      (WidgetTester tester) async {
+    int retries = 0;
+    await tester.pumpWidget(_host(SplashScreen(
+        state: const StartupState(stage: StartupStage.preparing, failed: true),
+        onRetry: () => retries++)));
+    final AstrStatus status = tester.widget(find.byType(AstrStatus));
+    expect(status.kind, AstrStatusKind.error);
+    expect(status.title, kStartupFailureMessage);
+    expect(find.text('Preparing Astr'), findsNothing);
+    expect(find.byType(AstrSpinner), findsNothing);
+    await tester.tap(find.text('Retry'));
+    expect(retries, 1);
+  });
+
+  testWidgets('a failure without a recovery offers no futile Retry',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(_host(const SplashScreen(state: StartupState(failed: true))));
+    expect(find.text(kStartupFailureMessage), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+  });
+
+  testWidgets('nothing timed: the message never changes on its own',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(_host(
+        const SplashScreen(state: StartupState(stage: StartupStage.findingLocation))));
+    for (int i = 0; i < 10; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Finding your location'), findsOneWidget);
+    expect(find.byType(AstrStartup), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

@@ -7,14 +7,14 @@ part of 'initialization_provider.dart';
 // **************************************************************************
 
 String _$initializationNotifierHash() =>
-    r'261ec603c8bcfaf49b19cf0ea643c08f8b8d959c';
+    r'ae943389f5f2a9821bae00c4546bca8703ec2944';
 
-/// Provider that tracks app initialization state
+/// RED compile stub.
 ///
 /// Copied from [InitializationNotifier].
 @ProviderFor(InitializationNotifier)
 final initializationNotifierProvider =
-    AutoDisposeNotifierProvider<InitializationNotifier, bool>.internal(
+    NotifierProvider<InitializationNotifier, StartupState>.internal(
   InitializationNotifier.new,
   name: r'initializationNotifierProvider',
   debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
@@ -24,6 +24,6 @@ final initializationNotifierProvider =
   allTransitiveDependencies: null,
 );
 
-typedef _$InitializationNotifier = AutoDisposeNotifier<bool>;
+typedef _$InitializationNotifier = Notifier<StartupState>;
 // ignore_for_file: type=lint
 // ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member, deprecated_member_use_from_same_package

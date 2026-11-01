@@ -178,7 +178,7 @@ class MockTosNotifier extends TosNotifier {
 
 class MockInitializationNotifier extends InitializationNotifier {
   @override
-  bool build() => true; // Already initialized
+  StartupState build() => const StartupState(usable: true); // Already usable
 }
 
 void main() {
