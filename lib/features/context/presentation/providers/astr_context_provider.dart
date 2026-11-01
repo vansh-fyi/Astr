@@ -14,6 +14,7 @@ import '../../domain/entities/geo_location.dart';
 import '../../domain/entities/observer_timezone.dart';
 import '../../domain/repositories/i_geocoding_repository.dart';
 import 'geocoding_provider.dart';
+import 'gps_reminder_provider.dart';
 
 export '../../data/last_location_store.dart' show LastLocation;
 
@@ -128,6 +129,13 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
     final int generation = ++_generation;
     _attemptOrigin = origin;
     _acquiring = true;
+    // D-06: only an explicit current-location attempt may clear a durable GPS
+    // Ignore. Automatic opens, resumes and genuine-return resets never do. The
+    // app keeps the reminder controller alive, so it exists here in use.
+    if (origin == LocationAttemptOrigin.explicitCurrent &&
+        ref.exists(gpsReminderProvider)) {
+      ref.read(gpsReminderProvider).explicitCurrentAttempt();
+    }
     final ILocationService service = ref.read(locationServiceProvider);
     try {
       final Either<Failure, GeoLocation> result =

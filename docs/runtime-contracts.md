@@ -80,6 +80,48 @@ navigated screen, not a lease: its route can outlive any awaited future, so leas
 it could leave a stuck exemption; a genuine return while it is open resets the
 shared selection without changing that screen.
 
+**GPS-off reminder (2026-11-02, D-04 to D-06):** one policy,
+`GpsReminderController` (`gpsReminderProvider`), decides when the shared GPS-off
+dialog may appear. Only a `LocationServicesDisabledFailure` from the shared
+acquisition arms it; permission denial, timeout, unrelated location failure and
+zone or weather outages never do, so GPS-off advice is never shown for another
+cause. There is one armed reminder and one due instant, never a queue. Before every
+prompt the controller checks location services again
+(`locationServicesEnabledProvider`); if they are on, the reminder is disarmed and
+only a new disabled-services failure arms another. A failed check is not a
+confirmation and shows nothing. The dialog appears only in the foreground, with an
+attached host that can present (no route, sheet, Terms screen or other dialog above
+it) and no open interruption lease (`hasActiveInterruption`: permission prompt or
+picker). Otherwise it is deferred and rechecked when the host's route becomes
+current again, the acquisition changes, Astr returns, or after
+`kGpsReminderDeferRetry` while still open; it never interrupts the open
+interaction. **Understood** and a dismissal (barrier, Escape, back) both move the
+due instant `kGpsReminderInterval` (ten minutes) ahead: 9:59.999 shows nothing and
+10:00 may show one if services are still off. Dismissal is not Ignore and changes no
+stored preference. **Ignore** sets a durable suppression. Nothing runs in the
+background and no notification is scheduled: leaving Astr cancels the timer and any
+check in flight (its late result is dropped), and on return an overdue reminder is
+evaluated once, so many missed periods produce one dialog. An open dialog survives a
+brief absence and its answer still counts; a detached or disposed host never shows
+one, and its late result is dropped.
+
+The durable choice is `GpsReminderSuppression` under the owned key
+`gps_reminder_v1` (`StoredGpsReminder` on GetStorage): `version`, `ignored` and
+`changedAt`. The compatibility reader accepts this or a later version whose
+`ignored` is a boolean; anything malformed is unreadable and left in place, never
+deleted or reinterpreted. Reads and writes wait for the storage box to load, so an
+early read cannot miss a stored Ignore. Only `explicitCurrentAttempt()` clears it,
+by writing `ignored: false`, never by deleting the key. `AstrContextNotifier` issues
+that command at the start of an attempt whose origin is `explicitCurrent` (the
+location sheet's current-location row, Home pull-to-refresh, resetting after
+deleting the selected place); automatic opens, resumes and genuine-return resets
+never do. A choice made before the stored value has loaded wins over it. If a write
+fails, the choice still holds in memory for the session and `persistenceLimited`
+reports that restart durability is not certified; an unreadable store is a
+limitation, not a stored choice. Saved locations and last-location metadata are
+never touched. Controlled-clock tests cover these rules
+(`test/features/context/gps_reminder_test.dart`); they are not device evidence.
+
 One app-wide observer selection serves Home, Forecast and object detail. A resolved selection contains coordinates, elevation with provenance, IANA timezone, selection origin, current-time/manual-time mode, selected UTC instant, civil observing date and the corresponding UTC observing interval. Preserve instants as instants; never reconstruct date fields to pretend a timezone conversion occurred. Night interval calculation uses the science specification, including no-darkness and polar cases.
 
 Use a monotonically increasing selection generation. Every location/date change increments it. A request carries its generation and full scientific input key. Only a matching generation may update the visible state. Cancellation is best effort; generation checks remain mandatory after completion. A late geolocation response cannot replace an explicit manual/fallback selection.
