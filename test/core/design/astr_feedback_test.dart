@@ -108,6 +108,26 @@ void main() {
     });
   });
   group('AstrDialog', () {
+    testWidgets('recovery dialog uses the readable s2 heading',
+        (WidgetTester tester) async {
+      late BuildContext context;
+      await tester.pumpWidget(host(Builder(builder: (BuildContext c) {
+        context = c;
+        return const SizedBox.shrink();
+      })));
+      final Future<bool> result = showAstrDialog(
+          context: context,
+          title: 'Location services are off',
+          message: 'Turn on location services in your device settings.',
+          confirmLabel: 'Understood',
+          cancelLabel: 'Ignore');
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.text('Location services are off')).style,
+          AstrText.display(2));
+      await tester.tap(find.text('Understood'));
+      await tester.pumpAndSettle();
+      expect(await result, isTrue);
+    });
     for (final String action in <String>['Delete', 'Cancel', 'Barrier']) {
       testWidgets('$action returns ${action == 'Delete'}',
           (WidgetTester tester) async {
