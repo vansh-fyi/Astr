@@ -93,7 +93,7 @@ void main() {
     final AstrContext result = container.read(astrContextProvider).requireValue;
     expect(result.location, b); expect(result.selectedDate.year, 2027); expect(result.selectedDate.hour, 22);
   });
-  test('clock advances current mode, keeps manual time, and resume returns to now', () async {
+  test('clock advances current mode, keeps manual time during explicit location retry', () async {
     await container.read(astrContextProvider.future);
     final AstrContextNotifier notifier = container.read(astrContextProvider.notifier);
     now = now.add(const Duration(minutes: 1)); notifier.advanceClock();
@@ -101,7 +101,18 @@ void main() {
     notifier.updateDate(DateTime(2028));
     notifier.advanceClock(); expect(container.read(astrContextProvider).requireValue.selectedDate.year, 2028);
     await notifier.refreshLocation();
-    expect(container.read(astrContextProvider).requireValue.selectedDate.toUtc(), now);
+    expect(container.read(astrContextProvider).requireValue.selectedDate.year, 2028,
+        reason: 'Explicit location retry must preserve the selected manual date');
+  });
+
+  test('unknown last-known age stays unknown after selection', () async {
+    store.value = const LastLocation(b, null);
+    when(() => gps.getCurrentLocation()).thenAnswer((_) async => const Left(PermissionFailure('Denied')));
+    await expectLater(container.read(astrContextProvider.future), throwsA(isA<LocationSelectionRequired>()));
+    await container.read(astrContextProvider.notifier).useLastKnownLocation();
+    await Future<void>.delayed(Duration.zero);
+    expect(store.value!.recordedAt, isNull,
+        reason: 'Choosing a stored fix must not invent a recording time');
   });
 
   group('resume policy', () {
