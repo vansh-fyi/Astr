@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'app/router/app_router.dart';
 import 'core/design/astr_theme.dart';
 import 'core/widgets/red_mode_overlay.dart';
+import 'features/context/presentation/providers/gps_reminder_provider.dart';
 import 'features/context/presentation/providers/observer_lifecycle_provider.dart';
 import 'features/dashboard/data/repositories/cached_weather_repository.dart';
 import 'features/dashboard/domain/repositories/i_weather_repository.dart';
@@ -29,6 +30,9 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // The GPS-off reminder policy lives as long as the app, so an explicit
+    // current-location attempt can always clear a durable Ignore.
+    ref.read(gpsReminderProvider);
     _startWeatherTimer();
   }
 
@@ -53,7 +57,11 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // One owner classifies returns: only a genuine one resets place and time.
-    ref.read(observerLifecycleProvider).didChangeAppLifecycleState(state);
+    final ObserverLifecycleController lifecycle =
+        ref.read(observerLifecycleProvider)..didChangeAppLifecycleState(state);
+    // The same owner's away interval gates the GPS-off reminder: no second
+    // observer, no reset, and nothing runs while Astr is away.
+    ref.read(gpsReminderProvider).setForeground(!lifecycle.isAway);
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       _weatherTimer?.cancel();
     } else if (state == AppLifecycleState.resumed) {

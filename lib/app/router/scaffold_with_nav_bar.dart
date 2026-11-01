@@ -13,6 +13,7 @@ import '../../core/providers/global_loading_provider.dart';
 import '../../features/context/domain/entities/astr_context.dart';
 import '../../features/context/presentation/providers/astr_context_provider.dart';
 import '../../features/context/presentation/providers/observer_lifecycle_provider.dart';
+import '../../features/context/presentation/widgets/gps_recovery_host.dart';
 import '../../features/context/presentation/widgets/location_sheet.dart';
 import 'night_picker_sheet.dart';
 
@@ -99,7 +100,9 @@ class ScaffoldWithNavBar extends ConsumerWidget {
     return Scaffold(
       resizeToAvoidBottomInset: false,
       extendBody: true,
-      body: Stack(
+      // The one GPS-off recovery host lives as long as the shell.
+      body: GpsRecoveryHost(
+          child: Stack(
         children: <Widget>[
           // The pages draw from the top of the screen, so a background fills it behind the
           // status bar; their SafeArea keeps content below the top bar.
@@ -174,7 +177,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
               ),
             ),
         ],
-      ),
+      )),
       bottomNavigationBar: Padding(
         padding: EdgeInsets.fromLTRB(AstrSpace.f13, AstrSpace.f34,
             AstrSpace.f13, bottomInset + AstrSpace.f8),
