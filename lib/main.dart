@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stack_trace/stack_trace.dart' as stack_trace;
 import 'package:timezone/data/latest.dart' as tz;
 
+import 'app/bootstrap.dart';
 import 'constants/strings.dart';
 import 'core/platform/background_sync_handler.dart';
 import 'hive/hive.dart';
@@ -25,20 +26,6 @@ void main() async {
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(<String>['Inter'], await rootBundle.loadString('assets/fonts/Inter-OFL.txt'));
   });
-  tz.initializeTimeZones();
-  await EasyLocalization.ensureInitialized();
-  await initHive();
-
-  // Story 3.4: Initialize background sync (WorkManager/BGTaskScheduler)
-  initializeBackgroundSync();
-
-  await setPreferredOrientations();
-
-  // Platform-specific initialization (Android high refresh rate, etc.)
-  await initializePlatformSpecific();
-
-  // Astronomy Service initialization now handled by SplashScreen
-  final ProviderContainer container = ProviderContainer();
 
   if (kReleaseMode) {
     /// Disable debugPrint in release mode
@@ -48,6 +35,33 @@ void main() async {
     debugPrint = (String? message, {int? wrapWidth}) {};
   }
 
+  // The work the app shell cannot be built without is required: a failure
+  // there shows the shared startup Retry instead of an endless launch screen.
+  // Everything else is optional and never keeps startup busy. See
+  // docs/runtime-contracts.md, Startup and readiness.
+  final AppBootstrap bootstrap = AppBootstrap(
+    required: <BootstrapTask>[
+      const BootstrapTask('time zones', tz.initializeTimeZones),
+      const BootstrapTask('localization', EasyLocalization.ensureInitialized),
+      const BootstrapTask('storage', initHive),
+    ],
+    optional: <BootstrapTask>[
+      // Story 3.4: retires WorkManager/BGTaskScheduler work from earlier versions.
+      const BootstrapTask('background sync retirement', initializeBackgroundSync),
+      const BootstrapTask('orientation', setPreferredOrientations),
+      // Platform-specific initialization (Android high refresh rate, etc.)
+      const BootstrapTask('platform display', initializePlatformSpecific),
+    ],
+  );
+
+  // The first attempt runs behind the static native launch screen, as the
+  // same work did before. Only a failure, or a retry, draws the Flutter
+  // startup here; a successful start goes straight to the app.
+  await bootstrap.start();
+
+  // Astronomy Service initialization now handled by SplashScreen
+  final ProviderContainer container = ProviderContainer();
+
   // Configure Microsoft Clarity
   final ClarityConfig clarityConfig = ClarityConfig(
     projectId: 'ujfp0i4u4p',
@@ -55,19 +69,24 @@ void main() async {
   );
 
   runApp(
-    ClarityWidget(
-      clarityConfig: clarityConfig,
-      app: UncontrolledProviderScope(
-        container: container,
-        child: EasyLocalization(
-          supportedLocales: const <Locale>[
-            /// Add your supported locales here
-            Locale('en'),
-            Locale('tr'),
-          ],
-          path: Strings.localizationsPath,
-          fallbackLocale: const Locale('en'),
-          child: const MyApp(),
+    BootstrapHost(
+      bootstrap: bootstrap,
+      // Clarity wraps the same app as before; the recovery surface above is
+      // drawn before it exists.
+      app: (BuildContext context) => ClarityWidget(
+        clarityConfig: clarityConfig,
+        app: UncontrolledProviderScope(
+          container: container,
+          child: EasyLocalization(
+            supportedLocales: const <Locale>[
+              /// Add your supported locales here
+              Locale('en'),
+              Locale('tr'),
+            ],
+            path: Strings.localizationsPath,
+            fallbackLocale: const Locale('en'),
+            child: const MyApp(),
+          ),
         ),
       ),
     ),

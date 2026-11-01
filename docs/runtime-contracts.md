@@ -128,6 +128,25 @@ Use a monotonically increasing selection generation. Every location/date change 
 
 Acquisition states: unresolved, acquiring, resolved, fallback-choice-required. An OS permission prompt suspends the acquisition timeout; actual acquisition has a ten-second budget. Permission denial immediately offers fallback. Display cached content only with its real place and fetch time. A stored fix remains last-known until selected; never label it current. Current-time mode advances with the clock, while manual selections stay shared until a genuine open/return resets them (see the Phase 10 genuine-return contract above). Permission dialogs, pickers and brief system interruptions must not trigger that reset; never treat every inactive-to-resumed transition as a return.
 
+## Startup and readiness — Phase 10 (D-12–D-15)
+
+Startup reflects real work only. Nothing timed, no animation loop and no minimum display time decides when Astr is usable.
+
+**Bootstrap (before the app shell).** `lib/main.dart` registers the bundled Inter licence, silences `debugPrint` in release builds, then hands the remaining pre-`runApp` work to `AppBootstrap` (`lib/app/bootstrap.dart`):
+
+| Step | Kind | Why |
+| --- | --- | --- |
+| `tz.initializeTimeZones` | required | Observer time zones and the observing night need the database. |
+| `EasyLocalization.ensureInitialized` | required | `MyApp` reads the localization delegates. |
+| `initHive` (prefs, settings, locations, weather and zone caches) | required | Terms, Red Mode, saved places and the caches read these boxes. |
+| `initializeBackgroundSync` | optional | Only retires WorkManager work from earlier versions; it schedules nothing. |
+| `setPreferredOrientations` | optional | Portrait lock; the app still works without it. |
+| `initializePlatformSpecific` | optional | Android high refresh rate; already best effort. |
+
+Required steps run in order. The first one that throws stops startup; `BootstrapHost` then draws the shared `AstrStartup` with **Astr couldn’t start. Try again.** and **Retry**. Retry reruns that step and the ones after it, never a finished step and never an optional one, and shows **Preparing Astr** with the star while it runs. Optional steps start once with the first attempt and are not awaited: a failure is logged and kept in `BootstrapState.optionalFailures`, and a step that never finishes cannot keep startup busy. The recovery surface needs no storage, localization or provider scope, only the bundled icon and fonts. It cannot read the stored Red Mode preference, because that lives in the storage that failed.
+
+The first attempt runs behind the static native launch screen, as this work always has, so a successful start goes straight to the app with no extra Flutter frame. The native launch screen is static and claims no progress. Microsoft Clarity wraps the same app subtree as before; the bootstrap recovery surface is drawn outside it. A step that hangs without throwing still leaves the native launch screen in place; no timeout is invented for it. Tests: `test/app/bootstrap_test.dart` (no device, network or timer).
+
 ## Common data envelope
 
 Each repository returns availability separately from its optional payload:
