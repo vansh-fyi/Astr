@@ -64,3 +64,50 @@ Official sources checked 2026-10-31; inventory recorded 2026-11-01. These are pu
 | Google personal-account production access | For personal accounts created after 2023-11-13: closed test with at least 12 testers continuously opted in for 14 days, followed by an application for production access. This is not automatic production approval or a universal rule for every account date/type. [Testing requirement](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en) | Applicability, tester pool, opt-in duration, testing feedback and production access: unknown |
 
 No secrets requested or recorded. No accounts created, messages sent, access inferred, deployments made or submissions attempted. Account/testing unknowns do not block this local runtime slice; they remain prerequisites for later release work.
+
+## Plan 10-02 — acquisition and local recovery, 2026-11-01
+
+Device acquisition now preserves disabled-services, permission (including
+permanent denial), timeout and unrelated provider causes through smart launch.
+The injectable `LocationPlatform` retains the native position time limit after
+the OS permission future; named prompt entry/exit hooks bracket that future.
+Zone-prefetch errors after a valid fix remain partial launch success.
+
+`observerAcquisitionProvider` exposes acquisition phase/origin/generation,
+separately identified previous place/date/recording time and an optional stored
+fix. Manual search remains reachable during acquisition; failed acquisition shows
+cause-specific shared Status recovery rather than endless dependent loading.
+Retained Riverpod GPS payloads are last-known, never a new current fix. Explicit
+retry and fallback preserve manual UTC time. Unknown stored age stays unknown.
+Automatic return classification remains the next lifecycle slice.
+
+At 200% text, screenshot review found existing fixed-height action labels could
+clip. The additive `AppButton`/`AstrGlassButton.wrapLabel` variant keeps a minimum
+f55 height and f8 vertical padding, wrapping the full label without shrinking
+type. Shared Status actions and the last-known CTA use it; normal buttons keep
+their existing sizing. React playground, button/status pages, canonical Flutter,
+app mirrors and the source-backed offline page agree.
+
+- **93 focused Flutter tests passed**, including actual platform prompt-budget
+  sequencing, typed causes, manual search navigation during pending acquisition,
+  last-known age, retained identity, generation races, wrapping, mirrors and Red
+  Mode. `/tmp/10-02-final-green.log`.
+- **17-file analysis: 38 infos versus 56 at the baseline**, no introduced
+  diagnostics/errors (same lint configuration, normalized file/message counts).
+  `/tmp/10-02-final-{baseline-analysis,analysis}.log`. Broader lib/test analysis:
+  1,338 findings, zero errors; no clean-analysis claim.
+- **All six ordered website checks passed** in `/tmp/astr10-02/website`:
+  `/tmp/10-02-accepted-{tsc,lint,webpack,turbo,check,http}.log`. Root static check
+  also passed; 58 registered source copies match. A stale owned Next server on
+  3107 initially mixed old HTML with new build chunks; after identifying its
+  PID/cwd and stopping only that owned orphan, fresh production HTTP and exact
+  Chrome checks passed. No hydration suppression or checker changes.
+- Four actual widget captures (desktop, narrow, 200% text and Red Mode) passed
+  with real fonts and reduced motion: `/tmp/10-02-final-visual.log` and
+  `/tmp/10-02-final-{desktop-denied,narrow-timeout,text200-disabled,narrow-red-timeout}.png`.
+  At 200%, the sheet scrolls to preserve the complete long place/age and action
+  labels. These are widget-rendered evidence, not native OS/device screenshots.
+- Native permission/service/timeout and fallback flows remain unrun on live
+  Android/iOS simulators or physical devices (WINDOWS entry 3). No physical-device,
+  scientific or release qualification is claimed. Metadata remains uncommitted;
+  app and website changes are separate scoped commits.
