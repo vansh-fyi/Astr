@@ -421,10 +421,23 @@ void main() {
       await tester.pumpAndSettle();
       final SemanticsNode node = tester.getSemantics(find.byType(AstrToast));
       expect(node, containsSemantics(isLiveRegion: true, label: 'Place saved', hasTapAction: true));
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.tap);
+      node.owner!.performAction(node.id, SemanticsAction.tap);
       await tester.pump();
       expect(find.byType(AstrToast), findsNothing);
       handle.dispose();
+    });
+    testWidgets('root-overlay toast text has no fallback underline outside a Material',
+        (WidgetTester tester) async {
+      late BuildContext c;
+      await tester.pumpWidget(MaterialApp(theme: AstrTheme.dark,
+          home: Builder(builder: (BuildContext context) {
+            c = context;
+            return const SizedBox.shrink();
+          })));
+      showAstrToast(c, 'Place saved');
+      await tester.pumpAndSettle();
+      final TextStyle? style = tester.renderObject<RenderParagraph>(find.text('Place saved')).text.style;
+      expect(style?.decoration, isNot(TextDecoration.underline));
     });
     testWidgets('many messages replace one toast and leave no stale overlay',
         (WidgetTester tester) async {
