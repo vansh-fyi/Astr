@@ -102,8 +102,21 @@ class FailingWeather extends AsyncNotifier<Weather> implements WeatherNotifier {
   Future<void> refresh() async {}
 }
 
+class RecoveringWeather extends FailingWeather {
+  int retries = 0;
+  @override
+  Future<Weather> build() async => throw const TimeoutFailure('Request timed out');
+  @override
+  Future<void> refresh() async {
+    retries++;
+    state = const AsyncData<Weather>(Weather(cloudCover: 0));
+  }
+}
+
 void main() {
   setUpAll(tz_data.initializeTimeZones);
+
+
 
   final CelestialObject sunObject = CelestialObject(
       id: 'sun',
@@ -171,6 +184,19 @@ void main() {
     await tester.pump();
     await tester.pump();
   }
+
+  testWidgets('cloud Retry calls weather refresh and reveals recovered measurement', (WidgetTester tester) async {
+    final RecoveringWeather weather = RecoveringWeather();
+    await pump(tester, weather: () => weather);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('!'), findsNothing);
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    await tester.pump();
+    expect(weather.retries, 1);
+    expect(find.text('0%'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+  });
 
   testWidgets(
       'shows the night facts, cloud cover and the four times in the observer zone',
