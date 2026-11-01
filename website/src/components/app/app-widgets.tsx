@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import "./app-ui.css";
-import { AppButton, AppIconTile, type GlyphName } from "./app-icons";
+import { AppButton, AppIconTile, Glyph, type GlyphName } from "./app-icons";
 import { AppSpinner } from "./app-foundations";
 
 /** The dark app surface that every widget sits on. */
@@ -23,7 +23,7 @@ export function AppCloudBar({ value, state = "data", message, onRetry }: {
         <span className="app-label-md">Cloud Cover</span>
         {state === "loading" || (state === "data" && value === null) ? <AppSpinner /> : state === "error" ? (
           <span className="app-cloudbar-problem">
-            <span className="app-cloudbar-error">{message ?? "Weather unavailable"}</span>
+            <span className="app-cloudbar-message"><Glyph name="info-circle" /><span className="app-cloudbar-error">{message ?? "Weather unavailable"}</span></span>
             <button type="button" className="app-cloudbar-retry" onClick={onRetry} disabled={!onRetry}>Retry</button>
           </span>
         ) : <span className="app-label-md">{Math.round(value!)}%</span>}

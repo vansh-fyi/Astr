@@ -44,10 +44,10 @@ AstrCloudBar(value: null, state: AstrCloudBarState.error, message: 'Weather unav
 
 <ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AppCloudBar"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-cloudbar", ".app-cloudbar-head", ".app-cloudbar-track", ".app-cloudbar-fill", ".app-cloudbar-track.is-unavailable", ".app-cloudbar-problem", ".app-cloudbar-error", ".app-cloudbar-retry", ".app-spinner"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-cloudbar", ".app-cloudbar-head", ".app-cloudbar-track", ".app-cloudbar-fill", ".app-cloudbar-track.is-unavailable", ".app-cloudbar-problem", ".app-cloudbar-message", ".app-cloudbar-message > svg", ".app-cloudbar-error", ".app-cloudbar-retry", ".app-spinner"]} />
 </CodeTabs>
 
-<DocNote>ConditionsCard compares the captured scientific input before showing cloud data. Changed input shows the shared spinner and empty track immediately; reduced motion holds the ring still. Same-input refreshes remain quiet. On failure the empty track remains at magnitude two, with a factual message in the muted Space Grey role and an inline underlined Retry action. Retry invokes the supplied callback; the app refreshes the selected location through WeatherNotifier.refresh. Retry has no minimum width, minimum height or filled hover/pressed chrome. Its text footprint does not change row geometry; long messages may wrap naturally. Web expands its pointer area transparently without affecting layout. Flutter uses the existing keyboard/semantics pressable at the natural inline text footprint, since its existing hit-target wrapper would enlarge layout. The playground demonstrates recovery using its selected example percentage; it does not fetch live weather. No exclamation icon or fabricated zero is shown.</DocNote>
+<DocNote>ConditionsCard compares the captured scientific input before showing cloud data. Changed input shows the shared spinner and empty track immediately; reduced motion holds the ring still. Same-input refreshes remain quiet. On failure the empty track remains at magnitude two, with the existing Cupertino circled-info icon and factual message grouped in the muted Space Grey role, followed by the inline Retry action. The decorative icon is f13, its gap to the message is f8, and the pair-to-Retry gap is f21: tighter within the pair, skipping a Fibonacci step between separate groups. Long messages wrap naturally. Retry invokes the supplied callback; the app refreshes the selected location through WeatherNotifier.refresh. Retry has no minimum width, minimum height or filled hover/pressed chrome. Its text footprint does not change row geometry; long messages may wrap naturally. Web expands its pointer area transparently without affecting layout. Flutter uses the existing keyboard/semantics pressable at the natural inline text footprint, since its existing hit-target wrapper would enlarge layout. The playground demonstrates recovery using its selected example percentage; it does not fetch live weather. No exclamation icon or fabricated zero is shown. The web Glyph path is extracted from the existing cupertino_icons 1.0.8 font U+F44C, matching CupertinoIcons.info_circle; no new glyph was drawn. <a href="/licenses/cupertino-icons.txt">MIT licence and attribution</a>.</DocNote>
 
 </DocSection>
 
@@ -101,9 +101,9 @@ AstrCloudBar(value: null, state: AstrCloudBarState.error, message: 'Weather unav
     "Shared spinner; static under reduced motion"
   ],
   [
-    "Error track and recovery",
-    "--mag-2, --c-muted, --c-text",
-    "Mag.m2, AstrRoles.muted, AstrRoles.text",
+    "Info group and recovery",
+    "--mag-2, --c-muted, --c-text; --spacing-f13 / f8 / f21",
+    "Mag.m2, AstrRoles.muted, AstrRoles.text; AstrSpace.f13 / f8 / f21",
     "Empty dimmed track; muted factual cause and natural-size inline Retry. Red is reserved for critical errors."
   ],
   [
