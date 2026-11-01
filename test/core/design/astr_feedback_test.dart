@@ -8,6 +8,7 @@ import 'package:astr/core/design/astr_spacing.dart';
 import 'package:astr/core/design/astr_theme.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget host(Widget child, {bool still = false}) => MaterialApp(
@@ -108,6 +109,139 @@ void main() {
     });
   });
   group('AstrDialog', () {
+    for (final String action in <String>['Understood', 'Ignore', 'Barrier', 'Escape', 'Back']) {
+      testWidgets('detailed result distinguishes $action and restores focus',
+          (WidgetTester tester) async {
+        final FocusNode trigger = FocusNode();
+        late BuildContext context;
+        await tester.pumpWidget(host(Builder(builder: (BuildContext c) {
+          context = c;
+          return Focus(focusNode: trigger, child: const Text('Recovery trigger'));
+        })));
+        trigger.requestFocus();
+        await tester.pump();
+        final Future<AstrDialogResult> result = showAstrDialogResult(
+            context: context, title: 'Location services are off',
+            message: 'Turn on location services in your device settings.',
+            confirmLabel: 'Understood', cancelLabel: 'Ignore');
+        await tester.pumpAndSettle();
+        expect(trigger.hasPrimaryFocus, isFalse);
+        if (action == 'Barrier') {
+          await tester.tapAt(const Offset(AstrSpace.f5, AstrSpace.f5));
+        } else if (action == 'Escape') {
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        } else if (action == 'Back') {
+          await tester.binding.handlePopRoute();
+        } else {
+          await tester.tap(find.text(action));
+        }
+        await tester.pumpAndSettle();
+        expect(await result, action == 'Understood' ? AstrDialogResult.primary
+            : action == 'Ignore' ? AstrDialogResult.secondary : AstrDialogResult.dismissed);
+        expect(trigger.hasPrimaryFocus, isTrue);
+        await tester.pumpWidget(const SizedBox.shrink());
+        trigger.dispose();
+      });
+    }
+    testWidgets('a concurrent request waits and receives only its own result',
+        (WidgetTester tester) async {
+      late BuildContext context;
+      await tester.pumpWidget(host(Builder(builder: (BuildContext c) {
+        context = c;
+        return const SizedBox.shrink();
+      })));
+      final Future<AstrDialogResult> delete = showAstrDialogResult(
+          context: context, title: 'Delete this place?', confirmLabel: 'Delete', cancelLabel: 'Keep place');
+      final Future<AstrDialogResult> gps = showAstrDialogResult(context: context,
+          title: 'Location services are off', confirmLabel: 'Understood', cancelLabel: 'Ignore');
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrDialog), findsOneWidget);
+      expect(find.text('Location services are off'), findsNothing);
+      await tester.tap(find.text('Keep place'));
+      await tester.pumpAndSettle();
+      expect(await delete, AstrDialogResult.secondary);
+      expect(find.byType(AstrDialog), findsOneWidget);
+      expect(find.text('Location services are off'), findsOneWidget);
+      await tester.tapAt(const Offset(AstrSpace.f5, AstrSpace.f5));
+      await tester.pumpAndSettle();
+      expect(await gps, AstrDialogResult.dismissed);
+      expect(find.byType(AstrDialog), findsNothing);
+    });
+    testWidgets('a waiting request whose caller unmounts resolves dismissed unopened',
+        (WidgetTester tester) async {
+      late BuildContext root;
+      late BuildContext waiting;
+      bool show = true;
+      late StateSetter toggle;
+      await tester.pumpWidget(host(StatefulBuilder(builder: (BuildContext c, StateSetter set) {
+        root = c;
+        toggle = set;
+        return show ? Builder(builder: (BuildContext w) {
+          waiting = w;
+          return const SizedBox.shrink();
+        }) : const SizedBox.shrink();
+      })));
+      final Future<AstrDialogResult> first = showAstrDialogResult(
+          context: root, title: 'Delete this place?', confirmLabel: 'Delete');
+      final Future<AstrDialogResult> second = showAstrDialogResult(context: waiting,
+          title: 'Location services are off', confirmLabel: 'Understood', cancelLabel: 'Ignore');
+      await tester.pumpAndSettle();
+      toggle(() => show = false);
+      await tester.pump();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(await first, AstrDialogResult.primary);
+      expect(await second, AstrDialogResult.dismissed);
+      expect(find.byType(AstrDialog), findsNothing);
+    });
+    testWidgets('the title names the modal route for assistive technology',
+        (WidgetTester tester) async {
+      final SemanticsHandle handle = tester.ensureSemantics();
+      late BuildContext context;
+      await tester.pumpWidget(host(Builder(builder: (BuildContext c) {
+        context = c;
+        return const SizedBox.shrink();
+      })));
+      unawaited(showAstrDialogResult(context: context, title: 'Location services are off',
+          message: 'Turn on location services in your device settings.',
+          confirmLabel: 'Understood', cancelLabel: 'Ignore'));
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(find.text('Location services are off')),
+          matchesSemantics(label: 'Location services are off', isHeader: true, namesRoute: true));
+      handle.dispose();
+    });
+    testWidgets('short viewport and 200 percent text scroll full stacked actions',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      late BuildContext context;
+      await tester.pumpWidget(MaterialApp(theme: AstrTheme.dark,
+          builder: (BuildContext c, Widget? child) => MediaQuery(
+              data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(2), disableAnimations: true),
+              child: child!),
+          home: Builder(builder: (BuildContext c) {
+            context = c;
+            return const Scaffold();
+          })));
+      final Future<AstrDialogResult> result = showAstrDialogResult(context: context,
+          title: 'Location services are off',
+          message: 'Turn on location services in your device settings to use your current location. You can also choose a place manually.',
+          confirmLabel: 'Understood', cancelLabel: 'Ignore');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(AstrDialog)).height, lessThanOrEqualTo(400 - AstrSpace.f21 * 2));
+      expect(tester.getTopLeft(find.text('Ignore')).dy,
+          lessThan(tester.getTopLeft(find.text('Understood')).dy));
+      await tester.ensureVisible(find.text('Understood'));
+      await tester.pumpAndSettle();
+      final Finder button = find.widgetWithText(AstrGlassButton, 'Understood');
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(AstrSize.control));
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(await result, AstrDialogResult.primary);
+    });
     testWidgets('recovery dialog uses the readable s2 heading',
         (WidgetTester tester) async {
       late BuildContext context;

@@ -362,7 +362,10 @@ Future<T?> showAstrSheet<T>(
                 ? AnimationStyle.noAnimation
                 : null);
 
-/// A plain-glass confirmation. Only its explicit confirm action returns true.
+/// An explicit dialog action is distinct from route/barrier dismissal.
+enum AstrDialogResult { primary, secondary, dismissed }
+
+/// Plain-glass modal content, with scroll and full-label action stacking.
 class AstrDialog extends StatelessWidget {
   const AstrDialog(
       {super.key,
@@ -370,51 +373,184 @@ class AstrDialog extends StatelessWidget {
       this.message,
       required this.confirmLabel,
       this.cancelLabel = 'Cancel',
-      this.confirmTone = AstrTone.deepSpace});
+      this.confirmTone = AstrTone.deepSpace,
+      this.onResult});
   final String title;
   final String? message;
   final String confirmLabel;
   final String cancelLabel;
   final AstrTone confirmTone;
+  final ValueChanged<AstrDialogResult>? onResult;
+
+  void _finish(BuildContext context, AstrDialogResult result) {
+    if (onResult != null) {
+      onResult!(result);
+    } else {
+      Navigator.pop(context, result == AstrDialogResult.primary);
+    }
+  }
+
+  /// Actions stack when both full labels cannot share a row; never shrink them.
+  bool _stacks(BuildContext context, double width) {
+    double labelWidth(String label) {
+      // Measured in the filled default button's own label style.
+      final TextPainter painter = TextPainter(
+        text: TextSpan(
+            text: label,
+            style: AstrText.heading.copyWith(fontWeight: FontWeight.w700)),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final double measured = painter.width;
+      painter.dispose();
+      return measured;
+    }
+
+    final double cancel = labelWidth(cancelLabel);
+    final double confirm = labelWidth(confirmLabel);
+    final double widest = cancel > confirm ? cancel : confirm;
+    return (widest + AstrSpace.f21 * 2) * 2 + AstrSpace.f8 > width;
+  }
+
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: AstrLayout.w377),
-      child: Material(
-          type: MaterialType.transparency,
-          child: _AstrFeedbackGlass(
-              radius: BorderRadius.circular(AstrRadius.f21),
-              child: Padding(
-                  padding: const EdgeInsets.all(AstrSpace.f21),
-                  child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: AstrSpace.f13,
-                      children: <Widget>[
-                        Semantics(
-                            header: true,
-                            child: Text(title, style: AstrText.title)),
-                        if (message != null)
-                          Text(message!,
-                              style: AstrText.body
-                                  .copyWith(color: AstrRoles.muted)),
-                        Row(spacing: AstrSpace.f8, children: <Widget>[
-                          Expanded(
-                              child: AstrGlassButton(
-                                  label: cancelLabel,
-                                  variant: AstrButtonVariant.glass,
-                                  onPressed: () =>
-                                      Navigator.pop(context, false))),
-                          Expanded(
-                              child: AstrGlassButton(
-                                  label: confirmLabel,
-                                  tone: confirmTone,
-                                  onPressed: () =>
-                                      Navigator.pop(context, true))),
-                        ]),
-                      ])))));
+  Widget build(BuildContext context) => LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+        final double maxHeight = constraints.hasBoundedHeight
+            ? constraints.maxHeight
+            : MediaQuery.sizeOf(context).height - AstrSpace.f21 * 2;
+        final List<Widget> actions = <Widget>[
+          AstrGlassButton(
+              label: cancelLabel,
+              variant: AstrButtonVariant.glass,
+              wrapLabel: true,
+              onPressed: () => _finish(context, AstrDialogResult.secondary)),
+          AstrGlassButton(
+              label: confirmLabel,
+              tone: confirmTone,
+              wrapLabel: true,
+              onPressed: () => _finish(context, AstrDialogResult.primary)),
+        ];
+        return ConstrainedBox(
+            constraints:
+                BoxConstraints(maxWidth: AstrLayout.w377, maxHeight: maxHeight),
+            child: Semantics(
+                scopesRoute: true,
+                explicitChildNodes: true,
+                child: Material(
+                    type: MaterialType.transparency,
+                    child: _AstrFeedbackGlass(
+                        radius: BorderRadius.circular(AstrRadius.f21),
+                        // Padding inside the scroll view keeps focus rings and
+                        // pressed glow visible instead of clipping them.
+                        child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(AstrSpace.f21),
+                            child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    spacing: AstrSpace.f13,
+                                    children: <Widget>[
+                                  Semantics(
+                                      header: true,
+                                      namesRoute: true,
+                                      child: Text(title,
+                                          style: AstrText.display(2))),
+                                  if (message != null)
+                                    Text(message!,
+                                        style: AstrText.body
+                                            .copyWith(color: AstrRoles.muted)),
+                                  LayoutBuilder(builder: (BuildContext context,
+                                          BoxConstraints space) =>
+                                      _stacks(context, space.maxWidth)
+                                          ? Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              spacing: AstrSpace.f8,
+                                              children: actions)
+                                          : Row(
+                                              spacing: AstrSpace.f8,
+                                              children: <Widget>[
+                                                  for (final Widget action
+                                                      in actions)
+                                                    Expanded(child: action)
+                                                ])),
+                                ]))))));
+      });
 }
 
-/// Barrier dismiss, back and Cancel all resolve false.
+final Expando<Future<void>> _dialogTurns =
+    Expando<Future<void>>('Astr dialog ownership');
+
+/// One dialog at a time per navigator. A concurrent request waits for the
+/// active dialog to close, then opens its own; every caller receives only its
+/// own outcome, never another dialog's explicit action. A waiting caller that
+/// is no longer mounted resolves dismissed without opening.
+Future<AstrDialogResult> showAstrDialogResult({
+  required BuildContext context,
+  required String title,
+  String? message,
+  required String confirmLabel,
+  String cancelLabel = 'Cancel',
+  AstrTone confirmTone = AstrTone.deepSpace,
+  FocusNode? fallbackFocus,
+}) async {
+  final NavigatorState navigator = Navigator.of(context, rootNavigator: true);
+  final Future<void>? previous = _dialogTurns[navigator];
+  final Completer<void> turn = Completer<void>();
+  _dialogTurns[navigator] = turn.future;
+  try {
+    if (previous != null) {
+      await previous;
+      // Let the closed dialog hand focus back before recording the trigger.
+      await WidgetsBinding.instance.endOfFrame;
+      if (!context.mounted || !navigator.mounted) {
+        return AstrDialogResult.dismissed;
+      }
+    }
+    final FocusNode? previousFocus = FocusManager.instance.primaryFocus;
+    final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final AstrDialogResult result = await showDialog<AstrDialogResult>(
+          context: context,
+          barrierColor: AstrRoles.fill,
+          requestFocus: true,
+          traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+          animationStyle: still ? AnimationStyle.noAnimation : null,
+          builder: (BuildContext routeContext) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(AstrSpace.f21),
+              child: Center(
+                  child: AstrDialog(
+                title: title,
+                message: message,
+                confirmLabel: confirmLabel,
+                cancelLabel: cancelLabel,
+                confirmTone: confirmTone,
+                onResult: (AstrDialogResult value) =>
+                    Navigator.pop(routeContext, value),
+              )),
+            ),
+          ),
+        ) ??
+        AstrDialogResult.dismissed;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final FocusNode? target =
+          previousFocus?.context != null && previousFocus!.canRequestFocus
+              ? previousFocus
+              : fallbackFocus;
+      if (target?.context != null && target!.canRequestFocus) {
+        target.requestFocus();
+      }
+    });
+    return result;
+  } finally {
+    if (identical(_dialogTurns[navigator], turn.future)) {
+      _dialogTurns[navigator] = null;
+    }
+    turn.complete();
+  }
+}
+
+/// Compatibility helper: only primary is true; secondary/dismissal are false.
 Future<bool> showAstrDialog(
         {required BuildContext context,
         required String title,
@@ -422,17 +558,11 @@ Future<bool> showAstrDialog(
         required String confirmLabel,
         String cancelLabel = 'Cancel',
         AstrTone confirmTone = AstrTone.deepSpace}) async =>
-    await showDialog<bool>(
+    await showAstrDialogResult(
         context: context,
-        barrierColor: AstrRoles.fill,
-        builder: (_) => SafeArea(
-            child: Padding(
-                padding: const EdgeInsets.all(AstrSpace.f21),
-                child: Center(
-                    child: AstrDialog(
-                        title: title,
-                        message: message,
-                        confirmLabel: confirmLabel,
-                        cancelLabel: cancelLabel,
-                        confirmTone: confirmTone))))) ??
-    false;
+        title: title,
+        message: message,
+        confirmLabel: confirmLabel,
+        cancelLabel: cancelLabel,
+        confirmTone: confirmTone) ==
+    AstrDialogResult.primary;
