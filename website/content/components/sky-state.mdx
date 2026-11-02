@@ -40,6 +40,8 @@ export const meta = {
 
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/sky_state_background.dart" symbols={["SkyStateBackground", "SkyStateAssets"]} />
 
+<SourceExcerpt file="lib/features/dashboard/presentation/home_screen.dart" symbols={["_HomeScreenState"]} />
+
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppSkyState state="starrySkies" note="Clear and dark" />`} />
 
@@ -49,6 +51,8 @@ export const meta = {
 </CodeTabs>
 
 <DocNote>The Flutter tab starts with <code>AstrSkyBackground</code>, the full-screen picture behind home: the artwork at magnitude one under a wash of deep space two hundred at magnitude four, the same values as the tile. The app widget below it chooses the artwork for the night state.</DocNote>
+
+<DocNote>Home draws the picture only for a usable verdict for the current place and night (<code>skyVerdictStateProvider</code>). When the place or night changes, the old picture goes in the same frame as the old labels, and no picture shows until the new verdict is ready. When weather or zone data cannot support a verdict, there is no picture, because there is no state to show. Missing data never produces a clear-sky or dark-sky picture. A refresh for the same place and night keeps the picture with no change.</DocNote>
 
 </DocSection>
 

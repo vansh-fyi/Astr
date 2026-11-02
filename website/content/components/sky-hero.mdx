@@ -20,13 +20,13 @@ export const meta = {
   <AppSkyHero title="Planets visible" cause="Limited by the moon" note="Previous location: Keswick" />
   <AppSkyHero state="loading" />
   <AppSkyHero state="unavailable" notes={["Weather unavailable for this place/time"]} />
-  <AppSkyHero state="unavailable" notes={["Weather unavailable for this time", "Light-pollution information is unavailable for this place."]} retryBusy />
+  <AppSkyHero state="unavailable" notes={["Weather unavailable for this time", "Light-pollution information is unavailable for this place."]} />
   <AppSkyHero state="no-night" />
 </Gallery>
 
 </DocSection>
 
-<DocSection id="variants" title="Variants" description="Pick a state and a cause with the controls. The preview and both code blocks follow.">
+<DocSection id="variants" title="Variants" description="Pick a state and a cause with the controls. The preview and both code blocks follow. Unavailable shows the chosen limitation; a recoverable one offers Retry, and Retry in progress shows it disabled and announced as in progress.">
 
 <Playground name="sky-hero" />
 
@@ -47,6 +47,8 @@ AstrSkyHero(
 )`} />
 
 <DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrHeroState", "AstrBusyAction", "AstrSkyHero"]} />
+
+<SourceExcerpt file="lib/features/dashboard/presentation/widgets/home_sky_hero.dart" symbols={["HomeSkyHero", "_HomeSkyHeroState"]} />
 
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppSkyHero title="Starry skies" cause="Limited by light pollution" />

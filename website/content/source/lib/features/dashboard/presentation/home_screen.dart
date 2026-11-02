@@ -67,9 +67,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       }
     });
 
-    // The background follows the verdict; without one there is no sky picture.
-    final SkyState? skyState =
-        ref.watch(skyVerdictProvider).valueOrNull?.payload?.state;
+    // The background follows the keyed verdict; without a usable one for the
+    // current place and night there is no sky picture, so a new selection
+    // drops the old picture in the same frame as its labels change.
+    final SkyState? skyState = ref.watch(skyVerdictStateProvider).value?.state;
 
     return AstrScreen(
       background:

@@ -29,21 +29,14 @@ class ConditionsCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final CurrentInput<Weather> weather = ref.watch(weatherInputStateProvider);
-    final AsyncValue<DataEnvelope<SkyVerdict>> verdict =
-        ref.watch(skyVerdictProvider);
+    final CurrentInput<SkyVerdict> verdict = ref.watch(skyVerdictStateProvider);
     final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
 
     final String title = observer == null || observer.isCurrentTime
         ? 'Tonight'
         : 'Selected night';
-    final String subtitle = switch (verdict) {
-      AsyncData<DataEnvelope<SkyVerdict>>(
-        :final DataEnvelope<SkyVerdict> value
-      ) =>
-        _facts(value.payload),
-      AsyncError<DataEnvelope<SkyVerdict>>() => 'Sky data is missing',
-      _ => 'Reading the sky',
-    };
+    final String subtitle =
+        verdict.isLoading ? 'Reading the sky' : _facts(verdict.value);
 
     Map<String, DateTime?>? times(String id) {
       final CelestialObject? object =
