@@ -11,10 +11,12 @@ import '../../core/design/astr_roles.dart';
 import '../../core/design/astr_spacing.dart';
 import '../../core/providers/global_loading_provider.dart';
 import '../../features/context/domain/entities/astr_context.dart';
+import '../../features/context/domain/entities/observing_night_date.dart';
 import '../../features/context/presentation/providers/astr_context_provider.dart';
 import '../../features/context/presentation/providers/observer_lifecycle_provider.dart';
 import '../../features/context/presentation/widgets/gps_recovery_host.dart';
 import '../../features/context/presentation/widgets/location_sheet.dart';
+import '../../features/dashboard/presentation/providers/sky_verdict_provider.dart';
 import 'night_picker_sheet.dart';
 
 /// The navigation shell: [AstrTopBar] over the page and [AstrNavBar] under it.
@@ -47,6 +49,25 @@ class ScaffoldWithNavBar extends ConsumerWidget {
     };
   }
 
+  /// The night one step of [days] from the displayed night, as the evening
+  /// instant [observingNightInstant] that selects it, or null when that night
+  /// is outside [first] to [last] (both inclusive).
+  ///
+  /// [displayed] is the civil date of the night the top bar names. The range is
+  /// checked on civil dates: the result is an evening instant, which is after a
+  /// midnight [last], so comparing instants would make the last allowed day
+  /// unreachable.
+  static DateTime? steppedNight({
+    required DateTime displayed,
+    required int days,
+    required DateTime first,
+    required DateTime last,
+  }) {
+    final DateTime target = DateTime(displayed.year, displayed.month, displayed.day + days);
+    if (target.isBefore(DateUtils.dateOnly(first)) || target.isAfter(DateUtils.dateOnly(last))) return null;
+    return observingNightInstant(target);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<AstrContext> observerAsync =
@@ -57,19 +78,22 @@ class ScaffoldWithNavBar extends ConsumerWidget {
         observerAsync.hasError || observerAsync.isLoading
             ? null
             : observerAsync.valueOrNull;
-    final DateTime selectedDate = observer?.selectedDate ?? DateTime.now();
+    // The top bar names a night by the date its evening falls on, so the label,
+    // the stepper and the picker all read the frame the night providers key on.
+    final DateTime displayedNight =
+        observer != null ? observingFrameDate(observer) : observingFrameOf(DateTime.now());
     final double bottomInset = MediaQuery.paddingOf(context).bottom;
     final bool isLoading = ref.watch(globalLoadingProvider);
 
     void step(int days) {
       final DateTime now = DateUtils.dateOnly(DateTime.now());
-      final DateTime next = DateTime(
-          selectedDate.year, selectedDate.month, selectedDate.day + days);
-      final DateTime first =
-          DateTime(now.year, now.month, now.day - _dateRange.inDays);
-      final DateTime last =
-          DateTime(now.year, now.month, now.day + _dateRange.inDays);
-      if (next.isBefore(first) || next.isAfter(last)) {
+      final DateTime? next = steppedNight(
+        displayed: displayedNight,
+        days: days,
+        first: DateTime(now.year, now.month, now.day - _dateRange.inDays),
+        last: DateTime(now.year, now.month, now.day + _dateRange.inDays),
+      );
+      if (next == null) {
         showAstrToast(context,
             'Cloud cover forecasts reach 10 days either side of today');
         return;
@@ -83,13 +107,14 @@ class ScaffoldWithNavBar extends ConsumerWidget {
           context: context,
           ref: ref,
           builder: (BuildContext sheetContext) => NightPickerSheet(
-                selected: selectedDate,
+                selected: displayedNight,
                 first:
                     DateTime(now.year, now.month, now.day - _dateRange.inDays),
                 last:
                     DateTime(now.year, now.month, now.day + _dateRange.inDays),
                 today: now,
                 closeIcon: Ionicons.close,
+                // The sheet emits the evening instant of the chosen night.
                 onSelect: (DateTime picked) {
                   ref.read(astrContextProvider.notifier).updateDate(picked);
                   Navigator.pop(sheetContext);
@@ -124,7 +149,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
                     horizontal: AstrSpace.f21, vertical: AstrSpace.f5),
                 child: AstrTopBar(
                   location: locationLabel(observer),
-                  date: DateFormat('MMM d').format(selectedDate),
+                  date: DateFormat('MMM d').format(displayedNight),
                   logo: const AssetImage('assets/icons/astr/logo.png'),
                   locationIcon: Ionicons.location,
                   previousIcon: Ionicons.chevron_back,

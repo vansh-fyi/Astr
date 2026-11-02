@@ -2,10 +2,13 @@ import 'package:equatable/equatable.dart';
 
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/providers/observer_input_provider.dart';
+import '../../../context/domain/entities/observing_night_date.dart';
 
-/// The local hour each forecast night samples, as the forecast always has.
-/// Phase 19's shared nightly sky-state model replaces this one-hour sample.
-const int kForecastNightHour = 22;
+/// The local hour each forecast night samples, as the forecast always has: the
+/// shared [kObservingNightHour], so a Forecast row selects the same night the
+/// top bar names. Phase 19's shared nightly sky-state model replaces this
+/// one-hour sample.
+const int kForecastNightHour = kObservingNightHour;
 
 /// The number of nights the forecast lists, starting at the selected night.
 const int kForecastNights = 7;

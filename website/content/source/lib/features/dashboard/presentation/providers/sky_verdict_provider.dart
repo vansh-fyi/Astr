@@ -12,6 +12,7 @@ import '../../../astronomy/presentation/providers/observing_ephemeris_provider.d
 import '../../../catalog/domain/entities/graph_point.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/observer_selection.dart';
+import '../../../context/domain/entities/observing_night_date.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../domain/entities/hourly_forecast.dart';
 import '../../domain/entities/weather_forecast.dart';
@@ -33,7 +34,7 @@ DateTime observingFrameDate(AstrContext observer) {
   } on Object {
     local = observer.selectedDate.toUtc();
   }
-  return DateTime.utc(local.year, local.month, local.hour < 12 ? local.day - 1 : local.day);
+  return observingFrameOf(local);
 }
 
 /// Identity of the night's guidance: the place and the observing frame. The
@@ -149,7 +150,9 @@ final FutureProvider<CurrentInput<SkyVerdict>> skyVerdictResultProvider =
     radiance: zone.lightPollution.brightnessRatio,
     moonIllumination: astronomy.moonPhaseInfo.illumination,
     elevationM: elevation,
-    now: DateTime.now().toUtc(),
+    // The injected observer clock, like the eligibility decision above: the
+    // right-now state is the sky at the observer's own instant.
+    now: ref.read(observerClockProvider)().toUtc(),
   );
   if (verdict == null) {
     // The eligibility checks above cover both gaps; this keeps the model honest.
