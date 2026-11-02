@@ -116,6 +116,8 @@ The planets and the Sun and Moon come from the ephemeris. Everything else comes 
 
 That is a seed, not a catalogue. The object corpus is a core goal of the project: see the [overview](/sky-science) for the plan to reach parity with the best planetarium apps.
 
+**An object's own events.** On an object's detail screen the rise and set follow the shared place and date, like Home's cards. They are keyed by the object, the place and the date (for a fixed object, the observing night). A new selection shows placeholders in the same frame while the object's name, type and magnitude stay, and a late reply for the previous selection is dropped. Times and the UTC offset are the observed place's, never the phone's; before the place resolves there is no offset to show. The interface still reports a missing event as an empty value (see [What is still open](#target)), so a time that was not determined reads Unavailable, and a calculation that failed reads unavailable with a Retry. Neither is shown as "never rises" or "never sets", and the circumpolar and never-rising cases keep those empty values. A catalogue entry with no sky position says so plainly and offers no Retry, and nothing there claims the object is supported. The visibility graph uses the same key plus the night, and never waits for weather.
+
 </DocSection>
 
 <DocSection id="licence" title="Licences">
@@ -136,7 +138,7 @@ Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU 
 <DocSection id="target" title="What is still open">
 
 - **Release builds**: the Android and iOS release artifacts must still be inspected to confirm that no Swiss code or data remains.
-- **Typed events in the interface**: the search returns typed outcomes, but the app interface still reports a missing rise or set as an empty value.
+- **Typed events in the interface**: the search returns typed outcomes, but the app interface still reports a missing rise or set as an empty value, so object detail reads such a time as not determined, not as an event that does not occur.
 - **Planet centres**: Mars to Pluto use their system barycentres, as above. Centres need supplementary satellite kernels.
 - **Observer height and UT1**: both are policies today, height 0 and UT1 = UTC, with the errors stated above.
 - **Small bodies and satellites** (planned): orbital elements from the JPL Small-Body Database and the Minor Planet Center, advanced as two-body orbits; satellites from CelesTrak data with SGP4.
@@ -153,6 +155,8 @@ Excerpts of the real files, cut out by name, copied into the site and checked ag
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/home_facts_provider.dart" symbols={["NightMoon", "nightMoonResultProvider"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/darkness_provider.dart" symbols={["darknessResultProvider"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/celestial_detail_sheet.dart" symbols={["CelestialDetailSheet"]} />
+<SourceExcerpt file="lib/features/catalog/presentation/providers/rise_set_provider.dart" symbols={["ObjectEvents", "objectEventsResultProvider"]} />
+<SourceExcerpt file="lib/features/catalog/presentation/providers/visibility_graph_notifier.dart" symbols={["visibilityGraphResultProvider"]} />
 
 </CodeTabs>
 

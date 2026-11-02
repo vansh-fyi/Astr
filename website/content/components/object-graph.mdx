@@ -40,6 +40,8 @@ AltitudeGraph(themeColor: Colors.orange)`} />
 
 <SourceExcerpt file="lib/features/catalog/presentation/widgets/visibility_graph_painter.dart" symbols={["VisibilityGraphPainter"]} />
 
+<SourceExcerpt file="lib/features/catalog/presentation/providers/visibility_graph_notifier.dart" symbols={["visibilityGraphResultProvider"]} />
+
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/altitude_graph.dart" symbols={["AltitudeGraph", "_AltitudeGraphPainter"]} />
 
 </>}>
@@ -53,6 +55,18 @@ AltitudeGraph(themeColor: Colors.orange)`} />
 </CodeTabs>
 
 <DocNote>The horizon strip is proposed. It uses the same altitude and a standard azimuth from latitude, declination and hour angle.</DocNote>
+
+**States in the app.** `VisibilityGraphWidget` reads `visibilityGraphStateProvider`, keyed by the object, the place and the observing night. A new place or date shows the loading state in the same frame, with no points from the previous selection, and a minute of the same night recalculates nothing. The graph never waits for weather: the cloud layer joins when this place's hours cover the night, and the caption under the axis reads Cloud forecast loading or Cloud forecast unavailable. The other states are the shared status states inside the plot frame (see [Status](/components/status)):
+
+<DocTable head={["Situation", "In the frame", "Under the frame"]} rows={[
+  ["calculating", "Calculating visibility, with the spinner", "nothing"],
+  ["the calculation failed", "Visibility unavailable", "the explanation and Retry; Retry is busy while it runs and the limitation stays until the answer arrives"],
+  ["no night (the Sun does not set)", "No night on this date, with the reason", "nothing: it is an answer, so no Retry"],
+  ["the entry has no sky position", "Visibility not calculated, with the reason", "nothing: it claims no support and offers no Retry"],
+  ["an empty curve", "No visibility data for this night", "nothing"],
+]} />
+
+The plotted graph keeps its fixed height. A status grows with the text scale, so it stays readable at 200%. The preview on this page shows the data state; the status states themselves are shown live on the Status page, and no new variant was needed.
 
 </DocSection>
 
