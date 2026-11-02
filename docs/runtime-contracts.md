@@ -161,6 +161,23 @@ Each repository returns availability separately from its optional payload:
 
 A cache hit never changes the successful fetch timestamp. A failed refresh preserves valid previous data. Retention eligibility does not imply scientific validity. Repository adapters validate response type, identities, bounds and version before publishing or persisting. Deduplicate identical in-flight keys; obsolete callers cannot mutate the new context. A persistence failure can leave validated data usable in memory but must not imply successful offline retention.
 
+### Guidance eligibility — Phase 10 (D-10, D-16–D-20)
+
+Repository envelopes reach Home guidance through two projections. Neither replaces the envelope. Both carry its availability, reason and provenance.
+
+- **`CurrentInput<T>`** (`lib/core/providers/observer_input_provider.dart`) tags a result with its `ObserverInputKey`. It is pending, ready or failed. A failed result lists one `InputLimit` per withholding input: the input (`weather` or `lightPollution`), the limitation (`unsupported`, `notCovered`, `retrievalFailed`, `corrupt` or `invalidValues`) and whether Retry can help. `settledForKey` keeps a same-key result quietly through a reload (minute tick, routine refresh, Retry). Any other key is pending in the same frame, so one selection's value never shows under another.
+- **`WeatherGuidanceEligibility`** (`weather_provider.dart`) decides whether weather supports guidance for the requested hours. The decision comes only from these inputs:
+  - **Supported window.** Each requested instant must lie in the retained window (today ±2 local days). A time outside it is `unsupported` with no Retry, even if hours are present. Missing coverage, confirmed absence and an unsupported request are also `unsupported`.
+  - **Data.** No payload: a corrupt envelope is `corrupt` (Retry). Any other failure is `retrievalFailed`, with Retry unless the reason is `denied`.
+  - **Coverage.** Every requested hour must be present in the payload, using the forecast's own hour marks; otherwise `notCovered` (Retry).
+  - **Values.** Cloud and humidity must be in 0–100, temperature finite and wind finite and non-negative; otherwise `invalidValues`.
+  - **Age.** No scientific usability limit on weather age is established (10-RESEARCH, open question 1). `WeatherGuidanceEligibility.agePolicy` is `unresolved`, so elapsed age withholds nothing. The 30-minute cadence only sets `refreshDue`, which is maintenance and is never shown. A covered, valid hour stays usable through a stale, failed, backing-off or unpersisted refresh, with the reason preserved.
+- **Zone.** `VisibilityState.guidanceFor(place)` gives the zone decision. A state settled for another place is pending, never used. A valid measurement with available, partial or compatible stale availability is usable. Missing coverage, confirmed absence and unsupported requests are `unsupported` with no Retry. A corrupt cache is `corrupt` (Retry). A payload that is not a valid measurement is `invalidValues`. Failed lookups are `retrievalFailed` (Retry unless denied). Absence is never Zone 1.
+
+**Verdict.** `skyVerdictResultProvider` runs the sky model only when the zone and the weather for every night hour are usable, keyed by place and observing frame (`skyVerdictInputKeyProvider`; minute ticks keep the key). Otherwise it returns no verdict and one limit per input. The limits stay local: there is no combined partial-data state. A pending zone gives a finite pending result, not a future that never completes. Polar day stays a confirmed no-night result. `skyVerdictStateProvider` is the keyed projection that Home reads.
+
+**Recovery and Retry.** A recovered result is a new envelope or state, never `copyWith`, which cannot clear a reason. Weather Retry is `WeatherNotifier.refresh`, which keeps the repository's per-location deduplication and backoff. Zone Retry is `VisibilityNotifier.retry`: it keeps the current limitation until the answer arrives, the zone repository shares one in-flight request per cell, and a later place still wins. `hourlyForecastProvider` derives from `weatherForecastProvider`, so all weather consumers share one request per change. A non-cache weather repository keeps its own failure reason; it is no longer reported as an unsupported request. Tests: `test/features/dashboard/presentation/providers/weather_provider_test.dart`, `sky_verdict_provider_test.dart`, `visibility_race_test.dart`.
+
 ## Cache ownership
 
 | Dataset | Key and version | Refresh and retention | Invalidation |

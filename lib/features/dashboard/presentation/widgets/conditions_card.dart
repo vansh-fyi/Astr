@@ -72,8 +72,9 @@ class ConditionsCard extends ConsumerWidget {
           : weather.hasError
               ? AstrCloudBarState.error
               : AstrCloudBarState.loading,
-      cloudMessage: weather.hasError ? _weatherProblem(weather.error) : null,
-      onCloudRetry: weather.hasError
+      cloudMessage: weather.hasError ? _weatherProblem(weather) : null,
+      // Unsupported coverage is not a transient outage: no futile Retry.
+      onCloudRetry: weather.hasError && weather.retryable
           ? () => unawaited(ref.read(weatherProvider.notifier).refresh())
           : null,
       sunrise: local(sun?['rise']),
@@ -85,12 +86,17 @@ class ConditionsCard extends ConsumerWidget {
     );
   }
 
-  static String _weatherProblem(Object? error) => switch (error) {
-        TimeoutFailure() => 'Weather request timed out',
-        CacheFailure() => 'Weather unavailable for this time',
-        ServerFailure() => 'Weather service unavailable',
-        _ => 'Weather unavailable',
-      };
+  /// The weather limitation in the cloud cell's words, from the eligibility
+  /// limit and the envelope reason it preserved.
+  static String _weatherProblem(CurrentInput<Weather> input) {
+    final InputLimitation? limitation = input.limits.isEmpty ? null : input.limits.first.limitation;
+    final Object? error = input.error;
+    if (limitation == InputLimitation.unsupported) return 'Weather unavailable for this place/time';
+    if (error is TimeoutFailure || input.reason == FailureReason.timeout) return 'Weather request timed out';
+    if (limitation == InputLimitation.retrievalFailed || error is ServerFailure) return 'Weather service unavailable';
+    if (limitation != null || error is CacheFailure) return 'Weather unavailable for this time';
+    return 'Weather unavailable';
+  }
 
   /// Dark hours and moon time over them (docs/astr_sky_synthesis.md, Moon time).
   static String _facts(SkyVerdict? v) {

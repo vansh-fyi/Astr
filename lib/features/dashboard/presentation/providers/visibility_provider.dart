@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/data/data_envelope.dart';
+import '../../../../core/providers/observer_input_provider.dart';
 import '../../../../features/context/domain/entities/geo_location.dart';
 import '../../../../features/context/presentation/providers/astr_context_provider.dart';
 import '../../../context/domain/entities/astr_context.dart';
@@ -24,6 +25,25 @@ final Provider<ILightPollutionService> lightPollutionRepositoryProvider = Provid
 });
 
 
+/// How the zone input stands for dependent guidance at one place.
+class ZoneGuidance {
+  const ZoneGuidance.pending()
+      : pending = true,
+        limit = null;
+  const ZoneGuidance.usable()
+      : pending = false,
+        limit = null;
+  const ZoneGuidance.withheld(InputLimit this.limit) : pending = false;
+
+  /// The zone for this place has not settled; guidance waits for it.
+  final bool pending;
+
+  /// Why the zone withholds guidance; null when it is usable.
+  final InputLimit? limit;
+
+  bool get usable => !pending && limit == null;
+}
+
 // State
 class VisibilityState {
 
@@ -33,6 +53,7 @@ class VisibilityState {
     this.error,
     this.availability,
     this.reason,
+    this.location,
   });
 
   factory VisibilityState.initial() => VisibilityState(lightPollution: LightPollution.unknown());
@@ -45,6 +66,39 @@ class VisibilityState {
 
   /// Why the last result failed or is stale, when known.
   final FailureReason? reason;
+
+  /// The place this state describes; null before any request. A state for
+  /// another place is never used for the current one.
+  final GeoLocation? location;
+
+  /// Zone eligibility for guidance at [place]. A measured value with
+  /// available, partial or compatible stale availability is usable. Missing
+  /// coverage, confirmed absence and unsupported requests withhold guidance
+  /// without Retry; corrupt and failed lookups withhold it with Retry. Absence
+  /// is never Zone 1 (docs/runtime-contracts.md, "Zone failure semantics").
+  ZoneGuidance guidanceFor(GeoLocation place) {
+    if (isLoading || availability == null || !samePlace(location, place)) return const ZoneGuidance.pending();
+    final Availability a = availability!;
+    if (lightPollution.isAvailable &&
+        (a == Availability.available || a == Availability.partial || a == Availability.stale)) {
+      return const ZoneGuidance.usable();
+    }
+    InputLimit limit(InputLimitation why, {required bool retryable}) =>
+        InputLimit(GuidanceInput.lightPollution, why, retryable: retryable);
+    if (a == Availability.missingCoverage || a == Availability.confirmedAbsence || reason == FailureReason.unsupportedRequest) {
+      return ZoneGuidance.withheld(limit(InputLimitation.unsupported, retryable: false));
+    }
+    if (a == Availability.corrupt) return ZoneGuidance.withheld(limit(InputLimitation.corrupt, retryable: true));
+    if (a == Availability.available || a == Availability.partial || a == Availability.stale) {
+      // A payload that is not a valid measurement.
+      return ZoneGuidance.withheld(limit(InputLimitation.invalidValues, retryable: true));
+    }
+    return ZoneGuidance.withheld(limit(InputLimitation.retrievalFailed, retryable: reason != FailureReason.denied));
+  }
+
+  /// Zones depend on coordinates only; a display name never changes them.
+  static bool samePlace(GeoLocation? a, GeoLocation? b) =>
+      a != null && b != null && a.latitude == b.latitude && a.longitude == b.longitude;
 
   VisibilityState copyWith({
     LightPollution? lightPollution,
@@ -59,6 +113,7 @@ class VisibilityState {
       error: error,
       availability: availability ?? this.availability,
       reason: reason,
+      location: location,
     );
   }
 }
@@ -80,21 +135,38 @@ class VisibilityNotifier extends StateNotifier<VisibilityState> {
     if (!mounted) return;
     final int generation = ++_generation;
 
-    state = VisibilityState(lightPollution: LightPollution.unknown(), isLoading: true);
+    state = VisibilityState(lightPollution: LightPollution.unknown(), isLoading: true, location: location);
 
     final DataEnvelope<LightPollution> result = await _repository.getLightPollutionData(location);
 
     if (!mounted || generation != _generation) return;
 
+    state = _settled(result, location);
+  }
+
+  /// Explicit Retry for the current place. The current limitation stays
+  /// until the answer arrives, so Retry does not flash a loading state; the
+  /// repository shares one request per zone, and a later place still wins.
+  Future<void> retry() async {
+    final GeoLocation? place = state.location;
+    if (!mounted || place == null || state.isLoading) return;
+    final int generation = ++_generation;
+    final DataEnvelope<LightPollution> result = await _repository.getLightPollutionData(place);
+    if (!mounted || generation != _generation) return;
+    state = _settled(result, place);
+  }
+
+  /// A fresh state for every result, so a recovered lookup carries no old
+  /// error or reason (copyWith cannot clear them).
+  static VisibilityState _settled(DataEnvelope<LightPollution> result, GeoLocation location) {
     final LightPollution? data = result.payload;
-    state = data == null
-        ? state.copyWith(
-            isLoading: false,
-            error: result.message ?? result.availability.name,
-            availability: result.availability,
-            reason: result.reason,
-          )
-        : state.copyWith(isLoading: false, lightPollution: data, availability: result.availability, reason: result.reason);
+    return VisibilityState(
+      lightPollution: data ?? LightPollution.unknown(),
+      error: data == null ? result.message ?? result.availability.name : null,
+      availability: result.availability,
+      reason: result.reason,
+      location: location,
+    );
   }
 }
 
@@ -110,7 +182,7 @@ final StateNotifierProvider<VisibilityNotifier, VisibilityState> visibilityProvi
     final GeoLocation? oldLocation = previous?.value?.location;
     if (newLocation == null) {
       notifier.clear();
-    } else if (newLocation != oldLocation) {
+    } else if (!VisibilityState.samePlace(newLocation, oldLocation)) {
       notifier.fetchData(newLocation);
     }
   });

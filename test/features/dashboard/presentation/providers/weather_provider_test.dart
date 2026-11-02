@@ -146,7 +146,7 @@ void main() {
       final CurrentInput<Weather> other = container.read(weatherInputStateProvider);
       expect(other.isLoading, isTrue);
       expect(other.value, isNull);
-      slow!.complete(Right(<HourlyForecast>[covered]));
+      slow.complete(Right(<HourlyForecast>[covered]));
     });
   });
 
