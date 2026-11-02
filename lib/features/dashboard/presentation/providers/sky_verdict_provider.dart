@@ -12,6 +12,7 @@ import '../../../astronomy/presentation/providers/observing_ephemeris_provider.d
 import '../../../catalog/domain/entities/graph_point.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/observer_selection.dart';
+import '../../../context/domain/entities/observing_night_date.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../domain/entities/hourly_forecast.dart';
 import '../../domain/entities/weather_forecast.dart';
@@ -33,7 +34,7 @@ DateTime observingFrameDate(AstrContext observer) {
   } on Object {
     local = observer.selectedDate.toUtc();
   }
-  return DateTime.utc(local.year, local.month, local.hour < 12 ? local.day - 1 : local.day);
+  return observingFrameOf(local);
 }
 
 /// Identity of the night's guidance: the place and the observing frame. The
