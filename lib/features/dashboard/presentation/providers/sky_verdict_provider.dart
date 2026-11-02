@@ -150,7 +150,9 @@ final FutureProvider<CurrentInput<SkyVerdict>> skyVerdictResultProvider =
     radiance: zone.lightPollution.brightnessRatio,
     moonIllumination: astronomy.moonPhaseInfo.illumination,
     elevationM: elevation,
-    now: DateTime.now().toUtc(),
+    // The injected observer clock, like the eligibility decision above: the
+    // right-now state is the sky at the observer's own instant.
+    now: ref.read(observerClockProvider)().toUtc(),
   );
   if (verdict == null) {
     // The eligibility checks above cover both gaps; this keeps the model honest.

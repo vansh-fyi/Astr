@@ -103,6 +103,7 @@ void main() {
     Duration phase = Duration.zero,
     int count = 14,
     FailureReason? reason,
+    double Function(int hourUtc)? cloudAtHour,
   }) =>
       DataEnvelope<WeatherForecast>(
         availability: availability,
@@ -112,7 +113,8 @@ void main() {
             for (int i = 0; i < count; i++)
               HourlyForecast(
                 time: DateTime.utc(2026, 10, 11, 17).add(phase).add(Duration(hours: i)),
-                cloudCover: cloud, temperatureC: 10, humidity: 50, windSpeedKph: 5, seeingScore: 5, seeingLabel: 'Good'),
+                cloudCover: cloudAtHour?.call(DateTime.utc(2026, 10, 11, 17).add(phase).add(Duration(hours: i)).hour) ?? cloud,
+                temperatureC: 10, humidity: 50, windSpeedKph: 5, seeingScore: 5, seeingLabel: 'Good'),
           ],
         ),
         provenance: tProv,
@@ -129,6 +131,7 @@ void main() {
     DataEnvelope<WeatherForecast>? forecast,
     bool elevationKnown = true,
     (DateTime, DateTime)? supported,
+    DateTime? clock,
   }) async {
     final ProviderContainer container = ProviderContainer(overrides: <Override>[
       astrContextProvider.overrideWith(() => FixedContext(tObserver)),
@@ -144,7 +147,7 @@ void main() {
       visibilityProvider.overrideWith((Ref ref) => FixedVisibility(zone ?? zoneAt(tPlace))),
       weatherForecastProvider.overrideWith((Ref ref) async => forecast ?? weather()),
       weatherSupportedWindowProvider.overrideWithValue((GeoLocation _) => supported ?? tWindow),
-      observerClockProvider.overrideWithValue(() => DateTime.utc(2026, 10, 11, 21)),
+      observerClockProvider.overrideWithValue(() => clock ?? DateTime.utc(2026, 10, 11, 21)),
       astronomyProvider.overrideWith(FixedAstronomy.new),
       observingEphemerisProvider.overrideWithValue(FakeEphemeris()),
     ]);
@@ -160,6 +163,29 @@ void main() {
     expect(result.value!.state, SkyState.milkyWayVisible);
     expect(result.value!.windowStart, DateTime.utc(2026, 10, 11, 20));
     expect(result.value!.darkHours, 8);
+  });
+
+  group('the right-now state follows the observer clock (WR-08)', () {
+    // Cloudy only in the 22:00 UTC hour, so each clock names a different hour.
+    double cloudAtTen(int hour) => hour == 22 ? 100 : 5;
+
+    test('a clock inside the night names the state of the hour it is in', () async {
+      final CurrentInput<SkyVerdict> clear =
+          await verdict(forecast: weather(cloudAtHour: cloudAtTen), clock: DateTime.utc(2026, 10, 11, 21, 30));
+      final CurrentInput<SkyVerdict> cloudy =
+          await verdict(forecast: weather(cloudAtHour: cloudAtTen), clock: DateTime.utc(2026, 10, 11, 22, 30));
+      expect(clear.value!.now, isNotNull);
+      expect(clear.value!.now, isNot(SkyState.cloudy), reason: '21:30 is in the clear 21:00 hour');
+      expect(cloudy.value!.now, SkyState.cloudy, reason: '22:30 is in the cloudy 22:00 hour');
+    });
+
+    test('a clock after the night has no right-now state; the wall clock has no influence', () async {
+      final CurrentInput<SkyVerdict> after = await verdict(clock: DateTime.utc(2026, 10, 12, 9));
+      expect(after.value, isNotNull);
+      expect(after.value!.now, isNull);
+      final CurrentInput<SkyVerdict> before = await verdict(clock: DateTime.utc(2026, 10, 11, 12));
+      expect(before.value!.now, isNull);
+    });
   });
 
   test('a forecast on half-hour UTC marks still covers the night', () async {
