@@ -352,3 +352,44 @@ final Provider<CurrentInput<Weather>> weatherInputStateProvider =
   }
   return settledForKey(result, key);
 });
+
+/// The weather hours' identity: the place only. The whole retained forecast
+/// belongs to one place, so a new date at the same place keeps it.
+final Provider<ObserverInputKey?> weatherHoursInputKeyProvider = Provider<ObserverInputKey?>((Ref ref) {
+  final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
+  if (observer == null) return null;
+  return ObserverInputKey.fromContext(observer, model: 'weather-hours-v1');
+});
+
+/// The selected place's weather hours, tagged with the key captured before
+/// any await. Missing hours are a failure with the envelope's reason, never
+/// an empty forecast; unsupported coverage is not retryable.
+final FutureProvider<CurrentInput<List<HourlyForecast>>> weatherHoursResultProvider =
+    FutureProvider<CurrentInput<List<HourlyForecast>>>((Ref ref) async {
+  final ObserverInputKey? key = ref.watch(weatherHoursInputKeyProvider);
+  if (key == null) return const CurrentInput<List<HourlyForecast>>.pending(null);
+  try {
+    final DataEnvelope<WeatherForecast> envelope = await ref.watch(weatherForecastProvider.future);
+    final List<HourlyForecast>? hours = envelope.payload?.hours;
+    if (hours != null && hours.isNotEmpty) {
+      return CurrentInput<List<HourlyForecast>>.ready(key, hours,
+          availability: envelope.availability, reason: envelope.reason, provenance: envelope.provenance);
+    }
+    final bool unsupported = envelope.availability == Availability.missingCoverage ||
+        envelope.availability == Availability.confirmedAbsence ||
+        envelope.reason == FailureReason.unsupportedRequest;
+    return CurrentInput<List<HourlyForecast>>.failed(key, null,
+        availability: envelope.availability,
+        reason: envelope.reason,
+        provenance: envelope.provenance,
+        limits: <InputLimit>[
+          InputLimit(GuidanceInput.weather, unsupported ? InputLimitation.unsupported : InputLimitation.retrievalFailed,
+              retryable: !unsupported && envelope.reason != FailureReason.denied),
+        ]);
+  } on Object catch (error) {
+    return CurrentInput<List<HourlyForecast>>.failed(key, error);
+  }
+});
+
+final Provider<CurrentInput<List<HourlyForecast>>> weatherHoursStateProvider = Provider<CurrentInput<List<HourlyForecast>>>(
+    (Ref ref) => settledForKey(ref.watch(weatherHoursResultProvider), ref.watch(weatherHoursInputKeyProvider)));

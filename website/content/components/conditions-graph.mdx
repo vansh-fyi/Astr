@@ -25,6 +25,8 @@ export const meta = {
 
 <Playground name="conditions-graph" />
 
+In the app the Atmospherics sheet owns the graph's states, with the shared status. A new place or date shows **Reading the night** in the same frame, so no layer of the previous selection is drawn under the new label. A failed night reads **Night unavailable**, and a night without a sunset keeps its explanation (**The Sun does not set on this date.**). Each layer comes from its own keyed input: the Moon's curve and rise from the observing night, the cloud from the place's weather hours, and the Prime View from both. A weather outage therefore removes only the cloud layer and the Prime View; the Moon's curve and rise stay. The time labels read in the observed place's time zone, never the phone's.
+
 </DocSection>
 
 <DocSection id="implementation" title="Implementation" description="The React tab is this site's own component, the same source that draws the preview, styled by the CSS below it. The Flutter tab is the Dart a screen builds it with, from the app's tokens.">
@@ -37,7 +39,10 @@ export const meta = {
   primeViewWindow: window,
   startTime: start,
   endTime: end,
+  location: place,
 )`} />
+
+<SourceExcerpt file="lib/features/dashboard/presentation/providers/prime_view_provider.dart" symbols={["primeViewResultProvider"]} />
 
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/conditions_graph.dart" symbols={["ConditionsGraph"]} />
 
@@ -59,6 +64,13 @@ export const meta = {
 <DocTable
   head={["React prop", "Flutter parameter", "Type", "Default", "Meaning"]}
   rows={[
+  [
+    "No prop: the preview's labels are fixed",
+    "location",
+    "GeoLocation?",
+    "null",
+    "The observed place. Its time zone labels the axis; without it the instants' own fields are used."
+  ],
   [
     "layers",
     "which of cloudCoverData, moonCurve, moonRiseTime, primeViewWindow are passed",

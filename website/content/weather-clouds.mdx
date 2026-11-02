@@ -71,6 +71,8 @@ The sky-state model replaces this with the hourly values for the night's dark ho
 
 Age alone withholds nothing. No scientific limit on how old a forecast hour may be is established (**unresolved**), so none is invented. The 30-minute refresh is maintenance only. A covered, valid hour stays usable through a failed or late refresh, and the refresh happens quietly. When the weather cannot be used, the verdict is withheld and the reason appears beside it. The other facts of the night stay visible. The full contract is in `docs/runtime-contracts.md`, "Guidance eligibility".
 
+**In the open Atmospherics sheet.** The sheet reads the same keyed weather as Home. The hour's readouts (seeing, humidity, temperature) follow the selected hour at the selected place, and the hourly rows follow the place's retained forecast (`weatherHoursResultProvider`). A new place shows both as loading in the same frame, and a late answer for the previous place is never shown. Missing hours are a failure with the envelope's reason, never an empty forecast. When the weather cannot support the hour, the readouts read unavailable and the card's wording appears beside them, with Retry only when retrying can help. The sky events, the Moon's curve and the darkness stay, because none of them depends on the weather. The hourly rows start at the selected time and read in the place's time zone.
+
 </DocSection>
 
 <DocSection id="seeing" title="Seeing">
@@ -128,7 +130,7 @@ Excerpts of the real files, cut out by name, copied into the site and checked ag
 <CodeTabs labels={["Fetch and use", "Seeing"]} second={<SourceFile file="lib/core/services/seeing_calculator.dart" />}>
 
 <SourceExcerpt file="lib/features/dashboard/data/datasources/open_meteo_weather_service.dart" symbols={["getHourlyForecast"]} />
-<SourceExcerpt file="lib/features/dashboard/presentation/providers/weather_provider.dart" symbols={["WeatherGuidanceEligibility", "WeatherNotifier"]} />
+<SourceExcerpt file="lib/features/dashboard/presentation/providers/weather_provider.dart" symbols={["WeatherGuidanceEligibility", "WeatherNotifier", "weatherHoursResultProvider"]} />
 <SourceExcerpt file="lib/core/providers/observer_input_provider.dart" symbols={["InputLimitation", "InputLimit", "CurrentInput", "settledForKey"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/sky_verdict_provider.dart" symbols={["skyVerdictResultProvider"]} />
 

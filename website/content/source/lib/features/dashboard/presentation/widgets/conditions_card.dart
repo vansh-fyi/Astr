@@ -55,7 +55,7 @@ class ConditionsCard extends ConsumerWidget {
           : weather.hasError
               ? AstrCloudBarState.error
               : AstrCloudBarState.loading,
-      cloudMessage: weather.hasError ? _weatherProblem(weather) : null,
+      cloudMessage: weather.hasError ? weatherProblem(weather) : null,
       // Unsupported coverage is not a transient outage: no futile Retry.
       onCloudRetry: weather.hasError && weather.retryable
           ? () => unawaited(ref.read(weatherProvider.notifier).refresh())
@@ -75,8 +75,9 @@ class ConditionsCard extends ConsumerWidget {
   }
 
   /// The weather limitation in the cloud cell's words, from the eligibility
-  /// limit and the envelope reason it preserved.
-  static String _weatherProblem(CurrentInput<Weather> input) {
+  /// limit and the envelope reason it preserved. The Atmospherics sheet uses
+  /// the same words beside its weather readouts.
+  static String weatherProblem(CurrentInput<Weather> input) {
     final InputLimitation? limitation = input.limits.isEmpty ? null : input.limits.first.limitation;
     final Object? error = input.error;
     if (limitation == InputLimitation.unsupported) return 'Weather unavailable for this place/time';

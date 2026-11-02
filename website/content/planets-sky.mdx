@@ -69,7 +69,7 @@ The sites cover sea level to 4,205 m, the tropics, the Arctic and the antimeridi
 
 <DocSection id="time" title="Time and place">
 
-A location's time zone comes from its coordinates, and "midnight" for a date is local midnight converted to UTC, so daylight saving shifts are handled by the time-zone database and not by hand. Altitudes are geometric, without refraction. The sky model needs altitude, azimuth and the Moon's illuminated fraction, and these are what the ephemeris returns. The observer's height is taken as 0 m on the ellipsoid, because the interface carries no height yet; for the Moon from a 3 km site that moves its position by less than 2″.
+Times are shown in the observed place's time zone, never the phone's: Home's cards, the Atmospherics sheet, its graph and hourly rows, and the celestial sheet all format through `observerTime`. A location's time zone comes from its coordinates, and "midnight" for a date is local midnight converted to UTC, so daylight saving shifts are handled by the time-zone database and not by hand. Altitudes are geometric, without refraction. The sky model needs altitude, azimuth and the Moon's illuminated fraction, and these are what the ephemeris returns. The observer's height is taken as 0 m on the ellipsoid, because the interface carries no height yet; for the Moon from a 3 km site that moves its position by less than 2″.
 
 </DocSection>
 
@@ -97,6 +97,8 @@ The moon's illuminated fraction comes from the phase function: 0 at new moon, 1 
 These are the app's own moon cards, at the phase angles 0° to 315° in 45° steps. The full set and the Dart that builds them are on [App components](/components/moon-card).
 
 The graphs use the moon in two ways. The conditions graph plots the moon's **altitude**, from the ordinary 15-minute trajectory. The object visibility graph plots a **moon value**: every 15 minutes, the moon's altitude multiplied by its illuminated fraction while above the horizon, and 0 below. That value runs from 0 to 90 with no physical unit and stands in for how much the moon matters. See [Graphs](/graphs) for both, and [Moonlight and sky brightness](/sky-brightness) for the physical replacement.
+
+On Home's Atmospherics sheet the Moon's curve and its rise inside the night are one keyed input, the same as the observing night's (`nightMoonResultProvider`): the 15-minute altitude trajectory from sunset to sunrise, and the moonrise from either civil date the night spans. The darkness readout dims this place's measured zone by the Moon's phase and its altitude at the selected time (`darknessResultProvider`). If the Moon's position cannot be calculated, the darkness is unavailable. It is never computed as if the Moon were below the horizon. A failed calculation never reads as "no rise" either.
 
 </DocSection>
 
@@ -148,6 +150,9 @@ Excerpts of the real files, cut out by name, copied into the site and checked ag
 <CodeTabs labels={["Ephemeris service", "Night window"]} second={<SourceExcerpt file="lib/features/astronomy/domain/logic/observing_night_logic.dart" symbols={["observingNightFrom", "observingNightAt"]} />}>
 
 <SourceExcerpt file="lib/features/astronomy/data/jpl_observing_ephemeris.dart" symbols={["naifId", "calculateAltitudeTrajectory", "calculateRiseSetTransit", "getObservingNight"]} />
+<SourceExcerpt file="lib/features/dashboard/presentation/providers/home_facts_provider.dart" symbols={["NightMoon", "nightMoonResultProvider"]} />
+<SourceExcerpt file="lib/features/dashboard/presentation/providers/darkness_provider.dart" symbols={["darknessResultProvider"]} />
+<SourceExcerpt file="lib/features/dashboard/presentation/widgets/celestial_detail_sheet.dart" symbols={["CelestialDetailSheet"]} />
 
 </CodeTabs>
 

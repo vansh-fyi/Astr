@@ -227,3 +227,60 @@ final FutureProvider<CurrentInput<MoonPhaseInfo>> moonPhaseResultProvider =
 
 final Provider<CurrentInput<MoonPhaseInfo>> moonPhaseStateProvider = Provider<CurrentInput<MoonPhaseInfo>>(
     (Ref ref) => settledForKey(ref.watch(moonPhaseResultProvider), ref.watch(moonPhaseInputKeyProvider)));
+
+/// The Moon over the observing night: its altitude curve from sunset to
+/// sunrise and its rise inside the night, if any. The same ephemeris calls
+/// as the visibility graph; it never waits for weather or the zone.
+class NightMoon {
+  const NightMoon({required this.curve, this.rise});
+
+  /// No night: nothing to plot.
+  const NightMoon.noNight()
+      : curve = const <GraphPoint>[],
+        rise = null;
+
+  final List<GraphPoint> curve;
+
+  /// The moonrise between sunset and sunrise; null when the Moon does not
+  /// rise during the night.
+  final DateTime? rise;
+}
+
+/// The night's Moon for the observing-night key. A failed calculation is a
+/// failure, never a Moon below the horizon.
+final FutureProvider<CurrentInput<NightMoon>> nightMoonResultProvider =
+    FutureProvider<CurrentInput<NightMoon>>((Ref ref) async {
+  final ObserverInputKey? key = ref.watch(observingNightInputKeyProvider);
+  final CurrentInput<ObservingNight> night = await ref.watch(observingNightResultProvider.future);
+  if (key == null || night.key != key) return CurrentInput<NightMoon>.pending(key);
+  final ObservingNight? value = night.value;
+  if (value == null) return CurrentInput<NightMoon>.failed(key, night.error, availability: Availability.unavailable);
+  if (value is! NightInterval) {
+    return CurrentInput<NightMoon>.ready(key, const NightMoon.noNight(), availability: Availability.available);
+  }
+  final IObservingEphemeris ephemeris = ref.watch(observingEphemerisProvider);
+  try {
+    final List<GraphPoint> curve = await ephemeris.calculateAltitudeTrajectory(
+        body: CelestialBody.moon,
+        startTime: value.start,
+        lat: key.latitude,
+        long: key.longitude,
+        duration: value.end.difference(value.start));
+    DateTime? rise;
+    // The night spans two civil dates; the rise can fall on either.
+    for (final DateTime date in <DateTime>[value.start, value.end]) {
+      final DateTime? t = (await ephemeris.calculateRiseSetTransit(
+          body: CelestialBody.moon, date: date, lat: key.latitude, long: key.longitude))['rise'];
+      if (t != null && !t.isBefore(value.start) && !t.isAfter(value.end)) {
+        rise = t;
+        break;
+      }
+    }
+    return CurrentInput<NightMoon>.ready(key, NightMoon(curve: curve, rise: rise), availability: Availability.available);
+  } on Object catch (error) {
+    return CurrentInput<NightMoon>.failed(key, error, availability: Availability.unavailable);
+  }
+});
+
+final Provider<CurrentInput<NightMoon>> nightMoonStateProvider = Provider<CurrentInput<NightMoon>>(
+    (Ref ref) => settledForKey(ref.watch(nightMoonResultProvider), ref.watch(observingNightInputKeyProvider)));

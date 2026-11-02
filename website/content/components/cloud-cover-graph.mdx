@@ -24,6 +24,8 @@ export const meta = {
 
 <Playground name="cloud-cover-graph" />
 
+In the app the cloud layer is the place's keyed weather hours. A new place removes it in the same frame, together with the Prime View that depends on it, and a weather outage removes only these two layers, never the Moon's curve. The time labels read in the observed place's time zone.
+
 </DocSection>
 
 <DocSection id="implementation" title="Implementation" description="The React tab is this site's own component, the same source that draws the preview, styled by the CSS below it. The Flutter tab is the Dart a screen builds it with, from the app's tokens.">
@@ -33,6 +35,7 @@ export const meta = {
   cloudCoverData: hourly,
   startTime: start,
   endTime: end,
+  location: place,
 )`} />
 
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/conditions_graph.dart" symbols={["ConditionsGraph", "_drawCloudCover"]} />
