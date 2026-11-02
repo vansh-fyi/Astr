@@ -1,49 +1,310 @@
+// Forecast rows follow the shared place and date: a new selection shows its
+// own nights loading in the first frame, independent facts stay through
+// missing inputs, a withheld rating says why beside it, Retry is local and
+// only for recoverable failures, and recovery is quiet (D-07/D-08, D-16 to
+// D-20; 10-UI-SPEC S3/S4).
+import 'dart:async';
+
+import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_widgets.dart';
+import 'package:astr/core/error/failure.dart';
+import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
+import 'package:astr/features/astronomy/domain/repositories/i_astro_engine.dart';
+import 'package:astr/features/astronomy/presentation/providers/astro_engine_provider.dart';
+import 'package:astr/features/context/domain/entities/astr_context.dart';
+import 'package:astr/features/context/domain/entities/geo_location.dart';
+import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
+import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
+import 'package:astr/features/dashboard/domain/entities/light_pollution.dart';
+import 'package:astr/features/dashboard/domain/entities/weather_forecast.dart';
+import 'package:astr/features/dashboard/domain/repositories/i_light_pollution_service.dart';
+import 'package:astr/features/dashboard/domain/repositories/i_weather_repository.dart';
+import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
+import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
 import 'package:astr/features/forecast/domain/entities/daily_forecast.dart';
-import 'package:astr/features/forecast/presentation/providers/forecast_provider.dart';
 import 'package:astr/features/forecast/presentation/forecast_screen.dart';
+import 'package:astr/features/forecast/presentation/providers/forecast_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
+
+/// Illumination 0.25 + (day % 5) / 10: 12 November is 45%, 13 is 55%, 14 is 65%.
+class FakeEngine extends Fake implements IAstroEngine {
+  @override
+  Future<Either<Failure, MoonPhaseInfo>> getMoonPhaseInfo({required DateTime time}) async =>
+      Right<Failure, MoonPhaseInfo>(MoonPhaseInfo(illumination: 0.25 + (time.toUtc().day % 5) / 10, phaseAngle: 90));
+}
+
+class _NoService extends Mock implements ILightPollutionService {}
+
+class _NoWeather extends Fake implements IWeatherRepository {}
+
+/// A measured zone 3 that follows the selected place.
+class FollowingZone extends VisibilityNotifier {
+  FollowingZone(GeoLocation place) : super(_NoService()) {
+    at(place);
+  }
+  void at(GeoLocation place) => state = VisibilityState(
+      lightPollution: const LightPollution(
+          visibilityIndex: 3, brightnessRatio: 0.3, mpsas: 21.2, source: LightPollutionSource.precise, zone: '3'),
+      availability: Availability.available,
+      location: place);
+}
+
+class FixedContext extends AstrContextNotifier {
+  FixedContext(this.initial);
+  final AstrContext initial;
+  DateTime? requested;
+  @override
+  Future<AstrContext> build() async => initial;
+  void select(AstrContext next) => state = AsyncData<AstrContext>(next);
+  @override
+  void updateDate(DateTime date) {
+    requested = date;
+    select(state.value!.copyWith(selectedDate: date, isCurrentTime: false));
+  }
+}
+
+/// Weather Retry held open by [gate], so its busy state can be seen.
+class GatedWeather extends WeatherNotifier {
+  static Completer<void> gate = Completer<void>();
+  static int refreshes = 0;
+  @override
+  Future<void> refresh() async {
+    refreshes++;
+    await gate.future;
+    ref.invalidate(weatherForecastProvider);
+  }
+}
 
 void main() {
-  testWidgets('forecast names each rating alongside its bars',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(ProviderScope(overrides: <Override>[
-      forecastListProvider.overrideWith((Ref ref) async => <DailyForecast>[
-            for (int i = 1; i <= 5; i++)
-              DailyForecast(
-                  date: DateTime(2025, 1, i),
-                  cloudCoverAvg: 10,
-                  moonIllumination: 0.5,
-                  weatherCode: 0,
-                  starRating: i)
+  setUpAll(tz_data.initializeTimeZones);
+
+  const GeoLocation tLondon = GeoLocation(latitude: 51.5, longitude: 0, name: 'London');
+  const GeoLocation tMadrid = GeoLocation(latitude: 40.4, longitude: -3.7, name: 'Madrid');
+  final DateTime tNow = DateTime.utc(2026, 11, 10, 15);
+  final (DateTime, DateTime) tWindow = (DateTime.utc(2026, 11, 8), DateTime.utc(2026, 11, 13));
+  const DataEnvelope<WeatherForecast> tOffline = DataEnvelope<WeatherForecast>.failed(FailureReason.offline);
+
+  DataEnvelope<WeatherForecast> weather({double cloud = 20, DateTime? from}) => DataEnvelope<WeatherForecast>(
+        availability: Availability.available,
+        provenance: const Provenance(provider: 'open-meteo', schemaVersion: 1),
+        payload: WeatherForecast(
+          grid: const WeatherGrid(latitude: 51.5, longitude: 0),
+          hours: <HourlyForecast>[
+            for (int i = 0; i < 120; i++)
+              HourlyForecast(
+                  time: (from ?? DateTime.utc(2026, 11, 8)).add(Duration(hours: i)),
+                  cloudCover: cloud,
+                  temperatureC: 8,
+                  humidity: 70,
+                  windSpeedKph: 6,
+                  seeingScore: 5,
+                  seeingLabel: 'Good',
+                  weatherCode: 1,
+                  lastUpdated: tNow),
+          ],
+        ),
+      );
+
+  late Map<String, Completer<DataEnvelope<WeatherForecast>>> replies;
+  late DataEnvelope<WeatherForecast> Function(GeoLocation) answer;
+  late bool deferred;
+  late FixedContext context;
+
+  setUp(() {
+    replies = <String, Completer<DataEnvelope<WeatherForecast>>>{};
+    answer = (GeoLocation _) => weather();
+    deferred = false;
+    GatedWeather.gate = Completer<void>();
+    GatedWeather.refreshes = 0;
+  });
+
+  List<Override> overrides(DateTime selected, {List<Override> extra = const <Override>[]}) {
+    context = FixedContext(AstrContext(selectedDate: selected, location: tLondon));
+    return <Override>[
+      astrContextProvider.overrideWith(() => context),
+      weatherForecastProvider.overrideWith((Ref ref) async {
+        final AstrContext observer = await ref.watch(astrContextProvider.future);
+        if (!deferred) return answer(observer.location);
+        return replies.putIfAbsent(observer.location.name!, Completer<DataEnvelope<WeatherForecast>>.new).future;
+      }),
+      weatherRepositoryProvider.overrideWithValue(_NoWeather()),
+      weatherProvider.overrideWith(GatedWeather.new),
+      weatherSupportedWindowProvider.overrideWithValue((GeoLocation _) => tWindow),
+      observerClockProvider.overrideWithValue(() => tNow),
+      visibilityProvider.overrideWith((Ref ref) {
+        final FollowingZone zone = FollowingZone(tLondon);
+        ref.listen<AsyncValue<AstrContext>>(astrContextProvider, (_, AsyncValue<AstrContext> next) {
+          final GeoLocation? place = next.valueOrNull?.location;
+          if (place != null) zone.at(place);
+        });
+        return zone;
+      }),
+      astroEngineProvider.overrideWithValue(FakeEngine()),
+      ...extra,
+    ];
+  }
+
+  Widget app(List<Override> overrides, {double textScale = 1}) => ProviderScope(
+        overrides: overrides,
+        child: MaterialApp.router(
+          builder: (BuildContext context, Widget? child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)), child: child!),
+          routerConfig: GoRouter(initialLocation: '/forecast', routes: <RouteBase>[
+            GoRoute(path: '/', builder: (_, __) => const Text('HOME')),
+            GoRoute(path: '/forecast', builder: (_, __) => const ForecastScreen()),
           ]),
-    ], child: const MaterialApp(home: ForecastScreen())));
-    await tester.pumpAndSettle();
+        ),
+      );
+
+  /// Lets the providers answer; the spinners never settle, so no pumpAndSettle.
+  Future<void> settle(WidgetTester tester) async {
+    for (int i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+  }
+
+  Finder bars() => find.byType(AstrRatingBars);
+
+  testWidgets('each rating is named beside its bars', (WidgetTester tester) async {
+    const ObserverInputKey key = ObserverInputKey(latitude: 51.5, longitude: 0, model: 'forecast-test');
+    final List<ForecastDayState> days = <ForecastDayState>[
+      for (int i = 1; i <= 5; i++)
+        ForecastDayState(
+          night: tz.TZDateTime(tz.getLocation('Europe/London'), 2026, 11, 9 + i, 22),
+          weather: const CurrentInput<ForecastWeather>.ready(key, ForecastWeather(cloudCover: 10)),
+          moon: const CurrentInput<double>.ready(key, 0.5),
+          rating: CurrentInput<int>.ready(key, i),
+        ),
+    ];
+    await tester.pumpWidget(app(overrides(tNow, extra: <Override>[
+      forecastStateProvider.overrideWithValue(CurrentInput<List<ForecastDayState>>.ready(key, days)),
+    ])));
+    await settle(tester);
     expect(find.text('Today'), findsOneWidget);
-    for (final String label in <String>[
-      'BAD',
-      'POOR',
-      'FAIR',
-      'GOOD',
-      'EXCELLENT'
-    ]) {
+    for (final String label in <String>['BAD', 'POOR', 'FAIR', 'GOOD', 'EXCELLENT']) {
       expect(find.text(label), findsOneWidget);
     }
-    expect(
-        tester
-            .widgetList<AstrRatingBars>(find.byType(AstrRatingBars))
-            .map((AstrRatingBars b) => b.lit),
-        <int>[1, 2, 3, 4, 5]);
+    expect(tester.widgetList<AstrRatingBars>(bars()).map((AstrRatingBars b) => b.lit), <int>[1, 2, 3, 4, 5]);
+    expect(find.textContaining('Cloud 10%'), findsNWidgets(5));
+    expect(find.textContaining('Moon 50% lit'), findsNWidgets(5));
   });
-  testWidgets('forecast error is a named status', (WidgetTester tester) async {
-    await tester.pumpWidget(ProviderScope(overrides: <Override>[
-      forecastListProvider
-          .overrideWith((Ref ref) async => throw Exception('offline')),
-    ], child: const MaterialApp(home: ForecastScreen())));
-    expect(find.text('Loading forecast'), findsOneWidget);
-    await tester.pumpAndSettle();
-    expect(find.text('Forecast unavailable'), findsOneWidget);
+
+  testWidgets("a new place shows its own nights loading in the first frame, never the previous ratings",
+      (WidgetTester tester) async {
+    deferred = true;
+    await tester.pumpWidget(app(overrides(tNow)));
+    await settle(tester);
+    replies['London']!.complete(weather());
+    await settle(tester);
+    expect(bars(), findsNWidgets(3), reason: 'London is rated where the weather is supported');
+
+    context.select(AstrContext(selectedDate: tNow, location: tMadrid));
+    await tester.pump();
+    expect(bars(), findsNothing, reason: "London's ratings must not appear under Madrid");
+    expect(find.textContaining('Cloud 20%'), findsNothing);
+    expect(find.text('Today'), findsOneWidget, reason: "Madrid's nights keep their place in the list");
+    expect(find.textContaining('Cloud loading'), findsNWidgets(7));
+
+    await settle(tester);
+    expect(find.textContaining('Moon 45% lit'), findsOneWidget, reason: 'the Moon shows before the weather');
+    expect(find.textContaining('Cloud loading'), findsNWidgets(7));
+    expect(bars(), findsNothing);
+
+    replies['Madrid']!.complete(weather(cloud: 90, from: DateTime.utc(2026, 11, 7, 23)));
+    await settle(tester);
+    expect(find.textContaining('Cloud 90%'), findsNWidgets(3));
+    expect(bars(), findsNWidgets(3));
+  });
+
+  testWidgets('a new date starts the list at that night in the first frame', (WidgetTester tester) async {
+    await tester.pumpWidget(app(overrides(tNow)));
+    await settle(tester);
+    expect(find.text('Today'), findsOneWidget);
+    context.select(AstrContext(selectedDate: DateTime.utc(2026, 11, 11, 20), location: tLondon, isCurrentTime: false));
+    await tester.pump();
+    expect(find.text('Today'), findsNothing);
+    expect(find.text('Wednesday'), findsOneWidget);
+    expect(bars(), findsNothing, reason: 'the previous nights must not show under the new date');
+    await settle(tester);
+    expect(find.text('Tuesday'), findsOneWidget, reason: 'the seventh night is 17 November');
+    expect(bars(), findsNWidgets(2));
+  });
+
+  testWidgets('a weather outage keeps the Moon, explains each missing rating and offers one local Retry',
+      (WidgetTester tester) async {
+    answer = (GeoLocation _) => tOffline;
+    await tester.pumpWidget(app(overrides(tNow)));
+    await settle(tester);
+    for (final String moon in <String>['Moon 45% lit', 'Moon 55% lit', 'Moon 65% lit']) {
+      expect(find.textContaining(moon), findsOneWidget);
+    }
+    expect(bars(), findsNothing);
+    expect(find.text('Weather unavailable for this time'), findsNWidgets(4), reason: 'three nights and the Retry status');
+    expect(find.text('Weather unavailable for this place/time'), findsNWidgets(4));
+    expect(find.text('Retry'), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    expect(find.byWidgetPredicate((Widget w) => w is AstrBusyAction && w.busy), findsOneWidget);
+    await tester.tap(find.text('Retry'), warnIfMissed: false);
+    await tester.pump();
+    expect(GatedWeather.refreshes, 1, reason: 'one Retry at a time');
+    expect(find.text('Weather unavailable for this time'), findsNWidgets(4), reason: 'Retry does not flash the rows');
+
+    answer = (GeoLocation _) => weather();
+    GatedWeather.gate.complete();
+    await settle(tester);
+    expect(bars(), findsNWidgets(3));
+    expect(find.text('Retry'), findsNothing);
+    expect(find.byType(AstrToast), findsNothing, reason: 'recovery is quiet');
+    expect(find.textContaining('Updat'), findsNothing);
+  });
+
+  testWidgets('unsupported nights keep their astronomy, offer no Retry and leave the date selected',
+      (WidgetTester tester) async {
+    final DateTime far = DateTime.utc(2026, 11, 19, 20);
+    await tester.pumpWidget(app(overrides(far)));
+    await settle(tester);
+    expect(find.text('Weather unavailable for this place/time'), findsNWidgets(7));
+    expect(find.textContaining('% lit'), findsNWidgets(7));
+    expect(find.text('Retry'), findsNothing);
+    expect(bars(), findsNothing);
+    expect(context.state.value!.selectedDate, far);
+    expect(find.text('Thursday'), findsOneWidget, reason: 'the list starts at the selected night, 19 November');
+  });
+
+  testWidgets('tapping a night selects it in the shared observer and opens Home', (WidgetTester tester) async {
+    await tester.pumpWidget(app(overrides(tNow)));
+    await settle(tester);
+    await tester.tap(find.text('Wednesday'));
+    await settle(tester);
+    expect(find.text('HOME'), findsOneWidget);
+    final DateTime picked = context.requested!;
+    expect(<int>[picked.year, picked.month, picked.day, picked.hour], <int>[2026, 11, 11, 22]);
+  });
+
+  testWidgets('200% text on a narrow screen keeps every reason readable without overflow',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    answer = (GeoLocation _) => tOffline;
+    await tester.pumpWidget(app(overrides(tNow), textScale: 2));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Weather unavailable for this time', skipOffstage: false), findsWidgets);
+    await tester.scrollUntilVisible(find.text('Monday', skipOffstage: false), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
   });
 }
