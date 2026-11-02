@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/dashboard/domain/entities/light_pollution.dart';
 import 'package:astr/features/dashboard/domain/repositories/i_light_pollution_service.dart';
@@ -41,5 +42,96 @@ void main() {
     expect(notifier.state.lightPollution, measured);
     expect(notifier.state.availability, Availability.stale);
     expect(notifier.state.reason, FailureReason.offline);
+  });
+
+  test('a state settled for A is pending for B, never used as B', () async {
+    final ZoneMock source = ZoneMock();
+    when(() => source.getLightPollutionData(a)).thenAnswer(
+        (_) async => const DataEnvelope<LightPollution>(availability: Availability.available, payload: measured));
+    final VisibilityNotifier notifier = VisibilityNotifier(source);
+    addTearDown(notifier.dispose);
+    await notifier.fetchData(a);
+    expect(notifier.state.guidanceFor(a).usable, isTrue);
+    expect(notifier.state.guidanceFor(b).pending, isTrue);
+    expect(notifier.state.guidanceFor(b).usable, isFalse);
+  });
+
+  test('Retry keeps the limitation while in flight, then recovery clears the old error and reason', () async {
+    final ZoneMock source = ZoneMock();
+    final Completer<DataEnvelope<LightPollution>> retried = Completer<DataEnvelope<LightPollution>>();
+    int calls = 0;
+    when(() => source.getLightPollutionData(a)).thenAnswer((_) {
+      calls++;
+      return calls == 1
+          ? Future<DataEnvelope<LightPollution>>.value(
+              const DataEnvelope<LightPollution>.failed(FailureReason.offline, message: 'Zone request failed'))
+          : retried.future;
+    });
+    final VisibilityNotifier notifier = VisibilityNotifier(source);
+    addTearDown(notifier.dispose);
+    await notifier.fetchData(a);
+    expect(notifier.state.error, isNotNull);
+    expect(notifier.state.guidanceFor(a).limit,
+        const InputLimit(GuidanceInput.lightPollution, InputLimitation.retrievalFailed, retryable: true));
+
+    final Future<void> retry = notifier.retry();
+    expect(notifier.state.isLoading, isFalse);
+    expect(notifier.state.guidanceFor(a).limit, isNotNull);
+    retried.complete(const DataEnvelope<LightPollution>(availability: Availability.available, payload: measured));
+    await retry;
+    expect(notifier.state.lightPollution, measured);
+    expect(notifier.state.error, isNull);
+    expect(notifier.state.reason, isNull);
+    expect(notifier.state.guidanceFor(a).usable, isTrue);
+  });
+
+  group('zone guidance for every availability', () {
+    // (case, envelope, usable, limitation, retryable)
+    final List<(String, DataEnvelope<LightPollution>, bool, InputLimitation?, bool)> table =
+        <(String, DataEnvelope<LightPollution>, bool, InputLimitation?, bool)>[
+      ('measured', const DataEnvelope<LightPollution>(availability: Availability.available, payload: measured), true, null, false),
+      ('partial measurement', const DataEnvelope<LightPollution>(availability: Availability.partial, payload: measured), true, null, false),
+      ('compatible stale measurement',
+          const DataEnvelope<LightPollution>(availability: Availability.stale, payload: measured, reason: FailureReason.offline),
+          true, null, false),
+      ('measured, not persisted',
+          const DataEnvelope<LightPollution>(
+              availability: Availability.available, payload: measured, reason: FailureReason.persistenceFailure),
+          true, null, false),
+      ('missing coverage', const DataEnvelope<LightPollution>(availability: Availability.missingCoverage), false,
+          InputLimitation.unsupported, false),
+      ('confirmed absence', const DataEnvelope<LightPollution>(availability: Availability.confirmedAbsence), false,
+          InputLimitation.unsupported, false),
+      ('unsupported request', const DataEnvelope<LightPollution>.failed(FailureReason.unsupportedRequest), false,
+          InputLimitation.unsupported, false),
+      ('corrupt cache', const DataEnvelope<LightPollution>(availability: Availability.corrupt), false, InputLimitation.corrupt, true),
+      for (final FailureReason reason in <FailureReason>[
+        FailureReason.offline,
+        FailureReason.timeout,
+        FailureReason.rateLimited,
+        FailureReason.providerUnavailable,
+        FailureReason.malformedResponse,
+      ])
+        ('failed: ${reason.name}', DataEnvelope<LightPollution>.failed(reason), false, InputLimitation.retrievalFailed, true),
+      ('denied', const DataEnvelope<LightPollution>.failed(FailureReason.denied), false, InputLimitation.retrievalFailed, false),
+      ('available without a valid measurement',
+          DataEnvelope<LightPollution>(availability: Availability.available, payload: LightPollution.unknown()), false,
+          InputLimitation.invalidValues, true),
+    ];
+    for (final (String name, DataEnvelope<LightPollution> envelope, bool usable, InputLimitation? why, bool retryable) in table) {
+      test(name, () async {
+        final ZoneMock source = ZoneMock();
+        when(() => source.getLightPollutionData(a)).thenAnswer((_) async => envelope);
+        final VisibilityNotifier notifier = VisibilityNotifier(source);
+        addTearDown(notifier.dispose);
+        await notifier.fetchData(a);
+        final ZoneGuidance guidance = notifier.state.guidanceFor(a);
+        expect(guidance.usable, usable, reason: name);
+        expect(guidance.limit?.limitation, why);
+        expect(guidance.limit?.retryable ?? false, retryable);
+        // Absence is never Zone 1.
+        if (!usable) expect(notifier.state.lightPollution.isAvailable, isFalse);
+      });
+    }
   });
 }
