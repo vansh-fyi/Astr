@@ -29,12 +29,27 @@ class MemoryStore implements LastLocationStore {
   }
 }
 
+/// A store whose next write can be held until [gate] completes, so a later
+/// write queues behind it.
+class GatedStore extends MemoryStore {
+  Completer<void>? gate;
+  @override
+  Future<void> write(LastLocation v) async {
+    final Completer<void>? held = gate;
+    if (held != null) {
+      gate = null;
+      await held.future;
+    }
+    await super.write(v);
+  }
+}
+
 void main() {
   tz.initializeTimeZones();
   late ProviderContainer container;
   late LocationMock gps;
   late GeocoderMock geocoder;
-  late MemoryStore store;
+  late GatedStore store;
   DateTime now = DateTime.utc(2026, 10, 11, 22);
   const GeoLocation a =
       GeoLocation(latitude: 28.6, longitude: 77.2, name: 'Delhi');
@@ -43,7 +58,7 @@ void main() {
   setUp(() {
     gps = LocationMock();
     geocoder = GeocoderMock();
-    store = MemoryStore();
+    store = GatedStore();
     when(() => gps.getCurrentLocation()).thenAnswer(
         (Invocation _) async => const Right<Failure, GeoLocation>(a));
     container = ProviderContainer(overrides: <Override>[
@@ -131,6 +146,68 @@ void main() {
     expect(result.location, b);
     expect(result.selectedDate.year, 2027);
     expect(result.selectedDate.hour, 22);
+  });
+  test('a date change keeps a pending place name, which is then published and persisted (WR-01)',
+      () async {
+    await container.read(astrContextProvider.future);
+    final Completer<Either<Failure, String>> name =
+        Completer<Either<Failure, String>>();
+    const GeoLocation unnamed = GeoLocation(latitude: 1, longitude: 2);
+    when(() => geocoder.getPlaceName(1, 2))
+        .thenAnswer((Invocation _) => name.future);
+    final AstrContextNotifier notifier =
+        container.read(astrContextProvider.notifier);
+    final Future<void> pending = notifier.updateLocation(unnamed);
+    notifier.updateDate(DateTime(2027, 3, 14, 22));
+    name.complete(const Right<Failure, String>('Named place'));
+    await pending;
+    await Future<void>.delayed(Duration.zero);
+    final AstrContext result = container.read(astrContextProvider).requireValue;
+    expect(result.location.placeName, 'Named place');
+    expect(result.selectedDate.year, 2027, reason: 'The new date is kept');
+    expect(result.selectedDate.hour, 22);
+    expect(store.value!.location.placeName, 'Named place');
+    expect(store.value!.location.latitude, 1);
+  });
+  test('a date change keeps a last-location write queued behind a slow one (WR-01)',
+      () async {
+    final Completer<void> gate = Completer<void>();
+    store.gate = gate;
+    await container.read(astrContextProvider.future);
+    await Future<void>.delayed(Duration.zero);
+    // The acquisition's own write is the held one; a second place queues behind it.
+    const GeoLocation c = GeoLocation(latitude: 35.7, longitude: 139.7, name: 'Tokyo');
+    final AstrContextNotifier notifier =
+        container.read(astrContextProvider.notifier);
+    await notifier.updateLocation(c);
+    notifier.updateDate(DateTime(2027, 3, 14, 22));
+    expect(store.value, isNull, reason: 'The first write is still held');
+    gate.complete();
+    for (int i = 0; i < 4; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(store.value!.location, c);
+  });
+  test('a newer place still cancels an older pending name and write (WR-01)',
+      () async {
+    await container.read(astrContextProvider.future);
+    final Completer<Either<Failure, String>> name =
+        Completer<Either<Failure, String>>();
+    when(() => geocoder.getPlaceName(1, 2))
+        .thenAnswer((Invocation _) => name.future);
+    final AstrContextNotifier notifier =
+        container.read(astrContextProvider.notifier);
+    final Future<void> old =
+        notifier.updateLocation(const GeoLocation(latitude: 1, longitude: 2));
+    notifier.updateDate(DateTime(2027, 3, 14, 22));
+    await notifier.updateLocation(b);
+    name.complete(const Right<Failure, String>('Old place'));
+    await old;
+    await Future<void>.delayed(Duration.zero);
+    final AstrContext result = container.read(astrContextProvider).requireValue;
+    expect(result.location, b);
+    expect(result.location.placeName, isNull);
+    expect(store.value!.location, b);
   });
   test(
       'clock advances current mode, keeps manual time during explicit location retry',

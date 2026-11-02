@@ -65,6 +65,12 @@ class ObserverAcquisitionState {
 
 class AstrContextNotifier extends AsyncNotifier<AstrContext> {
   int _generation = 0;
+
+  /// Identifies the place being resolved and persisted. It moves when a new
+  /// place or acquisition begins and on disposal, never on a date change, so
+  /// choosing another night keeps the same place's name lookup and its
+  /// queued last-location write.
+  int _placeGeneration = 0;
   bool _disposed = false;
   bool _acquiring = false;
   bool _foreground = true;
@@ -106,6 +112,7 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
     ref.onDispose(() {
       _disposed = true;
       _generation++;
+      _placeGeneration++;
       _clockTimer?.cancel();
     });
     _clockTimer =
@@ -127,6 +134,7 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
   Future<void> _acquire(
       {LocationAttemptOrigin origin = LocationAttemptOrigin.automatic}) async {
     final int generation = ++_generation;
+    final int placeGeneration = ++_placeGeneration;
     _attemptOrigin = origin;
     _acquiring = true;
     // D-06: only an explicit current-location attempt may clear a durable GPS
@@ -169,9 +177,9 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
             isCurrentTime: currentTime));
         _previousContext = null;
         _previousRecordedAt = null;
-        _persist(
-            location, generation, ref.read(observerClockProvider)().toUtc());
-        unawaited(_resolveName(location, generation));
+        _persist(location, placeGeneration,
+            ref.read(observerClockProvider)().toUtc());
+        unawaited(_resolveName(location, placeGeneration));
       });
     } catch (error, stack) {
       if (_disposed || generation != _generation) return;
@@ -249,6 +257,7 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
       throw ArgumentError('Invalid location coordinates');
     }
     final int generation = ++_generation;
+    final int placeGeneration = ++_placeGeneration;
     _acquiring = false;
     // After a genuine return the manual place starts from the current time.
     final bool resetTime = _resetToCurrentTime;
@@ -267,11 +276,11 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
     _previousRecordedAt = null;
     _persist(
         location,
-        generation,
+        placeGeneration,
         origin == SelectionOrigin.lastKnown
             ? recordedAt?.toUtc()
             : recordedAt?.toUtc() ?? ref.read(observerClockProvider)().toUtc());
-    await _resolveName(location, generation);
+    await _resolveName(location, placeGeneration);
   }
 
   Future<void> useLastKnownLocation() async {
@@ -296,29 +305,34 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
     }
   }
 
-  Future<void> _resolveName(GeoLocation location, int generation) async {
+  Future<void> _resolveName(GeoLocation location, int placeGeneration) async {
     if (location.placeName != null || location.name != null) return;
     final IGeocodingRepository repository =
         ref.read(geocodingRepositoryProvider);
     try {
       final Either<Failure, String> result =
           await repository.getPlaceName(location.latitude, location.longitude);
-      if (_disposed || generation != _generation || _selection == null) return;
+      if (_disposed ||
+          placeGeneration != _placeGeneration ||
+          _selection == null) {
+        return;
+      }
       result.fold((Failure failure) {}, (String name) {
         final GeoLocation resolved = location.copyWith(placeName: name);
         _publish(_selection!.copyWith(location: resolved));
-        _persist(resolved, generation, _recordedAt);
+        _persist(resolved, placeGeneration, _recordedAt);
       });
     } on Exception {
       // Coordinates remain usable if reverse geocoding is unavailable.
     }
   }
 
-  void _persist(GeoLocation location, int generation, DateTime? recordedAt) {
+  void _persist(
+      GeoLocation location, int placeGeneration, DateTime? recordedAt) {
     final LastLocationStore store = ref.read(lastLocationStoreProvider);
     _recordedAt = recordedAt;
     _writes = _writes.then((_) async {
-      if (_disposed || generation != _generation) return;
+      if (_disposed || placeGeneration != _placeGeneration) return;
       try {
         await store.write(LastLocation(location, recordedAt));
         persistenceFailed = false;
