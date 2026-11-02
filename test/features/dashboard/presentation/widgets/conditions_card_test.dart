@@ -208,6 +208,7 @@ void main() {
     IWeatherRepository? repository,
     bool useRealWeather = false,
     ControlledSky? sky,
+    List<Override> extra = const <Override>[],
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -226,6 +227,7 @@ void main() {
               .overrideWith(() => selection ?? FixedObserver(observer)),
           weatherProvider.overrideWith(weather as WeatherNotifier Function()? ??
               MockWeatherNotifier.new),
+          ...extra,
           verdict ??
               skyVerdictResultProvider.overrideWith((Ref ref) async =>
                   CurrentInput<SkyVerdict>.ready(
@@ -290,6 +292,23 @@ void main() {
     await tester.pump();
     expect(find.text('0%'), findsOneWidget);
     expect(find.text('Retry'), findsNothing);
+  });
+
+  testWidgets(
+      'unsupported weather coverage shows the cause alone, with no Retry word or control',
+      (WidgetTester tester) async {
+    await pump(tester, extra: <Override>[
+      weatherInputStateProvider.overrideWithValue(
+          const CurrentInput<Weather>.failed(null, null,
+              availability: Availability.missingCoverage,
+              limits: <InputLimit>[
+                InputLimit(GuidanceInput.weather, InputLimitation.unsupported,
+                    retryable: false)
+              ])),
+    ]);
+    expect(find.text('Weather unavailable for this place/time'), findsOneWidget);
+    expect(find.textContaining('Retry'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('Retry')), findsNothing);
   });
 
   testWidgets(

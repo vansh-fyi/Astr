@@ -85,12 +85,34 @@ void main() {
     expect(await measure(AstrCloudBarState.loading), data);
     expect(await measure(AstrCloudBarState.error, retry: () {}), data,
         reason: 'inline Retry must not enlarge the cloud bar');
-    expect(await measure(AstrCloudBarState.error), data,
-        reason: 'disabled Retry must keep the same inline geometry');
-    expect(tester.widget<Text>(find.text('Weather unavailable')).style!.color,
+    expect(
+        tester.widget<Text>(find.text('Weather unavailable')).style!.color,
         AstrRoles.muted);
     expect(
         tester.widget<Text>(find.text('Retry')).style!.color, AstrRoles.text);
+    // D-18: without a callback no Retry is drawn at all, and the bar stays the
+    // data bar's size.
+    expect(await measure(AstrCloudBarState.error), data,
+        reason: 'a bar without Retry must keep the same geometry');
+    expect(find.text('Retry'), findsNothing);
+    expect(find.text('Weather unavailable'), findsOneWidget);
+    expect(find.bySemanticsLabel('Retry'), findsNothing);
+  });
+
+  testWidgets('cloud error without a callback draws no Retry word or control',
+      (WidgetTester tester) async {
+    final SemanticsHandle semantics = tester.ensureSemantics();
+    await tester.pumpWidget(_host(const SizedBox(
+        width: AstrLayout.w610,
+        child: AstrCloudBar(
+            value: null,
+            state: AstrCloudBarState.error,
+            message: 'Weather unavailable for this place/time'))));
+    expect(find.textContaining('Retry'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('Retry')), findsNothing);
+    expect(find.byType(AstrPressable), findsNothing);
+    expect(find.text('Weather unavailable for this place/time'), findsOneWidget);
+    semantics.dispose();
   });
 
   testWidgets('cloud loading remains labelled under Red Mode and large text',
