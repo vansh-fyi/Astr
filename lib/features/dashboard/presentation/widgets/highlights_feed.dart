@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ionicons/ionicons.dart';
 
-import '../../../../core/data/data_envelope.dart';
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_widgets.dart';
+import '../../../../core/error/failure.dart';
+import '../../../../core/providers/observer_input_provider.dart';
 import '../../../astronomy/domain/entities/celestial_body.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/observer_timezone.dart';
@@ -13,9 +14,11 @@ import '../../domain/entities/tonight_highlights.dart';
 import '../providers/tonight_highlights_provider.dart';
 import 'celestial_detail_sheet.dart';
 
-/// Home's highlights: puts [tonightHighlightsProvider] into words for the
-/// documented [AstrHighlights], with times in the observed place's zone.
-/// Computes nothing and hides no failure.
+/// Home's highlights: puts [tonightHighlightsStateProvider] into words for
+/// the documented [AstrHighlights], with times in the observed place's zone.
+/// Computes nothing and hides no failure: pending is loading, a failure is
+/// unavailable with its reason, and only a computed answer is empty or
+/// no night. A same-night refresh keeps the rows quietly.
 class HighlightsFeed extends ConsumerWidget {
   const HighlightsFeed({super.key});
 
@@ -30,8 +33,8 @@ class HighlightsFeed extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<DataEnvelope<TonightHighlights>> result =
-        ref.watch(tonightHighlightsProvider);
+    final CurrentInput<TonightHighlights> result =
+        ref.watch(tonightHighlightsStateProvider);
     final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
 
     String local(DateTime instant) {
@@ -40,23 +43,20 @@ class HighlightsFeed extends ConsumerWidget {
       return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
     }
 
-    return switch (result) {
-      AsyncData<DataEnvelope<TonightHighlights>>(
-        :final DataEnvelope<TonightHighlights> value
-      ) =>
-        _present(context, value, local),
-      AsyncError<DataEnvelope<TonightHighlights>>() =>
-        const AstrHighlights(state: AstrHighlightsState.unavailable),
-      _ => const AstrHighlights(state: AstrHighlightsState.loading),
-    };
+    if (result.isLoading) {
+      return const AstrHighlights(state: AstrHighlightsState.loading);
+    }
+    return _present(context, result, local);
   }
 
-  Widget _present(BuildContext context, DataEnvelope<TonightHighlights> result,
+  Widget _present(BuildContext context, CurrentInput<TonightHighlights> result,
       String Function(DateTime) local) {
-    final TonightHighlights? tonight = result.payload;
+    final TonightHighlights? tonight = result.value;
     if (tonight == null) {
+      final Object? error = result.error;
       return AstrHighlights(
-          state: AstrHighlightsState.unavailable, note: result.message);
+          state: AstrHighlightsState.unavailable,
+          note: error is Failure ? error.message : null);
     }
     if (!tonight.hasDarkSky) {
       return const AstrHighlights(state: AstrHighlightsState.noNight);
