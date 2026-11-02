@@ -107,7 +107,9 @@ class _AstrSpinnerState extends State<AstrSpinner>
 
 /// Cloud cover as a glowing track: label and percentage over an 8-high track
 /// whose fill grows to the value. Loading uses the shared spinner. Failure
-/// keeps an empty dimmed track, factual error text and an underlined Retry.
+/// keeps an empty dimmed track and factual error text, then an underlined
+/// Retry only when [onRetry] is supplied: without a callback no Retry word or
+/// control is drawn.
 class AstrCloudBar extends StatelessWidget {
   const AstrCloudBar({
     super.key,
@@ -123,11 +125,14 @@ class AstrCloudBar extends StatelessWidget {
 
   /// Error text; defaults to "Weather unavailable".
   final String? message;
+
+  /// Retry action for a recoverable failure; null draws no Retry at all.
   final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
     final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final VoidCallback? retry = onRetry;
     final double fraction =
         state == AstrCloudBarState.data ? value!.clamp(0, 100) / 100 : 0;
     final Widget trailing = switch (state) {
@@ -150,7 +155,7 @@ class AstrCloudBar extends StatelessWidget {
                             AstrText.labelMd.copyWith(color: AstrRoles.muted))),
               ],
             ),
-            _AstrCloudRetry(onPressed: onRetry),
+            if (retry != null) _AstrCloudRetry(onPressed: retry),
           ],
         ),
       AstrCloudBarState.data =>
@@ -213,8 +218,8 @@ class AstrCloudBar extends StatelessWidget {
 }
 
 class _AstrCloudRetry extends StatelessWidget {
-  const _AstrCloudRetry({this.onPressed});
-  final VoidCallback? onPressed;
+  const _AstrCloudRetry({required this.onPressed});
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) => AstrPressable(

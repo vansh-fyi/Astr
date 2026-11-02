@@ -11,7 +11,10 @@ export function AppStage({ children, column }: { children: ReactNode; column?: b
   return <div className={`app-ui app-stage${column ? " is-column" : ""}`}>{children}</div>;
 }
 
-/** CloudBar from cloud_bar.dart: label, percentage, and an 8 dp track with the glowing fill. */
+/**
+ * CloudBar from cloud_bar.dart: label, percentage, and an 8 dp track with the glowing fill.
+ * In the error state Retry is drawn only when `onRetry` is supplied: without a callback the message stands alone.
+ */
 export function AppCloudBar({ value, state = "data", message, onRetry }: {
   value: number | null;
   state?: "data" | "loading" | "error";
@@ -25,7 +28,7 @@ export function AppCloudBar({ value, state = "data", message, onRetry }: {
         {state === "loading" || (state === "data" && value === null) ? <AppSpinner /> : state === "error" ? (
           <span className="app-cloudbar-problem">
             <span className="app-cloudbar-message"><Glyph name="info-circle" /><span className="app-cloudbar-error">{message ?? "Weather unavailable"}</span></span>
-            <button type="button" className="app-cloudbar-retry" onClick={onRetry} disabled={!onRetry}>Retry</button>
+            {onRetry && <button type="button" className="app-cloudbar-retry" onClick={onRetry}>Retry</button>}
           </span>
         ) : <span className="app-label-md">{Math.round(value!)}%</span>}
       </div>

@@ -118,9 +118,9 @@ const textFieldAttrs = (v: Values): string => {
   return `${attrs([["label", p.label, ""], ["type", p.type, "text"], ["placeholder", p.placeholder, ""], ["glyph", p.glyph ?? "", ""], ["help", p.help ?? "", ""], ["error", p.error ?? "", ""], ["size", p.size ?? "", ""], ["tone", p.tone, "deep-space"]])}${p.multiline ? " multiline" : ""}${p.disabled ? " disabled" : ""}`;
 };
 
-function CloudBarPreview({ value, state }: { value: number; state: "data" | "loading" | "error" }) {
+function CloudBarPreview({ value, state, retryOffered }: { value: number; state: "data" | "loading" | "error"; retryOffered: boolean }) {
   const [retried, setRetried] = useState(false);
-  return <AppCloudBar value={value} state={retried ? "data" : state} message="Weather unavailable" onRetry={() => setRetried(true)} />;
+  return <AppCloudBar value={value} state={retried ? "data" : state} message="Weather unavailable" onRetry={retryOffered ? () => setRetried(true) : undefined} />;
 }
 
 const CONFIGS: Record<string, Config> = {
@@ -205,11 +205,12 @@ const CONFIGS: Record<string, Config> = {
     controls: [
       { kind: "segment", key: "state", label: "State", options: opts("data", "loading", "error") },
       { kind: "range", key: "value", label: "Cloud cover", min: 0, max: 100, unit: "%" },
+      { kind: "toggle", key: "retry", label: "Retry offered" },
     ],
-    initial: { state: "data", value: 45 },
-    preview: (v) => <CloudBarPreview key={String(v.state)} value={Number(v.value)} state={v.state as "data" | "loading" | "error"} />,
-    react: (v) => (v.state === "data" ? `<AppCloudBar value={${v.value}} />` : v.state === "loading" ? `<AppCloudBar value={null} state="loading" />` : `<AppCloudBar value={null} state="error" message="Weather unavailable" onRetry={retry} />`),
-    flutter: (v) => (v.state === "data" ? `AstrCloudBar(value: ${v.value})` : v.state === "loading" ? "AstrCloudBar(value: null, state: AstrCloudBarState.loading)" : "AstrCloudBar(value: null, state: AstrCloudBarState.error, message: 'Weather unavailable', onRetry: retry)"),
+    initial: { state: "data", value: 45, retry: true },
+    preview: (v) => <CloudBarPreview key={`${v.state}-${v.retry}`} value={Number(v.value)} state={v.state as "data" | "loading" | "error"} retryOffered={Boolean(v.retry)} />,
+    react: (v) => (v.state === "data" ? `<AppCloudBar value={${v.value}} />` : v.state === "loading" ? `<AppCloudBar value={null} state="loading" />` : `<AppCloudBar value={null} state="error" message="Weather unavailable"${v.retry ? " onRetry={retry}" : ""} />`),
+    flutter: (v) => (v.state === "data" ? `AstrCloudBar(value: ${v.value})` : v.state === "loading" ? "AstrCloudBar(value: null, state: AstrCloudBarState.loading)" : `AstrCloudBar(value: null, state: AstrCloudBarState.error, message: 'Weather unavailable'${v.retry ? ", onRetry: retry" : ""})`),
   },
   "visibility-card": {
     controls: [
