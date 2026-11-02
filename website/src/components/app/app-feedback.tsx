@@ -8,12 +8,22 @@ import type { Tone } from "./tokens";
 
 export type StatusKind = "loading" | "empty" | "offline" | "unavailable" | "error";
 
-export function AppStatus({ kind, title, detail, actionLabel, onAction }: { kind: StatusKind; title: string; detail?: string; actionLabel?: string; onAction?: () => void }) {
+/** A compact glass action for a local retry or recovery. While busy it keeps
+ * its place and label but is disabled, so a second press cannot submit again,
+ * and it announces that it is in progress; it never promises a result. */
+export function AppBusyAction({ label, busy = false, onClick }: { label: string; busy?: boolean; onClick: () => void }) {
+  return <span className="app-busy-action" aria-busy={busy || undefined}>
+    <AppHitTarget><AppButton variant="glass" size="sm" wrapLabel disabled={busy} onClick={busy ? undefined : onClick}>{label}</AppButton></AppHitTarget>
+    {busy && <span className="app-busy-note" role="status">In progress</span>}
+  </span>;
+}
+
+export function AppStatus({ kind, title, detail, actionLabel, onAction, actionBusy = false }: { kind: StatusKind; title: string; detail?: string; actionLabel?: string; onAction?: () => void; actionBusy?: boolean }) {
   return <div className="app-ui app-status" role="status">
     {kind === "loading" && <AppSpinner />}
     {kind === "error" && <span className="app-error-mark" aria-label="Error">!</span>}
     <p className="app-heading">{title}</p>{detail && <p className="app-label-sm">{detail}</p>}
-    {onAction && actionLabel && <AppHitTarget><AppButton variant="glass" size="sm" wrapLabel onClick={onAction}>{actionLabel}</AppButton></AppHitTarget>}
+    {onAction && actionLabel && <AppBusyAction label={actionLabel} busy={actionBusy} onClick={onAction} />}
   </div>;
 }
 

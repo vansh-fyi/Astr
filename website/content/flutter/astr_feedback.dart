@@ -19,12 +19,18 @@ class AstrStatus extends StatelessWidget {
       required this.title,
       this.detail,
       this.actionLabel,
-      this.onAction});
+      this.onAction,
+      this.actionBusy = false});
   final AstrStatusKind kind;
   final String title;
   final String? detail;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// The action is running: the button stays in place but is disabled, so a
+  /// second tap cannot submit it again, and it announces "In progress". The
+  /// title and detail stay; nothing promises a result.
+  final bool actionBusy;
   @override
   Widget build(BuildContext context) => Center(
           child: ConstrainedBox(
@@ -47,14 +53,10 @@ class AstrStatus extends StatelessWidget {
                     Text(detail!,
                         textAlign: TextAlign.center, style: AstrText.labelSm),
                   if (actionLabel != null && onAction != null)
-                    AstrHitTarget(
-                        onPressed: onAction,
-                        child: AstrGlassButton(
-                            label: actionLabel!,
-                            variant: AstrButtonVariant.glass,
-                            compact: true,
-                            wrapLabel: true,
-                            onPressed: onAction)),
+                    AstrBusyAction(
+                        label: actionLabel!,
+                        busy: actionBusy,
+                        onPressed: onAction!),
                 ])),
       ));
 }

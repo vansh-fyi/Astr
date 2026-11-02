@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import "./app-ui.css";
 import { AppButton, AppIconTile, Glyph, type GlyphName } from "./app-icons";
 import { AppSpinner } from "./app-foundations";
-import { AppStatus } from "./app-feedback";
+import { AppBusyAction, AppStatus } from "./app-feedback";
 
 /** The dark app surface that every widget sits on. */
 export function AppStage({ children, column }: { children: ReactNode; column?: boolean }) {
@@ -98,7 +98,7 @@ export function AppVisibilityCard({
 }
 
 /** What the sky hero can show. No night means the Sun never reaches -18 degrees: there is no verdict. */
-export type AppHeroState = "data" | "stale" | "loading" | "unavailable" | "no-night";
+export type AppHeroState = "data" | "loading" | "unavailable" | "no-night";
 
 /**
  * The home hero: the night's sky state and what limits it. Every value arrives as words, so a screen supplies the
@@ -109,14 +109,25 @@ export function AppSkyHero({
   title,
   cause,
   note,
+  notes = [],
+  onRetry,
+  retryBusy = false,
+  retryLabel = "Retry",
 }: {
   state?: AppHeroState;
   /** The night state, such as "Starry skies". */
   title?: string;
   /** What limits the sky, such as "Limited by cloud". */
   cause?: string;
-  /** Stale: the age. Unavailable: the reason. */
+  /** Data: a material context disclosure, never a routine age. Unavailable: the reason. */
   note?: string;
+  /** Unavailable: one line per limitation, each kept beside the verdict it withholds. */
+  notes?: string[];
+  /** Unavailable: Retry, only when retrying can help. */
+  onRetry?: () => void;
+  /** The Retry is running: disabled and announced as in progress. */
+  retryBusy?: boolean;
+  retryLabel?: string;
 }) {
   if (state === "loading") {
     return (
@@ -128,12 +139,18 @@ export function AppSkyHero({
   }
   const heading = state === "no-night" ? "No astronomical night" : state === "unavailable" ? "No verdict" : title;
   const why =
-    state === "no-night" ? "The Sun stays above \u221218\u00b0 all night" : state === "unavailable" ? (note ?? "Sky data is missing") : cause;
+    state === "no-night"
+      ? ["The Sun stays above \u221218\u00b0 all night"]
+      : state === "unavailable"
+        ? [...(note ? [note] : []), ...notes].concat(note || notes.length ? [] : ["Sky data is missing"])
+        : cause ? [cause] : [];
+  // A routine refresh changes nothing here: no stale badge or Updating label.
   return (
     <div className="app-ui app-hero">
       <span className="app-hero-title">{heading}</span>
-      {why && <span className="app-hero-cause">{why}</span>}
-      {state === "stale" && <span className="app-label-sm">{note ?? "Stale"}</span>}
+      {why.map((line) => <span key={line} className="app-hero-cause">{line}</span>)}
+      {state === "data" && note && <span className="app-label-sm">{note}</span>}
+      {state === "unavailable" && onRetry && <AppBusyAction label={retryLabel} busy={retryBusy} onClick={onRetry} />}
     </div>
   );
 }

@@ -2,7 +2,7 @@ export const meta = {
   title: "Sky hero",
   group: "Components",
   description:
-    "The home hero: the night's sky state and what limits it. It also says when there is no verdict and why.",
+    "The home hero: the night's sky state and what limits it. It also says when there is no verdict and why, with Retry only when it can help.",
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
@@ -12,14 +12,15 @@ export const meta = {
   ],
 };
 
-<DocSection id="preview" title="Preview" description="The hero follows the best window tonight (see Sky states). It carries only the state and its cause: the zone is on the visibility card and the night's hours on the conditions card. Offline and stale are normal states, and the words carry every state, so it survives the red overlay.">
+<DocSection id="preview" title="Preview" description="The hero follows the best window tonight (see Sky states). It carries only the state and its cause: the zone is on the visibility card and the night's hours on the conditions card. A routine refresh is quiet: there is no stale badge or Updating label. The words carry every state, so it survives the red overlay.">
 
 <Gallery>
   <AppSkyHero title="Starry skies" cause="Limited by light pollution" />
   <AppSkyHero title="Cloudy" cause="Limited by cloud" />
-  <AppSkyHero title="Planets visible" cause="Limited by the moon" state="stale" note="Updated 3 hours ago" />
+  <AppSkyHero title="Planets visible" cause="Limited by the moon" note="Previous location: Keswick" />
   <AppSkyHero state="loading" />
-  <AppSkyHero state="unavailable" note="Weather does not cover tonight" />
+  <AppSkyHero state="unavailable" notes={["Weather unavailable for this place/time"]} />
+  <AppSkyHero state="unavailable" notes={["Weather unavailable for this time", "Light-pollution information is unavailable for this place."]} retryBusy />
   <AppSkyHero state="no-night" />
 </Gallery>
 
@@ -38,20 +39,25 @@ export const meta = {
   title: 'Starry skies',
   cause: 'Limited by light pollution',
 )
-AstrSkyHero(state: AstrHeroState.unavailable, note: 'Weather does not cover tonight')`} />
+AstrSkyHero(
+  state: AstrHeroState.unavailable,
+  notes: <String>['Weather unavailable for this time'],
+  onRetry: retry,
+  retryBusy: retrying,
+)`} />
 
-<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrHeroState", "AstrSkyHero"]} />
+<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrHeroState", "AstrBusyAction", "AstrSkyHero"]} />
 
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppSkyHero title="Starry skies" cause="Limited by light pollution" />
-<AppSkyHero state="unavailable" note="Weather does not cover tonight" />`} />
+<AppSkyHero state="unavailable" notes={["Weather unavailable for this time"]} onRetry={retry} retryBusy={retrying} />`} />
 
 <ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AppSkyHero"]} />
 
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-hero", ".app-hero-title", ".app-hero-cause"]} />
 </CodeTabs>
 
-<DocNote>The screen turns the sky model's result into words: the state name and the cause (cloud, the moon, light pollution or nothing significant). The hero never computes a verdict itself. The zone, best-window and right-now chips were removed at the owner's request on 2026-10-12. The wording is a proposal for owner review.</DocNote>
+<DocNote>The screen turns the sky model's result into words: the state name and the cause (cloud, the moon, light pollution or nothing significant). The hero never computes a verdict itself. When a required input is missing, the screen passes one line per limitation, using the Phase 10 copy, and passes Retry only when retrying can help. While a Retry runs, the button is disabled and announced as in progress. A recovered verdict replaces the lines with no success message. The zone, best-window and right-now chips were removed at the owner's request on 2026-10-12. The wording is a proposal for owner review.</DocNote>
 
 </DocSection>
 
@@ -60,10 +66,14 @@ AstrSkyHero(state: AstrHeroState.unavailable, note: 'Weather does not cover toni
 <DocTable
   head={["React prop", "Flutter parameter", "Type", "Default", "Meaning"]}
   rows={[
-    ["state", "state", "\"data\" | \"stale\" | \"loading\" | \"unavailable\" | \"no-night\" / AstrHeroState", "data", "Loading shows the spinner. Unavailable says No verdict and the reason. No night says so: there is no astronomical night and no verdict."],
+    ["state", "state", "\"data\" | \"loading\" | \"unavailable\" | \"no-night\" / AstrHeroState", "data", "Loading shows the spinner. Unavailable says No verdict and the reasons. No night says so: there is no astronomical night and no verdict. There is no stale state: a routine refresh is quiet."],
     ["title", "title", "string / String?", "none", "The night state, such as Starry skies."],
     ["cause", "cause", "string / String?", "none", "What limits the sky, such as Limited by cloud."],
-    ["note", "note", "string / String?", "Stale, or Sky data is missing", "Stale: the age. Unavailable: the reason."],
+    ["note", "note", "string / String?", "none, or Sky data is missing", "Data: a material context disclosure (such as retained previous-location content), never a routine age. Unavailable: one reason."],
+    ["notes", "notes", "string[] / List<String>", "[]", "Unavailable: one line per limitation, each beside the verdict it withholds."],
+    ["onRetry", "onRetry", "() => void / VoidCallback?", "none", "Unavailable: Retry, only for a recoverable limitation."],
+    ["retryBusy", "retryBusy", "boolean / bool", "false", "Retry is running: disabled and announced as in progress."],
+    ["retryLabel", "retryLabel", "string / String", "Retry", "The action's label."],
   ]}
 />
 
@@ -77,6 +87,7 @@ AstrSkyHero(state: AstrHeroState.unavailable, note: 'Weather does not cover toni
     ["Title", "--text-s4, weight 700", "AstrText.display(4)", "AstrSkyHero on Home, through HomeSkyHero"],
     ["Cause", "--text-s0, muted", "AstrText.heading, AstrRoles.muted", "AstrSkyHero"],
     ["Gap", "--spacing-f8", "AstrSpace.f8", "AstrSkyHero"],
+    ["Retry", ".app-busy-action, glass small button", "AstrBusyAction (AstrGlassButton compact, glass)", "HomeSkyHero for recoverable weather or zone limits"],
   ]}
 />
 

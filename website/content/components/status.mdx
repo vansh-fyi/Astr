@@ -7,11 +7,13 @@ export const meta = {
 <DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="status" /></Gallery></DocSection>
 <DocSection id="variants" title="Variants"><Playground name="status" /></DocSection>
 <DocSection id="implementation" title="Implementation">
-<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_feedback.dart" symbols={["AstrStatusKind", "AstrStatus"]} />}>
-<ReactExcerpt file="src/components/app/app-feedback.tsx" symbols={["AppStatus"]} />
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-status", ".app-error-mark"]} />
+<CodeTabs labels={["React", "Flutter"]} second={<><DartExcerpt file="content/flutter/astr_feedback.dart" symbols={["AstrStatusKind", "AstrStatus"]} /><DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrBusyAction"]} /></>}>
+<ReactExcerpt file="src/components/app/app-feedback.tsx" symbols={["AppBusyAction", "AppStatus"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-status", ".app-error-mark", ".app-busy-action", ".app-busy-note"]} />
 </CodeTabs>
-Offline and stale are normal conditions. Use this component for a missing body, and keep stale values in their data component with an age. Error has a named exclamation mark, so it remains an error under Red Mode. Retry calls the supplied action; it never invents a successful response.
+Offline and stale are normal conditions. Use this component for a missing body. A routine refresh for the same place and time is quiet: usable values stay in their data component with no stale badge, age or Updating label (D-10). Disclose age or context only when it changes what a value means, such as retained content from a previous location. Error has a named exclamation mark, so it remains an error under Red Mode. Retry calls the supplied action; it never invents a successful response.
+
+Offer Retry only when retrying can help. Unsupported coverage, such as **Weather unavailable for this place/time**, has no Retry. While a Retry runs, set `actionBusy`. The button stays in place with its label but is disabled, so a second press cannot submit it again. Assistive technology hears "In progress". The title and detail stay, and the rest of the screen is not replaced or reloaded. A recovered result simply replaces the status. It has no success message or toast. Limitations stay beside the guidance they affect: zero limitations show no status, one shows one, and several stay separate. There is no overall partial-data banner. Long explanations wrap within the measure at 200 % text.
 
 Location recovery uses the neutral unavailable state, distinct factual cause text
 and a persistent Choose location action. Action labels use the button's
@@ -23,9 +25,11 @@ belong in the wrapping detail; unknown age is not replaced by a fresh timestamp.
   ["kind", "AstrStatusKind", "Loading, empty, offline, unavailable or error."],
   ["title, detail", "title, detail", "Required short title and optional reason."],
   ["actionLabel, onAction", "actionLabel, onAction", "Both supplied for a retry or recovery action."],
+  ["actionBusy", "actionBusy", "The action is running: disabled, announced as in progress. Default false."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
   ["Measure / padding / gap", "--container-f377 / --spacing-f21 / --spacing-f8", "AstrLayout.w377 / AstrSpace.f21 / f8", "Loading and missing-data states throughout the app"],
   ["Title / detail", ".app-heading / .app-label-sm", "AstrText.heading / labelSm", "Every status body"],
   ["Error", "--c-error plus named mark", "AstrRoles.error", "Failures, without hue-only meaning"],
+  ["Busy action", ".app-busy-action / .app-busy-note (--spacing-f1 box and clip)", "AstrBusyAction (Semantics value)", "Retry in the sky hero and in status bodies"],
 ]} /></DocSection>

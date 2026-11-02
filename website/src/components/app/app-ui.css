@@ -498,6 +498,9 @@
 .app-status { display: grid; justify-items: center; gap: var(--spacing-f8); padding: var(--spacing-f21); max-width: var(--container-f377); text-align: center; }
 
 .app-status p { margin: 0; }
+/* A local busy action (status, sky hero): the button is disabled while the action runs; the In progress note is for assistive technology only. */
+.app-busy-action { display: inline-flex; position: relative; }
+.app-busy-note { position: absolute; width: var(--spacing-f1); height: var(--spacing-f1); overflow: hidden; clip-path: inset(var(--spacing-f1)); white-space: nowrap; }
 
 .app-error-mark { color: var(--c-error); font-weight: 700; }
 

@@ -52,19 +52,28 @@ const HERO_CAUSE: Record<string, { title: string; cause: string }> = {
   moon: { title: "Planets visible", cause: "Limited by the moon" },
   none: { title: "Milky Way visible", cause: "Nothing significant limits the sky" },
 };
-const heroProps = (v: Record<string, unknown>): Record<string, string | number> => {
+/** Local limitations for the unavailable hero: copy from the Phase 10 contract. */
+const HERO_LIMITS: Record<string, { notes: string[]; retry: boolean }> = {
+  time: { notes: ["Weather unavailable for this time"], retry: true },
+  place: { notes: ["Weather unavailable for this place/time"], retry: false },
+  both: { notes: ["Weather unavailable for this time", "Light-pollution information is unavailable for this place."], retry: true },
+};
+const heroProps = (v: Record<string, unknown>): Record<string, string | number | boolean | string[]> => {
   const state = String(v.state) as AppHeroState;
   if (state === "loading") return { state };
-  if (state === "unavailable") return { state, note: "Weather does not cover tonight" };
+  if (state === "unavailable") {
+    const limit = HERO_LIMITS[String(v.limits)];
+    return { state, notes: limit.notes, ...(limit.retry ? { retryBusy: Boolean(v.busy) } : {}) };
+  }
   if (state === "no-night") return { state };
   const c = HERO_CAUSE[String(v.cause)];
-  return {
-    ...(state === "stale" ? { state } : {}),
-    title: c.title,
-    cause: c.cause,
-    ...(state === "stale" ? { note: "Updated 3 hours ago" } : {}),
-  };
+  return { title: c.title, cause: c.cause };
 };
+const heroRetry = (v: Record<string, unknown>) => v.state === "unavailable" && HERO_LIMITS[String(v.limits)].retry;
+const heroReact = (v: Record<string, unknown>) =>
+  `<AppSkyHero${Object.entries(heroProps(v)).map(([k, val]) => (Array.isArray(val) ? ` ${k}={[${val.map((n) => `"${n}"`).join(", ")}]}` : typeof val === "boolean" ? (val ? ` ${k}` : "") : ` ${k}="${val}"`)).join("")}${heroRetry(v) ? " onRetry={retry}" : ""} />`;
+const heroFlutter = (v: Record<string, unknown>) =>
+  `AstrSkyHero(\n${Object.entries(heroProps(v)).map(([k, val]) => (k === "state" ? `  state: AstrHeroState.${val === "no-night" ? "noNight" : val},` : Array.isArray(val) ? `  ${k}: <String>[${val.map((n) => `'${n}'`).join(", ")}],` : typeof val === "boolean" ? `  ${k}: ${val},` : `  ${k}: '${val}',`)).join("\n")}${heroRetry(v) ? "\n  onRetry: retry," : ""}\n)`;
 
 /** Example notes for the visibility card states. */
 const visNote = (state: unknown): string | undefined =>
@@ -231,13 +240,15 @@ const CONFIGS: Record<string, Config> = {
   },
   "sky-hero": {
     controls: [
-      { kind: "segment", key: "state", label: "State", options: [{ value: "data", label: "Data" }, { value: "stale", label: "Stale" }, { value: "loading", label: "Loading" }, { value: "unavailable", label: "Unavailable" }, { value: "no-night", label: "No night" }] },
+      { kind: "segment", key: "state", label: "State", options: [{ value: "data", label: "Data" }, { value: "loading", label: "Loading" }, { value: "unavailable", label: "Unavailable" }, { value: "no-night", label: "No night" }] },
       { kind: "segment", key: "cause", label: "Cause", options: [{ value: "light", label: "Light" }, { value: "cloud", label: "Cloud" }, { value: "moon", label: "Moon" }, { value: "none", label: "None" }] },
+      { kind: "segment", key: "limits", label: "Limitation", options: [{ value: "time", label: "Weather time" }, { value: "place", label: "Unsupported" }, { value: "both", label: "Two" }] },
+      { kind: "toggle", key: "busy", label: "Retry in progress" },
     ],
-    initial: { state: "data", cause: "light" },
-    preview: (v) => <AppSkyHero {...heroProps(v)} />,
-    react: (v) => `<AppSkyHero${Object.entries(heroProps(v)).map(([k, val]) => (typeof val === "number" ? ` ${k}={${val}}` : ` ${k}="${val}"`)).join("")} />`,
-    flutter: (v) => `AstrSkyHero(\n${Object.entries(heroProps(v)).map(([k, val]) => (k === "state" ? `  state: AstrHeroState.${val === "no-night" ? "noNight" : val},` : typeof val === "number" ? `  ${k}: ${val},` : `  ${k}: '${val}',`)).join("\n")}\n)`,
+    initial: { state: "data", cause: "light", limits: "time", busy: false },
+    preview: (v) => <AppSkyHero {...(heroProps(v) as Parameters<typeof AppSkyHero>[0])} onRetry={heroRetry(v) ? () => undefined : undefined} />,
+    react: heroReact,
+    flutter: heroFlutter,
   },
   highlights: {
     controls: [

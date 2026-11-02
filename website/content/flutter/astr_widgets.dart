@@ -750,11 +750,36 @@ class _AstrHighlightRow extends StatelessWidget {
 
 /// What the sky hero can show (`AppHeroState`). No night means the Sun never
 /// reaches -18 degrees: there is no verdict.
-enum AstrHeroState { data, stale, loading, unavailable, noNight }
+enum AstrHeroState { data, loading, unavailable, noNight }
+
+/// A compact glass action for a local retry or recovery. While [busy] the
+/// button keeps its place and label but is disabled, so a second tap cannot
+/// submit again, and it announces "In progress"; it never promises a result.
+class AstrBusyAction extends StatelessWidget {
+  const AstrBusyAction({super.key, required this.label, required this.onPressed, this.busy = false});
+
+  final String label;
+  final VoidCallback onPressed;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final VoidCallback? press = busy ? null : onPressed;
+    return Semantics(
+      value: busy ? 'In progress' : null,
+      child: AstrHitTarget(
+        onPressed: press,
+        child: AstrGlassButton(
+            label: label, variant: AstrButtonVariant.glass, compact: true, wrapLabel: true, onPressed: press),
+      ),
+    );
+  }
+}
 
 /// The home hero: the night's sky state and what limits it. Every value
 /// arrives as words, so the screen supplies the labels and the hero only lays
-/// them out.
+/// them out. A routine refresh changes nothing here: there is no stale badge
+/// or Updating label.
 class AstrSkyHero extends StatelessWidget {
   const AstrSkyHero({
     super.key,
@@ -762,6 +787,10 @@ class AstrSkyHero extends StatelessWidget {
     this.title,
     this.cause,
     this.note,
+    this.notes = const <String>[],
+    this.onRetry,
+    this.retryBusy = false,
+    this.retryLabel = 'Retry',
   });
 
   final AstrHeroState state;
@@ -772,8 +801,20 @@ class AstrSkyHero extends StatelessWidget {
   /// What limits the sky, such as "Limited by cloud".
   final String? cause;
 
-  /// Stale: the age. Unavailable: the reason.
+  /// Data: a material context disclosure, such as retained previous-location
+  /// content, never a routine age. Unavailable: the reason.
   final String? note;
+
+  /// Unavailable: one line per limitation, each kept beside the verdict it
+  /// withholds. Shown after [note].
+  final List<String> notes;
+
+  /// Unavailable: Retry, only when retrying can help.
+  final VoidCallback? onRetry;
+
+  /// The Retry is running: disabled, announced as in progress.
+  final bool retryBusy;
+  final String retryLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -792,10 +833,14 @@ class AstrSkyHero extends StatelessWidget {
       AstrHeroState.unavailable => 'No verdict',
       _ => title,
     };
-    final String? why = switch (state) {
-      AstrHeroState.noNight => 'The Sun stays above \u221218\u00b0 all night',
-      AstrHeroState.unavailable => note ?? 'Sky data is missing',
-      _ => cause,
+    final List<String> why = switch (state) {
+      AstrHeroState.noNight => const <String>['The Sun stays above \u221218\u00b0 all night'],
+      AstrHeroState.unavailable => <String>[
+          if (note != null) note!,
+          ...notes,
+          if (note == null && notes.isEmpty) 'Sky data is missing',
+        ],
+      _ => <String>[if (cause != null) cause!],
     };
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -803,8 +848,12 @@ class AstrSkyHero extends StatelessWidget {
       children: <Widget>[
         if (heading != null)
           Text(heading, textAlign: TextAlign.center, maxLines: 2, style: AstrText.display(4)),
-        if (why != null) Text(why, textAlign: TextAlign.center, style: AstrText.heading.copyWith(color: AstrRoles.muted)),
-        if (state == AstrHeroState.stale) Text(note ?? 'Stale', style: AstrText.labelSm),
+        for (final String line in why)
+          Text(line, textAlign: TextAlign.center, style: AstrText.heading.copyWith(color: AstrRoles.muted)),
+        if (state == AstrHeroState.data && note != null)
+          Text(note!, textAlign: TextAlign.center, style: AstrText.labelSm),
+        if (state == AstrHeroState.unavailable && onRetry != null)
+          AstrBusyAction(label: retryLabel, busy: retryBusy, onPressed: onRetry!),
       ],
     );
   }
