@@ -4,8 +4,22 @@ import 'package:astr/features/dashboard/presentation/widgets/conditions_graph.da
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:astr/core/design/astr_graph.dart';
+import 'package:astr/features/context/domain/entities/geo_location.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
 
 void main() {
+  setUpAll(tz_data.initializeTimeZones);
+  const GeoLocation delhi = GeoLocation(latitude: 28.6, longitude: 77.2);
+
+  test('time labels read in the observed place time zone, not the phone',
+      () {
+    // A 12:30 to 00:30 UTC night is 18:00 to 06:00 in Delhi (UTC+5:30).
+    expect(
+        ConditionsGraph.timeLabels(
+            DateTime.utc(2025, 1, 1, 12, 30), DateTime.utc(2025, 1, 2, 0, 30),
+            location: delhi),
+        <String>['18:00', '21:00', '00:00', '03:00', '06:00']);
+  });
   testWidgets('ConditionsGraph owns its token height and stops motion',
       (WidgetTester tester) async {
     await tester.pumpWidget(MaterialApp(
@@ -45,6 +59,7 @@ void main() {
             height: 200,
             width: 400,
             child: ConditionsGraph(
+              location: delhi,
               startTime: startTime,
               endTime: endTime,
               cloudCoverData: cloudCoverData,
