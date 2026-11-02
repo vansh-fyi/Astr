@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
+import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
@@ -126,7 +127,7 @@ void main() {
     GatedWeather.refreshes = 0;
   });
 
-  List<Override> overrides(DateTime selected, {List<Override> extra = const <Override>[]}) {
+  List<Override> overrides(DateTime selected, {List<Override> extra = const <Override>[], DateTime? clock}) {
     context = FixedContext(AstrContext(selectedDate: selected, location: tLondon));
     return <Override>[
       astrContextProvider.overrideWith(() => context),
@@ -138,7 +139,7 @@ void main() {
       weatherRepositoryProvider.overrideWithValue(_NoWeather()),
       weatherProvider.overrideWith(GatedWeather.new),
       weatherSupportedWindowProvider.overrideWithValue((GeoLocation _) => tWindow),
-      observerClockProvider.overrideWithValue(() => tNow),
+      observerClockProvider.overrideWithValue(() => clock ?? tNow),
       visibilityProvider.overrideWith((Ref ref) {
         final FollowingZone zone = FollowingZone(tLondon);
         ref.listen<AsyncValue<AstrContext>>(astrContextProvider, (_, AsyncValue<AstrContext> next) {
@@ -231,6 +232,21 @@ void main() {
     await settle(tester);
     expect(find.textContaining('Cloud 90%'), findsNWidgets(3));
     expect(bars(), findsNWidgets(3));
+  });
+
+  testWidgets('at 01:00 the list starts at the night in progress and the next row is Today (WR-09)',
+      (WidgetTester tester) async {
+    tall(tester);
+    // 01:00 on Wednesday 11 November in London: the night that began on Tuesday evening.
+    final DateTime early = DateTime.utc(2026, 11, 11, 1);
+    await tester.pumpWidget(app(overrides(early, clock: early)));
+    await settle(tester);
+    final List<Widget> rows = tester.widgetList(find.byType(AstrListRow)).toList();
+    expect(rows, hasLength(7));
+    expect((rows.first as AstrListRow).title, 'Tuesday', reason: 'the night in progress began on 10 November');
+    expect((rows[1] as AstrListRow).title, 'Today');
+    expect((rows.first as AstrListRow).subtitle, startsWith('Nov 10'));
+    expect((rows[1] as AstrListRow).subtitle, startsWith('Nov 11'));
   });
 
   testWidgets('a new date starts the list at that night in the first frame', (WidgetTester tester) async {

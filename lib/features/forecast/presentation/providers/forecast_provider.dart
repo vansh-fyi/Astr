@@ -7,10 +7,11 @@ import '../../../astronomy/presentation/providers/astro_engine_provider.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/domain/entities/observer_timezone.dart';
+import '../../../context/domain/entities/observing_night_date.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../../dashboard/domain/entities/hourly_forecast.dart';
 import '../../../dashboard/domain/entities/weather_forecast.dart';
-import '../../../dashboard/presentation/providers/home_facts_provider.dart';
+import '../../../dashboard/presentation/providers/sky_verdict_provider.dart';
 import '../../../dashboard/presentation/providers/visibility_provider.dart';
 import '../../../dashboard/presentation/providers/weather_provider.dart';
 import '../../data/repositories/forecast_repository.dart';
@@ -19,7 +20,7 @@ import '../../domain/logic/forecast_logic.dart';
 import '../../domain/repositories/i_forecast_repository.dart';
 
 // Forecast follows the shared place and date (D-07/D-08): its nights start at
-// the selected night, each fact is revealed as it is ready, and a missing
+// the night the observer is in (the observing frame), each fact is revealed as it is ready, and a missing
 // input withholds only what depends on it (D-16 to D-20). The weather and
 // zone decisions are the shared ones Home uses. See docs/runtime-contracts.md,
 // "Guidance eligibility" (Forecast).
@@ -29,24 +30,30 @@ final Provider<ForecastLogic> forecastLogicProvider = Provider<ForecastLogic>((R
 final Provider<IForecastRepository> forecastRepositoryProvider = Provider<IForecastRepository>(
     (Ref ref) => ForecastRepository(ref.watch(astroEngineProvider), ref.watch(forecastLogicProvider)));
 
-/// The forecast's identity: the place and the selected night's local date.
-/// A minute tick or a display-name change keeps it; a new place or date is
+/// The forecast's identity: the place and the observing frame date, the same
+/// frame every other night provider keys on (`observingFrameDate`). Before
+/// local noon that is the night in progress, which began the previous evening.
+/// A minute tick or a display-name change keeps it; a new place or night is
 /// pending in the same frame.
 final Provider<ObserverInputKey?> forecastInputKeyProvider = Provider<ObserverInputKey?>((Ref ref) {
   final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
   if (observer == null) return null;
-  return ObserverInputKey.fromContext(observer, model: 'forecast-nights-v1', instant: observerCivilDate(observer));
+  return ObserverInputKey.fromContext(observer, model: 'forecast-nights-v1', instant: observingFrameDate(observer));
 });
 
-/// The [kForecastNights] nights from the key's local date, each sampled at
-/// [kForecastNightHour] in the place's time zone. The selected date is never
-/// moved into the weather window. Throws when the time zone is unknown.
+/// The [kForecastNights] nights from the key's frame date, each the evening of
+/// its civil date ([observingNightInstant], which owns the 22:00 arithmetic)
+/// placed in the place's time zone. The selected night is never moved into the
+/// weather window. Throws when the time zone is unknown.
 List<DateTime> forecastNights(ObserverInputKey key) {
   final tz.Location zone = observerTimezone(GeoLocation(latitude: key.latitude, longitude: key.longitude));
-  final DateTime date = key.instant!;
+  final DateTime frame = key.instant!;
   return <DateTime>[
     for (int d = 0; d < kForecastNights; d++)
-      tz.TZDateTime(zone, date.year, date.month, date.day + d, kForecastNightHour),
+      () {
+        final DateTime evening = observingNightInstant(DateTime.utc(frame.year, frame.month, frame.day + d));
+        return tz.TZDateTime(zone, evening.year, evening.month, evening.day, evening.hour);
+      }(),
   ];
 }
 

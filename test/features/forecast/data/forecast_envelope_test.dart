@@ -333,6 +333,40 @@ void main() {
       }
     });
 
+    test('before local noon the key is the night in progress and the list starts there (WR-09)', () async {
+      // 01:00 on 11 November in London: the night that began on the evening of the 10th.
+      final DateTime early = DateTime.utc(2026, 11, 11, 1);
+      final ProviderContainer c = container(observer(tLondon, early));
+      await c.read(astrContextProvider.future);
+      await settle();
+      expect(c.read(forecastInputKeyProvider)!.instant, DateTime.utc(2026, 11, 10));
+      final List<ForecastDayState> days = c.read(forecastStateProvider).value!;
+      expect(days.map((ForecastDayState d) => d.night.toUtc()), tNights, reason: 'seven nights from the 10th, none skipped');
+      expect(days.first.night.toUtc(), DateTime.utc(2026, 11, 10, 22));
+      expect(days.first.weather.value!.cloudCover, 20, reason: 'the night in progress is inside the supported window');
+      expect(days.first.rating.hasValue, isTrue, reason: 'and rates normally');
+    });
+
+    test('the key moves to the new frame at 12:00 local, not before', () async {
+      Future<DateTime?> instantAt(DateTime selected) async {
+        final ProviderContainer c = container(observer(tLondon, selected));
+        await c.read(astrContextProvider.future);
+        return c.read(forecastInputKeyProvider)!.instant;
+      }
+
+      expect(await instantAt(DateTime.utc(2026, 11, 11, 11, 59)), DateTime.utc(2026, 11, 10));
+      expect(await instantAt(DateTime.utc(2026, 11, 11, 12)), DateTime.utc(2026, 11, 11));
+      expect(await instantAt(DateTime.utc(2026, 11, 11, 15)), DateTime.utc(2026, 11, 11), reason: 'after noon is unchanged');
+    });
+
+    test('a minute tick inside the same frame keeps the key', () async {
+      final ProviderContainer c = container(observer(tLondon, DateTime.utc(2026, 11, 11, 1)));
+      await c.read(astrContextProvider.future);
+      final ObserverInputKey? before = c.read(forecastInputKeyProvider);
+      (c.read(astrContextProvider.notifier) as FixedContext).select(observer(tLondon, DateTime.utc(2026, 11, 11, 1, 1)));
+      expect(c.read(forecastInputKeyProvider), before);
+    });
+
     test('an unsupported selected date stays selected and keeps its astronomy', () async {
       final DateTime far = DateTime.utc(2026, 11, 19, 20);
       final ProviderContainer c = container(observer(tLondon, far));
