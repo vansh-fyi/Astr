@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:ionicons/ionicons.dart';
 import '../../../../core/design/astr_list.dart';
 import '../../../../core/design/astr_widgets.dart';
+import '../../../../core/providers/observer_input_provider.dart';
+import '../../../context/domain/entities/astr_context.dart';
+import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/celestial_type.dart';
 import '../providers/rise_set_provider.dart';
@@ -14,13 +16,16 @@ class ObjectListItem extends ConsumerWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    String time(DateTime? t) => t == null ? '--:--' : DateFormat.Hm().format(t);
-    final String offset = ref.watch(locationOffsetLabelProvider);
-    final String subtitle = ref.watch(riseSetProvider(object)).when(
-        data: (Map<String, DateTime?> times) =>
-            'Rises ${time(times['rise'])} · Sets ${time(times['set'])} · $offset',
-        loading: () => 'Calculating rise and set',
-        error: (_, __) => 'Rise and set unavailable');
+    final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
+    final CurrentInput<ObjectEvents> events = ref.watch(objectEventsStateProvider(object));
+    final String? offset = ref.watch(locationOffsetLabelProvider);
+    // An undetermined time is unknown, never a placeholder that reads as a time.
+    String time(DateTime? t) => t == null || observer == null ? 'unknown' : observerClock(observer.location, t);
+    final String subtitle = events.isLoading
+        ? 'Calculating rise and set'
+        : events.hasError || !events.hasValue
+            ? 'Rise and set unavailable'
+            : 'Rises ${time(events.value!.rise)} · Sets ${time(events.value!.set)}${offset == null ? '' : ' · $offset'}';
     final String fallback = _getDefaultAssetForType();
     return AstrListRow(
         title: object.name,

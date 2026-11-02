@@ -5,7 +5,9 @@
 // Retry only where it can help and a busy Retry while it runs.
 import 'dart:async';
 
+import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
+import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/design/astr_graph.dart';
 import 'package:astr/core/design/astr_theme.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
@@ -139,6 +141,7 @@ void main() {
     expect(status.kind, AstrStatusKind.error);
     expect(find.text('Visibility unavailable'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('The graph could not be calculated for this place and night.'), findsOneWidget);
     expect(find.textContaining('boom'), findsNothing,
         reason: 'raw exception text never reaches the screen');
     expect(tester.getSize(find.byType(AstrGraphFrame)).height, AstrGraph.height);
@@ -148,7 +151,8 @@ void main() {
       (WidgetTester tester) async {
     Completer<CurrentInput<VisibilityGraphData>>? second;
     await host(tester, (ObserverInputKey? key) {
-      if (second != null) return second!.future;
+      final Completer<CurrentInput<VisibilityGraphData>>? gate = second;
+      if (gate != null) return gate.future;
       return CurrentInput<VisibilityGraphData>.failed(key, StateError('down'),
           availability: Availability.unavailable);
     });
@@ -156,11 +160,10 @@ void main() {
     second = Completer<CurrentInput<VisibilityGraphData>>();
     await tester.tap(find.text('Retry'));
     await tester.pump();
-    final AstrStatus busy = tester.widget<AstrStatus>(find.byType(AstrStatus));
-    expect(busy.actionBusy, isTrue);
+    expect(tester.widget<AstrBusyAction>(find.byType(AstrBusyAction)).busy, isTrue);
     expect(find.text('Visibility unavailable'), findsOneWidget,
         reason: 'the limitation stays while it runs: no flicker');
-    second!.complete(ready(
+    second.complete(ready(
         ProviderScope.containerOf(tester.element(find.byType(VisibilityGraphWidget)))
             .read(visibilityGraphInputKeyProvider('test'))));
     await tester.pump();

@@ -1,155 +1,89 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fpdart/src/either.dart';
+import 'package:fpdart/fpdart.dart';
 
+import '../../../../core/data/data_envelope.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/providers/observer_input_provider.dart';
 import '../../../astronomy/domain/entities/observing_night.dart';
 import '../../../astronomy/domain/services/i_observing_ephemeris.dart';
 import '../../../astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
+import '../../../dashboard/presentation/providers/sky_verdict_provider.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/visibility_graph_data.dart';
 import '../../domain/services/i_visibility_service.dart';
 import 'object_detail_notifier.dart';
+import 'rise_set_provider.dart';
 import 'visibility_service_provider.dart';
 
-/// State for visibility graph
-class VisibilityGraphState {
+// An object's visibility graph depends on the observer: the place, the night
+// and the object's position over it. It is keyed by the object plus those
+// inputs. A new place or date is pending in the same frame with no points,
+// a minute of the same night recalculates nothing, and a reply for a
+// superseded key is rejected. The graph never waits for weather: the cloud
+// layer is the widget's own optional input.
 
-  const VisibilityGraphState({
-    this.graphData,
-    this.isLoading = false,
-    this.error,
-  });
-  final VisibilityGraphData? graphData;
-  final bool isLoading;
-  final String? error;
+/// The graph's identity: the object, the place and the observing frame (which
+/// fixes the night the graph spans).
+final ProviderFamily<ObserverInputKey?, String> visibilityGraphInputKeyProvider =
+    Provider.family<ObserverInputKey?, String>((Ref ref, String objectId) {
+  final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
+  if (observer == null) return null;
+  return ObserverInputKey.fromContext(observer, model: 'object-visibility-v1', instant: observingFrameDate(observer), identity: objectId);
+});
 
-  VisibilityGraphState copyWith({
-    VisibilityGraphData? graphData,
-    bool? isLoading,
-    String? error,
-  }) {
-    return VisibilityGraphState(
-      graphData: graphData ?? this.graphData,
-      isLoading: isLoading ?? this.isLoading,
-      error: error ?? this.error,
+/// The graph for the current key. The inputs are read once, before any await,
+/// and the result is tagged with that key, so work for another place or night
+/// can never be shown under the current one. A night that does not exist is a
+/// confirmed no-night result, an object without a position is unsupported, and
+/// any thrown or failed calculation is unavailable.
+final FutureProviderFamily<CurrentInput<VisibilityGraphData>, String> visibilityGraphResultProvider =
+    FutureProvider.family<CurrentInput<VisibilityGraphData>, String>((Ref ref, String objectId) async {
+  final ObserverInputKey? key = ref.watch(visibilityGraphInputKeyProvider(objectId));
+  final AstrContext? observer = ref.read(astrContextProvider).asData?.value;
+  if (key == null || observer == null) return const CurrentInput<VisibilityGraphData>.pending(null);
+
+  // Identity facts do not depend on the observer: wait for them, and rebuild
+  // only when the object itself changes, not on every loading flag.
+  final (CelestialObject? object, bool loading) =
+      ref.watch(objectDetailNotifierProvider(objectId).select((ObjectDetailState s) => (s.object, s.isLoading)));
+  if (object == null) {
+    return loading
+        ? CurrentInput<VisibilityGraphData>.pending(key)
+        : CurrentInput<VisibilityGraphData>.failed(key, const ObjectInputMissing(), availability: Availability.unavailable);
+  }
+  if (object.ephemerisId == null && (object.ra == null || object.dec == null)) {
+    return CurrentInput<VisibilityGraphData>.failed(key, ObjectInputUnsupported(object.name), availability: Availability.missingCoverage);
+  }
+
+  final IObservingEphemeris ephemeris = ref.watch(observingEphemerisProvider);
+  final IVisibilityService visibility = ref.watch(visibilityServiceProvider);
+  try {
+    final ObservingNight night = await ephemeris.getObservingNight(
+      instant: observer.selectedDate,
+      lat: observer.location.latitude,
+      long: observer.location.longitude,
     );
-  }
-}
-
-/// Notifier for visibility graph data
-class VisibilityGraphNotifier extends StateNotifier<VisibilityGraphState> {
-
-  VisibilityGraphNotifier(
-    this._visibilityService,
-    this._astronomyService,
-    this._ref,
-    this.objectId,
-    this._object,
-  ) : super(const VisibilityGraphState(isLoading: true)) {
-    calculateGraph();
-  }
-  final IVisibilityService _visibilityService;
-  final Ref _ref;
-  final String objectId;
-  final CelestialObject? _object;
-
-  final IObservingEphemeris _astronomyService;
-
-  /// Calculate visibility graph data
-  int _generation = 0;
-
-  Future<void> calculateGraph() async {
-    if (!mounted) return;
-    final int generation = ++_generation;
-    state = const VisibilityGraphState(isLoading: true);
-
-    // Use the passed object
-    final CelestialObject? object = _object;
-
-    if (object == null) {
-      // If object is null, it might be loading or not found.
-      // We can check if the provider is loading, but since we are watching it in the provider,
-      // this notifier will be re-created when it loads.
-      // So if it's null here, it's either truly not found or still loading initial state.
-      // Let's assume loading if we don't have it yet, or "Object not found" if we want to be strict.
-      // But since we re-create on change, let's set error "Object not found" only if we are sure.
-      // Actually, if we are re-created, we start fresh.
-      state = state.copyWith(
-        isLoading: false,
-        error: 'Object not found',
-      );
-      return;
+    if (night is! NightInterval) {
+      return CurrentInput<VisibilityGraphData>.failed(key, const NoObservingNight(), availability: Availability.confirmedAbsence);
     }
-
-    try {
-      // Wait for context to be loaded
-      final AstrContext context = await _ref.read(astrContextProvider.future);
-
-      if (!mounted || generation != _generation) return;
-
-      // Calculate night window
-      final ObservingNight night = await _astronomyService.getObservingNight(
-        instant: context.selectedDate,
-        lat: context.location.latitude,
-        long: context.location.longitude,
-      );
-
-      if (!mounted || generation != _generation) return;
-      if (night is! NightInterval) {
-        state = state.copyWith(isLoading: false, error: const NoObservingNight().toString());
-        return;
-      }
-
-      // Calculate visibility graph
-      final Either<Failure, VisibilityGraphData> result = await _visibilityService.calculateVisibility(
-        object: object,
-        location: context.location,
-        startTime: night.start,
-        endTime: night.end,
-      );
-
-      if (!mounted || generation != _generation) return;
-      result.fold(
-        (Failure failure) => state = state.copyWith(
-          isLoading: false,
-          error: failure.message,
-        ),
-        (VisibilityGraphData graphData) => state = state.copyWith(
-          isLoading: false,
-          graphData: graphData,
-        ),
-      );
-    } catch (err) {
-      if (!mounted || generation != _generation) return;
-      state = state.copyWith(
-        isLoading: false,
-        error: 'Failed to get context: $err',
-      );
-    }
+    final Either<Failure, VisibilityGraphData> result = await visibility.calculateVisibility(
+      object: object,
+      location: observer.location,
+      startTime: night.start,
+      endTime: night.end,
+    );
+    return result.fold(
+      (Failure failure) => CurrentInput<VisibilityGraphData>.failed(key, failure, availability: Availability.unavailable),
+      (VisibilityGraphData data) => CurrentInput<VisibilityGraphData>.ready(key, data, availability: Availability.available),
+    );
+  } on Object catch (error) {
+    return CurrentInput<VisibilityGraphData>.failed(key, error, availability: Availability.unavailable);
   }
+});
 
-  /// Refresh graph data (e.g., when user changes location or time)
-  Future<void> refresh() async {
-    await calculateGraph();
-  }
-}
-
-/// Provider for visibility graph notifier
-/// Family provider to support multiple objects
-final StateNotifierProviderFamily<VisibilityGraphNotifier, VisibilityGraphState, String> visibilityGraphProvider =
-    StateNotifierProvider.family<VisibilityGraphNotifier, VisibilityGraphState, String>(
-  (StateNotifierProviderRef<VisibilityGraphNotifier, VisibilityGraphState> ref, String objectId) {
-    final IVisibilityService visibilityService = ref.read(visibilityServiceProvider);
-    // Watch context to trigger rebuild when location/date changes
-    ref.watch(astrContextProvider);
-    
-    final IObservingEphemeris astronomyService = ref.read(observingEphemerisProvider);
-    
-    // Watch object detail to trigger rebuild when object is loaded
-    final ObjectDetailState objectState = ref.watch(objectDetailNotifierProvider(objectId));
-    
-    return VisibilityGraphNotifier(visibilityService, astronomyService, ref, objectId, objectState.object);
-  },
-);
+/// The keyed projection screens read: pending for any key but the current one.
+final ProviderFamily<CurrentInput<VisibilityGraphData>, String> visibilityGraphStateProvider =
+    Provider.family<CurrentInput<VisibilityGraphData>, String>((Ref ref, String objectId) =>
+        settledForKey(ref.watch(visibilityGraphResultProvider(objectId)), ref.watch(visibilityGraphInputKeyProvider(objectId))));

@@ -10,14 +10,23 @@ import '../../../../core/design/astr_glass.dart';
 import '../../../../core/design/astr_graph.dart';
 import '../../../../core/design/astr_roles.dart';
 import '../../../../core/design/astr_spacing.dart';
+import '../../../../core/design/astr_widgets.dart';
+import '../../../../core/providers/observer_input_provider.dart';
+import '../../../astronomy/domain/entities/observing_night.dart';
 import '../../../dashboard/domain/entities/hourly_forecast.dart';
 import '../../../dashboard/presentation/providers/weather_provider.dart';
 import '../../domain/entities/graph_point.dart';
 import '../../domain/entities/visibility_graph_data.dart';
+import '../providers/rise_set_provider.dart';
 import '../providers/visibility_graph_notifier.dart';
 import 'visibility_graph_painter.dart';
 
 /// Object altitude, measured moon interference and available cloud forecasts.
+///
+/// The graph follows the shared place and date: a new selection is loading in
+/// the first frame, never the previous selection's points. It never waits for
+/// weather: the cloud layer joins when this place's hours cover the night, and
+/// the caption says why it is missing otherwise.
 class VisibilityGraphWidget extends ConsumerStatefulWidget {
   const VisibilityGraphWidget(
       {super.key, required this.objectId, this.tone = AstrTone.deepSpace});
@@ -39,12 +48,6 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      ref
-          .read(visibilityGraphProvider(widget.objectId).notifier)
-          .calculateGraph();
-    });
     _timer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -82,11 +85,16 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final VisibilityGraphState state =
-        ref.watch(visibilityGraphProvider(widget.objectId));
+    final CurrentInput<VisibilityGraphData> sky =
+        ref.watch(visibilityGraphStateProvider(widget.objectId));
+    // Retry is running: the same key reloads while its limitation stays.
+    final bool retrying =
+        sky.hasError && ref.watch(visibilityGraphResultProvider(widget.objectId)).isLoading;
+    final CurrentInput<List<HourlyForecast>> weather =
+        ref.watch(weatherHoursStateProvider);
     final List<HourlyForecast>? forecasts =
-        ref.watch(hourlyForecastProvider).valueOrNull;
-    final VisibilityGraphData? data = state.graphData;
+        weather.hasValue && !weather.hasError ? weather.value : null;
+    final VisibilityGraphData? data = sky.value;
     final bool hasCurve = data != null &&
         data.objectCurve.isNotEmpty &&
         data.objectCurve.last.time.isAfter(data.objectCurve.first.time);
@@ -97,15 +105,19 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
                 .subtract(const Duration(hours: 1))) &&
             !hour.time.isAfter(
                 data.objectCurve.last.time.add(const Duration(hours: 1))));
+    final bool showGraph = hasCurve && !sky.isLoading && !sky.hasError;
+    // The plotted graph keeps its fixed height. A status grows with the text
+    // scale instead, so it stays readable at 200 %.
+    final double frameHeight = showGraph
+        ? AstrGraph.height
+        : math.max(AstrGraph.height,
+            MediaQuery.textScalerOf(context).scale(AstrGraph.height));
     Widget body;
-    if (state.isLoading) {
+    if (sky.isLoading) {
       body = const AstrStatus(
           kind: AstrStatusKind.loading, title: 'Calculating visibility');
-    } else if (state.error != null) {
-      body = AstrStatus(
-          kind: AstrStatusKind.error,
-          title: 'Visibility unavailable',
-          detail: state.error);
+    } else if (sky.hasError) {
+      body = _problem(sky.error);
     } else if (!hasCurve) {
       body = const AstrStatus(
           kind: AstrStatusKind.empty,
@@ -129,15 +141,55 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
                   const AstrLegendItem(
                       label: 'CLOUD', kind: AstrLegendKind.cloud),
               ])),
-          AstrGraphFrame(wash: widget.tone, child: body),
-          if (hasCurve && !state.isLoading && state.error == null) ...<Widget>[
+          AstrGraphFrame(wash: widget.tone, height: frameHeight, child: body),
+          if (sky.hasError && canRetryCalculation(sky.error)) ...<Widget>[
+            Text(_problemDetail(sky.error),
+                textAlign: TextAlign.center, style: AstrText.labelSm),
+            Align(
+                child: AstrBusyAction(
+                    label: 'Retry',
+                    busy: retrying,
+                    onPressed: () => ref
+                        .invalidate(visibilityGraphResultProvider(widget.objectId)))),
+          ],
+          if (showGraph) ...<Widget>[
             AstrGraphAxis(
                 labels: _buildTimeLabels(
                     data.objectCurve.first.time, data.objectCurve.last.time)),
+            // Weather is a separate input: say whether it is still coming or
+            // could not cover this night.
             if (!hasCloud)
-              Text('Cloud forecast unavailable', style: AstrText.labelSm),
+              Text(
+                  weather.isLoading
+                      ? 'Cloud forecast loading'
+                      : 'Cloud forecast unavailable',
+                  style: AstrText.labelSm),
           ],
         ]);
+  }
+
+  String _problemDetail(Object? error) => error is ObjectInputMissing
+      ? 'The object could not be loaded.'
+      : 'The graph could not be calculated for this place and night.';
+
+  /// The graph's local limitation, inside the documented frame. A failure's
+  /// explanation and Retry sit under the frame, so the frame holds only the
+  /// short status; raw exception text never reaches the screen.
+  Widget _problem(Object? error) {
+    if (error is NoObservingNight) {
+      return const AstrStatus(
+          kind: AstrStatusKind.empty,
+          title: 'No night on this date',
+          detail: 'The Sun does not set here on this date, so there is no night to plot.');
+    }
+    if (error is ObjectInputUnsupported) {
+      return const AstrStatus(
+          kind: AstrStatusKind.unavailable,
+          title: 'Visibility not calculated',
+          detail: 'This catalogue entry has no sky position, so it cannot be plotted.');
+    }
+    return const AstrStatus(
+        kind: AstrStatusKind.error, title: 'Visibility unavailable');
   }
 
   Widget _buildGraph(VisibilityGraphData data, List<HourlyForecast>? clouds) =>

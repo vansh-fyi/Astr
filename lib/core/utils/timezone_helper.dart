@@ -51,7 +51,8 @@ class TimezoneHelper {
   ///
   /// Examples: "+5:30" (IST), "-8" (PST), "+0" (UTC/GMT).
   static String formatOffset(Duration offset) {
-    final int hours = offset.inHours;
+    // The sign is written once: inHours is already negative west of Greenwich.
+    final int hours = offset.inHours.abs();
     final int minutes = offset.inMinutes.remainder(60).abs();
     final String sign = offset.isNegative ? '-' : '+';
     if (minutes == 0) return '$sign$hours';

@@ -291,11 +291,17 @@ void main() {
       expect(find.text('--:--'), findsNothing);
       expect(find.text('Rise and set unavailable'), findsNothing,
           reason: 'a partial answer is not a failure and has no Retry');
+      expect(find.text('Retry'), findsNothing);
+    });
+
+    testWidgets('no determined time at all says it is unknown and offers no Retry',
+        (WidgetTester tester) async {
       await pump(tester,
           state: const ObjectDetailState(object: tObject),
           events: (ObserverInputKey? key) => times(key));
       expect(find.text('Rise and set unknown'), findsOneWidget);
       expect(find.text('Retry'), findsNothing);
+      expect(cells(tester).every((AstrTimeCell c) => c.state == AstrDataState.unavailable), isTrue);
     });
 
     testWidgets('an object with no sky position says so and offers no Retry', (WidgetTester tester) async {
@@ -313,9 +319,14 @@ void main() {
         (WidgetTester tester) async {
       await pump(tester,
           state: const ObjectDetailState(object: tObject),
-          events: (ObserverInputKey? key) => key != null && key.latitude == delhi.latitude
-              ? times(key, rise: DateTime.utc(2025, 1, 1, 6, 30), set: DateTime.utc(2025, 1, 1, 18))
-              : Completer<CurrentInput<ObjectEvents>>().future);
+          events: (ObserverInputKey? key) {
+            if (key != null && key.latitude == delhi.latitude) {
+              return times(key,
+                  rise: DateTime.utc(2025, 1, 1, 6, 30),
+                  set: DateTime.utc(2025, 1, 1, 18));
+            }
+            return Completer<CurrentInput<ObjectEvents>>().future;
+          });
       expect(cells(tester).first.time, '12:00');
       final FixedObserver observer = ProviderScope.containerOf(
               tester.element(find.byType(ObjectDetailScreen)))

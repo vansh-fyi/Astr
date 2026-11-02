@@ -21,6 +21,7 @@ import 'package:astr/features/catalog/domain/entities/visibility_graph_data.dart
 import 'package:astr/features/catalog/presentation/providers/catalog_repository_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/rise_set_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/visibility_graph_notifier.dart';
+import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
