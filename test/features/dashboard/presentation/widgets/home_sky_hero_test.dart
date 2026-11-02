@@ -97,11 +97,13 @@ void main() {
     expect(find.text('Light pollution data does not cover this place'), findsOneWidget);
   });
 
-  testWidgets('stale inputs keep the verdict and say so', (WidgetTester tester) async {
+  testWidgets('a usable verdict from stale inputs stays quiet: no badge (D-10)', (WidgetTester tester) async {
     final AstrSkyHero hero = await pump(tester, () async => DataEnvelope<SkyVerdict>(
         availability: Availability.stale, payload: tVerdict, reason: FailureReason.offline));
-    expect(hero.state, AstrHeroState.stale);
-    expect(find.text('Some inputs are out of date'), findsOneWidget);
+    expect(hero.state, AstrHeroState.data);
+    expect(find.text('Starry skies'), findsOneWidget);
+    expect(find.text('Some inputs are out of date'), findsNothing);
+    expect(find.text('Stale'), findsNothing);
   });
 
   testWidgets('while the verdict loads the hero says so', (WidgetTester tester) async {

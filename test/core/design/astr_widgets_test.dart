@@ -3,6 +3,7 @@
 // `.is-quiet`) and AstrRatingBars (`.app-rating`), and the visibility card
 // that is built from them. See website/content/components/visibility-card.mdx
 // and spinner.mdx (D-11 accent ring, D-13 startup star).
+import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_layout.dart';
 import 'package:astr/core/design/astr_opacity.dart';
 import 'package:astr/core/design/astr_roles.dart';
@@ -377,6 +378,73 @@ void main() {
       expect(find.byType(AstrSpinner), findsOneWidget);
       expect(find.byType(AstrPill), findsNothing);
       expect(_lit(tester, find.byType(AstrRatingBars)), 0);
+    });
+  });
+
+  group('AstrSkyHero', () {
+    Widget hero(AstrSkyHero child, {double scale = 1}) => MaterialApp(
+        home: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale), disableAnimations: true),
+            child: Scaffold(body: SingleChildScrollView(child: Center(child: child)))));
+
+    testWidgets('a routine verdict shows no maintenance label', (WidgetTester tester) async {
+      await tester.pumpWidget(hero(const AstrSkyHero(title: 'Starry skies', cause: 'Limited by the moon')));
+      expect(find.text('Starry skies'), findsOneWidget);
+      expect(find.text('Stale'), findsNothing);
+      expect(find.textContaining('Updated'), findsNothing);
+      expect(AstrHeroState.values.map((AstrHeroState s) => s.name), isNot(contains('stale')));
+    });
+
+    testWidgets('a material context disclosure stays beside the verdict', (WidgetTester tester) async {
+      await tester.pumpWidget(hero(const AstrSkyHero(
+          title: 'Starry skies', cause: 'Limited by the moon', note: 'Previous location: Keswick')));
+      expect(find.text('Previous location: Keswick'), findsOneWidget);
+    });
+
+    testWidgets('zero, one or many limitations stay local, one line each, with no Retry unless offered',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(hero(const AstrSkyHero(state: AstrHeroState.unavailable,
+          note: 'Weather unavailable for this place/time')));
+      expect(find.text('No verdict'), findsOneWidget);
+      expect(find.text('Weather unavailable for this place/time'), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
+      await tester.pumpWidget(hero(const AstrSkyHero(state: AstrHeroState.unavailable,
+          notes: <String>['Weather unavailable for this time', 'Light-pollution information is unavailable for this place.'])));
+      expect(find.text('Weather unavailable for this time'), findsOneWidget);
+      expect(find.text('Light-pollution information is unavailable for this place.'), findsOneWidget);
+    });
+
+    testWidgets('Retry runs once; while busy it is disabled and announces progress', (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      int presses = 0;
+      await tester.pumpWidget(hero(AstrSkyHero(state: AstrHeroState.unavailable,
+          note: 'Weather unavailable for this time', onRetry: () => presses++)));
+      await tester.tap(find.text('Retry'));
+      expect(presses, 1);
+      await tester.pumpWidget(hero(AstrSkyHero(state: AstrHeroState.unavailable,
+          note: 'Weather unavailable for this time', onRetry: () => presses++, retryBusy: true)));
+      expect(tester.widget<AstrGlassButton>(find.byType(AstrGlassButton)).onPressed, isNull);
+      await tester.tap(find.text('Retry'), warnIfMissed: false);
+      expect(presses, 1);
+      expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
+      expect(find.text('Weather unavailable for this time'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('long explanations reflow at 200% text without clipping', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(hero(
+          AstrSkyHero(state: AstrHeroState.unavailable, onRetry: () {}, notes: const <String>[
+            'Observing guidance is unavailable without weather data.',
+            'Light-pollution information is unavailable for this place.',
+          ]),
+          scale: 2));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Observing guidance is unavailable without weather data.'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
     });
   });
 }

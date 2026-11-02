@@ -368,6 +368,47 @@ void main() {
           const Offset(AstrSpace.f21, AstrSpace.f3));
       expect(presses, 2);
     });
+    testWidgets('a busy Retry is disabled, announces progress and cannot submit twice',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      int presses = 0;
+      await tester.pumpWidget(host(AstrStatus(
+          kind: AstrStatusKind.unavailable,
+          title: 'Weather unavailable for this time',
+          actionLabel: 'Retry',
+          actionBusy: true,
+          onAction: () => presses++)));
+      expect(tester.widget<AstrGlassButton>(find.byType(AstrGlassButton)).onPressed, isNull);
+      await tester.tap(find.text('Retry'), warnIfMissed: false);
+      await tester.tapAt(tester.getTopLeft(find.widgetWithText(AstrHitTarget, 'Retry')) + const Offset(AstrSpace.f3, AstrSpace.f3));
+      expect(presses, 0);
+      expect(find.bySemanticsLabel(RegExp('Retry')), findsOneWidget);
+      expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
+      // The title stays: a busy Retry does not replace the explanation.
+      expect(find.text('Weather unavailable for this time'), findsOneWidget);
+      semantics.dispose();
+    });
+    testWidgets('a long explanation wraps inside the measure at 200% text and keeps Retry',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(theme: AstrTheme.dark,
+          builder: (BuildContext context, Widget? child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(2)), child: child!),
+          home: const Scaffold(body: SingleChildScrollView(child: AstrStatus(
+              kind: AstrStatusKind.unavailable,
+              title: 'Observing guidance is unavailable without weather data.',
+              detail: 'Light-pollution information is unavailable for this place.',
+              actionLabel: 'Retry',
+              actionBusy: true,
+              onAction: _noop)))));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Light-pollution information is unavailable for this place.'), findsOneWidget);
+      expect(tester.getSize(find.byType(AstrStatus)).width, lessThanOrEqualTo(390));
+      expect(find.text('Retry'), findsOneWidget);
+    });
   });
   group('AstrToast', () {
     testWidgets('an empty message shows no toast shell',
@@ -568,3 +609,5 @@ void main() {
     });
   });
 }
+
+void _noop() {}
