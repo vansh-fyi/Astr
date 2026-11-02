@@ -2,7 +2,7 @@ export const meta = {
   title: "Graphs",
   group: "Sky science",
   description:
-    "What every graph and readout in the app plots, how each value is calculated, and what it means for the night, including the ones that are mock or unused.",
+    "What every graph and readout in the app plots, how each value is calculated, and what it means for the night, and which first-pass graphs were removed.",
   sections: [
     { id: "inventory", title: "What exists" },
     { id: "axis", title: "Shared conventions" },
@@ -11,8 +11,8 @@ export const meta = {
     { id: "sheet", title: "The rest of the atmospherics sheet" },
     { id: "object", title: "Object visibility graph" },
     { id: "cards", title: "Dashboard readouts" },
-    { id: "labels", title: "Three label sets for one zone" },
-    { id: "unused", title: "Mock and unused" },
+    { id: "labels", title: "Label sets for one sky" },
+    { id: "unused", title: "Removed and not drawn" },
     { id: "target", title: "What each becomes" },
     { id: "implementation", title: "Implementation" },
   ],
@@ -24,17 +24,16 @@ export const meta = {
   head={["Surface", "Where", "Data behind it", "Status"]}
   rows={[
     ["Conditions graph", "atmospherics sheet", "hourly cloud cover, the moon's altitude, the prime-view window", "real"],
-    ["Rise and set cards", "atmospherics sheet", "ephemeris sunrise, sunset, moonrise and moonset", "real"],
-    ["Seeing, darkness, humidity and temperature tiles", "atmospherics sheet", "current forecast hour, zone and moon", "real"],
+    ["Rise and set times", "atmospherics sheet", "ephemeris sunrise, sunset, moonrise and moonset for the observed place and date", "real"],
+    ["Seeing, darkness, humidity and temperature readouts", "atmospherics sheet", "the selected hour's weather; darkness from this place's zone and the Moon", "real"],
     ["Hourly forecast list", "atmospherics sheet", "hourly forecast", "real"],
     ["Object visibility graph", "object detail screen", "the object's altitude, a moon value, hourly cloud cover", "real"],
     ["Cloud bar, visibility and moon cards, highlights", "home screen", "forecast, zone, ephemeris", "real"],
-    ["Altitude graph", "nowhere", "a sine wave and a fixed shape", "mock and unused"],
-    ["Cloud cover graph painter", "nowhere", "hourly cloud cover", "unused"],
+    ["First-pass altitude graph, cloud cover graph painter, darkness card, zone bar and Bortle-style card", "deleted", "none; the app draws the shared graph helpers and readouts instead", "removed"],
   ]}
 />
 
-The sections below follow the code. Colours are given by role, because the interface is being redesigned and today's colours come from a default palette that the design system replaces.
+The sections below follow the code. Colours are given by design-system tone and stop: the app draws every graph through `AstrGraphColors` and the shared `AstrGraph` helpers.
 
 </DocSection>
 
@@ -56,11 +55,11 @@ This is the graph at the top of the atmospherics sheet. It answers one question:
 <DocTable
   head={["Layer", "What it plots", "Vertical scale", "Meaning"]}
   rows={[
-    ["Cloud cover (legend CLOUD COVER, faint white)", "the hourly cloud forecast as a filled area", "0% at the bottom, 100% at the top of the plot", "the higher the area, the cloudier; a flat low line is a clear night"],
-    ["Moon (legend MOON, indigo)", "the **moon's altitude** above the horizon, from the same trajectory the moon's own page uses, floored at 0", "0° at the bottom, 90° at the top", "the area is where the moon is up; a tall area means a high moon"],
-    ["Moonrise marker", "a short line, a dot and the words MOON RISE at the time the moon rises, if that is inside the window", "low in the plot", "after this the moon starts to wash out faint objects"],
-    ["Prime view", "a highlighted band with a badge over the best window", "full height", "the stretch the app recommends (next section)"],
-    ["Now", "a line labelled NOW", "full height", "the current time"],
+    ["Cloud cover (legend CLOUD COVER, space grey fifty at low opacity)", "the hourly cloud forecast as a filled area", "0% at the bottom, 100% at the top of the plot", "the higher the area, the cloudier; a flat low line is a clear night"],
+    ["Moon (legend MOON, deep space: area at stop 300, line at stop 200)", "the **moon's altitude** above the horizon, from the same trajectory the moon's own page uses, floored at 0", "0° at the bottom, 90° at the top", "the area is where the moon is up; a tall area means a high moon"],
+    ["Moonrise marker (aurora pink)", "a short line, a dot and the words MOON RISE at the time the moon rises, if that is inside the window", "low in the plot", "after this the moon starts to wash out faint objects"],
+    ["Prime view (aurora green)", "a highlighted band with a badge over the best window", "full height", "the stretch the app recommends (next section)"],
+    ["Now (sodium airglow)", "a line labelled NOW", "full height", "the current time"],
   ]}
 />
 
@@ -69,7 +68,7 @@ This is the graph at the top of the atmospherics sheet. It answers one question:
   <AppLegend items={[{ label: "Cloud cover", kind: "cloud" }, { label: "Moon altitude", kind: "moon" }, { label: "Prime view", kind: "prime" }, { label: "Now", kind: "now" }]} />
 </Gallery>
 
-The sample night above is drawn by the same code as the app's graph. See [App components](/components/conditions-graph) for the layer variants.
+The sample night above is drawn by the site's React graph, a parallel implementation of the app's Flutter graph that shares its geometry, markers and colours. See [App components](/components/conditions-graph) for the layer variants.
 
 **Reading it.** You want a low cloud area and the moon area either absent or low. A tall moon area under low cloud means a bright, high moon. A prime-view band that sits where the moon area is zero is the best case.
 
@@ -108,15 +107,15 @@ The weights 0.7 and 0.3 and the cut-off 0.8 are fixed numbers with no stated bas
 
 <DocSection id="sheet" title="The rest of the atmospherics sheet">
 
-**Rise and set cards.** Four cards in a row: SUNRISE, SUNSET, MOONRISE and MOONSET, as local times from the ephemeris.
+**Rise and set times.** Four cells in a row under RISE AND SET: SUNRISE, SUNSET, MOONRISE and MOONSET, from the ephemeris for the selected date, in the observed place's time zone. They are loading until the day's events are known and read unavailable if they cannot be determined, never an empty time.
 
-**Tiles.** Four tiles in two columns, all for the current forecast hour:
+**Readouts.** Four readouts in a responsive grid, each following its own input (see [Readout](/components/readout)). Seeing, humidity and temperature are the selected hour's weather; darkness needs this place's zone and the Moon, so it stays through a weather outage:
 
 <DocTable
-  head={["Tile", "Value", "Bar and colour"]}
+  head={["Readout", "Value", "Meter"]}
   rows={[
-    ["Seeing", "1 to 10 and a label, from the ground-weather proxy (see [Weather and clouds](/weather-clouds))", "bar is score over 10; light green from 8, amber from 5, faint white below 5"],
-    ["Darkness", "sky brightness in mag/arcsec² and a label", "bar maps 17 to 22 onto empty to full; colour from the label"],
+    ["Seeing", "1 to 10 and a label, from the ground-weather proxy (see [Weather and clouds](/weather-clouds))", "score over 10, drawn in the accent; the meter does not change colour with the score"],
+    ["Darkness", "sky brightness in mag/arcsec² and a label", "maps 17 to 22 onto empty to full, drawn in the accent; the label carries the meaning"],
     ["Humidity", "percent", "none"],
     ["Temp", "degrees Celsius", "none"],
   ]}
@@ -124,7 +123,7 @@ The weights 0.7 and 0.3 and the cut-off 0.8 are fixed numbers with no stated bas
 
 The darkness value is the zone's sky brightness minus a moon penalty of $4 \times i \times \sin(a)$ while the moon is up, where $i$ is the illuminated fraction and $a$ the moon's altitude. Its labels are Excellent from 21.5, Good from 21.0, Fair from 20.0, Poor from 19.0 and Very Poor below. The penalty is a heuristic, not a physical model; the [sky model](/sky-brightness) replaces it.
 
-**Hourly forecast list.** Up to 24 rows starting from half an hour ago. Each row shows the time, cloud cover in percent, temperature, wind speed and the seeing label, and the current hour is highlighted.
+**Hourly forecast list.** Up to 24 rows starting from half an hour before the selected time (the current time when no time is selected). Each row shows the time in the observed place's zone, cloud cover in percent, temperature, wind speed and the seeing label, and the hour holding the current instant is marked Now.
 
 </DocSection>
 
@@ -135,13 +134,13 @@ This is the graph on an object's detail screen, titled Visibility. It answers: *
 <DocTable
   head={["Layer", "What it plots", "Vertical scale", "Meaning"]}
   rows={[
-    ["Cloud (legend CLOUD, faint white)", "the hourly cloud forecast as a smooth filled area behind everything, with a stroke", "0% at the bottom, 100% at the top of the plot", "as on the conditions graph"],
-    ["Moon (legend MOON, indigo)", "the **moon value**: the moon's altitude times its illuminated fraction while it is up, 0 otherwise", "0 at the bottom; a value of 90 reaches 70% of the plot height", "higher means a brighter, higher moon; a thin crescent stays flat even when high"],
-    ["Object (legend OBJECT, blue)", "the object's altitude, every 15 minutes", "0° at the bottom; 90° reaches 70% of the plot height", "the higher the line, the less air the light crosses"],
+    ["Cloud (legend CLOUD, space grey fifty at low opacity)", "the hourly cloud forecast as a smooth filled area behind everything, with a stroke", "0% at the bottom, 100% at the top of the plot", "as on the conditions graph"],
+    ["Moon (legend MOON, deep space: area at stop 300, line at stop 200)", "the **moon value**: the moon's altitude times its illuminated fraction while it is up, 0 otherwise", "0 at the bottom; a value of 90 reaches 70% of the plot height", "higher means a brighter, higher moon; a thin crescent stays flat even when high"],
+    ["Object (legend OBJECT, the object tone, deep space by default)", "the object's altitude, every 15 minutes", "0° at the bottom; 90° reaches 70% of the plot height", "the higher the line, the less air the light crosses"],
     ["Peak", "a dot at the highest point inside the window", "as the object", "the best moment for altitude"],
     ["Current position", "a dot on the curve at the current time, by linear interpolation", "as the object", "where the object is right now"],
-    ["Now", "an orange line that fades out downward, with a NOW label", "below the top badge", "the current time"],
-    ["Moonrise", "a marker with the words MOON RISE", "low in the plot", "when the moon rises"],
+    ["Now", "a sodium airglow line that fades out downward, with a NOW label", "below the top badge", "the current time"],
+    ["Moonrise (aurora pink)", "a marker with the words MOON RISE", "low in the plot", "when the moon rises"],
   ]}
 />
 
@@ -149,7 +148,7 @@ The graph stops at 70% of its height for 90° so that peak and labels have room.
 
 <Gallery column>
   <AppObjectGraph />
-  <AppObjectGraph variant="altitude" tone="amber" />
+  <AppObjectGraph variant="altitude" tone="sodium-airglow" />
 </Gallery>
 
 Both variants as the app draws them: the full visibility graph above and the single-curve altitude graph below. Move over either to scrub. See [App components](/components/object-graph) for the controls and the horizon view.
@@ -167,10 +166,9 @@ Both variants as the app draws them: the full visibility graph above and the sin
 <DocTable
   head={["Readout", "What it shows", "How it is calculated"]}
   rows={[
-    ["Cloud bar", "cloud cover, with a bar filled to the percentage", "the current hour for today, or the day's average for another date"],
-    ["Visibility card", "a sky type, and five bars", "zone to bars: 5 minus the floor of (zone minus 1) over 2, clamped 0 to 5, so zones 1 and 2 give 5 bars, 3 and 4 give 4, 5 and 6 give 3, 7 and 8 give 2, and 9 gives 1"],
-    ["Zone and brightness bar", "the zone number and the sky brightness in mag/arcsec², with a short label", "straight from the zone data"],
-    ["Darkness card", "a label, the sky brightness and a figure called Ratio", "zone data; the figure is shown only when above zero, and it is in fact the radiance in nW/cm²/sr, because of the naming mix-up on [Zone scale](/zone-scale)"],
+    ["Cloud bar", "cloud cover, with a bar filled to the percentage", "the selected hour's forecast for the observed place; loading for a new place or hour, and a local explanation with Retry (only when it can help) when the weather cannot support the hour"],
+    ["Visibility card", "the zone as a pill (Zone 3, or No data), a sky type, the sky brightness in MPSAS and five bars", "zone to bars: 5 minus the floor of (zone minus 1) over 2, clamped 0 to 5, so zones 1 and 2 give 5 bars, 3 and 4 give 4, 5 and 6 give 3, 7 and 8 give 2, and 9 gives 1"],
+    ["Darkness readout", "the sky brightness in mag/arcsec², a label and a meter", "this place's zone brightness minus the Moon penalty above; unavailable without the zone or the Moon's position (see the Atmospherics sheet above)"],
     ["Moon cards", "a moon picture, the phase name and the illuminated percentage", "the illuminated fraction times 100, and the phase angle in the bands below"],
     ["Highlights", "up to three objects worth seeing tonight", "see below"],
   ]}
@@ -197,34 +195,29 @@ Both variants as the app draws them: the full visibility graph above and the sin
 
 </DocSection>
 
-<DocSection id="labels" title="Three label sets for one zone">
+<DocSection id="labels" title="Label sets for one sky">
 
-The same zone gets different words in different places, and one set still uses Bortle-style names.
+The same sky gets different words in different places. No label on the dashboard uses a Bortle-style name. Older Bortle-named logic remains in the code, for example in the Forecast rating, and Forecast is not part of this page.
 
 <DocTable
-  head={["Zone", "Visibility card and zone bar (the card adds the word Sky)", "Darkness card"]}
+  head={["Zone", "Visibility card (the card adds the word Sky)"]}
   rows={[
-    ["1", "Dark Sky", "Excellent"],
-    ["2", "Dark Sky", "Truly Dark"],
-    ["3", "Rural", "Rural"],
-    ["4", "Rural", "Rural/Suburban"],
-    ["5", "Suburban", "Suburban"],
-    ["6", "Suburban", "Bright Suburban"],
-    ["7", "Urban", "Suburban/Urban"],
-    ["8", "Urban", "City"],
-    ["9", "Urban", "Inner City"],
+    ["1 and 2", "Dark Sky"],
+    ["3 and 4", "Rural Sky"],
+    ["5 and 6", "Suburban Sky"],
+    ["7 to 9", "Urban Sky"],
   ]}
 />
 
-The home screen's sky state (see [Sky states](/sky-states)) is a third description of the same sky. A redesign should use one vocabulary.
+The darkness readout does not use the zone's words. It labels the computed sky brightness: Excellent from 21.5, Good from 21.0, Fair from 20.0, Poor from 19.0 and Very Poor below. The home screen's sky state (see [Sky states](/sky-states)) is a third description of the same sky. A redesign should use one vocabulary.
 
 </DocSection>
 
-<DocSection id="unused" title="Mock and unused">
+<DocSection id="unused" title="Removed and not drawn">
 
-- **Altitude graph.** A widget that draws a sine wave with a peak at 80°, a hard-coded "now" a fifth of the way along and fixed 18:00 to 06:00 labels. Its cloud background is a fixed shape. It is not used by any screen and shows no real data.
-- **Cloud cover graph painter.** Draws hourly cloud cover with a "NOW" line, but nothing uses it.
+- **Removed first-pass widgets.** A sine-wave altitude graph with a hard-coded now line and fixed labels, a cloud cover graph painter that nothing used, the darkness card, the zone bar and the first-pass moon card were deleted in the design-system migration. The app now draws the shared graph helpers and readouts.
 - **Optimal windows.** Computed for every object and never drawn (above).
+- **A hard-coded Bortle provider.** `bortleProvider` returns a fixed class 4 with a TODO, and no screen reads it. It is not a lookup and is not used for any label.
 
 </DocSection>
 

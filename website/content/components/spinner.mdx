@@ -21,9 +21,9 @@ The star is the `star` glyph of the shared icon set, the exact `CupertinoIcons.s
   ["prefers-reduced-motion", "MediaQuery.disableAnimations", "No ongoing rotation when motion is reduced; the name stays."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
-  ["Ring size", "--spacing-f13", "AstrSpace.f13", "Cards, hero, highlights, readouts, location sheet and status"],
+  ["Ring size", "--spacing-f13", "AstrSpace.f13", "Cards, hero, highlights, readouts, status bodies and the Forecast rating"],
   ["Ring stroke", "--spacing-f2", "AstrSpace.f2", "Shared loading mark"],
-  ["Star size", "--spacing-f21", "AstrSize.icon", "Startup composition (screen adoption follows the startup wiring)"],
+  ["Star size", "--spacing-f21", "AstrSize.icon", "AstrStartup, drawn by the startup route (SplashScreen) and by BootstrapHost when required startup work fails"],
   ["Colour", "--c-accent", "AstrRoles.accent", "Both shapes; the Loading name carries the meaning under the red overlay"],
   ["Turn", "app-spin 1s linear", "AnimationController, 1 s repeat", "Stopped by reduced motion"],
 ]} /></DocSection>
