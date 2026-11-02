@@ -31,7 +31,7 @@ The launch catalogue has to be broad and cost nothing to run. So the app has no 
 
 All three return the same thing to the screen: a list of stable object identifiers, plus a state that says how complete the answer is. Local results show at once. Remote results merge in when they arrive.
 
-This page is a prototype of the logic and a record of measurements taken on a laptop. **Nothing here is built into the app, and none of it was measured on a phone.**
+This page is a prototype of the logic and a record of measurements taken on a laptop. **None of the three paths is built into the app, and none of it was measured on a phone.** The one part the app does implement today is the state vocabulary on object detail, described under [Identity and states](#identity).
 
 </DocSection>
 
@@ -58,6 +58,18 @@ Results carry connectivity separately from completeness. The prototype states ar
   ["incomplete coverage, failure or truncation, with usable results", "`partial`"],
   ["scope cannot be answered, no usable results", "`unavailable`"],
 ]} />
+
+**What object detail does today.** The app's detail screen reads one object through `getObjectData`, which returns an envelope with the source's provenance. The bundled seed that serves it lists 32 objects, so it is not one of the three paths above and not a catalogue. The distinctions above hold there too:
+
+<DocTable head={["Lookup outcome", "Envelope", "Retry"]} rows={[
+  ["the object is listed", "`available`, with the source and schema version", "none needed"],
+  ["the seed does not list the id", "`missingCoverage`. A small starter set says nothing about the wider catalogue, so this is never absence", "no: it is an answer"],
+  ["a complete, authoritative source does not list the id", "`confirmedAbsence`. The seed never produces this, and no such source is adopted yet", "no: it is an answer"],
+  ["offline, timeout, rate limit or provider failure", "`unavailable`, with the reason", "yes, unless the request is unsupported or denied"],
+  ["unreadable data, or a payload that is not the object asked for", "`corrupt`", "yes; it never becomes absence"],
+]} />
+
+The screen keeps the object's identity facts (name, type, magnitude) while the place or date changes, and replaces only what depends on the observer. Search, listing and the recent list are unchanged.
 
 HTTP success alone never establishes coverage. Keep source, release, query mode, pagination and failure reasons alongside results. Offline connectivity is distinct from an unavailable upstream service. A confirmed empty answer applies only to the declared scope; only validated complete misses may be briefly cached. Corrupt responses, timeouts and unsupported queries never become absence. The full adapter and cache contract is in the catalogue specification.
 
@@ -218,6 +230,12 @@ The raw numbers are in `docs/data/catalogue-paths-measurements.json`, copied int
 <DocSection id="implementation" title="Implementation">
 
 The prototype is a Python script, with a Dart port of its pure logic. Run `npm run check:catalogue` to execute both sets of offline contract vectors and corruption checks. This requires Python and Dart and makes no network requests. Website builds do not execute these tests; `npm run check` separately verifies source-copy consistency.
+
+The app's object detail lookup, cut out of the real file:
+
+<SourceExcerpt file="lib/features/catalog/data/repositories/catalog_repository_impl.dart" symbols={["CatalogObjectSource", "getObjectData"]} />
+
+The prototype's pure logic follows.
 
 <CodeTabs labels={["Python", "Dart"]} second={<SourceExcerpt file="scripts/astr_catalogue_paths.dart" symbols={["normalise", "routeQuery", "availability", "lookupId"]} />}>
 
