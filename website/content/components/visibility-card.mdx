@@ -71,7 +71,7 @@ AstrCardPair(
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card", ".app-card.is-mini", ".app-card-pair", ".app-card-pair > .app-card.is-mini", ".app-card-head", ".app-vis-body", ".app-vis-label", ".app-zone-pill", ".app-rating", ".app-rating i", ".app-rating i.on"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab starts with <code>AstrVisibilityCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrVisibilityCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own. On Home it reads <code>VisibilityState.guidanceFor(place)</code> for the selected place: a zone still loading, or settled for another place, is loading, so a new place never shows the previous zone. A compatible stale zone is shown as data, with no routine age notice (D-10). A measurement that is not valid is unavailable, never Zone 1 or 0.00 MPSAS.</DocNote>
 
 </DocSection>
 
@@ -99,7 +99,7 @@ AstrCardPair(
     "state",
     "\"data\" | \"stale\" | \"loading\" | \"unavailable\" / AstrDataState",
     "data",
-    "Stale keeps the value and adds its age. Loading shows the spinner. Unavailable shows No data and the reason. Neither lights a bar."
+    "Stale keeps the value and adds its age, for an age that materially changes how the zone reads; the app shows a compatible stale zone as data and does not use stale for routine refresh. Loading shows the spinner. Unavailable shows No data and the reason. Neither lights a bar."
   ],
   [
     "note",

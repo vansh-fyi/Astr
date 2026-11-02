@@ -16,6 +16,8 @@ export const meta = {
 
 <Gallery>
   <AppConditionsCard />
+  <AppConditionsCard subtitle="Reading the sky" cloud={null} cloudState="loading" timesState="loading" />
+  <AppConditionsCard subtitle="Sky data is missing" cloud={null} cloudState="error" cloudMessage="Weather unavailable for this place/time" timesState="unavailable" />
 </Gallery>
 
 </DocSection>
@@ -41,6 +43,8 @@ export const meta = {
 
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/conditions_card.dart" symbols={["ConditionsCard"]} />
 
+<SourceExcerpt file="lib/features/dashboard/presentation/providers/home_facts_provider.dart" symbols={["dayEventsInputKeyProvider", "dayEventsResultProvider", "NightFacts", "nightFactsResultProvider"]} />
+
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppConditionsCard cloud={12} title="Tonight" subtitle="8 dark hours, moon down" />`} />
 
@@ -49,7 +53,7 @@ export const meta = {
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card", ".app-card.is-conditions", ".app-card-head", ".app-cells", ".app-cell"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab starts with <code>AstrConditionsCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrConditionsCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own. Each region follows its own keyed input. The times are keyed by place and the place's local date, the facts by place and observing night, and both are astronomy, so they never wait for weather or the zone. The cloud cell is the selected hour's weather. A new place or date replaces only the regions that depend on it, in the same frame, and a late reply for the previous selection is dropped. A failed calculation reads Unavailable; <code>--:--</code> means the calculated day has no such event.</DocNote>
 
 </DocSection>
 
@@ -63,7 +67,7 @@ export const meta = {
     "title, subtitle",
     "string / String",
     "Tonight, 8 dark hours, moon down",
-    "Tonight or the selected night, with the dark hours and moon time from the sky model."
+    "Tonight or the selected night, with the dark hours and moon time from the Sun's and Moon's altitudes (nightFactsStateProvider), with the sky model's thresholds. Reading the sky while they are calculated."
   ],
   [
     "cloud",
@@ -81,10 +85,17 @@ export const meta = {
   ],
   [
     "times",
-    "riseSetProvider",
-    "object",
+    "sunrise, sunset, moonrise, moonset",
+    "object / String?",
     "sample",
-    "Sunrise, sunset, moonrise, moonset."
+    "Local times, already formatted. A missing time is --:--: the calculated day has no such event. The app reads dayEventsStateProvider."
+  ],
+  [
+    "timesState",
+    "timesState",
+    "\"data\" | \"loading\" | \"unavailable\" / AstrDataState",
+    "data",
+    "Loading shows the shared spinner in each cell, never a previous time. Unavailable says so, for a failed calculation. Times are calculated, so there is no stale state."
   ]
 ]}
 />
@@ -125,6 +136,12 @@ export const meta = {
     "--spacing-f55 high, --radius-f13",
     "AstrSize.control, AstrRadius.f13",
     "same, through AstrConditionsCard"
+  ],
+  [
+    "Time cell loading, unavailable",
+    ".app-spinner (f13, accent), --text-s-2",
+    "AstrSpinner, AstrType.sNeg2",
+    "AstrTimeCell(state:) from timesState: loading while the day's times are calculated, Unavailable when that failed"
   ]
 ]}
 />

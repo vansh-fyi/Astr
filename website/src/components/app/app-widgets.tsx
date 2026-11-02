@@ -213,12 +213,24 @@ export function AppCardPair({ children }: { children: ReactNode }) {
   return <div className="app-ui app-card-pair">{children}</div>;
 }
 
-/** One of the four rise and set cells of the conditions card. */
-export function AppTimeCell({ label, time }: { label: string; time?: string }) {
+/** What a rise or set cell can show. Times are calculated, so there is no stale state. */
+export type AppTimeCellState = "data" | "loading" | "unavailable";
+
+/**
+ * One of the four rise and set cells of the conditions card. A missing time in data is `--:--`: the day has no such
+ * event. Loading shows the shared spinner and unavailable says so, so neither reads as "no event".
+ */
+export function AppTimeCell({ label, time, state = "data" }: { label: string; time?: string; state?: AppTimeCellState }) {
   return (
     <div className="app-cell">
       <span className="app-label-sm">{label}</span>
-      <span className="app-label-md">{time ?? "--:--"}</span>
+      {state === "loading" ? (
+        <AppSpinner />
+      ) : state === "unavailable" ? (
+        <span className="app-label-sm">Unavailable</span>
+      ) : (
+        <span className="app-label-md">{time ?? "--:--"}</span>
+      )}
     </div>
   );
 }
@@ -228,6 +240,7 @@ export function AppConditionsCard({
   title = "Tonight",
   subtitle = "8 dark hours, moon down",
   cloud = 12,
+  timesState = "data",
   cloudState = "data",
   cloudMessage,
   onCloudRetry,
@@ -236,6 +249,8 @@ export function AppConditionsCard({
   title?: string;
   subtitle?: string;
   cloud?: number | null;
+  /** The four cells' state: loading while the day's times are calculated, unavailable when that failed. */
+  timesState?: AppTimeCellState;
   cloudState?: "data" | "loading" | "error";
   cloudMessage?: string;
   onCloudRetry?: () => void;
@@ -252,10 +267,10 @@ export function AppConditionsCard({
       </div>
       <AppCloudBar value={cloud} state={cloudState} message={cloudMessage} onRetry={onCloudRetry} />
       <div className="app-cells">
-        <AppTimeCell label="SUNRISE" time={times.sunrise} />
-        <AppTimeCell label="SUNSET" time={times.sunset} />
-        <AppTimeCell label="MOONRISE" time={times.moonrise} />
-        <AppTimeCell label="MOONSET" time={times.moonset} />
+        <AppTimeCell label="SUNRISE" time={times.sunrise} state={timesState} />
+        <AppTimeCell label="SUNSET" time={times.sunset} state={timesState} />
+        <AppTimeCell label="MOONRISE" time={times.moonrise} state={timesState} />
+        <AppTimeCell label="MOONSET" time={times.moonset} state={timesState} />
       </div>
     </div>
   );

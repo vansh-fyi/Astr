@@ -8,43 +8,34 @@ import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/providers/observer_input_provider.dart';
-import '../../../catalog/domain/entities/celestial_object.dart';
-import '../../../catalog/presentation/providers/object_detail_notifier.dart';
-import '../../../catalog/presentation/providers/rise_set_provider.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/observer_timezone.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../domain/entities/weather.dart';
-import '../../domain/logic/sky_verdict.dart';
-import '../providers/sky_verdict_provider.dart';
+import '../providers/home_facts_provider.dart';
 import '../providers/weather_provider.dart';
 import 'atmospherics_sheet.dart';
 
 /// Home's conditions card: maps the night's facts, weather and rise/set times
 /// to the documented [AstrConditionsCard]. The verdict itself is the hero's;
 /// the card states the dark hours and moon time, or why they are missing.
+///
+/// Each region follows its own keyed input, so a new place or date replaces
+/// only what depends on it, in the same frame: the facts and times are
+/// astronomy and never wait for weather; the cloud cell is the hour's weather.
 class ConditionsCard extends ConsumerWidget {
   const ConditionsCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final CurrentInput<Weather> weather = ref.watch(weatherInputStateProvider);
-    final CurrentInput<SkyVerdict> verdict = ref.watch(skyVerdictStateProvider);
+    final CurrentInput<NightFacts> facts = ref.watch(nightFactsStateProvider);
+    final CurrentInput<DayEvents> events = ref.watch(dayEventsStateProvider);
     final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
 
     final String title = observer == null || observer.isCurrentTime
         ? 'Tonight'
         : 'Selected night';
-    final String subtitle =
-        verdict.isLoading ? 'Reading the sky' : _facts(verdict.value);
-
-    Map<String, DateTime?>? times(String id) {
-      final CelestialObject? object =
-          ref.watch(objectDetailNotifierProvider(id)).object;
-      return object == null
-          ? null
-          : ref.watch(riseSetProvider(object)).valueOrNull;
-    }
 
     // Event times are shown in the observed place's time zone, not the phone's.
     String? local(DateTime? instant) {
@@ -53,12 +44,11 @@ class ConditionsCard extends ConsumerWidget {
       return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
     }
 
-    final Map<String, DateTime?>? sun = times('sun');
-    final Map<String, DateTime?>? moon = times('moon');
+    final DayEvents? times = events.value;
 
     return AstrConditionsCard(
       title: title,
-      subtitle: subtitle,
+      subtitle: facts.isLoading ? 'Reading the sky' : _facts(facts.value),
       cloud: weather.value?.cloudCover,
       cloudState: weather.hasValue
           ? AstrCloudBarState.data
@@ -70,10 +60,15 @@ class ConditionsCard extends ConsumerWidget {
       onCloudRetry: weather.hasError && weather.retryable
           ? () => unawaited(ref.read(weatherProvider.notifier).refresh())
           : null,
-      sunrise: local(sun?['rise']),
-      sunset: local(sun?['set']),
-      moonrise: local(moon?['rise']),
-      moonset: local(moon?['set']),
+      timesState: events.isLoading
+          ? AstrDataState.loading
+          : times == null
+              ? AstrDataState.unavailable
+              : AstrDataState.data,
+      sunrise: local(times?.sunrise),
+      sunset: local(times?.sunset),
+      moonrise: local(times?.moonrise),
+      moonset: local(times?.moonset),
       onExplore: () => showAstrSheet<void>(
           context: context, builder: (_) => const AtmosphericsSheet()),
     );
@@ -92,7 +87,7 @@ class ConditionsCard extends ConsumerWidget {
   }
 
   /// Dark hours and moon time over them (docs/astr_sky_synthesis.md, Moon time).
-  static String _facts(SkyVerdict? v) {
+  static String _facts(NightFacts? v) {
     if (v == null) return 'Sky data is missing';
     if (!v.hasAstronomicalNight) return 'No astronomical night';
     final String hours =

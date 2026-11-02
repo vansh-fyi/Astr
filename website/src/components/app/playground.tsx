@@ -9,7 +9,7 @@ import { AppNavBar, type NavTab } from "./app-nav-bar";
 import { TONE_LABEL, dartTone, type Tone } from "./tokens";
 import { AppCloudCoverGraph, AppConditionsGraph } from "./app-graphs";
 import { AppObjectGraph } from "./app-object-graph";
-import { AppStage, AppCloudBar, AppConditionsCard, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type SkyStateKey, moonPhase } from "./app-widgets";
+import { AppStage, AppCloudBar, AppConditionsCard, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type AppTimeCellState, type SkyStateKey, moonPhase } from "./app-widgets";
 
 type Opt = { value: string; label?: string };
 type Control =
@@ -35,6 +35,10 @@ const SKY_IMAGE: Record<string, string> = {
   milkyWayVisible: "milky_way", starrySkies: "starry_sky", planetsVisible: "planets",
   fewStars: "few_stars", cloudy: "cloudy", tooMuchLight: "excessive_light_pollution",
 };
+
+/** The conditions card's facts line: Reading the sky while the times load, else the night's dark hours. */
+const conditionsSubtitle = (v: Values): string =>
+  v.times === "loading" ? "Reading the sky" : v.times === "unavailable" ? "Sky data is missing" : v.night === "polar" ? "No astronomical night" : v.night === "cloudy" ? "7 dark hours, moon up for 2" : "8 dark hours, moon down";
 
 /** Example highlights, brightest first, and tonight's dark span. */
 const HIGHLIGHT_WINDOW = "18:40 – 05:30";
@@ -232,11 +236,12 @@ const CONFIGS: Record<string, Config> = {
     controls: [
       { kind: "segment", key: "night", label: "Night", options: [{ value: "clear", label: "Clear" }, { value: "cloudy", label: "Cloudy" }, { value: "polar", label: "Polar summer" }] },
       { kind: "range", key: "cloud", label: "Cloud cover", min: 0, max: 100, unit: "%" },
+      { kind: "segment", key: "times", label: "Times", options: [{ value: "data", label: "Data" }, { value: "loading", label: "Loading" }, { value: "unavailable", label: "Unavailable" }] },
     ],
-    initial: { night: "clear", cloud: 12 },
-    preview: (v) => <AppConditionsCard title="Tonight" subtitle={v.night === "polar" ? "No astronomical night" : v.night === "cloudy" ? "7 dark hours, moon up for 2" : "8 dark hours, moon down"} cloud={Number(v.cloud)} times={v.night === "polar" ? { sunrise: "03:40", sunset: "22:18" } : undefined} />,
-    react: (v) => `<AppConditionsCard\n  title="Tonight"\n  subtitle="${v.night === "polar" ? "No astronomical night" : v.night === "cloudy" ? "7 dark hours, moon up for 2" : "8 dark hours, moon down"}"\n  cloud={${v.cloud}}${v.night === "polar" ? '\n  times={{ sunrise: "03:40", sunset: "22:18" }}' : ""}\n/>`,
-    flutter: (v) => `AstrConditionsCard(\n  title: 'Tonight',\n  subtitle: '${v.night === "polar" ? "No astronomical night" : v.night === "cloudy" ? "7 dark hours, moon up for 2" : "8 dark hours, moon down"}',\n  cloud: ${v.cloud},${v.night === "polar" ? "\n  sunrise: '03:40', sunset: '22:18', // no moon times: those cells show --:--" : "\n  sunrise: '06:12', sunset: '18:47', moonrise: '21:30', moonset: '08:02',"}\n)`,
+    initial: { night: "clear", cloud: 12, times: "data" },
+    preview: (v) => <AppConditionsCard title="Tonight" subtitle={conditionsSubtitle(v)} cloud={Number(v.cloud)} times={v.night === "polar" ? { sunrise: "03:40", sunset: "22:18" } : undefined} timesState={v.times as AppTimeCellState} />,
+    react: (v) => `<AppConditionsCard\n  title="Tonight"\n  subtitle="${conditionsSubtitle(v)}"\n  cloud={${v.cloud}}${v.night === "polar" ? '\n  times={{ sunrise: "03:40", sunset: "22:18" }}' : ""}${v.times === "data" ? "" : `\n  timesState="${v.times}"`}\n/>`,
+    flutter: (v) => `AstrConditionsCard(\n  title: 'Tonight',\n  subtitle: '${conditionsSubtitle(v)}',\n  cloud: ${v.cloud},${v.times !== "data" ? `\n  timesState: AstrDataState.${v.times},` : v.night === "polar" ? "\n  sunrise: '03:40', sunset: '22:18', // no moon times: those cells show --:--" : "\n  sunrise: '06:12', sunset: '18:47', moonrise: '21:30', moonset: '08:02',"}\n)`,
   },
   "sky-hero": {
     controls: [

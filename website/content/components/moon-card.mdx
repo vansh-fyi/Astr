@@ -44,6 +44,8 @@ export const meta = {
 
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/moon_mini_card.dart" symbols={["MoonMiniCard"]} />
 
+<SourceExcerpt file="lib/features/dashboard/presentation/providers/home_facts_provider.dart" symbols={["moonPhaseInputKeyProvider", "moonPhaseResultProvider"]} />
+
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppMoonCard angle={135} />`} />
 
@@ -52,7 +54,7 @@ export const meta = {
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card", ".app-card.is-mini", ".app-card-head", ".app-moon-body", ".app-moon-img"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab starts with <code>AstrMoonCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrMoonCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own. On Home the phase comes from <code>moonPhaseStateProvider</code>, keyed by the selected UTC hour only because the phase is geocentric: a new place keeps the moon, a new date shows loading in the same frame, and a late reply for the previous date is dropped. A failed ephemeris is unavailable, never a new moon.</DocNote>
 
 </DocSection>
 

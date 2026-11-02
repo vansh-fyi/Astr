@@ -46,11 +46,13 @@ final Provider<ObserverInputKey?> skyVerdictInputKeyProvider = Provider<Observer
 
 /// The night's hours on the forecast's own hour marks: Open-Meteo returns
 /// local hours, which fall at :30 or :45 UTC in zones such as India or Nepal.
-List<DateTime> nightHours(NightInterval night, WeatherForecast? forecast) {
+/// Without forecast hours, [phaseMinutes] places them (the place's local
+/// hour marks, for facts that do not wait for weather).
+List<DateTime> nightHours(NightInterval night, WeatherForecast? forecast, {int phaseMinutes = 0}) {
   final DateTime start = night.start.toUtc();
   final DateTime end = night.end.toUtc();
-  final int phaseMinutes = forecast == null || forecast.hours.isEmpty ? 0 : forecast.hours.first.time.toUtc().minute;
-  DateTime firstHour = DateTime.utc(start.year, start.month, start.day, start.hour, phaseMinutes);
+  final int phase = forecast == null || forecast.hours.isEmpty ? phaseMinutes : forecast.hours.first.time.toUtc().minute;
+  DateTime firstHour = DateTime.utc(start.year, start.month, start.day, start.hour, phase);
   if (firstHour.isAfter(start)) firstHour = firstHour.subtract(const Duration(hours: 1));
   return <DateTime>[
     for (DateTime h = firstHour; h.isBefore(end); h = h.add(const Duration(hours: 1))) h,
