@@ -123,7 +123,6 @@ void main() {
     replies = <String, Completer<DataEnvelope<WeatherForecast>>>{};
     answer = (GeoLocation _) => weather();
     deferred = false;
-    GatedWeather.gate = Completer<void>();
     GatedWeather.refreshes = 0;
   });
 
@@ -174,7 +173,15 @@ void main() {
 
   Finder bars() => find.byType(AstrRatingBars);
 
+  /// A surface tall enough to lay out all seven rows and the Retry status.
+  void tall(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1000, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
   testWidgets('each rating is named beside its bars', (WidgetTester tester) async {
+    tall(tester);
     const ObserverInputKey key = ObserverInputKey(latitude: 51.5, longitude: 0, model: 'forecast-test');
     final List<ForecastDayState> days = <ForecastDayState>[
       for (int i = 1; i <= 5; i++)
@@ -200,6 +207,7 @@ void main() {
 
   testWidgets("a new place shows its own nights loading in the first frame, never the previous ratings",
       (WidgetTester tester) async {
+    tall(tester);
     deferred = true;
     await tester.pumpWidget(app(overrides(tNow)));
     await settle(tester);
@@ -226,6 +234,7 @@ void main() {
   });
 
   testWidgets('a new date starts the list at that night in the first frame', (WidgetTester tester) async {
+    tall(tester);
     await tester.pumpWidget(app(overrides(tNow)));
     await settle(tester);
     expect(find.text('Today'), findsOneWidget);
@@ -241,6 +250,9 @@ void main() {
 
   testWidgets('a weather outage keeps the Moon, explains each missing rating and offers one local Retry',
       (WidgetTester tester) async {
+    tall(tester);
+    // Created inside the test's zone, so completing it runs under the test clock.
+    GatedWeather.gate = Completer<void>();
     answer = (GeoLocation _) => tOffline;
     await tester.pumpWidget(app(overrides(tNow)));
     await settle(tester);
@@ -271,6 +283,7 @@ void main() {
 
   testWidgets('unsupported nights keep their astronomy, offer no Retry and leave the date selected',
       (WidgetTester tester) async {
+    tall(tester);
     final DateTime far = DateTime.utc(2026, 11, 19, 20);
     await tester.pumpWidget(app(overrides(far)));
     await settle(tester);
@@ -283,6 +296,7 @@ void main() {
   });
 
   testWidgets('tapping a night selects it in the shared observer and opens Home', (WidgetTester tester) async {
+    tall(tester);
     await tester.pumpWidget(app(overrides(tNow)));
     await settle(tester);
     await tester.tap(find.text('Wednesday'));

@@ -23,6 +23,7 @@ import 'package:astr/features/dashboard/domain/entities/bortle_scale.dart';
 import 'package:astr/features/dashboard/presentation/providers/bortle_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
+import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/forecast/domain/entities/daily_forecast.dart';
 import 'package:astr/features/forecast/presentation/providers/forecast_provider.dart';
 import 'package:astr/features/profile/presentation/providers/settings_provider.dart';
@@ -111,14 +112,13 @@ List<Override> _shell({Future<LaunchResult>? launch, bool observer = true}) =>
       visibilityProvider.overrideWith((Ref ref) => MockVisibilityNotifier()),
       bortleProvider.overrideWithValue(BortleScale.class4),
       settingsNotifierProvider.overrideWith(MockSettingsNotifier.new),
-      forecastListProvider.overrideWith((Ref ref) async => <DailyForecast>[
-            DailyForecast(
-                date: DateTime(2026, 11, 2),
-                cloudCoverAvg: 10,
-                moonIllumination: 0,
-                weatherCode: 0,
-                starRating: 5),
-          ]),
+      forecastStateProvider.overrideWithValue(CurrentInput<List<ForecastDayState>>.ready(null, <ForecastDayState>[
+            ForecastDayState(
+                night: DateTime(2026, 11, 2, 22),
+                weather: const CurrentInput<ForecastWeather>.ready(null, ForecastWeather(cloudCover: 10)),
+                moon: const CurrentInput<double>.ready(null, 0),
+                rating: const CurrentInput<int>.ready(null, 5)),
+          ])),
       launchResultProvider.overrideWith((Ref ref) =>
           launch ??
           Future<LaunchResult>.value(const LaunchTimeout())),

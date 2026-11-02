@@ -163,21 +163,3 @@ final FutureProvider<CurrentInput<List<ForecastDayState>>> forecastResultProvide
 final Provider<CurrentInput<List<ForecastDayState>>> forecastStateProvider =
     Provider<CurrentInput<List<ForecastDayState>>>(
         (Ref ref) => settledForKey(ref.watch(forecastResultProvider), ref.watch(forecastInputKeyProvider)));
-
-/// Compatibility list for the current screen: only fully rated nights, as it
-/// has always shown them. Removed when the screen reads [forecastStateProvider].
-final FutureProvider<List<DailyForecast>> forecastListProvider = FutureProvider<List<DailyForecast>>((Ref ref) async {
-  final CurrentInput<List<ForecastDayState>> state = await ref.watch(forecastResultProvider.future);
-  final Object? error = state.error;
-  if (error != null) return Future<List<DailyForecast>>.error(error);
-  return <DailyForecast>[
-    for (final ForecastDayState d in state.value ?? const <ForecastDayState>[])
-      if (d.rating.hasValue)
-        DailyForecast(
-            date: d.night,
-            cloudCoverAvg: d.weather.value!.cloudCover,
-            moonIllumination: d.moon.value!,
-            weatherCode: d.weather.value!.weatherCode,
-            starRating: d.rating.value!),
-  ];
-});
