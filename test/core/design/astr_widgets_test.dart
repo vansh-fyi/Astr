@@ -447,4 +447,43 @@ void main() {
       expect(find.text('Retry'), findsOneWidget);
     });
   });
+
+  group('AstrTimeCell states (conditions-card.mdx)', () {
+    testWidgets('data shows the time, and a missing event reads --:--', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const Row(children: <Widget>[
+        Expanded(child: AstrTimeCell(label: 'SUNRISE', time: '06:12')),
+        Expanded(child: AstrTimeCell(label: 'MOONRISE')),
+      ])));
+      expect(find.text('06:12'), findsOneWidget);
+      expect(find.text('--:--'), findsOneWidget);
+    });
+
+    testWidgets('loading shows the shared spinner, never a time or --:--', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrTimeCell(label: 'SUNSET', time: '18:47', state: AstrDataState.loading)));
+      expect(find.byType(AstrSpinner), findsOneWidget);
+      expect(find.text('18:47'), findsNothing);
+      expect(find.text('--:--'), findsNothing);
+      expect(find.text('SUNSET'), findsOneWidget);
+    });
+
+    testWidgets('unavailable says so instead of reading as no event', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrTimeCell(label: 'MOONSET', state: AstrDataState.unavailable)));
+      expect(find.text('Unavailable'), findsOneWidget);
+      expect(find.text('--:--'), findsNothing);
+    });
+
+    testWidgets('the conditions card passes one times state to all four cells, and they fit at 200% text',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(
+          const SingleChildScrollView(
+            child: AstrConditionsCard(
+                title: 'Tonight', subtitle: 'Reading the sky', cloud: null,
+                cloudState: AstrCloudBarState.loading, timesState: AstrDataState.loading),
+          ),
+          textScale: 2));
+      expect(find.byType(AstrSpinner), findsNWidgets(5));
+      expect(find.text('--:--'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

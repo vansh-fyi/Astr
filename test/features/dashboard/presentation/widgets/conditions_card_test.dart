@@ -28,6 +28,10 @@ import 'package:astr/features/dashboard/presentation/providers/night_window_prov
 import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
 import 'package:astr/features/dashboard/presentation/providers/darkness_provider.dart';
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
+import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
+import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 
 class MockWeatherNotifier extends AsyncNotifier<Weather>
     implements WeatherNotifier {
@@ -83,7 +87,74 @@ class FixedObserver extends AstrContextNotifier {
       selectedDate: DateTime.utc(2025, 1, 1, 20), location: location);
 
   void select(GeoLocation next) => state = AsyncData<AstrContext>(
-      AstrContext(selectedDate: DateTime.utc(2025, 1, 1, 20), location: next));
+      AstrContext(selectedDate: state.requireValue.selectedDate, location: next));
+
+  void selectDate(DateTime date) => state = AsyncData<AstrContext>(AstrContext(
+      selectedDate: date, location: state.requireValue.location, isCurrentTime: false));
+}
+
+/// A scripted sky. Rise and set fall at 06:00 and 18:00 UTC plus one minute
+/// per day of the month, so another date gives other times. The night runs
+/// 18:00 to 06:00 UTC with eight dark hours, the Moon up for three of them.
+/// A place listed in [hold] waits for [release]; [fail] throws.
+class ControlledSky extends Fake implements IObservingEphemeris {
+  ControlledSky({this.fail = false});
+  bool fail;
+  final Map<double, Completer<void>> hold = <double, Completer<void>>{};
+  int eventCalls = 0;
+
+  void release(double latitude) => hold.remove(latitude)!.complete();
+
+  @override
+  Future<Map<String, DateTime?>> calculateRiseSetTransit({
+    required CelestialBody body,
+    String? starName,
+    required DateTime date,
+    required double lat,
+    required double long,
+  }) async {
+    eventCalls++;
+    final Completer<void>? gate = hold[lat];
+    if (gate != null) await gate.future;
+    if (fail) throw StateError('ephemeris unavailable');
+    final DateTime d = date.toUtc();
+    return <String, DateTime?>{
+      'rise': DateTime.utc(d.year, d.month, d.day, 6, d.day - 1),
+      'set': DateTime.utc(d.year, d.month, d.day, 18, d.day - 1),
+    };
+  }
+
+  @override
+  Future<ObservingNight> getObservingNight({required DateTime instant, required double lat, required double long}) async {
+    if (fail) throw StateError('ephemeris unavailable');
+    final DateTime d = instant.toUtc();
+    final DateTime start = DateTime.utc(d.year, d.month, d.day, 18);
+    return NightInterval(
+        civilDate: DateTime(d.year, d.month, d.day),
+        frameStart: DateTime.utc(d.year, d.month, d.day, 12),
+        frameEnd: DateTime.utc(d.year, d.month, d.day + 1, 12),
+        start: start,
+        end: start.add(const Duration(hours: 12)),
+        hasSunset: true,
+        hasSunrise: true);
+  }
+
+  @override
+  Future<List<GraphPoint>> calculateAltitudeTrajectory({
+    required CelestialBody body,
+    required DateTime startTime,
+    required double lat,
+    required double long,
+    Duration duration = const Duration(hours: 12),
+  }) async =>
+      <GraphPoint>[
+        for (int m = 0; m <= duration.inMinutes; m += 15)
+          GraphPoint(time: startTime.add(Duration(minutes: m)), value: _altitude(body, m ~/ 60)),
+      ];
+
+  static double _altitude(CelestialBody body, int hour) => body == CelestialBody.sun
+      ? (hour >= 2 && hour < 10 ? -30 : -10)
+      : (hour >= 2 && hour < 5 ? 20 : -20);
 }
 
 class ControlledWeather extends WeatherNotifier {
@@ -133,6 +204,7 @@ void main() {
     FixedObserver? selection,
     IWeatherRepository? repository,
     bool useRealWeather = false,
+    ControlledSky? sky,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -146,6 +218,7 @@ void main() {
                 .overrideWith((Ref ref) async => <HourlyForecast>[]),
           if (repository != null)
             weatherRepositoryProvider.overrideWithValue(repository),
+          observingEphemerisProvider.overrideWithValue(sky ?? ControlledSky()),
           darknessProvider
               .overrideWithValue(const AsyncValue<DarknessState>.loading()),
           astrContextProvider
@@ -250,9 +323,10 @@ void main() {
     expect(find.text('23:30'), findsNWidgets(2));
   });
 
-  testWidgets('without sky data it says so instead of implying clear skies',
+  testWidgets('a withheld verdict and failed weather keep the independent night facts and times',
       (WidgetTester tester) async {
     await pump(tester,
+        weather: FailingWeather.new,
         verdict: skyVerdictResultProvider.overrideWith((Ref ref) async =>
             CurrentInput<SkyVerdict>.failed(
                 ref.watch(skyVerdictInputKeyProvider), null,
@@ -262,8 +336,79 @@ void main() {
                       InputLimitation.unsupported,
                       retryable: false)
                 ])));
-    expect(find.text('Sky data is missing'), findsOneWidget);
+    expect(find.text('8 dark hours, moon up for 3'), findsOneWidget,
+        reason: 'astronomy does not wait for weather or the zone');
+    expect(find.text('06:00'), findsNWidgets(2));
+    expect(find.text('Weather unavailable'), findsOneWidget);
     expect(find.textContaining('Clear'), findsNothing);
+  });
+
+  testWidgets('a failed calculation says the times are unavailable, never no event',
+      (WidgetTester tester) async {
+    await pump(tester, sky: ControlledSky(fail: true));
+    expect(find.text('Unavailable'), findsNWidgets(4));
+    expect(find.text('--:--'), findsNothing);
+    expect(find.text('Sky data is missing'), findsOneWidget);
+    expect(find.text('8 dark hours, moon up for 3'), findsNothing);
+  });
+
+  testWidgets(
+      'a new place replaces the times and facts in its first frame and rejects the late reply',
+      (WidgetTester tester) async {
+    final FixedObserver selection = FixedObserver(london);
+    final ControlledSky sky = ControlledSky();
+    sky.hold[london.latitude] = Completer<void>();
+    await pump(tester, selection: selection, sky: sky);
+    expect(find.text('06:00'), findsNothing);
+    expect(find.bySemanticsLabel('Loading'), findsWidgets);
+    sky.release(london.latitude);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('06:00'), findsNWidgets(2));
+
+    sky.hold[delhi.latitude] = Completer<void>();
+    selection.select(delhi);
+    await tester.pump();
+    expect(find.text('06:00'), findsNothing,
+        reason: 'B must not show A times under its label');
+    expect(find.text('18:00'), findsNothing);
+    expect(find.text('Reading the sky'), findsOneWidget);
+    expect(find.text('Sky data is missing'), findsNothing);
+
+    selection.select(london);
+    await tester.pump();
+    selection.select(delhi);
+    await tester.pump();
+    sky.release(delhi.latitude);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('11:30'), findsNWidgets(2));
+    expect(find.text('06:00'), findsNothing);
+    expect(find.text('8 dark hours, moon up for 3'), findsOneWidget);
+  });
+
+  testWidgets('a new date replaces the times at once; a later minute refreshes quietly',
+      (WidgetTester tester) async {
+    final FixedObserver selection = FixedObserver(london);
+    final ControlledSky sky = ControlledSky();
+    await pump(tester, selection: selection, sky: sky);
+    expect(find.text('06:00'), findsNWidgets(2));
+    final int calls = sky.eventCalls;
+
+    selection.selectDate(DateTime.utc(2025, 1, 1, 20, 1));
+    await tester.pump();
+    expect(find.text('06:00'), findsNWidgets(2), reason: 'same day: quiet');
+    expect(find.bySemanticsLabel('Loading'), findsNothing);
+    expect(sky.eventCalls, calls, reason: 'a minute does not change the day\'s events');
+
+    selection.selectDate(DateTime.utc(2025, 1, 3, 20));
+    await tester.pump();
+    expect(find.text('06:00'), findsNothing,
+        reason: 'another day must not keep the previous times');
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('06:02'), findsNWidgets(2));
+    expect(find.text('Selected night'), findsOneWidget);
   });
 
   testWidgets('a weather failure shows the cloud bar error, not 0%',
