@@ -26,7 +26,6 @@ import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/features/dashboard/presentation/providers/night_window_provider.dart';
 import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
-import 'package:astr/features/dashboard/presentation/providers/darkness_provider.dart';
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
@@ -219,8 +218,6 @@ void main() {
           if (repository != null)
             weatherRepositoryProvider.overrideWithValue(repository),
           observingEphemerisProvider.overrideWithValue(sky ?? ControlledSky()),
-          darknessProvider
-              .overrideWithValue(const AsyncValue<DarknessState>.loading()),
           astrContextProvider
               .overrideWith(() => selection ?? FixedObserver(observer)),
           weatherProvider.overrideWith(weather as WeatherNotifier Function()? ??

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:ionicons/ionicons.dart';
 
 import '../../../../core/design/astr_feedback.dart';
@@ -14,6 +13,14 @@ import '../../../catalog/presentation/providers/object_detail_notifier.dart';
 import '../../../catalog/presentation/providers/rise_set_provider.dart';
 import '../../../catalog/presentation/providers/visibility_graph_notifier.dart';
 import '../../../catalog/presentation/widgets/visibility_graph_widget.dart';
+import '../../../context/domain/entities/astr_context.dart';
+import '../../../context/domain/entities/observer_timezone.dart';
+import '../../../context/presentation/providers/astr_context_provider.dart';
+
+/// An object's sheet from Home's highlights: its visibility graph, the day's
+/// sky events and its own transit and set, read in the observed place's time
+/// zone, never the phone's. A pending sky is loading cells and a failed one
+/// is unavailable; neither reads as "no event".
 
 class CelestialDetailSheet extends ConsumerWidget {
   const CelestialDetailSheet(
@@ -27,19 +34,31 @@ class CelestialDetailSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
     final CelestialObject? object =
         ref.watch(objectDetailNotifierProvider(objectId)).object;
     final AsyncValue<Map<String, DateTime?>>? times =
         object == null ? null : ref.watch(riseSetProvider(object));
-    final AstrDataState state = times == null || times.isLoading
+    final AstrDataState state = times == null || times.isLoading || observer == null
         ? AstrDataState.loading
         : times.hasError
             ? AstrDataState.unavailable
             : AstrDataState.data;
-    String? time(DateTime? instant) =>
-        instant == null ? null : DateFormat.Hm().format(instant);
-    final VisibilityGraphData? graph =
-        ref.watch(visibilityGraphProvider(objectId)).graphData;
+    String? time(DateTime? instant) {
+      if (instant == null || observer == null) return null;
+      final DateTime t = observerTime(observer.location, instant);
+      return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    }
+
+    final VisibilityGraphState sky = ref.watch(visibilityGraphProvider(objectId));
+    final VisibilityGraphData? graph = sky.graphData;
+    final AstrDataState skyState = observer == null || sky.isLoading
+        ? AstrDataState.loading
+        : graph == null
+            ? AstrDataState.unavailable
+            : AstrDataState.data;
+    AstrTimeCell cell(String label, DateTime? instant) =>
+        AstrTimeCell(label: label, state: skyState, time: time(instant));
     return AstrSheet(
       title: title,
       subtitle: subtitle,
@@ -50,18 +69,10 @@ class CelestialDetailSheet extends ConsumerWidget {
         Column(spacing: AstrSpace.f8, children: <Widget>[
           const AstrSectionHeader('RISE AND SET'),
           Row(spacing: AstrSpace.f8, children: <Widget>[
-            Expanded(
-                child:
-                    AstrTimeCell(label: 'SUNRISE', time: time(graph?.sunRise))),
-            Expanded(
-                child:
-                    AstrTimeCell(label: 'SUNSET', time: time(graph?.sunSet))),
-            Expanded(
-                child: AstrTimeCell(
-                    label: 'MOONRISE', time: time(graph?.moonRise))),
-            Expanded(
-                child:
-                    AstrTimeCell(label: 'MOONSET', time: time(graph?.moonSet))),
+            Expanded(child: cell('SUNRISE', graph?.sunRise)),
+            Expanded(child: cell('SUNSET', graph?.sunSet)),
+            Expanded(child: cell('MOONRISE', graph?.moonRise)),
+            Expanded(child: cell('MOONSET', graph?.moonSet)),
           ]),
         ]),
         AstrReadoutGrid(children: <AstrReadout>[
@@ -79,8 +90,11 @@ class CelestialDetailSheet extends ConsumerWidget {
               detail: state == AstrDataState.unavailable
                   ? 'Times unavailable'
                   : null),
-          AstrReadout(
-              label: 'TIMEZONE', value: ref.watch(locationOffsetLabelProvider)),
+          // The place's offset; before the place resolves it is loading,
+          // never the phone's offset.
+          observer == null
+              ? const AstrReadout(label: 'TIMEZONE', state: AstrDataState.loading)
+              : AstrReadout(label: 'TIMEZONE', value: ref.watch(locationOffsetLabelProvider)),
         ]),
       ],
     );

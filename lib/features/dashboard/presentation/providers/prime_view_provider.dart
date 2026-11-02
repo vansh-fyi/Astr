@@ -1,53 +1,65 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/data/data_envelope.dart';
 import '../../../../core/engine/prime_view_calculator.dart';
-import '../../../astronomy/domain/entities/astronomy_state.dart';
+import '../../../../core/providers/observer_input_provider.dart';
 import '../../../astronomy/domain/entities/moon_phase_info.dart';
 import '../../../astronomy/domain/entities/observing_night.dart';
-import '../../../astronomy/presentation/providers/astronomy_provider.dart';
-import '../../../catalog/domain/entities/graph_point.dart';
-import '../../../catalog/presentation/providers/visibility_graph_notifier.dart';
 import '../../domain/entities/hourly_forecast.dart';
-import 'night_window_provider.dart';
+import 'home_facts_provider.dart';
 import 'weather_provider.dart';
 
-/// Provider for calculating the Prime View window (optimal observing time)
+/// The Prime View window (optimal observing time) for the observing-night
+/// key: the night, the place's weather hours, the night's Moon curve and the
+/// Moon's phase, each checked to belong to this key before it is used.
 ///
-/// Combines:
-/// - Cloud cover data (from weather)
-/// - Moon altitude curve (from visibility graph)
-/// - Moon phase/illumination (from astronomy provider)
-///
-/// Returns the contiguous time window with the best combined score,
-/// or null if conditions are too poor (>80% cloud cover all night)
-final FutureProvider<PrimeViewWindow?> primeViewProvider = FutureProvider<PrimeViewWindow?>((FutureProviderRef<PrimeViewWindow?> ref) async {
-  // Get night window (start/end times for the graph)
-  final ObservingNight night = await ref.watch(nightWindowProvider.future);
-  if (night is! NightInterval) return null;
-  final DateTime startTime = night.start;
-  final DateTime endTime = night.end;
+/// A ready null is a computed answer: no night, or no window good enough
+/// (>80% cloud all night). Missing weather is the weather's limit and a
+/// missing Moon is a failure; neither becomes a clear or moonless window.
+final FutureProvider<CurrentInput<PrimeViewWindow>> primeViewResultProvider =
+    FutureProvider<CurrentInput<PrimeViewWindow>>((Ref ref) async {
+  final ObserverInputKey? key = ref.watch(observingNightInputKeyProvider);
+  if (key == null) return const CurrentInput<PrimeViewWindow>.pending(null);
+  bool samePlace(ObserverInputKey? other) =>
+      other != null && other.latitude == key.latitude && other.longitude == key.longitude;
 
-  // Get cloud cover data
-  final List<HourlyForecast> hourlyForecast = await ref.watch(hourlyForecastProvider.future);
-  if (hourlyForecast.isEmpty) return null;
+  final CurrentInput<ObservingNight> night = await ref.watch(observingNightResultProvider.future);
+  if (night.key != key) return CurrentInput<PrimeViewWindow>.pending(key);
+  final ObservingNight? value = night.value;
+  if (value == null) {
+    return CurrentInput<PrimeViewWindow>.failed(key, night.error, availability: Availability.unavailable);
+  }
+  if (value is! NightInterval) {
+    return CurrentInput<PrimeViewWindow>.ready(key, null, availability: Availability.available);
+  }
 
-  // Get moon data
-  final VisibilityGraphState moonGraphState = ref.watch(visibilityGraphProvider('moon'));
-  final List<GraphPoint>? moonCurve = moonGraphState.graphData?.objectCurve;
+  final CurrentInput<List<HourlyForecast>> hours = await ref.watch(weatherHoursResultProvider.future);
+  if (!samePlace(hours.key)) return CurrentInput<PrimeViewWindow>.pending(key);
+  final List<HourlyForecast>? cloud = hours.value;
+  if (cloud == null) {
+    return CurrentInput<PrimeViewWindow>.failed(key, hours.error,
+        availability: hours.availability, reason: hours.reason, limits: hours.limits);
+  }
 
-  // Get moon phase info
-  final AstronomyState astronomyState = await ref.watch(astronomyProvider.future);
-  final MoonPhaseInfo moonPhase = astronomyState.moonPhaseInfo;
+  final CurrentInput<NightMoon> moon = await ref.watch(nightMoonResultProvider.future);
+  if (moon.key != key) return CurrentInput<PrimeViewWindow>.pending(key);
+  final CurrentInput<MoonPhaseInfo> phase = await ref.watch(moonPhaseResultProvider.future);
+  final NightMoon? curve = moon.value;
+  final MoonPhaseInfo? illumination = phase.value;
+  if (curve == null || illumination == null) {
+    return CurrentInput<PrimeViewWindow>.failed(key, moon.error ?? phase.error, availability: Availability.unavailable);
+  }
 
-  // Calculate prime view window
-  final PrimeViewCalculator calculator = PrimeViewCalculator();
-  final PrimeViewWindow? primeWindow = calculator.calculatePrimeView(
-    cloudCoverData: hourlyForecast,
-    moonCurve: moonCurve,
-    moonPhase: moonPhase,
-    startTime: startTime,
-    endTime: endTime,
+  final PrimeViewWindow? window = PrimeViewCalculator().calculatePrimeView(
+    cloudCoverData: cloud,
+    moonCurve: curve.curve,
+    moonPhase: illumination,
+    startTime: value.start,
+    endTime: value.end,
   );
-
-  return primeWindow;
+  return CurrentInput<PrimeViewWindow>.ready(key, window,
+      availability: hours.availability, reason: hours.reason, provenance: hours.provenance);
 });
+
+final Provider<CurrentInput<PrimeViewWindow>> primeViewStateProvider = Provider<CurrentInput<PrimeViewWindow>>(
+    (Ref ref) => settledForKey(ref.watch(primeViewResultProvider), ref.watch(observingNightInputKeyProvider)));

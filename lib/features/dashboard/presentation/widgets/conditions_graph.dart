@@ -7,8 +7,13 @@ import '../../../../core/design/astr_opacity.dart';
 import '../../../../core/design/astr_spacing.dart';
 import '../../../../core/engine/prime_view_calculator.dart';
 import '../../../catalog/domain/entities/graph_point.dart';
+import '../../../context/domain/entities/geo_location.dart';
+import '../../../context/domain/entities/observer_timezone.dart';
 import '../../domain/entities/hourly_forecast.dart';
 
+/// The night's cloud cover, Moon curve, moonrise, Prime View and Now marker
+/// on the shared graph chrome. The time axis reads in the observed place's
+/// time zone when [location] is given, never the phone's.
 class ConditionsGraph extends StatelessWidget {
   const ConditionsGraph(
       {super.key,
@@ -18,7 +23,24 @@ class ConditionsGraph extends StatelessWidget {
       this.cloudCoverData,
       required this.startTime,
       required this.endTime,
-      this.primeViewWindow});
+      this.primeViewWindow,
+      this.location});
+  static const int _labelIntervals = 4;
+
+  /// The axis labels from [startTime] to [endTime], in [location]'s time zone.
+  /// Without a location the instants' own fields are used.
+  static List<String> timeLabels(DateTime startTime, DateTime endTime, {GeoLocation? location}) =>
+      _axisTimes(startTime, endTime, location)
+          .map((DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}')
+          .toList();
+
+  static List<DateTime> _axisTimes(DateTime startTime, DateTime endTime, GeoLocation? location) =>
+      List<DateTime>.generate(_labelIntervals + 1, (int i) {
+        final DateTime t = startTime.add(Duration(
+            minutes: (endTime.difference(startTime).inMinutes * i / _labelIntervals).round()));
+        return location == null ? t : observerTime(location, t);
+      });
+
   final Color? themeColor;
   final DateTime? moonRiseTime;
   final List<GraphPoint>? moonCurve;
@@ -26,6 +48,9 @@ class ConditionsGraph extends StatelessWidget {
   final DateTime startTime;
   final DateTime endTime;
   final PrimeViewWindow? primeViewWindow;
+
+  /// The observed place; its time zone labels the axis.
+  final GeoLocation? location;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -39,6 +64,7 @@ class ConditionsGraph extends StatelessWidget {
                       startTime: startTime,
                       endTime: endTime,
                       primeViewWindow: primeViewWindow,
+                      location: location,
                       pulse: pulse),
                 )),
       );
@@ -52,16 +78,17 @@ class _ConditionsGraphPainter extends CustomPainter {
       required this.startTime,
       required this.endTime,
       this.primeViewWindow,
+      this.location,
       required this.pulse});
   static const double _zenith = 90;
   static const double _percent = 100;
-  static const int _labelIntervals = 4;
   final DateTime? moonRiseTime;
   final List<GraphPoint>? moonCurve;
   final List<HourlyForecast>? cloudCoverData;
   final DateTime startTime;
   final DateTime endTime;
   final PrimeViewWindow? primeViewWindow;
+  final GeoLocation? location;
   final double pulse;
 
   double _x(DateTime time, double width) =>
@@ -104,21 +131,11 @@ class _ConditionsGraphPainter extends CustomPainter {
       }
       canvas.restore();
     }
-    final List<DateTime> times = List<DateTime>.generate(
-        _labelIntervals + 1,
-        (int i) => startTime.add(Duration(
-            minutes:
-                (endTime.difference(startTime).inMinutes * i / _labelIntervals)
-                    .round())));
+    final List<DateTime> times = ConditionsGraph._axisTimes(startTime, endTime, location);
     final int midnight =
         times.indexWhere((DateTime t) => t.hour == 0 && t.minute == 0);
     AstrGraph.paintTimeLabels(
-        canvas,
-        plot,
-        times
-            .map((DateTime t) =>
-                '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}')
-            .toList(),
+        canvas, plot, ConditionsGraph.timeLabels(startTime, endTime, location: location),
         emphasise: midnight < 0 ? null : midnight);
   }
 
@@ -187,5 +204,6 @@ class _ConditionsGraphPainter extends CustomPainter {
       cloudCoverData != old.cloudCoverData ||
       startTime != old.startTime ||
       endTime != old.endTime ||
-      primeViewWindow != old.primeViewWindow;
+      primeViewWindow != old.primeViewWindow ||
+      location != old.location;
 }
