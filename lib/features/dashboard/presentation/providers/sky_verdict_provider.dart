@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -24,8 +22,17 @@ import 'weather_provider.dart';
 /// The local noon-to-noon frame holding the observer's selected time, as the
 /// UTC midnight of its civil date. Minute ticks and the midnight crossing keep
 /// the frame; another night or place changes it.
+///
+/// A key must never throw: if the place's time zone cannot be resolved (for
+/// example before the time-zone database loads), the UTC frame is used, and
+/// the verdict itself reports the failure.
 DateTime observingFrameDate(AstrContext observer) {
-  final DateTime local = observer.localTime;
+  DateTime local;
+  try {
+    local = observer.localTime;
+  } on Object {
+    local = observer.selectedDate.toUtc();
+  }
   return DateTime.utc(local.year, local.month, local.hour < 12 ? local.day - 1 : local.day);
 }
 
@@ -161,22 +168,6 @@ final FutureProvider<CurrentInput<SkyVerdict>> skyVerdictResultProvider =
     availability: stale ? Availability.stale : elevation == null ? Availability.partial : Availability.available,
     reason: weatherGuidance.reason ?? zone.reason,
   );
-});
-
-/// The verdict as a plain envelope, for consumers not yet reading
-/// [skyVerdictStateProvider]. Pending never completes, as before; a withheld
-/// verdict keeps its availability and reason.
-final FutureProvider<DataEnvelope<SkyVerdict>> skyVerdictProvider =
-    FutureProvider<DataEnvelope<SkyVerdict>>((Ref ref) async {
-  final CurrentInput<SkyVerdict> result = await ref.watch(skyVerdictResultProvider.future);
-  if (result.isLoading) return Completer<DataEnvelope<SkyVerdict>>().future;
-  final SkyVerdict? value = result.value;
-  if (value == null) {
-    return DataEnvelope<SkyVerdict>(
-        availability: result.availability ?? Availability.unavailable, reason: result.reason);
-  }
-  return DataEnvelope<SkyVerdict>(
-      availability: result.availability ?? Availability.available, payload: value, reason: result.reason);
 });
 
 /// The verdict for the current key. A same-key reload (minute tick, routine

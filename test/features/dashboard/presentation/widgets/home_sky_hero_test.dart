@@ -194,8 +194,9 @@ void main() {
 
     recovered = true;
     gate.complete();
-    await tester.pump();
-    await tester.pump();
+    for (int i = 0; i < 4; i++) {
+      await tester.pump();
+    }
     expect(find.text('Starry skies'), findsOneWidget);
     expect(find.text('Weather unavailable for this time'), findsNothing);
     expect(find.byType(AstrToast), findsNothing);

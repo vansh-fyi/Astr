@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
 import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
 import 'package:astr/core/error/failure.dart';
@@ -152,18 +153,18 @@ void main() {
           weatherProvider.overrideWith(weather as WeatherNotifier Function()? ??
               MockWeatherNotifier.new),
           verdict ??
-              skyVerdictProvider.overrideWith(
-                  (Ref ref) async => const DataEnvelope<SkyVerdict>(
-                        availability: Availability.available,
-                        payload: SkyVerdict(
-                            state: null,
-                            cause: null,
-                            windowStart: null,
-                            windowEnd: null,
-                            now: null,
-                            darkHours: 8,
-                            moonUpHours: 3),
-                      )),
+              skyVerdictResultProvider.overrideWith((Ref ref) async =>
+                  CurrentInput<SkyVerdict>.ready(
+                      ref.watch(skyVerdictInputKeyProvider),
+                      const SkyVerdict(
+                          state: null,
+                          cause: null,
+                          windowStart: null,
+                          windowEnd: null,
+                          now: null,
+                          darkHours: 8,
+                          moonUpHours: 3),
+                      availability: Availability.available)),
           objectDetailNotifierProvider.overrideWith((Ref ref, String id) =>
               FakeObjectDetailNotifier(id == 'sun' ? sunObject : moonObject)),
           riseSetProvider.overrideWith(
@@ -252,9 +253,15 @@ void main() {
   testWidgets('without sky data it says so instead of implying clear skies',
       (WidgetTester tester) async {
     await pump(tester,
-        verdict: skyVerdictProvider.overrideWith((Ref ref) async =>
-            const DataEnvelope<SkyVerdict>(
-                availability: Availability.missingCoverage)));
+        verdict: skyVerdictResultProvider.overrideWith((Ref ref) async =>
+            CurrentInput<SkyVerdict>.failed(
+                ref.watch(skyVerdictInputKeyProvider), null,
+                availability: Availability.missingCoverage,
+                limits: const <InputLimit>[
+                  InputLimit(GuidanceInput.lightPollution,
+                      InputLimitation.unsupported,
+                      retryable: false)
+                ])));
     expect(find.text('Sky data is missing'), findsOneWidget);
     expect(find.textContaining('Clear'), findsNothing);
   });
