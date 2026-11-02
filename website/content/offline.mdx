@@ -160,6 +160,14 @@ Weather entries are keyed by H3 cell and date, for example `weather_<cell>_<YYYY
 - **Stale but safe.** An older entry is returned only if the network fails, flagged as stale, and it is kept until a replacement succeeds.
 - **Pruning.** On app start and on resume, entries older than 09:00 local time today are deleted, without blocking the screen.
 
+**Refresh and limitations.** A refresh for the same place and time is quiet: usable values stay on screen, with no stale badge, refresh notice or success message. A new place or night removes the old values in the same frame and shows loading for them. When retained weather or the zone cannot support guidance, the verdict is withheld and the reason appears beside it. The reasons are kept apart:
+
+- Unsupported coverage: no Retry.
+- A failed fetch or a corrupt cache: Retry.
+- Invalid values: never shown.
+
+Weather Retry reuses the repository's deduplication and backoff. Zone Retry keeps the current reason until the answer arrives. A recovered result replaces the old reason. Missing zone data is never treated as Zone 1.
+
 </DocSection>
 
 <DocSection id="prefetch" title="Saving a location">
@@ -220,6 +228,7 @@ Excerpts of the real files, cut out by name, copied into the site and checked ag
 
 <SourceExcerpt file="lib/features/data_layer/models/zone_cache_entry.dart" symbols={["isExpired"]} />
 <SourceExcerpt file="lib/features/data_layer/repositories/cached_zone_repository.dart" symbols={["getZone", "_load"]} />
+<SourceExcerpt file="lib/features/dashboard/presentation/providers/visibility_provider.dart" symbols={["ZoneGuidance", "VisibilityState", "VisibilityNotifier"]} />
 
 </CodeTabs>
 
