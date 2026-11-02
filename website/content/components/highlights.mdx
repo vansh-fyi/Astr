@@ -61,6 +61,12 @@ AstrHighlights(state: AstrHighlightsState.empty)`} />
 
 <DocNote>The screen chooses and words the rows; the feed computes nothing. The app's rule, a **proposal** for owner review: the Moon and the planets that rise at least 10° above the horizon while the Sun is more than 6° below it tonight, brighter than magnitude 6, ranked by magnitude, at most three. The time is when each is highest in that span, to 15 minutes. The window is the span itself. See [Graphs](/graphs) for the code.</DocNote>
 
+In the app each state has one source. `HighlightsFeed` reads `tonightHighlightsStateProvider`, which is keyed by the place and the observing frame and needs only the observer and its night. It never waits for the weather, and a weather answer does not reload it. **Loading** is the first frame of a new place or night, so the previous place's rows never appear under it, and a late reply for a superseded place is rejected. A later minute in the same night keeps the rows quietly. **Unavailable** is a failed calculation, with its reason in the note, for example Positions unavailable. **Empty** and **no night** are computed answers: nothing climbs high enough while it is dark, or the sky never gets dark. A failure never reads as an empty feed.
+
+<SourceExcerpt file="lib/features/dashboard/presentation/providers/tonight_highlights_provider.dart" symbols={["tonightHighlightsInputKeyProvider", "tonightHighlightsResultProvider"]} />
+
+<SourceExcerpt file="lib/features/dashboard/presentation/widgets/highlights_feed.dart" symbols={["HighlightsFeed"]} />
+
 </DocSection>
 
 <DocSection id="api" title="API reference">

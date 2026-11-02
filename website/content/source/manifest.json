@@ -82,6 +82,8 @@
     "lib/features/profile/presentation/widgets/location_options_sheet.dart",
     "lib/features/dashboard/presentation/providers/darkness_provider.dart",
     "lib/features/dashboard/presentation/providers/prime_view_provider.dart",
-    "lib/features/dashboard/presentation/widgets/celestial_detail_sheet.dart"
+    "lib/features/dashboard/presentation/widgets/celestial_detail_sheet.dart",
+    "lib/features/dashboard/presentation/providers/tonight_highlights_provider.dart",
+    "lib/features/dashboard/presentation/widgets/highlights_feed.dart"
   ]
 }
