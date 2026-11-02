@@ -49,11 +49,10 @@ class HomeSkyHero extends ConsumerWidget {
     final SkyVerdict? v = result.payload;
     if (v == null) return AstrSkyHero(state: AstrHeroState.unavailable, note: unavailableLabel(result));
     if (!v.hasAstronomicalNight || v.state == null) return const AstrSkyHero(state: AstrHeroState.noNight);
+    // A routine refresh is quiet (D-10): no stale badge.
     return AstrSkyHero(
-      state: result.availability == Availability.stale ? AstrHeroState.stale : AstrHeroState.data,
       title: stateLabel(v.state!),
       cause: v.cause == null ? null : causeLabel(v.cause!.primary),
-      note: result.availability == Availability.stale ? 'Some inputs are out of date' : null,
     );
   }
 }
