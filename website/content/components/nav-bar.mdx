@@ -96,6 +96,34 @@ AstrTopBar(
     "boolean / IconData?",
     "true",
     "The centre action in the notch (the sky map)."
+  ],
+  [
+    "none (the bar is a demonstration)",
+    "AstrNavBar: tabs, onSelect",
+    "List of AstrNavTab (exactly four), ValueChanged<int>",
+    "required",
+    "The four tabs and the callback with the chosen index. The web bar keeps its own state."
+  ],
+  [
+    "none",
+    "AstrNavBar: actionLabel, onAction",
+    "String, VoidCallback?",
+    "'', none",
+    "The centre action's accessible name and its handler."
+  ],
+  [
+    "none (variant top has no props)",
+    "AstrTopBar: location, date, logo, locationIcon, previousIcon, nextIcon",
+    "String, String, ImageProvider, IconData",
+    "required",
+    "The place label, the date label, the Astr icon and the three glyphs."
+  ],
+  [
+    "none",
+    "AstrTopBar: onLocation, onDate, onPreviousDay, onNextDay",
+    "VoidCallback?",
+    "none",
+    "Place, date and day stepping. With no handler a control is disabled."
   ]
 ]}
 />

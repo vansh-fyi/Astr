@@ -67,7 +67,7 @@ export const meta = {
     "icon",
     "GlyphName / IconData",
     "required",
-    "The shape drawn at 44% of the tile."
+    "The shape, drawn at the tile edge times the golden minor (13, 21 or 34)."
   ],
   [
     "tone",
@@ -103,6 +103,20 @@ export const meta = {
     "boolean",
     "false",
     "Not interactive."
+  ],
+  [
+    "onClick",
+    "onPressed",
+    "handler",
+    "none",
+    "Activation. Flutter wraps it with the keyboard, focus and press states of AstrPressable."
+  ],
+  [
+    "none (the nav bar adds .is-round)",
+    "round",
+    "boolean",
+    "false",
+    "A fully rounded tile, as the nav bar's centre action. The web tile has the .is-round style but no prop."
   ]
 ]}
 />
