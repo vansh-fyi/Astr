@@ -80,31 +80,3 @@ class ForecastDayState {
   final CurrentInput<double> moon;
   final CurrentInput<int> rating;
 }
-
-/// A night of the legacy list adapter: only fully rated nights, as the screen
-/// used to show them. Kept for the screen until it reads [ForecastDayState].
-class DailyForecast extends Equatable {
-  const DailyForecast({
-    required this.date,
-    required this.cloudCoverAvg,
-    required this.moonIllumination,
-    required this.weatherCode,
-    required this.starRating,
-  });
-  final DateTime date;
-  final double cloudCoverAvg;
-  final double moonIllumination; // 0.0 to 1.0
-  final int? weatherCode; // Open-Meteo WMO code
-  final int starRating; // 1-5 scale
-
-  bool get isGoodNight => starRating >= 4;
-
-  @override
-  List<Object?> get props => <Object?>[
-        date,
-        cloudCoverAvg,
-        moonIllumination,
-        weatherCode,
-        starRating,
-      ];
-}
