@@ -1,12 +1,73 @@
 import 'package:fpdart/fpdart.dart';
 
+import '../../../../core/data/data_envelope.dart';
 import '../../../../core/error/failure.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/celestial_type.dart';
 import '../../domain/repositories/i_catalog_repository.dart';
 
+/// A source that could not answer a lookup, with the reason it could not.
+class CatalogSourceException implements Exception {
+  const CatalogSourceException(this.reason, [this.message]);
+
+  final FailureReason reason;
+  final String? message;
+
+  @override
+  String toString() => message ?? 'Catalogue source failed: ${reason.name}';
+}
+
+/// Where one object's identity facts come from, and what a miss means.
+///
+/// The repository maps a source's answer to a data envelope. It never invents
+/// absence: only a source that [isComplete] can turn a miss into evidence.
+abstract interface class CatalogObjectSource {
+  /// Names the source in the envelope's provenance.
+  String get provider;
+
+  int get schemaVersion;
+
+  /// True only when a miss here is validated evidence that the object is not in
+  /// the catalogue: a complete, authoritative lookup for this kind of id.
+  bool get isComplete;
+
+  /// The object, or null when this source does not list it. Throws
+  /// [CatalogSourceException] when the source could not answer and
+  /// [FormatException] when its data cannot be read.
+  Future<CelestialObject?> find(String id);
+}
+
+/// The bundled starter set. It lists a few dozen objects, so its silence about
+/// an id says nothing about the wider catalogue.
+class _BundledSeedSource implements CatalogObjectSource {
+  const _BundledSeedSource();
+
+  @override
+  String get provider => 'bundled-seed';
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  bool get isComplete => false;
+
+  @override
+  Future<CelestialObject?> find(String id) async {
+    for (final CelestialObject object in CatalogRepositoryImpl._catalog) {
+      if (object.id == id) return object;
+    }
+    return null;
+  }
+}
+
 /// Implementation of ICatalogRepository using static offline data
 class CatalogRepositoryImpl implements ICatalogRepository {
+  CatalogRepositoryImpl({CatalogObjectSource? source}) : _source = source ?? const _BundledSeedSource();
+
+  /// Where [getObjectData] looks an object up. Listing and search stay on the
+  /// bundled seed.
+  final CatalogObjectSource _source;
+
   // Static catalog data - offline, no external dependencies
   static final List<CelestialObject> _catalog = <CelestialObject>[
     // Solar System
@@ -303,16 +364,54 @@ class CatalogRepositoryImpl implements ICatalogRepository {
   }
 
   @override
-  Future<Either<Failure, CelestialObject>> getObjectById(String id) async {
-    try {
-      final CelestialObject object = _catalog.firstWhere(
-        (CelestialObject obj) => obj.id == id,
-        orElse: () => throw Exception('Object not found: $id'),
-      );
-      return right(object);
-    } catch (e) {
-      return left(CacheFailure('Object not found: $id'));
+  Future<DataEnvelope<CelestialObject>> getObjectData(String id) async {
+    if (id.trim().isEmpty) {
+      return const DataEnvelope<CelestialObject>.failed(FailureReason.unsupportedRequest, message: 'An object id is required.');
     }
+    final Provenance provenance = Provenance(provider: _source.provider, schemaVersion: _source.schemaVersion);
+    try {
+      final CelestialObject? object = await _source.find(id);
+      if (object == null) {
+        return DataEnvelope<CelestialObject>(
+          availability: _source.isComplete ? Availability.confirmedAbsence : Availability.missingCoverage,
+          provenance: provenance,
+          message: 'Object not found: $id',
+        );
+      }
+      // A payload that is not the object asked for, or has no name, is bad data.
+      if (object.id != id || object.name.trim().isEmpty) {
+        return DataEnvelope<CelestialObject>(
+          availability: Availability.corrupt,
+          reason: FailureReason.malformedResponse,
+          provenance: provenance,
+          message: 'Object data could not be read: $id',
+        );
+      }
+      return DataEnvelope<CelestialObject>(availability: Availability.available, payload: object, provenance: provenance);
+    } on CatalogSourceException catch (e) {
+      return DataEnvelope<CelestialObject>.failed(e.reason, message: e.message ?? 'Object unavailable: $id');
+    } on FormatException catch (e) {
+      return DataEnvelope<CelestialObject>(
+        availability: Availability.corrupt,
+        reason: FailureReason.malformedResponse,
+        provenance: provenance,
+        message: 'Object data could not be read: ${e.message}',
+      );
+    } on Object {
+      return DataEnvelope<CelestialObject>.failed(FailureReason.providerUnavailable, message: 'Object unavailable: $id');
+    }
+  }
+
+  @override
+  Future<Either<Failure, CelestialObject>> getObjectById(String id) async {
+    final DataEnvelope<CelestialObject> envelope = await getObjectData(id);
+    final CelestialObject? object = envelope.payload;
+    if (object != null) return right(object);
+    return left(switch (envelope.availability) {
+      Availability.missingCoverage || Availability.confirmedAbsence => CacheFailure('Object not found: $id'),
+      Availability.corrupt => DatabaseFailure(envelope.message ?? 'Object data could not be read: $id'),
+      _ => CacheFailure(envelope.message ?? 'Object unavailable: $id'),
+    });
   }
 
   @override

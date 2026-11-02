@@ -62,6 +62,11 @@ class _FakeCatalogRepository implements ICatalogRepository {
   }
 
   @override
+  Future<DataEnvelope<CelestialObject>> getObjectData(String id) async =>
+      DataEnvelope<CelestialObject>(
+          availability: Availability.available, payload: _object);
+
+  @override
   Future<Either<Failure, List<CelestialObject>>> getAllObjects() async {
     return Right(<CelestialObject>[_object]);
   }
