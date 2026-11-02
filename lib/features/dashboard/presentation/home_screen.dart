@@ -7,10 +7,9 @@ import '../../../core/design/astr_screen.dart';
 import '../../../core/design/astr_spacing.dart';
 import '../../../core/design/astr_widgets.dart';
 import '../../../core/engine/models/sky_state.dart';
-import '../../astronomy/domain/entities/astronomy_state.dart';
-import '../../astronomy/presentation/providers/astronomy_provider.dart';
 import '../../context/domain/entities/astr_context.dart';
 import '../../context/presentation/providers/astr_context_provider.dart';
+import 'providers/home_facts_provider.dart';
 import 'providers/sky_verdict_provider.dart';
 import 'providers/visibility_provider.dart';
 import 'providers/weather_provider.dart';
@@ -47,11 +46,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final AsyncValue<AstronomyState> astronomyAsync =
-        ref.watch(astronomyProvider);
     final VisibilityState visibilityState = ref.watch(visibilityProvider);
-    final DateTime? selectedDate =
-        ref.watch(astrContextProvider).valueOrNull?.selectedDate;
+    final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
+    final DateTime? selectedDate = observer?.selectedDate;
     if (selectedDate != null) _handleDateChange(selectedDate);
 
     // Location recovery is persistent and local: the shell's recovery area
@@ -90,8 +87,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           const ConditionsCard(),
           const SizedBox(height: AstrSpace.f13),
           AstrCardPair(
-              first: VisibilityMiniCard(state: visibilityState),
-              second: MoonMiniCard(astronomy: astronomyAsync)),
+              first: VisibilityMiniCard(
+                  state: visibilityState, place: observer?.location),
+              second: MoonMiniCard(moon: ref.watch(moonPhaseStateProvider))),
           const SizedBox(height: AstrSpace.f13),
           const HighlightsFeed(),
         ]),

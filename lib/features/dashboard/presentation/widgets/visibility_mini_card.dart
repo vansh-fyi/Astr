@@ -1,39 +1,44 @@
 import 'package:flutter/widgets.dart';
-import 'package:timeago/timeago.dart' as timeago;
 
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/design/astr_widgets.dart';
+import '../../../context/domain/entities/geo_location.dart';
 import '../../domain/entities/light_pollution.dart';
 import '../providers/visibility_provider.dart';
 
 /// Home's visibility card: maps the zone lookup to the documented
 /// [AstrVisibilityCard] and its states. Draws nothing of its own.
+///
+/// The zone belongs to one place: a state for another place, or one still
+/// loading, shows loading, so a new place never shows the previous zone. A
+/// compatible stale measurement is shown quietly as data; its age is not a
+/// routine notice (D-10). Missing values are unavailable with the reason,
+/// never Zone 1 or zero.
 class VisibilityMiniCard extends StatelessWidget {
-  const VisibilityMiniCard({super.key, required this.state});
+  const VisibilityMiniCard({super.key, required this.state, required this.place});
 
   final VisibilityState state;
+
+  /// The selected place; null before one is resolved.
+  final GeoLocation? place;
 
   @override
   Widget build(BuildContext context) {
     final LightPollution lp = state.lightPollution;
-    final (AstrDataState cardState, String? note) = _present(state);
+    final (AstrDataState cardState, String? note) = _present(state, place);
     return AstrVisibilityCard(
       zone: lp.visibilityIndex,
-      mpsas: lp.mpsas.isFinite ? lp.mpsas : 0,
+      mpsas: lp.mpsas,
       state: cardState,
       note: note,
     );
   }
 
-  static (AstrDataState, String?) _present(VisibilityState state) {
-    final LightPollution lp = state.lightPollution;
-    if (state.isLoading || state.availability == null) return (AstrDataState.loading, null);
-    if (lp.isAvailable) {
-      final bool stale = state.availability == Availability.stale || lp.isStale;
-      if (!stale) return (AstrDataState.data, null);
-      final DateTime? at = lp.lastUpdated;
-      return (AstrDataState.stale, at == null ? null : 'Updated ${timeago.format(at)}');
-    }
+  static (AstrDataState, String?) _present(VisibilityState state, GeoLocation? place) {
+    if (place == null) return (AstrDataState.loading, null);
+    final ZoneGuidance guidance = state.guidanceFor(place);
+    if (guidance.pending) return (AstrDataState.loading, null);
+    if (guidance.usable) return (AstrDataState.data, null);
     return (AstrDataState.unavailable, _reason(state));
   }
 

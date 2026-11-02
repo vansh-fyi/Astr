@@ -510,15 +510,22 @@ class AstrCardPair extends StatelessWidget {
   }
 }
 
-/// One rise or set cell: a small label over the local time, or `--:--`. At
-/// least 55 tall; it grows rather than clipping when large text wraps.
+/// One rise or set cell: a small label over the local time, or `--:--` when
+/// the calculated day has no such event. Loading shows the shared spinner in
+/// place of the time and unavailable says so, so neither reads as "no event"
+/// and no previous time is carried over. At least 55 tall; it grows rather
+/// than clipping when large text wraps.
 class AstrTimeCell extends StatelessWidget {
-  const AstrTimeCell({super.key, required this.label, this.time});
+  const AstrTimeCell({super.key, required this.label, this.time, this.state = AstrDataState.data});
 
   final String label;
 
-  /// Local time, already formatted; null shows `--:--`.
+  /// Local time, already formatted; null shows `--:--`. Ignored unless
+  /// [state] is data.
   final String? time;
+
+  /// Data, loading or unavailable. Times are calculated, so stale reads as data.
+  final AstrDataState state;
 
   @override
   Widget build(BuildContext context) {
@@ -531,7 +538,11 @@ class AstrTimeCell extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Text(label, textAlign: TextAlign.center, style: AstrText.labelSm),
-          Text(time ?? '--:--', textAlign: TextAlign.center, style: AstrText.labelMd),
+          switch (state) {
+            AstrDataState.loading => const AstrSpinner(),
+            AstrDataState.unavailable => Text('Unavailable', textAlign: TextAlign.center, style: AstrText.labelSm),
+            _ => Text(time ?? '--:--', textAlign: TextAlign.center, style: AstrText.labelMd),
+          },
         ],
       ),
     );
@@ -554,6 +565,7 @@ class AstrConditionsCard extends StatelessWidget {
     this.sunset,
     this.moonrise,
     this.moonset,
+    this.timesState = AstrDataState.data,
     this.onExplore,
   });
 
@@ -569,6 +581,10 @@ class AstrConditionsCard extends StatelessWidget {
   final String? sunset;
   final String? moonrise;
   final String? moonset;
+
+  /// The four cells' state: loading while this day's times are calculated,
+  /// unavailable when the calculation failed.
+  final AstrDataState timesState;
   final VoidCallback? onExplore;
 
   @override
@@ -594,10 +610,10 @@ class AstrConditionsCard extends StatelessWidget {
         Row(
           spacing: AstrSpace.f8,
           children: <Widget>[
-            Expanded(child: AstrTimeCell(label: 'SUNRISE', time: sunrise)),
-            Expanded(child: AstrTimeCell(label: 'SUNSET', time: sunset)),
-            Expanded(child: AstrTimeCell(label: 'MOONRISE', time: moonrise)),
-            Expanded(child: AstrTimeCell(label: 'MOONSET', time: moonset)),
+            Expanded(child: AstrTimeCell(label: 'SUNRISE', time: sunrise, state: timesState)),
+            Expanded(child: AstrTimeCell(label: 'SUNSET', time: sunset, state: timesState)),
+            Expanded(child: AstrTimeCell(label: 'MOONRISE', time: moonrise, state: timesState)),
+            Expanded(child: AstrTimeCell(label: 'MOONSET', time: moonset, state: timesState)),
           ],
         ),
       ],
