@@ -6,7 +6,9 @@ Read `website/AGENTS.md` first. Its rules apply to every line of Flutter below. 
 
 ## 1. Where we are
 
-**Verified checkpoint, 2026-10-11; paused for a new session at the owner’s request.** On `feat/reliability-foundation`, the current suite passes 537 tests (29 skipped), Worker tests pass all 14 cases, and website consistency checks pass. Application analysis has 673 findings and no errors. R2/R3 and the full A foundation remain incomplete; automated success is not visual/device or contract acceptance. Resume from [the session handoff](session-handoff.md), which records the latest verification, unverified edits and next actions. Existing code is evidence to audit, not a design or correctness authority.
+**Current status, 2026-11-02 (Phase 10, after plan 10-11).** The fourteen-plan design-system migration and the JPL DE442s engine are the baseline. Phase 10 has implemented the shared-observer and data-state contracts for Home, Forecast and object detail: scientific-input keys, typed location causes with local recovery, the five-minute return reset, the durable GPS-off reminder, real startup readiness, weather and zone eligibility with a local Retry, and truthful catalogue lookups. These are covered by controlled tests only; no simulator or physical device has run them, so mobile visual acceptance stays open. What is still ahead keeps the order in section 11: typed astronomy events and heights (Phase 11), catalogue sources, breadth and caches (Phases 12 to 18), the nightly Forecast model and migrated-screen acceptance (Phase 19), physical-device qualification (Phase 20) and store submission (Phase 21). See [the session handoff](session-handoff.md), [the runtime contracts](runtime-contracts.md) and [the reconciliation ledger](phase-10-reconciliation.md). The figures and lists below are historical evidence, not the current state, unless this paragraph says otherwise.
+
+**Verified checkpoint, 2026-10-11 (historical); paused for a new session at the owner’s request.** On `feat/reliability-foundation`, the current suite passes 537 tests (29 skipped), Worker tests pass all 14 cases, and website consistency checks pass. Application analysis has 673 findings and no errors. R2/R3 and the full A foundation remain incomplete; automated success is not visual/device or contract acceptance. Resume from [the session handoff](session-handoff.md), which records the latest verification, unverified edits and next actions. Existing code is evidence to audit, not a design or correctness authority.
 
 ### Discussion state — 2026-10-11
 
@@ -26,13 +28,13 @@ Evidence: [search feasibility report](catalogue-search-feasibility.md), [measure
 
 **Existing foundations (historical verification; not a launch certification)**
 
-- The design system site (`website/`): colour stops, opacity ladder, gradients, spacing, type, layout, and 13 component pages with live playgrounds, React and Flutter code, API tables and token tables. Checked by `npm run check`.
+- The design system site (`website/`): colour stops, opacity ladder, gradients, spacing, type, layout, and (at the time) 13 component pages with live playgrounds, React and Flutter code, API tables and token tables; 33 component pages exist at 2026-11-02. Checked by `npm run check`.
 - The sky science, written as specifications with test vectors and three matching implementations (Python, Dart, TypeScript):
   - Zone scale v2.0: `docs/astr_zone_scale.md`, `lib/core/utils/astr_zone_scale.dart`, `scripts/astr_zone.py`.
   - Sky synthesis v1.0 (moonlight, usable hours, best window, six states, the cause): `docs/astr_sky_synthesis.md`, `lib/core/utils/astr_sky_model.dart`, `scripts/astr_sky.py`.
   - Skyglow propagation: `docs/skyglow_propagation.md`.
 - Flutter design tokens, mirrored from the site: `website/content/flutter/astr_colors.dart`, `astr_opacity.dart`, `astr_gradients.dart`, `astr_spacing.dart`, `astr_type.dart`, `astr_layout.dart`.
-- Proposed Flutter components built only from those tokens, analyser-clean: `website/content/flutter/astr_glass.dart` (`AstrGlassTile`, `AstrGlassButton`, `AstrGlassToggle`, `AstrGlassTextField`, `AstrGlassCard`).
+- Flutter components built only from those tokens, analyser-clean: `website/content/flutter/astr_glass.dart` (`AstrGlassTile`, `AstrGlassButton`, `AstrGlassToggle`, `AstrGlassTextField`, `AstrGlassCard`) and the other `astr_*.dart` files, mirrored byte for byte into `lib/core/design/` (they were proposals at the first checkpoint; the app now uses them).
 - Apache-2.0 licence and `NOTICE`.
 
 **The app today** (the numbers matter, they are the size of the job)
@@ -49,7 +51,7 @@ Evidence: [search feasibility report](catalogue-search-feasibility.md), [measure
 
 The planning state (`.planning/STATE.md`) says phase 3 (design system and home screen) was open and not approved, with 2 of 9 phases complete. This plan replaces phases 3 to 7 of the old roadmap. Phase 1 (archive) stands. Phase 2 remains evidence for the old dataset, not certification of new zone data: its UAT records 22/25 location matches and three accepted failures. Phases 8 and 9 (testing, store submission) become the last two phases here. Testing accompanies every phase; phase E is release qualification.
 
-**Known problems in the old app** (from the sky science pages, which read the real code)
+**Known problems in the old app** (from the sky science pages, which read the real code). Status at 2026-11-02: `AltitudeGraph`, `CloudCoverGraphPainter`, the darkness card and the zone bar were deleted in the migration, and the dashboard's zone words are now one set on the visibility card, with the darkness readout wording the computed brightness instead (the sky state remains a third description, see the Graphs page). The other items below stand unless a later section says otherwise.
 
 - Three different label sets exist for one zone.
 - The sky state ignores moon, aerosols and elevation. It uses the current-hour cloud only.

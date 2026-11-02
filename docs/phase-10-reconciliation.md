@@ -1,6 +1,6 @@
 # Phase 10 reconciliation and evidence
 
-Updated 2026-11-01. This ledger separates implementation, automated checks and visual/device acceptance. It is not a release qualification claim.
+Updated 2026-11-02 (plan 10-12). This ledger separates implementation, automated checks and visual/device acceptance. It is not a release qualification claim. Sections run in plan order; the last one, "Plan 10-12", holds the phase closure matrix, the fresh full-suite and analysis results and the page-by-page disposition of the existing documentation pass.
 
 ## Current baseline
 
@@ -206,3 +206,140 @@ icon mask) and regenerated, device-verified platform resources.
   handoff, a slow or failing initialization, GPS prompt, denial and disabled
   services at startup, reduced motion on device. Phase 20 device qualification
   remains open.
+
+## Plan 10-12 — baseline reconciliation and phase closure, 2026-11-02
+
+This section closes the Phase 10 evidence for the existing documentation pass and the cross-surface runtime work. It records what was run, what it showed and what was not run. Nothing here is a release, device or scientific qualification. Commits `68fdc79`, `807aadd` and `9aa5fc3` hold the website corrections (the last keeps committed pages independent of uncommitted owner work: it removes the icon tile `onClick` row and a link to an uncommitted page); the runtime documents and this ledger are the root-repository docs commit that follows them.
+
+### Phase evidence matrix
+
+| Requirement | Delivered by | Fresh evidence in this plan | Open (not run, or not decided here) |
+| --- | --- | --- | --- |
+| DOC-01 | Each plan's website, canonical Flutter, app mirror and source-copy commits; this plan reconciled the existing pass | Six ordered website checks on the exact staged index for each website commit and on a copy of the working tree with the owner's uncommitted pages (below); 87 source copies match their originals; API, token and completeness audit of the component pages (below) | Playground controls were not driven in a browser. No accessibility tree was inspected. Desktop and narrow screenshots exist only for the pages listed under "Page captures" |
+| DOC-02 | Per-plan evidence sections; commit audit below | Full Flutter suite and analysis with a baseline comparison; `git diff --check`; commit audit of the 90 commits since `89bc56f` | Every unrun check in the per-plan sections and in `.planning/WINDOWS.md` stays open |
+| DOC-03 | This plan: pages, manifest and runtime documents reconciled with the migration | Page-by-page disposition (below); no deleted legacy widget, token alias or source copy was restored | The classification of this requirement is a flagged assumption in the plan; verify-work must assess it, not this ledger |
+| RUN-01 | Plans 10-01 to 10-11 | Full suite 1205 passed, 12 skipped, 0 failed. A name search of the test files finds changed-input, quiet-refresh and late-reply cases on every surface (below) | No simulator or device run of the observer, return, permission or picker flows; classification is a flagged assumption |
+| RUN-02 | Plans 10-08 to 10-11 | As RUN-01; missing, partial, unsupported, offline and corrupt inputs have local cases on Home, Forecast and object detail | Weather age policy has no cutoff (explicit bounded uncertainty); classification is a flagged assumption |
+
+### Fresh verification — 2026-11-02
+
+| Check | Result | Evidence and limits |
+| --- | --- | --- |
+| `flutter test --reporter expanded --timeout 60s` (full suite) | **1205 passed, 12 skipped, 0 failed**, exit 0 | Run at `b393a1d` with no Flutter source change in this plan. Native and device skips remain. It is the same count as 10-11, because this plan changes no app code |
+| `flutter analyze lib test` | **1336 findings: 1300 info, 36 warning, 0 error**, exit 1 | Not a clean-analysis claim |
+| The same analysis at the migration baseline `89bc56f` | 1354 findings: 1315 info, 39 warning, 0 error | A clean export of `lib` and `test` with the current `pubspec.lock` |
+| Introduced versus baseline | 66 findings have no counterpart at the baseline, matched by file, rule and message: 62 infos in tests and 4 infos in `lib` (`no_default_cases` in `object_detail_screen.dart`; `cascade_invocations` and `prefer_constructors_over_static_methods` in `weather_provider.dart`; `prefer_if_elements_to_conditional_expressions` in `celestial_detail_sheet.dart`). **No introduced warning or error.** 84 baseline findings are gone, 3 of them warnings | Line numbers were ignored, so a moved finding is not counted. The one warning in a file this phase touched (`_ref` unused in `ObjectDetailNotifier`) is pre-existing |
+| `flutter analyze` with no path | 3534 issues, including errors | Not used as a gate. It analyses `archive/` and the quoted copies under `website/content/source`, whose relative imports cannot resolve outside `lib`. The same copies are checked byte for byte by the site's check |
+| Website, index export, commit `68fdc79` | tsc, lint, build (webpack), build:turbo, check and check --http prod all exit 0 | Narrow export of the staged index, own server, `node_modules` and `.next` removed afterwards. A first run failed the webpack build on a misplaced table hunk in `nav-bar.mdx` (`Expected a closing tag for <int>`); the staged blob was rebuilt and the run repeated before the commit |
+| Website, index export, commit `807aadd` | the same six, all exit 0 | As above |
+| Website, index export, follow-up commit `9aa5fc3` | the same six, all exit 0 | As above |
+| Website, copy of the working tree including the owner's uncommitted pages, React sources and my in-place page corrections | tsc, lint, build (webpack), build:turbo, check and check --http prod all exit 0 | Owned server on port 3219 for captures; the check's own server for the HTTP step. A first attempt failed `check` only because my copy script tracked the gitignored Satoshi fonts in its throwaway repository (`Satoshi font files are tracked by git`); the script was fixed and the whole sequence rerun. This is not a repository finding |
+| `node scripts/sync-source.mjs --check` | 87 copies match, 0 originals missing | No manifest entry was added or removed by this plan |
+| `git diff --check` | exit 0, no output | Checks the uncommitted edits, including the owner's, not committed-code acceptance. The staged set was checked with `git diff --cached --check` before each commit |
+
+### Documentation pass: method
+
+Every page in the plan's list was read against its React source, its canonical Flutter class and the app code that uses it. Four mechanical audits ran first, then the pages were read for what a script cannot see.
+
+1. **Identifier audit.** Every identifier in the React, Flutter, CSS-token and "App uses today" cells of every `DocTable` on the component pages must exist in the code that column names. Result: one hit (`onContextMenu` on the Pressable page), which is a native DOM event and is described honestly as such.
+2. **Completeness audit.** Every public React prop and every Flutter constructor parameter of a documented component must appear on its page. It found the gaps corrected below. Remaining hits are optional parameters of pages outside the plan's list (see "Observations").
+3. **Usage audit.** Each "App uses today" claim was checked by counting the files in `lib/` (outside `lib/core/design/`) that use the class.
+4. **Registration audit.** All 33 component pages have exactly one overview row, one navigation entry, one route and one entry in the check's page list.
+
+The generated React and Flutter snippets in the playgrounds were compared by hand with the real constructors for screen, list row, choice group, readout, status, sheet, dialog, toast and the graph helpers; no mismatch was found. Nothing was run in a browser for this: the playground controls themselves are **not** verified here.
+
+### Corrections made
+
+| Page | Finding | Correction | Committed |
+| --- | --- | --- | --- |
+| Icon tile | The API said the glyph is drawn at 44% of the tile. CSS and Flutter both draw it at the tile edge times the golden minor (38%: 13, 21 or 34). `onClick`/`onPressed` and Flutter's `round` were undocumented | Glyph size and `round` corrected and added, committed. The `onClick` row documents the owner's uncommitted `AppIconTile.onClick`, which HEAD's React lacks, so it is **not committed** (it was committed in `68fdc79` and removed again in the follow-up below) | `68fdc79`, follow-up |
+| Button, Toggle | `onClick`/`onPressed` undocumented; the toggle row said the label is drawn beside the switch, which only the web does | Added; the Flutter behaviour stated | `68fdc79` |
+| Nav bar | `AstrNavBar` tabs, `onSelect`, `actionLabel`, `onAction` and every `AstrTopBar` parameter were undocumented | Added | `68fdc79` |
+| Text field | The error border was described as red | Named as oxygen airglow, with the message carrying the meaning | `68fdc79` |
+| Text field | "Used by add/edit location and search" | Reworded to the add and edit location screen; the Objects screen has no text field. The edit sits inside the owner's modified DocNote line, so it is **not committed** | no |
+| Pressable | The React `tone` prop was undocumented | Added | no (untracked owner page) |
+| Graph primitives | `NowMarker` and `GraphPill` props, `paintPill` and `paintNowMarker` parameters undocumented | Added | no (untracked owner page) |
+| Graph chrome | The tooltip `style` prop undocumented | Added | no (untracked owner page) |
+| Graph legend | `AstrLegend.colorOf` takes `objectTone` by name | Corrected | no (untracked owner page) |
+| Spinner | The star's adoption was described as pending; `AstrStartup` is drawn by the startup route and by `BootstrapHost`. The location sheet was named as a direct user | Updated to the actual users | `807aadd` |
+| Graphs | See next paragraph | Corrected | `807aadd` |
+
+**Graphs page.** It was the stalest page. It listed the altitude graph and the cloud cover graph painter as "mock and unused" and described colours by the first-pass palette (faint white, indigo, blue, orange, light green, amber). Those widgets, the darkness card, the zone bar and the first-pass moon card were deleted in the migration. It now records them as removed, names every layer by design-system tone and stop (checked against `AstrGraphColors`), says the readout meters are drawn in the accent and do not change colour with the score, and describes rise and set, the hourly rows and the cloud bar as the observed place's and the selected hour's. The label sets describe the current visibility card and darkness readout. The prime-view, highlights and darkness constants were re-checked against `prime_view_calculator.dart`, `highlights_logic.dart` and `darkness_calculator.dart` and agree with the prose. **A live defect was fixed:** the page's second example used `tone="amber"`, which is not a tone, so the curve's colour resolved to `var(--color-undefined)`. It now uses `sodium-airglow`. The page's heights bullet (233, 178, 34) is the owner's edit and agrees with `AstrGraph`.
+
+### Page-by-page disposition
+
+"Owner" means the page is an uncommitted owner edit or an untracked owner page. All dispositions are from reading the page against source and the audits above, not from a browser.
+
+| File | State | Disposition |
+| --- | --- | --- |
+| `website/content/components.mdx` | owner edit | Reviewed. Every one of the 33 pages has exactly one row, and the new rows resolve. No change |
+| `website/content/graphs.mdx` | owner edit (heights) | Corrected, mine committed (`807aadd`) |
+| `components/button.mdx` | tracked | Corrected (`68fdc79`) |
+| `components/choice-group.mdx` | owner, untracked | Reviewed, matches `AstrChoice`, `AstrChoiceGroup` and `AppChoiceGroup`. Used by the catalogue and add-location screens |
+| `components/focus-and-hit-targets.mdx` | owner, untracked | Reviewed. The claim that the top bar's drawn 34 controls lack a 55 hit area is true of `AstrTopBar` today |
+| `components/graph-chrome.mdx` | owner, untracked | Corrected, uncommitted. Head, plot, axis and tooltip tokens verified against CSS and Dart |
+| `components/graph-legend.mdx` | owner, untracked | Corrected, uncommitted |
+| `components/graph-primitives.mdx` | owner, untracked | Corrected, uncommitted. The 2 s pulse and the 233, 178 and 34 steps verified |
+| `components/icon-tile.mdx` | owner edit | Corrected, mine committed (`68fdc79`) |
+| `components/list-row.mdx` | owner, untracked | Reviewed, matches `AppListRow` and `AstrListRow`; eight app files use it |
+| `components/nav-bar.mdx` | owner edit | Corrected, mine committed (`68fdc79`). The owner's `NightPickerSheet` excerpt and DocNote verified |
+| `components/pill.mdx` | owner, untracked | Reviewed. Usage claims verified |
+| `components/pressable.mdx` | owner, untracked | Corrected, uncommitted |
+| `components/rating-bars.mdx` | owner, untracked | Reviewed. See Observations for the visibility card |
+| `components/readout.mdx` | owner, untracked | Reviewed; the paragraph added by plan 10-11 is current |
+| `components/screen.mdx` | owner, untracked | Reviewed against 10-06 and 10-07. Current |
+| `components/sheet.mdx` | owner, untracked | Reviewed. Golden shares, snap sizes, handle and padding verified in `AstrSheet` |
+| `components/spinner.mdx` | tracked | Corrected (`807aadd`) |
+| `components/status.mdx` | tracked | Reviewed. Current with the busy-action contract |
+| `components/text-field.mdx` | owner edit | Corrected; the error-border row committed (`68fdc79`), the usage note is not |
+| `components/theme.mdx` | owner, untracked | Reviewed. `AstrTheme` is used by `MyApp` and `BootstrapHost` |
+| `components/toggle.mdx` | owner edit | Corrected, mine committed (`68fdc79`). Owner token column verified against `AstrGlassToggle` |
+| `website/content/source/manifest.json` | owner edit | Unchanged by this plan. 87 entries, no original missing, every copy present. The owner's removal of eight legacy entries and addition of `night_picker_sheet.dart` are intact; the nine deleted copies and the new copy remain uncommitted owner work |
+| Other owner pages (not in the plan's list) | owner edits | `cloud-cover-graph`, `conditions-graph`, `object-graph`, `sky-state`, `visibility-card` (tracked) and `hourly-forecast` (untracked) passed the identifier audit with no finding; their colour, size and token claims match `AstrGraphColors`, `AstrGraph` and `AstrVisibilityCard`. Not edited |
+
+### Page captures
+
+Headless Chrome, 1440 and 500 pixels wide, from the working-tree build served on an owned port, for `/graphs`, `/components/icon-tile`, `/components/nav-bar`, `/components/spinner`, `/components/pressable` and `/components/graph-primitives` (12 captures in the scratch directory; they disappear on restart). Only `/graphs` at 1440 was looked at: the page renders, the conditions graph shows its five layers with the legend names and the tables read correctly. The capture ends at the Object visibility heading, so the corrected altitude example (`sodium-airglow`) was **not** seen. The other eleven captures were taken and **not reviewed**. No 200% text, Red Mode, reduced-motion, keyboard-focus or control-state review was done.
+
+### Runtime documents
+
+`docs/runtime-contracts.md`, `docs/session-handoff.md` and `docs/next-steps.md` now open with the actual implemented Phase 10 behaviour and the remaining gates, and label their older checkpoints as historical. Section 11's phase order is unchanged. `docs/next-steps.md` carries an owner edit in sections 2, 5 and 6; only this plan's hunks are committed.
+
+### Cross-surface evidence review
+
+A name search of the test files (a heuristic: it shows a case exists, not that its assertions are sufficient). The full suite passing is the evidence; this table shows where the scenarios live.
+
+| Surface | Test cases | Changed input | Quiet refresh | Partial or unsupported | Error | Recovery or Retry | Late reply |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Home (12 files) | 92 | 10 | 13 | 19 | 19 | 15 | 10 |
+| Forecast (2 files) | 20 | 5 | 7 | 6 | 3 | 3 | 2 |
+| Object detail (5 files) | 82 | 8 | 9 | 10 | 23 | 19 | 3 |
+| GPS and startup (11 files) | 118 | 10 | 15 | 9 | 28 | 39 | 6 |
+
+The files are the ones named in the 10-02 to 10-11 summaries. A keyword can match more than one column, so the columns do not add up. Forecast has the thinnest error and late-reply coverage by name (3 and 2); the 10-10 summary describes its race tests by key rather than by those words.
+
+### Commit audit
+
+90 commits lie between `89bc56f` and `b393a1d`: 55 app commits (with the runtime contract where it changed), 26 website-only commits and 8 docs-only commits. One commit mixes scopes: `1072712` (10-04) staged `docs/runtime-contracts.md` with five website files. No commit stages anything under `.planning/` or the root `CLAUDE.md`. The two website commits of this plan touch only `website/`.
+
+### Owner edits left uncommitted
+
+The untracked owner pages named above, including the corrections made in place to four of them (pressable, graph-primitives, graph-chrome, graph-legend); the owner hunks of `components.mdx`, `graphs.mdx`, `icon-tile.mdx`, `nav-bar.mdx`, `text-field.mdx`, `toggle.mdx`, `manifest.json`, `next-steps.md` and the other owner-edited pages; the nine deleted source copies and the new `night_picker_sheet.dart` copy. No decision to commit these is recorded in `10-CONTEXT.md`, so they are the owner's to commit.
+
+### Observations (not fixed; outside the plan's files or outside docs)
+
+- `bortleProvider` returns a hard-coded class 4 with a TODO, and nothing reads it; tests override it. Recorded on the Graphs page.
+- The visibility card draws zero lit rating bars beside the quiet "No data" pill when the zone is unknown. The words carry the meaning, but the Rating bars page says zero bars must not imply a poor sky.
+- Optional parameters not on their pages: `AstrTimeCell.label` (conditions card), `AstrMoonCard.assetDirectory`, `AstrBusyAction.onPressed` (sky hero), `AppConditionsGraph.cloudData`, `AppCardPair.children`.
+- Several pages report "same, through AstrNavBar" in the app column. It is accurate but says little.
+
+### Not run in this plan
+
+- Any simulator or physical-device run; live Red Mode, 200% text and reduced-motion review; the human checks of plans 10-01 to 10-11 (`.planning/WINDOWS.md`, entries 1 to 6, all still open).
+- Driving the playground controls, keyboard focus and generated-example copy in a browser.
+- A scientific or release qualification. Weather age-only usability remains an explicit bounded uncertainty.
+- Phase 11 typed events and heights, catalogue sources and breadth, the nightly Forecast model, and Phase 20 device qualification. Phase order is unchanged.
+
+### Hand-off to verify-work (D-23)
+
+Verify-work applies in-scope design improvements directly in its own session, with the matching docs, code and change-specific checks, and without a separate fix-planning or re-verification cycle. It should assess the two descriptor-less prohibitions (no pressure to enable location or to accept reminders; no claim of scientific certainty, current location or confirmed catalogue miss) and the three flagged classification rows (DOC-03, RUN-01, RUN-02) explicitly. They are not closed here.
