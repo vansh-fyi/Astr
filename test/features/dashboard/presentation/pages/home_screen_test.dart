@@ -15,13 +15,20 @@ import 'package:astr/features/dashboard/domain/entities/bortle_scale.dart';
 import 'package:astr/features/dashboard/domain/entities/light_pollution.dart';
 import 'package:astr/features/dashboard/domain/entities/weather.dart';
 import 'package:astr/features/dashboard/domain/repositories/i_light_pollution_service.dart';
+import 'package:astr/core/engine/models/sky_state.dart';
+import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
 import 'package:astr/features/dashboard/presentation/home_screen.dart';
+import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
+import 'package:astr/features/dashboard/presentation/widgets/sky_state_background.dart';
 import 'package:astr/features/dashboard/presentation/providers/bortle_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
 import 'package:astr/features/splash/domain/entities/launch_result.dart';
 import 'package:astr/features/splash/presentation/providers/smart_launch_provider.dart';
 import 'package:flutter/material.dart';
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -234,6 +241,57 @@ void main() {
       await tester.pump();
     });
   }
+
+  testWidgets('a new place removes the previous sky background and verdict in the same frame',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(2400, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final MovableContextNotifier context = MovableContextNotifier(DateTime.now());
+    const SkyVerdict verdict = SkyVerdict(
+        state: SkyState.starrySkies, cause: null, windowStart: null, windowEnd: null, now: null, darkHours: 8, moonUpHours: 0);
+    await tester.pumpWidget(ProviderScope(
+      overrides: <Override>[
+        weatherProvider.overrideWith(FakeWeatherNotifier.new),
+        astronomyProvider.overrideWith(FakeAstronomyNotifier.new),
+        bortleProvider.overrideWithValue(BortleScale.class4),
+        visibilityProvider.overrideWith((Ref ref) => FakeVisibilityNotifier()),
+        launchResultProvider.overrideWith((Ref ref) async => const LaunchSuccess(
+            location: GeoLocation(latitude: 0, longitude: 0, name: 'Test'), h3Index: 'test', zoneData: null)),
+        astrContextProvider.overrideWith(() => context),
+        skyVerdictResultProvider.overrideWith((Ref ref) {
+          final ObserverInputKey? key = ref.watch(skyVerdictInputKeyProvider);
+          return key != null && key.latitude == 0
+              ? Future<CurrentInput<SkyVerdict>>.value(CurrentInput<SkyVerdict>.ready(key, verdict))
+              : Completer<CurrentInput<SkyVerdict>>().future;
+        }),
+      ],
+      child: const MaterialApp(home: HomeScreen()),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(SkyStateBackground), findsOneWidget);
+    expect(find.text('Starry skies'), findsOneWidget);
+
+    context.moveTo(const GeoLocation(latitude: 51.5, longitude: -0.1, name: 'Elsewhere'));
+    await tester.pump();
+    expect(find.byType(SkyStateBackground), findsNothing);
+    expect(find.text('Starry skies'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+}
+
+/// A context that can move to another place, as a selection change does.
+class MovableContextNotifier extends AstrContextNotifier {
+  MovableContextNotifier(this._date);
+  final DateTime _date;
+  @override
+  Future<AstrContext> build() async => AstrContext(
+      selectedDate: _date, location: const GeoLocation(latitude: 0, longitude: 0, name: 'Test'));
+  void moveTo(GeoLocation place) => state = AsyncData<AstrContext>(AstrContext(selectedDate: _date, location: place));
 }
 
 class FakeAstrContextNotifier extends AstrContextNotifier {
