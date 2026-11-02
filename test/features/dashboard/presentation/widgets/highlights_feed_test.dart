@@ -14,12 +14,12 @@ import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
 import 'package:astr/features/catalog/presentation/providers/object_detail_notifier.dart';
 import 'package:astr/features/catalog/presentation/providers/rise_set_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/visibility_graph_notifier.dart';
+import 'package:astr/features/catalog/domain/entities/visibility_graph_data.dart';
+import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/dashboard/domain/entities/weather_forecast.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import '../../../catalog/presentation/screens/object_detail_screen_test.dart'
     show FakeObjectDetailNotifier;
-import '../../../catalog/presentation/widgets/visibility_graph_widget_test.dart'
-    show TestGraphNotifier;
 import '../providers/tonight_highlights_provider_test.dart'
     show Observer, ScriptedSky, highlightOverrides;
 
@@ -55,10 +55,14 @@ void main() {
             weather: weather),
         objectDetailNotifierProvider('venus')
             .overrideWith((ref) => FakeObjectDetailNotifier(venus)),
-        visibilityGraphProvider('venus').overrideWith(
-            (ref) => TestGraphNotifier(const VisibilityGraphState())),
-        riseSetProvider(venus)
-            .overrideWith((ref) async => <String, DateTime?>{}),
+        visibilityGraphResultProvider('venus').overrideWith((Ref ref) async =>
+            CurrentInput<VisibilityGraphData>.failed(
+                ref.watch(visibilityGraphInputKeyProvider('venus')),
+                StateError('not under test'))),
+        objectEventsResultProvider(venus).overrideWith((Ref ref) async =>
+            CurrentInput<ObjectEvents>.ready(
+                ref.watch(objectEventsInputKeyProvider(venus)),
+                const ObjectEvents())),
         locationOffsetLabelProvider.overrideWithValue('UTC+5:30'),
       ],
       child: const MaterialApp(

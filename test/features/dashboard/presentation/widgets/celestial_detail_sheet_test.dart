@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_theme.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
+import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/catalog/domain/entities/visibility_graph_data.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
@@ -20,8 +22,6 @@ import 'package:timezone/data/latest.dart' as tz_data;
 
 import '../../../catalog/presentation/screens/object_detail_screen_test.dart'
     show FakeObjectDetailNotifier;
-import '../../../catalog/presentation/widgets/visibility_graph_widget_test.dart'
-    show TestGraphNotifier;
 import 'conditions_card_test.dart' show FixedObserver;
 
 // The sheet reads its times in the observed place's time zone (Delhi,
@@ -35,9 +35,12 @@ void main() {
       name: 'Jupiter',
       type: CelestialType.planet,
       iconPath: 'assets/icons/planets/jupiter.png');
-  Future<void> host(WidgetTester tester,
-      Future<Map<String, DateTime?>> Function() times,
-      {VisibilityGraphState graph = const VisibilityGraphState()}) async {
+  /// [times] answers the object's events and [graph] its graph, each for the
+  /// key it is asked for; the default graph failed, so the sky cells read
+  /// unavailable.
+  Future<void> host(
+      WidgetTester tester, Future<Map<String, DateTime?>> Function() times,
+      {VisibilityGraphData? graph, bool skyPending = false}) async {
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -47,15 +50,33 @@ void main() {
               (StateNotifierProviderRef<ObjectDetailNotifier, ObjectDetailState>
                       ref) =>
                   FakeObjectDetailNotifier(object)),
-          visibilityGraphProvider('jupiter').overrideWith(
-              (StateNotifierProviderRef<VisibilityGraphNotifier,
-                          VisibilityGraphState>
-                      ref) =>
-                  TestGraphNotifier(graph)),
           astrContextProvider.overrideWith(() => FixedObserver(delhi)),
           locationOffsetLabelProvider.overrideWithValue('UTC+0'),
-          riseSetProvider(object).overrideWith(
-              (FutureProviderRef<Map<String, DateTime?>> ref) => times()),
+          objectEventsResultProvider(object).overrideWith((Ref ref) async {
+            final ObserverInputKey? key =
+                ref.watch(objectEventsInputKeyProvider(object));
+            try {
+              final Map<String, DateTime?> t = await times();
+              return CurrentInput<ObjectEvents>.ready(
+                  key,
+                  ObjectEvents(
+                      rise: t['rise'], set: t['set'], transit: t['transit']),
+                  availability: Availability.available);
+            } on Object catch (error) {
+              return CurrentInput<ObjectEvents>.failed(key, error,
+                  availability: Availability.unavailable);
+            }
+          }),
+          visibilityGraphResultProvider('jupiter').overrideWith((Ref ref) async {
+            final ObserverInputKey? key =
+                ref.watch(visibilityGraphInputKeyProvider('jupiter'));
+            if (skyPending) return Completer<CurrentInput<VisibilityGraphData>>().future;
+            return graph == null
+                ? CurrentInput<VisibilityGraphData>.failed(key, StateError('down'),
+                    availability: Availability.unavailable)
+                : CurrentInput<VisibilityGraphData>.ready(key, graph,
+                    availability: Availability.available);
+          }),
         ],
         child: MaterialApp(
             theme: AstrTheme.dark,
@@ -115,15 +136,14 @@ void main() {
   testWidgets('the sky events read in the observed place time zone',
       (WidgetTester tester) async {
     await host(tester, () async => <String, DateTime?>{},
-        graph: VisibilityGraphState(
-            graphData: VisibilityGraphData(
-                objectCurve: const [],
-                moonCurve: const [],
-                optimalWindows: const [],
-                sunRise: DateTime.utc(2026, 10, 12, 1),
-                sunSet: DateTime.utc(2026, 10, 12, 12, 15),
-                moonRise: DateTime.utc(2026, 10, 12, 20),
-                moonSet: DateTime.utc(2026, 10, 12, 9, 45))));
+        graph: VisibilityGraphData(
+            objectCurve: const [],
+            moonCurve: const [],
+            optimalWindows: const [],
+            sunRise: DateTime.utc(2026, 10, 12, 1),
+            sunSet: DateTime.utc(2026, 10, 12, 12, 15),
+            moonRise: DateTime.utc(2026, 10, 12, 20),
+            moonSet: DateTime.utc(2026, 10, 12, 9, 45)));
     expect(
         tester
             .widgetList<AstrTimeCell>(find.byType(AstrTimeCell))
@@ -133,12 +153,36 @@ void main() {
   testWidgets('a pending sky is four loading cells, never --:--',
       (WidgetTester tester) async {
     await host(tester, () => Completer<Map<String, DateTime?>>().future,
-        graph: const VisibilityGraphState(isLoading: true));
+        skyPending: true);
     expect(
         tester
             .widgetList<AstrTimeCell>(find.byType(AstrTimeCell))
             .every((AstrTimeCell c) => c.state == AstrDataState.loading),
         isTrue);
     expect(find.text('--:--'), findsNothing);
+  });
+  testWidgets('events that were not determined are unavailable, not --:--',
+      (WidgetTester tester) async {
+    await host(tester, () async => <String, DateTime?>{
+          'transit': DateTime.utc(2026, 10, 12, 16, 10),
+        });
+    final List<AstrReadout> readouts =
+        tester.widgetList<AstrReadout>(find.byType(AstrReadout)).toList();
+    final AstrReadout transit =
+        readouts.firstWhere((AstrReadout r) => r.label == 'TRANSIT');
+    final AstrReadout set =
+        readouts.firstWhere((AstrReadout r) => r.label == 'SET');
+    expect(transit.state, AstrDataState.data);
+    expect(set.state, AstrDataState.unavailable);
+    expect(find.text('--:--'), findsNothing);
+  });
+  testWidgets('the sky cells read unavailable when the graph failed',
+      (WidgetTester tester) async {
+    await host(tester, () async => <String, DateTime?>{});
+    expect(
+        tester
+            .widgetList<AstrTimeCell>(find.byType(AstrTimeCell))
+            .every((AstrTimeCell c) => c.state == AstrDataState.unavailable),
+        isTrue);
   });
 }

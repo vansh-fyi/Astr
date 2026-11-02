@@ -9,7 +9,6 @@ import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
 import 'package:astr/features/catalog/domain/repositories/i_catalog_repository.dart';
 import 'package:astr/features/catalog/presentation/providers/object_detail_notifier.dart';
-import 'package:astr/features/catalog/presentation/providers/rise_set_provider.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
@@ -242,11 +241,6 @@ void main() {
                       availability: Availability.available)),
           objectDetailNotifierProvider.overrideWith((Ref ref, String id) =>
               FakeObjectDetailNotifier(id == 'sun' ? sunObject : moonObject)),
-          riseSetProvider.overrideWith(
-              (Ref ref, CelestialObject object) async => <String, DateTime?>{
-                    'rise': DateTime.utc(2025, 1, 1, 6),
-                    'set': DateTime.utc(2025, 1, 1, 18),
-                  }),
         ],
         child: const MaterialApp(
             home:
