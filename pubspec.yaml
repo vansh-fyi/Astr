@@ -62,7 +62,6 @@ dependencies:
   permission_handler: ^12.0.1
   rive: ^0.13.20
   flutter_animate: ^4.5.2
-  lottie: ^3.1.0
   h3_flutter: ^0.7.1
   workmanager: ^0.9.0
 
@@ -117,7 +116,6 @@ flutter:
     # Only the catalogue: zone data comes from the Cloudflare Worker, and the
     # pipeline writes its files to data/zones/, outside the bundle.
     - assets/db/astr.db
-    - assets/lottie/
     - assets/icons/planets/
     - assets/icons/stars/
     - assets/icons/constellations/

@@ -98,4 +98,12 @@ void main() {
       expect(source, isNot(contains('onInitializationComplete')), reason: path);
     }
   });
+
+  // G-10-1: the rejected animation must not return through the package, the
+  // asset directory or the files themselves.
+  test('no Lottie package, asset entry or asset directory remains', () {
+    final String pubspec = File('pubspec.yaml').readAsStringSync().toLowerCase();
+    expect(pubspec, isNot(contains('lottie')), reason: 'pubspec.yaml');
+    expect(Directory('assets/lottie').existsSync(), isFalse);
+  });
 }
