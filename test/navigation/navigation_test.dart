@@ -233,6 +233,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(seconds: 1));
+    // The startup sequence (1750 ms at the earliest) plays before Home, then
+    // Home fades in over 300 ms.
+    for (int i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
 
     // Verify Home Screen is displayed by default
     expect(find.text('Home'), findsOneWidget);
