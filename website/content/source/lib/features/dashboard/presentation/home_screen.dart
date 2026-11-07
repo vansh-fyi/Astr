@@ -77,22 +77,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             origin: LocationAttemptOrigin.explicitCurrent);
         await ref.read(weatherProvider.notifier).refresh();
       },
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(
-            parent: AlwaysScrollableScrollPhysics()),
-        padding: AstrScreen.scrollPadding(context),
-        child: Column(children: <Widget>[
-          const HomeSkyHero(),
-          const SizedBox(height: AstrSpace.f21),
-          const ConditionsCard(),
-          const SizedBox(height: AstrSpace.f13),
-          AstrCardPair(
-              first: VisibilityMiniCard(
-                  state: visibilityState, place: observer?.location),
-              second: MoonMiniCard(moon: ref.watch(moonPhaseStateProvider))),
-          const SizedBox(height: AstrSpace.f13),
-          const HighlightsFeed(),
-        ]),
+      // The hero region takes its share of the scroll viewport, so the
+      // viewport's height is measured here (sky-hero.mdx, Hero region).
+      body: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints viewport) => SingleChildScrollView(
+          physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics()),
+          padding: AstrScreen.scrollPadding(context),
+          child: Column(children: <Widget>[
+            // At least the golden major share (layout.mdx, the golden
+            // section), the hero centred in it; then the section gap f55,
+            // the card gap f21 and f34 before the highlights (spacing.mdx
+            // rules 2 and 3).
+            AstrHeroRegion(
+                viewportHeight: viewport.maxHeight, child: const HomeSkyHero()),
+            const SizedBox(height: AstrSpace.f55),
+            const ConditionsCard(),
+            const SizedBox(height: AstrSpace.f21),
+            AstrCardPair(
+                first: VisibilityMiniCard(
+                    state: visibilityState, place: observer?.location),
+                second: MoonMiniCard(moon: ref.watch(moonPhaseStateProvider))),
+            const SizedBox(height: AstrSpace.f34),
+            const HighlightsFeed(),
+          ]),
+        ),
       ),
     );
   }
