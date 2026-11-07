@@ -220,4 +220,115 @@ void main() {
       box = await Hive.openBox<WeatherCacheEntry>('weather');
     });
   });
+  // G-10-2: a failure waits by why it failed (docs/runtime-contracts.md,
+  // "Reconnect recovery"). Fake clock only; nothing here touches a network.
+  group('retry windows', () {
+    DataEnvelope<WeatherForecast> failed(FailureReason reason) => DataEnvelope<WeatherForecast>.failed(reason);
+    void failWith(FailureReason reason) =>
+        when(() => source.fetchForecast(a)).thenAnswer((_) async => failed(reason));
+    Future<void> advance(Duration d) async { now = now.add(d); }
+
+    for (final FailureReason reason in <FailureReason>[FailureReason.offline, FailureReason.timeout]) {
+      test('${reason.name} waits 3, 5, 8, 13, 21 then 21 seconds', () async {
+        failWith(reason);
+        const List<int> slots = <int>[3, 5, 8, 13, 21, 21];
+        int requests = 0;
+        for (final int seconds in slots) {
+          await repo.refreshForecast(a);
+          requests++;
+          verify(() => source.fetchForecast(a)).called(1);
+          // One second before the slot: no request, and the reason is kept.
+          await advance(Duration(seconds: seconds - 1));
+          final DataEnvelope<WeatherForecast> waiting = await repo.refreshForecast(a);
+          verifyNever(() => source.fetchForecast(a));
+          expect(waiting.reason, reason);
+          expect(waiting.message, 'Weather refresh is backing off.');
+          await advance(const Duration(seconds: 1));
+        }
+        expect(requests, slots.length);
+      });
+    }
+    for (final FailureReason reason in <FailureReason>[
+      FailureReason.rateLimited, FailureReason.providerUnavailable, FailureReason.malformedResponse]) {
+      test('${reason.name} keeps the 2, 4, 8, 16, 32 minute backoff', () async {
+        failWith(reason);
+        for (final int minutes in <int>[2, 4, 8, 16, 32, 32]) {
+          await repo.refreshForecast(a);
+          verify(() => source.fetchForecast(a)).called(1);
+          await advance(Duration(minutes: minutes) - const Duration(seconds: 1));
+          await repo.refreshForecast(a);
+          verifyNever(() => source.fetchForecast(a));
+          await advance(const Duration(seconds: 1));
+        }
+      });
+    }
+    test('an explicit refresh skips only the transport wait', () async {
+      failWith(FailureReason.offline);
+      await repo.refreshForecast(a);
+      verify(() => source.fetchForecast(a)).called(1);
+      await repo.refreshForecast(a);
+      verifyNever(() => source.fetchForecast(a));
+      await repo.refreshLocation(a, explicit: true);
+      verify(() => source.fetchForecast(a)).called(1);
+      // The provider answers 429: the explicit refresh is now blocked for minutes.
+      failWith(FailureReason.rateLimited);
+      await advance(const Duration(seconds: 6));
+      await repo.refreshForecast(a);
+      verify(() => source.fetchForecast(a)).called(1);
+      await repo.refreshLocation(a, explicit: true);
+      await repo.refreshForecast(a, explicit: true);
+      verifyNever(() => source.fetchForecast(a));
+    });
+    test('concurrent explicit and automatic refreshes share one request', () async {
+      failWith(FailureReason.offline);
+      await repo.refreshForecast(a);
+      clearInteractions(source);
+      final Completer<DataEnvelope<WeatherForecast>> pending = Completer<DataEnvelope<WeatherForecast>>();
+      when(() => source.fetchForecast(a)).thenAnswer((_) => pending.future);
+      await advance(const Duration(seconds: 3));
+      final Future<DataEnvelope<WeatherForecast>> first = repo.refreshForecast(a);
+      final Future<DataEnvelope<WeatherForecast>> second = repo.refreshForecast(a, explicit: true);
+      pending.complete(ok(allHours(a)));
+      await Future.wait(<Future<DataEnvelope<WeatherForecast>>>[first, second]);
+      verify(() => source.fetchForecast(a)).called(1);
+    });
+    test('a success clears the count and the wait; maintenance stays 30 minutes', () async {
+      failWith(FailureReason.offline);
+      await repo.refreshForecast(a);
+      await advance(const Duration(seconds: 3));
+      await repo.refreshForecast(a);
+      when(() => source.fetchForecast(a)).thenAnswer((_) async => ok(allHours(a)));
+      await advance(const Duration(seconds: 5));
+      expect((await repo.refreshForecast(a)).availability, Availability.available);
+      clearInteractions(source);
+      await advance(const Duration(minutes: 29));
+      await repo.refreshForecast(a);
+      verifyNever(() => source.fetchForecast(a));
+      await advance(const Duration(minutes: 1));
+      await repo.refreshForecast(a);
+      verify(() => source.fetchForecast(a)).called(1);
+      // The count restarted: the next transport failure waits 3 seconds, not 8.
+      failWith(FailureReason.offline);
+      await advance(const Duration(minutes: 31));
+      await repo.refreshForecast(a);
+      clearInteractions(source);
+      await advance(const Duration(seconds: 3));
+      await repo.refreshForecast(a);
+      verify(() => source.fetchForecast(a)).called(1);
+    });
+    test('a change of failure class restarts the count', () async {
+      failWith(FailureReason.offline);
+      for (final int seconds in <int>[3, 5]) {
+        await repo.refreshForecast(a);
+        await advance(Duration(seconds: seconds));
+      }
+      failWith(FailureReason.rateLimited);
+      await repo.refreshForecast(a);
+      clearInteractions(source);
+      // First provider-side failure of the new class: 2 minutes, not 8.
+      await advance(const Duration(minutes: 2));
+      await repo.refreshForecast(a);
+      verify(() => source.fetchForecast(a)).called(1);
+    });
+  });
 }

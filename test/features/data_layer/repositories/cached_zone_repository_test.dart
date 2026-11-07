@@ -31,7 +31,7 @@ void main() {
   test('uncached null and every failure kind never produce Zone 1', () async {
     when(() => remote.getZoneData(id)).thenAnswer((_) async => null);
     await expectLater(repo.getZoneData(id), throwsA(isA<ZoneUnavailable>()));
-    for (final ZoneFailureReason reason in <ZoneFailureReason>[ZoneFailureReason.timeout, ZoneFailureReason.rateLimited, ZoneFailureReason.unavailable, ZoneFailureReason.invalidResponse]) {
+    for (final ZoneFailureReason reason in <ZoneFailureReason>[ZoneFailureReason.timeout, ZoneFailureReason.offline, ZoneFailureReason.rateLimited, ZoneFailureReason.unavailable, ZoneFailureReason.invalidResponse]) {
       when(() => remote.getZoneData(id)).thenThrow(ZoneUnavailable(reason));
       await expectLater(repo.getZoneData(id), throwsA(isA<ZoneUnavailable>()));
     }
@@ -92,7 +92,7 @@ void main() {
       verify(() => remote.getZoneData(id)).called(1);
     });
     test('a transport failure with no cached entry stays a failed envelope, never Zone 1', () async {
-      for (final ZoneFailureReason reason in <ZoneFailureReason>[ZoneFailureReason.timeout, ZoneFailureReason.unavailable]) {
+      for (final ZoneFailureReason reason in <ZoneFailureReason>[ZoneFailureReason.timeout, ZoneFailureReason.offline, ZoneFailureReason.unavailable]) {
         when(() => remote.getZoneData(id)).thenThrow(ZoneUnavailable(reason));
         final DataEnvelope<ZoneData> result = await repo.getZone(id);
         expect(result.availability, Availability.unavailable);
@@ -102,6 +102,7 @@ void main() {
     });
     final Map<ZoneFailureReason, FailureReason> reasons = <ZoneFailureReason, FailureReason>{
       ZoneFailureReason.timeout: FailureReason.timeout,
+      ZoneFailureReason.offline: FailureReason.offline,
       ZoneFailureReason.rateLimited: FailureReason.rateLimited,
       ZoneFailureReason.invalidResponse: FailureReason.malformedResponse,
       ZoneFailureReason.unavailable: FailureReason.providerUnavailable,

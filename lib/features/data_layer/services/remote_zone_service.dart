@@ -52,7 +52,7 @@ class RemoteZoneService {
   /// `reason: "missing_coverage"` and the requested cell. A 404 is implicit
   /// darkness only with that body for that cell; any other 404 (empty, not JSON,
   /// a proxy or captive-portal page, another cell) is [ZoneFailureReason.unavailable].
-  /// Timeout, offline, 429, other statuses and malformed answers keep their own
+  /// Timeout, offline (a client or DNS failure), 429, other statuses and malformed answers keep their own
   /// reason and never produce Zone 1.
   Future<ZoneData?> getZoneData(BigInt h3Index) async {
     final String hex = h3Index.toRadixString(16);
@@ -101,7 +101,8 @@ class RemoteZoneService {
     } on FormatException {
       throw const ZoneUnavailable(ZoneFailureReason.invalidResponse);
     } on http.ClientException {
-      throw const ZoneUnavailable(ZoneFailureReason.unavailable);
+      // No connection or no DNS: a transport failure, never Zone 1.
+      throw const ZoneUnavailable(ZoneFailureReason.offline);
     }
   }
 

@@ -101,14 +101,14 @@ void main() {
         throwsA(isA<ZoneUnavailable>()
             .having((ZoneUnavailable e) => e.reason, 'reason', ZoneFailureReason.timeout)));
   });
-  test('an offline or DNS failure is unavailable, never Zone 1', () async {
+  test('an offline or DNS failure is offline, never Zone 1', () async {
     final RemoteZoneService service = RemoteZoneService(
         client: MockClient((_) async => throw http.ClientException('Failed host lookup')));
     addTearDown(service.dispose);
     await expectLater(
         service.getZoneData(BigInt.one),
         throwsA(isA<ZoneUnavailable>()
-            .having((ZoneUnavailable e) => e.reason, 'reason', ZoneFailureReason.unavailable)));
+            .having((ZoneUnavailable e) => e.reason, 'reason', ZoneFailureReason.offline)));
   });
   test('explicit valid Zone 1 remains data', () async {
     final RemoteZoneService service = RemoteZoneService(

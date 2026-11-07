@@ -291,7 +291,10 @@ class WeatherNotifier extends AsyncNotifier<Weather> {
     state = const AsyncLoading<Weather>().copyWithPrevious(state);
     try {
       if (context != null && repository is CachedWeatherRepository) {
-        await repository.refreshLocation(context.location);
+        // The user's Retry skips a wait that only a lost connection caused,
+        // never a rate-limit or server backoff (docs/runtime-contracts.md,
+        // "Reconnect recovery").
+        await repository.refreshLocation(context.location, explicit: true);
       }
       ref.invalidate(hourlyForecastProvider);
       ref.invalidate(weatherForecastProvider);

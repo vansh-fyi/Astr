@@ -3,6 +3,7 @@
 // Eligibility comes from the requested covered hour, validated values and the
 // supported window, never from the refresh cadence or an invented age limit.
 import 'dart:async';
+import 'dart:io';
 
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/error/failure.dart';
@@ -10,17 +11,24 @@ import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
+import 'package:astr/features/dashboard/data/models/weather_cache_entry.dart';
+import 'package:astr/features/dashboard/data/repositories/cached_weather_repository.dart';
 import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
 import 'package:astr/features/dashboard/domain/entities/weather.dart';
 import 'package:astr/features/dashboard/domain/entities/weather_forecast.dart';
 import 'package:astr/features/dashboard/domain/repositories/i_weather_repository.dart';
+import 'package:astr/features/dashboard/domain/repositories/i_weather_source.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:hive_ce/hive.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
 
 class WeatherMock extends Mock implements IWeatherRepository {}
+
+class SourceMock extends Mock implements IWeatherSource {}
 
 class FixedContext extends AstrContextNotifier {
   FixedContext(this.context);
@@ -250,5 +258,55 @@ void main() {
       expect(decision.usable, isFalse);
       expect(decision.reasons, <InputLimitation>[InputLimitation.notCovered]);
     });
+  });
+
+  // G-10-2: the user's Retry is explicit, so it skips a wait only a lost
+  // connection caused, but never a provider-side backoff.
+  group('Retry through the cache repository', () {
+    late Directory directory;
+    late Box<WeatherCacheEntry> box;
+    late SourceMock source;
+    late CachedWeatherRepository repository;
+    DateTime clock = now;
+    setUpAll(tz_data.initializeTimeZones);
+    setUp(() async {
+      clock = now;
+      directory = await Directory.systemTemp.createTemp('astr-weather-retry-');
+      Hive.init(directory.path);
+      if (!Hive.isAdapterRegistered(4)) Hive.registerAdapter(WeatherCacheEntryAdapter());
+      box = await Hive.openBox<WeatherCacheEntry>('weather_retry');
+      source = SourceMock();
+      repository = CachedWeatherRepository(innerRepository: source, cacheBox: box, now: () => clock);
+      await repository.selectLocation(location);
+    });
+    tearDown(() async {
+      repository.dispose();
+      await box.close();
+      await directory.delete(recursive: true);
+    });
+
+    for (final (FailureReason reason, int expectedCalls) row in <(FailureReason, int)>[
+      (FailureReason.offline, 2),
+      (FailureReason.timeout, 2),
+      (FailureReason.rateLimited, 1),
+      (FailureReason.providerUnavailable, 1),
+    ]) {
+      test('WeatherNotifier.refresh after ${row.$1.name} makes ${row.$2} request(s) inside the wait', () async {
+        when(() => source.fetchForecast(location))
+            .thenAnswer((_) async => DataEnvelope<WeatherForecast>.failed(row.$1));
+        final ProviderContainer container = ProviderContainer(overrides: <Override>[
+          astrContextProvider.overrideWith(() => FixedContext(AstrContext(selectedDate: selected, location: location))),
+          weatherRepositoryProvider.overrideWithValue(repository),
+          observerClockProvider.overrideWithValue(() => clock),
+        ]);
+        addTearDown(container.dispose);
+        await container.read(astrContextProvider.future);
+        await repository.refreshLocation(location);
+        // Still inside the first wait (3 seconds or 2 minutes).
+        clock = clock.add(const Duration(seconds: 1));
+        await container.read(weatherProvider.notifier).refresh();
+        verify(() => source.fetchForecast(location)).called(row.$2);
+      });
+    }
   });
 }
