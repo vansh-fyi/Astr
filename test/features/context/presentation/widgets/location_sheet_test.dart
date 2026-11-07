@@ -1,5 +1,12 @@
+// The location sheet is a scrollable list of saved places and a fixed footer
+// of two equal buttons (website/content/components/sheet.mdx, UAT G-10-8).
+// It has no row for the device fix, no failure or previous-selection blocks,
+// no last-known block and no section header.
 import 'dart:async';
+
 import 'package:astr/core/design/astr_feedback.dart';
+import 'package:astr/core/design/astr_glass.dart';
+import 'package:astr/core/design/astr_spacing.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/features/context/data/last_location_store.dart';
@@ -20,8 +27,13 @@ import '../../../profile/presentation/widgets/location_options_sheet_test.dart'
 class FixedObserver extends AstrContextNotifier {
   FixedObserver(this._result);
   final Future<AstrContext> _result;
+  int lastKnownChosen = 0;
   @override
   Future<AstrContext> build() => _result;
+  @override
+  Future<void> useLastKnownLocation() async {
+    lastKnownChosen++;
+  }
 }
 
 class EmptyLastLocationStore implements LastLocationStore {
@@ -31,110 +43,30 @@ class EmptyLastLocationStore implements LastLocationStore {
   Future<void> write(LastLocation value) async {}
 }
 
+class StoredFix implements LastLocationStore {
+  StoredFix(this.value);
+  final LastLocation value;
+  @override
+  LastLocation? read() => value;
+  @override
+  Future<void> write(LastLocation value) async {}
+}
+
+final DateTime tNow = DateTime.utc(2026, 11, 7, 21);
+
 void main() {
-  Future<void> pump(WidgetTester tester, Future<AstrContext> observer,
-      {double width = 1200, double textScale = 1}) async {
-    tester.view.physicalSize = Size(width, 2400);
+  late FixedObserver observer;
+
+  Future<void> open(WidgetTester tester, Future<AstrContext> result,
+      {LastLocation? last,
+      double width = 390,
+      double height = 844,
+      double textScale = 1}) async {
+    tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(ProviderScope(
-        overrides: <Override>[
-          astrContextProvider.overrideWith(() => FixedObserver(observer)),
-          lastLocationStoreProvider.overrideWithValue(EmptyLastLocationStore()),
-          userLocationsNotifierProvider.overrideWith(
-              () => LocationsSpy(locations: <UserLocation>[place])),
-        ],
-        child: MaterialApp(
-            builder: (BuildContext context, Widget? child) => MediaQuery(
-                data: MediaQuery.of(context)
-                    .copyWith(textScaler: TextScaler.linear(textScale)),
-                child: child!),
-            home: const Scaffold(body: LocationSheet()))));
-    await tester.pump();
-    await tester.pump();
-  }
-
-  testWidgets('saved selection has words and current row remains unselected',
-      (WidgetTester tester) async {
-    await pump(
-        tester,
-        Future<AstrContext>.value(AstrContext(
-            selectedDate: DateTime(2025),
-            location: const GeoLocation(latitude: 1, longitude: 2),
-            origin: SelectionOrigin.manual)));
-    expect(find.text('Selected'), findsOneWidget);
-    expect(find.text('Stale'), findsOneWidget);
-    expect(find.text('Add location manually'), findsOneWidget);
-  });
-  testWidgets('acquiring shows the shared spinner',
-      (WidgetTester tester) async {
-    final Completer<AstrContext> pending = Completer<AstrContext>();
-    await pump(tester, pending.future);
-    expect(find.byType(AstrSpinner), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-  testWidgets('denied fix offers explicit last-known with age',
-      (WidgetTester tester) async {
-    final Completer<AstrContext> pending = Completer<AstrContext>();
-    await pump(tester, pending.future);
-    pending.completeError(LocationSelectionRequired(
-        const LocationFailure('denied'),
-        LastLocation(const GeoLocation(latitude: 4, longitude: 5),
-            DateTime.now().toUtc())));
-    await tester.pump();
-    await tester.pump();
-    expect(find.text('Current location unavailable'), findsOneWidget);
-    expect(find.text('Use last-known location'), findsOneWidget);
-    expect(find.textContaining('Recorded'), findsOneWidget);
-    expect(find.text('Selected'), findsNothing);
-  });
-
-  for (final (Failure failure, String title) in <(Failure, String)>[
-    (const LocationServicesDisabledFailure(), 'Location services are off'),
-    (const PermissionFailure('Denied'), 'Location access is off for Astr'),
-    (const TimeoutFailure('No fix'), 'Couldn’t find your location'),
-    (const LocationFailure('Offline provider'), 'Current location unavailable'),
-  ]) {
-    testWidgets('local recovery preserves cause: $title',
-        (WidgetTester tester) async {
-      final Completer<AstrContext> pending = Completer<AstrContext>();
-      await pump(tester, pending.future);
-      pending.completeError(LocationSelectionRequired(failure, null));
-      await tester.pump();
-      await tester.pump();
-      expect(find.text(title), findsOneWidget);
-      expect(find.text('Choose location'), findsOneWidget);
-      expect(find.text('Use last-known location'), findsNothing);
-      expect(find.byType(AstrSpinner), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-  }
-
-  testWidgets(
-      'long last-known identity and unknown age remain complete at 200 percent',
-      (WidgetTester tester) async {
-    const String name =
-        'A very long last-known observing place beside the northern mountain ridge';
-    final Completer<AstrContext> pending = Completer<AstrContext>();
-    await pump(tester, pending.future, width: 390, textScale: 2);
-    pending.completeError(const LocationSelectionRequired(
-        PermissionFailure('Denied'),
-        LastLocation(
-            GeoLocation(latitude: 4, longitude: 5, name: name), null)));
-    await tester.pump();
-    await tester.pump();
-    final Text identity = tester.widget<Text>(find.text('$name\nAge unknown'));
-    expect(identity.maxLines, isNull);
-    expect(identity.overflow, isNull);
-    expect(find.text('Use last-known location'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets(
-      'manual search is reachable while current location is still acquiring',
-      (WidgetTester tester) async {
-    final Completer<AstrContext> pending = Completer<AstrContext>();
+    observer = FixedObserver(result);
     final GoRouter router = GoRouter(routes: <RouteBase>[
       GoRoute(
           path: '/',
@@ -149,19 +81,231 @@ void main() {
               const Scaffold(body: Text('Manual search'))),
     ]);
     addTearDown(router.dispose);
-    await tester.pumpWidget(ProviderScope(overrides: <Override>[
-      astrContextProvider.overrideWith(() => FixedObserver(pending.future)),
-      lastLocationStoreProvider.overrideWithValue(EmptyLastLocationStore()),
-      userLocationsNotifierProvider
-          .overrideWith(() => LocationsSpy(locations: <UserLocation>[])),
-    ], child: MaterialApp.router(routerConfig: router)));
+    await tester.pumpWidget(ProviderScope(
+        overrides: <Override>[
+          astrContextProvider.overrideWith(() => observer),
+          observerClockProvider.overrideWithValue(() => tNow),
+          lastLocationStoreProvider.overrideWithValue(
+              last == null ? EmptyLastLocationStore() : StoredFix(last)),
+          userLocationsNotifierProvider.overrideWith(
+              () => LocationsSpy(locations: <UserLocation>[place])),
+        ],
+        child: MaterialApp.router(
+            routerConfig: router,
+            builder: (BuildContext context, Widget? child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(textScale)),
+                child: child!))));
     await tester.tap(find.text('Open location'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Choose location'));
+    await tester.pump();
+  }
+
+  Future<AstrContext> manualAtHill() => Future<AstrContext>.value(AstrContext(
+      selectedDate: DateTime(2025),
+      location: const GeoLocation(latitude: 1, longitude: 2),
+      origin: SelectionOrigin.manual));
+
+  LastLocation lastKnown({String name = 'Ridge', Duration? age}) => LastLocation(
+      GeoLocation(latitude: 4, longitude: 5, name: name),
+      age == null ? null : tNow.subtract(age));
+
+  testWidgets('the list marks the selected place and shows its pills',
+      (WidgetTester tester) async {
+    await open(tester, manualAtHill());
+    expect(find.text('Hill'), findsOneWidget);
+    expect(find.text('Selected'), findsOneWidget);
+    expect(find.text('Stale'), findsOneWidget);
+    expect(find.text('Location'), findsOneWidget, reason: 'the sheet title');
+  });
+
+  testWidgets('a current fix is not a selected saved place',
+      (WidgetTester tester) async {
+    await open(
+        tester,
+        Future<AstrContext>.value(AstrContext(
+            selectedDate: DateTime(2025),
+            location: const GeoLocation(latitude: 1, longitude: 2),
+            origin: SelectionOrigin.currentFix)));
+    expect(find.text('Hill'), findsOneWidget);
+    expect(find.text('Selected'), findsNothing);
+  });
+
+  testWidgets(
+      'no device-fix row, failure block, previous selection, last-known block or section header',
+      (WidgetTester tester) async {
+    final Completer<AstrContext> pending = Completer<AstrContext>();
+    await open(tester, pending.future, last: lastKnown(age: Duration.zero));
+    pending.completeError(LocationSelectionRequired(
+        const PermissionFailure('Denied'),
+        lastKnown(age: Duration.zero),
+        previousContext: AstrContext(
+            selectedDate: DateTime(2025),
+            location: const GeoLocation(latitude: 9, longitude: 9, name: 'Old'),
+            origin: SelectionOrigin.manual)));
+    await tester.pump();
+    await tester.pump();
+    for (final String gone in <String>[
+      'Current Location',
+      'Use device location',
+      'Finding your location',
+      'Location access is off for Astr',
+      'Couldn’t find your location',
+      'Choose location',
+      'Previous selection',
+      'Last-known location',
+      'Use last-known location',
+      'SAVED LOCATIONS',
+      'Add location manually',
+    ]) {
+      expect(find.text(gone), findsNothing, reason: gone);
+    }
+    expect(find.byType(AstrSpinner), findsNothing);
+    expect(find.byType(AstrStatus), findsNothing);
+    expect(find.text('Old'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('with no stored fix only Enter location manually shows',
+      (WidgetTester tester) async {
+    await open(tester, manualAtHill());
+    expect(find.widgetWithText(AstrGlassButton, 'Enter location manually'),
+        findsOneWidget);
+    expect(find.text('Choose last known Location'), findsNothing);
+    expect(find.textContaining('Recorded'), findsNothing);
+  });
+
+  testWidgets(
+      'two buttons of identical size and full width, with a caption naming the place and age',
+      (WidgetTester tester) async {
+    await open(tester, manualAtHill(),
+        last: lastKnown(age: const Duration(minutes: 3)));
+    final Finder manual =
+        find.widgetWithText(AstrGlassButton, 'Enter location manually');
+    final Finder previous =
+        find.widgetWithText(AstrGlassButton, 'Choose last known Location');
+    expect(manual, findsOneWidget);
+    expect(previous, findsOneWidget);
+    expect(tester.getSize(manual), tester.getSize(previous));
+    expect(tester.getSize(manual).width, 390 - AstrSpace.f21 * 2,
+        reason: 'full width inside the sheet footer');
+    expect(tester.getTopLeft(manual).dy < tester.getTopLeft(previous).dy,
+        isTrue,
+        reason: 'Enter location manually above Choose last known Location');
+    expect(
+        tester.getTopLeft(previous).dy - tester.getBottomLeft(manual).dy,
+        AstrSpace.f8);
+    expect(manual.evaluate().single.widget, isA<AstrGlassButton>());
+    expect(
+        (manual.evaluate().single.widget as AstrGlassButton).variant,
+        AstrButtonVariant.filled);
+    expect(
+        (previous.evaluate().single.widget as AstrGlassButton).variant,
+        AstrButtonVariant.glass);
+    final Finder caption = find.text('Ridge · Recorded 3 minutes ago');
+    expect(caption, findsOneWidget);
+    expect(tester.getBottomLeft(caption).dy < tester.getTopLeft(manual).dy,
+        isTrue,
+        reason: 'the caption sits above the pair');
+  });
+
+  testWidgets('the buttons are on screen without scrolling at 390 by 844',
+      (WidgetTester tester) async {
+    await open(tester, manualAtHill(),
+        last: lastKnown(age: const Duration(hours: 5)));
+    final Rect screen = Offset.zero & const Size(390, 844);
+    for (final String label in <String>[
+      'Enter location manually',
+      'Choose last known Location'
+    ]) {
+      final Rect rect =
+          tester.getRect(find.widgetWithText(AstrGlassButton, label));
+      expect(screen.contains(rect.topLeft) && screen.contains(rect.bottomRight),
+          isTrue,
+          reason: label);
+    }
+  });
+
+  testWidgets('Enter location manually closes the sheet and opens the add route',
+      (WidgetTester tester) async {
+    final Completer<AstrContext> pending = Completer<AstrContext>();
+    await open(tester, pending.future);
+    expect(pending.isCompleted, isFalse);
+    await tester.tap(find.text('Enter location manually'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Manual search'), findsOneWidget);
-    expect(pending.isCompleted, isFalse);
+    expect(find.byType(LocationSheet), findsNothing);
+    expect(pending.isCompleted, isFalse,
+        reason: 'manual entry does not wait for the device fix');
+  });
+
+  testWidgets('Choose last known Location uses the stored fix and closes',
+      (WidgetTester tester) async {
+    await open(tester, manualAtHill(),
+        last: lastKnown(age: const Duration(days: 1)));
+    await tester.tap(find.text('Choose last known Location'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(observer.lastKnownChosen, 1);
+    expect(find.byType(LocationSheet), findsNothing);
+  });
+
+  testWidgets('choosing a saved place closes the sheet',
+      (WidgetTester tester) async {
+    await open(tester, manualAtHill());
+    await tester.tap(find.text('Hill'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(LocationSheet), findsNothing);
+  });
+
+  testWidgets(
+      'a long last-known place and an unknown age stay complete at 200 percent',
+      (WidgetTester tester) async {
+    const String name =
+        'A very long last-known observing place beside the northern mountain ridge';
+    // A current fix, so the saved row carries no Selected pill: Selected beside
+    // Stale on one row at 200 percent is the shared AstrListRow's own limit.
+    await open(
+        tester,
+        Future<AstrContext>.value(AstrContext(
+            selectedDate: DateTime(2025),
+            location: const GeoLocation(latitude: 1, longitude: 2),
+            origin: SelectionOrigin.currentFix)),
+        last: lastKnown(name: name),
+        textScale: 2);
+    final Text caption =
+        tester.widget<Text>(find.text('$name · Age unknown'));
+    expect(caption.maxLines, isNull);
+    expect(caption.overflow, isNull);
+    expect(find.text('Choose last known Location'), findsOneWidget);
+    expect(find.text('Enter location manually'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  group('recordedLocationAge', () {
+    String age(Duration ago) => recordedLocationAge(tNow.subtract(ago), tNow);
+    test('under a minute reads just now', () {
+      expect(age(Duration.zero), 'Recorded just now');
+      expect(age(const Duration(seconds: 59)), 'Recorded just now');
+    });
+    test('minutes, hours and days agree in number', () {
+      expect(age(const Duration(minutes: 1)), 'Recorded 1 minute ago');
+      expect(age(const Duration(minutes: 2)), 'Recorded 2 minutes ago');
+      expect(age(const Duration(minutes: 3)), 'Recorded 3 minutes ago');
+      expect(age(const Duration(hours: 1)), 'Recorded 1 hour ago');
+      expect(age(const Duration(hours: 5)), 'Recorded 5 hours ago');
+      expect(age(const Duration(days: 1)), 'Recorded 1 day ago');
+      expect(age(const Duration(days: 3)), 'Recorded 3 days ago');
+    });
+    test('unknown age stays unknown and a future instant keeps its wording',
+        () {
+      expect(recordedLocationAge(null, tNow), 'Age unknown');
+      final DateTime future = tNow.add(const Duration(minutes: 5));
+      expect(recordedLocationAge(future, tNow),
+          'Recorded ${future.toIso8601String()}');
+    });
   });
 }
