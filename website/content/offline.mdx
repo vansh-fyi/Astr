@@ -48,18 +48,31 @@ below. Controlled platform tests cover prompt time exclusion and actual failure
 mapping; they do not replace live Android/iOS permission testing.
 
 Manual search remains reachable while acquisition is pending. A failed attempt
-ends with a local recovery action; unrelated loading does not hide the location
-control. A last-known choice appears only when a stored fix exists, showing its
-actual place and original recorded age. Unknown age remains unknown after it is
-selected. It is never labelled a newly acquired current fix.
+ends with a centred dialog, the shared one, not text over Home: the title and body
+name the cause, glass **Try again** sits above filled **Choose location**, and it
+is a required decision, so the backdrop, Escape and back do nothing. **Try again**
+makes an explicit current-location attempt and the dialog opens again if that fails.
+**Choose location** opens the location sheet, and if the sheet closes with no place
+chosen the dialog returns. It appears only while the main screen is the one in
+front, and it shares the one-dialog-at-a-time queue with the reminder below.
+Unrelated loading does not hide the location control.
+
+The location sheet itself is a scrollable list of saved places and two fixed
+buttons of the same size: **Enter location manually**, then **Choose last known
+Location**. The second appears only when a stored fix exists, with a line above the
+pair naming that place and when it was recorded (**Recorded just now**,
+**Recorded 1 minute ago**, **Recorded 3 minutes ago**, hours and days likewise, or
+**Age unknown**). Unknown age remains unknown after it is selected. It is never
+labelled a newly acquired current fix. The sheet has no row for the device fix and
+no disclosure of the previous selection.
 
 The shared observer exposes acquisition state separately from the selected sky
 context. A previous context carries its real place, observing instant and recorded
 time; a failed acquisition never replaces it with an invented current location.
 Riverpod may retain that previous payload through an error, so its GPS origin is
 marked last-known and the shell covers the old content with local recovery.
-The location sheet identifies the previous place and date explicitly.
-Choosing a manual or last-known place invalidates pending fix and name results.
+The location sheet no longer shows that previous place and date (the acquisition
+state still keeps them). Choosing a manual or last-known place invalidates pending fix and name results.
 
 An explicit current-location attempt is distinguished from an automatic open or
 genuine-return attempt. Explicit retry and fallback preserve a manually selected
@@ -95,8 +108,8 @@ Escape or back, allows another reminder after ten minutes (exactly ten minutes i
 enough) while Astr is open and the services stay off. Closing it is not
 **Ignore**. **Ignore** is stored under its own versioned key and lasts across
 restarts until the user explicitly asks for their current location again, from
-the current-location row, pull to refresh, or the reset after deleting the chosen
-place. Opening Astr, coming back to it and the five-minute reset never clear it. If
+**Try again** in the place dialog, pull to refresh, or the reset after deleting the
+chosen place. Opening Astr, coming back to it and the five-minute reset never clear it. If
 storage cannot be written, Ignore still holds for the session, and the app does not
 claim it will survive a restart.
 
@@ -219,6 +232,7 @@ Excerpts of the real files, cut out by name, copied into the site and checked ag
 <SourceExcerpt file="lib/features/context/data/gps_reminder_store.dart" symbols={["kGpsReminderStorageKey", "GpsReminderSuppression", "StoredGpsReminder"]} />
 <SourceExcerpt file="lib/features/context/presentation/providers/gps_reminder_provider.dart" symbols={["kGpsReminderInterval", "GpsReminderController"]} />
 <SourceExcerpt file="lib/features/context/presentation/widgets/gps_recovery_host.dart" symbols={["GpsRecoveryHost"]} />
+<SourceExcerpt file="lib/features/context/presentation/widgets/location_recovery_host.dart" symbols={["LocationRecoveryHost"]} />
 <SourceExcerpt file="lib/main.dart" symbols={["main"]} />
 <SourceExcerpt file="lib/app/bootstrap.dart" symbols={["AppBootstrap", "BootstrapHost"]} />
 <SourceExcerpt file="lib/features/splash/presentation/providers/initialization_provider.dart" symbols={["StartupStage", "StartupState", "InitializationNotifier"]} />

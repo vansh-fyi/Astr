@@ -85,6 +85,7 @@
     "lib/features/context/presentation/providers/gps_reminder_provider.dart",
     "lib/features/dashboard/presentation/providers/input_recovery_provider.dart",
     "lib/features/context/presentation/widgets/gps_recovery_host.dart",
+    "lib/features/context/presentation/widgets/location_recovery_host.dart",
     "lib/core/services/location_service_provider.dart",
     "lib/my_app.dart",
     "lib/main.dart",

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:ionicons/ionicons.dart';
 
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_glass.dart';
+import '../../../../core/design/astr_layout.dart';
 import '../../../../core/design/astr_list.dart';
-import '../../../../core/design/astr_screen.dart';
+import '../../../../core/design/astr_roles.dart';
 import '../../../../core/design/astr_spacing.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../../../core/error/failure.dart';
@@ -18,30 +18,35 @@ import '../../domain/entities/astr_context.dart';
 import '../../domain/entities/geo_location.dart';
 import '../providers/astr_context_provider.dart';
 
-class LocationSheet extends ConsumerStatefulWidget {
+/// The location sheet: a scrollable list of saved places over a fixed footer of
+/// two equal buttons (website/content/components/sheet.mdx, UAT G-10-8).
+///
+/// Nothing else lives here. A failed device lookup is the shell's place-recovery
+/// dialog (`LocationRecoveryHost`), not a block in this sheet, and the device
+/// fix has no row: an explicit current-location attempt comes from Home
+/// pull-to-refresh and that dialog's Try again. **Choose last known Location**
+/// exists only while a stored fix exists, with a caption naming its place and
+/// recorded age.
+class LocationSheet extends ConsumerWidget {
   const LocationSheet({super.key});
-  @override
-  ConsumerState<LocationSheet> createState() => _LocationSheetState();
-}
 
-class _LocationSheetState extends ConsumerState<LocationSheet> {
-  bool _isLoadingGPS = false;
-  static const double _coordinateTolerance =
-      0.0001; // Existing 11-metre selection tolerance.
-  bool _same(GeoLocation active, UserLocation saved) =>
+  /// Existing 11-metre selection tolerance.
+  static const double _coordinateTolerance = 0.0001;
+  static bool _same(GeoLocation active, UserLocation saved) =>
       (active.latitude - saved.latitude).abs() < _coordinateTolerance &&
       (active.longitude - saved.longitude).abs() < _coordinateTolerance;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<AstrContext> observer = ref.watch(astrContextProvider);
     final ObserverAcquisitionState acquisition =
         ref.watch(observerAcquisitionProvider);
     final AstrContext? current =
         observer.hasError || observer.isLoading ? null : observer.valueOrNull;
     final bool activeFix = current?.isCurrentLocation ?? false;
-    final bool acquiring = _isLoadingGPS ||
-        acquisition.phase == ObserverAcquisitionPhase.acquiring;
-    void chooseLocation() {
+    final LastLocation? last = acquisition.lastKnown;
+
+    void enterManually() {
       final GoRouter router = GoRouter.of(context);
       Navigator.pop(context);
       router.push('/settings/locations/add');
@@ -49,122 +54,94 @@ class _LocationSheetState extends ConsumerState<LocationSheet> {
 
     return AstrSheet(
         title: 'Location',
+        subtitle: 'Saved places',
         onClose: () => Navigator.pop(context),
         closeIcon: Ionicons.close,
+        // The footer keeps its own height. Past the minor share of the screen
+        // (very large text with a long place name, or a short screen) it
+        // scrolls inside itself, so the header and list never overflow.
+        // Clip.none keeps the buttons' glow.
+        footer: ConstrainedBox(
+            constraints: BoxConstraints(
+                maxHeight:
+                    MediaQuery.sizeOf(context).height * AstrLayout.minor),
+            child: SingleChildScrollView(
+                clipBehavior: Clip.none,
+                child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AstrSpace.f8,
+                    children: <Widget>[
+                      if (last != null)
+                        Text(
+                            '${locationIdentity(last.location)} · ${recordedLocationAge(last.recordedAt, ref.read(observerClockProvider)())}',
+                            style: AstrText.labelSm),
+                      AstrGlassButton(
+                          label: 'Enter location manually',
+                          wrapLabel: true,
+                          onPressed: enterManually),
+                      if (last != null)
+                        AstrGlassButton(
+                            label: 'Choose last known Location',
+                            variant: AstrButtonVariant.glass,
+                            wrapLabel: true,
+                            onPressed: () async {
+                              final NavigatorState navigator =
+                                  Navigator.of(context);
+                              await ref
+                                  .read(astrContextProvider.notifier)
+                                  .useLastKnownLocation();
+                              if (context.mounted) navigator.pop();
+                            }),
+                    ]))),
         children: <Widget>[
-          AstrListRow(
-              title: 'Current Location',
-              subtitle: activeFix
-                  ? current!.location.placeName
-                  : 'Use device location',
-              icon: Ionicons.navigate,
-              selected: activeFix,
-              enabled: !acquiring,
-              onPressed: () async {
-                if (activeFix) {
-                  Navigator.pop(context);
-                  return;
-                }
-                setState(() => _isLoadingGPS = true);
-                try {
-                  await ref.read(astrContextProvider.notifier).refreshLocation(
-                      origin: LocationAttemptOrigin.explicitCurrent);
-                  if (context.mounted &&
-                      ref.read(astrContextProvider).hasValue) {
-                    Navigator.pop(context);
-                  }
-                } finally {
-                  if (mounted) setState(() => _isLoadingGPS = false);
-                }
-              }),
-          if (acquiring)
-            AstrStatus(
-                kind: AstrStatusKind.loading,
-                title: 'Finding your location',
-                actionLabel: 'Choose location',
-                onAction: chooseLocation),
-          if (acquisition.failure case final Failure failure)
-            AstrStatus(
-                kind: AstrStatusKind.unavailable,
-                title: locationRecoveryTitle(failure),
-                detail: locationRecoveryDetail(failure),
-                actionLabel: 'Choose location',
-                onAction: chooseLocation),
-          if (acquisition.previousContext case final AstrContext previous)
-            AstrStatus(
-                kind: AstrStatusKind.unavailable,
-                title: 'Previous selection',
-                detail:
-                    '${locationIdentity(previous.location)}\n${DateFormat('d MMM y, HH:mm').format(previous.localTime)} · ${previous.timezone}'),
-          if (observer.hasError || acquiring) ...<Widget>[
-            if (acquisition.lastKnown case final LastLocation last) ...<Widget>[
-              AstrStatus(
-                  kind: AstrStatusKind.unavailable,
-                  title: 'Last-known location',
-                  detail:
-                      '${locationIdentity(last.location)}\n${recordedLocationAge(last.recordedAt, ref.read(observerClockProvider)())}'),
-              AstrGlassButton(
-                  label: 'Use last-known location',
-                  wrapLabel: true,
-                  onPressed: () async {
-                    await ref
-                        .read(astrContextProvider.notifier)
-                        .useLastKnownLocation();
-                    if (context.mounted) Navigator.pop(context);
-                  }),
-            ],
-          ],
-          const AstrSectionHeader('SAVED LOCATIONS'),
           ref.watch(userLocationsNotifierProvider).when(
-              data: (List<UserLocation> locations) =>
-                  Column(spacing: AstrSpace.f8, children: <Widget>[
-                    for (final UserLocation place in locations)
-                      AstrListRow(
-                          title: place.name,
-                          subtitle:
-                              '${place.latitude.toStringAsFixed(4)}, ${place.longitude.toStringAsFixed(4)}',
-                          icon: Ionicons.location,
-                          selected: !activeFix &&
-                              current != null &&
-                              _same(current.location, place),
-                          trailing: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: AstrSpace.f5,
-                              children: <Widget>[
-                                if (place.isPinned) const AstrPill('Pinned'),
-                                if (UserLocationsNotifier.isStale(place))
-                                  const AstrPill('Stale', quiet: true)
-                              ]),
-                          onLongPress: () => showLocationOptions(
-                              context, ref, place,
-                              showPin: false),
-                          onPressed: () {
-                            if (!activeFix &&
+              data: (List<UserLocation> locations) => locations.isEmpty
+                  ? const AstrStatus(
+                      kind: AstrStatusKind.empty, title: 'No saved locations')
+                  : Column(spacing: AstrSpace.f8, children: <Widget>[
+                      for (final UserLocation place in locations)
+                        AstrListRow(
+                            title: place.name,
+                            subtitle:
+                                '${place.latitude.toStringAsFixed(4)}, ${place.longitude.toStringAsFixed(4)}',
+                            icon: Ionicons.location,
+                            selected: !activeFix &&
                                 current != null &&
-                                _same(current.location, place)) {
+                                _same(current.location, place),
+                            trailing: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: AstrSpace.f5,
+                                children: <Widget>[
+                                  if (place.isPinned) const AstrPill('Pinned'),
+                                  if (UserLocationsNotifier.isStale(place))
+                                    const AstrPill('Stale', quiet: true)
+                                ]),
+                            onLongPress: () => showLocationOptions(
+                                context, ref, place,
+                                showPin: false),
+                            onPressed: () {
+                              if (!activeFix &&
+                                  current != null &&
+                                  _same(current.location, place)) {
+                                Navigator.pop(context);
+                                return;
+                              }
+                              ref
+                                  .read(astrContextProvider.notifier)
+                                  .updateLocation(GeoLocation(
+                                      latitude: place.latitude,
+                                      longitude: place.longitude,
+                                      name: place.name));
                               Navigator.pop(context);
-                              return;
-                            }
-                            ref
-                                .read(astrContextProvider.notifier)
-                                .updateLocation(GeoLocation(
-                                    latitude: place.latitude,
-                                    longitude: place.longitude,
-                                    name: place.name));
-                            Navigator.pop(context);
-                          }),
-                  ]),
+                            }),
+                    ]),
               loading: () => const AstrStatus(
                   kind: AstrStatusKind.loading,
                   title: 'Loading saved locations'),
               error: (_, __) => const AstrStatus(
                   kind: AstrStatusKind.unavailable,
                   title: 'Saved locations unavailable')),
-          AstrListRow(
-              title: 'Add location manually',
-              icon: Ionicons.add,
-              trailingIcon: Ionicons.chevron_forward,
-              onPressed: chooseLocation),
         ]);
   }
 }
@@ -178,9 +155,12 @@ String recordedLocationAge(DateTime? recordedAt, DateTime now) {
   if (recordedAt == null) return 'Age unknown';
   final Duration age = now.toUtc().difference(recordedAt.toUtc());
   if (age.isNegative) return 'Recorded ${recordedAt.toUtc().toIso8601String()}';
-  if (age.inDays > 0) return 'Recorded ${age.inDays} days ago';
-  if (age.inHours > 0) return 'Recorded ${age.inHours} hours ago';
-  return 'Recorded ${age.inMinutes} minutes ago';
+  String ago(int count, String unit) =>
+      'Recorded $count $unit${count == 1 ? '' : 's'} ago';
+  if (age.inDays > 0) return ago(age.inDays, 'day');
+  if (age.inHours > 0) return ago(age.inHours, 'hour');
+  if (age.inMinutes > 0) return ago(age.inMinutes, 'minute');
+  return 'Recorded just now';
 }
 
 String locationRecoveryTitle(Failure failure) => switch (failure) {
