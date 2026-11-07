@@ -9,7 +9,7 @@ import { AppNavBar, type NavTab } from "./app-nav-bar";
 import { TONE_LABEL, dartTone, type Tone } from "./tokens";
 import { AppCloudCoverGraph, AppConditionsGraph } from "./app-graphs";
 import { AppObjectGraph } from "./app-object-graph";
-import { AppStage, AppCloudBar, AppConditionsCard, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type AppTimeCellState, type SkyStateKey, moonPhase } from "./app-widgets";
+import { AppStage, AppCloudBar, AppConditionsCard, AppFrame, AppHeroRegion, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type AppTimeCellState, type SkyStateKey, moonPhase } from "./app-widgets";
 
 type Opt = { value: string; label?: string };
 type Control =
@@ -81,7 +81,7 @@ const heroFlutter = (v: Record<string, unknown>) =>
 
 /** Example notes for the visibility card states. */
 const visNote = (state: unknown): string | undefined =>
-  state === "stale" ? "Updated 3 days ago" : state === "unavailable" ? "Not covered" : undefined;
+  state === "stale" ? "Updated 3 days ago" : state === "unavailable" ? "Offline" : undefined;
 
 const ZONE_MPSAS = [22.0, 21.85, 21.6, 21.3, 20.9, 20.4, 19.8, 19.0, 18.2];
 /** Phase angle in degrees (0 new, 180 full) for an illuminated percentage, on the waxing or the waning side. */
@@ -118,10 +118,19 @@ const textFieldAttrs = (v: Values): string => {
   return `${attrs([["label", p.label, ""], ["type", p.type, "text"], ["placeholder", p.placeholder, ""], ["glyph", p.glyph ?? "", ""], ["help", p.help ?? "", ""], ["error", p.error ?? "", ""], ["size", p.size ?? "", ""], ["tone", p.tone, "deep-space"]])}${p.multiline ? " multiline" : ""}${p.disabled ? " disabled" : ""}`;
 };
 
-function CloudBarPreview({ value, state, retryOffered }: { value: number; state: "data" | "loading" | "error"; retryOffered: boolean }) {
+function CloudBarPreview({ value, state, retryOffered, narrow }: { value: number; state: "data" | "loading" | "error"; retryOffered: boolean; narrow: boolean }) {
   const [retried, setRetried] = useState(false);
-  return <AppCloudBar value={value} state={retried ? "data" : state} message="Weather unavailable" onRetry={retryOffered ? () => setRetried(true) : undefined} />;
+  const bar = <AppCloudBar value={value} state={retried ? "data" : state} message="Weather unavailable" onRetry={retryOffered ? () => setRetried(true) : undefined} />;
+  return narrow ? <AppFrame width="f233">{bar}</AppFrame> : bar;
 }
+
+/** The cloud bar in a column no wider than AstrLayout.w233: the error group wraps and stays at the trailing edge. */
+const cloudBarNarrow = (code: string, narrow: unknown, dart: boolean): string =>
+  narrow ? (dart ? `SizedBox(\n  width: AstrLayout.w233,\n  child: ${code},\n)` : `<AppFrame width="f233">\n  ${code}\n</AppFrame>`) : code;
+
+/** The hero inside Home's hero region: at least the golden major share of the scrolling viewport, content centred. */
+const heroRegion = (code: string, region: unknown, dart: boolean): string =>
+  region ? (dart ? `AstrHeroRegion(\n  viewportHeight: viewport, // the scrolling viewport, measured\n  child: ${code.replace(/\n/g, "\n  ")},\n)` : `<AppHeroRegion>\n  ${code}\n</AppHeroRegion>`) : code;
 
 const CONFIGS: Record<string, Config> = {
   "icon-tile": {
@@ -206,11 +215,12 @@ const CONFIGS: Record<string, Config> = {
       { kind: "segment", key: "state", label: "State", options: opts("data", "loading", "error") },
       { kind: "range", key: "value", label: "Cloud cover", min: 0, max: 100, unit: "%" },
       { kind: "toggle", key: "retry", label: "Retry offered" },
+      { kind: "toggle", key: "narrow", label: "Narrow column" },
     ],
-    initial: { state: "data", value: 45, retry: true },
-    preview: (v) => <CloudBarPreview key={`${v.state}-${v.retry}`} value={Number(v.value)} state={v.state as "data" | "loading" | "error"} retryOffered={Boolean(v.retry)} />,
-    react: (v) => (v.state === "data" ? `<AppCloudBar value={${v.value}} />` : v.state === "loading" ? `<AppCloudBar value={null} state="loading" />` : `<AppCloudBar value={null} state="error" message="Weather unavailable"${v.retry ? " onRetry={retry}" : ""} />`),
-    flutter: (v) => (v.state === "data" ? `AstrCloudBar(value: ${v.value})` : v.state === "loading" ? "AstrCloudBar(value: null, state: AstrCloudBarState.loading)" : `AstrCloudBar(value: null, state: AstrCloudBarState.error, message: 'Weather unavailable'${v.retry ? ", onRetry: retry" : ""})`),
+    initial: { state: "data", value: 45, retry: true, narrow: false },
+    preview: (v) => <CloudBarPreview key={`${v.state}-${v.retry}-${v.narrow}`} value={Number(v.value)} state={v.state as "data" | "loading" | "error"} retryOffered={Boolean(v.retry)} narrow={Boolean(v.narrow)} />,
+    react: (v) => cloudBarNarrow(v.state === "data" ? `<AppCloudBar value={${v.value}} />` : v.state === "loading" ? `<AppCloudBar value={null} state="loading" />` : `<AppCloudBar value={null} state="error" message="Weather unavailable"${v.retry ? " onRetry={retry}" : ""} />`, v.narrow, false),
+    flutter: (v) => cloudBarNarrow(v.state === "data" ? `AstrCloudBar(value: ${v.value})` : v.state === "loading" ? "AstrCloudBar(value: null, state: AstrCloudBarState.loading)" : `AstrCloudBar(value: null, state: AstrCloudBarState.error, message: 'Weather unavailable'${v.retry ? ", onRetry: retry" : ""})`, v.narrow, true),
   },
   "visibility-card": {
     controls: [
@@ -250,11 +260,15 @@ const CONFIGS: Record<string, Config> = {
       { kind: "segment", key: "cause", label: "Cause", options: [{ value: "light", label: "Light" }, { value: "cloud", label: "Cloud" }, { value: "moon", label: "Moon" }, { value: "none", label: "None" }] },
       { kind: "segment", key: "limits", label: "Limitation", options: [{ value: "time", label: "Weather time" }, { value: "place", label: "Unsupported" }, { value: "both", label: "Two" }] },
       { kind: "toggle", key: "busy", label: "Retry in progress" },
+      { kind: "toggle", key: "region", label: "In Home's hero region" },
     ],
-    initial: { state: "data", cause: "light", limits: "time", busy: false },
-    preview: (v) => <AppSkyHero {...(heroProps(v) as Parameters<typeof AppSkyHero>[0])} onRetry={heroRetry(v) ? () => undefined : undefined} />,
-    react: heroReact,
-    flutter: heroFlutter,
+    initial: { state: "data", cause: "light", limits: "time", busy: false, region: false },
+    preview: (v) => {
+      const hero = <AppSkyHero {...(heroProps(v) as Parameters<typeof AppSkyHero>[0])} onRetry={heroRetry(v) ? () => undefined : undefined} />;
+      return v.region ? <AppFrame height="f610"><AppHeroRegion>{hero}</AppHeroRegion></AppFrame> : hero;
+    },
+    react: (v) => heroRegion(heroReact(v), v.region, false),
+    flutter: (v) => heroRegion(heroFlutter(v), v.region, true),
   },
   highlights: {
     controls: [

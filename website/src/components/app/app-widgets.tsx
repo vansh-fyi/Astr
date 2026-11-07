@@ -62,7 +62,7 @@ export function AppVisibilityCard({
   zone: number;
   mpsas: number;
   state?: AppDataState;
-  /** Stale: the age, such as "Updated 3 days ago". Unavailable: the reason, such as "Not covered". */
+  /** Stale: the age, such as "Updated 3 days ago". Unavailable: the reason, such as "Offline". */
   note?: string;
 }) {
   const known = state === "data" || state === "stale";
@@ -155,6 +155,33 @@ export function AppSkyHero({
       {state === "data" && note && <span className="app-label-sm">{note}</span>}
       {state === "unavailable" && onRetry && <AppBusyAction label={retryLabel} busy={retryBusy} onClick={onRetry} />}
     </div>
+  );
+}
+
+/**
+ * The region the hero sits in on Home: at least the golden major share of the scrolling viewport (layout.mdx, the
+ * golden section: the main content takes the upper 61.8 percent), the hero centred in it. The share follows the
+ * height of the frame it is placed in, so a screen gives it the measured viewport.
+ */
+export function AppHeroRegion({ children }: { children: ReactNode }) {
+  return <div className="app-ui app-hero-region">{children}</div>;
+}
+
+/**
+ * A frame for a docs example with a fixed measure: a width no wider than --container-f233 shows the wrapped case of a
+ * component, a height of --container-f610 gives a hero region something to take its share of. Docs only.
+ */
+export function AppFrame({ width, height, children }: { width?: "f233"; height?: "f610"; children: ReactNode }) {
+  const classes = ["app-ui", "app-frame", width && `is-w${width.slice(1)}`, height && `is-h${height.slice(1)}`].filter(Boolean).join(" ");
+  return <div className={classes}>{children}</div>;
+}
+
+/** The error bar with a working Retry in a narrow column (--container-f233), so the wrapped case is visible in the docs. */
+export function AppCloudBarNarrow() {
+  return (
+    <AppFrame width="f233">
+      <AppCloudBar value={null} state="error" message="Weather unavailable" onRetry={() => undefined} />
+    </AppFrame>
   );
 }
 

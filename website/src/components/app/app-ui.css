@@ -95,6 +95,14 @@
 .app-hero { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-f8); text-align: center; }
 .app-hero-title { font-size: var(--text-s4); line-height: var(--text-s4--line-height); letter-spacing: var(--text-s4--letter-spacing); font-weight: 700; color: var(--c-text); text-wrap: balance; }
 .app-hero-cause { font-size: var(--text-s0); line-height: var(--text-s0--line-height); font-weight: 500; color: var(--c-muted); }
+/* The region a hero sits in on Home: at least the golden major share of the scrolling viewport (layout.mdx, the golden section), content centred. */
+.app-hero-region { display: flex; align-items: center; justify-content: center; width: 100%; min-height: calc(100% * var(--phi-inverse)); }
+/* A docs frame with a fixed measure: --container-f233 wide shows the wrapped case, --container-f610 tall gives a hero region its share. */
+.app-frame { box-sizing: border-box; display: flex; flex-direction: column; width: 100%; margin-inline: auto; overflow: hidden; border-radius: var(--radius-f13); border: var(--spacing-f1) dashed var(--hair); }
+.app-frame.is-w233 { max-width: var(--container-f233); }
+.app-frame.is-h610 { height: var(--container-f610); }
+.app-frame > .app-hero-region { border-bottom: var(--spacing-f1) dashed var(--hair); }
+.app-frame > .app-hero-region + * { margin-top: var(--spacing-f55); }
 
 /* Cloud bar */
 .app-cloudbar {

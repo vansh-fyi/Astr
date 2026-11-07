@@ -6,6 +6,7 @@ export const meta = {
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
+    { id: "region", title: "Hero region" },
     { id: "implementation", title: "Implementation" },
     { id: "api", title: "API reference" },
     { id: "tokens", title: "Design tokens" },
@@ -32,6 +33,23 @@ export const meta = {
 
 </DocSection>
 
+<DocSection id="region" title="Hero region" description="On Home the hero does not sit at the top edge of the cards. It has a region of its own, and the gaps below it follow the spacing page.">
+
+The region is at least the golden major share of the scrolling viewport (the `--phi-inverse` token, 0.618; Dart `AstrLayout.major`), with the hero centred in it. This is the vertical rule on the layout page: the main content takes the upper 61.8 percent and secondary content the lower 38.2 (layout.mdx, the golden section). The state and its statement are the main content of Home, so they take the major share and the cards begin in the rest. Below the region the first card starts 55 down (`--spacing-f55`, `AstrSpace.f55`: the gap between sections, spacing.mdx rule 2). Cards are 21 apart (`--spacing-f21`, `AstrSpace.f21`: the gap between cards is 21 or 34, rule 2), and the highlights feed starts 34 after the card pair (`--spacing-f34`, `AstrSpace.f34`, rule 2). The section gap skips from the card gap by two Fibonacci steps (55 against 21), so the two read as different (rule 3). The loading, unavailable and no-night heroes sit in the same region, so a screen does not jump when the verdict arrives. The share and these gaps are a proposal for owner review: the pages give the rules and the tokens, not a Home arrangement.
+
+The frame below is 610 tall (`--container-f610`). The dashed line ends the region: the hero is centred in the upper 61.8 percent and the first card starts 55 under it. The frame clips the card at its bottom edge.
+
+<Gallery column>
+  <AppFrame height="f610">
+    <AppHeroRegion>
+      <AppSkyHero title="Starry skies" cause="Limited by light pollution" />
+    </AppHeroRegion>
+    <AppConditionsCard />
+  </AppFrame>
+</Gallery>
+
+</DocSection>
+
 <DocSection id="implementation" title="Implementation" description="The React tab is this site's own component, the same source that draws the preview, styled by the CSS below it. The Flutter tab is the Dart a screen builds it with, from the app's tokens.">
 
 <CodeTabs labels={["React", "Flutter"]} second={<>
@@ -44,6 +62,11 @@ AstrSkyHero(
   notes: <String>['Weather unavailable for this time'],
   onRetry: retry,
   retryBusy: retrying,
+)
+// On Home: a region of at least the golden major share of the scrolling viewport.
+AstrHeroRegion(
+  viewportHeight: viewport, // the scroll viewport's measured height
+  child: AstrSkyHero(title: 'Starry skies', cause: 'Limited by light pollution'),
 )`} />
 
 <DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrHeroState", "AstrBusyAction", "AstrSkyHero"]} />
@@ -52,11 +75,15 @@ AstrSkyHero(
 
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppSkyHero title="Starry skies" cause="Limited by light pollution" />
-<AppSkyHero state="unavailable" notes={["Weather unavailable for this time"]} onRetry={retry} retryBusy={retrying} />`} />
+<AppSkyHero state="unavailable" notes={["Weather unavailable for this time"]} onRetry={retry} retryBusy={retrying} />
+{/* On Home: a region of at least the golden major share of the scrolling viewport. */}
+<AppHeroRegion>
+  <AppSkyHero title="Starry skies" cause="Limited by light pollution" />
+</AppHeroRegion>`} />
 
-<ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AppSkyHero"]} />
+<ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AppSkyHero", "AppHeroRegion"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-hero", ".app-hero-title", ".app-hero-cause"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-hero", ".app-hero-title", ".app-hero-cause", ".app-hero-region"]} />
 </CodeTabs>
 
 <DocNote>The screen turns the sky model's result into words: the state name and the cause (cloud, the moon, light pollution or nothing significant). The hero never computes a verdict itself. When a required input is missing, the screen passes one line per limitation, using the Phase 10 copy, and passes Retry only when retrying can help. While a Retry runs, the button is disabled and announced as in progress. A recovered verdict replaces the lines with no success message. The zone, best-window and right-now chips were removed at the owner's request on 2026-10-12. The wording is a proposal for owner review.</DocNote>
@@ -90,6 +117,11 @@ AstrSkyHero(
     ["Cause", "--text-s0, muted", "AstrText.heading, AstrRoles.muted", "AstrSkyHero"],
     ["Gap", "--spacing-f8", "AstrSpace.f8", "AstrSkyHero"],
     ["Retry", ".app-busy-action, glass small button", "AstrBusyAction (AstrGlassButton compact, glass)", "HomeSkyHero for recoverable weather or zone limits"],
+    ["Hero region minimum (layout.mdx, the golden section)", "--phi-inverse of the scrolling viewport", "AstrLayout.major times the viewport height, in AstrHeroRegion", "HomeScreen, with the measured scroll viewport"],
+    ["Hero region content (layout.mdx, the golden section)", "flex centring in .app-hero-region", "Center in AstrHeroRegion", "HomeScreen"],
+    ["Region to first card (spacing.mdx rule 2, gap between sections; rule 3, skip a step)", "--spacing-f55", "AstrSpace.f55", "HomeScreen"],
+    ["Between cards (spacing.mdx rule 2, gap between cards is 21 or 34)", "--spacing-f21", "AstrSpace.f21", "HomeScreen, conditions card to the card pair"],
+    ["Before the highlights (spacing.mdx rule 2, gap between cards is 21 or 34)", "--spacing-f34", "AstrSpace.f34", "HomeScreen, card pair to the highlights feed"],
   ]}
 />
 
