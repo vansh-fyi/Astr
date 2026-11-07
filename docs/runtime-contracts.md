@@ -36,11 +36,13 @@ changes it. Cold acquisition is automatic; pull-to-refresh and current location
 controls declare explicit intent; a genuine-return reset declares automatic intent.
 Riverpod can retain an old payload through loading/error. Retained GPS coordinates
 are relabelled last-known and shell recovery covers the prior content instead of
-promoting it to a current fix. The location sheet shows its full previous
-place/date. Manual search stays reachable while acquisition is pending and after
-failure. A last-known action exists only with a stored fix; its original recording
-time, including unknown age, survives selection and reverse geocoding. Manual
-selection invalidates pending fix/name completions.
+promoting it to a current fix. The acquisition state keeps the previous
+place/date as data; the location sheet no longer shows it as a disclosure (quick
+261107-vnt-06, owner decision to confirm). Manual search stays reachable while
+acquisition is pending and after failure. A last-known action exists only with a
+stored fix; its original recording time, including unknown age, survives
+selection and reverse geocoding. Manual selection invalidates pending fix/name
+completions.
 
 **Phase 10 genuine return (2026-11-01, D-01):** `MyApp` forwards every
 `AppLifecycleState` to one owner, `ObserverLifecycleController`
@@ -117,14 +119,57 @@ deleted or reinterpreted. Reads and writes wait for the storage box to load, so 
 early read cannot miss a stored Ignore. Only `explicitCurrentAttempt()` clears it,
 by writing `ignored: false`, never by deleting the key. `AstrContextNotifier` issues
 that command at the start of an attempt whose origin is `explicitCurrent` (the
-location sheet's current-location row, Home pull-to-refresh, resetting after
-deleting the selected place); automatic opens, resumes and genuine-return resets
+recovery dialog's **Try again**, Home pull-to-refresh, resetting after deleting
+the selected place; the location sheet no longer has a device-fix row); automatic opens, resumes and genuine-return resets
 never do. A choice made before the stored value has loaded wins over it. If a write
 fails, the choice still holds in memory for the session and `persistenceLimited`
 reports that restart durability is not certified; an unreadable store is a
 limitation, not a stored choice. Saved locations and last-location metadata are
 never touched. Controlled-clock tests cover these rules
 (`test/features/context/gps_reminder_test.dart`); they are not device evidence.
+
+**Location sheet and place-recovery dialog (quick 261107-vnt-06, UAT G-10-8 and G-10-7).**
+The location sheet (`LocationSheet`) is a scrollable list of saved places and a
+fixed footer, and nothing else: no row for the device fix, no failure block, no
+Previous-selection block, no last-known block and no section header. The list marks
+the selected place (when the active place is that saved place and not a current
+fix), shows Pinned and Stale pills, opens place options on long press, and shows
+loading, empty or unavailable as plain statuses. The footer holds two buttons of
+identical size and full width: filled **Enter location manually** (closes the
+sheet and opens the add-location route), then glass **Choose last known Location**,
+present only when a stored last-known fix exists (uses it with its original
+recorded time and closes the sheet). A one-line caption above the pair names that
+place and its recorded age. `recordedLocationAge` reads `Recorded just now` under
+one minute, then `Recorded N minute(s)/hour(s)/day(s) ago` with singular for one
+(`1 minute`, `1 hour`, `1 day`), `Age unknown` for no time, and its existing
+wording for an instant in the future.
+
+When the acquisition phase becomes fallback choice required, `LocationRecoveryHost`
+(mounted once in the navigation shell, beside `GpsRecoveryHost`) opens the shared
+`AstrDialog` through `showAstrDialogResult` with `stackActions` true and
+`dismissible` false. Title and body come from `locationRecoveryTitle` and
+`locationRecoveryDetail` for the failure, or **Choose a location to see your sky.**
+with no body when there is none. Actions: glass **Try again** above filled
+**Choose location**, both full width and f8 apart. It is a required decision: the
+barrier, Escape and back do nothing. **Try again** makes an explicit
+current-location attempt (`refreshLocation(origin: explicitCurrent)`) and closes
+the dialog; if the attempt ends in fallback choice again the dialog opens again.
+**Choose location** opens the location sheet through `showObserverPickerSheet`;
+when the sheet closes and the phase is still fallback choice required the dialog
+returns, and when a place was chosen it does not. The host presents only while the
+shell route is current and never twice at once; it shares the dialog queue with the
+GPS-off reminder, so only one is open and the reminder waits (the shell does not
+count as current under a dialog). The shell no longer draws inline status text for
+this state, so nothing overlaps the Home cards. The only entry points to an
+explicit current-location attempt are now Home pull-to-refresh, this dialog's
+**Try again**, and the reset after deleting the selected place.
+
+Copy superseded for these surfaces by the owner's UAT words: the Phase 10 copy-table
+rows **Use last-known location** (now **Choose last known Location**) and
+**Use current location** (the sheet no longer has the action; **Try again** in the
+dialog); the sheet's former row **Add location manually** is now the footer's
+**Enter location manually**.
+Failure titles and details are unchanged.
 
 One app-wide observer selection serves Home, Forecast and object detail. A resolved selection contains coordinates, elevation with provenance, IANA timezone, selection origin, current-time/manual-time mode, selected UTC instant, civil observing date and the corresponding UTC observing interval. Preserve instants as instants; never reconstruct date fields to pretend a timezone conversion occurred. Night interval calculation uses the science specification, including no-darkness and polar cases.
 
