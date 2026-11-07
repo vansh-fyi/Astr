@@ -138,16 +138,44 @@
 .app-startup { position: relative; isolation: isolate; width: 100%; height: 100%; overflow-y: auto; background-color: var(--color-deep-space-950); color: var(--c-text); }
 .app-startup-sky { position: absolute; inset: 0; z-index: -1; --grad-color: var(--color-deep-space-300); opacity: var(--mag-3); pointer-events: none; }
 .app-startup-body { min-height: 100%; box-sizing: border-box; padding: var(--spacing-f21); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--spacing-f34); text-align: center; }
-.app-startup-brand { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-f13); animation: app-startup-fade 0.3s ease-out both; }
-.app-startup-logo { display: block; width: var(--spacing-f89); height: var(--spacing-f89); border-radius: var(--radius-f21); }
-.app-startup-name { margin: 0; font-family: var(--font-satoshi), sans-serif; font-size: var(--text-s4); line-height: var(--text-s4--line-height); letter-spacing: var(--text-s4--letter-spacing); font-weight: 700; color: var(--c-text); }
+.app-startup-brand { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-f13); }
+/* The mark box keeps the logo size, so the dip and the ring never move the layout. The ring is centred on it. */
+.app-startup-mark { position: relative; display: flex; align-items: center; justify-content: center; width: var(--spacing-f89); height: var(--spacing-f89); }
+/* Logo in (300 ms), tap dip to the mark size (150 ms), spring back with one overshoot (600 ms, easeOutBack). */
+.app-startup-logo { display: block; width: var(--spacing-f89); height: var(--spacing-f89); border-radius: var(--radius-f21);
+  animation: app-startup-in 0.3s ease-out both, app-startup-dip 0.15s ease-out 0.3s both, app-startup-spring 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0.45s both; }
+/* The pulse: grows from the logo size to the container limit while it fades along the Mag ladder, over 1 s from 450 ms. */
+.app-startup-ring { position: absolute; left: 50%; top: 50%; translate: -50% -50%; box-sizing: border-box; width: var(--spacing-f89); height: var(--spacing-f89);
+  border: var(--spacing-f2) solid transparent; border-radius: var(--radius-full); pointer-events: none;
+  animation: app-startup-ring-grow 1s ease-out 0.45s both, app-startup-ring-fade 1s linear 0.45s both; }
+.app-startup-name { margin: 0; font-family: var(--font-satoshi), sans-serif; font-size: var(--text-s4); line-height: var(--text-s4--line-height); letter-spacing: var(--text-s4--letter-spacing); font-weight: 700; color: var(--c-text); animation: app-startup-in 0.3s ease-out 0.45s both; }
 .app-startup-status { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-f8); width: 100%; max-width: var(--container-f377); }
 .app-startup-status > .app-body { color: var(--c-muted); overflow-wrap: break-word; }
+/* The star and the real status show from 750 ms while the app is not ready, and fade away once it is. */
+.app-startup-wait { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-f8); width: 100%; transition: opacity 0.3s ease-out; }
+.app-startup-wait-in { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-f8); width: 100%; animation: app-startup-in 0.3s ease-out 0.75s both; }
+.app-startup.is-ready .app-startup-wait { opacity: 0; }
 .app-startup-frame { width: min(100%, var(--container-f377)); height: var(--container-f610); margin-inline: auto; border-radius: var(--radius-f21); overflow: hidden; }
 .app-startup-frame.is-short { height: var(--container-f233); }
-.app-startup.is-still .app-startup-brand { animation: none; }
-@keyframes app-startup-fade { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .app-startup-brand { animation: none; } }
+/* The docs example: the frame, and Replay under it. */
+.app-startup-demo { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-f13); width: 100%; }
+/* The exit: once the sequence has run and the app is ready, the whole screen fades over 300 ms. */
+.app-startup.is-leaving { animation: app-startup-out 0.3s ease-out both; }
+/* Still and reduced motion show the final brand at once: no ring, no dip, no fade, no exit. */
+.app-startup.is-still .app-startup-logo, .app-startup.is-still .app-startup-name, .app-startup.is-still .app-startup-wait-in { animation: none; }
+.app-startup.is-still .app-startup-ring { display: none; }
+.app-startup.is-still .app-startup-wait { transition: none; }
+@keyframes app-startup-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes app-startup-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes app-startup-dip { from { width: var(--spacing-f89); height: var(--spacing-f89); border-radius: var(--radius-f21); } to { width: var(--spacing-f55); height: var(--spacing-f55); border-radius: var(--radius-f13); } }
+@keyframes app-startup-spring { from { width: var(--spacing-f55); height: var(--spacing-f55); border-radius: var(--radius-f13); } to { width: var(--spacing-f89); height: var(--spacing-f89); border-radius: var(--radius-f21); } }
+@keyframes app-startup-ring-grow { from { width: var(--spacing-f89); height: var(--spacing-f89); } to { width: var(--container-f233); height: var(--container-f233); } }
+@keyframes app-startup-ring-fade { 0% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-2), transparent); } 11.11% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-3), transparent); } 22.22% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-4), transparent); } 33.33% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-5), transparent); } 44.44% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-6), transparent); } 55.56% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-7), transparent); } 66.67% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-8), transparent); } 77.78% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-9), transparent); } 88.89% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-10), transparent); } 100% { border-color: transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .app-startup-logo, .app-startup-name, .app-startup-wait-in, .app-startup.is-leaving { animation: none; }
+  .app-startup-ring { display: none; }
+  .app-startup-wait { transition: none; }
+}
 @media (prefers-reduced-motion: reduce) { .app-spinner { animation: none; } .app-cloudbar-fill { transition: none; } }
 
 .app-cells { display: flex; gap: var(--spacing-f8); }

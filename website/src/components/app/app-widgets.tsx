@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import "./app-ui.css";
 import { AppButton, AppIconTile, Glyph, type GlyphName } from "./app-icons";
 import { AppSpinner } from "./app-foundations";
@@ -389,31 +389,73 @@ export function AppSkyState({ state, note }: { state: SkyStateKey; note?: string
         <div className="app-heading">{label}</div>
         {note && <div className="app-label-sm">{note}</div>}
       </div>
+/** Operating-system reduced motion, read without an effect so the first render is already right. */
+function useReducedMotion() {
+  return useSyncExternalStore(
+    (notify) => {
+      const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+      query.addEventListener("change", notify);
+      return () => query.removeEventListener("change", notify);
+    },
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  );
+}
+
+/** The sequence runs 1450 ms from the first frame; the exit fade is 300 ms (screen.mdx, Startup timeline). */
+const STARTUP_SEQUENCE_MS = 1450;
+const STARTUP_EXIT_MS = 300;
+
     </div>
   );
 }
 
 /**
  * Startup (`AstrStartup`): the actual app icon at 89 and the Astr wordmark at step 4 over the deep space 300
- * extinction sky, then the separate turning star with the caller's real-work status, or the critical failure
- * with Retry. The logo and the name fade in together over 300 ms; nothing is timed, so the caller sets the status
- * only while that work runs and removes the composition as soon as the app is usable.
+ * extinction sky. The logo fades in, dips to the mark size with a tap and springs back with one overshoot while a
+ * ring pulses out from it; the wordmark fades in below; from 750 ms the separate turning star and the caller's
+ * real-work status show while the app is not ready. When the sequence has run and `ready` is true the whole screen
+ * fades out and `onFinished` is called once. Without `ready` and `onFinished` the composition plays and holds.
+ * A critical failure replaces the star and the status and never exits. Still or reduced motion shows the final
+  ready?: boolean; onFinished?: () => void;
+ * brand at once and a ready app finishes with no fade.
+  const reduced = useReducedMotion();
+  const calm = still || reduced;
+  const [ran, setRan] = useState(false);
+  useEffect(() => {
+    if (calm) return;
+    const timer = setTimeout(() => setRan(true), STARTUP_SEQUENCE_MS);
+    return () => clearTimeout(timer);
+  }, [calm]);
+  // The exit needs the finished sequence and a ready app, and a failure never exits.
+  const exiting = ready && !failure && (calm || ran);
+  const leaving = exiting && !calm;
+  const finished = useRef(onFinished);
+  useEffect(() => { finished.current = onFinished; });
+  useEffect(() => {
+    if (!exiting) return;
+    const timer = setTimeout(() => finished.current?.(), calm ? 0 : STARTUP_EXIT_MS);
+    return () => clearTimeout(timer);
+  }, [exiting, calm]);
  */
-export function AppStartup({ status, failure, onRetry, retryLabel = "Retry", logo = "/astr-icon.png", still = false }: {
+export function AppStartup({ status, failure, onRetry, retryLabel = "Retry", logo = "/astr-icon.png", still = false, ready = false, onFinished }: {
   status?: string; failure?: string; onRetry?: () => void; retryLabel?: string; logo?: string; still?: boolean;
 }) {
   return (
-    <div className={`app-ui app-startup${still ? " is-still" : ""}`}>
+    <div className={`app-ui app-startup${still ? " is-still" : ""}${ready && !failure ? " is-ready" : ""}${leaving ? " is-leaving" : ""}`}>
       <div className="app-startup-sky gradient-extinction" aria-hidden="true" />
       <div className="app-startup-body">
         <div className="app-startup-brand">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="app-startup-logo" src={logo} alt="" />
+          <div className="app-startup-mark">
+            <span className="app-startup-ring" aria-hidden="true" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="app-startup-logo" src={logo} alt="" />
+          </div>
           <p className="app-startup-name" role="heading" aria-level={2}>Astr</p>
         </div>
         <div className="app-startup-status" aria-live="polite">
           {failure ? <AppStatus kind="error" title={failure} actionLabel={onRetry ? retryLabel : undefined} onAction={onRetry} />
-            : <><AppSpinner shape="star" still={still} />{status && <p className="app-body">{status}</p>}</>}
+            : <div className="app-startup-wait"><div className="app-startup-wait-in"><AppSpinner shape="star" still={still} />{status && <p className="app-body">{status}</p>}</div></div>}
         </div>
       </div>
     </div>
