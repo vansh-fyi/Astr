@@ -101,7 +101,7 @@ class RemoteZoneService {
     } on FormatException {
       throw const ZoneUnavailable(ZoneFailureReason.invalidResponse);
     } on http.ClientException {
-      // No connection or no DNS: a transport failure, never Zone 1.
+      // No connection or no DNS: a transport failure, not an absent cell.
       throw const ZoneUnavailable(ZoneFailureReason.offline);
     }
   }
