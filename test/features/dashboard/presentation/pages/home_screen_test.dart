@@ -1,6 +1,19 @@
 import 'package:astr/core/design/astr_colors.dart';
 import 'package:astr/core/design/astr_feedback.dart';
+import 'package:astr/core/design/astr_glass.dart';
+import 'package:astr/core/design/astr_layout.dart';
 import 'package:astr/core/design/astr_screen.dart';
+import 'package:astr/core/design/astr_spacing.dart';
+import 'package:astr/core/design/astr_widgets.dart';
+import 'package:astr/app/router/scaffold_with_nav_bar.dart';
+import 'package:astr/core/providers/observer_selection_provider.dart';
+import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
+import 'package:astr/features/context/domain/entities/observer_selection.dart';
+import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
+import 'package:astr/features/dashboard/domain/entities/weather_forecast.dart';
+import 'package:astr/features/dashboard/presentation/widgets/conditions_card.dart';
+import 'package:astr/features/dashboard/presentation/widgets/highlights_feed.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_state.dart';
@@ -57,6 +70,7 @@ List<Override> _homeScreenOverrides(DateTime date,
     ];
 
 void main() {
+  setUpAll(tz_data.initializeTimeZones);
   setUp(() {
     // Ignore overflow errors for these tests as we are verifying logic/presence, not layout
     FlutterError.onError = (FlutterErrorDetails details) {
@@ -282,6 +296,155 @@ void main() {
     await tester.pump();
   });
 
+
+  // G-10-6 / G-10-5: Home gives the sky state and statement a hero region of
+  // at least the golden major share of the scrolling viewport (layout.mdx,
+  // the golden section), then f55 to the first card, f21 between cards and
+  // f34 before the highlights (spacing.mdx rules 2 and 3); and with the
+  // internet off the verdict area is visible with a wide Retry.
+  group('Home arrangement and the offline verdict', () {
+    final DateTime tNow = DateTime.utc(2026, 10, 11, 21);
+    const GeoLocation tPlace = GeoLocation(latitude: 51.5, longitude: 0, name: 'London');
+    final AstrContext tObserver = AstrContext(selectedDate: tNow, location: tPlace);
+    final NightInterval tNight = NightInterval(
+        civilDate: DateTime(2026, 10, 11),
+        frameStart: DateTime.utc(2026, 10, 11, 11),
+        frameEnd: DateTime.utc(2026, 10, 12, 11),
+        start: DateTime.utc(2026, 10, 11, 18),
+        end: DateTime.utc(2026, 10, 12, 6),
+        hasSunset: true,
+        hasSunrise: true);
+    const Provenance tProv = Provenance(provider: 'open-meteo', schemaVersion: 1);
+    final VisibilityState tZone = VisibilityState(
+        lightPollution: const LightPollution(
+            visibilityIndex: 4, brightnessRatio: 1, mpsas: 21.3, source: LightPollutionSource.precise, zone: '4'),
+        availability: Availability.available,
+        location: tPlace);
+    // The shell gives a page the status bar plus the top bar in its top padding.
+    final double topInset = AstrSpace.f34 + ScaffoldWithNavBar.topBarExtent;
+
+    Future<RecordingWeather> pumpHome(WidgetTester tester,
+        {DataEnvelope<WeatherForecast>? forecast,
+        CurrentInput<SkyVerdict>? Function(ObserverInputKey key)? verdict,
+        Completer<void>? gate}) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final RecordingWeather weather = RecordingWeather(gate);
+      await tester.pumpWidget(ProviderScope(
+        overrides: <Override>[
+          weatherProvider.overrideWith(() => weather),
+          astronomyProvider.overrideWith(FakeAstronomyNotifier.new),
+          bortleProvider.overrideWithValue(BortleScale.class4),
+          astrContextProvider.overrideWith(() => FixedHomeContext(tObserver)),
+          visibilityProvider.overrideWith((Ref ref) => FixedZone(tZone)),
+          launchResultProvider.overrideWith((Ref ref) async => const LaunchSuccess(
+              location: GeoLocation(latitude: 0, longitude: 0, name: 'Test'), h3Index: 'test', zoneData: null)),
+          observerSelectionProvider.overrideWith((Ref ref) async =>
+              ObserverSelection(context: tObserver, night: tNight)),
+          weatherForecastProvider.overrideWith((Ref ref) async =>
+              forecast ?? const DataEnvelope<WeatherForecast>.failed(FailureReason.offline)),
+          weatherSupportedWindowProvider.overrideWithValue(
+              (GeoLocation _) => (DateTime.utc(2026, 10, 9), DateTime.utc(2026, 10, 14))),
+          observerClockProvider.overrideWithValue(() => tNow),
+          if (verdict != null)
+            skyVerdictResultProvider.overrideWith((Ref ref) {
+              final ObserverInputKey? key = ref.watch(skyVerdictInputKeyProvider);
+              final CurrentInput<SkyVerdict>? answer = key == null ? null : verdict(key);
+              return answer == null
+                  ? Completer<CurrentInput<SkyVerdict>>().future
+                  : Future<CurrentInput<SkyVerdict>>.value(answer);
+            }),
+        ],
+        child: MaterialApp(
+          builder: (BuildContext context, Widget? child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(padding: EdgeInsets.only(top: topInset), disableAnimations: true),
+              child: child!),
+          home: const HomeScreen(),
+        ),
+      ));
+      for (int i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      return weather;
+    }
+
+    Future<void> dispose(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    }
+
+    const SkyVerdict tVerdict = SkyVerdict(
+        state: SkyState.starrySkies, cause: null, windowStart: null, windowEnd: null, now: null, darkHours: 8, moonUpHours: 0);
+
+    testWidgets('the hero region is the golden major share of the scroll viewport, with the hero centred in it',
+        (WidgetTester tester) async {
+      await pumpHome(tester, verdict: (ObserverInputKey key) => CurrentInput<SkyVerdict>.ready(key, tVerdict));
+      final double viewport = tester.getSize(find.byType(SingleChildScrollView)).height;
+      final Finder region = find.byType(AstrHeroRegion);
+      expect(region, findsOneWidget);
+      expect(tester.getSize(region).height, greaterThanOrEqualTo(viewport * AstrLayout.major - 0.01));
+      final Finder hero = find.descendant(of: region, matching: find.byType(AstrSkyHero));
+      expect(hero, findsOneWidget);
+      expect(tester.getCenter(hero).dy, closeTo(tester.getCenter(region).dy, 0.01));
+      expect(tester.getCenter(hero).dx, closeTo(tester.getCenter(region).dx, 0.01));
+      expect(find.descendant(of: region, matching: find.text('Starry skies')), findsOneWidget);
+      await dispose(tester);
+    });
+
+    testWidgets('the first card starts f55 under the region, cards are f21 apart and the highlights f34 after the pair',
+        (WidgetTester tester) async {
+      await pumpHome(tester, verdict: (ObserverInputKey key) => CurrentInput<SkyVerdict>.ready(key, tVerdict));
+      final double regionBottom = tester.getBottomLeft(find.byType(AstrHeroRegion)).dy;
+      expect(tester.getTopLeft(find.byType(ConditionsCard)).dy - regionBottom, AstrSpace.f55);
+      expect(tester.getTopLeft(find.byType(AstrCardPair)).dy - tester.getBottomLeft(find.byType(ConditionsCard)).dy,
+          AstrSpace.f21);
+      expect(tester.getTopLeft(find.byType(HighlightsFeed)).dy - tester.getBottomLeft(find.byType(AstrCardPair)).dy,
+          AstrSpace.f34);
+      await dispose(tester);
+    });
+
+    testWidgets('while the verdict loads, Reading the sky shows inside the region', (WidgetTester tester) async {
+      await pumpHome(tester, verdict: (ObserverInputKey key) => null);
+      expect(
+          find.descendant(of: find.byType(AstrHeroRegion), matching: find.text('Reading the sky')), findsOneWidget);
+      await dispose(tester);
+    });
+
+    testWidgets('with the internet off the verdict area is visible: No verdict, the line and a wide Retry',
+        (WidgetTester tester) async {
+      final Completer<void> gate = Completer<void>();
+      final RecordingWeather weather = await pumpHome(tester, gate: gate);
+      final Finder region = find.byType(AstrHeroRegion);
+      final Finder heading = find.descendant(of: region, matching: find.text('No verdict'));
+      final Finder line = find.descendant(of: region, matching: find.text('Weather unavailable for this time'));
+      final Finder retry = find.descendant(of: region, matching: find.byType(AstrGlassButton));
+      expect(heading, findsOneWidget);
+      expect(line, findsOneWidget);
+      expect(retry, findsOneWidget);
+      expect(find.text('Starry skies'), findsNothing);
+      expect(find.text('Milky Way visible'), findsNothing);
+
+      // All three are inside the viewport and below the top bar's extent.
+      final Rect screen = Rect.fromLTWH(0, topInset, 390, 844 - topInset);
+      for (final Finder part in <Finder>[heading, line, retry]) {
+        final Rect box = tester.getRect(part);
+        expect(screen.contains(box.topLeft) && screen.contains(box.bottomRight), isTrue,
+            reason: '$part at $box is outside $screen');
+      }
+      expect(tester.getSize(retry).width, greaterThanOrEqualTo(AstrSpace.f89));
+
+      // Retry asks the weather owner once, and is disabled while it runs.
+      await tester.tap(find.descendant(of: retry, matching: find.text('Retry')));
+      await tester.pump();
+      expect(weather.refreshes, 1);
+      expect(tester.widget<AstrGlassButton>(retry).onPressed, isNull);
+      gate.complete();
+      await tester.pump();
+      await dispose(tester);
+    });
+  });
 }
 
 /// A context that can move to another place, as a selection change does.
@@ -306,6 +469,33 @@ class FakeAstrContextNotifier extends AstrContextNotifier {
       location: const GeoLocation(latitude: 0, longitude: 0, name: 'Test'),
       isCurrentTime: DateUtils.isSameDay(_date, DateTime.now()),
     );
+  }
+}
+
+class FixedHomeContext extends AstrContextNotifier {
+  FixedHomeContext(this._value);
+  final AstrContext _value;
+  @override
+  Future<AstrContext> build() async => _value;
+}
+
+class FixedZone extends VisibilityNotifier {
+  FixedZone(VisibilityState value) : super(MockLightPollutionService()) {
+    state = value;
+  }
+}
+
+/// Counts the user's Retry; [gate] keeps it busy until completed.
+class RecordingWeather extends WeatherNotifier {
+  RecordingWeather(this.gate);
+  final Completer<void>? gate;
+  int refreshes = 0;
+  @override
+  Future<Weather> build() async => const Weather(cloudCover: 10);
+  @override
+  Future<void> refresh() async {
+    refreshes++;
+    await gate?.future;
   }
 }
 
