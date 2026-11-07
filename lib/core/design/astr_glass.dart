@@ -447,6 +447,7 @@ class AstrGlassButton extends StatelessWidget {
     this.compact = false,
     this.selected = false,
     this.wrapLabel = false,
+    this.snug = false,
     this.onPressed,
   });
 
@@ -455,6 +456,11 @@ class AstrGlassButton extends StatelessWidget {
   final AstrTone tone;
   final AstrButtonVariant variant;
   final bool compact;
+
+  /// Side padding steps down to [AstrSpace.f5], for a control fixed narrower
+  /// than its label wants (`.is-snug`): the top bar's date pill is
+  /// [AstrSpace.f55] wide.
+  final bool snug;
   /// Allows a complete label to grow vertically at large text sizes.
   final bool wrapLabel;
 
@@ -509,7 +515,7 @@ class AstrGlassButton extends StatelessWidget {
                 curve: Curves.easeOutCubic,
                 height: wrapLabel ? null : compact ? AstrSize.controlCompact : AstrSize.control,
                 constraints: wrapLabel ? const BoxConstraints(minHeight: AstrSize.control) : null,
-                padding: EdgeInsets.symmetric(horizontal: compact ? AstrSpace.f13 : AstrSpace.f21,
+                padding: EdgeInsets.symmetric(horizontal: snug ? AstrSpace.f5 : compact ? AstrSpace.f13 : AstrSpace.f21,
                     vertical: wrapLabel ? AstrSpace.f8 : 0),
                 decoration: BoxDecoration(
                   borderRadius: radius,
