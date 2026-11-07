@@ -3,11 +3,15 @@
 // stays clear of the top bar and the nav bar, pull-to-refresh is drawn in the
 // text role on ink, and a pushed screen's header has a 34 back tile with a 55
 // hit area, a step-3 title and a muted subtitle. Section headers are small
-// labels with an optional trailing widget. The startup composition (S1,
-// D-12-D-14) is the actual unmodified app icon at 89 and the Astr wordmark at
-// display(4), fading in together over 300 ms, over the extinction sky; then the
-// separate turning star with the caller's real-work status, or the critical
-// failure with Retry. It scrolls rather than clips at 200% text and short
+// labels with an optional trailing widget. The startup composition (website
+// components/screen.mdx, Startup) is the actual unmodified app icon and the
+// Astr wordmark over the extinction sky, played as a short fixed introduction
+// on fake time: the logo fades in over 300 ms, dips to the mark size and
+// springs back with one overshoot while a ring pulses out from it, the wordmark
+// fades in from 450 ms and the star and the real status show from 750 ms. The
+// introduction ends at 1450 ms; the 300 ms exit starts only when it has run and
+// the caller says ready, and a failure never exits. Reduced motion shows the
+// final brand at once. It scrolls rather than clips at 200% text and short
 // heights, and nothing timed drives its status or readiness.
 import 'package:astr/core/design/astr_colors.dart';
 import 'package:astr/core/design/astr_feedback.dart';
@@ -51,13 +55,33 @@ Widget _startup(Widget child, {bool still = false, double textScale = 1}) => Mat
       ),
     );
 
-/// The fade that carries the logo and the wordmark.
-FadeTransition _brandFade(WidgetTester tester) {
-  final Finder fade = find.ancestor(
-      of: find.text('Astr'), matching: find.descendant(of: find.byType(AstrStartup), matching: find.byType(FadeTransition)));
-  expect(fade, findsWidgets, reason: 'the logo and the wordmark fade in');
-  return tester.widget<FadeTransition>(fade.first);
-}
+final Finder _logoImage = find.byWidgetPredicate((Widget w) => w is Image && w.image == _logo);
+
+/// The fade of the logo alone.
+FadeTransition _logoFade(WidgetTester tester) => tester.widget<FadeTransition>(find.ancestor(of: _logoImage, matching: find.byType(FadeTransition)).first);
+
+/// The scale of the logo: 1 at rest, the mark size over the logo size at the dip.
+ScaleTransition _logoScale(WidgetTester tester) => tester.widget<ScaleTransition>(find.ancestor(of: _logoImage, matching: find.byType(ScaleTransition)).first);
+
+/// The fade of the wordmark alone.
+FadeTransition _wordmarkFade(WidgetTester tester) => tester.widget<FadeTransition>(find.ancestor(of: find.text('Astr'), matching: find.byType(FadeTransition)).first);
+
+/// The fade of the whole screen, the outermost one inside the startup.
+FadeTransition _exitFade(WidgetTester tester) =>
+    tester.widget<FadeTransition>(find.descendant(of: find.byType(AstrStartup), matching: find.byType(FadeTransition)).first);
+
+/// The fade that brings the star and the status in.
+/// The nearest fade above the star is the implicit one that hides it once the app is ready; the next one is the
+/// 750 ms fade-in.
+FadeTransition _waitFade(WidgetTester tester) => tester.widget<FadeTransition>(
+    find.ancestor(of: find.byType(AstrSpinner), matching: find.byType(FadeTransition)).at(1));
+
+final Finder _ring = find.byWidgetPredicate((Widget w) => w is CustomPaint && w.painter is AstrStartupRingPainter);
+
+AstrStartupRingPainter _ringPainter(WidgetTester tester) =>
+    tester.widget<CustomPaint>(_ring).painter! as AstrStartupRingPainter;
+
+const Duration _ms150 = Duration(milliseconds: 150);
 
 void main() {
   group('AstrScreen', () {
@@ -199,11 +223,10 @@ void main() {
       expect(sky, findsOneWidget, reason: 'the deep space 300 extinction sky behind the brand');
       expect(tester.widget<Opacity>(sky).opacity, Mag.m3);
 
-      final Finder logo = find.byWidgetPredicate((Widget w) => w is Image && w.image == _logo);
-      expect(logo, findsOneWidget);
-      expect(tester.getSize(logo), const Size.square(AstrSize.markLarge));
+      expect(_logoImage, findsOneWidget);
+      expect(tester.getSize(_logoImage), const Size.square(AstrSize.markLarge));
       expect(_text(tester, 'Astr').style, AstrText.display(4));
-      expect(tester.getTopLeft(find.text('Astr')).dy - tester.getBottomLeft(logo).dy, AstrSpace.f13);
+      expect(tester.getTopLeft(find.text('Astr')).dy - tester.getBottomLeft(_logoImage).dy, AstrSpace.f13);
 
       final Finder star = find.byType(AstrSpinner);
       expect(tester.widget<AstrSpinner>(star).shape, AstrSpinnerShape.star);
@@ -212,30 +235,191 @@ void main() {
       expect(tester.getTopLeft(find.text('Loading sky data')).dy - tester.getBottomLeft(star).dy, AstrSpace.f8);
       // Centred in the safe area.
       final double centre = tester.getSize(find.byType(Scaffold)).width / 2;
-      expect(tester.getCenter(logo).dx, centre);
+      expect(tester.getCenter(_logoImage).dx, centre);
       expect(tester.getCenter(star).dx, centre);
     });
 
-    testWidgets('the logo and the name fade in together over 300 ms; only the star turns', (WidgetTester tester) async {
+    testWidgets('the logo fades in, dips to the mark size and springs back with one overshoot', (WidgetTester tester) async {
       await tester.pumpWidget(_startup(const AstrStartup(logo: _logo, status: 'Finding your location')));
-      final FadeTransition fade = _brandFade(tester);
-      expect(find.descendant(of: find.byWidget(fade), matching: find.byWidgetPredicate((Widget w) => w is Image && w.image == _logo)),
-          findsOneWidget);
-      expect(find.descendant(of: find.byWidget(fade), matching: find.byType(AstrSpinner)), findsNothing);
-      expect(find.ancestor(of: find.text('Astr'), matching: find.byType(RotationTransition)), findsNothing);
-      expect(fade.opacity.value, 0);
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(fade.opacity.value, inExclusiveRange(0, 1));
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(fade.opacity.value, 1);
-      expect(find.text('Finding your location'), findsOneWidget);
+      expect(_logoFade(tester).opacity.value, 0);
+
+      await tester.pump(_ms150);
+      expect(_logoFade(tester).opacity.value, inExclusiveRange(0, 1));
+      await tester.pump(_ms150); // 300
+      expect(_logoFade(tester).opacity.value, 1);
+      expect(_logoScale(tester).scale.value, 1);
+
+      await tester.pump(_ms150); // 450: the tap, at the mark size
+      expect(_logoScale(tester).scale.value, closeTo(AstrSize.mark / AstrSize.markLarge, 0.02));
+      expect(_logoFade(tester).opacity.value, 1);
+
+      double peak = 0;
+      for (int ms = 450; ms < 1050; ms += 50) {
+        await tester.pump(const Duration(milliseconds: 50));
+        peak = peak < _logoScale(tester).scale.value ? _logoScale(tester).scale.value : peak;
+      }
+      expect(peak, greaterThan(1), reason: 'one overshoot on the way back');
+      expect(_logoScale(tester).scale.value, closeTo(1, 0.001)); // 1050
+      await tester.pump(const Duration(milliseconds: 400)); // 1450
+      expect(_logoScale(tester).scale.value, 1);
+      // The logo box never changes size, so the layout never moves.
+      expect(tester.getSize(_logoImage), const Size.square(AstrSize.markLarge));
+      await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('reduced motion shows the final brand at once and holds the star', (WidgetTester tester) async {
+    testWidgets('the wordmark fades in from 450 ms with its space laid out from the first frame', (WidgetTester tester) async {
+      await tester.pumpWidget(_startup(const AstrStartup(logo: _logo, status: 'Preparing Astr')));
+      final Offset firstFrame = tester.getTopLeft(find.text('Astr'));
+      expect(_wordmarkFade(tester).opacity.value, 0);
+      expect(firstFrame.dy - tester.getBottomLeft(_logoImage).dy, AstrSpace.f13);
+
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(_wordmarkFade(tester).opacity.value, 0);
+      await tester.pump(_ms150);
+      expect(_wordmarkFade(tester).opacity.value, inExclusiveRange(0, 1));
+      await tester.pump(_ms150); // 750
+      expect(_wordmarkFade(tester).opacity.value, 1);
+      expect(tester.getTopLeft(find.text('Astr')), firstFrame, reason: 'nothing jumps');
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('a deep space ring pulses out of the logo between 450 and 1450 ms', (WidgetTester tester) async {
+      await tester.pumpWidget(_startup(const AstrStartup(logo: _logo, status: 'Loading sky data')));
+      await tester.pump(const Duration(milliseconds: 440));
+      expect(_ring, findsNothing, reason: 'the tap has not happened yet');
+
+      final List<double> diameters = <double>[];
+      final List<double> alphas = <double>[];
+      for (int ms = 440; ms < 1440; ms += 100) {
+        await tester.pump(const Duration(milliseconds: 100));
+        final AstrStartupRingPainter ring = _ringPainter(tester);
+        diameters.add(ring.diameter);
+        alphas.add(ring.color.a);
+        expect(ring.strokeWidth, AstrSpace.f2);
+        expect(ring.color.withValues(alpha: 1), AstrRoles.accent, reason: 'the accent, never recoloured by hue');
+        expect(ring.diameter, inInclusiveRange(AstrSize.markLarge, AstrLayout.w233));
+      }
+      expect(diameters.first, greaterThanOrEqualTo(AstrSize.markLarge));
+      for (int i = 1; i < diameters.length; i++) {
+        expect(diameters[i], greaterThan(diameters[i - 1]), reason: 'grows outward');
+        expect(alphas[i], lessThan(alphas[i - 1]), reason: 'fades along the Mag ladder');
+      }
+      expect(alphas.first, lessThanOrEqualTo(Mag.m2));
+      expect(alphas.last, greaterThan(0));
+
+      await tester.pump(const Duration(milliseconds: 20)); // 1460
+      expect(_ring, findsNothing, reason: 'not painted after 1450 ms');
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('the star and the status show from 750 ms and hold while the app is not ready', (WidgetTester tester) async {
+      int finished = 0;
+      await tester.pumpWidget(_startup(AstrStartup(logo: _logo, status: 'Loading sky data', onFinished: () => finished++)));
+      expect(_waitFade(tester).opacity.value, 0);
+      await tester.pump(const Duration(milliseconds: 750));
+      expect(_waitFade(tester).opacity.value, 0);
+      await tester.pump(const Duration(milliseconds: 300)); // 1050
+      expect(_waitFade(tester).opacity.value, 1);
+
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text('Loading sky data'), findsOneWidget, reason: 'the finished brand holds with the real status');
+      expect(find.byType(AstrSpinner), findsOneWidget);
+      expect(_exitFade(tester).opacity.value, 1, reason: 'no exit without ready');
+      expect(finished, 0);
+    });
+
+    // The fake clock puts the controllers' start within a millisecond of the first frame, so the exit boundaries are
+    // asserted with a few milliseconds of room either side, and the callback follows the last frame of the fade.
+    testWidgets('ready from the first frame still waits for the introduction, then fades out and finishes once at 1750 ms',
+        (WidgetTester tester) async {
+      int finished = 0;
+      Widget build() => _startup(AstrStartup(logo: _logo, status: 'Loading sky data', ready: true, onFinished: () => finished++));
+      await tester.pumpWidget(build());
+
+      await tester.pump(const Duration(milliseconds: 1445));
+      expect(_exitFade(tester).opacity.value, 1, reason: 'the introduction has not ended');
+      expect(finished, 0);
+      await tester.pump(const Duration(milliseconds: 10)); // 1455: the exit has just started
+      expect(_exitFade(tester).opacity.value, greaterThan(0.9));
+      await tester.pump(const Duration(milliseconds: 145)); // 1600
+      expect(_exitFade(tester).opacity.value, inExclusiveRange(0, 1));
+      expect(finished, 0);
+      await tester.pump(const Duration(milliseconds: 145)); // 1745
+      expect(finished, 0, reason: 'not before 1750 ms');
+      await tester.pump(const Duration(milliseconds: 20)); // 1765
+      expect(_exitFade(tester).opacity.value, 0);
+      expect(finished, 1);
+
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpWidget(build());
+      await tester.pump(const Duration(seconds: 1));
+      expect(finished, 1, reason: 'exactly once');
+    });
+
+    testWidgets('ready arriving during the introduction waits for its end', (WidgetTester tester) async {
+      int finished = 0;
+      Widget build({required bool ready}) =>
+          _startup(AstrStartup(logo: _logo, status: 'Loading sky data', ready: ready, onFinished: () => finished++));
+      await tester.pumpWidget(build(ready: false));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpWidget(build(ready: true));
+      await tester.pump(const Duration(milliseconds: 845)); // 1445
+      expect(_exitFade(tester).opacity.value, 1);
+      expect(finished, 0);
+      await tester.pump(const Duration(milliseconds: 10)); // 1455: the exit has just started
+      await tester.pump(const Duration(milliseconds: 310)); // 1765
+      expect(finished, 1);
+    });
+
+    testWidgets('ready arriving after the introduction starts the exit at that moment', (WidgetTester tester) async {
+      int finished = 0;
+      Widget build({required bool ready}) =>
+          _startup(AstrStartup(logo: _logo, status: 'Loading sky data', ready: ready, onFinished: () => finished++));
+      await tester.pumpWidget(build(ready: false));
+      await tester.pump(const Duration(seconds: 4));
+      expect(finished, 0);
+      expect(_exitFade(tester).opacity.value, 1);
+      await tester.pumpWidget(build(ready: true));
+      await tester.pump(_ms150);
+      expect(_exitFade(tester).opacity.value, inExclusiveRange(0, 1));
+      expect(finished, 0);
+      await tester.pump(const Duration(milliseconds: 170));
+      expect(_exitFade(tester).opacity.value, 0);
+      expect(finished, 1);
+    });
+
+    testWidgets('reduced motion shows the final brand at once with no ring and holds the star', (WidgetTester tester) async {
       await tester.pumpWidget(_startup(const AstrStartup(logo: _logo, status: 'Preparing Astr'), still: true));
-      expect(_brandFade(tester).opacity.value, 1);
+      expect(_logoFade(tester).opacity.value, 1);
+      expect(_logoScale(tester).scale.value, 1);
+      expect(_wordmarkFade(tester).opacity.value, 1);
+      expect(_waitFade(tester).opacity.value, 1);
+      expect(_ring, findsNothing);
       expect(tester.hasRunningAnimations, isFalse);
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('reduced motion with a ready app finishes on the next frame with no fade', (WidgetTester tester) async {
+      int finished = 0;
+      await tester.pumpWidget(_startup(AstrStartup(logo: _logo, status: 'Loading sky data', ready: true, onFinished: () => finished++), still: true));
+      await tester.pump();
+      expect(finished, 1);
+      expect(_exitFade(tester).opacity.value, 1, reason: 'no fade under reduced motion');
+      expect(tester.hasRunningAnimations, isFalse);
+      await tester.pump(const Duration(seconds: 1));
+      expect(finished, 1);
+    });
+
+    testWidgets('reduced motion waits for ready, then finishes', (WidgetTester tester) async {
+      int finished = 0;
+      Widget build({required bool ready}) =>
+          _startup(AstrStartup(logo: _logo, ready: ready, onFinished: () => finished++), still: true);
+      await tester.pumpWidget(build(ready: false));
+      await tester.pump(const Duration(seconds: 3));
+      expect(finished, 0);
+      await tester.pumpWidget(build(ready: true));
+      await tester.pump();
+      expect(finished, 1);
     });
 
     testWidgets('status is controlled by the caller, never timed', (WidgetTester tester) async {
@@ -269,6 +453,34 @@ void main() {
       expect(find.text('Retry'), findsNothing, reason: 'Retry only when the caller can recover');
     });
 
+    testWidgets('a failure never exits, even when ready, in either motion mode', (WidgetTester tester) async {
+      for (final bool still in <bool>[false, true]) {
+        int finished = 0;
+        await tester.pumpWidget(_startup(
+            AstrStartup(logo: _logo, failure: 'Astr couldn’t start.', ready: true, onRetry: () {}, onFinished: () => finished++),
+            still: still));
+        await tester.pump(const Duration(seconds: 4));
+        expect(finished, 0, reason: 'still: $still');
+        expect(_exitFade(tester).opacity.value, 1, reason: 'still: $still');
+        expect(find.byType(AstrStatus), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
+
+    testWidgets('a failure that arrives mid-exit brings the screen back', (WidgetTester tester) async {
+      int finished = 0;
+      Widget build({String? failure}) =>
+          _startup(AstrStartup(logo: _logo, ready: true, failure: failure, onFinished: () => finished++));
+      await tester.pumpWidget(build());
+      await tester.pump(const Duration(milliseconds: 1455)); // the exit has just started
+      await tester.pump(_ms150);
+      expect(_exitFade(tester).opacity.value, lessThan(1));
+      await tester.pumpWidget(build(failure: 'Astr couldn’t start.'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(_exitFade(tester).opacity.value, 1);
+      expect(finished, 0);
+    });
+
     testWidgets('the logo is decorative and the wordmark names the screen', (WidgetTester tester) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
       await tester.pumpWidget(_startup(const AstrStartup(logo: _logo, status: 'Loading sky data'), still: true));
@@ -278,11 +490,24 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('the caller can remove startup before the fade ends', (WidgetTester tester) async {
+    testWidgets('the logo is the actual icon, never recoloured or rotated', (WidgetTester tester) async {
       await tester.pumpWidget(_startup(const AstrStartup(logo: _logo, status: 'Loading sky data')));
-      await tester.pump(const Duration(milliseconds: 100));
+      for (int i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.ancestor(of: _logoImage, matching: find.byType(ColorFiltered)), findsNothing);
+        expect(find.ancestor(of: _logoImage, matching: find.byType(RotationTransition)), findsNothing);
+        expect(tester.widget<Image>(_logoImage).color, isNull);
+        expect(tester.widget<Image>(_logoImage).colorBlendMode, isNull);
+      }
+      expect(find.ancestor(of: find.text('Astr'), matching: find.byType(RotationTransition)), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('the caller can remove startup before the introduction ends', (WidgetTester tester) async {
+      await tester.pumpWidget(_startup(const AstrStartup(logo: _logo, status: 'Loading sky data', ready: true)));
+      await tester.pump(const Duration(milliseconds: 600));
       await tester.pumpWidget(_startup(const SizedBox.shrink()));
-      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 2));
       expect(tester.takeException(), isNull);
       expect(tester.hasRunningAnimations, isFalse);
     });
