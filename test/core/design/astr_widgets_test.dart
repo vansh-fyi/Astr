@@ -508,4 +508,38 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('AstrBusyAction', () {
+    testWidgets('draws at least AstrSpace.f89 wide, centred, and still grows at 200% text',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(AstrBusyAction(label: 'OK', onPressed: () {})));
+      final Finder button = find.byType(AstrGlassButton);
+      expect(tester.getSize(button).width, greaterThanOrEqualTo(AstrSpace.f89));
+      // A short label would be narrower than f89 without the minimum (the test font is wide).
+      // The label is centred in the wider button, not left aligned.
+      final double leftGap = tester.getTopLeft(find.text('OK')).dx - tester.getTopLeft(button).dx;
+      final double rightGap = tester.getTopRight(button).dx - tester.getTopRight(find.text('OK')).dx;
+      expect(leftGap, closeTo(rightGap, 0.01));
+      final double normal = tester.getSize(button).width;
+      await tester.pumpWidget(_host(AstrBusyAction(label: 'OK', onPressed: () {}), textScale: 2));
+      expect(tester.getSize(find.byType(AstrGlassButton)).width, greaterThanOrEqualTo(normal));
+      await tester.pumpWidget(_host(AstrBusyAction(label: 'Choose another place', onPressed: () {}), textScale: 2));
+      expect(tester.getSize(find.byType(AstrGlassButton)).width, greaterThan(AstrSpace.f89));
+    });
+    testWidgets('busy announces In progress and a second press does not call back',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      int presses = 0;
+      await tester.pumpWidget(_host(AstrBusyAction(label: 'Retry', onPressed: () => presses++)));
+      await tester.tap(find.text('Retry'));
+      expect(presses, 1);
+      await tester.pumpWidget(_host(AstrBusyAction(label: 'Retry', busy: true, onPressed: () => presses++)));
+      await tester.tap(find.text('Retry'), warnIfMissed: false);
+      await tester.tap(find.text('Retry'), warnIfMissed: false);
+      expect(presses, 1);
+      expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
+      expect(tester.getSize(find.byType(AstrGlassButton)).width, greaterThanOrEqualTo(AstrSpace.f89));
+      semantics.dispose();
+    });
+  });
 }

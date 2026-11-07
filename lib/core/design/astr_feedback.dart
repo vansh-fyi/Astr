@@ -246,8 +246,17 @@ class _AstrFeedbackGlass extends StatelessWidget {
               child: child)));
 }
 
+/// The tall share of the height below the status bar: the major share plus the
+/// major share of what is left, which is major times one plus minor, about
+/// 85.4 percent (layout.mdx, the golden section). A proposal for owner review,
+/// built from the two golden shares with no new token. An expanding sheet opens
+/// at it and a content-fit sheet is capped at it.
+const double _kSheetTall =
+    AstrLayout.major + AstrLayout.major * AstrLayout.minor;
+
 /// Glass modal chrome, with golden snap heights or content-fit scrolling.
 /// The close glyph is supplied by the caller, keeping app icon packages out.
+/// An optional [footer] is a fixed region under the scrolling body (sheet.mdx).
 class AstrSheet extends StatelessWidget {
   const AstrSheet(
       {super.key,
@@ -257,6 +266,7 @@ class AstrSheet extends StatelessWidget {
       this.onClose,
       this.closeIcon,
       required this.children,
+      this.footer,
       this.expand = true})
       : assert(onClose == null || closeIcon != null,
             'A close action needs a closeIcon');
@@ -266,54 +276,88 @@ class AstrSheet extends StatelessWidget {
   final VoidCallback? onClose;
   final IconData? closeIcon;
   final List<Widget> children;
+
+  /// Fixed actions under the scrolling body: a hairline above, f21 at the
+  /// sides, f34 plus the inset below. The body's own bottom padding drops to
+  /// f13 so the two do not stack.
+  final Widget? footer;
   final bool expand;
   @override
   Widget build(BuildContext context) {
     final EdgeInsets padding = EdgeInsets.only(
         left: AstrSpace.f21,
         right: AstrSpace.f21,
-        bottom: AstrSpace.f34 + MediaQuery.paddingOf(context).bottom);
+        bottom: footer == null
+            ? AstrSpace.f34 + MediaQuery.paddingOf(context).bottom
+            : AstrSpace.f13);
     const BorderRadius radius =
         BorderRadius.vertical(top: Radius.circular(AstrRadius.f21));
     Widget pane(Widget body) => _AstrFeedbackGlass(radius: radius, child: body);
     if (expand) {
       return DraggableScrollableSheet(
         expand: false,
-        initialChildSize: AstrLayout.major,
+        initialChildSize: _kSheetTall,
         minChildSize: AstrLayout.minor,
-        maxChildSize: AstrLayout.major,
+        maxChildSize: _kSheetTall,
         snap: true,
-        snapSizes: const <double>[AstrLayout.minor, AstrLayout.major],
+        snapSizes: const <double>[
+          AstrLayout.minor,
+          AstrLayout.major,
+          _kSheetTall
+        ],
         shouldCloseOnMinExtent: false,
-        builder: (BuildContext context, ScrollController controller) =>
-            pane(Column(children: <Widget>[
-          _header(),
-          Expanded(
-              child: ListView.separated(
-                  controller: controller,
-                  padding: padding,
-                  itemCount: children.length,
-                  itemBuilder: (_, int i) => children[i],
-                  separatorBuilder: (_, int i) =>
-                      const SizedBox(height: AstrSpace.f21))),
-        ])),
+        builder: (BuildContext context, ScrollController controller) => pane(
+            Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+              _header(),
+              Expanded(
+                  child: ListView.separated(
+                      controller: controller,
+                      padding: padding,
+                      itemCount: children.length,
+                      itemBuilder: (_, int i) => children[i],
+                      separatorBuilder: (_, int i) =>
+                          const SizedBox(height: AstrSpace.f21))),
+              if (footer != null) _footer(context),
+            ])),
       );
     }
     return ConstrainedBox(
         constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * AstrLayout.major),
-        child: pane(SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
-          _header(),
-          Padding(
-              padding: padding,
-              child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AstrSpace.f21,
-                  children: children)),
-        ]))));
+            maxHeight: MediaQuery.sizeOf(context).height * _kSheetTall),
+        child: pane(Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Flexible(
+                  child: SingleChildScrollView(
+                      child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                    _header(),
+                    Padding(
+                        padding: padding,
+                        child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: AstrSpace.f21,
+                            children: children)),
+                  ]))),
+              if (footer != null) _footer(context),
+            ])));
   }
+
+  Widget _footer(BuildContext context) => DecoratedBox(
+      decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: AstrRoles.hairStrong))),
+      child: Padding(
+          padding: EdgeInsets.fromLTRB(
+              AstrSpace.f21,
+              AstrSpace.f13,
+              AstrSpace.f21,
+              AstrSpace.f34 + MediaQuery.paddingOf(context).bottom),
+          child: footer));
 
   Widget _header() => Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
         Padding(
@@ -387,12 +431,17 @@ class AstrDialog extends StatelessWidget {
       required this.confirmLabel,
       this.cancelLabel = 'Cancel',
       this.confirmTone = AstrTone.deepSpace,
+      this.stackActions = false,
       this.onResult});
   final String title;
   final String? message;
   final String confirmLabel;
   final String cancelLabel;
   final AstrTone confirmTone;
+
+  /// Always stack the actions, secondary above primary, f8 apart and both the
+  /// full width of the dialog, instead of sharing a row when they fit.
+  final bool stackActions;
   final ValueChanged<AstrDialogResult>? onResult;
 
   void _finish(BuildContext context, AstrDialogResult result) {
@@ -458,11 +507,10 @@ class AstrDialog extends StatelessWidget {
                         child: SingleChildScrollView(
                             padding: const EdgeInsets.all(AstrSpace.f21),
                             child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    spacing: AstrSpace.f13,
-                                    children: <Widget>[
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: AstrSpace.f13,
+                                children: <Widget>[
                                   Semantics(
                                       header: true,
                                       namesRoute: true,
@@ -472,21 +520,25 @@ class AstrDialog extends StatelessWidget {
                                     Text(message!,
                                         style: AstrText.body
                                             .copyWith(color: AstrRoles.muted)),
-                                  LayoutBuilder(builder: (BuildContext context,
-                                          BoxConstraints space) =>
-                                      _stacks(context, space.maxWidth)
-                                          ? Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.stretch,
-                                              spacing: AstrSpace.f8,
-                                              children: actions)
-                                          : Row(
-                                              spacing: AstrSpace.f8,
-                                              children: <Widget>[
-                                                  for (final Widget action
-                                                      in actions)
-                                                    Expanded(child: action)
-                                                ])),
+                                  LayoutBuilder(
+                                      builder: (BuildContext context,
+                                              BoxConstraints space) =>
+                                          stackActions ||
+                                                  _stacks(
+                                                      context, space.maxWidth)
+                                              ? Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment
+                                                          .stretch,
+                                                  spacing: AstrSpace.f8,
+                                                  children: actions)
+                                              : Row(
+                                                  spacing: AstrSpace.f8,
+                                                  children: <Widget>[
+                                                      for (final Widget action
+                                                          in actions)
+                                                        Expanded(child: action)
+                                                    ])),
                                 ]))))));
       });
 }
@@ -498,6 +550,10 @@ final Expando<Future<void>> _dialogTurns =
 /// active dialog to close, then opens its own; every caller receives only its
 /// own outcome, never another dialog's explicit action. A waiting caller that
 /// is no longer mounted resolves dismissed without opening.
+///
+/// [stackActions] always stacks the actions. [dismissible] false makes the
+/// dialog a required decision: the barrier, Escape and the back gesture do
+/// nothing and the only exits are the two actions.
 Future<AstrDialogResult> showAstrDialogResult({
   required BuildContext context,
   required String title,
@@ -505,6 +561,8 @@ Future<AstrDialogResult> showAstrDialogResult({
   required String confirmLabel,
   String cancelLabel = 'Cancel',
   AstrTone confirmTone = AstrTone.deepSpace,
+  bool stackActions = false,
+  bool dismissible = true,
   FocusNode? fallbackFocus,
 }) async {
   final NavigatorState navigator = Navigator.of(context, rootNavigator: true);
@@ -525,22 +583,27 @@ Future<AstrDialogResult> showAstrDialogResult({
     final AstrDialogResult result = await showDialog<AstrDialogResult>(
           context: context,
           barrierColor: AstrRoles.fill,
+          barrierDismissible: dismissible,
           requestFocus: true,
           traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
           animationStyle: still ? AnimationStyle.noAnimation : null,
-          builder: (BuildContext routeContext) => SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(AstrSpace.f21),
-              child: Center(
-                  child: AstrDialog(
-                title: title,
-                message: message,
-                confirmLabel: confirmLabel,
-                cancelLabel: cancelLabel,
-                confirmTone: confirmTone,
-                onResult: (AstrDialogResult value) =>
-                    Navigator.pop(routeContext, value),
-              )),
+          builder: (BuildContext routeContext) => PopScope(
+            canPop: dismissible,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(AstrSpace.f21),
+                child: Center(
+                    child: AstrDialog(
+                  title: title,
+                  message: message,
+                  confirmLabel: confirmLabel,
+                  cancelLabel: cancelLabel,
+                  confirmTone: confirmTone,
+                  stackActions: stackActions,
+                  onResult: (AstrDialogResult value) =>
+                      Navigator.pop(routeContext, value),
+                )),
+              ),
             ),
           ),
         ) ??
@@ -570,12 +633,16 @@ Future<bool> showAstrDialog(
         String? message,
         required String confirmLabel,
         String cancelLabel = 'Cancel',
-        AstrTone confirmTone = AstrTone.deepSpace}) async =>
+        AstrTone confirmTone = AstrTone.deepSpace,
+        bool stackActions = false,
+        bool dismissible = true}) async =>
     await showAstrDialogResult(
         context: context,
         title: title,
         message: message,
         confirmLabel: confirmLabel,
         cancelLabel: cancelLabel,
-        confirmTone: confirmTone) ==
+        confirmTone: confirmTone,
+        stackActions: stackActions,
+        dismissible: dismissible) ==
     AstrDialogResult.primary;

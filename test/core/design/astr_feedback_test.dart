@@ -19,10 +19,13 @@ Widget host(Widget child, {bool still = false}) => MaterialApp(
           child: Scaffold(body: Center(child: child))),
     );
 
+/// The tall share (layout.mdx, the golden section): major times one plus minor.
+const double tall = AstrLayout.major + AstrLayout.major * AstrLayout.minor;
+
 void main() {
   group('AstrSheet', () {
     Future<void> open(WidgetTester tester,
-        {bool expand = true, bool many = false}) async {
+        {bool expand = true, bool many = false, Widget? footer}) async {
       late BuildContext c;
       await tester.pumpWidget(host(Builder(builder: (BuildContext context) {
         c = context;
@@ -37,6 +40,7 @@ void main() {
                 onClose: () => Navigator.pop(context),
                 trailing: const <Widget>[Text('Updated')],
                 expand: expand,
+                footer: footer,
                 children: <Widget>[
                   for (int i = 0; i < (many ? 21 : 1); i++)
                     SizedBox(height: AstrSpace.f55, child: Text('Row $i'))
@@ -62,27 +66,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AstrSheet), findsNothing);
     });
-    testWidgets('expanding sheet starts at major and snaps at minor and major',
+    testWidgets(
+        'expanding sheet opens at the tall share and snaps at minor, major and tall',
         (WidgetTester tester) async {
       await open(tester, many: true);
       expect(find.byType(DraggableScrollableSheet), findsOneWidget);
       final DraggableScrollableSheet sheet =
           tester.widget<DraggableScrollableSheet>(
               find.byType(DraggableScrollableSheet));
-      expect(sheet.initialChildSize, AstrLayout.major);
+      expect(sheet.initialChildSize, tall);
       expect(sheet.minChildSize, AstrLayout.minor);
-      expect(sheet.maxChildSize, AstrLayout.major);
+      expect(sheet.maxChildSize, tall);
       expect(sheet.snap, isTrue);
-      expect(sheet.snapSizes, <double>[AstrLayout.minor, AstrLayout.major]);
-      expect(tester.getSize(find.byType(ClipRRect).last).height,
-          closeTo(600 * AstrLayout.major, 0.01));
+      expect(sheet.snapSizes, <double>[AstrLayout.minor, AstrLayout.major, tall]);
+      final double opened = tester.getSize(find.byType(ClipRRect).last).height;
+      expect(opened, closeTo(600 * tall, 0.01));
+      // At least one third taller than the major share alone.
+      expect(opened, greaterThanOrEqualTo(600 * AstrLayout.major * 4 / 3));
       await tester.drag(find.byType(ListView), const Offset(0, AstrSpace.f144));
       await tester.pumpAndSettle();
       expect(find.byType(AstrSheet), findsOneWidget);
       expect(tester.getSize(find.byType(ClipRRect).last).height,
+          closeTo(600 * AstrLayout.major, 0.01));
+      await tester.drag(find.byType(ListView), const Offset(0, AstrSpace.f144));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(ClipRRect).last).height,
           closeTo(600 * AstrLayout.minor, 0.01));
     });
-    testWidgets('content-fit sheet stays short and caps overflowing content',
+    testWidgets('content-fit sheet stays short and caps overflowing content at the tall share',
         (WidgetTester tester) async {
       await open(tester, expand: false);
       expect(find.text('Row 0'), findsOneWidget);
@@ -93,11 +104,52 @@ void main() {
       await tester.pumpAndSettle();
       await open(tester, expand: false, many: true);
       expect(tester.getSize(find.byType(AstrSheet)).height,
-          closeTo(600 * AstrLayout.major, 0.01));
+          closeTo(600 * tall, 0.01));
       await tester.drag(find.byType(SingleChildScrollView),
           const Offset(0, -AstrSpace.f144 * AstrSpace.f13));
       await tester.pumpAndSettle();
       expect(find.text('Row 20').hitTestable(), findsOneWidget);
+    });
+    testWidgets('a footer stays fixed while the expanding list scrolls',
+        (WidgetTester tester) async {
+      await open(tester,
+          many: true, footer: const SizedBox(height: AstrSize.control, child: Text('Footer actions')));
+      final Offset before = tester.getTopLeft(find.text('Footer actions'));
+      final Rect sheet = tester.getRect(find.byType(ClipRRect).last);
+      // Side padding f21, bottom f34 under the footer, sheet bottom at the screen edge.
+      expect(before.dx, sheet.left + AstrSpace.f21);
+      expect(sheet.bottom - tester.getBottomLeft(find.text('Footer actions')).dy,
+          greaterThanOrEqualTo(AstrSpace.f34));
+      await tester.drag(find.byType(ListView),
+          const Offset(0, -AstrSpace.f144 * AstrSpace.f13));
+      await tester.pumpAndSettle();
+      expect(find.text('Row 20').hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(find.text('Footer actions')), before);
+      expect(find.text('Footer actions').hitTestable(), findsOneWidget);
+    });
+    testWidgets('a footer stays fixed under a scrolling content-fit sheet',
+        (WidgetTester tester) async {
+      await open(tester,
+          expand: false,
+          many: true,
+          footer: const SizedBox(height: AstrSize.control, child: Text('Footer actions')));
+      expect(tester.getSize(find.byType(AstrSheet)).height,
+          closeTo(600 * tall, 0.01));
+      final Offset before = tester.getTopLeft(find.text('Footer actions'));
+      await tester.drag(find.byType(SingleChildScrollView),
+          const Offset(0, -AstrSpace.f144 * AstrSpace.f13));
+      await tester.pumpAndSettle();
+      expect(find.text('Row 20').hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(find.text('Footer actions')), before);
+    });
+    testWidgets('without a footer the sheet output is unchanged apart from height',
+        (WidgetTester tester) async {
+      await open(tester, many: true);
+      expect(find.text('Footer actions'), findsNothing);
+      expect(find.byType(ListView), findsOneWidget);
+      final EdgeInsets padding =
+          tester.widget<ListView>(find.byType(ListView)).padding! as EdgeInsets;
+      expect(padding.bottom, AstrSpace.f34);
     });
     testWidgets('overflow scrolls with the draggable controller',
         (WidgetTester tester) async {
@@ -262,6 +314,100 @@ void main() {
       await tester.tap(find.text('Understood'));
       await tester.pumpAndSettle();
       expect(await result, isTrue);
+    });
+    testWidgets('stackActions stacks the actions at every width, secondary above primary, f8 apart',
+        (WidgetTester tester) async {
+      late BuildContext context;
+      await tester.pumpWidget(host(Builder(builder: (BuildContext c) {
+        context = c;
+        return const SizedBox.shrink();
+      })));
+      final Future<AstrDialogResult> result = showAstrDialogResult(
+          context: context,
+          title: 'Couldn’t find your location',
+          message: 'Choose a place manually or try again.',
+          confirmLabel: 'Choose location',
+          cancelLabel: 'Try again',
+          stackActions: true);
+      await tester.pumpAndSettle();
+      final Finder secondary = find.widgetWithText(AstrGlassButton, 'Try again');
+      final Finder primary = find.widgetWithText(AstrGlassButton, 'Choose location');
+      expect(tester.getTopLeft(secondary).dy, lessThan(tester.getTopLeft(primary).dy));
+      expect(tester.getBottomLeft(secondary).dy + AstrSpace.f8, tester.getTopLeft(primary).dy);
+      expect(tester.getSize(secondary).width, tester.getSize(primary).width);
+      expect(tester.getSize(secondary).width,
+          tester.getSize(find.byType(AstrDialog)).width - AstrSpace.f21 * 2);
+      await tester.tap(secondary);
+      await tester.pumpAndSettle();
+      expect(await result, AstrDialogResult.secondary);
+    });
+    testWidgets('without stackActions short labels still share a row',
+        (WidgetTester tester) async {
+      late BuildContext context;
+      await tester.pumpWidget(host(Builder(builder: (BuildContext c) {
+        context = c;
+        return const SizedBox.shrink();
+      })));
+      unawaited(showAstrDialogResult(
+          context: context, title: 'Delete this place?', confirmLabel: 'Delete', cancelLabel: 'Keep'));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.widgetWithText(AstrGlassButton, 'Keep')).dy,
+          tester.getTopLeft(find.widgetWithText(AstrGlassButton, 'Delete')).dy);
+    });
+    group('a required decision (dismissible false)', () {
+      for (final String action in <String>['Barrier', 'Escape', 'Back']) {
+        testWidgets('$action leaves the dialog open and completes nothing',
+            (WidgetTester tester) async {
+          late BuildContext context;
+          await tester.pumpWidget(host(Builder(builder: (BuildContext c) {
+            context = c;
+            return const SizedBox.shrink();
+          })));
+          bool completed = false;
+          final Future<AstrDialogResult> result = showAstrDialogResult(
+              context: context,
+              title: 'Couldn’t find your location',
+              message: 'Choose a place manually or try again.',
+              confirmLabel: 'Choose location',
+              cancelLabel: 'Try again',
+              stackActions: true,
+              dismissible: false);
+          unawaited(result.then((_) => completed = true));
+          await tester.pumpAndSettle();
+          if (action == 'Barrier') {
+            await tester.tapAt(const Offset(AstrSpace.f5, AstrSpace.f5));
+          } else if (action == 'Escape') {
+            await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          } else {
+            await tester.binding.handlePopRoute();
+          }
+          await tester.pumpAndSettle();
+          expect(find.byType(AstrDialog), findsOneWidget);
+          expect(completed, isFalse);
+          await tester.tap(find.text('Choose location'));
+          await tester.pumpAndSettle();
+          expect(await result, AstrDialogResult.primary);
+          expect(find.byType(AstrDialog), findsNothing);
+        });
+      }
+      testWidgets('either action still returns its result',
+          (WidgetTester tester) async {
+        late BuildContext context;
+        await tester.pumpWidget(host(Builder(builder: (BuildContext c) {
+          context = c;
+          return const SizedBox.shrink();
+        })));
+        final Future<AstrDialogResult> result = showAstrDialogResult(
+            context: context,
+            title: 'Couldn’t find your location',
+            confirmLabel: 'Choose location',
+            cancelLabel: 'Try again',
+            dismissible: false);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Try again'));
+        await tester.pumpAndSettle();
+        expect(await result, AstrDialogResult.secondary);
+      });
     });
     for (final String action in <String>['Delete', 'Cancel', 'Barrier']) {
       testWidgets('$action returns ${action == 'Delete'}',
