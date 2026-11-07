@@ -166,7 +166,7 @@ Weather entries are keyed by H3 cell and date, for example `weather_<cell>_<YYYY
 - A failed fetch or a corrupt cache: Retry.
 - Invalid values: never shown.
 
-Weather Retry reuses the repository's deduplication and backoff. Zone Retry keeps the current reason until the answer arrives. A recovered result replaces the old reason. Missing zone data is never treated as Zone 1.
+Weather Retry reuses the repository's deduplication and backoff. Zone Retry keeps the current reason until the answer arrives. A recovered result replaces the old reason. A place whose cell is absent from the zone table is implicit Zone 1 by owner decision, with no Retry because it is an answer; an offline, timed-out, rate-limited or failed zone lookup does not yield Zone 1.
 
 **Forecast offline.** The Forecast list reads the same cached weather and zone. Offline, the Moon's illumination still shows for all seven nights, because it is computed on the device. A night inside the cached window keeps its weather and rating, even when the refresh fails. A night outside the window says the weather is unavailable for that place and time, with no Retry. With nothing cached, the nights keep the Moon, and Retry is offered for the missing ratings.
 

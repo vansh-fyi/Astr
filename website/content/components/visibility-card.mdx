@@ -26,7 +26,7 @@ export const meta = {
   <AppVisibilityCard zone={9} mpsas={18.2} />
   <AppVisibilityCard zone={4} mpsas={21.3} state="stale" note="Updated 3 days ago" />
   <AppVisibilityCard zone={1} mpsas={0} state="loading" />
-  <AppVisibilityCard zone={1} mpsas={0} state="unavailable" note="Not covered" />
+  <AppVisibilityCard zone={1} mpsas={0} state="unavailable" note="Offline" />
 </Gallery>
 
 On Home the visibility card shares a row with the [moon card](/components/moon-card) in a card pair: each takes an equal half of the free width, 13 apart, up to 377, and keeps its 165 height. Sizes stay fixed and the layout is liquid, so the pair closes the gap a fixed 144 left at phone widths.
@@ -71,7 +71,7 @@ AstrCardPair(
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card", ".app-card.is-mini", ".app-card-pair", ".app-card-pair > .app-card.is-mini", ".app-card-head", ".app-vis-body", ".app-vis-label", ".app-zone-pill", ".app-rating", ".app-rating i", ".app-rating i.on"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab starts with <code>AstrVisibilityCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own. On Home it reads <code>VisibilityState.guidanceFor(place)</code> for the selected place: a zone still loading, or settled for another place, is loading, so a new place never shows the previous zone. A compatible stale zone is shown as data, with no routine age notice (D-10). A measurement that is not valid is unavailable, never Zone 1 or 0.00 MPSAS.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrVisibilityCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own. On Home it reads <code>VisibilityState.guidanceFor(place)</code> for the selected place: a zone still loading, or settled for another place, is loading, so a new place never shows the previous zone. A compatible stale zone is shown as data, with no routine age notice (D-10). A place whose cell is absent from the zone table arrives as a Zone 1 measurement and shows as data. A failed lookup or a measurement that is not valid is unavailable and does not show Zone 1 or 0.00 MPSAS.</DocNote>
 
 </DocSection>
 
@@ -106,7 +106,7 @@ AstrCardPair(
     "note",
     "string / String?",
     "Stale or No zone data",
-    "Stale: the age. Unavailable: the reason, such as Not covered or Offline."
+    "Stale: the age. Unavailable: the reason, such as Offline or Timed out."
   ]
 ]}
 />
