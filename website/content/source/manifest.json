@@ -91,6 +91,7 @@
     "lib/main.dart",
     "lib/app/bootstrap.dart",
     "lib/features/splash/presentation/providers/initialization_provider.dart",
+    "lib/features/splash/presentation/providers/startup_intro_provider.dart",
     "lib/features/splash/presentation/splash_screen.dart",
     "lib/features/profile/presentation/widgets/location_options_sheet.dart",
     "lib/features/dashboard/presentation/providers/darkness_provider.dart",

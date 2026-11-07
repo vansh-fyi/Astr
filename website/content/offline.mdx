@@ -126,11 +126,15 @@ device behaviour is not yet tested.
 
 <DocSection id="startup" title="Startup">
 
-Startup shows real work only. Nothing timed, no animation loop and no minimum
-display time decides when Astr opens.
+Startup shows real work only. Nothing timed and no animation loop decides when
+Astr is usable. Astr then plays a short brand sequence before Home: the logo, a
+ring, the wordmark, and a fade of the whole screen. That minimum, about 1.75
+seconds, is the owner's decision of 2026-11-07 and replaces the earlier rule that
+the app opens as soon as it is usable.
 
 Before the app exists, the time zone database, localization and storage must be
-ready. They run behind the static native launch screen. If one of them fails, the
+ready. They run behind the static native launch screen, a plain deep space ground
+with no mark. If one of them fails, the
 shared startup screen says **Astr couldn’t start. Try again.** with **Retry**, and
 Retry reruns only the work that has not finished, showing **Preparing Astr** while
 it runs. Locking the orientation, display tuning and retiring old background sync
@@ -139,10 +143,15 @@ is scheduled in the background.
 
 Inside the app, startup names one step at a time: **Loading sky data** while the
 bundled ephemeris loads, then **Finding your location** while the current location
-is acquired. Astr opens as soon as that acquisition ends, with a place or with the
-manual and last-known choice described above. It does not wait for sky data,
-weather, the zone or the startup zone pre-fetch; a section whose data is not ready
-explains its own limitation. The permission prompt adds no timeout. Once open, a
+is acquired. Astr is usable as soon as that acquisition ends, with a place or with
+the manual and last-known choice described above, and opens Home once the brand
+sequence has also finished, so a start that is usable at once still plays all of
+it and a slow start holds the finished brand with the real step. It does not wait
+for sky data, weather, the zone or the startup zone pre-fetch; a section whose
+data is not ready explains its own limitation. A failure shows the error with
+Retry and never opens Home. With reduced motion there is no animation and Home
+opens on the next frame; otherwise Home fades in as the screen fades out. The
+sequence plays once per session. On a first-ever launch it plays after the Terms. The permission prompt adds no timeout. Once open, a
 refresh never sends the app back to startup, and a late result never moves you
 away from a screen you chose. Unaccepted Terms are shown first and still gate the
 app. Controlled tests cover these rules; cold and warm starts on Android and iOS
