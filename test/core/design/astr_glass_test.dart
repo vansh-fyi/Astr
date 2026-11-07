@@ -39,7 +39,7 @@ Rect _box(WidgetTester tester, Finder control) => tester.getRect(_inside<Animate
 void main() {
   testWidgets('wrapping recovery button keeps its full label at 200 percent', (WidgetTester tester) async {
     int presses = 0;
-    final Widget recovery = AstrGlassButton(label: 'Use last-known location',
+    final Widget recovery = AstrGlassButton(label: 'Choose last known Location',
         wrapLabel: true, onPressed: () => presses++);
     await tester.pumpWidget(
       MaterialApp(
@@ -53,7 +53,7 @@ void main() {
         ),
       ),
     );
-    final Finder label = find.text('Use last-known location');
+    final Finder label = find.text('Choose last known Location');
     final Text text = tester.widget<Text>(label);
     expect(text.maxLines, isNull);
     expect(text.overflow, isNull);
