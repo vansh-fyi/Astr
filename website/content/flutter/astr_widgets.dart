@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'astr_glass.dart';
 import 'astr_layout.dart';
@@ -109,7 +110,11 @@ class _AstrSpinnerState extends State<AstrSpinner>
 /// whose fill grows to the value. Loading uses the shared spinner. Failure
 /// keeps an empty dimmed track and factual error text, then an underlined
 /// Retry only when [onRetry] is supplied: without a callback no Retry word or
-/// control is drawn.
+/// control is drawn. The message and Retry form one trailing group that sits at
+/// the trailing edge of the card in every case, as `.app-cloudbar-problem`
+/// does on the web with `margin-inline-start: auto`: beside the label when it
+/// fits, on its own line when it wraps, and at large text sizes (cloud-bar.mdx,
+/// the trailing-edge contract).
 class AstrCloudBar extends StatelessWidget {
   const AstrCloudBar({
     super.key,
@@ -171,15 +176,9 @@ class AstrCloudBar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AstrSpace.f13,
-            runSpacing: AstrSpace.f5,
-            children: <Widget>[
-              Text('Cloud Cover', style: AstrText.labelMd),
-              trailing
-            ],
+          _AstrCloudHead(
+            label: Text('Cloud Cover', style: AstrText.labelMd),
+            trailing: trailing,
           ),
           const SizedBox(height: AstrSpace.f8),
           Opacity(
@@ -215,6 +214,104 @@ class AstrCloudBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The head of the cloud bar (`.app-cloudbar-head`): the label at the leading
+/// edge and the trailing group at the trailing edge. When the two do
+/// not fit on one line, with an f13 gap, the group moves onto its own line,
+/// f5 below the label, and stays at the trailing edge: a plain [Wrap] would
+/// leave a wrapped single child at the leading edge, which the web does not.
+class _AstrCloudHead extends MultiChildRenderObjectWidget {
+  _AstrCloudHead({required Widget label, required Widget trailing})
+      : super(children: <Widget>[label, trailing]);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderAstrCloudHead();
+}
+
+class _AstrCloudHeadParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderAstrCloudHead extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, ContainerBoxParentData<RenderBox>>,
+        RenderBoxContainerDefaultsMixin<RenderBox, ContainerBoxParentData<RenderBox>> {
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _AstrCloudHeadParentData) {
+      child.parentData = _AstrCloudHeadParentData();
+    }
+  }
+
+  /// The size and the two offsets for [constraints], given how each child is
+  /// measured ([measure] is the dry layout or the real one).
+  ({Size size, Offset label, Offset trailing}) _arrange(
+      BoxConstraints constraints, Size Function(RenderBox child, BoxConstraints constraints) measure) {
+    final RenderBox label = firstChild!;
+    final RenderBox trailing = lastChild!;
+    final bool bounded = constraints.hasBoundedWidth;
+    final BoxConstraints loose = BoxConstraints(maxWidth: bounded ? constraints.maxWidth : double.infinity);
+    final Size labelSize = measure(label, loose);
+    final Size trailingSize = measure(trailing, loose);
+    final double line = labelSize.width + AstrSpace.f13 + trailingSize.width;
+    final double width = bounded ? constraints.maxWidth : line;
+    if (line <= width) {
+      final double height = math.max(labelSize.height, trailingSize.height);
+      return (
+        size: constraints.constrain(Size(width, height)),
+        label: Offset(0, (height - labelSize.height) / 2),
+        trailing: Offset(width - trailingSize.width, (height - trailingSize.height) / 2),
+      );
+    }
+    return (
+      size: constraints.constrain(Size(width, labelSize.height + AstrSpace.f5 + trailingSize.height)),
+      label: Offset.zero,
+      trailing: Offset(width - trailingSize.width, labelSize.height + AstrSpace.f5),
+    );
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      _arrange(constraints, (RenderBox child, BoxConstraints c) => child.getDryLayout(c)).size;
+
+  @override
+  void performLayout() {
+    final ({Size size, Offset label, Offset trailing}) arranged = _arrange(constraints, (RenderBox child, BoxConstraints c) {
+      child.layout(c, parentUsesSize: true);
+      return child.size;
+    });
+    (firstChild!.parentData! as ContainerBoxParentData<RenderBox>).offset = arranged.label;
+    (lastChild!.parentData! as ContainerBoxParentData<RenderBox>).offset = arranged.trailing;
+    size = arranged.size;
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) =>
+      math.max(firstChild!.getMinIntrinsicWidth(height), lastChild!.getMinIntrinsicWidth(height));
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      firstChild!.getMaxIntrinsicWidth(height) + AstrSpace.f13 + lastChild!.getMaxIntrinsicWidth(height);
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      computeDryLayout(BoxConstraints(maxWidth: width)).height;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => computeMinIntrinsicHeight(width);
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) {
+    final RenderBox label = firstChild!;
+    final double? distance = label.getDistanceToActualBaseline(baseline);
+    return distance == null ? null : distance + (label.parentData! as ContainerBoxParentData<RenderBox>).offset.dy;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }
 
 class _AstrCloudRetry extends StatelessWidget {
@@ -371,7 +468,7 @@ class AstrVisibilityCard extends StatelessWidget {
   final AstrDataState state;
 
   /// Stale: the age, such as "Updated 3 days ago". Unavailable: the reason,
-  /// such as "Not covered".
+  /// such as "Offline".
   final String? note;
 
   /// Sky label as the card words it.
@@ -883,6 +980,31 @@ class AstrSkyHero extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The region the hero sits in on Home (`.app-hero-region`): at least the
+/// golden major share ([AstrLayout.major]) of the scrolling viewport, with the
+/// hero centred in it. The state and its statement are the main content of
+/// Home, and the layout page gives the main content the upper 61.8 percent
+/// (layout.mdx, the golden section); the cards begin in the rest, after the
+/// section gap (sky-hero.mdx, Hero region). A screen passes the measured
+/// height of its scroll viewport as [viewportHeight]; a taller hero makes the
+/// region taller, never shorter than the share. The share is a proposal for
+/// owner review.
+class AstrHeroRegion extends StatelessWidget {
+  const AstrHeroRegion({super.key, required this.viewportHeight, required this.child});
+
+  /// The height of the scrolling viewport the region takes its share of.
+  final double viewportHeight;
+
+  /// The hero, centred in the region.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: BoxConstraints(minHeight: viewportHeight * AstrLayout.major),
+        child: Center(child: child),
+      );
 }
 
 /// The sky state picture behind a screen (`.app-state`): the artwork at
