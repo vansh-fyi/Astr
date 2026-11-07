@@ -14,22 +14,27 @@ void main() {
   const GeoLocation a = GeoLocation(latitude: 1, longitude: 2);
   const GeoLocation b = GeoLocation(latitude: 3, longitude: 4);
   const LightPollution measured = LightPollution(
+      visibilityIndex: 4, brightnessRatio: 1, mpsas: 21.3, source: LightPollutionSource.precise, zone: '4');
+  const LightPollution zoneOne = LightPollution(
       visibilityIndex: 1, brightnessRatio: 0, mpsas: 22, source: LightPollutionSource.precise, zone: '1');
 
   test('B can load while A is pending; late A cannot replace B or its reason', () async {
     final ZoneMock source = ZoneMock();
     final Completer<DataEnvelope<LightPollution>> first = Completer<DataEnvelope<LightPollution>>();
     when(() => source.getLightPollutionData(a)).thenAnswer((_) => first.future);
-    when(() => source.getLightPollutionData(b))
-        .thenAnswer((_) async => const DataEnvelope<LightPollution>(availability: Availability.missingCoverage));
+    // B's cell is absent from the zone table: it arrives as the Zone 1 payload.
+    when(() => source.getLightPollutionData(b)).thenAnswer(
+        (_) async => const DataEnvelope<LightPollution>(availability: Availability.available, payload: zoneOne));
     final VisibilityNotifier notifier = VisibilityNotifier(source);
     addTearDown(notifier.dispose);
     final Future<void> old = notifier.fetchData(a);
     await notifier.fetchData(b);
     first.complete(const DataEnvelope<LightPollution>(availability: Availability.available, payload: measured));
     await old;
-    expect(notifier.state.lightPollution.isAvailable, isFalse);
-    expect(notifier.state.availability, Availability.missingCoverage);
+    expect(notifier.state.lightPollution, zoneOne);
+    expect(notifier.state.availability, Availability.available);
+    expect(notifier.state.location, b);
+    expect(notifier.state.guidanceFor(b).usable, isTrue);
   });
 
   test('stale data is kept with its availability and reason', () async {
@@ -98,8 +103,10 @@ void main() {
           const DataEnvelope<LightPollution>(
               availability: Availability.available, payload: measured, reason: FailureReason.persistenceFailure),
           true, null, false),
-      ('missing coverage', const DataEnvelope<LightPollution>(availability: Availability.missingCoverage), false,
-          InputLimitation.unsupported, false),
+      ('absent cell: the Zone 1 payload', const DataEnvelope<LightPollution>(availability: Availability.available, payload: zoneOne),
+          true, null, false),
+      ('generic missing-coverage envelope (shared enum)', const DataEnvelope<LightPollution>(availability: Availability.missingCoverage),
+          false, InputLimitation.unsupported, false),
       ('confirmed absence', const DataEnvelope<LightPollution>(availability: Availability.confirmedAbsence), false,
           InputLimitation.unsupported, false),
       ('unsupported request', const DataEnvelope<LightPollution>.failed(FailureReason.unsupportedRequest), false,
@@ -129,7 +136,7 @@ void main() {
         expect(guidance.usable, usable, reason: name);
         expect(guidance.limit?.limitation, why);
         expect(guidance.limit?.retryable ?? false, retryable);
-        // Absence is never Zone 1.
+        // A withheld zone carries no measurement.
         if (!usable) expect(notifier.state.lightPollution.isAvailable, isFalse);
       });
     }

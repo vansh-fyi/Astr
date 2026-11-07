@@ -28,7 +28,8 @@ class ForecastWeather extends Equatable {
 }
 
 /// The zone input to the forecast's ratings, as the shared zone guidance
-/// decided it for this place. Absence is never Zone 1.
+/// decided it for this place. A withheld zone is a failed or unsupported lookup;
+/// a cell absent from the zone table arrives as a Zone 1 measurement.
 class ForecastZone extends Equatable {
   /// The zone for this place has not settled.
   const ForecastZone.pending()
@@ -65,8 +66,9 @@ class ForecastZone extends Equatable {
 /// Moon's illuminated fraction and the 1 to 5 rating. The rating depends on
 /// the weather, the Moon and the zone, so it exists only when all three are
 /// valid; otherwise it is pending, or failed with one limit per withholding
-/// input (a failed Moon is the rating's error). A missing input is never a
-/// clear sky, a moonless night or Zone 1.
+/// input (a failed Moon is the rating's error). A failed or unsupported input is
+/// not a clear sky or a moonless night, and a withheld zone is a failed or
+/// unsupported lookup, not Zone 1.
 class ForecastDayState {
   const ForecastDayState({
     required this.night,

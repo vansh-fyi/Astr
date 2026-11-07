@@ -19,7 +19,7 @@ import '../models/zone_unavailable.dart';
 ///   validated global table stores only lit cells; see
 ///   `website/content/zone-scale.mdx` (edge cases) and `docs/runtime-contracts.md`
 ///   (Zone failure semantics)
-/// - Failures throw [ZoneUnavailable] with their own reason and are never Zone 1
+/// - Failures throw [ZoneUnavailable] with their own reason and none of them yields Zone 1
 class RemoteZoneService {
   RemoteZoneService({
     String? baseUrl,

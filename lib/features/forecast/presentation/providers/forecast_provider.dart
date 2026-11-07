@@ -111,7 +111,8 @@ final Provider<CurrentInput<DataEnvelope<WeatherForecast>>> forecastWeatherState
         (Ref ref) => settledForKey(ref.watch(forecastWeatherResultProvider), ref.watch(weatherHoursInputKeyProvider)));
 
 /// The zone input for [place], from the shared zone guidance: another place's
-/// state is pending, and absence is never Zone 1.
+/// state is pending, and a withheld zone is a failed or unsupported lookup
+/// (a cell absent from the zone table is a Zone 1 measurement).
 ForecastZone forecastZoneOf(VisibilityState state, GeoLocation place) {
   final ZoneGuidance guidance = state.guidanceFor(place);
   if (guidance.pending) return const ForecastZone.pending();

@@ -76,13 +76,27 @@ void main() {
     expect(find.textContaining('Zone'), findsNothing);
   });
 
-  testWidgets('missing coverage is unavailable and never a dark sky', (WidgetTester tester) async {
-    final AstrVisibilityCard card = await pump(tester,
-        VisibilityState(lightPollution: LightPollution.unknown(), availability: Availability.missingCoverage, location: here));
+  testWidgets('an absent cell arrives as Zone 1 and shows the Zone 1 data state', (WidgetTester tester) async {
+    const LightPollution zoneOne = LightPollution(
+        visibilityIndex: 1, brightnessRatio: 0, mpsas: 22, source: LightPollutionSource.precise, zone: '1');
+    final AstrVisibilityCard card = await pump(
+        tester, const VisibilityState(lightPollution: zoneOne, availability: Availability.available, location: here));
+    expect(card.state, AstrDataState.data);
+    expect(find.text('Zone 1'), findsOneWidget);
+    expect(find.text('22.00 MPSAS'), findsOneWidget);
+    expect(find.text('Not covered'), findsNothing);
+    expect(find.text('No data'), findsNothing);
+  });
+
+  testWidgets('a failed lookup is unavailable with its reason, never a dark sky', (WidgetTester tester) async {
+    final AstrVisibilityCard card = await pump(tester, VisibilityState(
+        lightPollution: LightPollution.unknown(), availability: Availability.unavailable, reason: FailureReason.timeout,
+        location: here));
     expect(card.state, AstrDataState.unavailable);
     expect(find.text('No data'), findsOneWidget);
-    expect(find.text('Not covered'), findsOneWidget);
-    expect(find.text('Dark Sky'), findsNothing);
+    expect(find.text('Timed out'), findsOneWidget);
+    expect(find.text('Zone 1'), findsNothing);
+    expect(find.text('Not covered'), findsNothing);
   });
 
   testWidgets('an offline failure says so', (WidgetTester tester) async {

@@ -13,7 +13,7 @@ import '../../domain/entities/light_pollution.dart';
 import '../../domain/repositories/i_light_pollution_service.dart';
 
 // Repository - Uses CachedZoneRepository (remote API + Hive cache)
-// Missing coverage and request failure remain unavailable.
+// An absent zone-table cell arrives as a Zone 1 measurement; request failure stays unavailable.
 final Provider<ILightPollutionService> lightPollutionRepositoryProvider = Provider<ILightPollutionService>((Ref ref) {
   final CachedZoneRepository zoneRepository = ref.watch(cachedZoneRepositoryProvider);
   final H3Service h3Service = ref.watch(h3ServiceProvider);
@@ -72,10 +72,13 @@ class VisibilityState {
   final GeoLocation? location;
 
   /// Zone eligibility for guidance at [place]. A measured value with
-  /// available, partial or compatible stale availability is usable. Missing
-  /// coverage, confirmed absence and unsupported requests withhold guidance
-  /// without Retry; corrupt and failed lookups withhold it with Retry. Absence
-  /// is never Zone 1 (docs/runtime-contracts.md, "Zone failure semantics").
+  /// available, partial or compatible stale availability is usable. A cell absent
+  /// from the zone table arrives here as a Zone 1 payload (owner decision of
+  /// 2026-11-07), so it is usable like any measurement. Only failures and
+  /// unsupported requests withhold guidance: unsupported requests without Retry,
+  /// corrupt and failed lookups with Retry. The generic missing-coverage and
+  /// confirmed-absence availabilities are kept because weather and catalogue
+  /// envelopes share the enum (docs/runtime-contracts.md, "Zone failure semantics").
   ZoneGuidance guidanceFor(GeoLocation place) {
     if (isLoading || availability == null || !samePlace(location, place)) return const ZoneGuidance.pending();
     final Availability a = availability!;

@@ -202,10 +202,37 @@ void main() {
     expect(result.retryable, isTrue);
   });
 
-  test('missing zone coverage withholds the verdict without Retry and never as Zone 1', () async {
+  test('an absent cell is implicit Zone 1 and gets a verdict', () async {
+    // What the repository chain delivers for a cell missing from the zone table: ratio 0, 22.0 MPSAS.
+    const LightPollution implicitZoneOne = LightPollution(
+        visibilityIndex: 1, brightnessRatio: 0, mpsas: 22, source: LightPollutionSource.precise, zone: '1');
+    final CurrentInput<SkyVerdict> result = await verdict(zone: zoneAt(tPlace, value: implicitZoneOne));
+    expect(result.limits, isEmpty);
+    expect(result.value, isNotNull);
+    expect(result.value!.state, isNotNull);
+    expect(result.value!.state, SkyState.milkyWayVisible);
+  });
+
+  test('a failed zone lookup withholds the verdict with Retry, never as Zone 1', () async {
+    for (final FailureReason reason in <FailureReason>[
+      FailureReason.offline,
+      FailureReason.timeout,
+      FailureReason.rateLimited,
+      FailureReason.providerUnavailable,
+    ]) {
+      final CurrentInput<SkyVerdict> result = await verdict(
+          zone: zoneAt(tPlace, value: LightPollution.unknown(), availability: Availability.unavailable, reason: reason));
+      expect(result.value, isNull, reason: reason.name);
+      expect(result.limits,
+          const <InputLimit>[InputLimit(GuidanceInput.lightPollution, InputLimitation.retrievalFailed, retryable: true)]);
+      expect(result.retryable, isTrue);
+    }
+  });
+
+  test('an unsupported zone request withholds the verdict without Retry', () async {
     final CurrentInput<SkyVerdict> result = await verdict(
-        zone: zoneAt(tPlace, value: LightPollution.unknown(), availability: Availability.missingCoverage));
-    expect(result.availability, Availability.missingCoverage);
+        zone: zoneAt(tPlace,
+            value: LightPollution.unknown(), availability: Availability.unavailable, reason: FailureReason.unsupportedRequest));
     expect(result.value, isNull);
     expect(result.limits,
         const <InputLimit>[InputLimit(GuidanceInput.lightPollution, InputLimitation.unsupported, retryable: false)]);

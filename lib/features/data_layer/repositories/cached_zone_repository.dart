@@ -32,7 +32,7 @@ class CachedZoneRepository {
   /// Zone for [h3Index] with availability and provenance. An absent cell is Zone 1
   /// like any measurement (cached and persisted the same way); a timeout, offline,
   /// rate limit, server error or malformed answer is a failed envelope with its
-  /// reason, or the stale value when a compatible one exists, and is never Zone 1.
+  /// reason, or the stale value when a compatible one exists; none of them yields Zone 1.
   /// Identical requests share one fetch.
   Future<DataEnvelope<ZoneData>> getZone(BigInt h3Index) {
     return _inFlight.putIfAbsent(h3Index, () async {

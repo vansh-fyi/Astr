@@ -12,8 +12,9 @@ import '../providers/visibility_provider.dart';
 /// The zone belongs to one place: a state for another place, or one still
 /// loading, shows loading, so a new place never shows the previous zone. A
 /// compatible stale measurement is shown quietly as data; its age is not a
-/// routine notice (D-10). Missing values are unavailable with the reason,
-/// never Zone 1 or zero.
+/// routine notice (D-10). A cell absent from the zone table arrives as a Zone 1
+/// measurement and shows as data. A failed lookup is unavailable with its
+/// reason, and does not show Zone 1 or zero.
 class VisibilityMiniCard extends StatelessWidget {
   const VisibilityMiniCard({super.key, required this.state, required this.place});
 
@@ -43,7 +44,6 @@ class VisibilityMiniCard extends StatelessWidget {
   }
 
   static String _reason(VisibilityState state) {
-    if (state.availability == Availability.missingCoverage) return 'Not covered';
     return switch (state.reason) {
       FailureReason.offline => 'Offline',
       FailureReason.timeout => 'Timed out',
