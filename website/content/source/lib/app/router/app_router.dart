@@ -14,6 +14,7 @@ import '../../features/profile/presentation/screens/add_location_screen.dart';
 import '../../features/profile/presentation/screens/locations_screen.dart';
 import '../../features/profile/presentation/screens/tos_screen.dart';
 import '../../features/splash/presentation/providers/initialization_provider.dart';
+import '../../features/splash/presentation/providers/startup_intro_provider.dart';
 import '../../features/splash/presentation/splash_screen.dart';
 import 'scaffold_with_nav_bar.dart';
 
@@ -27,15 +28,17 @@ GoRouter goRouter(Ref ref) {
   final GlobalKey<NavigatorState> shellNavigatorForecastKey = GlobalKey<NavigatorState>(debugLabel: 'shellForecast');
   final GlobalKey<NavigatorState> shellNavigatorProfileKey = GlobalKey<NavigatorState>(debugLabel: 'shellProfile');
 
-  // Built once. Redirects read the current Terms and startup state when they
-  // run, and only a change of either one asks for a redirect, so progress
-  // stages and late results never recreate the router or lose navigation.
+  // Built once. Redirects read the current Terms, startup and sequence state
+  // when they run, and only a change of one of them asks for a redirect, so
+  // progress stages and late results never recreate the router or lose
+  // navigation.
   final ValueNotifier<int> redirects = ValueNotifier<int>(0);
   ref
     ..onDispose(redirects.dispose)
     ..listen<bool>(tosNotifierProvider, (bool? _, bool __) => redirects.value++)
     ..listen<bool>(initializationNotifierProvider.select((StartupState startup) => startup.usable),
-        (bool? _, bool __) => redirects.value++);
+        (bool? _, bool __) => redirects.value++)
+    ..listen<bool>(startupIntroProvider, (bool? _, bool __) => redirects.value++);
 
   final GoRouter router = GoRouter(
     initialLocation: '/splash',
@@ -51,14 +54,16 @@ GoRouter goRouter(Ref ref) {
         return isTosRoute ? null : '/tos';
       }
 
-      // Startup stays up only while real work keeps the app from being usable.
-      if (!ref.read(initializationNotifierProvider).usable) {
+      // Startup stays up while real work keeps the app from being usable, and
+      // until the brand sequence has finished, even when the app is usable at
+      // once (owner decision, docs/runtime-contracts.md).
+      if (!ref.read(initializationNotifierProvider).usable || !ref.read(startupIntroProvider)) {
         return isSplashRoute ? null : '/splash';
       }
 
-      // Usable: a resolved place, or the shell's own manual/last-known choice
-      // and GPS recovery. Only the startup and Terms routes are left; any
-      // other route the user chose is never redirected.
+      // Usable and the sequence finished: a resolved place, or the shell's own
+      // manual/last-known choice and GPS recovery. Only the startup and Terms
+      // routes are left; any other route the user chose is never redirected.
       if (isTosRoute || isSplashRoute) return '/';
 
       return null;
@@ -67,8 +72,14 @@ GoRouter goRouter(Ref ref) {
       GoRoute(
         path: '/splash',
         builder: (BuildContext context, GoRouterState state) => Consumer(
-          builder: (BuildContext context, WidgetRef ref, Widget? child) =>
-              SplashScreen(state: ref.watch(initializationNotifierProvider)),
+          builder: (BuildContext context, WidgetRef ref, Widget? child) {
+            final StartupState startup = ref.watch(initializationNotifierProvider);
+            return SplashScreen(
+              state: startup,
+              ready: startup.usable,
+              onFinished: ref.read(startupIntroProvider.notifier).finish,
+            );
+          },
         ),
       ),
       GoRoute(
@@ -80,8 +91,19 @@ GoRouter goRouter(Ref ref) {
         builder: (BuildContext context, GoRouterState state) => const AddLocationScreen(),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (BuildContext context, GoRouterState state, StatefulNavigationShell navigationShell) {
-          return ScaffoldWithNavBar(navigationShell: navigationShell);
+        // Home appears as the startup screen fades out: a 300 ms fade, none
+        // under reduced motion.
+        pageBuilder: (BuildContext context, GoRouterState state, StatefulNavigationShell navigationShell) {
+          final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+          return CustomTransitionPage<void>(
+            key: state.pageKey,
+            transitionDuration: still ? Duration.zero : const Duration(milliseconds: 300),
+            reverseTransitionDuration: Duration.zero,
+            transitionsBuilder: (BuildContext context, Animation<double> animation, Animation<double> secondary,
+                    Widget child) =>
+                FadeTransition(opacity: animation, child: child),
+            child: ScaffoldWithNavBar(navigationShell: navigationShell),
+          );
         },
         branches: <StatefulShellBranch>[
           StatefulShellBranch(
