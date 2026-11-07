@@ -297,6 +297,8 @@
 }
 .app-button.is-block { display: flex; width: 100%; justify-content: flex-start; }
 .app-button.is-sm { height: var(--spacing-f34); padding: 0 var(--spacing-f13); font-size: var(--text-s-1); }
+/* Snug: a control fixed narrower than its label wants, such as the top bar's date pill, steps its side padding down to --spacing-f5. */
+.app-button.is-snug { padding-inline: var(--spacing-f5); }
 .app-button[disabled] { opacity: var(--mag-2); cursor: not-allowed; transform: none; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .app-tile, .app-button { transition: none; } .app-tile:hover, .app-button:hover { transform: none; } }
 
@@ -451,12 +453,15 @@
 .app-navbar-action { position: absolute; left: 50%; top: calc(var(--spacing-f55) / -2); transform: translateX(-50%); }
 .app-navbar-action:hover { transform: translate(-50%, calc(var(--spacing-f3) * -1)); }
 /* The header has no bar of its own: each control is its own glass and sits on the sky, at the column's edges. */
-.app-navbar.is-top { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f8); }
+/* Two equal fixed flanks around the logo, so the logo sits on the exact centre of the column. A flank is two 34 arrow tiles,
+   the date pill (--spacing-f55) and two --spacing-f3 gaps, whatever the place name or the date says. */
+.app-navbar.is-top { --flank: calc(var(--spacing-f34) * 2 + var(--spacing-f55) + var(--spacing-f3) * 2); display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f8); }
 .app-navbar-logo { flex: none; width: var(--spacing-f34); height: var(--spacing-f34); border-radius: var(--radius-f8); }
-.app-navbar-date { display: flex; align-items: center; gap: var(--spacing-f5); }
-.app-navbar-date > .app-button { width: var(--spacing-f89); }
+.app-navbar-date { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f3); flex: 0 1 var(--flank); min-width: 0; }
+.app-navbar-date > .app-button { width: var(--spacing-f55); }
+/* A long place name ends in an ellipsis on one line; the pill keeps the flank's width. */
 .app-navbar-loc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.app-navbar.is-top > .app-button { min-width: 0; max-width: var(--spacing-f144); }
+.app-navbar.is-top > .app-button { flex: 0 1 var(--flank); width: var(--flank); min-width: 0; }
 
 /*
  * Pressed state. Hover lifts and glows; pressing settles back down (a small squeeze) and keeps the glow, so a press

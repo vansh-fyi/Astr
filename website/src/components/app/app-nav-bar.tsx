@@ -3,7 +3,7 @@
 import { useState } from "react";
 import "./app-ui.css";
 import { useElementWidth } from "../docs/viz/use-width";
-import { Glyph, type GlyphName } from "./app-icons";
+import { AppButton, Glyph, type GlyphName } from "./app-icons";
 import { F, stop } from "./tokens";
 
 export type NavTab = "home" | "objects" | "forecast" | "settings";
@@ -33,17 +33,24 @@ const notchPath = (w: number): string => {
 /**
  * The app's two navigation bars. "bottom" is the tab bar with a notch for the centre action: four tabs, the active
  * one lit with a glow under its label, and the map action in the notch. "top" is the header: the location pill, the
- * logo and the date stepper, each its own glass on the sky, with no bar behind them.
+ * logo and the date stepper, each its own glass on the sky, with no bar behind them. The two flanks are the same fixed
+ * width, so the logo sits on the exact centre, and a place name that does not fit ends in an ellipsis.
  */
 export function AppNavBar({
   variant = "bottom",
   active: initial = "home",
   action = true,
+  location = "Current Location",
+  date = "Oct 10",
 }: {
   variant?: "bottom" | "top";
   active?: NavTab;
   /** Show the centre action in the notch (bottom bar). */
   action?: boolean;
+  /** Place label of the top bar. A name that does not fit ends in an ellipsis; the full name stays in the accessible label. */
+  location?: string;
+  /** Date label of the top bar. */
+  date?: string;
 }) {
   const [active, setActive] = useState<NavTab>(initial);
   const [ref, w] = useElementWidth<HTMLDivElement>(377);
@@ -51,15 +58,15 @@ export function AppNavBar({
   if (variant === "top") {
     return (
       <div className="app-ui app-navbar is-top">
-        <button type="button" className="app-ui app-button is-glass is-sm">
+        <button type="button" className="app-ui app-button is-glass is-sm" aria-label={location}>
           <Glyph name="pin" />
-          <span className="app-navbar-loc">Current Location</span>
+          <span className="app-navbar-loc">{location}</span>
         </button>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="app-navbar-logo" src="/astr-icon.png" alt="Astr" />
         <div className="app-navbar-date">
           <button type="button" className="app-ui app-tile is-sm" aria-label="Previous day"><Glyph name="chevron-left" /></button>
-          <button type="button" className="app-ui app-button is-glass is-sm">Oct 10</button>
+          <AppButton variant="glass" size="sm" snug>{date}</AppButton>
           <button type="button" className="app-ui app-tile is-sm" aria-label="Next day"><Glyph name="chevron-right" /></button>
         </div>
       </div>

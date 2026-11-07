@@ -32,7 +32,7 @@ text sizes. The button keeps a minimum f55 hit height and adds f8 vertical
 padding; content may grow rather than clipping or shrinking text.
 
 <Gallery>
-  <AppButton wrapLabel>Use last-known location</AppButton>
+  <AppButton wrapLabel>Choose last known Location</AppButton>
 </Gallery>
 
 </DocSection>
@@ -56,7 +56,7 @@ padding; content may grow rather than clipping or shrinking text.
 
 <ReactExcerpt file="src/components/app/app-icons.tsx" symbols={["AppButton"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-button", ".app-button svg", ".app-button:hover", ".app-button.is-glass", ".app-button.is-outline", ".app-button.is-sm", ".app-button.is-wrap", ".app-button.is-wrap.is-sm"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-button", ".app-button svg", ".app-button:hover", ".app-button.is-glass", ".app-button.is-outline", ".app-button.is-sm", ".app-button.is-wrap", ".app-button.is-wrap.is-sm", ".app-button.is-snug"]} />
 </CodeTabs>
 
 <DocNote>AstrGlassButton is used by ConditionsCard, choices, headers, sheets and dialogs. The glass variant supports selected state. Compact controls need the <a href="/components/focus-and-hit-targets">55 hit target</a>. Shared interaction state comes from <a href="/components/pressable">AstrPressable</a>.</DocNote>
@@ -111,6 +111,13 @@ padding; content may grow rather than clipping or shrinking text.
     "Wrap the full recovery label and grow above minimum f55 height; f8 vertical padding."
   ],
   [
+    "snug",
+    "snug",
+    "boolean",
+    "false",
+    "Side padding steps down from f13 (small) to f5, for a control fixed narrower than its label wants. The top bar's date pill is f55 wide and uses it."
+  ],
+  [
     "selected",
     "selected",
     "boolean",
@@ -158,6 +165,12 @@ padding; content may grow rather than clipping or shrinking text.
     "0 --spacing-f21, compact f13",
     "AstrSpace.f21, f13",
     "AstrGlassButton: AstrSpace.f21, f13"
+  ],
+  [
+    "Snug padding",
+    "0 --spacing-f5 (a control fixed narrower than its label wants)",
+    "AstrSpace.f5",
+    "AstrGlassButton(snug: true): AstrSpace.f5"
   ],
   [
     "Type",

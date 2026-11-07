@@ -16,6 +16,7 @@ export const meta = {
 
 <Gallery column>
   <AppNavBar variant="top" />
+  <AppNavBar variant="top" location="Rothera Research Station, Adelaide Island" />
   <AppNavBar />
 </Gallery>
 
@@ -56,6 +57,7 @@ AstrTopBar(
 <DartExcerpt file="content/flutter/astr_nav.dart" symbols={["AstrNavTab", "AstrNavBar", "_AstrNavItem", "_astrBarPath", "_AstrNavBarPainter", "AstrTopBar"]} />
 
 <SourceExcerpt file="lib/app/router/scaffold_with_nav_bar.dart" symbols={["ScaffoldWithNavBar"]} />
+<SourceExcerpt file="lib/app/router/night_picker_sheet.dart" symbols={["NightPickerSheet"]} />
 
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppNavBar />
@@ -64,14 +66,16 @@ AstrTopBar(
 
 <ReactExcerpt file="src/components/app/app-nav-bar.tsx" symbols={["barPath", "AppNavBar", "NavItem"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-navbar", ".app-navbar.is-bottom > svg", ".app-navbar-items", ".app-navbar-gap", ".app-tile.is-round", ".app-navbar-tab", ".app-navbar-tab[data-active] .app-micro", ".app-navbar-action", ".app-navbar.is-top", ".app-navbar-date"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-navbar", ".app-navbar.is-bottom > svg", ".app-navbar-items", ".app-navbar-gap", ".app-tile.is-round", ".app-navbar-tab", ".app-navbar-tab[data-active] .app-micro", ".app-navbar-action", ".app-navbar.is-top", ".app-navbar-date", ".app-navbar-loc"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab starts with <code>AstrNavBar</code> and <code>AstrTopBar</code> from <code>astr_nav.dart</code>, which draw the same shapes as the web bar from the same tokens. The tabs and the centre action are glass tiles; inactive tabs use the neutral space grey tone. Home and Settings hold the bar's edges and Objects and Forecast sit beside the notch, so the four tabs read as evenly spaced. The top bar draws no bar of its own: the location pill, the logo and the date stepper sit on the sky, each its own glass, at the edges of the 377 column; the date pill is a fixed 89 wide. The place-and-freshness caption was removed at the owner's request on 2026-10-12. The app source below them is the shell that uses them: it only wires the selection, the date range and the tabs.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrNavBar</code> and <code>AstrTopBar</code> from <code>astr_nav.dart</code>, which draw the same shapes as the web bar from the same tokens. The tabs and the centre action are glass tiles; inactive tabs use the neutral space grey tone. Home and Settings hold the bar's edges and Objects and Forecast sit beside the notch, so the four tabs read as evenly spaced. The top bar draws no bar of its own: the location pill, the logo and the date stepper sit on the sky, each its own glass, at the edges of the 377 column. The location pill and the arrows-and-date group are the same fixed width, built from tokens: two <code>AstrSize.controlCompact</code> arrow tiles, the date pill at <code>AstrSpace.f55</code> and two <code>AstrSpace.f3</code> gaps, whatever the place name or the date says. Because the two flanks are equal, the logo (<code>AstrSpace.f34</code>, unchanged) sits on the exact centre of the column. A place name that does not fit ends in an ellipsis on one line; the full name stays in the control's accessible label and in the location sheet. The control height is unchanged: compact controls are drawn at <code>AstrSize.controlCompact</code> (34), and this system has no smaller control size. The top bar's drawn 34 controls still lack the 55 hit area, and narrowing the date pill and the group gap does not correct that: the flank is 129 wide, so three 55 targets (165) cannot sit in it without overlapping. It stays an open item for the owner. "One scale lower" is therefore applied to the widths and gaps the docs leave free: the date pill from 89 to 55 and the group gap from 5 to 3, each one step down the spacing scale. That reading was requested by the owner (Phase 10 UAT, G-10-4) and is a proposal for owner review. The place-and-freshness caption was removed at the owner's request on 2026-10-12. The app source below them is the shell that uses them: it only wires the selection, the date range and the tabs.</DocNote>
 
 </DocSection>
 
 <DocSection id="api" title="API reference">
+
+<DocNote>The app's date control opens NightPickerSheet, an AstrSheet composition of civil-night list rows. Location also opens through showAstrSheet. The top bar's drawn 34 controls still need the required 55 hit areas; see <a href="/components/focus-and-hit-targets">Focus and hit targets</a>.</DocNote>
 
 <DocTable
   head={["React prop", "Flutter parameter", "Type", "Default", "Meaning"]}
@@ -112,11 +116,11 @@ AstrTopBar(
     "The centre action's accessible name and its handler."
   ],
   [
-    "none (variant top has no props)",
+    "location, date (variant top)",
     "AstrTopBar: location, date, logo, locationIcon, previousIcon, nextIcon",
     "String, String, ImageProvider, IconData",
     "required",
-    "The place label, the date label, the Astr icon and the three glyphs."
+    "The place label (one line, ellipsis when it does not fit), the date label, the Astr icon and the three glyphs."
   ],
   [
     "none",
@@ -191,8 +195,26 @@ AstrTopBar(
   ],
   [
     "Date pill",
-    "a fixed --spacing-f89 wide, so the stepper never shifts as the date changes",
-    "AstrSpace.f89",
+    "a fixed --spacing-f55 wide, one scale below the earlier --spacing-f89, with --spacing-f5 side padding (snug) so the date still fits; the stepper never shifts as the date changes",
+    "AstrSpace.f55, AstrGlassButton(snug: true)",
+    "same, through AstrTopBar"
+  ],
+  [
+    "Group width",
+    "one custom property: --spacing-f34 twice, plus --spacing-f55, plus --spacing-f3 twice (129); the gap inside the group is --spacing-f3, one step below the earlier --spacing-f5",
+    "AstrSize.controlCompact * 2 + AstrSpace.f55 + AstrSpace.f3 * 2, as a private const in astr_nav.dart",
+    "same, through AstrTopBar"
+  ],
+  [
+    "Equal flanks",
+    "the location pill and the arrows-and-date group both take the group width; the logo between them is --spacing-f34, gaps --spacing-f8",
+    "two SizedBox flanks of the group width around AstrSpace.f34 logo, AstrSpace.f8 gaps",
+    "same, through AstrTopBar"
+  ],
+  [
+    "Pill truncation",
+    "the label span has min-width 0, overflow hidden, an ellipsis and no wrapping",
+    "Text(maxLines: 1, overflow: TextOverflow.ellipsis) inside AstrGlassButton; Semantics label keeps the full name",
     "same, through AstrTopBar"
   ],
   [

@@ -31,6 +31,8 @@ const opts = (...values: string[]): Opt[] => values.map((value) => ({ value }));
 const TONES: Opt[] = (Object.keys(TONE_LABEL) as Tone[]).map((value) => ({ value, label: TONE_LABEL[value] }));
 const tone = (v: Values) => v.tone as TileTone;
 /** App artwork for each sky state, as SKY_STATE_ASSETS names it. */
+/** A saved place name too long for the top bar's pill, to show the ellipsis. */
+const LONG_PLACE = "Rothera Research Station, Adelaide Island";
 const SKY_IMAGE: Record<string, string> = {
   milkyWayVisible: "milky_way", starrySkies: "starry_sky", planetsVisible: "planets",
   fewStars: "few_stars", cloudy: "cloudy", tooMuchLight: "excessive_light_pollution",
@@ -161,12 +163,12 @@ const CONFIGS: Record<string, Config> = {
     initial: { variant: "filled", tone: "deep-space", size: "md", icon: true, disabled: false, selected: false, wrapLabel: false },
     preview: (v) => (
       <AppButton glyph={v.icon ? "compass" : undefined} tone={tone(v)} variant={v.variant as "filled"} size={v.size === "sm" ? "sm" : undefined} disabled={Boolean(v.disabled)} selected={Boolean(v.selected)} wrapLabel={Boolean(v.wrapLabel)}>
-        {v.wrapLabel ? "Use last-known location" : "Explore"}
+        {v.wrapLabel ? "Choose last known Location" : "Explore"}
       </AppButton>
     ),
-    react: (v) => `<AppButton${attrs([["glyph", v.icon ? "compass" : "", ""], ["tone", v.tone, "deep-space"], ["variant", v.variant, "filled"], ["size", v.size, "md"], ["disabled", v.disabled], ["selected", v.variant === "glass" && v.selected], ["wrapLabel", v.wrapLabel]])}>${v.wrapLabel ? "Use last-known location" : "Explore"}</AppButton>`,
+    react: (v) => `<AppButton${attrs([["glyph", v.icon ? "compass" : "", ""], ["tone", v.tone, "deep-space"], ["variant", v.variant, "filled"], ["size", v.size, "md"], ["disabled", v.disabled], ["selected", v.variant === "glass" && v.selected], ["wrapLabel", v.wrapLabel]])}>${v.wrapLabel ? "Choose last known Location" : "Explore"}</AppButton>`,
     flutter: (v) =>
-      `AstrGlassButton(\n  label: '${v.wrapLabel ? "Use last-known location" : "Explore"}',\n${v.icon ? "  icon: Icons.explore,\n" : ""}${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""}${v.variant !== "filled" ? `  variant: AstrButtonVariant.${v.variant},\n` : ""}${v.size === "sm" ? "  compact: true,\n" : ""}${v.variant === "glass" && v.selected ? "  selected: true,\n" : ""}${v.wrapLabel ? "  wrapLabel: true,\n" : ""}  onPressed: ${v.disabled ? "null" : "() {}"},\n)`,
+      `AstrGlassButton(\n  label: '${v.wrapLabel ? "Choose last known Location" : "Explore"}',\n${v.icon ? "  icon: Icons.explore,\n" : ""}${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""}${v.variant !== "filled" ? `  variant: AstrButtonVariant.${v.variant},\n` : ""}${v.size === "sm" ? "  compact: true,\n" : ""}${v.variant === "glass" && v.selected ? "  selected: true,\n" : ""}${v.wrapLabel ? "  wrapLabel: true,\n" : ""}  onPressed: ${v.disabled ? "null" : "() {}"},\n)`,
   },
   "text-field": {
     controls: [
@@ -189,14 +191,15 @@ const CONFIGS: Record<string, Config> = {
       { kind: "segment", key: "active", label: "Active tab", options: [{ value: "home", label: "Home" }, { value: "objects", label: "Objects" }, { value: "forecast", label: "Forecast" }, { value: "settings", label: "Settings" }] },
       { kind: "toggle", key: "action", label: "Centre action" },
     ],
-    initial: { variant: "bottom", active: "home", action: true },
+      { kind: "toggle", key: "longName", label: "Long place name (top bar)" },
+    initial: { variant: "bottom", active: "home", action: true, longName: false },
     column: true,
-    preview: (v) => <AppNavBar key={`${v.variant}-${v.active}-${v.action}`} variant={v.variant as "bottom"} active={v.active as NavTab} action={Boolean(v.action)} />,
+    preview: (v) => <AppNavBar key={`${v.variant}-${v.active}-${v.action}-${v.longName}`} variant={v.variant as "bottom"} active={v.active as NavTab} action={Boolean(v.action)} location={v.longName ? LONG_PLACE : undefined} />,
     react: (v) => `<AppNavBar${attrs([["variant", v.variant, "bottom"], ["active", v.active, "home"], ["action", v.action ? "" : "false", ""]]).replace(' action="false"', " action={false}")} />`,
     flutter: (v) =>
       v.variant === "bottom"
         ? `AstrNavBar(\n  tabs: navTabs, // Home, Objects, Forecast, Settings\n  currentIndex: ${["home", "objects", "forecast", "settings"].indexOf(String(v.active))},\n  onSelect: (int i) {},${v.action ? "\n  actionIcon: Ionicons.map,\n  actionLabel: 'Sky map',\n  onAction: () {}," : ""}\n)`
-        : "AstrTopBar(\n  location: 'Current Location',\n  date: 'Oct 10',\n  logo: const AssetImage('assets/icons/astr/logo.png'),\n  locationIcon: Ionicons.location,\n  previousIcon: Ionicons.chevron_back,\n  nextIcon: Ionicons.chevron_forward,\n)",
+        : `AstrTopBar(\n  location: '${v.longName ? LONG_PLACE : "Current Location"}', // one line; ends in an ellipsis when it does not fit\n  date: 'Oct 10',\n  logo: const AssetImage('assets/icons/astr/logo.png'),\n  locationIcon: Ionicons.location,\n  previousIcon: Ionicons.chevron_back,\n  nextIcon: Ionicons.chevron_forward,\n)`,
   },
   toggle: {
     controls: [
