@@ -61,6 +61,51 @@ void main() {
     expect(retries, 1);
   });
 
+  testWidgets('ready and onFinished reach the shared startup composition',
+      (WidgetTester tester) async {
+    int finished = 0;
+    await tester.pumpWidget(_host(SplashScreen(
+        state: const StartupState(usable: true),
+        ready: true,
+        onFinished: () => finished++)));
+    final AstrStartup startup = tester.widget(find.byType(AstrStartup));
+    expect(startup.ready, isTrue);
+    expect(startup.onFinished, isNotNull);
+
+    // Not before the sequence (1450 ms) and the exit fade (300 ms) have run.
+    await tester.pump(const Duration(milliseconds: 1600));
+    expect(finished, 0);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(finished, 1);
+    await tester.pump(const Duration(seconds: 1));
+    expect(finished, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('without ready or onFinished (the bootstrap host) it plays and holds',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(_host(const SplashScreen(state: StartupState())));
+    final AstrStartup startup = tester.widget(find.byType(AstrStartup));
+    expect(startup.ready, isFalse);
+    expect(startup.onFinished, isNull);
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.byType(AstrStartup), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a failure never finishes, even when ready',
+      (WidgetTester tester) async {
+    int finished = 0;
+    await tester.pumpWidget(_host(SplashScreen(
+        state: const StartupState(failed: true),
+        ready: true,
+        onFinished: () => finished++)));
+    await tester.pump(const Duration(seconds: 5));
+    expect(finished, 0);
+    expect(find.text(kStartupFailureMessage), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('a failure without a recovery offers no futile Retry',
       (WidgetTester tester) async {
     await tester.pumpWidget(_host(const SplashScreen(state: StartupState(failed: true))));
@@ -90,6 +135,7 @@ void main() {
       'lib/app/router/app_router.dart',
       'lib/features/splash/presentation/splash_screen.dart',
       'lib/features/splash/presentation/providers/initialization_provider.dart',
+      'lib/features/splash/presentation/providers/startup_intro_provider.dart',
       'lib/features/dashboard/presentation/home_screen.dart',
     ]) {
       final String source = File(path).readAsStringSync();

@@ -1,14 +1,17 @@
-// Startup routing (D-12-D-15, S1 populated/empty): the router is built once
-// and follows actual readiness. It stays on the startup route only until the
-// selection is terminal, then opens the shell; a failed location opens the
-// shell's own manual/last-known recovery, never a forced setup screen.
-// Terms stay enforced. Progress stages, late startup state and a late launch
+// Startup routing (D-12-D-15, S1 populated/empty, G-10-1): the router is built
+// once and follows actual readiness. It stays on the startup route until the
+// selection is terminal AND the brand sequence has finished (about 1.75 s,
+// owner decision), then opens the shell through a 300 ms fade; a failed
+// location opens the shell's own manual/last-known recovery, never a forced
+// setup screen. Terms stay enforced and come first. Progress stages, late startup state and a late launch
 // result never recreate the router or move a user who is already navigating.
 // ignore_for_file: cascade_invocations
 import 'dart:async';
 
 import 'package:astr/app/router/app_router.dart';
+import 'package:astr/app/router/scaffold_with_nav_bar.dart';
 import 'package:astr/core/design/astr_screen.dart';
+import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/services/i_location_service.dart';
 import 'package:astr/core/services/location_service_provider.dart';
@@ -31,6 +34,7 @@ import 'package:astr/features/profile/presentation/providers/tos_provider.dart';
 import 'package:astr/features/splash/domain/entities/launch_result.dart';
 import 'package:astr/features/splash/presentation/providers/initialization_provider.dart';
 import 'package:astr/features/splash/presentation/providers/smart_launch_provider.dart';
+import 'package:astr/features/splash/presentation/providers/startup_intro_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -144,11 +148,18 @@ String _path(ProviderContainer container) => container
     .uri
     .path;
 
-Future<void> _settle(WidgetTester tester) async {
-  for (int i = 0; i < 5; i++) {
-    await tester.pump(const Duration(milliseconds: 200));
+/// Fake time in 50 ms frames.
+Future<void> _elapse(WidgetTester tester, int milliseconds) async {
+  for (int i = 0; i < milliseconds ~/ 50; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
   }
 }
+
+/// Long enough for the whole sequence (1750 ms), the redirect and the Home fade.
+Future<void> _settle(WidgetTester tester) => _elapse(tester, 2600);
+
+/// Whether the app shell (Home) is in the tree.
+Finder get _homeShell => find.byType(ScaffoldWithNavBar);
 
 Future<void> _end(WidgetTester tester, ProviderContainer container) async {
   await tester.pump(const Duration(seconds: 5));
@@ -160,7 +171,7 @@ Future<void> _end(WidgetTester tester, ProviderContainer container) async {
 void main() {
   setUpAll(tz.initializeTimeZones);
 
-  testWidgets('stays on startup with the real stage until usable, then opens Home',
+  testWidgets('stays on startup with the real stage until usable, then plays out and opens Home',
       (WidgetTester tester) async {
     final _Startup startup = _Startup(_finding);
     final ProviderContainer container = await _pump(tester, <Override>[
@@ -177,6 +188,129 @@ void main() {
     expect(_path(container), '/');
     expect(find.byType(AstrStartup), findsNothing);
     expect(find.text('Home'), findsOneWidget);
+    await _end(tester, container);
+  });
+
+  testWidgets('cold start, usable from the first frame: the sequence plays before Home, never skipped',
+      (WidgetTester tester) async {
+    final ProviderContainer container = await _pump(tester, <Override>[
+      ..._shell(),
+      initializationNotifierProvider.overrideWith(() => _Startup(_usable)),
+      tosNotifierProvider.overrideWith(() => _Terms(accepted: true)),
+    ]);
+    // The first pumped frame is the startup route, with the actual logo.
+    expect(_path(container), '/splash');
+    expect(find.byType(AstrStartup), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+    expect(_homeShell, findsNothing);
+    expect(container.read(startupIntroProvider), isFalse);
+
+    // Through the whole introduction and almost to the end of the exit fade.
+    await _elapse(tester, 1700);
+    expect(_path(container), '/splash');
+    expect(find.byType(AstrStartup), findsOneWidget);
+    expect(_homeShell, findsNothing);
+
+    // The exit ends: Home fades in through the 300 ms shell page.
+    // The flag is set when the exit ends: never before 1750 ms (frames are
+    // 50 ms here and the clock starts with the first frame), and soon after.
+    int ms = 1700;
+    while (!container.read(startupIntroProvider) && ms < 2400) {
+      await tester.pump(const Duration(milliseconds: 50));
+      ms += 50;
+    }
+    expect(ms, inInclusiveRange(1750, 2000));
+    expect(container.read(startupIntroProvider), isTrue);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(_path(container), '/');
+    expect(_homeShell, findsOneWidget);
+    final ModalRoute<Object?> route = ModalRoute.of(tester.element(_homeShell))!;
+    expect(route.transitionDuration, const Duration(milliseconds: 300));
+    await _settle(tester);
+    expect(find.byType(AstrStartup), findsNothing);
+    await _end(tester, container);
+  });
+
+  testWidgets('a start that is not usable holds the finished brand with the real status',
+      (WidgetTester tester) async {
+    final _Startup startup = _Startup(_finding);
+    final ProviderContainer container = await _pump(tester, <Override>[
+      ..._shell(),
+      initializationNotifierProvider.overrideWith(() => startup),
+      tosNotifierProvider.overrideWith(() => _Terms(accepted: true)),
+    ]);
+    await _elapse(tester, 3000);
+    expect(_path(container), '/splash');
+    expect(find.byType(AstrStartup), findsOneWidget);
+    expect(find.byType(AstrSpinner), findsOneWidget);
+    expect(find.text('Finding your location'), findsOneWidget);
+    expect(_homeShell, findsNothing);
+    expect(container.read(startupIntroProvider), isFalse);
+
+    // Usable: the exit runs (300 ms) and Home follows.
+    startup.set(_usable);
+    await _elapse(tester, 250);
+    expect(_homeShell, findsNothing);
+    await _settle(tester);
+    expect(_path(container), '/');
+    expect(_homeShell, findsOneWidget);
+    await _end(tester, container);
+  });
+
+  testWidgets('a critical failure shows the shared error status and never opens Home',
+      (WidgetTester tester) async {
+    final ProviderContainer container = await _pump(tester, <Override>[
+      ..._shell(),
+      initializationNotifierProvider.overrideWith(() => _Startup(
+          const StartupState(stage: StartupStage.preparing, failed: true))),
+      tosNotifierProvider.overrideWith(() => _Terms(accepted: true)),
+    ]);
+    await _elapse(tester, 4000);
+    expect(_path(container), '/splash');
+    expect(find.text(kStartupFailureMessage), findsOneWidget);
+    expect(find.byType(AstrSpinner), findsNothing);
+    expect(_homeShell, findsNothing);
+    expect(container.read(startupIntroProvider), isFalse);
+    await _end(tester, container);
+  });
+
+  testWidgets('reduced motion: Home appears on the next frame with no page transition',
+      (WidgetTester tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final ProviderContainer container = await _pump(tester, <Override>[
+      ..._shell(),
+      initializationNotifierProvider.overrideWith(() => _Startup(_usable)),
+      tosNotifierProvider.overrideWith(() => _Terms(accepted: true)),
+    ]);
+    // The startup route is the first frame; a ready app finishes on the next.
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(_path(container), '/');
+    expect(_homeShell, findsOneWidget);
+    final ModalRoute<Object?> route = ModalRoute.of(tester.element(_homeShell))!;
+    expect(route.transitionDuration, Duration.zero);
+    await _end(tester, container);
+  });
+
+  testWidgets('the sequence is never replayed once Home has opened',
+      (WidgetTester tester) async {
+    final ProviderContainer container = await _pump(tester, <Override>[
+      ..._shell(),
+      initializationNotifierProvider.overrideWith(() => _Startup(_usable)),
+      tosNotifierProvider.overrideWith(() => _Terms(accepted: true)),
+    ]);
+    await _settle(tester);
+    expect(_path(container), '/');
+
+    container.read(goRouterProvider).go('/splash');
+    await _elapse(tester, 100);
+    expect(_path(container), '/');
+    expect(find.byType(AstrStartup), findsNothing);
+    expect(container.read(startupIntroProvider), isTrue);
     await _end(tester, container);
   });
 
@@ -207,7 +341,7 @@ void main() {
     await _end(tester, container);
   });
 
-  testWidgets('unaccepted Terms are shown before the app, and accepting opens it',
+  testWidgets('unaccepted Terms come first; after accepting, the startup sequence plays before Home',
       (WidgetTester tester) async {
     final ProviderContainer container = await _pump(tester, <Override>[
       ..._shell(),
@@ -216,7 +350,14 @@ void main() {
     ]);
     expect(_path(container), '/tos');
     expect(find.text('Terms of Service'), findsOneWidget);
+    expect(find.byType(AstrStartup), findsNothing);
     await tester.tap(find.text('I Agree'));
+    await _elapse(tester, 200);
+    expect(_path(container), '/splash');
+    expect(find.byType(AstrStartup), findsOneWidget);
+    await _elapse(tester, 1000);
+    expect(_path(container), '/splash');
+    expect(_homeShell, findsNothing);
     await _settle(tester);
     expect(_path(container), '/');
     expect(find.text('Home'), findsOneWidget);
