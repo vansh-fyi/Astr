@@ -500,6 +500,8 @@
 .app-status p { margin: 0; }
 /* A local busy action (status, sky hero): the button is disabled while the action runs; the In progress note is for assistive technology only. */
 .app-busy-action { display: inline-flex; position: relative; }
+/* One scale wider than the compact button (spacing.mdx: f55 to f89), a proposal for owner review. */
+.app-busy-action .app-button { min-width: var(--spacing-f89); justify-content: center; }
 .app-busy-note { position: absolute; width: var(--spacing-f1); height: var(--spacing-f1); overflow: hidden; clip-path: inset(var(--spacing-f1)); white-space: nowrap; }
 
 .app-error-mark { color: var(--c-error); font-weight: 700; }
@@ -516,5 +518,8 @@
 .app-dialog .app-modal-body { gap: var(--spacing-f13); }
 .app-dialog .app-modal-body p { margin: 0; }
 .app-dialog .app-modal-actions > .app-button { flex: 1 0 0; min-width: fit-content; }
+/* Stacked actions: always one column, secondary above primary, full width of the dialog. */
+.app-dialog.is-stacked .app-modal-actions { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+.app-dialog.is-stacked .app-modal-actions > .app-button { flex: none; }
 .app-toast { display: flex; align-items: center; gap: var(--spacing-f8); max-width: var(--container-f377); padding: var(--spacing-f13) var(--spacing-f21); border-radius: calc(var(--radius-f34) * 2); border: var(--spacing-f1) solid var(--hair-strong); background: var(--sheen), var(--fill); backdrop-filter: blur(var(--spacing-f13)); }
 .app-toast-message { flex: 1; min-width: 0; overflow-wrap: anywhere; }

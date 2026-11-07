@@ -13,6 +13,8 @@ export const meta = {
 </CodeTabs>
 Offline and stale are normal conditions. Use this component for a missing body. A routine refresh for the same place and time is quiet: usable values stay in their data component with no stale badge, age or Updating label (D-10). Disclose age or context only when it changes what a value means, such as retained content from a previous location. Error has a named exclamation mark, so it remains an error under Red Mode. Retry calls the supplied action; it never invents a successful response.
 
+The busy action is at least one scale wider than the compact button: its minimum width is f89, the next step above f55 on the [Spacing](/spacing) scale, because the compact Retry measures between f55 and f89 and read as too small for a recovery action. This width is a proposal for owner review. Longer labels grow past it and wrap at large text.
+
 Offer Retry only when retrying can help. Unsupported coverage, such as **Weather unavailable for this place/time**, has no Retry. While a Retry runs, set `actionBusy`. The button stays in place with its label but is disabled, so a second press cannot submit it again. Assistive technology hears "In progress". The title and detail stay, and the rest of the screen is not replaced or reloaded. A recovered result simply replaces the status. It has no success message or toast. Limitations stay beside the guidance they affect: zero limitations show no status, one shows one, and several stay separate. There is no overall partial-data banner. Long explanations wrap within the measure at 200 % text.
 
 Location recovery uses the neutral unavailable state, distinct factual cause text
@@ -32,4 +34,5 @@ belong in the wrapping detail; unknown age is not replaced by a fresh timestamp.
   ["Title / detail", ".app-heading / .app-label-sm", "AstrText.heading / labelSm", "Every status body"],
   ["Error", "--c-error plus named mark", "AstrRoles.error", "Failures, without hue-only meaning"],
   ["Busy action", ".app-busy-action / .app-busy-note (--spacing-f1 box and clip)", "AstrBusyAction (Semantics value)", "Retry in the sky hero, above the Forecast nights it affects, and in status bodies"],
+  ["Busy action minimum width", "--spacing-f89", "AstrSpace.f89", "Retry in the sky hero and status bodies (proposal)"],
 ]} /></DocSection>

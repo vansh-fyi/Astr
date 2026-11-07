@@ -1,6 +1,6 @@
 export const meta = {
   title: "Dialog", group: "Components",
-  description: "A plain glass dialog with explicit primary, secondary and dismissed outcomes, scrolling content and full-label actions.",
+  description: "A plain glass dialog with explicit primary, secondary and dismissed outcomes, scrolling content, full-label actions that can always stack, and an optional required decision.",
   sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
 };
 
@@ -15,6 +15,8 @@ The detailed APIs distinguish primary, secondary and dismissed. Escape, backdrop
 
 GPS guidance uses **Location services are off** with the body **Turn on location services in your device settings to use your current location. You can also choose a place manually.** Its two actions are glass **Ignore**, then filled deep-space **Understood**. In the app, `GpsRecoveryHost` in the navigation shell opens this same dialog through `showAstrDialogResult` with no chrome of its own; `GpsReminderController` decides when. Only switched-off location services show it, never a permission denial, a timeout or a zone outage. **Understood** and a dismissal allow another reminder after ten minutes while the services stay off, **Ignore** is kept across restarts until the user next asks for their current location, and a reminder due under another dialog, sheet or permission prompt waits for it to close and checks the services again first. [Offline and sync](/offline#location) describes the policy and quotes its source.
 
+Recovery after a failed location lookup uses this same dialog, not a new component: title **Couldn’t find your location**, body **Choose a place manually or try again.**, glass **Try again** above filled deep-space **Choose location**. Set `stackActions` so the two actions always stack, secondary above primary, f8 apart and both the full width of the dialog, and set `dismissible` to false so it is a required decision: the barrier, Escape and the back gesture do nothing and the only exits are the two actions, so the person is never left without a way to choose a place. Both options are opt-in; the default dialog is dismissible and lets its actions share a row when both full labels fit.
+
 The browser's native dialog and Flutter's modal route contain focus, and the title names the modal for assistive technology. Close restores the triggering control; automatic callers may supply a recovery focus target if the trigger is gone. Only one dialog is open at a time: on both platforms a second request waits until the active dialog closes, and each caller receives only its own outcome, never another dialog's action. Content scrolls inside safe insets and actions stack, Ignore above Understood, when both full labels cannot fit side by side, including at 200% text; buttons keep their f55 height and full labels. Reduced motion removes the route transition. The deletion preview deletes no actual place.
 </DocSection>
 <DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
@@ -24,11 +26,13 @@ The browser's native dialog and Flutter's modal route contain focus, and the tit
   ["title, message", "title, message", "Required title; Flutter message is optional."],
   ["confirmLabel, cancelLabel", "confirmLabel, cancelLabel = Cancel", "Named confirm and recovery actions."],
   ["confirmTone", "confirmTone = AstrTone.deepSpace", "System tone; destructive examples use oxygen airglow with Delete text."],
+  ["stackActions = false", "stackActions = false", "Always stack the actions, secondary above primary, f8 apart, full width."],
+  ["dismissible = true", "dismissible = true", "False makes a required decision: barrier, Escape and back do nothing; only the two actions close it."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
-  ["Measure", "--container-f377", "AstrLayout.w377", "Saved-place deletion confirmation; GPS-off recovery (GpsRecoveryHost)"],
+  ["Measure", "--container-f377", "AstrLayout.w377", "Saved-place deletion confirmation; GPS-off recovery (GpsRecoveryHost); stacked actions fill this measure; location lookup recovery"],
   ["Heading", "--text-s2 tuple, Satoshi 700", "AstrText.display(2)", "Shared dialog: deletion confirmation and GPS-off recovery"],
   ["Radius and padding", "--radius-f21, --spacing-f21", "AstrRadius.f21, AstrSpace.f21", "Plain glass dialog"],
-  ["Body / action gaps", "--spacing-f13 / --spacing-f8", "AstrSpace.f13 / f8", "Message and buttons"],
+  ["Body / action gaps", "--spacing-f13 / --spacing-f8", "AstrSpace.f13 / f8", "Message and buttons; stacked actions are f8 apart"],
   ["Controls", "--spacing-f55", "AstrSize.control, wrapLabel", "Filled confirm; glass Cancel or Ignore; labels wrap rather than shrink"],
 ]} /></DocSection>

@@ -8,7 +8,8 @@ import type { Tone } from "./tokens";
 
 export type StatusKind = "loading" | "empty" | "offline" | "unavailable" | "error";
 
-/** A compact glass action for a local retry or recovery. While busy it keeps
+/** A compact glass action for a local retry or recovery, at least one scale
+ * wider than the compact button (see .app-busy-action). While busy it keeps
  * its place and label but is disabled, so a second press cannot submit again,
  * and it announces that it is in progress; it never promises a result. */
 export function AppBusyAction({ label, busy = false, onClick }: { label: string; busy?: boolean; onClick: () => void }) {
@@ -92,8 +93,11 @@ function outside(event: MouseEvent<HTMLDialogElement>) {
 
 export type AppDialogResult = "primary" | "secondary" | "dismissed";
 
-export function AppDialog({ open, title, message, confirmLabel, cancelLabel = "Cancel", confirmTone = "deep-space", onResult, onActionResult, fallbackFocus }: {
+/** stackActions always stacks the actions, secondary above primary. dismissible = false makes the dialog a required
+ * decision: the backdrop and Escape do nothing and the only exits are the two actions. */
+export function AppDialog({ open, title, message, confirmLabel, cancelLabel = "Cancel", confirmTone = "deep-space", stackActions = false, dismissible = true, onResult, onActionResult, fallbackFocus }: {
   open: boolean; title: string; message: string; confirmLabel: string; cancelLabel?: string; confirmTone?: Tone;
+  stackActions?: boolean; dismissible?: boolean;
   onResult?: (confirmed: boolean) => void;
   onActionResult?: (result: AppDialogResult) => void;
   fallbackFocus?: HTMLElement | null;
@@ -105,7 +109,7 @@ export function AppDialog({ open, title, message, confirmLabel, cancelLabel = "C
     onActionResult?.(result);
     onResult?.(result === "primary");
   };
-  return <dialog ref={ref} className="app-ui app-modal app-dialog" aria-labelledby={id} aria-describedby={description} onCancel={(event) => { event.preventDefault(); finish("dismissed"); }} onClick={(event) => { if (outside(event)) finish("dismissed"); }}>
+  return <dialog ref={ref} className={`app-ui app-modal app-dialog${stackActions ? " is-stacked" : ""}`} aria-labelledby={id} aria-describedby={description} onCancel={(event) => { event.preventDefault(); if (dismissible) finish("dismissed"); }} onClick={(event) => { if (dismissible && outside(event)) finish("dismissed"); }}>
     <div className="app-modal-head"><h3 id={id}>{title}</h3></div>
     <div className="app-modal-body"><p id={description} className="app-body">{message}</p><div className="app-modal-actions">
       <AppButton variant="glass" wrapLabel onClick={() => finish("secondary")}>{cancelLabel}</AppButton>
