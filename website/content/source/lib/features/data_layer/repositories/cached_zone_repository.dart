@@ -52,6 +52,7 @@ class CachedZoneRepository {
 
   static ZoneFailureReason _zoneReason(DataEnvelope<ZoneData> result) => switch (result.reason) {
         FailureReason.timeout => ZoneFailureReason.timeout,
+        FailureReason.offline => ZoneFailureReason.offline,
         FailureReason.rateLimited => ZoneFailureReason.rateLimited,
         FailureReason.malformedResponse => ZoneFailureReason.invalidResponse,
         _ => ZoneFailureReason.unavailable,
@@ -59,6 +60,7 @@ class CachedZoneRepository {
 
   static FailureReason _reason(ZoneFailureReason reason) => switch (reason) {
         ZoneFailureReason.timeout => FailureReason.timeout,
+        ZoneFailureReason.offline => FailureReason.offline,
         ZoneFailureReason.rateLimited => FailureReason.rateLimited,
         ZoneFailureReason.invalidResponse => FailureReason.malformedResponse,
         ZoneFailureReason.unavailable || ZoneFailureReason.cacheMiss => FailureReason.providerUnavailable,

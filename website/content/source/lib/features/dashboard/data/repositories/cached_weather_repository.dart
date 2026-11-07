@@ -52,12 +52,33 @@ class CachedWeatherRepository implements IWeatherRepository {
   final Map<String, int> _epochs = <String, int>{};
   final Map<String, DateTime> _retryAfter = <String, DateTime>{};
   final Map<String, int> _failures = <String, int>{};
+
+  /// The reason of the last failed fetch per place, kept while a failure's wait
+  /// runs so a refresh inside it reports why instead of a generic backoff.
+  final Map<String, FailureReason> _lastFailure = <String, FailureReason>{};
   Future<void> _writes = Future<void>.value();
   String? _selected;
   bool _disposed = false;
   bool persistenceFailed = false;
   static const String _metadataKey = 'weather_v2_locations';
   static const Duration refreshInterval = Duration(minutes: 30);
+
+  /// Wait after the nth consecutive transport failure (offline or timeout), in
+  /// seconds, repeating the last slot. A proposal for owner review: the design
+  /// system has no timing scale for retries, so Fibonacci numbers stay with its
+  /// progression. See docs/runtime-contracts.md, "Reconnect recovery".
+  static const List<int> transportRetrySeconds = <int>[3, 5, 8, 13, 21];
+
+  /// Whether [reason] is a transport failure: the request never got an answer,
+  /// so it may recover as soon as the connection does. Rate limiting, server
+  /// errors and malformed answers are provider-side and keep minute backoff.
+  static bool isTransportFailure(FailureReason? reason) =>
+      reason == FailureReason.offline || reason == FailureReason.timeout;
+
+  /// Wait after the nth consecutive failure of the same class.
+  static Duration retryWait(FailureReason reason, int attempts) => isTransportFailure(reason)
+      ? Duration(seconds: transportRetrySeconds[(attempts - 1).clamp(0, transportRetrySeconds.length - 1)])
+      : Duration(minutes: 1 << attempts.clamp(0, 5));
 
   Stream<void> get changes => _changes.stream;
   static String locationKey(GeoLocation p) => '${p.latitude == 0 ? 0 : p.latitude}:${p.longitude == 0 ? 0 : p.longitude}';
@@ -99,6 +120,7 @@ class CachedWeatherRepository implements IWeatherRepository {
         _epochs[id] = (_epochs[id] ?? 0) + 1;
         _retryAfter.remove(id);
         _failures.remove(id);
+        _lastFailure.remove(id);
       }
     }
     await _serial(() async {
@@ -215,21 +237,29 @@ class CachedWeatherRepository implements IWeatherRepository {
     return true;
   }
 
-  Future<Either<Failure, List<HourlyForecast>>> refreshLocation(GeoLocation location) async =>
-      _hoursOf(await refreshForecast(location));
+  Future<Either<Failure, List<HourlyForecast>>> refreshLocation(GeoLocation location, {bool explicit = false}) async =>
+      _hoursOf(await refreshForecast(location, explicit: explicit));
 
   /// Fetches [location] from the provider, merging with retained hours from the
   /// same grid cell. A failed refresh returns retained data with the reason.
-  Future<DataEnvelope<WeatherForecast>> refreshForecast(GeoLocation location) {
+  ///
+  /// A failure waits before the next request, by why it failed: a transport
+  /// failure (offline, timeout) the next of [transportRetrySeconds], any other
+  /// failure 2, 4, 8, 16 then 32 minutes. An [explicit] refresh (the user's
+  /// Retry) skips a transport wait but never a provider-side backoff. Callers
+  /// share one in-flight request per place either way.
+  Future<DataEnvelope<WeatherForecast>> refreshForecast(GeoLocation location, {bool explicit = false}) {
     final String id = locationKey(location);
     if (!_eligible(id)) {
       return Future<DataEnvelope<WeatherForecast>>.value(const DataEnvelope<WeatherForecast>.failed(
           FailureReason.unsupportedRequest, message: 'Weather is not retained for this location.'));
     }
     final DateTime? retry = _retryAfter[id];
-    if (retry != null && _now().toUtc().isBefore(retry)) {
+    final FailureReason? lastFailure = _lastFailure[id];
+    if (retry != null && _now().toUtc().isBefore(retry) &&
+        !(explicit && isTransportFailure(lastFailure))) {
       return Future<DataEnvelope<WeatherForecast>>.value(_fallback(location,
-        FailureReason.providerUnavailable, 'Weather refresh is backing off.'));
+        lastFailure ?? FailureReason.providerUnavailable, 'Weather refresh is backing off.'));
     }
     return _requests.putIfAbsent(id, () async {
       final int epoch = _epochs[id] ?? 0;
@@ -241,10 +271,16 @@ class CachedWeatherRepository implements IWeatherRepository {
         if (!current()) return expired;
         final WeatherForecast? incoming = result.payload;
         if (incoming == null) {
-          final int attempts = (_failures[id] ?? 0) + 1;
+          final FailureReason reason = result.reason ?? FailureReason.providerUnavailable;
+          // The count restarts when the class changes, so a provider-side
+          // answer after an outage starts at 2 minutes, not at a long one.
+          final int attempts = isTransportFailure(_lastFailure[id]) == isTransportFailure(reason)
+              ? (_failures[id] ?? 0) + 1
+              : 1;
           _failures[id] = attempts;
-          _retryAfter[id] = _now().toUtc().add(Duration(minutes: (1 << attempts.clamp(0, 5))));
-          return _fallback(location, result.reason ?? FailureReason.providerUnavailable, result.message);
+          _lastFailure[id] = reason;
+          _retryAfter[id] = _now().toUtc().add(retryWait(reason, attempts));
+          return _fallback(location, reason, result.message);
         }
         final DateTime fetchedAt = _now().toUtc();
         final List<HourlyForecast> valid = _withinWindow(location, incoming.hours).where((HourlyForecast h) =>
@@ -252,6 +288,7 @@ class CachedWeatherRepository implements IWeatherRepository {
           h.temperatureC.isFinite && h.windSpeedKph.isFinite && h.humidity >= 0 && h.humidity <= 100).toList();
         if (valid.isEmpty) {
           _retryAfter[id] = fetchedAt.add(refreshInterval);
+          _lastFailure[id] = FailureReason.malformedResponse;
           return _fallback(location, FailureReason.malformedResponse, 'No usable weather hours returned.');
         }
         // Hours from a different provider grid cell describe a different place.
@@ -279,6 +316,7 @@ class CachedWeatherRepository implements IWeatherRepository {
         });
         if (!current()) return expired;
         _failures.remove(id);
+        _lastFailure.remove(id);
         // Also bounds retries for incomplete but successful responses.
         _retryAfter[id] = fetchedAt.add(refreshInterval);
         _notify();
@@ -287,6 +325,7 @@ class CachedWeatherRepository implements IWeatherRepository {
         return persisted ? fresh : _envelope(location, stored).copyWith(reason: FailureReason.persistenceFailure);
       } on Exception {
         _retryAfter[id] = _now().toUtc().add(refreshInterval);
+        _lastFailure[id] = FailureReason.providerUnavailable;
         return _fallback(location, FailureReason.providerUnavailable, 'Weather request failed.');
       } finally {
         _requests.remove(id);
