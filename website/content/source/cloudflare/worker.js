@@ -22,6 +22,9 @@
 // Cache zone data for 1 hour (it's static satellite data)
 const CACHE_TTL = 3600;
 
+// A cell absent from the table is a dark site: Zone 1, ratio 0, sky brightness 22.0.
+const IMPLICIT_ZONE = { bortle: 1, ratio: 0, sqm: 22 };
+
 const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, OPTIONS',
@@ -88,6 +91,12 @@ export default {
  * 
  * "h3" is stored as a signed 64-bit integer (SQLite INTEGER).
  * We convert the hex string to a BigInt, then to a signed int for SQL.
+ *
+ * The validated global table stores only lit cells, so a cell with no row is
+ * a dark site: it is answered as implicit Zone 1 (ratio 0, sky brightness
+ * 22.0) with `implicit: true`, by owner decision of 2026-11-07 (see
+ * website/content/light-pollution.mdx and zone-scale.mdx). Only the
+ * not-found path is implicit; a D1 error is still a 500 and never Zone 1.
  */
 async function handleZoneLookup(h3Hex, env) {
     try {
@@ -112,12 +121,16 @@ async function handleZoneLookup(h3Hex, env) {
             });
         }
 
-        // Without a coverage manifest, an omitted cell does not prove darkness.
+        // The table stores only lit cells: an absent cell is implicit Zone 1.
         return jsonResponse({
-            error: 'Zone unavailable',
-            reason: 'missing_coverage',
+            bortle: IMPLICIT_ZONE.bortle,
+            ratio: IMPLICIT_ZONE.ratio,
+            sqm: IMPLICIT_ZONE.sqm,
             h3: h3Hex,
-        }, 404, { 'Cache-Control': 'no-store' });
+            implicit: true,
+        }, 200, {
+            'Cache-Control': `public, max-age=${CACHE_TTL}`,
+        });
 
     } catch (error) {
         console.error('Zone lookup error:', error);
