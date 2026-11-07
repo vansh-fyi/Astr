@@ -190,6 +190,11 @@ and `ios/Runner/Assets.xcassets/LaunchImage.imageset`. It is not the current Ast
 icon. Not changed: it needs an owner artwork decision (native size, Android 12
 icon mask) and regenerated, device-verified platform resources.
 
+Update 2026-11-07 (quick task 261107-vnt): the Lottie files, their asset entry and the
+`lottie` dependency are removed, and the native launch screen is regenerated as a plain
+`#000B17` ground with no mark, so the two statements above no longer hold. The
+platform output is still not device-verified.
+
 - **Focused tests:** `bootstrap_test.dart` (11), `initialization_provider_test.dart`
   (9), `startup_routing_test.dart` (6), `splash_screen_test.dart` (9), the Home
   no-launch-toast cases (5) and `astr_screen_test.dart` pass.

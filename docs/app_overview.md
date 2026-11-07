@@ -95,7 +95,7 @@ See [astr_zone_scale.md](astr_zone_scale.md) for the formula and [skyglow_propag
 | HTTP Client | Dio 5.8 |
 | Astronomy | sweph 3.2 (Swiss Ephemeris) |
 | Geospatial | h3_flutter 0.7 (Uber H3) |
-| Animations | Rive, Lottie, flutter_animate |
+| Animations | Rive, flutter_animate |
 | Analytics | Microsoft Clarity |
 | Backend | Cloudflare Workers + D1 (SQLite) |
 | Data Pipeline | Python (VIIRS processing, skyglow convolution) |
