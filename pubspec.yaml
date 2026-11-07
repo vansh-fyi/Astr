@@ -191,9 +191,9 @@ flutter_launcher_icons:
     theme_color: "#1E40AF"
 
 flutter_native_splash:
-  color: "#0A0A0B"
-  image: assets/img/logo.png
+  # Plain Deep Space 950 ground (website/content/flutter/astr_colors.dart),
+  # no mark: the logo first appears in the Flutter startup.
+  color: "#000B17"
   android_12:
-    image: assets/img/logo.png
-    color: "#0A0A0B"
+    color: "#000B17"
   web: false
