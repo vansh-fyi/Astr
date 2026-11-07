@@ -13,6 +13,7 @@ import 'features/context/presentation/providers/gps_reminder_provider.dart';
 import 'features/context/presentation/providers/observer_lifecycle_provider.dart';
 import 'features/dashboard/data/repositories/cached_weather_repository.dart';
 import 'features/dashboard/domain/repositories/i_weather_repository.dart';
+import 'features/dashboard/presentation/providers/input_recovery_provider.dart';
 import 'features/dashboard/presentation/providers/weather_provider.dart';
 import 'features/profile/presentation/providers/settings_provider.dart';
 
@@ -33,6 +34,9 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
     // The GPS-off reminder policy lives as long as the app, so an explicit
     // current-location attempt can always clear a durable Ignore.
     ref.read(gpsReminderProvider);
+    // Quiet foreground recovery of weather and zone inputs that failed by
+    // transport (docs/runtime-contracts.md, "Reconnect recovery").
+    ref.read(inputRecoveryProvider);
     _startWeatherTimer();
   }
 
@@ -62,11 +66,14 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
     // The same owner's away interval gates the GPS-off reminder: no second
     // observer, no reset, and nothing runs while Astr is away.
     ref.read(gpsReminderProvider).setForeground(!lifecycle.isAway);
+    ref.read(inputRecoveryProvider).setForeground(!lifecycle.isAway);
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       _weatherTimer?.cancel();
     } else if (state == AppLifecycleState.resumed) {
       _startWeatherTimer();
       _refreshWeather();
+      // A resume tries a transport-failed input once at once.
+      ref.read(inputRecoveryProvider).attemptNow();
     }
   }
 
