@@ -19,6 +19,7 @@ import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/features/context/presentation/providers/gps_reminder_provider.dart';
 import 'package:astr/features/context/presentation/widgets/gps_recovery_host.dart';
+import 'package:astr/features/context/presentation/widgets/location_recovery_host.dart';
 import 'package:astr/features/context/presentation/widgets/location_sheet.dart';
 import 'package:astr/features/profile/domain/entities/user_location.dart';
 import 'package:astr/features/profile/presentation/providers/user_locations_provider.dart';
@@ -334,7 +335,7 @@ void main() {
     await closeHost(tester);
   });
 
-  testWidgets('the shell mounts one host over its location recovery',
+  testWidgets('the shell mounts both hosts over its location recovery',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1;
@@ -362,9 +363,15 @@ void main() {
         container: container, child: MaterialApp.router(routerConfig: router)));
     await tester.pumpAndSettle();
     expect(find.byType(GpsRecoveryHost), findsOneWidget);
+    expect(find.byType(LocationRecoveryHost), findsOneWidget);
+    // Services off is both a GPS-off reminder and a place-needed dialog; they
+    // share one queue, so exactly one is open and the other follows it.
     expect(dialog(), findsOneWidget);
-    await tester.tap(find.text('Understood'));
-    await tester.pumpAndSettle();
+    if (find.text('Understood').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Understood'));
+      await tester.pumpAndSettle();
+    }
+    expect(dialog(), findsOneWidget);
     expect(find.text('Choose location'), findsOneWidget,
         reason: 'The shell recovery keeps manual search');
     await tester.tap(find.text('Choose location'));

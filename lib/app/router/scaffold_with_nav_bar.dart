@@ -15,6 +15,7 @@ import '../../features/context/domain/entities/observing_night_date.dart';
 import '../../features/context/presentation/providers/astr_context_provider.dart';
 import '../../features/context/presentation/providers/observer_lifecycle_provider.dart';
 import '../../features/context/presentation/widgets/gps_recovery_host.dart';
+import '../../features/context/presentation/widgets/location_recovery_host.dart';
 import '../../features/context/presentation/widgets/location_sheet.dart';
 import '../../features/dashboard/presentation/providers/sky_verdict_provider.dart';
 import 'night_picker_sheet.dart';
@@ -125,9 +126,12 @@ class ScaffoldWithNavBar extends ConsumerWidget {
     return Scaffold(
       resizeToAvoidBottomInset: false,
       extendBody: true,
-      // The one GPS-off recovery host lives as long as the shell.
+      // The one GPS-off recovery host and the one place-recovery host live as
+      // long as the shell. When a place is needed the second opens the shared
+      // dialog, so the pages are never covered by inline status text.
       body: GpsRecoveryHost(
-          child: Stack(
+          child: LocationRecoveryHost(
+              child: Stack(
         children: <Widget>[
           // The pages draw from the top of the screen, so a background fills it behind the
           // status bar; their SafeArea keeps content below the top bar.
@@ -177,32 +181,8 @@ class ScaffoldWithNavBar extends ConsumerWidget {
                         kind: AstrStatusKind.loading, title: 'Loading')),
               ),
             ),
-          if (acquisition.phase ==
-              ObserverAcquisitionPhase.fallbackChoiceRequired)
-            Positioned.fill(
-              top: MediaQuery.paddingOf(context).top + topBarExtent,
-              child: ColoredBox(
-                color: AstrRoles.fill,
-                child: SingleChildScrollView(
-                  child: AstrStatus(
-                    kind: AstrStatusKind.unavailable,
-                    title: acquisition.failure == null
-                        ? 'Choose a location to see your sky.'
-                        : locationRecoveryTitle(acquisition.failure!),
-                    detail: acquisition.failure == null
-                        ? null
-                        : locationRecoveryDetail(acquisition.failure!),
-                    actionLabel: 'Choose location',
-                    onAction: () => showObserverPickerSheet<void>(
-                        context: context,
-                        ref: ref,
-                        builder: (_) => const LocationSheet()),
-                  ),
-                ),
-              ),
-            ),
         ],
-      )),
+      ))),
       bottomNavigationBar: Padding(
         padding: EdgeInsets.fromLTRB(AstrSpace.f13, AstrSpace.f34,
             AstrSpace.f13, bottomInset + AstrSpace.f8),
