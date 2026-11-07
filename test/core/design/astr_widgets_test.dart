@@ -542,4 +542,119 @@ void main() {
       semantics.dispose();
     });
   });
+  // G-10-10: the React bar keeps the message group and Retry at the trailing
+  // edge (margin-inline-start auto); the Flutter bar must match it in every
+  // case (cloud-bar.mdx, the trailing-edge contract).
+  group('cloud bar trailing group (G-10-10)', () {
+    // The track spans the card's content box, so its edges are the content edges.
+    Finder track() => find.descendant(
+        of: find.byType(AstrCloudBar),
+        matching: find.byWidgetPredicate((Widget w) => w is Opacity && w.opacity == Mag.m2));
+
+    Future<void> pumpBar(WidgetTester tester, double width,
+        {VoidCallback? retry, double textScale = 1}) {
+      return tester.pumpWidget(_host(
+          SizedBox(
+              width: width,
+              child: AstrCloudBar(
+                  value: null,
+                  state: AstrCloudBarState.error,
+                  message: 'Weather unavailable',
+                  onRetry: retry)),
+          still: true,
+          textScale: textScale));
+    }
+
+    for (final (String name, double width, double scale) in <(String, double, double)>[
+      ('beside the label (610)', AstrLayout.w610, 1),
+      ('at a phone width (390)', 390, 1),
+      ('wrapped in a narrow column (233)', AstrLayout.w233, 1),
+      ('at 200 percent text (390)', 390, 2),
+    ]) {
+      testWidgets('Retry sits at the trailing content edge $name',
+          (WidgetTester tester) async {
+        await pumpBar(tester, width, retry: () {}, textScale: scale);
+        expect(tester.takeException(), isNull);
+        expect(tester.getTopRight(find.text('Retry')).dx,
+            closeTo(tester.getTopRight(track()).dx, 0.01));
+        // The label stays at the leading edge.
+        expect(tester.getTopLeft(find.text('Cloud Cover')).dx,
+            closeTo(tester.getTopLeft(track()).dx, 0.01));
+        // The card content box is the card minus the f21 padding.
+        expect(tester.getTopRight(track()).dx,
+            closeTo(tester.getTopRight(find.byType(AstrCloudBar)).dx - AstrSpace.f21, 1.01));
+      });
+
+      testWidgets('without Retry the message alone is at the trailing content edge $name',
+          (WidgetTester tester) async {
+        await pumpBar(tester, width, textScale: scale);
+        expect(tester.takeException(), isNull);
+        expect(find.text('Retry'), findsNothing);
+        expect(tester.getTopRight(find.text('Weather unavailable')).dx,
+            closeTo(tester.getTopRight(track()).dx, 0.01));
+        expect(tester.getTopLeft(find.text('Cloud Cover')).dx,
+            closeTo(tester.getTopLeft(track()).dx, 0.01));
+      });
+    }
+
+    testWidgets('the group is beside the label when it fits and on its own line when it wraps',
+        (WidgetTester tester) async {
+      await pumpBar(tester, AstrLayout.w610, retry: () {});
+      final double labelBottom = tester.getBottomLeft(find.text('Cloud Cover')).dy;
+      expect(tester.getTopLeft(find.text('Retry')).dy, lessThan(labelBottom),
+          reason: 'on one line with the label');
+      await pumpBar(tester, AstrLayout.w233, retry: () {}, textScale: 2);
+      final double wrappedLabelBottom = tester.getBottomLeft(find.text('Cloud Cover')).dy;
+      expect(tester.getTopLeft(find.text('Retry')).dy, greaterThanOrEqualTo(wrappedLabelBottom),
+          reason: 'wrapped below the label, still at the trailing edge');
+    });
+
+    testWidgets('the documented gaps and the track stay as they were when wrapped',
+        (WidgetTester tester) async {
+      await pumpBar(tester, AstrLayout.w233, retry: () {});
+      final Finder icon = find.byIcon(CupertinoIcons.info_circle);
+      expect(tester.getSize(icon), const Size.square(AstrSpace.f13));
+      expect(tester.getTopLeft(find.text('Weather unavailable')).dx - tester.getTopRight(icon).dx,
+          AstrSpace.f8);
+      expect(tester.getSize(track()).height, AstrSpace.f8);
+      expect(tester.widget<Opacity>(track()).opacity, Mag.m2);
+    });
+  });
+
+  // G-10-6: the hero region takes at least the golden major share of the
+  // scrolling viewport and centres the hero (layout.mdx, the golden section;
+  // sky-hero.mdx, Hero region).
+  group('AstrHeroRegion', () {
+    Future<void> pumpRegion(WidgetTester tester, double viewport, {double childHeight = 50}) {
+      return tester.pumpWidget(_host(
+          SingleChildScrollView(
+              child: AstrHeroRegion(
+                  viewportHeight: viewport,
+                  child: SizedBox(width: 100, height: childHeight, key: const ValueKey<String>('hero')))),
+          still: true));
+    }
+
+    testWidgets('is at least the golden major share of the viewport and follows it',
+        (WidgetTester tester) async {
+      await pumpRegion(tester, 700);
+      expect(tester.getSize(find.byType(AstrHeroRegion)).height,
+          closeTo(700 * AstrLayout.major, 0.01));
+      await pumpRegion(tester, 500);
+      expect(tester.getSize(find.byType(AstrHeroRegion)).height,
+          closeTo(500 * AstrLayout.major, 0.01));
+    });
+
+    testWidgets('centres its child in both directions', (WidgetTester tester) async {
+      await pumpRegion(tester, 700);
+      final Offset region = tester.getCenter(find.byType(AstrHeroRegion));
+      final Offset hero = tester.getCenter(find.byKey(const ValueKey<String>('hero')));
+      expect(hero.dx, closeTo(region.dx, 0.01));
+      expect(hero.dy, closeTo(region.dy, 0.01));
+    });
+
+    testWidgets('grows past the share when the content is taller', (WidgetTester tester) async {
+      await pumpRegion(tester, 700, childHeight: 800);
+      expect(tester.getSize(find.byType(AstrHeroRegion)).height, 800);
+    });
+  });
 }
