@@ -790,8 +790,13 @@ class AstrBusyAction extends StatelessWidget {
       value: busy ? 'In progress' : null,
       child: AstrHitTarget(
         onPressed: press,
-        child: AstrGlassButton(
-            label: label, variant: AstrButtonVariant.glass, compact: true, wrapLabel: true, onPressed: press),
+        // At least one scale wider than the compact button (status.mdx, a
+        // proposal): f89, the step above f55. The label stays centred.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: AstrSpace.f89),
+          child: AstrGlassButton(
+              label: label, variant: AstrButtonVariant.glass, compact: true, wrapLabel: true, onPressed: press),
+        ),
       ),
     );
   }
