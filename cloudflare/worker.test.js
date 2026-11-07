@@ -75,17 +75,30 @@ describe('Cloudflare Worker', () => {
             expect(body.h3).toBe('8a2a1072b59ffff');
         });
 
-        it('returns unavailable coverage when not found in D1', async () => {
+        it('answers an absent cell with implicit Zone 1 (a dark site) and the same public cache header', async () => {
             const env = { DB: mockD1(null), ZONE_BUCKET: mockR2(null, 0) };
 
             const res = await worker.fetch(makeRequest('/zone/8a2a1072b59ffff'), env);
             const body = await res.json();
 
-            expect(res.status).toBe(404);
-            expect(body.bortle).toBeUndefined();
-            expect(body.ratio).toBeUndefined();
-            expect(body.sqm).toBeUndefined();
-            expect(body.reason).toBe('missing_coverage');
+            expect(res.status).toBe(200);
+            expect(body.bortle).toBe(1);
+            expect(body.ratio).toBe(0);
+            expect(body.sqm).toBe(22);
+            expect(body.h3).toBe('8a2a1072b59ffff');
+            expect(body.implicit).toBe(true);
+            expect(body.reason).toBeUndefined();
+            expect(res.headers.get('Cache-Control')).toContain('max-age=3600');
+        });
+
+        it('does not mark a measured row as implicit', async () => {
+            const row = { zone: 5, radiance: 0.456789, sqm: 19.876 };
+            const env = { DB: mockD1(row), ZONE_BUCKET: mockR2(null, 0) };
+
+            const res = await worker.fetch(makeRequest('/zone/8a2a1072b59ffff'), env);
+            const body = await res.json();
+
+            expect(body.implicit).toBeUndefined();
         });
 
         it('returns 500 on D1 error', async () => {

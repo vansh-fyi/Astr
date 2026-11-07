@@ -1,5 +1,4 @@
 enum ZoneFailureReason {
-  missingCoverage,
   timeout,
   rateLimited,
   unavailable,

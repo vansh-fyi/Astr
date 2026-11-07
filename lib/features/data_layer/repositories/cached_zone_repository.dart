@@ -6,7 +6,9 @@ import '../models/zone_data.dart';
 import '../models/zone_unavailable.dart';
 import '../services/remote_zone_service.dart';
 
-/// Cache for the transitional legacy endpoint; absence is never a sky measurement.
+/// Cache for the transitional legacy endpoint. An absent zone-table cell arrives
+/// as an ordinary Zone 1 measurement (owner decision of 2026-11-07); failures are
+/// reported with their own reason and are never relabelled as a dark sky.
 class CachedZoneRepository {
   CachedZoneRepository({
     required RemoteZoneService remoteService,
@@ -27,8 +29,11 @@ class CachedZoneRepository {
   static const String legacyRelease = 'legacy-unversioned';
   static const int schemaVersion = 1;
 
-  /// Zone for [h3Index] with availability and provenance. Missing coverage is
-  /// reported as such, never as a dark sky. Identical requests share one fetch.
+  /// Zone for [h3Index] with availability and provenance. An absent cell is Zone 1
+  /// like any measurement (cached and persisted the same way); a timeout, offline,
+  /// rate limit, server error or malformed answer is a failed envelope with its
+  /// reason, or the stale value when a compatible one exists, and is never Zone 1.
+  /// Identical requests share one fetch.
   Future<DataEnvelope<ZoneData>> getZone(BigInt h3Index) {
     return _inFlight.putIfAbsent(h3Index, () async {
       try {
@@ -45,17 +50,14 @@ class CachedZoneRepository {
     return result.payload ?? (throw ZoneUnavailable(_zoneReason(result)));
   }
 
-  static ZoneFailureReason _zoneReason(DataEnvelope<ZoneData> result) => result.availability == Availability.missingCoverage
-      ? ZoneFailureReason.missingCoverage
-      : switch (result.reason) {
-          FailureReason.timeout => ZoneFailureReason.timeout,
-          FailureReason.rateLimited => ZoneFailureReason.rateLimited,
-          FailureReason.malformedResponse => ZoneFailureReason.invalidResponse,
-          _ => ZoneFailureReason.unavailable,
-        };
+  static ZoneFailureReason _zoneReason(DataEnvelope<ZoneData> result) => switch (result.reason) {
+        FailureReason.timeout => ZoneFailureReason.timeout,
+        FailureReason.rateLimited => ZoneFailureReason.rateLimited,
+        FailureReason.malformedResponse => ZoneFailureReason.invalidResponse,
+        _ => ZoneFailureReason.unavailable,
+      };
 
-  static FailureReason? _reason(ZoneFailureReason reason) => switch (reason) {
-        ZoneFailureReason.missingCoverage => null,
+  static FailureReason _reason(ZoneFailureReason reason) => switch (reason) {
         ZoneFailureReason.timeout => FailureReason.timeout,
         ZoneFailureReason.rateLimited => FailureReason.rateLimited,
         ZoneFailureReason.invalidResponse => FailureReason.malformedResponse,
@@ -105,11 +107,9 @@ class CachedZoneRepository {
       // A compatible older value may be shown, labelled stale; it is never relabelled fresh.
       if (cached != null) {
         return DataEnvelope<ZoneData>(availability: Availability.stale, payload: cached.copyWith(isStale: true),
-            provenance: _provenance(index, cached.fetchedAt), reason: _reason(reason) ?? FailureReason.providerUnavailable);
+            provenance: _provenance(index, cached.fetchedAt), reason: _reason(reason));
       }
-      return reason == ZoneFailureReason.missingCoverage
-          ? DataEnvelope<ZoneData>(availability: Availability.missingCoverage, provenance: _provenance(index, null))
-          : DataEnvelope<ZoneData>.failed(_reason(reason)!);
+      return DataEnvelope<ZoneData>.failed(_reason(reason));
     }
     final DateTime fetchedAt = _now().toUtc();
     final ZoneData data = remote.copyWith(fetchedAt: fetchedAt);

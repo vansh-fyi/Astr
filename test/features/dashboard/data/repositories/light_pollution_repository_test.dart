@@ -128,14 +128,28 @@ void main() {
   });
 
   group('getLightPollutionData', () {
-    test('missing coverage passes through with no light pollution value', () async {
+    test('the Zone 1 payload of an absent cell maps like any other zone', () async {
       when(() => mockZoneRepository.getZone(testH3Index)).thenAnswer((_) async =>
-          const DataEnvelope<ZoneData>(availability: Availability.missingCoverage));
+          const DataEnvelope<ZoneData>(
+              availability: Availability.available, payload: ZoneData(astrZone: 1, ratio: 0, sqm: 22)));
 
       final DataEnvelope<LightPollution> result = await repository.getLightPollutionData(testLocation);
 
-      expect(result.availability, Availability.missingCoverage);
+      expect(result.availability, Availability.available);
+      expect(result.payload!.visibilityIndex, 1);
+      expect(result.payload!.mpsas, 22.0);
+      expect(result.payload!.brightnessRatio, 0);
+      expect(result.payload!.zone, '1');
+    });
+
+    test('a failed zone lookup passes through with no light pollution value', () async {
+      when(() => mockZoneRepository.getZone(testH3Index))
+          .thenAnswer((_) async => const DataEnvelope<ZoneData>.failed(FailureReason.timeout));
+
+      final DataEnvelope<LightPollution> result = await repository.getLightPollutionData(testLocation);
+
       expect(result.payload, isNull);
+      expect(result.reason, FailureReason.timeout);
     });
 
     test('stale zone data stays stale with its provenance', () async {

@@ -27,10 +27,11 @@ void main() {
     repo = CachedZoneRepository(remoteService: remote, cacheBox: box, now: () => now);
   });
   tearDown(() async { await box.close(); await dir.delete(recursive: true); });
-  test('uncached null, absent coverage and timeout never produce Zone 1', () async {
+  const ZoneData zoneOne = ZoneData(astrZone: 1, ratio: 0, sqm: 22);
+  test('uncached null and every failure kind never produce Zone 1', () async {
     when(() => remote.getZoneData(id)).thenAnswer((_) async => null);
     await expectLater(repo.getZoneData(id), throwsA(isA<ZoneUnavailable>()));
-    for (final ZoneFailureReason reason in <ZoneFailureReason>[ZoneFailureReason.missingCoverage, ZoneFailureReason.timeout]) {
+    for (final ZoneFailureReason reason in <ZoneFailureReason>[ZoneFailureReason.timeout, ZoneFailureReason.rateLimited, ZoneFailureReason.unavailable, ZoneFailureReason.invalidResponse]) {
       when(() => remote.getZoneData(id)).thenThrow(ZoneUnavailable(reason));
       await expectLater(repo.getZoneData(id), throwsA(isA<ZoneUnavailable>()));
     }
@@ -74,11 +75,30 @@ void main() {
       expect(cached.provenance!.fetchedAt, now);
       verify(() => remote.getZoneData(id)).called(1);
     });
-    test('missing coverage is its own state with no payload', () async {
-      when(() => remote.getZoneData(id)).thenThrow(const ZoneUnavailable(ZoneFailureReason.missingCoverage));
+    test('an absent cell is available Zone 1 with provenance, persisted like any answer', () async {
+      when(() => remote.getZoneData(id)).thenAnswer((_) async => zoneOne);
       final DataEnvelope<ZoneData> result = await repo.getZone(id);
-      expect(result.availability, Availability.missingCoverage);
-      expect(result.payload, isNull);
+      expect(result.availability, Availability.available);
+      expect(result.payload!.astrZone, 1);
+      expect(result.payload!.ratio, 0);
+      expect(result.payload!.sqm, 22.0);
+      expect(result.payload!.fetchedAt, now);
+      expect(result.provenance!.upstreamId, '64');
+      expect(result.provenance!.fetchedAt, now);
+      expect(result.reason, isNull);
+      expect(box.get('zone_explicit_v1_64')!.astrZone, 1);
+      // A second read comes from the cache, not from another request.
+      expect((await repo.getZone(id)).payload!.astrZone, 1);
+      verify(() => remote.getZoneData(id)).called(1);
+    });
+    test('a transport failure with no cached entry stays a failed envelope, never Zone 1', () async {
+      for (final ZoneFailureReason reason in <ZoneFailureReason>[ZoneFailureReason.timeout, ZoneFailureReason.unavailable]) {
+        when(() => remote.getZoneData(id)).thenThrow(ZoneUnavailable(reason));
+        final DataEnvelope<ZoneData> result = await repo.getZone(id);
+        expect(result.availability, Availability.unavailable);
+        expect(result.payload, isNull);
+      }
+      expect(box.isEmpty, isTrue);
     });
     final Map<ZoneFailureReason, FailureReason> reasons = <ZoneFailureReason, FailureReason>{
       ZoneFailureReason.timeout: FailureReason.timeout,
@@ -103,7 +123,7 @@ void main() {
     test('an old value stays labelled stale with the refresh failure', () async {
       final DateTime old = now.subtract(const Duration(days: 366));
       await box.put('zone_explicit_v1_64', ZoneCacheEntry(h3Index: '64', astrZone: 5, ratio: 2, sqm: 20, fetchedAt: old));
-      when(() => remote.getZoneData(id)).thenThrow(const ZoneUnavailable(ZoneFailureReason.missingCoverage));
+      when(() => remote.getZoneData(id)).thenThrow(const ZoneUnavailable(ZoneFailureReason.unavailable));
       final DataEnvelope<ZoneData> result = await repo.getZone(id);
       expect(result.availability, Availability.stale);
       expect(result.provenance!.fetchedAt, old);

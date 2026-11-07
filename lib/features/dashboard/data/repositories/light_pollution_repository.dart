@@ -30,9 +30,8 @@ class LightPollutionRepository implements ILightPollutionService {
     final DataEnvelope<LightPollution> result = await getLightPollutionData(location);
     final LightPollution? data = result.payload;
     if (data != null) return Right<Failure, LightPollution>(data);
-    return Left<Failure, LightPollution>(ServerFailure(result.availability == Availability.missingCoverage
-        ? 'Light pollution data does not cover this location.'
-        : 'Light pollution lookup failed: ${result.reason?.name ?? result.availability.name}'));
+    return Left<Failure, LightPollution>(ServerFailure(
+        'Light pollution lookup failed: ${result.reason?.name ?? result.availability.name}'));
   }
 
   @override
