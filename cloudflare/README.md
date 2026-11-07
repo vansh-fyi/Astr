@@ -30,12 +30,12 @@ curl https://astr-zones.<YOUR_SUBDOMAIN>.workers.dev/zone/882a100d63fffff
 
 | Endpoint | Description | Response |
 |---|---|---|
-| `GET /zone/{h3hex}` | Zone lookup | `{ bortle, ratio, sqm, h3 }` |
+| `GET /zone/{h3hex}` | Zone lookup | `{ bortle, ratio, sqm, h3 }`, plus `implicit: true` for an absent cell |
 | `GET /health` | D1 reachable and zones present (reads one row) | `{ status: "ok" }` |
 | `GET /stats` | Record count stored at import (reads one row; `null` with `reason: "not_recorded"` until `zones_meta.sql` is loaded) | `{ records, backend: "d1" }` |
 | `GET /download` | Stream zones.db from R2 | Binary file (~913 MB) |
 
-**Not-found behavior:** If an H3 index is absent, the API returns HTTP 404 with `reason: "missing_coverage"`. Sparse omission is not evidence of darkness without a validated coverage manifest. The app also rejects the old `implicit: true` response and ignores the old unversioned zone-cache namespace. This source change must be deployed separately; no deployment is implied.
+**Absent-cell behavior:** If an H3 index is absent from the table, the Worker answers HTTP 200 with implicit Zone 1 (`bortle: 1`, `ratio: 0`, `sqm: 22.0`, the requested `h3` and `implicit: true`), because the validated global table stores only lit cells and a place with no row is a dark site (owner decision of 2026-11-07). A D1 error stays HTTP 500. The app also accepts the older answer, HTTP 404 with `reason: "missing_coverage"` for the requested cell, which the currently deployed Worker still sends, and treats it as implicit Zone 1 as well; any other 404, a timeout, offline, 429, 5xx or a malformed body stays unavailable and does not yield Zone 1. This source change is not deployed; a deploy needs the owner's explicit confirmation.
 
 ## Architecture
 
