@@ -310,7 +310,7 @@
     radial-gradient(circle at 50% 115%, color-mix(in srgb, var(--tone) var(--mag-1), transparent), transparent 65%),
     linear-gradient(160deg, color-mix(in srgb, var(--tone) var(--mag-4), var(--c-ink)), color-mix(in srgb, var(--tone) var(--mag-6), var(--c-ink)));
   box-shadow: var(--highlight), 0 var(--spacing-f13) var(--spacing-f34) calc(var(--spacing-f13) * -1) color-mix(in srgb, var(--tone) var(--mag-1), transparent);
-  transition: transform 0.4s cubic-bezier(0.215, 0.61, 0.355, 1), box-shadow 0.4s;
+  transition: transform var(--time-f13) var(--ease-orbit-out), box-shadow var(--time-f21) var(--ease-orbit-out);
 }
 .app-tile svg { width: calc(var(--tile-size) * var(--phi-inverse-squared)); height: calc(var(--tile-size) * var(--phi-inverse-squared)); fill: currentColor; filter: drop-shadow(0 0 var(--spacing-f8) color-mix(in srgb, var(--tone) var(--mag-1), transparent)); }
 .app-tile:hover { transform: translateY(calc(var(--spacing-f3) * -1)); }
@@ -340,7 +340,7 @@
   font-weight: 700;
   cursor: pointer;
   box-shadow: var(--highlight), 0 var(--spacing-f8) var(--spacing-f21) calc(var(--spacing-f8) * -1) var(--tone);
-  transition: transform 0.4s cubic-bezier(0.215, 0.61, 0.355, 1), box-shadow 0.4s;
+  transition: transform var(--time-f13) var(--ease-orbit-out), box-shadow var(--time-f21) var(--ease-orbit-out);
 }
 .app-button { white-space: nowrap; }
 .app-button svg { flex: none; width: var(--spacing-f21); height: var(--spacing-f21); fill: currentColor; }
@@ -374,7 +374,7 @@
 /* Snug: a control fixed narrower than its label wants, such as the top bar's date pill, steps its side padding down to --spacing-f5. */
 .app-button.is-snug { padding-inline: var(--spacing-f5); }
 .app-button[disabled] { opacity: var(--mag-2); cursor: not-allowed; transform: none; box-shadow: none; }
-@media (prefers-reduced-motion: reduce) { .app-tile, .app-button { transition: none; } .app-tile:hover, .app-button:hover { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .app-tile, .app-button { transition: box-shadow var(--time-f21) var(--ease-orbit-out); } .app-tile:hover, .app-button:hover { transform: none; } }
 
 /* Docs page furniture for the variant listing and the playground. */
 .app-variants { display: grid; gap: var(--spacing-f21); margin-block: var(--spacing-f21); align-items: start; }
@@ -542,9 +542,6 @@
  * Pressed state. Hover lifts and glows; pressing settles back down (a small squeeze) and keeps the glow, so a press
  * always answers with light. Quiet buttons that do not glow at rest glow while they are pressed.
  */
-.app-button:active,
-.app-tile:active,
-.app-toggle:active .app-toggle-track { transition-duration: 0.1s; }
 .app-button:active {
   transform: scale(0.97);
   box-shadow: var(--highlight), 0 var(--spacing-f13) var(--spacing-f21) calc(var(--spacing-f5) * -1) var(--tone);
