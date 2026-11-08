@@ -395,6 +395,12 @@
     background: var(--docs-glass-block);
     border-top: var(--spacing-f1) solid var(--docs-ring);
   }
+  /* Captions are reading text: capped in characters like the lead and the description. */
+  .docs-example-caption > span {
+    display: block;
+    max-width: var(--measure);
+    text-wrap: pretty;
+  }
   .docs-code {
     min-width: 0;
     border-radius: var(--docs-radius);
@@ -516,6 +522,11 @@
   /* The caption of a DocTable sits outside the scrolling box, so it is never wider than the column. */
   .docs-table-figure {
     margin: var(--spacing-f13) 0;
+  }
+  .docs-table caption,
+  .docs-table-caption {
+    max-width: var(--measure);
+    text-wrap: pretty;
   }
   .docs-table-figure > .docs-table-wrap {
     margin: 0;
@@ -911,11 +922,11 @@
   }
   .docs-dialog {
     position: fixed;
-    top: 16vh;
+    top: var(--spacing-f89);
     left: 50%;
     transform: translateX(-50%);
     width: min(var(--container-f610), calc(100% - var(--spacing-f34)));
-    max-height: 70vh;
+    max-height: var(--container-f610);
     border: 0;
     border-radius: var(--spacing-f21);
     padding: 0;
@@ -951,7 +962,7 @@
   }
   .docs-search-results {
     padding: var(--spacing-f8);
-    max-height: 50vh;
+    max-height: var(--container-f377);
     overflow-y: auto;
   }
   .docs-search-results a {
@@ -1020,7 +1031,7 @@
       top: 0;
       left: 0;
       transform: none;
-      width: min(var(--container-f377), 90vw);
+      width: min(var(--container-f377), calc(100% - var(--spacing-f34)));
       height: 100dvh;
       max-height: none;
       border-radius: 0;
@@ -1575,6 +1586,17 @@
 /* KaTeX's stylesheet is unlayered and would beat layered rules. */
 .katex {
   color: var(--color-space-grey-50);
+  /* KaTeX draws at 1.21 em, which is no type step. Formulas take the step nearest to 1.21 times their text: 20 in body text, 16 in 13 px cells and notes, 13 in 10 px captions. */
+  font-size: var(--text-s1);
+}
+.docs-table .katex,
+.docs-note .katex {
+  font-size: var(--text-s0);
+}
+.docs-example-caption .katex,
+.docs-table caption .katex,
+.docs-table-caption .katex {
+  font-size: var(--text-s-1);
 }
 .katex-display {
   margin: var(--spacing-f21) 0;
