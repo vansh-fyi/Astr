@@ -44,6 +44,7 @@ function Timeline({ reduced, onReplay }: { reduced: boolean; onReplay: () => voi
         <div className="app-startup-frame">
           <div className={`app-startup-timeline${leaving && !reduced ? " is-leaving" : ""}`}>
             <div className="app-startup-timeline-home" />
+            <div className="app-startup-timeline-sky gradient-moffat" aria-hidden="true" />
             <AppStartup status="Finding your location" logo="/astr-mark.png" still={reduced} />
           </div>
         </div>
