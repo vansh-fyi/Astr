@@ -438,7 +438,7 @@
   border: var(--spacing-f1) solid var(--hair-strong);
   background: var(--sheen), var(--fill);
   box-shadow: var(--highlight);
-  transition: background 0.3s, border-color 0.3s, box-shadow 0.3s;
+  transition: background var(--time-f21) var(--ease-orbit-out), border-color var(--time-f21) var(--ease-orbit-out), box-shadow var(--time-f21) var(--ease-orbit-out);
   box-sizing: border-box;
 }
 .app-toggle-thumb {
@@ -450,7 +450,7 @@
   border-radius: var(--radius-full);
   background: var(--c-muted);
   transform: translateY(-50%);
-  transition: left 0.3s cubic-bezier(0.215, 0.61, 0.355, 1), background 0.3s;
+  transition: left var(--time-f21) var(--ease-orbit-in-out), background var(--time-f21) var(--ease-orbit-out);
 }
 .app-toggle input:checked + .app-toggle-track {
   background: linear-gradient(180deg, color-mix(in srgb, var(--c-text) var(--mag-3), var(--tone)), var(--tone));
@@ -464,7 +464,10 @@
 .app-toggle input:focus-visible + .app-toggle-track { outline: var(--spacing-f2) solid var(--tone); outline-offset: var(--spacing-f3); }
 .app-toggle input:disabled + .app-toggle-track { opacity: var(--mag-2); }
 .app-toggle:has(input:disabled) { cursor: not-allowed; }
-@media (prefers-reduced-motion: reduce) { .app-toggle-track, .app-toggle-thumb { transition: none; } }
+/* The compact toggle's thumb travels 13 units, not 21: one step per size (A-04). */
+.app-toggle.is-sm .app-toggle-thumb { transition: left var(--time-f13) var(--ease-orbit-in-out), background var(--time-f21) var(--ease-orbit-out); }
+/* Reduced motion: the thumb jumps, the colour and glow keep their f21 transition. */
+@media (prefers-reduced-motion: reduce) { .app-toggle-thumb, .app-toggle.is-sm .app-toggle-thumb { transition: background var(--time-f21) var(--ease-orbit-out); } }
 
 /* Text field: label, glass control, help line. Focus is the tone on the border. */
 .app-field {
@@ -485,7 +488,7 @@
   background: var(--sheen), var(--fill);
   box-shadow: var(--highlight);
   box-sizing: border-box;
-  transition: border-color 0.3s, box-shadow 0.3s;
+  transition: border-color var(--time-f21) var(--ease-orbit-out), box-shadow var(--time-f21) var(--ease-orbit-out);
 }
 .app-field.is-sm .app-field-control { min-height: var(--spacing-f34); padding: 0 var(--spacing-f8); border-radius: var(--radius-f8); }
 .app-field-control:focus-within {
@@ -514,7 +517,6 @@
 .app-field.is-error .app-field-control:focus-within { box-shadow: var(--highlight), 0 0 0 var(--spacing-f3) color-mix(in srgb, var(--c-error) var(--mag-3), transparent); }
 .app-field.is-error .app-field-help { color: var(--c-error); }
 .app-field:has(input:disabled, textarea:disabled) { opacity: var(--mag-2); }
-@media (prefers-reduced-motion: reduce) { .app-field-control { transition: none; } }
 
 /* Nav bar: the bottom tab bar with a notch, and the top bar. */
 .app-micro { font-size: var(--text-s-2); line-height: var(--text-s-2--line-height); font-weight: 500; color: inherit; }
@@ -567,12 +569,11 @@
 /* Nav bar tabs are icon tiles with their label under them. */
 .app-tile.is-round { border-radius: var(--radius-full); }
 .app-navbar-tab { display: grid; justify-items: center; gap: var(--spacing-f3); cursor: pointer; }
-.app-navbar-tab .app-micro { color: var(--c-muted); transition: color 0.3s; }
+.app-navbar-tab .app-micro { color: var(--c-muted); transition: color var(--time-f21) var(--ease-orbit-out); }
 .app-navbar-tab[data-active] .app-micro,
 .app-navbar-tab:has(.app-tile:active) .app-micro { color: var(--c-text); text-shadow: 0 var(--spacing-f1) var(--spacing-f13) var(--c-accent), 0 0 var(--spacing-f1) color-mix(in srgb, var(--c-text) var(--mag-3), transparent); }
 .app-navbar-tab .app-tile { --tone: var(--color-space-grey-300); }
 .app-navbar-tab[data-active] .app-tile { --tone: var(--color-deep-space-200); }
-@media (prefers-reduced-motion: reduce) { .app-navbar-tab .app-micro { transition: none; } }
 
 .app-button.is-wrap { white-space: normal; height: auto; min-height: var(--spacing-f55); padding-block: var(--spacing-f8); text-align: center; }
 
