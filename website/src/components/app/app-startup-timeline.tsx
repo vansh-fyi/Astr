@@ -40,12 +40,12 @@ function Timeline({ reduced, onReplay }: { reduced: boolean; onReplay: () => voi
         </DemoControls>
       }
     >
-      <div className="app-startup-frame">
-        <div className={`app-startup-timeline${leaving && !reduced ? " is-leaving" : ""}`}>
-          <div className="app-startup-timeline-home app-screen">
-            <p className="app-label-md">Home appears here</p>
+      <div className="docs-phone">
+        <div className="app-startup-frame">
+          <div className={`app-startup-timeline${leaving && !reduced ? " is-leaving" : ""}`}>
+            <div className="app-startup-timeline-home" />
+            <AppStartup status="Finding your location" logo="/astr-mark.png" still={reduced} />
           </div>
-          <AppStartup status="Finding your location" logo="/astr-mark.png" still={reduced} />
         </div>
       </div>
     </DemoFrame>

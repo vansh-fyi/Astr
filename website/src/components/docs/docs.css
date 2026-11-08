@@ -796,6 +796,16 @@
     flex-wrap: wrap;
     gap: var(--spacing-f5);
   }
+  /* A phone bezel around a screen-sized demo: an f8 rim in space grey 900 with a hairline edge, the screen radius plus the rim. */
+  .docs-phone {
+    box-sizing: border-box;
+    width: min(100%, calc(var(--container-f377) + var(--spacing-f8) * 2 + var(--spacing-f1) * 2));
+    margin-inline: auto;
+    padding: var(--spacing-f8);
+    border-radius: var(--radius-f34);
+    border: var(--spacing-f1) solid var(--docs-ring);
+    background-color: var(--color-space-grey-900);
+  }
   .docs-demo-controls {
     display: flex;
     align-items: center;
