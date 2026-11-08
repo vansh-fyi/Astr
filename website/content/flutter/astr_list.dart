@@ -115,6 +115,10 @@ class AstrHourlyList extends StatelessWidget {
 /// [title] and an optional [subtitle], then [trailing], the selected pill and
 /// a [trailingIcon] at the end.
 ///
+/// The [trailing] widget and the selected pill sit together at the end and wrap
+/// onto a second line, never taking more than [AstrLayout.major] of the row, so
+/// the title keeps the rest and nothing overflows at large text.
+///
 /// With [onPressed] or [onLongPress] it is pressable: hovered, it lifts by 2
 /// and glows in its [tone]; pressed, it squeezes to 0.97 and glows
 /// (`.app-hour:active`); focused from the keyboard, it shows a ring in its
@@ -212,36 +216,51 @@ class AstrListRow extends StatelessWidget {
                   ]
                 : null,
           ),
-          child: Row(
-            spacing: AstrSpace.f13,
-            children: <Widget>[
-              if (icon != null)
-                Icon(icon, size: AstrSize.icon, color: c)
-              else if (leading != null)
-                SizedBox.square(dimension: AstrSize.mark, child: leading),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AstrText.heading),
-                    if (subtitle != null)
-                      Text(subtitle!,
-                          maxLines: 2,
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints box) => Row(
+              spacing: AstrSpace.f13,
+              children: <Widget>[
+                if (icon != null)
+                  Icon(icon, size: AstrSize.icon, color: c)
+                else if (leading != null)
+                  SizedBox.square(dimension: AstrSize.mark, child: leading),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(title,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AstrText.labelSm),
-                  ],
+                          style: AstrText.heading),
+                      if (subtitle != null)
+                        Text(subtitle!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AstrText.labelSm),
+                    ],
+                  ),
                 ),
-              ),
-              if (trailing != null) trailing!,
-              if (selected) AstrPill(selectedLabel),
-              if (trailingIcon != null)
-                Icon(trailingIcon,
-                    size: AstrSize.iconSmall, color: AstrRoles.muted),
-            ],
+                if (trailing != null || selected)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                        maxWidth: box.maxWidth * AstrLayout.major),
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AstrSpace.f13,
+                      runSpacing: AstrSpace.f5,
+                      children: <Widget>[
+                        if (trailing != null) trailing!,
+                        if (selected) AstrPill(selectedLabel),
+                      ],
+                    ),
+                  ),
+                if (trailingIcon != null)
+                  Icon(trailingIcon,
+                      size: AstrSize.iconSmall, color: AstrRoles.muted),
+              ],
+            ),
           ),
         );
 

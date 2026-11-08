@@ -125,6 +125,29 @@ void main() {
     });
   });
   group('AstrListRow', () {
+    testWidgets('wraps a trailing pill and the Selected pill at 200% text',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(
+              size: Size(390, 844), textScaler: TextScaler.linear(2)),
+          child: Scaffold(
+            body: SizedBox(
+              width: 390,
+              child: AstrListRow(
+                title: 'Paris',
+                selected: true,
+                trailing: const AstrPill('Stale', quiet: true),
+                onPressed: () {},
+              ),
+            ),
+          ),
+        ),
+      ));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Selected'), findsOneWidget);
+      expect(find.text('Stale'), findsOneWidget);
+    });
     testWidgets('is at least 55 tall, plain glass at rest, and calls onPressed',
         (WidgetTester tester) async {
       int presses = 0;
