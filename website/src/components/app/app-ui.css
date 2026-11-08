@@ -185,46 +185,13 @@
 .app-startup.is-still .app-startup-logo, .app-startup.is-still .app-startup-name, .app-startup.is-still .app-startup-wait-in { animation: none; }
 .app-startup.is-still .app-startup-ring { display: none; }
 .app-startup.is-still .app-startup-wait { transition: none; }
-/* Startup on the time ladder (PROPOSAL, see /time). Scoped by .app-startup-timeline, so the rules above stay as they are.
-   Every duration is a --time-f* token, every curve an --ease-* token, every delay a calc sum of ladder steps. */
-.app-startup-timeline { --t-release: calc(var(--time-f55) + var(--time-f21)); position: relative; width: 100%; height: 100%; }
-.app-startup-timeline-home { position: absolute; inset: 0; background-color: var(--color-space-grey-950); overflow: hidden; }
-/* The proposal draws the sky as the Moffat glow in deep space 900 (the gradient-moffat utility, on its own layer behind the
-   component, which hides its own sky), the name two type steps down (s4 to s2) and tucked up to the mark (f13 to f3, then
-   f21 more to cancel the image's own empty margin), and the status line two steps down (s0 to s-2). The startup
-   shows no loader. After it fades out the Home screen is dimmed with the Dialog's scrim (--fill) and the star loader sits at the
-   centre, fading in as the startup fades out. */
-.app-startup-timeline .app-startup { background-color: transparent; }
-.app-startup-timeline .app-startup-sky { display: none; }
-.app-startup-timeline-sky { position: absolute; inset: 0; --grad-color: var(--color-deep-space-900); background-color: var(--color-space-grey-950); pointer-events: none; }
-.app-startup-timeline .app-startup-status { display: none; }
-.app-startup-timeline-loading { position: absolute; inset: 0; display: grid; place-items: center; background-color: var(--fill); opacity: 0; pointer-events: none; }
-.app-startup-timeline.is-leaving .app-startup-timeline-loading { animation: app-startup-in var(--time-f55) var(--ease-orbit-in-out) both; }
-/* The logo loader (PROPOSAL): the mark rises f13 and settles back, each f89 on the in-out orbit curve, then turns once about the
-   vertical axis (the XZ plane, seen in perspective) in f55, and the cycle repeats. One cycle is f89 + f89 + f55 = 2088 ms. The
-   keyframe offsets are the ladder shares of that cycle: 840 / 2088 = 40.23 percent and 1680 / 2088 = 80.46 percent (the same
-   shares at every ladder step, because each step is the same factor of the one below). It starts when the loader fades in. */
-.app-startup-timeline-loader { --loader-cycle: calc(var(--time-f89) * 2 + var(--time-f55)); display: block; width: var(--spacing-f55); height: var(--spacing-f55); perspective: var(--container-f233); }
-.app-startup-timeline-loader img { display: block; width: 100%; height: 100%; }
-.app-startup-timeline.is-leaving .app-startup-timeline-loader { animation: app-loader-bob var(--loader-cycle) var(--ease-orbit-in-out) infinite; }
-.app-startup-timeline.is-leaving .app-startup-timeline-loader img { animation: app-loader-turn var(--loader-cycle) var(--ease-orbit-in-out) infinite; }
-@keyframes app-loader-bob { 0% { translate: 0 0; } 40.23% { translate: 0 calc(var(--spacing-f13) * -1); } 80.46%, 100% { translate: 0 0; } }
-@keyframes app-loader-turn { 0%, 80.46% { rotate: y 0deg; } 100% { rotate: y 360deg; } }
-.app-startup-timeline.is-leaving .app-startup-timeline-sky { animation: app-startup-out var(--time-f55) var(--ease-orbit-in-out) both; }
-.app-startup-timeline .app-startup-brand { gap: var(--spacing-f3); }
-.app-startup-timeline .app-startup-name { margin-top: calc(var(--spacing-f21) * -1); }
-.app-startup-timeline .app-startup-name { font-size: var(--text-s2); line-height: var(--text-s2--line-height); letter-spacing: var(--text-s2--letter-spacing); }
-.app-startup-timeline .app-startup-status .app-body { font-size: var(--text-s-2); line-height: var(--text-s-2--line-height); letter-spacing: var(--text-s-2--letter-spacing); }
-.app-startup-timeline .app-startup-logo { animation: app-startup-in var(--time-f55) var(--ease-orbit-out) both, app-startup-tl-dip var(--time-f21) var(--ease-orbit-out) var(--time-f55) both, app-startup-tl-release var(--time-f89) var(--ease-spring) var(--t-release) both; }
-.app-startup-timeline .app-startup-ring { animation: app-startup-ring-grow var(--time-f89) var(--ease-orbit-out) var(--t-release) both, app-startup-ring-fade var(--time-f89) linear var(--t-release) both; }
-.app-startup-timeline .app-startup-name { animation: app-startup-in var(--time-f55) var(--ease-orbit-out) var(--t-release) both; }
-.app-startup-timeline.is-leaving .app-startup { animation: app-startup-out var(--time-f55) var(--ease-orbit-in-out) both; }
-@keyframes app-startup-tl-dip { from { scale: 1; } to { scale: var(--phi-inverse); } }
-@keyframes app-startup-tl-release { from { scale: var(--phi-inverse); } to { scale: 1; } }
-@media (prefers-reduced-motion: reduce) {
-  .app-startup-timeline .app-startup-logo, .app-startup-timeline .app-startup-name, .app-startup-timeline.is-leaving .app-startup, .app-startup-timeline.is-leaving .app-startup-timeline-sky, .app-startup-timeline.is-leaving .app-startup-timeline-loading, .app-startup-timeline.is-leaving .app-startup-timeline-loader, .app-startup-timeline.is-leaving .app-startup-timeline-loader img { animation: none; }
-  .app-startup-timeline .app-startup-ring { display: none; }
-}
+/* The startup hand-off (a composition, see /time#startup): the Home screen sits under the startup. When the exit starts, the
+   Dialog's scrim (--fill) and the logo spinner, centred, fade in over the dimmed Home as the startup fades out. The scrim belongs
+   to this hand-off, not to the spinner. Nothing here restyles a component. */
+.app-handoff { position: relative; width: 100%; height: 100%; }
+.app-handoff-home { position: absolute; inset: 0; background-color: var(--color-space-grey-950); overflow: hidden; }
+.app-handoff-loading { position: absolute; inset: 0; display: grid; place-items: center; background-color: var(--fill); animation: app-startup-in var(--time-f55) var(--ease-orbit-in-out) both; }
+@media (prefers-reduced-motion: reduce) { .app-handoff-loading { animation: none; } }
 @keyframes app-startup-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes app-startup-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes app-startup-dip { from { scale: 1; } to { scale: var(--phi-inverse); } }

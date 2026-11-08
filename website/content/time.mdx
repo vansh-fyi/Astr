@@ -215,13 +215,13 @@ The Dart mirror (`AstrTime`) does not exist yet, by design. The time tokens sit 
 
 <DocNote>
 
-**Proposal.** This is a proposal for owner review. It changes nothing in the app and nothing in the existing startup component: the example below wraps it and overrides only its timing. The dip depth, the damping ratio, the delays and the ring size are all open to change.
+**Proposal.** This is a proposal for owner review. The example below is built from `AppStartup` and `AppSpinner` with no style overrides. The dip depth, the damping ratio, the delays and the ring size are all open to change.
 
 </DocNote>
 
 The sequence, in the owner's words: the logo fades in, shrinks and springs back with a bounce, deep space rings pulse out from the logo as if it were tapped, the Astr wordmark in the heading font fades in below, and when the app is ready the whole screen fades to Home. Here every duration is a step of the ladder and every curve is one of the orbit curves or the bouncy spring.
 
-<AppStartupTimeline />
+<StartupHandoff />
 
 <DocTable
   head={["Step", "Starts at (ms)", "Duration", "Curve", "What moves", "The app today"]}

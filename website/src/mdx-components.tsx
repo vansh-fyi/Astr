@@ -44,7 +44,7 @@ import { StopMatrix } from "@/components/docs/demos/stop-matrix";
 import { TypeScale, TypeTable } from "@/components/docs/demos/type-scale";
 import { DurationTable, EaseTable } from "@/components/docs/demos/time-demos";
 import { DurationLanes, EasingPlot, ResonanceDemo, SkewPlot, SpringPlot } from "@/components/docs/demos/time-demos-client";
-import { AppStartupTimeline } from "@/components/app/app-startup-timeline";
+import { StartupHandoff } from "@/components/docs/demos/startup-handoff";
 
 function MdxLink({ href = "", children, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement>) {
   if (href.startsWith("/"))
@@ -148,7 +148,7 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
     SkewPlot,
     SpringPlot,
     ResonanceDemo,
-    AppStartupTimeline,
+    StartupHandoff,
     p: ({ children }) => <p className="docs-description">{children}</p>,
     h3: ({ children }) => <h3>{children}</h3>,
     a: MdxLink,
