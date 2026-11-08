@@ -35,6 +35,8 @@
   border: var(--spacing-f1) solid var(--hair);
 }
 .app-stage.is-column { flex-direction: column; align-items: stretch; }
+/* A narrow docs column: the stage narrows its padding as .docs-preview does under the 610 breakpoint (--breakpoint-f610, written 609 as in docs.css), so the component keeps its width. */
+@container (max-width: 609px) { .app-stage { padding: var(--spacing-f21) var(--spacing-f13); } }
 
 .app-label-sm { font-size: var(--text-s-2); line-height: var(--text-s-2--line-height); letter-spacing: var(--text-s-2--letter-spacing); font-weight: 500; color: var(--c-muted); }
 .app-label-md { font-size: var(--text-s-1); line-height: var(--text-s-1--line-height); letter-spacing: var(--text-s-1--letter-spacing); font-weight: 500; color: var(--c-text); }
@@ -386,7 +388,8 @@
 .app-pg-range input { flex: 1; max-width: var(--container-f377); }
 .app-pg-range output { min-width: var(--spacing-f55); font-variant-numeric: tabular-nums; }
 .app-pg .app-stage { min-height: var(--spacing-f144); align-content: center; }
-@container (max-width: 38rem) { .app-pg-row { grid-template-columns: 1fr; } }
+/* A row goes to one column only when label and control cannot share it: under the 377 breakpoint (--breakpoint-f377). A query reads no token, so the value is written as the docs shell writes its 609. */
+@container (max-width: 376px) { .app-pg-row { grid-template-columns: 1fr; } }
 
 /* Science charts: a glass plot, readout cells, hour cells and the zone ladder. */
 .app-sci { flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; }
