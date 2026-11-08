@@ -382,9 +382,6 @@ function derive() {
     speedRatioSqrt: r9(Math.sqrt(speedRatio)),
     speedRatioSqrtPercent: r9((Math.sqrt(speedRatio) - 1) * 100),
     speedRatioSqrtNote: "the speed varies by this percent either side of the circular speed",
-    briefSpeedRatio: 1.0346,
-    briefSpeedRatioNote:
-      "the owner's working figure; it does not follow from e = 0.0167 (the computed value is used and the discrepancy is reported)",
     literalPathLength: {
       description: "path length of the ellipse from perihelion against mean anomaly, compared with a straight line",
       halfOrbit: {
