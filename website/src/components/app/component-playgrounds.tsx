@@ -51,18 +51,23 @@ const startupFailure = (v: Values) => v.long ? "Astr couldn’t start because th
 function StartupPreview({ values }: { values: Values }) {
   const [retried, setRetried] = useState(false);
   const [run, setRun] = useState(0);
+  const [leaving, setLeaving] = useState(false);
   const [finished, setFinished] = useState(false);
   const failed = values.state === "error" && !retried;
+  const startLeaving = useCallback(() => setLeaving(true), []);
   const finish = useCallback(() => setFinished(true), []);
-  const replay = () => { setRetried(false); setFinished(false); setRun((count) => count + 1); };
+  const replay = () => { setRetried(false); setLeaving(false); setFinished(false); setRun((count) => count + 1); };
+  // The hand-off: Home sits under the startup; when the exit starts, the Dialog scrim and the logo loader fade in over it.
   return <div className="app-startup-demo">
     <div className={`app-startup-frame${values.short ? " is-short" : ""}`}>
-      {finished
-        ? <div className="app-ui app-screen"><p className="app-label-md" role="status">Startup finished. Home appears here.</p></div>
-        : <AppStartup key={run} still={Boolean(values.still)} ready={Boolean(values.ready)} onFinished={finish}
+      <div className="app-ui app-handoff">
+        <div className="app-handoff-home app-screen"><div className="app-screen-body"><p className="app-label-md" role="status">Home appears here.</p></div></div>
+        {leaving && <div className="app-handoff-loading"><AppSpinner shape="logo" still={Boolean(values.still)} /></div>}
+        {!finished && <AppStartup key={run} still={Boolean(values.still)} ready={Boolean(values.ready)} onLeaving={startLeaving} onFinished={finish}
           status={values.state === "loading" || retried ? startupStatus(values) : undefined}
           failure={failed ? startupFailure(values) : undefined}
           onRetry={failed && values.retry ? () => setRetried(true) : undefined} />}
+      </div>
     </div>
     <AppButton variant="glass" size="sm" onClick={replay}>Replay</AppButton>
   </div>;
@@ -151,7 +156,7 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     controls: [{ kind: "segment", key: "state", label: "State", options: [{ value: "loading", label: "Loading" }, { value: "error", label: "Critical error" }, { value: "fallback", label: "No step named" }] }, { kind: "segment", key: "step", label: "Real step", options: startupSteps }, { kind: "toggle", key: "retry", label: "Retry can recover" }, { kind: "toggle", key: "long", label: "Long failure text" }, { kind: "toggle", key: "short", label: "Short screen" }, { kind: "toggle", key: "ready", label: "App is ready" }, { kind: "toggle", key: "still", label: "Still preview" }],
     initial: { state: "loading", step: "sky", retry: true, long: false, short: false, ready: false, still: false }, column: true,
     preview: (v) => <StartupPreview key={`${v.state}-${v.retry}-${v.long}`} values={v} />,
-    react: (v) => v.state === "error" ? `<AppStartup failure="${startupFailure(v)}"${v.retry ? " onRetry={retry}" : ""} ready={appReady} onFinished={showHome} />` : v.state === "loading" ? `<AppStartup status="${startupStatus(v)}" ready={appReady} onFinished={showHome} />` : "<AppStartup ready={appReady} onFinished={showHome} />",
+    react: (v) => v.state === "error" ? `<AppStartup failure="${startupFailure(v)}"${v.retry ? " onRetry={retry}" : ""} ready={appReady} onLeaving={showLoader} onFinished={showHome} />` : v.state === "loading" ? `<AppStartup status="${startupStatus(v)}" ready={appReady} onLeaving={showLoader} onFinished={showHome} />` : "<AppStartup ready={appReady} onLeaving={showLoader} onFinished={showHome} />",
     flutter: (v) => v.state === "error" ? `AstrStartup(logo: const AssetImage('assets/favicon/Icon.png'), failure: '${startupFailure(v)}'${v.retry ? ", onRetry: retry" : ""}, ready: appReady, onFinished: showHome)` : v.state === "loading" ? `AstrStartup(logo: const AssetImage('assets/favicon/Icon.png'), status: '${startupStatus(v)}', ready: appReady, onFinished: showHome)` : "AstrStartup(logo: const AssetImage('assets/favicon/Icon.png'), ready: appReady, onFinished: showHome)",
   },
   "list-row": {
