@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import "./app-ui.css";
 import { AppButton, AppIconTile, Glyph, type GlyphName } from "./app-icons";
-import { AppSpinner } from "./app-foundations";
+import { AppSpinner, AppPill, AppRatingBars } from "./app-foundations";
 import { AppBusyAction, AppStatus } from "./app-feedback";
 
 /** The dark app surface that every widget sits on. */
@@ -76,9 +76,9 @@ export function AppVisibilityCard({
       <div className="app-card-head">
         <span className="app-label-sm">VISIBILITY</span>
         {state === "loading" ? (
-          <span className="app-spinner" role="status" aria-label="Loading" />
+          <AppSpinner />
         ) : (
-          <span className={known ? "app-zone-pill" : "app-zone-pill is-quiet"}>{known ? `Zone ${zone}` : "No data"}</span>
+          <AppPill text={known ? `Zone ${zone}` : "No data"} quiet={!known} />
         )}
       </div>
       <div className="app-vis-body">
@@ -95,11 +95,7 @@ export function AppVisibilityCard({
           </>
         ) : null}
       </div>
-      <div className="app-rating">
-        {Array.from({ length: 5 }, (_, i) => (
-          <i key={i} className={i < bars ? "on" : undefined} />
-        ))}
-      </div>
+      <AppRatingBars lit={bars} />
     </div>
   );
 }
@@ -139,7 +135,7 @@ export function AppSkyHero({
   if (state === "loading") {
     return (
       <div className="app-ui app-hero">
-        <span className="app-spinner" role="status" aria-label="Loading" />
+        <AppSpinner />
         <span className="app-hero-cause">Reading the sky</span>
       </div>
     );
@@ -222,7 +218,7 @@ export function AppMoonCard({
       <div className="app-card-head">
         <span className="app-label-sm">MOON</span>
         {state === "loading" ? (
-          <span className="app-spinner" role="status" aria-label="Loading" />
+          <AppSpinner />
         ) : state === "data" ? (
           <span className="app-label-sm" style={{ color: "var(--c-text)" }}>{lit}%</span>
         ) : null}
@@ -274,21 +270,21 @@ export function AppConditionsCard({
   title = "Tonight",
   subtitle = "8 dark hours, moon down",
   cloud = 12,
-  timesState = "data",
   cloudState = "data",
   cloudMessage,
   onCloudRetry,
   times = { sunrise: "06:12", sunset: "18:47", moonrise: "21:30", moonset: "08:02" },
+  timesState = "data",
 }: {
   title?: string;
   subtitle?: string;
   cloud?: number | null;
-  /** The four cells' state: loading while the day's times are calculated, unavailable when that failed. */
-  timesState?: AppTimeCellState;
   cloudState?: "data" | "loading" | "error";
   cloudMessage?: string;
   onCloudRetry?: () => void;
   times?: { sunrise?: string; sunset?: string; moonrise?: string; moonset?: string };
+  /** The four cells' state: loading while the day's times are calculated, unavailable when that failed. */
+  timesState?: AppTimeCellState;
 }) {
   return (
     <div className="app-ui app-card is-conditions">
@@ -347,7 +343,7 @@ export function AppHighlights({
       <div className="app-card-head">
         <span className="app-label-sm">TONIGHT&apos;S HIGHLIGHTS</span>
         {shown === "loading" ? (
-          <span className="app-spinner" role="status" aria-label="Loading" />
+          <AppSpinner />
         ) : shown === "data" && window ? (
           <span className="app-label-sm">{window}</span>
         ) : null}
@@ -393,6 +389,10 @@ export function AppSkyState({ state, note }: { state: SkyStateKey; note?: string
         <div className="app-heading">{label}</div>
         {note && <div className="app-label-sm">{note}</div>}
       </div>
+    </div>
+  );
+}
+
 /** Operating-system reduced motion, read without an effect so the first render is already right. */
 function useReducedMotion() {
   return useSyncExternalStore(
@@ -410,10 +410,6 @@ function useReducedMotion() {
 const STARTUP_SEQUENCE_MS = 1450;
 const STARTUP_EXIT_MS = 300;
 
-    </div>
-  );
-}
-
 /**
  * Startup (`AstrStartup`): the actual app icon at 89 and the Astr wordmark at step 4 over the deep space 300
  * extinction sky. The logo fades in, dips to the mark size with a tap and springs back with one overshoot while a
@@ -421,8 +417,12 @@ const STARTUP_EXIT_MS = 300;
  * real-work status show while the app is not ready. When the sequence has run and `ready` is true the whole screen
  * fades out and `onFinished` is called once. Without `ready` and `onFinished` the composition plays and holds.
  * A critical failure replaces the star and the status and never exits. Still or reduced motion shows the final
-  ready?: boolean; onFinished?: () => void;
  * brand at once and a ready app finishes with no fade.
+ */
+export function AppStartup({ status, failure, onRetry, retryLabel = "Retry", logo = "/astr-icon.png", still = false, ready = false, onFinished }: {
+  status?: string; failure?: string; onRetry?: () => void; retryLabel?: string; logo?: string; still?: boolean;
+  ready?: boolean; onFinished?: () => void;
+}) {
   const reduced = useReducedMotion();
   const calm = still || reduced;
   const [ran, setRan] = useState(false);
@@ -441,10 +441,6 @@ const STARTUP_EXIT_MS = 300;
     const timer = setTimeout(() => finished.current?.(), calm ? 0 : STARTUP_EXIT_MS);
     return () => clearTimeout(timer);
   }, [exiting, calm]);
- */
-export function AppStartup({ status, failure, onRetry, retryLabel = "Retry", logo = "/astr-icon.png", still = false, ready = false, onFinished }: {
-  status?: string; failure?: string; onRetry?: () => void; retryLabel?: string; logo?: string; still?: boolean;
-}) {
   return (
     <div className={`app-ui app-startup${still ? " is-still" : ""}${ready && !failure ? " is-ready" : ""}${leaving ? " is-leaving" : ""}`}>
       <div className="app-startup-sky gradient-extinction" aria-hidden="true" />
