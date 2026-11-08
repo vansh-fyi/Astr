@@ -65,9 +65,12 @@ const KINDS = [
 ] as const satisfies readonly { key: string; kind: OrbitKind; label: string; token: string; css: string }[];
 type KindKey = (typeof KINDS)[number]["key"];
 
-/* Plot geometry, from the Fibonacci tokens: a 233 square plot (144 + 89) with room for labels. */
-const W = F.f144 + F.f89;
-const PAD = { l: F.f55, r: F.f21, t: F.f21, b: F.f34 };
+/*
+ * Plot geometry, from the Fibonacci tokens. The viewBox is as wide as the plot is drawn at its widest (the 377 container
+ * cap: 55 + 144 + 144 + 34), so it renders at scale 1 and the labels (10), dots and strokes keep their token sizes.
+ */
+const W = F.f144 + F.f144;
+const PAD = { l: F.f55, r: F.f34, t: F.f21, b: F.f34 };
 const VBW = PAD.l + W + PAD.r;
 const VBH = PAD.t + W + PAD.b;
 const px = (x: number): number => PAD.l + x * W;
@@ -84,12 +87,12 @@ function Legend({ lines }: { lines: readonly Line[] }) {
     <ul className="docs-time-legend">
       {lines.map((l) => (
         <li key={l.label}>
-          <svg viewBox={`0 0 ${F.f55} ${F.f13}`} aria-hidden="true">
+          <svg viewBox={`0 0 ${F.f55} ${F.f21}`} aria-hidden="true">
             <line
               x1={F.f3}
               x2={F.f55 - F.f3}
-              y1={F.f8}
-              y2={F.f8}
+              y1={F.f21 / 2}
+              y2={F.f21 / 2}
               stroke={l.colour}
               strokeWidth={l.width}
               strokeDasharray={l.dash}
@@ -353,10 +356,11 @@ const NEIGHBOURS: Record<Base, readonly [number, number, number]> = {
   f144: [TIME.f55, TIME.f89, TIME.f144],
   f89: [TIME.f34, TIME.f55, TIME.f89],
 };
-const TRACKS = [F.f21, F.f34, F.f55] as const;
+const TRACKS = [F.f55, F.f89, F.f144] as const;
 const DOTS = [F.f3, F.f5, F.f8] as const;
 const PHASES = [180, 0, 0] as const;
-const RES = F.f55 * 2 + F.f21;
+/* The viewBox is as wide as the drawing renders (the 377 cap: 144 + 144 + 89), so dots (3, 5, 8) and strokes keep their token sizes. */
+const RES = F.f144 * 2 + F.f89;
 
 /** Three dots on three tracks, with the resonance angle read out live. */
 export function ResonanceDemo() {
@@ -437,8 +441,8 @@ export function ResonanceDemo() {
         <ul className="docs-time-legend">
           {periods.map((period, i) => (
             <li key={i}>
-              <svg viewBox={`0 0 ${F.f21} ${F.f21}`} aria-hidden="true">
-                <circle cx={F.f21 / 2} cy={F.f21 / 2} r={DOTS[i]} fill={i === 1 ? "none" : stop("space-grey-50")} stroke={stop("space-grey-50")} strokeWidth={F.f2} />
+              <svg viewBox={`0 0 ${F.f55} ${F.f21}`} aria-hidden="true">
+                <circle cx={F.f55 / 2} cy={F.f21 / 2} r={DOTS[i]} fill={i === 1 ? "none" : stop("space-grey-50")} stroke={stop("space-grey-50")} strokeWidth={F.f2} />
               </svg>
               <span>
                 {["Inner", "Middle", "Outer"][i]} track, period{" "}

@@ -1104,6 +1104,14 @@
       font-weight: 500;
       color: var(--docs-muted);
     }
+    /* A table whose rows have a head (th scope row) shows it as the heading of the stacked block. */
+    .docs-table[data-stack] th[scope="row"] {
+      display: block;
+      padding: var(--spacing-f3) 0;
+      border-bottom: 0;
+      color: var(--docs-text-strong);
+      white-space: normal;
+    }
     .docs-tiles {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
@@ -1435,33 +1443,29 @@
     fill: var(--docs-text-secondary);
     font-family: var(--docs-font);
   }
+  /* A key is a left aligned list on two columns: the line samples (f55) form one column and a long entry wraps under its own text. The block sits centred under the plot. */
   .docs-time-legend {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--spacing-f5) var(--spacing-f21);
+    display: grid;
+    gap: var(--spacing-f5);
+    width: fit-content;
+    max-width: 100%;
     margin: 0;
     padding: 0;
     list-style: none;
+    text-align: left;
     font-size: var(--text-s-1);
     line-height: var(--text-s0--line-height);
     color: var(--docs-text-secondary);
   }
   .docs-time-legend li {
-    display: flex;
+    display: grid;
+    grid-template-columns: var(--spacing-f55) minmax(0, 1fr);
     align-items: center;
-    gap: var(--spacing-f8);
+    gap: var(--spacing-f13);
   }
   .docs-time-legend svg {
-    flex: none;
     width: var(--spacing-f55);
-    height: var(--spacing-f13);
-  }
-  .docs-time-table code {
-    white-space: nowrap;
-  }
-  .docs-time-ease td code {
-    white-space: normal;
+    height: var(--spacing-f21);
   }
   .docs-time-readout {
     margin: 0;
@@ -1473,10 +1477,12 @@
     color: var(--docs-text-strong);
     font-variant-numeric: tabular-nums;
   }
+  /* The group is centred in its frame like the plots; label and track keep their width and line up on the left of the group. */
   .docs-time-lanes {
     display: grid;
     gap: var(--spacing-f13);
-    width: 100%;
+    width: fit-content;
+    max-width: 100%;
     justify-items: start;
   }
   .docs-time-lane {
@@ -1484,7 +1490,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--spacing-f8) var(--spacing-f21);
-    width: 100%;
   }
   .docs-time-lane-label {
     flex: none;

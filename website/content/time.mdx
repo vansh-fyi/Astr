@@ -84,11 +84,22 @@ The literal path-length curve, the distance travelled along the ellipse against 
 
 **The shape that does exist.** Seen edge-on, a circular orbit at uniform speed is a sine: the position along one axis is $(1-\cos\theta)/2$, which starts slowly, speeds up and slows again. A quarter orbit is an ease in or an ease out, and a half orbit is an ease in and out. For the real orbit the angle comes from the Kepler equation, solved by Newton iteration:
 
-$$ M = E - e\sin E, \qquad h(u) = \frac{1-\cos E}{2} \quad\text{with } M = \pi u $$
+$$
+\begin{aligned}
+M &= E - e\sin E, \\
+h(u) &= \frac{1-\cos E}{2} \quad\text{with } M = \pi u
+\end{aligned}
+$$
 
 Progress along the axis from perihelion is $h(u)$. The three curves, each running from 0 to 1 over the unit interval, are
 
-$$ \text{in}(u) = \frac{h(u/2)}{h(1/2)}, \qquad \text{out}(u) = \frac{h\left(\tfrac12 + \tfrac u2\right) - h\left(\tfrac12\right)}{1 - h\left(\tfrac12\right)}, \qquad \text{in-out}(u) = h(u) $$
+$$
+\begin{aligned}
+\text{in}(u) &= \frac{h(u/2)}{h(1/2)}, \\
+\text{out}(u) &= \frac{h\left(\tfrac12 + \tfrac u2\right) - h\left(\tfrac12\right)}{1 - h\left(\tfrac12\right)}, \\
+\text{in-out}(u) &= h(u)
+\end{aligned}
+$$
 
 where $h(1/2) = 0.5083$ (a circle gives exactly one half). Each is fitted by a CSS cubic-bezier by least squares, with the end points fixed, all four free numbers within 0 and 1 and the control numbers rounded to three decimals. Keeping the vertical numbers within 0 and 1 is a design choice: the spring owns overshoot. The fit is made by the quoted script (see Usage), and this page claims nothing the mathematics does not give.
 
