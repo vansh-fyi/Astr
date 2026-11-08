@@ -12,7 +12,7 @@ export const meta = {
   ],
 };
 
-<DocSection id="preview" title="Preview" description="The first bar shows data. The second is the error with no Retry: the message stands alone at the trailing edge. The third is the error with Retry in a column no wider than 233 (AstrLayout.w233, the --container-f233 token), where the group wraps onto its own line and still sits at the trailing edge.">
+<DocSection id="preview" title="Preview" description="The first bar shows data. The second is the error with no Retry: the message stands alone at the trailing edge. The third is the compact error (a proposal, with no Flutter mirror yet) in a column no wider than 233 (AstrLayout.w233, the --container-f233 token): it says just Unavailable (without the info glyph) and Retry is the icon tile, so the group fits on the label's line and still sits at the trailing edge.">
 
 <Gallery column>
   <AppCloudBar value={45} />
@@ -52,14 +52,14 @@ SizedBox(
 <AppCloudBar value={null} state="error" message="Weather unavailable" onRetry={retry} />
 {/* No onRetry: the message stands alone, with no Retry word or control. */}
 <AppCloudBar value={null} state="error" message="Weather unavailable" />
-{/* Narrow column: the group wraps onto its own line, still at the trailing edge. */}
+{/* Narrow column (a proposal): compact says Unavailable and Retry is the icon tile, so it fits on the label's line. */}
 <AppFrame width="f233">
-  <AppCloudBar value={null} state="error" message="Weather unavailable" onRetry={retry} />
+  <AppCloudBar value={null} state="error" onRetry={retry} compact />
 </AppFrame>`} />
 
 <ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AppCloudBar"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-cloudbar", ".app-cloudbar-head", ".app-cloudbar-track", ".app-cloudbar-fill", ".app-cloudbar-track.is-unavailable", ".app-cloudbar-problem", ".app-cloudbar-message", ".app-cloudbar-message > svg", ".app-cloudbar-error", ".app-cloudbar-retry", ".app-spinner"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-cloudbar", ".app-cloudbar-head", ".app-cloudbar-track", ".app-cloudbar-fill", ".app-cloudbar-track.is-unavailable", ".app-cloudbar-problem", ".app-cloudbar-message", ".app-cloudbar-message > svg", ".app-cloudbar-error", ".app-cloudbar.is-compact .app-cloudbar-head", ".app-cloudbar.is-compact .app-cloudbar-problem", ".app-cloudbar-retry", ".app-spinner"]} />
 </CodeTabs>
 
 <DocNote>ConditionsCard compares the captured scientific input before showing cloud data. Changed input shows the shared spinner and empty track immediately; reduced motion holds the ring still. Same-input refreshes remain quiet. On failure the empty track remains at magnitude two, with the existing Cupertino circled-info icon and factual message grouped in the muted Space Grey role, followed by the inline Retry action only when a callback is supplied. Retry is offered only for a recoverable failure: unsupported coverage is not a transient outage, so its message stands alone with no Retry word and no dimmed control (D-18). The decorative icon is f13, its gap to the message is f8, and the pair-to-Retry gap is f21: tighter within the pair, skipping a Fibonacci step between separate groups. The message group and the Retry form one trailing group that sits at the trailing (right) edge of the card in every case: beside the label when it fits, on its own right-aligned line when it wraps (the label stays at the leading edge), and at 200 percent text. With no callback the message alone is right-aligned. The web does this with margin-inline-start auto on the group, and the Flutter bar keeps the same rule: a group that wraps is never left at the leading edge. Long messages wrap naturally. Without a callback nothing Retry-shaped is drawn, and the bar is the same height as the data bar. Retry invokes the supplied callback; the app refreshes the selected location through WeatherNotifier.refresh. Retry has no minimum width, minimum height or filled hover/pressed chrome. Its text footprint does not change row geometry; long messages may wrap naturally. Web expands its pointer area transparently without affecting layout. Flutter uses the existing keyboard/semantics pressable at the natural inline text footprint, since its existing hit-target wrapper would enlarge layout. The playground demonstrates recovery using its selected example percentage; it does not fetch live weather. No exclamation icon or fabricated zero is shown. The web Glyph path is extracted from the existing cupertino_icons 1.0.8 font U+F44C, matching CupertinoIcons.info_circle; no new glyph was drawn. <a href="/licenses/cupertino-icons.txt">MIT licence and attribution</a>.</DocNote>

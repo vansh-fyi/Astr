@@ -122,6 +122,10 @@
 .app-cloudbar-message { display: inline-flex; align-items: center; min-width: 0; gap: var(--spacing-f8); color: var(--c-muted); }
 .app-cloudbar-message > svg { width: var(--spacing-f13); height: var(--spacing-f13); flex-shrink: 0; fill: currentColor; }
 .app-cloudbar-error { font-size: var(--text-s-1); line-height: var(--text-s-1--line-height); letter-spacing: var(--text-s-1--letter-spacing); color: var(--c-muted); }
+.app-cloudbar.is-compact .app-cloudbar-head { flex-wrap: nowrap; gap: var(--spacing-f3); }
+.app-cloudbar.is-compact .app-cloudbar-head > .app-label-md { flex: none; white-space: nowrap; }
+.app-cloudbar.is-compact .app-cloudbar-problem { flex-wrap: nowrap; gap: var(--spacing-f5); }
+.app-cloudbar.is-compact .app-cloudbar-message > svg { display: none; }
 .app-cloudbar-retry { position: relative; display: inline; font: inherit; font-size: var(--text-s-1); line-height: var(--text-s-1--line-height); letter-spacing: var(--text-s-1--letter-spacing); color: var(--c-text); text-decoration: underline; padding: 0; border: none; background: transparent; cursor: pointer; }
 .app-cloudbar-retry::after { content: ""; position: absolute; top: 50%; left: 50%; width: 100%; height: 100%; min-width: var(--spacing-f55); min-height: var(--spacing-f55); transform: translate(-50%, -50%); }
 .app-cloudbar-retry:enabled:hover { text-decoration-thickness: var(--spacing-f2); }

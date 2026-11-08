@@ -15,20 +15,24 @@ export function AppStage({ children, column }: { children: ReactNode; column?: b
  * CloudBar from cloud_bar.dart: label, percentage, and an 8 dp track with the glowing fill.
  * In the error state Retry is drawn only when `onRetry` is supplied: without a callback the message stands alone.
  */
-export function AppCloudBar({ value, state = "data", message, onRetry }: {
+export function AppCloudBar({ value, state = "data", message, onRetry, compact = false }: {
   value: number | null;
   state?: "data" | "loading" | "error";
   message?: string;
   onRetry?: () => void;
+  /** The short form for a narrow column (a proposal, no Flutter mirror yet): the error says just "Unavailable" and Retry is the icon tile, so the group fits beside the label. */
+  compact?: boolean;
 }) {
   return (
-    <div className="app-ui app-cloudbar">
+    <div className={`app-ui app-cloudbar${compact ? " is-compact" : ""}`}>
       <div className="app-cloudbar-head">
         <span className="app-label-md">Cloud Cover</span>
         {state === "loading" || (state === "data" && value === null) ? <AppSpinner /> : state === "error" ? (
           <span className="app-cloudbar-problem">
-            <span className="app-cloudbar-message"><Glyph name="info-circle" /><span className="app-cloudbar-error">{message ?? "Weather unavailable"}</span></span>
-            {onRetry && <button type="button" className="app-cloudbar-retry" onClick={onRetry}>Retry</button>}
+            <span className="app-cloudbar-message"><Glyph name="info-circle" /><span className="app-cloudbar-error">{compact ? "Unavailable" : message ?? "Weather unavailable"}</span></span>
+            {onRetry && (compact
+              ? <AppIconTile glyph="replay" size="sm" label="Retry" onClick={onRetry} />
+              : <button type="button" className="app-cloudbar-retry" onClick={onRetry}>Retry</button>)}
           </span>
         ) : <span className="app-label-md">{Math.round(value!)}%</span>}
       </div>
@@ -180,7 +184,7 @@ export function AppFrame({ width, height, children }: { width?: "f233"; height?:
 export function AppCloudBarNarrow() {
   return (
     <AppFrame width="f233">
-      <AppCloudBar value={null} state="error" message="Weather unavailable" onRetry={() => undefined} />
+      <AppCloudBar value={null} state="error" onRetry={() => undefined} compact />
     </AppFrame>
   );
 }
