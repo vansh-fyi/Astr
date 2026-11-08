@@ -255,6 +255,19 @@ What the adoption task must do, when the owner asks for it:
 3. Implement the spring as a Dart `Curve` that is valid at f89 only, and the dip as a scale.
 4. Update `AstrStartup`, `AppStartup`, the Screen page and the component pages that state a duration, and extend the playground.
 
+**Timing lines proposed for pages this task did not edit.** The Pressable, Sheet and Screen pages are the owner's uncommitted pages, so they are not edited here. These are the lines to add when the owner takes them in.
+
+<DocTable
+  head={["Page", "What it says today", "Proposed Timing line (a proposal)"]}
+  rows={[
+    ["Screen", "The startup rows (0 to 300 ms, 300 to 450, 450 to 1050, 450 to 1450, 450 to 750, from 750) and a fixed brand sequence of 1450 ms with the exit ending at 1750 ms", "**Timing (proposal).** On the time ladder the introduction ends at 1344 ms and the exit ends at 1752 ms at the earliest; see [Time](/time#startup)."],
+    ["Pressable", "The press builder supplies a `duration`, and no value is stated", "**Timing (proposal).** Press, hover and focus feedback take f13 or f21 on `--ease-orbit-out`; reduced motion removes the movement and keeps the glow; see [Time](/time#rules)."],
+    ["Sheet", "The sheet drags and snaps between shares, and no duration is stated", "**Timing (proposal).** A snap between shares is a transition: f55 on `--ease-orbit-in-out`; see [Time](/time#rules)."],
+  ]}
+/>
+
+Edited in this task: the Spinner page gained one Timing line, because its one second turn is not on the ladder. Left untouched because they state no motion duration that the rule contradicts: Toast (its only time value is the optional expiry, which is not a movement), Dialog and Status.
+
 </DocSection>
 
 <DocSection id="usage" title="Usage">

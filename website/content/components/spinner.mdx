@@ -12,6 +12,8 @@ export const meta = {
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-spinner", ".app-spinner.is-star", ".app-spinner.is-star > svg", ".app-spinner.is-still"]} />
 </CodeTabs>
 The star is the `star` glyph of the shared icon set, the exact `CupertinoIcons.star_fill` outline that Flutter draws, so both platforms show the same shape. Flutter draws the ring as a progress indicator: it turns as the platform's indeterminate ring, and under reduced motion it holds a fixed arc. The web ring is a border with one transparent side.
+
+**Timing (proposal).** The one second turn in the Turn row below is not on the time ladder. Proposed: a continuous uniform rotation is linear, one turn per f89, 840 ms; see [Time](/time#rules).
 </DocSection>
 <DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
   ["AppSpinner()", "const AstrSpinner()", "No required parameters. Announces Loading."],
