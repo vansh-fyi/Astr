@@ -1320,6 +1320,158 @@
   }
 }
 
+@layer components {
+  /* Time page demos: duration lanes, easing, skew, spring and resonance plots. Tokens only. */
+  .docs-time-figure {
+    display: grid;
+    justify-items: center;
+    gap: var(--spacing-f13);
+    width: 100%;
+  }
+  .docs-time-plot {
+    display: block;
+    width: 100%;
+    max-width: var(--container-f377);
+    height: auto;
+  }
+  .docs-time-plot text {
+    fill: var(--docs-text-secondary);
+    font-family: var(--docs-font);
+  }
+  .docs-time-legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--spacing-f5) var(--spacing-f21);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-s-1);
+    line-height: var(--text-s0--line-height);
+    color: var(--docs-text-secondary);
+  }
+  .docs-time-legend li {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-f8);
+  }
+  .docs-time-legend svg {
+    flex: none;
+    width: var(--spacing-f55);
+    height: var(--spacing-f13);
+  }
+  .docs-time-readout {
+    margin: 0;
+    font-size: var(--text-s0);
+    color: var(--docs-text-secondary);
+    text-align: center;
+  }
+  .docs-time-readout strong {
+    color: var(--docs-text-strong);
+    font-variant-numeric: tabular-nums;
+  }
+  .docs-time-lanes {
+    display: grid;
+    gap: var(--spacing-f13);
+    width: 100%;
+    justify-items: start;
+  }
+  .docs-time-lane {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-f8) var(--spacing-f21);
+    width: 100%;
+  }
+  .docs-time-lane-label {
+    flex: none;
+    min-width: var(--spacing-f89);
+    font-size: var(--text-s-1);
+    color: var(--docs-text-secondary);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .docs-time-lane-label strong {
+    color: var(--docs-text-strong);
+  }
+  .docs-time-track {
+    position: relative;
+    display: block;
+    flex: none;
+    width: calc(var(--spacing-f144) + var(--spacing-f8));
+    max-width: 100%;
+    height: var(--spacing-f8);
+    border-radius: var(--radius-full);
+    background: var(--docs-glass-hover);
+  }
+  .docs-time-stop {
+    position: absolute;
+    top: calc(-1 * var(--spacing-f3));
+    left: calc(var(--docs-time-run) + var(--spacing-f8));
+    width: var(--spacing-f1);
+    height: calc(var(--spacing-f8) + 2 * var(--spacing-f3));
+    background: var(--docs-muted);
+  }
+  .docs-time-dot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--spacing-f8);
+    height: var(--spacing-f8);
+    border-radius: var(--radius-full);
+    background: var(--docs-text-strong);
+    transform: translateX(0);
+    transition: transform var(--docs-time-dur) var(--ease-orbit-in-out);
+  }
+  .docs-time-lanes[data-end="true"] .docs-time-dot {
+    transform: translateX(var(--docs-time-run));
+  }
+  .docs-time-race {
+    display: grid;
+    justify-items: center;
+    gap: var(--spacing-f5);
+    font-size: var(--text-s-1);
+    color: var(--docs-text-secondary);
+  }
+  .docs-time-race-track {
+    position: relative;
+    display: block;
+    width: calc(var(--spacing-f144) + var(--spacing-f55));
+    max-width: 100%;
+    height: var(--spacing-f13);
+  }
+  .docs-time-race-track::before {
+    content: "";
+    position: absolute;
+    top: calc(50% - var(--spacing-f1));
+    left: 0;
+    right: 0;
+    height: var(--spacing-f2);
+    border-radius: var(--radius-full);
+    background: var(--docs-glass-hover);
+  }
+  .docs-time-ball {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--spacing-f13);
+    height: var(--spacing-f13);
+    border-radius: var(--radius-full);
+    background: var(--docs-text-strong);
+    transform: translateX(0);
+    transition: transform var(--time-f89) var(--docs-time-ease);
+  }
+  .docs-time-race-track[data-end="true"] .docs-time-ball {
+    transform: translateX(var(--spacing-f144));
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .docs-time-dot,
+    .docs-time-ball {
+      transition: none;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .docs-root *,
   .docs-root *::before,
