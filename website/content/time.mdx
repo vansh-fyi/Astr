@@ -1,0 +1,221 @@
+export const meta = {
+  title: "Time",
+  group: "Proportion system",
+  description:
+    "A proposal: durations from the spacing steps by Kepler's third law, easing curves from the orbit of the Earth, a spring from a damped oscillator and ambient loops from the Laplace resonance.",
+  sections: [
+    { id: "duration", title: "The duration rule" },
+    { id: "ladder", title: "The ladder" },
+    { id: "easing", title: "Easing from the orbit" },
+    { id: "skew", title: "The Kepler skew" },
+    { id: "spring", title: "The spring" },
+    { id: "resonance", title: "Ambient loops" },
+    { id: "rules", title: "Rules" },
+    { id: "usage", title: "Usage" },
+  ],
+};
+
+<DocSection id="duration" title="The duration rule">
+
+Every animation needs a duration and a curve. Without a rule they are free numbers, chosen one at a time. This page derives them from the spacing scale, so motion has the same proportion as the sizes it moves across.
+
+<DocNote>
+
+**Proposal.** Everything on this page is a proposal for owner review. The app does not use it yet, and there is no Dart mirror yet, by design: the tokens sit in `scale.css`, where the scale check demands none. Measurements are labelled with what they are measured over. Claims that were not checked against a primary source are marked unverified.
+
+</DocNote>
+
+Kepler's third law says the square of an orbital period grows with the cube of the orbit's size:
+
+$$ T^2 = \frac{4\pi^2}{GM}\,a^3 \qquad\Longrightarrow\qquad T \propto a^{3/2} $$
+
+The rule borrows that proportion. A motion that spans spacing step $f_N$ takes one millisecond times $f_N$ raised to the power three halves:
+
+$$ T(f_N) = 1\,\text{ms} \times f_N^{3/2} $$
+
+The screen is not an orbit. The spacing step stands in for the orbit size by convention, so that a larger move takes proportionally longer. This is a proportion rule borrowed from the law, not physics (a proposal).
+
+The spacing steps are Fibonacci numbers, so consecutive steps have the ratio $\varphi$ and consecutive durations have the ratio
+
+$$ \varphi^{3/2} = 2.058 $$
+
+Durations are rounded to the nearest whole millisecond. The finest display interval in use is 120 Hz, which is 8.33 ms, so sub-millisecond differences cannot be seen, and whole numbers mirror exactly into a Dart `Duration` later. After rounding, the ratio between consecutive interface steps stays within 0.76 percent of $\varphi^{3/2}$. The largest step is $144^{3/2} = 12^3 = 1728$ ms.
+
+</DocSection>
+
+<DocSection id="ladder" title="The ladder">
+
+<DurationTable />
+
+The interface steps are f13 to f144: 47, 96, 198, 408, 840 and 1728 ms. The steps f1 to f8 are 1, 3, 5, 11 and 23 ms. At 60 Hz the longest of them is 1.38 frames, which reads as a cut rather than a movement, so they are shown for the derivation only and are not for the interface.
+
+<DocTable
+  head={["Class", "Steps", "Use (guidance, a proposal)"]}
+  rows={[
+    ["Feedback", "f13, f21", "A response to touch: a press, a toggle, a focus change."],
+    ["Transition", "f34, f55", "A surface changing while the user waits: a sheet, a dialog, a list entering. Never above f55."],
+    ["Ambient and brand", "f89, f144", "Nobody is waiting: the startup sequence, a loop, a long fade."],
+  ]}
+/>
+
+<DurationLanes />
+
+</DocSection>
+
+<DocSection id="easing" title="Easing from the orbit">
+
+The finding comes first. The Earth's orbit has eccentricity $e = 0.0167$, which is nearly a circle, and a literal speed curve from it is useless as an ease.
+
+The vis-viva equation gives the speed at distance $r$ from the Sun on an orbit of semi-major axis $a$:
+
+$$ v^2 = GM\left(\frac{2}{r} - \frac{1}{a}\right) $$
+
+At perihelion $r = a(1-e)$ and at aphelion $r = a(1+e)$. With the IAU nominal values of $GM$ and the astronomical unit (unverified: these constants were not re-checked against a primary source here) the speeds are 30.29 km/s and 29.29 km/s. Their ratio is
+
+$$ \frac{v_{\text{peri}}}{v_{\text{aph}}} = \frac{1+e}{1-e} = 1.0340 $$
+
+The owner's working figure was 1.0346. That does not follow from $e = 0.0167$, so it is an arithmetic slip, and the computed 1.0340 is used. The speed varies by $\sqrt{1.0340} = 1.0168$ either side of the circular speed, which is plus or minus 1.7 percent.
+
+Kepler's second law says equal areas are swept in equal times. The mean anomaly $M$ is proportional to the swept area, so it grows uniformly with time: it is the clock, and a uniform rotation is its natural curve (linear).
+
+The literal path-length curve, the distance travelled along the ellipse against time, is therefore almost a straight line. Its greatest distance from linear is 0.53 percent over the half orbit (mean anomaly 0 to $\pi$, as a fraction of the half-orbit path length) and 0.27 percent over the full orbit (0 to $2\pi$, as a fraction of the full-orbit path length). Normalising the speed wobble to run from 0 to 1 would give a cosine, but only by magnifying a 3.4 percent change about thirty times, which is not what the Earth does. The literal curve is not an ease.
+
+**The shape that does exist.** Seen edge-on, a circular orbit at uniform speed is a sine: the position along one axis is $(1-\cos\theta)/2$, which starts slowly, speeds up and slows again. A quarter orbit is an ease in or an ease out, and a half orbit is an ease in and out. For the real orbit the angle comes from the Kepler equation, solved by Newton iteration:
+
+$$ M = E - e\sin E, \qquad h(u) = \frac{1-\cos E}{2} \quad\text{with } M = \pi u $$
+
+Progress along the axis from perihelion is $h(u)$. The three curves, each running from 0 to 1 over the unit interval, are
+
+$$ \text{in}(u) = \frac{h(u/2)}{h(1/2)}, \qquad \text{out}(u) = \frac{h\left(\tfrac12 + \tfrac u2\right) - h\left(\tfrac12\right)}{1 - h\left(\tfrac12\right)}, \qquad \text{in-out}(u) = h(u) $$
+
+where $h(1/2) = 0.5083$ (a circle gives exactly one half). Each is fitted by a CSS cubic-bezier by least squares, with the end points fixed, all four free numbers within 0 and 1 and the control numbers rounded to three decimals. Keeping the vertical numbers within 0 and 1 is a design choice: the spring owns overshoot. The fit is made by the quoted script (see Usage), and this page claims nothing the mathematics does not give.
+
+<EaseTable />
+
+<EasingPlot />
+
+</DocSection>
+
+<DocSection id="skew" title="The Kepler skew">
+
+The eccentricity bends each profile away from the pure sine of a circular orbit. The skew is the Kepler profile minus the sine reference, as a fraction of the 0 to 1 range, over $u$ in $[0, 1]$ at 2001 points.
+
+<SkewPlot />
+
+The greatest skew is 0.0083 for the half orbit and 0.0043 and 0.0041 for the quarter orbits. It moves the control numbers by up to 0.007 (the in-out token is cubic-bezier(0.357, 0, 0.629, 1) where the sine fit is cubic-bezier(0.364, 0, 0.636, 1)). The in-out token is slightly asymmetric for that reason: it starts at perihelion.
+
+The skew is real but visually negligible. It is included because the true Kepler equation was asked for, and it answers the obvious question: what the eccentricity does to the curve is almost nothing.
+
+</DocSection>
+
+<DocSection id="spring" title="The spring">
+
+<DocNote>
+
+**Proposal.** The spring is a design choice built on a standard physical model. Nothing here is measured from the sky.
+
+</DocNote>
+
+A spring for a one-time tap is the step response of a damped harmonic oscillator:
+
+$$ \ddot{x} + 2\zeta\omega_0\dot{x} + \omega_0^2 x = \omega_0^2, \qquad \omega_0 = \frac{2\pi}{T_0} $$
+
+The natural period is $T_0 = 408$ ms, which is f55. The damping ratios are on the golden scale. For $0 < \zeta < 1$ the first overshoot is
+
+$$ \exp\left(\frac{-\pi\zeta}{\sqrt{1-\zeta^2}}\right) $$
+
+<DocTable
+  head={["Spring", "Damping ratio", "Overshoot", "Then", "Within 1/34 from"]}
+  rows={[
+    ["Bouncy `--ease-spring`", "$\\varphi^{-2} = 0.382$", "27.3 percent", "7.5 percent below the target, then 2.0 percent above", "532 ms"],
+    ["Soft `--ease-spring-soft`", "$\\varphi^{-1} = 0.618$", "8.5 percent", "0.7 percent below the target", "370 ms"],
+  ]}
+  caption="One part in 34 is one pixel of the 34 pixel travel from spacing 55 to spacing 89. Each figure is a fraction of the target value."
+/>
+
+<SpringPlot />
+
+CSS cannot express a spring, so it is delivered as a `linear()` easing list. The list is sampled over a horizon of f89, which is 840 ms, and stretched to the unit interval. It has 101 points for the bouncy spring and 100 for the soft one, and linear interpolation between them stays within 0.002 of the true response (a fraction of the 0 to 1 range, 21 points per segment, over the 840 ms horizon).
+
+The last sample is snapped to exactly 1. The bouncy response at 840 ms is 0.9958, so the snapped end carries an error of 0.0042 of the 0 to 1 range at the end of the horizon. The soft response there is 1.0004, an error of 0.0004.
+
+**The token is valid only with a duration of f89, 840 ms.** Because the list is stretched over the horizon, any other duration changes the effective natural period. Both tokens were built through the webpack and Turbopack production builds and the declarations were read back from the output and compared with the data, so they are delivered as CSS tokens.
+
+</DocSection>
+
+<DocSection id="resonance" title="Ambient loops">
+
+<DocNote>
+
+**Proposal.** The loop rule is a design choice. The astronomy it borrows is checked below, with what could not be checked marked unverified.
+
+</DocNote>
+
+Jupiter's moons Io, Europa and Ganymede are locked in a 1:2:4 resonance. Their mean motions $n = 360^\circ / P$ satisfy the Laplace relation
+
+$$ n_1 - 3n_2 + 2n_3 = 0 $$
+
+With the periods in the owner's brief, 1.769, 3.551 and 7.155 days, the left side is $-0.006^\circ$ per day. The periods are quoted to three decimals, which allows an error of up to $0.107^\circ$ per day in the sum, so the relation holds as zero within the rounding of the quoted periods, not as an exact zero.
+
+Unverified: these periods are the brief's and were not checked against a primary source. One read of the JPL planetary satellite mean elements table (the P column, the JUP365 ephemeris, read on 2026-11-08) gave 1.762732, 3.525463 and 7.155588 days. Only Ganymede agrees with the brief to three decimals; the reason for the difference in Io and Europa was not investigated, and the sum from JPL's numbers is $-1.49^\circ$ per day. This page therefore shows the relation as computed from the brief's figures and does not confirm them.
+
+The relation has a consequence that is exact. The resonance angle $\phi_1 - 3\phi_2 + 2\phi_3$ stays constant at 180 degrees. If all three moons were at the same angle it would be 0, so the three can never be in line together (no triple conjunction).
+
+**The loop rule.** For ambient animations that must never all peak together, use periods $P$, $2P$ and $4P$ with start phases $\pi$, 0 and 0. Then $1/P - 3/2P + 2/4P = 0$ exactly, and the angle stays at $\pi$ for ever. Only $P$ is a ladder step. The periods $2P$ and $4P$ are exact multiples of it, not ladder steps, and are written in the form `calc(var(--time-f144) * 2)` and `calc(var(--time-f144) * 4)`.
+
+<DocTable
+  head={["Base P", "P", "2P", "4P"]}
+  rows={[
+    ["f144", "`var(--time-f144)`, 1728 ms", "`calc(var(--time-f144) * 2)`, 3456 ms", "`calc(var(--time-f144) * 4)`, 6912 ms"],
+    ["f89", "`var(--time-f89)`, 840 ms", "`calc(var(--time-f89) * 2)`, 1680 ms", "`calc(var(--time-f89) * 4)`, 3360 ms"],
+  ]}
+/>
+
+**A negative result.** Three consecutive ladder steps do not carry the guarantee. With $r = \varphi^{3/2}$ the periods $P$, $rP$ and $r^2P$ leave
+
+$$ n_1 - 3n_2 + 2n_3 = \frac{(r-1)(r-2)}{r^2}\,n_1 = 0.0145\,n_1 $$
+
+which is not zero. The angle then drifts by 5.2 degrees per base period, and the guarantee that the three loops never line up is lost. The demo below shows both cases.
+
+<ResonanceDemo />
+
+</DocSection>
+
+<DocSection id="rules" title="Rules">
+
+1. **Pick the step by what the motion spans.** A motion across spacing step $f_N$ uses `--time-fN`. Feedback uses f13 or f21, a transition that someone waits for uses f34 or f55 and never more, and only ambient and brand motion uses f89 or f144.
+2. **Pick the curve by role.** `--ease-orbit-out` for things that arrive, `--ease-orbit-in` for things that leave, `--ease-orbit-in-out` for a change between two resting states, linear for uniform rotation (the mean anomaly itself) and for the Mag-stepped fade, and a spring for a one-time tap. No other curve.
+3. **A spring only for a one-time tap, and only at f89.** The linear list is valid at 840 ms and no other duration.
+4. **Ambient loops go in 1:2:4.** Periods P, 2P and 4P with start phases $\pi$, 0 and 0, where P is f89 or f144. Never use consecutive ladder steps as loop periods.
+5. **Reduced motion removes the motion.** Every movement, fade and loop is set to none and the final or rest state is shown at once. Colour and glow feedback is not motion and keeps its ladder duration.
+6. **Never a free number.** No duration or curve that is not defined here, except the exact multiples by 2 and 4 in the form above.
+
+<DocNote>
+
+The Dart mirror (`AstrTime`) does not exist yet, by design. The time tokens sit in `scale.css`, where the scale check compares only the spacing, radius, width, breakpoint, type and golden-ratio groups with Dart. Adopting the rule in the app is a separate task for the owner to request after review.
+
+</DocNote>
+
+</DocSection>
+
+<DocSection id="usage" title="Usage">
+
+<CodeTabs labels={["CSS", "Derivation script"]} second={<SourceFile file="website/scripts/time-derive.js" />}>
+
+```css
+/* a press: feedback, 47 ms, arriving */
+.control {
+  transition: transform var(--time-f13) var(--ease-orbit-out);
+}
+
+/* a surface changing while the user waits */
+.sheet {
+  transition: translate var(--time-f55) var(--ease-orbit-in-out);
+}
+```
+
+<ScaleSource prefixes={["--time-", "--ease-"]} />
+
+</CodeTabs>
+
+</DocSection>

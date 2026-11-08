@@ -2,6 +2,7 @@
   "comment": "Repo-relative files copied verbatim into content/source by scripts/sync-source.mjs. check-docs fails if a copy differs from its original.",
   "files": [
     "scripts/astr_zone.py",
+    "website/scripts/time-derive.js",
     "scripts/astr_catalogue_paths.py",
     "scripts/astr_catalogue_paths.dart",
     "docs/data/catalogue-paths-vectors.json",

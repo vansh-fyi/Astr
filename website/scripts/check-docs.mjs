@@ -15,8 +15,8 @@ const GLOBALS = join(ROOT, "src/app/globals.css");
 const SCALE = join(ROOT, "src/app/scale.css");
 const EXPECTED_SHA =
   "3e3d60003ee84a7bface6a8ff088f03c592c141c875c80eb0b8cd79e2231ae1c";
-const PAGES = ["/", "/colour-stops", "/opacity-ladder", "/gradients", "/spacing", "/typography", "/layout", "/components", "/components/icon-tile", "/components/button", "/components/toggle", "/components/text-field", "/components/nav-bar", "/components/cloud-bar", "/components/sky-hero", "/components/visibility-card", "/components/moon-card", "/components/conditions-card", "/components/highlights", "/components/sky-state", "/components/conditions-graph", "/components/cloud-cover-graph", "/components/object-graph", "/sky-science", "/zone-scale", "/light-pollution", "/sky-brightness", "/sky-states", "/weather-clouds", "/planets-sky", "/graphs", "/offline", "/catalogue-paths"];
-const LABELS = ["Introduction", "Colour stops", "Opacity ladder", "Gradients", "Spacing", "Typography", "Layout and size", "Overview", "Icon tile", "Button", "Toggle", "Text field", "Nav bar", "Cloud bar", "Sky hero", "Visibility card", "Moon card", "Conditions card", "Highlights feed", "Sky state background", "Conditions graph", "Cloud cover graph", "Object visibility graph", "Overview", "Zone scale", "Light pollution data", "Moonlight and sky brightness", "Sky states", "Weather and clouds", "Planets and the sky", "Graphs", "Offline and sync", "Catalogue lookup"];
+const PAGES = ["/", "/colour-stops", "/opacity-ladder", "/gradients", "/spacing", "/typography", "/layout", "/time", "/components", "/components/icon-tile", "/components/button", "/components/toggle", "/components/text-field", "/components/nav-bar", "/components/cloud-bar", "/components/sky-hero", "/components/visibility-card", "/components/moon-card", "/components/conditions-card", "/components/highlights", "/components/sky-state", "/components/conditions-graph", "/components/cloud-cover-graph", "/components/object-graph", "/sky-science", "/zone-scale", "/light-pollution", "/sky-brightness", "/sky-states", "/weather-clouds", "/planets-sky", "/graphs", "/offline", "/catalogue-paths"];
+const LABELS = ["Introduction", "Colour stops", "Opacity ladder", "Gradients", "Spacing", "Typography", "Layout and size", "Time", "Overview", "Icon tile", "Button", "Toggle", "Text field", "Nav bar", "Cloud bar", "Sky hero", "Visibility card", "Moon card", "Conditions card", "Highlights feed", "Sky state background", "Conditions graph", "Cloud cover graph", "Object visibility graph", "Overview", "Zone scale", "Light pollution data", "Moonlight and sky brightness", "Sky states", "Weather and clouds", "Planets and the sky", "Graphs", "Offline and sync", "Catalogue lookup"];
 const PHI = (1 + Math.sqrt(5)) / 2;
 
 function fail(message) {
@@ -249,6 +249,24 @@ function timePortChecks() {
   ok(`time port: reproduces time-fit.json at ${out.pointCount} points within ${out.precision}; every fit meets its derived threshold`);
 }
 
+// The Time page is hand written and is not in the generic content list above: it needs its declared sections, one
+// code-tabs block with a second panel that quotes the tracked derivation script, and a manifest entry for that script.
+function timePageChecks() {
+  const src = readFileSync(join(ROOT, "content/time.mdx"), "utf8");
+  assert(src.includes("export const meta"), "time.mdx has no meta export");
+  const metaBlock = src.slice(src.indexOf("export const meta"), src.indexOf("};") + 2);
+  assert(/title:\s*"Time"/.test(metaBlock) && /group:\s*"Proportion system"/.test(metaBlock), "time.mdx meta must be titled Time in the Proportion system group");
+  const ids = [...metaBlock.matchAll(/id:\s*"([^"]+)"/g)].map((m) => m[1]);
+  assert(ids.length >= 8, "time.mdx meta must declare its sections");
+  for (const id of ids) assert(src.includes(`<DocSection id="${id}"`), `time.mdx: no <DocSection id="${id}">`);
+  assert(count(src, "<CodeTabs") === 1, "time.mdx must have exactly one <CodeTabs>");
+  assert(src.includes("second={") && src.includes('<SourceFile file="website/scripts/time-derive.js"'), "time.mdx <CodeTabs> must show the derivation script in its second panel");
+  const manifest = JSON.parse(readFileSync(join(ROOT, "content/source/manifest.json"), "utf8")).files;
+  assert(manifest.includes("website/scripts/time-derive.js"), "manifest.json must list website/scripts/time-derive.js");
+  assert(existsSync(join(ROOT, "content/source/website/scripts/time-derive.js")), "the synced copy of time-derive.js is missing (run node scripts/sync-source.mjs)");
+  ok("time.mdx: meta, every declared section, one code-tabs block quoting the derivation script");
+}
+
 // ---------------------------------------------------------------- static ----
 function staticChecks() {
   const css = readFileSync(GLOBALS);
@@ -288,6 +306,7 @@ function staticChecks() {
   scaleChecks();
   timeChecks();
   timePortChecks();
+  timePageChecks();
 
   for (const name of ["introduction", "colour-stops", "opacity-ladder", "gradients", "spacing", "typography", "layout", "components", "sky-science", "zone-scale", "light-pollution", "sky-brightness", "sky-states", "weather-clouds", "planets-sky", "graphs", "offline", "catalogue-paths"]) {
     const src = readFileSync(join(ROOT, `content/${name}.mdx`), "utf8");
@@ -422,6 +441,11 @@ function checkPage(path, html) {
   if (path === "/layout") {
     assert(html.includes('class="katex"'), `${where}: no KaTeX output`);
     assert(html.includes("docs-panes"), `${where}: pane diagram missing`);
+  }
+  if (path === "/time") {
+    assert(html.includes('class="katex"'), `${where}: no KaTeX output`);
+    assert(html.includes("--time-f144") && html.includes("1728"), `${where}: the duration ladder is missing`);
+    assert(html.includes("1.034"), `${where}: the computed speed ratio is missing`);
   }
   if (path === "/zone-scale") {
     assert(html.includes("docs-vectorstatus"), `${where}: vector status line missing`);

@@ -41,6 +41,8 @@ import { Gallery, Variants } from "@/components/app/showcase";
 import { Flow } from "@/components/docs/viz/flow";
 import { StopMatrix } from "@/components/docs/demos/stop-matrix";
 import { TypeScale, TypeTable } from "@/components/docs/demos/type-scale";
+import { DurationTable, EaseTable } from "@/components/docs/demos/time-demos";
+import { DurationLanes, EasingPlot, ResonanceDemo, SkewPlot, SpringPlot } from "@/components/docs/demos/time-demos-client";
 
 function MdxLink({ href = "", children, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement>) {
   if (href.startsWith("/"))
@@ -136,6 +138,13 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
     PaneDiagram,
     GoldenSplit,
     SizeTable,
+    DurationTable,
+    EaseTable,
+    DurationLanes,
+    EasingPlot,
+    SkewPlot,
+    SpringPlot,
+    ResonanceDemo,
     p: ({ children }) => <p className="docs-description">{children}</p>,
     h3: ({ children }) => <h3>{children}</h3>,
     a: MdxLink,

@@ -14,6 +14,7 @@ export const DOCS_GROUPS = [
       { href: "/spacing", label: "Spacing" },
       { href: "/typography", label: "Typography" },
       { href: "/layout", label: "Layout and size" },
+      { href: "/time", label: "Time" },
     ],
   },
   {
