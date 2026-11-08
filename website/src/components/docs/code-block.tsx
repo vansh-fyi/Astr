@@ -217,7 +217,7 @@ export function CodeBlock({
               <span className="docs-line-number" aria-hidden="true">
                 {index + 1}
               </span>
-              <span>
+              <span className="docs-code-text">
                 {docstringFlags[index] ? (
                   <span className="docs-code-comment">{line}</span>
                 ) : (

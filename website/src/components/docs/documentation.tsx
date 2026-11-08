@@ -1,6 +1,6 @@
 import katex from "katex";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 export interface DocMeta {
   title: string;
@@ -85,9 +85,75 @@ export function DemoFrame({
     <div className="docs-example">
       {controls && <div className="docs-example-controls">{controls}</div>}
       <div className="docs-preview">{children}</div>
-      {caption && <p className="docs-example-caption">{caption}</p>}
+      {caption && (
+        <p className="docs-example-caption">
+          <span>{caption}</span>
+        </p>
+      )}
     </div>
   );
+}
+
+/**
+ * The pieces an identifier may break between: after a dot, a bracket, a slash, or a dash that follows a letter or
+ * digit. A leading `--` stays with its first word. Each piece is kept whole (`.docs-token`, no wrapping), so a
+ * token breaks only at these points, and only when its table has no room for it unbroken.
+ */
+function tokenPieces(text: string): string[] {
+  const pieces: string[] = [];
+  let current = "";
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    current += c;
+    const atBreak = ".([/".includes(c) || (c === "-" && /[A-Za-z0-9]/.test(text[i - 1] ?? "") && i < text.length - 1);
+    if (atBreak) {
+      pieces.push(current);
+      current = "";
+    }
+  }
+  if (current) pieces.push(current);
+  return pieces;
+}
+
+function Token({ text }: { text: string }) {
+  const pieces = tokenPieces(text);
+  return (
+    <>
+      {pieces.map((piece, i) => (
+        <Fragment key={i}>
+          <span className="docs-token">{piece}</span>
+          {i < pieces.length - 1 && <wbr />}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+/** Code in a cell. A span breaks at its spaces and between the pieces of an identifier, never inside a piece. */
+function CodeSpan({ text }: { text: string }) {
+  return (
+    <code>
+      {text.split(/(\s+)/).map((chunk, i) =>
+        chunk === "" || /^\s+$/.test(chunk) ? chunk : <Token key={i} text={chunk} />,
+      )}
+    </code>
+  );
+}
+
+/** A CSS custom property, a `Class.member` or an `AstrName`, with an optional call or index: always code. */
+const IDENTIFIER =
+  /^(?:--[a-z][\w-]*|[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*(?:\.[A-Za-z_]\w*)+(?:\([^\s]*\)|\[[^\s\]]*\])*|Astr[A-Za-z0-9]*\([^\s]*\))$/;
+
+/** Plain cell text with every identifier turned into code, so page arrays need no backticks. */
+function codeIdentifiers(text: string): ReactNode[] {
+  return text.split(/(\s+)/).flatMap((chunk, i): ReactNode[] => {
+    const core = chunk.replace(/[,;:.]+$/, "");
+    if (!IDENTIFIER.test(core)) return [chunk];
+    const trail = chunk.slice(core.length);
+    return trail
+      ? [<CodeSpan key={i} text={core} />, trail]
+      : [<CodeSpan key={i} text={core} />];
+  });
 }
 
 /** Renders $math$ (KaTeX, so a bad formula fails the build), `code`, **bold** and [text](/path) inside a cell. */
@@ -97,7 +163,7 @@ function inline(text: string): ReactNode {
       const html = katex.renderToString(part.slice(1, -1), { throwOnError: true });
       return <span key={i} dangerouslySetInnerHTML={{ __html: html }} />;
     }
-    if (part.startsWith("`") && part.endsWith("`")) return <code key={i}>{part.slice(1, -1)}</code>;
+    if (part.startsWith("`") && part.endsWith("`")) return <CodeSpan key={i} text={part.slice(1, -1)} />;
     if (part.startsWith("**") && part.endsWith("**")) return <strong key={i}>{part.slice(2, -2)}</strong>;
     const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
     if (link) {
@@ -111,11 +177,16 @@ function inline(text: string): ReactNode {
         </a>
       );
     }
-    return part;
+    return <Fragment key={i}>{codeIdentifiers(part)}</Fragment>;
   });
 }
 
-/** A table from plain arrays, because the markdown pipeline has no table syntax. Cells may use `code` and **bold**. */
+/**
+ * A table from plain arrays, because the markdown pipeline has no table syntax. Cells may use `code` and **bold**.
+ * Every cell carries its column head as `data-label`; below the narrow container the shell stacks each row as
+ * label and value pairs (`data-stack`) instead of scrolling the table sideways. The caption sits outside the
+ * scrolling box, so it is never wider than the column.
+ */
 export function DocTable({
   head,
   rows,
@@ -125,27 +196,37 @@ export function DocTable({
   rows: string[][];
   caption?: string;
 }) {
-  return (
+  const table = (
     <div className="docs-table-wrap">
-      <table className="docs-table">
-        {caption && <caption>{caption}</caption>}
-        <thead>
-          <tr>
+      <table className="docs-table" data-stack role="table">
+        <thead role="rowgroup">
+          <tr role="row">
             {head.map((h) => (
-              <th key={h}>{h}</th>
+              <th key={h} role="columnheader">
+                {h}
+              </th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {rows.map((row, i) => (
-            <tr key={i}>
+            <tr key={i} role="row">
               {row.map((cell, j) => (
-                <td key={j}>{inline(cell)}</td>
+                <td key={j} role="cell" data-label={head[j]}>
+                  <span className="docs-cell">{inline(cell)}</span>
+                </td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+  );
+  if (!caption) return table;
+  return (
+    <figure className="docs-table-figure">
+      {table}
+      <figcaption className="docs-table-caption">{caption}</figcaption>
+    </figure>
   );
 }

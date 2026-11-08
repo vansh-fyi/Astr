@@ -435,6 +435,13 @@
   .docs-code-line {
     display: flex;
   }
+  /* A line wider than the block wraps under its own text (hanging indent beside the gutter) instead of being cut. */
+  .docs-code-text {
+    flex: 1;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
   .docs-line-number {
     display: inline-block;
     min-width: var(--spacing-f21);
@@ -478,21 +485,40 @@
     border-bottom: var(--spacing-f1) solid var(--docs-ring);
     color: var(--docs-text-secondary);
     font-variant-numeric: tabular-nums;
+    /* A word longer than its cell breaks at the cell's edge. Never "anywhere", which would shrink the column. */
+    overflow-wrap: break-word;
   }
   .docs-table th:first-child,
   .docs-table td:first-child {
     padding-left: 0;
   }
-  .docs-table code {
+  /* Hand-written tables keep the old breaking; DocTable (data-stack) writes atomic tokens instead. */
+  .docs-table:not([data-stack]) code {
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .docs-table caption {
+  .docs-table[data-stack] code {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  /* A piece of an identifier (documentation.tsx tokenPieces) never breaks; the break points between pieces are <wbr>. */
+  .docs-token {
+    white-space: nowrap;
+  }
+  .docs-table caption,
+  .docs-table-caption {
     caption-side: bottom;
     text-align: left;
     padding-top: var(--spacing-f8);
     font-size: var(--text-s-2);
     color: var(--docs-muted);
+  }
+  /* The caption of a DocTable sits outside the scrolling box, so it is never wider than the column. */
+  .docs-table-figure {
+    margin: var(--spacing-f13) 0;
+  }
+  .docs-table-figure > .docs-table-wrap {
+    margin: 0;
   }
   .docs-note {
     padding: var(--spacing-f13) var(--spacing-f21);
@@ -1031,8 +1057,41 @@
     .docs-color-chip > span {
       height: var(--spacing-f55);
     }
-    .docs-table {
+    .docs-table:not([data-stack]) {
       min-width: var(--container-f377);
+    }
+    /* Rows stack as label and value pairs: nothing scrolls sideways and no cell is cut off. */
+    .docs-table[data-stack],
+    .docs-table[data-stack] tbody,
+    .docs-table[data-stack] tr {
+      display: block;
+    }
+    .docs-table[data-stack] thead {
+      position: absolute;
+      width: var(--spacing-f1);
+      height: var(--spacing-f1);
+      margin: calc(-1 * var(--spacing-f1));
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .docs-table[data-stack] tr {
+      padding: var(--spacing-f8) 0;
+      border-bottom: var(--spacing-f1) solid var(--docs-ring);
+    }
+    .docs-table[data-stack] td {
+      display: grid;
+      grid-template-columns: minmax(0, 144fr) minmax(0, 233fr);
+      gap: var(--spacing-f13);
+      padding: var(--spacing-f3) 0;
+      border-bottom: 0;
+    }
+    .docs-table[data-stack] .docs-cell {
+      min-width: 0;
+    }
+    .docs-table[data-stack] td::before {
+      content: attr(data-label);
+      font-weight: 500;
+      color: var(--docs-muted);
     }
     .docs-tiles {
       grid-template-columns: repeat(4, minmax(0, 1fr));
