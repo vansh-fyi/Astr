@@ -232,20 +232,20 @@ The example draws the Astr app icon without its square ground, using `/astr-mark
 
 The sums are $t_{\text{release}} = 408 + 96 = 504$, $t_{\text{ring}} = 504 + 840 = 1344$, $t_{\text{end}} = 1344 + 408 = 1752$ and the earliest end of the exit is $1752 + 408 = 2160$. The screen therefore stays up for at least 2160 ms, and longer while the app is not ready. The loader belongs to the screen that follows: it is the logo loader below, centred over a dimmed Home, so the startup itself shows only the brand.
 
-**The logo loader (proposal).** The mark rises a little and settles back, then turns once quickly, and the cycle repeats while the app loads.
+**The logo loader (proposal).** The mark rises a little and settles back, slowly and smoothly, then turns once about the vertical axis, like a coin, and the cycle repeats while the app loads.
 
 <DocTable
   head={["Step", "Starts at (ms)", "Duration", "Curve", "What moves"]}
   rows={[
-    ["Rise", "0", "f55, 408 ms", "`--ease-orbit-in-out`", "The mark moves up f13 (13)"],
-    ["Settle", "f55, 408", "f55, 408 ms", "`--ease-orbit-in-out`", "The mark moves back down f13"],
-    ["Turn", "f55 + f55, 816", "f34, 198 ms", "`--ease-orbit-in-out`", "The mark turns once, 360 degrees, in the plane of the screen"],
-    ["Repeat", "f55 + f55 + f34, 1014", "", "", "The cycle starts again with no pause"],
+    ["Rise", "0", "f89, 840 ms", "`--ease-orbit-in-out`", "The mark moves up f13 (13)"],
+    ["Settle", "f89, 840", "f89, 840 ms", "`--ease-orbit-in-out`", "The mark moves back down f13"],
+    ["Turn", "f89 + f89, 1680", "f55, 408 ms", "`--ease-orbit-in-out`", "The mark turns once, 360 degrees, about the vertical axis (in the XZ plane), seen in perspective"],
+    ["Repeat", "f89 + f89 + f55, 2088", "", "", "The cycle starts again with no pause"],
   ]}
-  caption="Times are milliseconds from the start of a cycle. One cycle is 408 + 408 + 198 = 1014 ms. The stylesheet writes the offsets as the shares of that cycle (40.24 and 80.47 percent), because a keyframe offset cannot hold a token."
+  caption="Times are milliseconds from the start of a cycle. One cycle is 840 + 840 + 408 = 2088 ms. The stylesheet writes the offsets as the shares of that cycle (40.23 and 80.46 percent), because a keyframe offset cannot hold a token. Every ladder step is the same factor of the one below, so the shares are the same at any step."
 />
 
-The loader is the mark at f55 (55), the same image as the startup. Which way it turns is open: a turn about the vertical axis, like a coin, is the alternative to the turn in the plane. With reduced motion the mark stays still.
+The loader is the mark at f55 (55), the same image as the startup, drawn with a perspective of 233 so the turn reads as depth. With reduced motion the mark stays still.
 
 **Reduced motion.** Every movement and fade is removed: the final brand is shown at once and a ready app finishes with no fade, as the existing rule says. The example does this too; with reduced motion on it shows the finished brand and the Replay control does nothing visible.
 

@@ -180,15 +180,16 @@
 .app-startup-timeline .app-startup-status { display: none; }
 .app-startup-timeline-loading { position: absolute; inset: 0; display: grid; place-items: center; background-color: var(--fill); opacity: 0; pointer-events: none; }
 .app-startup-timeline.is-leaving .app-startup-timeline-loading { animation: app-startup-in var(--time-f55) var(--ease-orbit-in-out) both; }
-/* The logo loader (PROPOSAL): the mark rises f13 and settles back, each f55 on the in-out orbit curve, then turns once in f34, and
-   the cycle repeats. One cycle is f55 + f55 + f34 = 1014 ms. The keyframe offsets are the ladder shares of that cycle:
-   408 / 1014 = 40.24 percent and 816 / 1014 = 80.47 percent. It starts when the loader fades in. */
-.app-startup-timeline-loader { --loader-cycle: calc(var(--time-f55) * 2 + var(--time-f34)); display: block; width: var(--spacing-f55); height: var(--spacing-f55); }
+/* The logo loader (PROPOSAL): the mark rises f13 and settles back, each f89 on the in-out orbit curve, then turns once about the
+   vertical axis (the XZ plane, seen in perspective) in f55, and the cycle repeats. One cycle is f89 + f89 + f55 = 2088 ms. The
+   keyframe offsets are the ladder shares of that cycle: 840 / 2088 = 40.23 percent and 1680 / 2088 = 80.46 percent (the same
+   shares at every ladder step, because each step is the same factor of the one below). It starts when the loader fades in. */
+.app-startup-timeline-loader { --loader-cycle: calc(var(--time-f89) * 2 + var(--time-f55)); display: block; width: var(--spacing-f55); height: var(--spacing-f55); perspective: var(--container-f233); }
 .app-startup-timeline-loader img { display: block; width: 100%; height: 100%; }
 .app-startup-timeline.is-leaving .app-startup-timeline-loader { animation: app-loader-bob var(--loader-cycle) var(--ease-orbit-in-out) infinite; }
 .app-startup-timeline.is-leaving .app-startup-timeline-loader img { animation: app-loader-turn var(--loader-cycle) var(--ease-orbit-in-out) infinite; }
-@keyframes app-loader-bob { 0% { translate: 0 0; } 40.24% { translate: 0 calc(var(--spacing-f13) * -1); } 80.47%, 100% { translate: 0 0; } }
-@keyframes app-loader-turn { 0%, 80.47% { rotate: 0deg; } 100% { rotate: 360deg; } }
+@keyframes app-loader-bob { 0% { translate: 0 0; } 40.23% { translate: 0 calc(var(--spacing-f13) * -1); } 80.46%, 100% { translate: 0 0; } }
+@keyframes app-loader-turn { 0%, 80.46% { rotate: y 0deg; } 100% { rotate: y 360deg; } }
 .app-startup-timeline.is-leaving .app-startup-timeline-sky { animation: app-startup-out var(--time-f55) var(--ease-orbit-in-out) both; }
 .app-startup-timeline .app-startup-brand { gap: var(--spacing-f3); }
 .app-startup-timeline .app-startup-name { margin-top: calc(var(--spacing-f21) * -1); }
