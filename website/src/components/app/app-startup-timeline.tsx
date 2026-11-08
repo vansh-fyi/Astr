@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { AppStartup } from "./app-widgets";
+import { AppCloudBar, AppSkyHero, AppStartup, AppVisibilityCard } from "./app-widgets";
+import { AppSpinner } from "./app-foundations";
 import { DemoFrame } from "../docs/documentation";
 import { DemoControls, ReplayTile } from "../docs/demo-controls";
 import { TIME } from "./tokens";
@@ -20,10 +21,10 @@ function useReducedMotion(): boolean {
 }
 
 /**
- * The introduction ends once the star and status have been on for f89: logo fade and dip (f55 + f21), the wordmark
- * step (f55), then the star's own hold, one ladder step above the fade that brought it in.
+ * The introduction ends when the finished brand has held for f55 after the ring: logo fade and dip (f55 + f21), the release
+ * and ring (f89), then the hold (f55). The startup shows no loader; the loader waits behind it on the dimmed Home screen.
  */
-const INTRO = TIME.f55 + TIME.f21 + TIME.f55 + TIME.f89;
+const INTRO = TIME.f55 + TIME.f21 + TIME.f89 + TIME.f55;
 
 function Timeline({ reduced, onReplay }: { reduced: boolean; onReplay: () => void }) {
   const [leaving, setLeaving] = useState(false);
@@ -43,9 +44,18 @@ function Timeline({ reduced, onReplay }: { reduced: boolean; onReplay: () => voi
       <div className="docs-phone">
         <div className="app-startup-frame">
           <div className={`app-startup-timeline${leaving && !reduced ? " is-leaving" : ""}`}>
-            <div className="app-startup-timeline-home" />
+            <div className="app-startup-timeline-home app-screen">
+              <div className="app-screen-body">
+                <AppSkyHero title="Starry skies" cause="Limited by light pollution" />
+                <AppCloudBar value={12} />
+                <AppVisibilityCard zone={3} mpsas={21.2} />
+              </div>
+            </div>
+            <div className="app-startup-timeline-loading">
+              <AppSpinner shape="star" still={reduced} />
+            </div>
             <div className="app-startup-timeline-sky gradient-moffat" aria-hidden="true" />
-            <AppStartup status="Finding your location" logo="/astr-mark.png" still={reduced} />
+            <AppStartup logo="/astr-mark.png" still={reduced} />
           </div>
         </div>
       </div>

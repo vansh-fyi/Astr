@@ -220,17 +220,17 @@ The sequence, in the owner's words: the logo fades in, shrinks and springs back 
     ["Release", "f55 + f21, 504", "f89, 840 ms", "`--ease-spring` (bouncy)", "Logo scale back to 1; peak about 1.10, about 98 of 89", "600 ms from 450, ease out back"],
     ["Ring", "504", "f89, 840 ms", "`--ease-orbit-out`; the Mag fade is linear", "Ring grows from 89 to 233 (233 / 89 is $\\varphi^2$) while its stroke steps through $m_2$ to $m_{10}$", "1000 ms from 450, same sizes"],
     ["Wordmark", "504", "f55, 408 ms", "`--ease-orbit-out`", "Wordmark opacity", "300 ms from 450"],
-    ["Star and status", "f55 + f21 + f55, 912", "f55, 408 ms", "`--ease-orbit-out`", "Spinner star and status line opacity", "300 ms from 750"],
-    ["Star hold", "912", "f89, 840 ms", "", "The star and status stay on, one ladder step above the f55 fade that brought them in (the fade counts inside the hold)", "None; the app holds for 1450 ms in all"],
-    ["Introduction ends", "1752", "", "", "The star has held for f89", "1450"],
-    ["Exit", "at or after 1752, when ready", "f55, 408 ms", "`--ease-orbit-in-out`", "The whole screen fades to Home", "300 ms, ease out; earliest end 1750"],
+    ["Hold", "f55 + f21 + f89, 1344", "f55, 408 ms", "", "The finished brand stays still. The startup shows no loader", "The star and status show from 750; the app holds for 1450 ms in all"],
+    ["Introduction ends", "1752", "", "", "The brand has held for f55", "1450"],
+    ["Exit", "at or after 1752, when ready", "f55, 408 ms", "`--ease-orbit-in-out`", "The whole screen fades to Home, while Home is dimmed and the loader fades in", "300 ms, ease out; earliest end 1750"],
+    ["Loader", "1752, with the exit", "f55, 408 ms", "`--ease-orbit-in-out`", "The Dialog scrim (`--fill`) over Home and the star loader at the centre of the screen, fading in as the startup fades out", "Inside the startup, under the name"],
   ]}
   caption="Times are milliseconds from the first frame."
 />
 
 The example draws the Astr app icon without its square ground, using `/astr-mark.png`, which is the icon's own pixels with the ground made transparent, so the mark stands on the sky with no container. The screen is plain black (space grey 950, where the component uses deep space 950) and the sky is the Moffat glow in deep space 900 (`gradient-moffat`), where the component draws the extinction gradient in deep space 300; the glow fades out with the startup. The name Astr is two type steps down (step two, not four) and sits f3 under the mark instead of f13, pulled up a further f21 to cancel the transparent margin inside the mark image, and the status line is two type steps down (step minus two, not zero). The example sits in a phone bezel; before the sequence runs and after it leaves, the screen is plain black. All of these are proposals.
 
-The sums are $t_{\text{release}} = 408 + 96 = 504$, $t_{\text{star}} = 504 + 408 = 912$, $t_{\text{end}} = 912 + 840 = 1752$ and the earliest end of the exit is $1752 + 408 = 2160$. The screen therefore stays up for at least 2160 ms, and longer while the app is not ready.
+The sums are $t_{\text{release}} = 408 + 96 = 504$, $t_{\text{ring}} = 504 + 840 = 1344$, $t_{\text{end}} = 1344 + 408 = 1752$ and the earliest end of the exit is $1752 + 408 = 2160$. The screen therefore stays up for at least 2160 ms, and longer while the app is not ready. The loader belongs to the screen that follows: it is the same star loader, centred over a dimmed Home, so the startup itself shows only the brand.
 
 **Reduced motion.** Every movement and fade is removed: the final brand is shown at once and a ready app finishes with no fade, as the existing rule says. The example does this too; with reduced motion on it shows the finished brand and the Replay control does nothing visible.
 
@@ -248,6 +248,7 @@ The file for the startup in the Flutter app is `lib/core/design/astr_screen.dart
     ["Dip", "A size animation, 89 to 55, 150 ms from 300", "A scale to 0.618 over f21 from f55; the radius follows the scale, 21 to 13"],
     ["Release", "600 ms of ease out back from 450", "A spring valid only at f89, 840 ms, from 504"],
     ["Sequence", "1450 ms, earliest end of the exit 1750 ms", "1752 ms, earliest end 2160 ms"],
+    ["Loader", "The star and the status line sit inside the startup, under the name", "No loader in the startup. After the exit, the Home screen is dimmed with the Dialog scrim and the star loader is centred over it"],
   ]}
 />
 
