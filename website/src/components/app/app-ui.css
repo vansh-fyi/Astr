@@ -169,6 +169,8 @@
    Every duration is a --time-f* token, every curve an --ease-* token, every delay a calc sum of ladder steps. */
 .app-startup-timeline { --t-release: calc(var(--time-f55) + var(--time-f21)); --t-tail: calc(var(--time-f55) + var(--time-f21) + var(--time-f55)); position: relative; width: 100%; height: 100%; }
 .app-startup-timeline-home { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+/* The proposal draws the sky two stops darker than the component (deep space 300 to 500), at the same magnitude. */
+.app-startup-timeline .app-startup-sky { --grad-color: var(--color-deep-space-500); }
 .app-startup-timeline .app-startup-logo { animation: app-startup-in var(--time-f55) var(--ease-orbit-out) both, app-startup-tl-dip var(--time-f21) var(--ease-orbit-out) var(--time-f55) both, app-startup-tl-release var(--time-f89) var(--ease-spring) var(--t-release) both; }
 .app-startup-timeline .app-startup-ring { animation: app-startup-ring-grow var(--time-f89) var(--ease-orbit-out) var(--t-release) both, app-startup-ring-fade var(--time-f89) linear var(--t-release) both; }
 .app-startup-timeline .app-startup-name { animation: app-startup-in var(--time-f55) var(--ease-orbit-out) var(--t-release) both; }

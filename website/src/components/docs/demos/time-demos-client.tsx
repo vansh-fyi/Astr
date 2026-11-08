@@ -15,6 +15,7 @@ import {
 } from "@/lib/time";
 import type { BezierPoints, OrbitKind } from "@/lib/time";
 import { DemoFrame } from "../documentation";
+import { DemoControls, PlayPauseTile, PlayTile, ReplayTile } from "../demo-controls";
 
 /* ---------------------------------------------------------------- shared */
 
@@ -42,23 +43,15 @@ function usePlaying(): [boolean, () => void] {
   return [playing, () => setWanted(!playing)];
 }
 
-/** Flips a flag every period milliseconds while playing. */
-function useFlip(playing: boolean, period: number): boolean {
-  const [flag, setFlag] = useState(false);
+/** Flips a flag every period milliseconds while playing; a new run starts again from the first position. */
+function useFlip(playing: boolean, period: number, run = 0): boolean {
+  const [state, setState] = useState({ run, flag: false });
   useEffect(() => {
     if (!playing) return;
-    const id = setInterval(() => setFlag((v) => !v), period);
+    const id = setInterval(() => setState((p) => ({ run, flag: p.run === run ? !p.flag : true })), period);
     return () => clearInterval(id);
-  }, [playing, period]);
-  return flag;
-}
-
-function PlayButton({ playing, onToggle }: { playing: boolean; onToggle: () => void }) {
-  return (
-    <button type="button" className="app-ui app-button is-glass is-sm" aria-pressed={playing} onClick={onToggle}>
-      {playing ? "Pause" : "Play"}
-    </button>
-  );
+  }, [playing, period, run]);
+  return state.run === run ? state.flag : false;
 }
 
 /** A custom property set inline. */
@@ -134,10 +127,16 @@ const LANES = [13, 21, 34, 55, 89, 144] as const;
 /** One dot per interface step, travelling that many spacing units in that step's duration, all on the in-out curve. */
 export function DurationLanes() {
   const [playing, toggle] = usePlaying();
-  const end = useFlip(playing, TIME.f144 + TIME.f89);
+  const [run, setRun] = useState(0);
+  const end = useFlip(playing, TIME.f144 + TIME.f89, run);
   return (
     <DemoFrame
-      controls={<PlayButton playing={playing} onToggle={toggle} />}
+      controls={
+        <DemoControls label="Duration lanes">
+          <PlayPauseTile playing={playing} onToggle={toggle} />
+          <ReplayTile onReplay={() => setRun((r) => r + 1)} />
+        </DemoControls>
+      }
       caption="Each dot travels its own step, f13 to f144 spacing units, in its own duration token, on the in-out orbit curve. They start together and the longest lasts 1728 ms; the pause between trips is f89."
     >
       <div className="docs-time-lanes" data-end={end}>
@@ -183,8 +182,9 @@ export function EasingPlot() {
   return (
     <DemoFrame
       controls={
-        <div className="docs-chip-row" role="group" aria-label="Curve">
-          {KINDS.map((k) => (
+        <DemoControls
+          label="Curve"
+          options={KINDS.map((k) => (
             <button
               key={k.key}
               type="button"
@@ -195,8 +195,9 @@ export function EasingPlot() {
               {k.label}
             </button>
           ))}
-          <PlayButton playing={playing} onToggle={toggle} />
-        </div>
+        >
+          <PlayPauseTile playing={playing} onToggle={toggle} />
+        </DemoControls>
       }
       caption={`Maximum error of ${sel.token} against the Kepler profile, computed here by the port: ${error.max.toFixed(6)}, a fraction of the 0 to 1 range, over x in [0, 1], 2001 points. The sine curve differs from the Kepler profile by at most ${fit.kepler.skew[key].maxAbsSkew.toFixed(4)} (same span).`}
     >
@@ -306,9 +307,9 @@ export function SpringPlot() {
   return (
     <DemoFrame
       controls={
-        <button type="button" className="app-ui app-button is-glass is-sm" onClick={() => setTapped((v) => !v)}>
-          Tap
-        </button>
+        <DemoControls label="Tap response">
+          <PlayTile label="Play the tap" onPlay={() => setTapped((v) => !v)} />
+        </DemoControls>
       }
       caption={`Natural period T0 = ${SPRING.t0} ms (f55). The list for linear() is sampled over the horizon of ${horizon} ms (f89) and stretched to the unit interval, so the token is valid only with a duration of ${horizon} ms. The last sample is snapped to 1: the bouncy response there is ${before}, an error of ${bouncy.linear.snappedEndError.toFixed(4)} of the 0 to 1 range, at the end of the horizon.`}
     >
@@ -386,20 +387,26 @@ export function ResonanceDemo() {
   return (
     <DemoFrame
       controls={
-        <div className="docs-chip-row" role="group" aria-label="Loop periods">
-          {BASES.map((b) => (
-            <button key={b} type="button" className="app-ui app-button is-glass is-sm" aria-pressed={b === base} onClick={() => select(() => setBase(b))}>
-              P = {b} ({TIME[b]} ms)
-            </button>
-          ))}
-          <button type="button" className="app-ui app-button is-outline is-sm" aria-pressed={mode === "laplace"} onClick={() => select(() => setMode("laplace"))}>
-            P, 2P, 4P
-          </button>
-          <button type="button" className="app-ui app-button is-outline is-sm" aria-pressed={mode === "ladder"} onClick={() => select(() => setMode("ladder"))}>
-            Ladder neighbours
-          </button>
-          <PlayButton playing={playing} onToggle={toggle} />
-        </div>
+        <DemoControls
+          label="Loop periods"
+          options={
+            <>
+              {BASES.map((b) => (
+                <button key={b} type="button" className="app-ui app-button is-glass is-sm" aria-pressed={b === base} onClick={() => select(() => setBase(b))}>
+                  P = {b} ({TIME[b]} ms)
+                </button>
+              ))}
+              <button type="button" className="app-ui app-button is-outline is-sm" aria-pressed={mode === "laplace"} onClick={() => select(() => setMode("laplace"))}>
+                P, 2P, 4P
+              </button>
+              <button type="button" className="app-ui app-button is-outline is-sm" aria-pressed={mode === "ladder"} onClick={() => select(() => setMode("ladder"))}>
+                Ladder neighbours
+              </button>
+            </>
+          }
+        >
+          <PlayPauseTile playing={playing} onToggle={toggle} />
+        </DemoControls>
       }
       caption={
         mode === "laplace"

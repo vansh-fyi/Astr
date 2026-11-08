@@ -796,6 +796,23 @@
     flex-wrap: wrap;
     gap: var(--spacing-f5);
   }
+  .docs-demo-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-f13);
+    width: 100%;
+  }
+  .docs-demo-controls-label {
+    font-size: var(--text-s-1);
+    color: var(--docs-text-secondary);
+  }
+  .docs-demo-controls-actions {
+    display: flex;
+    flex: none;
+    gap: var(--spacing-f8);
+    margin-inline-start: auto;
+  }
   .docs-tiles {
     display: grid;
     grid-template-columns: repeat(11, minmax(0, 1fr));

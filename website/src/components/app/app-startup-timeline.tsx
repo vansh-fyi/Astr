@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppStartup } from "./app-widgets";
+import { DemoFrame } from "../docs/documentation";
+import { DemoControls, ReplayTile } from "../docs/demo-controls";
 import { TIME } from "./tokens";
 
 const QUERY = "(prefers-reduced-motion: reduce)";
@@ -17,8 +19,11 @@ function useReducedMotion(): boolean {
   return useSyncExternalStore(subscribe, () => window.matchMedia(QUERY).matches, () => true);
 }
 
-/** The introduction ends when the ring has finished: logo fade and dip (f55 + f21), then the release and ring (f89). */
-const INTRO = TIME.f55 + TIME.f21 + TIME.f89;
+/**
+ * The introduction ends once the star and status have been on for f89: logo fade and dip (f55 + f21), the wordmark
+ * step (f55), then the star's own hold, one ladder step above the fade that brought it in.
+ */
+const INTRO = TIME.f55 + TIME.f21 + TIME.f55 + TIME.f89;
 
 function Timeline({ reduced, onReplay }: { reduced: boolean; onReplay: () => void }) {
   const [leaving, setLeaving] = useState(false);
@@ -28,19 +33,22 @@ function Timeline({ reduced, onReplay }: { reduced: boolean; onReplay: () => voi
     return () => clearTimeout(timer);
   }, [reduced]);
   return (
-    <div className="app-startup-demo">
+    <DemoFrame
+      controls={
+        <DemoControls label="Startup sequence">
+          <ReplayTile onReplay={onReplay} />
+        </DemoControls>
+      }
+    >
       <div className="app-startup-frame">
         <div className={`app-startup-timeline${leaving && !reduced ? " is-leaving" : ""}`}>
           <div className="app-startup-timeline-home app-screen">
             <p className="app-label-md">Home appears here</p>
           </div>
-          <AppStartup status="Finding your location" still={reduced} />
+          <AppStartup status="Finding your location" logo="/astr-mark.png" still={reduced} />
         </div>
       </div>
-      <button type="button" className="app-ui app-button is-outline is-sm" onClick={onReplay}>
-        Replay
-      </button>
-    </div>
+    </DemoFrame>
   );
 }
 
