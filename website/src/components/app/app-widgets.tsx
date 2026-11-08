@@ -5,6 +5,7 @@ import "./app-ui.css";
 import { AppButton, AppIconTile, Glyph, type GlyphName } from "./app-icons";
 import { AppSpinner, AppPill, AppRatingBars } from "./app-foundations";
 import { AppBusyAction, AppStatus } from "./app-feedback";
+import { TIME } from "./tokens";
 
 /** The dark app surface that every widget sits on. */
 export function AppStage({ children, column }: { children: ReactNode; column?: boolean }) {
@@ -406,22 +407,26 @@ function useReducedMotion() {
   );
 }
 
-/** The sequence runs 1450 ms from the first frame; the exit fade is 300 ms (screen.mdx, Startup timeline). */
-const STARTUP_SEQUENCE_MS = 1450;
-const STARTUP_EXIT_MS = 300;
+/**
+ * The introduction ends when the finished brand has held for f55 after the ring: logo fade and dip (f55 + f21), then the
+ * release and the ring (f89), then the hold (f55) = 1752 ms. The exit fade is f55. Both are built from the ladder.
+ */
+const STARTUP_SEQUENCE_MS = TIME.f55 + TIME.f21 + TIME.f89 + TIME.f55;
+const STARTUP_EXIT_MS = TIME.f55;
 
 /**
- * Startup (`AstrStartup`): the actual app icon at 89 and the Astr wordmark at step 4 over the deep space 300
- * extinction sky. The logo fades in, dips to the mark size with a tap and springs back with one overshoot while a
- * ring pulses out from it; the wordmark fades in below; from 750 ms the separate turning star and the caller's
- * real-work status show while the app is not ready. When the sequence has run and `ready` is true the whole screen
- * fades out and `onFinished` is called once. Without `ready` and `onFinished` the composition plays and holds.
- * A critical failure replaces the star and the status and never exits. Still or reduced motion shows the final
- * brand at once and a ready app finishes with no fade.
+ * Startup (`AstrStartup`): the Astr mark with no container, the ring and the wordmark at type step two, over the Moffat
+ * glow in deep space nine hundred on the space grey nine hundred fifty ground. The logo fades in, dips to the golden minor
+ * of its size and springs back while a ring pulses out from it; the wordmark fades in below. The startup shows no loader.
+ * The caller's real-work status shows at type step minus two while the app is not ready. When the sequence has run and
+ * `ready` is true the whole screen fades out, `onLeaving` is called once as the exit starts (so the caller can mount what
+ * comes next) and `onFinished` is called once when the fade ends. Without `ready` and `onFinished` the composition plays
+ * and holds. A critical failure replaces the status and never exits. Still or reduced motion shows the final brand at
+ * once and a ready app finishes with no fade.
  */
-export function AppStartup({ status, failure, onRetry, retryLabel = "Retry", logo = "/astr-icon.png", still = false, ready = false, onFinished }: {
+export function AppStartup({ status, failure, onRetry, retryLabel = "Retry", logo = "/astr-mark.png", still = false, ready = false, onLeaving, onFinished }: {
   status?: string; failure?: string; onRetry?: () => void; retryLabel?: string; logo?: string; still?: boolean;
-  ready?: boolean; onFinished?: () => void;
+  ready?: boolean; onLeaving?: () => void; onFinished?: () => void;
 }) {
   const reduced = useReducedMotion();
   const calm = still || reduced;
@@ -434,8 +439,15 @@ export function AppStartup({ status, failure, onRetry, retryLabel = "Retry", log
   // The exit needs the finished sequence and a ready app, and a failure never exits.
   const exiting = ready && !failure && (calm || ran);
   const leaving = exiting && !calm;
+  const leavingCallback = useRef(onLeaving);
   const finished = useRef(onFinished);
-  useEffect(() => { finished.current = onFinished; });
+  useEffect(() => { leavingCallback.current = onLeaving; finished.current = onFinished; });
+  const announced = useRef(false);
+  useEffect(() => {
+    if (!exiting || announced.current) return;
+    announced.current = true;
+    leavingCallback.current?.();
+  }, [exiting]);
   useEffect(() => {
     if (!exiting) return;
     const timer = setTimeout(() => finished.current?.(), calm ? 0 : STARTUP_EXIT_MS);
@@ -443,7 +455,7 @@ export function AppStartup({ status, failure, onRetry, retryLabel = "Retry", log
   }, [exiting, calm]);
   return (
     <div className={`app-ui app-startup${still ? " is-still" : ""}${ready && !failure ? " is-ready" : ""}${leaving ? " is-leaving" : ""}`}>
-      <div className="app-startup-sky gradient-extinction" aria-hidden="true" />
+      <div className="app-startup-sky gradient-moffat" aria-hidden="true" />
       <div className="app-startup-body">
         <div className="app-startup-brand">
           <div className="app-startup-mark">
@@ -455,7 +467,7 @@ export function AppStartup({ status, failure, onRetry, retryLabel = "Retry", log
         </div>
         <div className="app-startup-status" aria-live="polite">
           {failure ? <AppStatus kind="error" title={failure} actionLabel={onRetry ? retryLabel : undefined} onAction={onRetry} />
-            : <div className="app-startup-wait"><div className="app-startup-wait-in"><AppSpinner shape="star" still={still} />{status && <p className="app-body">{status}</p>}</div></div>}
+            : status && <div className="app-startup-wait"><div className="app-startup-wait-in"><p className="app-body">{status}</p></div></div>}
         </div>
       </div>
     </div>
