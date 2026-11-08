@@ -215,7 +215,7 @@ The Dart mirror (`AstrTime`) does not exist yet, by design. The time tokens sit 
 
 <DocNote>
 
-**Proposal.** This is a proposal for owner review. The example below is built from `AppStartup` and `AppSpinner` with no style overrides. The dip depth, the damping ratio, the delays and the ring size are all open to change.
+**Proposal, adopted on the web.** The example below is built from `AppStartup` and `AppSpinner` with no style overrides: the sequence is now the behaviour of those web components, adopted at the owner's request. The Flutter app does not do it yet. The dip depth, the damping ratio, the delays and the ring size remain the owner's to change, and each is still a proposal, not a measurement.
 
 </DocNote>
 
@@ -224,7 +224,7 @@ The sequence, in the owner's words: the logo fades in, shrinks and springs back 
 <StartupHandoff />
 
 <DocTable
-  head={["Step", "Starts at (ms)", "Duration", "Curve", "What moves", "The app today"]}
+  head={["Step", "Starts at (ms)", "Duration", "Curve", "What moves", "The Flutter app today"]}
   rows={[
     ["Logo fade", "0", "f55, 408 ms", "`--ease-orbit-out`", "Logo opacity, 0 to 1", "300 ms, ease out"],
     ["Dip", "f55, 408", "f21, 96 ms", "`--ease-orbit-out`", "Logo scale, 1 to $\\varphi^{-1} = 0.618$ (89 to 55)", "150 ms from 300, size 89 to 55, ease out"],
@@ -239,11 +239,11 @@ The sequence, in the owner's words: the logo fades in, shrinks and springs back 
   caption="Times are milliseconds from the first frame."
 />
 
-The example draws the Astr app icon without its square ground, using `/astr-mark.png`, which is the icon's own pixels with the ground made transparent, so the mark stands on the sky with no container. The screen is plain black (space grey 950, where the component uses deep space 950) and the sky is the Moffat glow in deep space 900 (`gradient-moffat`), where the component draws the extinction gradient in deep space 300; the glow fades out with the startup. The name Astr is two type steps down (step two, not four) and sits f3 under the mark instead of f13, pulled up a further f21 to cancel the transparent margin inside the mark image, and the status line is two type steps down (step minus two, not zero). The example sits in a phone bezel; before the sequence runs and after it leaves, the screen is plain black. All of these are proposals.
+The components draw the Astr app icon without its square ground, using `/astr-mark.png`, which is the icon's own pixels with the ground made transparent, so the mark stands on the sky with no container. The screen is plain black (space grey 950) and the sky is the Moffat glow in deep space 900 (`gradient-moffat`); the glow fades out with the startup. The Flutter app today draws the extinction gradient in deep space 300 and the icon in a rounded container instead. The name Astr is two type steps down (step two, not four as in the Flutter app today) and sits f3 under the mark instead of f13, pulled up a further f21 to cancel the transparent margin inside the mark image, and the status line is two type steps down (step minus two, not zero). The example sits in a phone bezel; before the sequence runs and after it leaves, the screen is plain black. The ground, the glow, the type steps and the gaps are proposals that the web components now carry.
 
-The sums are $t_{\text{release}} = 408 + 96 = 504$, $t_{\text{ring}} = 504 + 840 = 1344$, $t_{\text{end}} = 1344 + 408 = 1752$ and the earliest end of the exit is $1752 + 408 = 2160$. The screen therefore stays up for at least 2160 ms, and longer while the app is not ready. The loader belongs to the screen that follows: it is the logo loader below, centred over a dimmed Home, so the startup itself shows only the brand.
+The sums are $t_{\text{release}} = 408 + 96 = 504$, $t_{\text{ring}} = 504 + 840 = 1344$, $t_{\text{end}} = 1344 + 408 = 1752$ and the earliest end of the exit is $1752 + 408 = 2160$. The screen therefore stays up for at least 2160 ms, and longer while the app is not ready. The loader belongs to the screen that follows: it is the logo shape of `AppSpinner` (below) on the Dialog scrim (`--fill`), centred over the dimmed Home, so the startup itself shows only the brand.
 
-**The logo loader (proposal).** The mark rises a little and settles back, slowly and smoothly, then turns once about the vertical axis, like a coin, and the cycle repeats while the app loads.
+**The logo loader (proposal).** This is the `logo` shape of `AppSpinner` ([Spinner](/components/spinner)). The mark rises a little and settles back, slowly and smoothly, then turns once about the vertical axis, like a coin, and the cycle repeats while the app loads.
 
 <DocTable
   head={["Step", "Starts at (ms)", "Duration", "Curve", "What moves"]}
@@ -267,11 +267,12 @@ The loader is the mark at f55 (55), the same image as the startup, drawn with a 
 The file for the startup in the Flutter app is `lib/core/design/astr_screen.dart` (the class `AstrStartup`), mirrored from `content/flutter/astr_screen.dart`. The brief named `astr_startup.dart`, which does not exist. This section reads that file and does not change it.
 
 <DocTable
-  head={["Part", "Flutter AstrStartup and the .app-startup rules today", "This proposal"]}
+  head={["Part", "Flutter AstrStartup today", "The web components now (the Flutter mirror is not built yet)"]}
   rows={[
-    ["Durations", "Free numbers: 300, 150, 600, 1000 ms, written as milliseconds in Dart and as seconds in CSS", "Ladder steps only: f55, f21, f89"],
-    ["Curves", "Flutter `Curves.easeOut` and `Curves.easeOutBack`; CSS `ease-out` and a hand-written cubic-bezier", "`--ease-orbit-out`, `--ease-orbit-in-out`, the bouncy spring and linear for the Mag fade"],
-    ["Dip", "A size animation, 89 to 55, 150 ms from 300", "A scale to 0.618 over f21 from f55; the radius follows the scale, 21 to 13"],
+    ["Durations", "Free numbers: 300, 150, 600, 1000 ms, written as milliseconds in Dart", "Ladder steps only: f55, f21, f89"],
+    ["Curves", "Flutter `Curves.easeOut` and `Curves.easeOutBack`", "`--ease-orbit-out`, `--ease-orbit-in-out`, the bouncy spring and linear for the Mag fade"],
+    ["Logo and sky", "The launcher icon in a rounded container (AstrRadius.f21) on the extinction gradient in deep space 300", "The mark with no container on the Moffat glow in deep space 900 over a space grey 950 ground"],
+    ["Dip", "A size animation, 89 to 55, 150 ms from 300", "A scale to 0.618 over f21 from f55, on the mark with no container"],
     ["Release", "600 ms of ease out back from 450", "A spring valid only at f89, 840 ms, from 504"],
     ["Sequence", "1450 ms, earliest end of the exit 1750 ms", "1752 ms, earliest end 2160 ms"],
     ["Loader", "The star and the status line sit inside the startup, under the name", "No loader in the startup. After the exit, the Home screen is dimmed with the Dialog scrim and the logo loader is centred over it"],
@@ -283,20 +284,20 @@ What the adoption task must do, when the owner asks for it:
 1. Add `astr_time.dart` to `website/content/flutter` and to `lib/core/design`, byte for byte, and add it to the token mirror test.
 2. Extend the check so its Dart comparison covers `AstrTime` and the curves.
 3. Implement the spring as a Dart `Curve` that is valid at f89 only, and the dip as a scale.
-4. Update `AstrStartup`, `AppStartup`, the Screen page and the component pages that state a duration, and extend the playground.
+4. Update `AstrStartup` to match `AppStartup`, which already follows the table above on the web, and the component pages that state a duration (the Screen page already states the ladder timeline for the web), and extend the playground.
 
 **Timing lines proposed for pages this task did not edit.** The Pressable, Sheet and Screen pages are the owner's uncommitted pages, so they are not edited here. These are the lines to add when the owner takes them in.
 
 <DocTable
   head={["Page", "What it says today", "Proposed Timing line (a proposal)"]}
   rows={[
-    ["Screen", "The startup rows (0 to 300 ms, 300 to 450, 450 to 1050, 450 to 1450, 450 to 750, from 750) and a fixed brand sequence of 1450 ms with the exit ending at 1750 ms", "**Timing (proposal).** On the time ladder the introduction ends at 1752 ms and the exit ends at 2160 ms at the earliest; see [Time](/time#startup)."],
+    ["Screen", "The startup section states the ladder timeline (the introduction ends at 1752 ms, the exit at 2160 ms at the earliest) for the web, and has no Timing section yet", "**Timing (proposal).** On the time ladder the introduction ends at 1752 ms and the exit ends at 2160 ms at the earliest; see [Time](/time#startup)."],
     ["Pressable", "The press builder supplies a `duration`, and no value is stated", "**Timing (proposal).** Press, hover and focus feedback take f13 or f21 on `--ease-orbit-out`; reduced motion removes the movement and keeps the glow; see [Time](/time#rules)."],
     ["Sheet", "The sheet drags and snaps between shares, and no duration is stated", "**Timing (proposal).** A snap between shares is a transition: f55 on `--ease-orbit-in-out`; see [Time](/time#rules)."],
   ]}
 />
 
-Edited in this task: the Spinner page gained one Timing line, because its one second turn is not on the ladder. Left untouched because they state no motion duration that the rule contradicts: Toast (its only time value is the optional expiry, which is not a movement), Dialog and Status.
+The Spinner page's one-line proposal about its one second turn was withdrawn when the web ring moved onto the ladder (f89, linear); its Timing section is written with the other component pages. Left untouched because they state no motion duration that the rule contradicts: Toast (its only time value is the optional expiry, which is not a movement), Dialog and Status.
 
 </DocSection>
 
