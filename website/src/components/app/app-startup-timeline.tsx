@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppCloudBar, AppSkyHero, AppStartup, AppVisibilityCard } from "./app-widgets";
-import { AppSpinner } from "./app-foundations";
 import { DemoFrame } from "../docs/documentation";
 import { DemoControls, ReplayTile } from "../docs/demo-controls";
 import { TIME } from "./tokens";
@@ -52,7 +51,10 @@ function Timeline({ reduced, onReplay }: { reduced: boolean; onReplay: () => voi
               </div>
             </div>
             <div className="app-startup-timeline-loading">
-              <AppSpinner shape="star" still={reduced} />
+              <span className="app-startup-timeline-loader" role="status" aria-label="Loading">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/astr-mark.png" alt="" />
+              </span>
             </div>
             <div className="app-startup-timeline-sky gradient-moffat" aria-hidden="true" />
             <AppStartup logo="/astr-mark.png" still={reduced} />
