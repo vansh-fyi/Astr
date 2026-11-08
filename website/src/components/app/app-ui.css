@@ -173,7 +173,7 @@
    type steps down (s4 to s2) and tucked up to the mark (f13 to f3, then f21 more to cancel the image's own empty margin), and
    the status line two steps down (s0 to s-2). Behind the startup the Home placeholder is a plain black screen. */
 .app-startup-timeline .app-startup { background-color: var(--color-space-grey-950); }
-.app-startup-timeline .app-startup-sky { --grad-color: var(--color-space-grey-900); }
+.app-startup-timeline .app-startup-sky { --grad-color: var(--color-space-grey-950); }
 .app-startup-timeline .app-startup-brand { gap: var(--spacing-f3); }
 .app-startup-timeline .app-startup-name { margin-top: calc(var(--spacing-f21) * -1); }
 .app-startup-timeline .app-startup-name { font-size: var(--text-s2); line-height: var(--text-s2--line-height); letter-spacing: var(--text-s2--letter-spacing); }
