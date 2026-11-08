@@ -229,6 +229,26 @@ function timeChecks() {
   ok("time family: --time-f*, --ease-orbit-*, --ease-spring* and tokens.ts equal time-fit.json; thresholds derive from measured maxima; no Dart mirror needed");
 }
 
+// The TypeScript port in src/lib/time.ts must reproduce the data at its sample points, and every shipped curve must
+// still meet the threshold derived from its measured maximum error. A failure is fixed in the port or the data,
+// never here.
+function timePortChecks() {
+  const probe = spawnSync(process.execPath, [join(ROOT, "scripts/time-port-probe.mjs")], {
+    encoding: "utf8",
+    env: { ...process.env, NODE_NO_WARNINGS: "1" },
+    maxBuffer: 1 << 24,
+  });
+  assert(probe.status === 0, `time-port-probe.mjs failed:\n${probe.stderr}`);
+  const out = JSON.parse(probe.stdout);
+  for (const [series, d] of Object.entries(out.maxDiff))
+    assert(d <= out.precision, `time port: ${series} differs from time-fit.json by ${d}, more than the data precision ${out.precision}`);
+  for (const [name, f] of Object.entries(out.fitErrors)) {
+    assert(f.max <= f.threshold, `time port: the ${name} curve has maximum error ${f.max}, over its threshold ${f.threshold}`);
+    assert(Math.abs(f.max - f.recordedMax) <= 2 * out.precision, `time port: the ${name} curve measures ${f.max}, the data records ${f.recordedMax}`);
+  }
+  ok(`time port: reproduces time-fit.json at ${out.pointCount} points within ${out.precision}; every fit meets its derived threshold`);
+}
+
 // ---------------------------------------------------------------- static ----
 function staticChecks() {
   const css = readFileSync(GLOBALS);
@@ -267,6 +287,7 @@ function staticChecks() {
 
   scaleChecks();
   timeChecks();
+  timePortChecks();
 
   for (const name of ["introduction", "colour-stops", "opacity-ladder", "gradients", "spacing", "typography", "layout", "components", "sky-science", "zone-scale", "light-pollution", "sky-brightness", "sky-states", "weather-clouds", "planets-sky", "graphs", "offline", "catalogue-paths"]) {
     const src = readFileSync(join(ROOT, `content/${name}.mdx`), "utf8");
