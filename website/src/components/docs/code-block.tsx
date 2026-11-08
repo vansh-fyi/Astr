@@ -14,6 +14,7 @@ export function CopyButton({
     try {
       await navigator.clipboard.writeText(text);
       setStatus("copied");
+      // motion-allow: copy confirmation timer clears a label, it is not a movement (A-13)
       setTimeout(() => setStatus("idle"), 2000);
     } catch {
       setStatus("error");

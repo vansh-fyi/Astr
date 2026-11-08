@@ -45,7 +45,6 @@
     --docs-lift: 0 var(--spacing-f21) var(--spacing-f34) calc(-1 * var(--spacing-f13))
       color-mix(in srgb, var(--color-space-grey-950) var(--mag-1), transparent);
     --docs-blur: blur(var(--spacing-f13)) saturate(1.4);
-    --docs-ease: cubic-bezier(0.23, 1, 0.32, 1);
     --docs-radius: var(--radius-f21);
     --docs-section-gap: var(--spacing-f55);
     /* The size container the @container breakpoints below measure. */
@@ -172,8 +171,8 @@
     font-size: var(--text-s-1);
     line-height: var(--text-s0--line-height);
     color: var(--docs-text-secondary);
-    transition: background-color 200ms var(--docs-ease),
-      box-shadow 200ms var(--docs-ease), color 200ms var(--docs-ease);
+    transition: background-color var(--time-f21) var(--ease-orbit-out),
+      box-shadow var(--time-f21) var(--ease-orbit-out), color var(--time-f21) var(--ease-orbit-out);
   }
   .docs-nav-group a + a {
     margin-top: var(--spacing-f2);
@@ -262,7 +261,7 @@
     border-left: var(--spacing-f1) solid var(--docs-ring);
   }
   .docs-outline a {
-    transition: color 200ms var(--docs-ease);
+    transition: color var(--time-f21) var(--ease-orbit-out);
   }
   .docs-outline a:hover {
     color: var(--docs-text-strong);
@@ -579,7 +578,7 @@
     height: var(--spacing-f55);
     border-radius: var(--spacing-f8);
     margin-bottom: var(--spacing-f8);
-    transition: transform 240ms var(--docs-ease);
+    transition: transform var(--time-f13) var(--ease-orbit-out);
     box-shadow: inset 0 0 0 var(--spacing-f1)
       color-mix(in srgb, var(--color-space-grey-50) var(--mag-6), transparent);
   }
@@ -612,7 +611,7 @@
     border-radius: var(--spacing-f21);
     background: var(--docs-canvas);
     box-shadow: inset 0 0 0 var(--spacing-f1) var(--docs-ring);
-    transition: transform 400ms var(--docs-ease), box-shadow 400ms var(--docs-ease);
+    transition: transform var(--time-f13) var(--ease-orbit-out), box-shadow var(--time-f21) var(--ease-orbit-out);
   }
   .docs-bento-tile::after {
     content: "";
@@ -627,7 +626,7 @@
     box-shadow: var(--docs-lift);
   }
   .docs-bento-tile img {
-    transition: transform 700ms var(--docs-ease);
+    transition: transform var(--time-f13) var(--ease-orbit-out);
   }
   .docs-bento-tile:hover img {
     transform: scale(1.04);
@@ -876,7 +875,7 @@
     display: block;
     height: var(--spacing-f55);
     border-radius: var(--spacing-f8);
-    transition: transform 240ms var(--docs-ease);
+    transition: transform var(--time-f13) var(--ease-orbit-out);
     box-shadow: inset 0 0 0 var(--spacing-f1)
       color-mix(in srgb, var(--color-space-grey-50) var(--mag-7), transparent);
   }
@@ -972,7 +971,7 @@
     padding: var(--spacing-f13) var(--spacing-f13);
     border-radius: var(--spacing-f13);
     font-size: var(--text-s-1);
-    transition: background-color 200ms var(--docs-ease);
+    transition: background-color var(--time-f21) var(--ease-orbit-out);
   }
   .docs-search-results a:hover,
   .docs-search-results a:focus {
@@ -1529,6 +1528,7 @@
     border-radius: var(--radius-full);
     background: var(--docs-text-strong);
     transform: translateX(0);
+    /* motion-allow: the demo sets --docs-time-dur inline to a --time-f* step (M-030, already on the ladder) */
     transition: transform var(--docs-time-dur) var(--ease-orbit-in-out);
   }
   .docs-time-lanes[data-end="true"] .docs-time-dot {
@@ -1567,6 +1567,7 @@
     border-radius: var(--radius-full);
     background: var(--docs-text-strong);
     transform: translateX(0);
+    /* motion-allow: the demo sets --docs-time-ease inline to an --ease-* curve (M-030, already on the ladder) */
     transition: transform var(--time-f89) var(--docs-time-ease);
   }
   .docs-time-race-track[data-end="true"] .docs-time-ball {
@@ -1580,11 +1581,23 @@
   }
 }
 
+/* Reduced motion removes movement only (A-12): the lift and the zoom of the chip, tile and bento tile stop and the
+   shadow keeps its f21 transition. Colour and glow feedback in the shell and in the component previews keep their
+   own ladder durations. Unlayered, so it wins over the layered rules above. */
 @media (prefers-reduced-motion: reduce) {
-  .docs-root *,
-  .docs-root *::before,
-  .docs-root *::after {
-    transition-duration: 0.01ms !important;
+  .docs-color-chip > span,
+  .docs-tile > span:first-child,
+  .docs-bento-tile img {
+    transition: none;
+  }
+  .docs-bento-tile {
+    transition: box-shadow var(--time-f21) var(--ease-orbit-out);
+  }
+  .docs-color-chip:hover > span,
+  .docs-tile:hover > span:first-child,
+  .docs-bento-tile:hover,
+  .docs-bento-tile:hover img {
+    transform: none;
   }
 }
 

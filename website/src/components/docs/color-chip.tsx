@@ -18,6 +18,7 @@ export function ColorChip({
       await navigator.clipboard.writeText(value);
       setCopied(true);
       setError(false);
+      // motion-allow: copy confirmation timer clears a label, it is not a movement (A-13)
       setTimeout(() => setCopied(false), 1600);
     } catch {
       setError(true);
