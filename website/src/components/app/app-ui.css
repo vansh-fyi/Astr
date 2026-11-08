@@ -139,6 +139,16 @@
 .app-spinner.is-star > svg { display: block; width: var(--spacing-f21); height: var(--spacing-f21); fill: currentColor; }
 .app-spinner.is-still { animation: none; }
 @keyframes app-spin { to { transform: rotate(360deg); } }
+/* The logo shape: the mark rises f13 and settles back, each f89 on the in-out orbit curve, then turns once about the vertical
+   axis (the XZ plane, seen in perspective f233) in f55, and the cycle repeats. One cycle is f89 + f89 + f55 = 2088 ms. A
+   keyframe offset cannot hold a token, so the offsets are the ladder shares of that cycle: 840 / 2088 = 40.23 percent and
+   1680 / 2088 = 80.46 percent (the same shares at every ladder step, because each step is the same factor of the one below).
+   The mark has no container; the span carries the rise and the perspective, the image carries the turn. */
+.app-spinner.is-logo { display: inline-block; width: var(--spacing-f55); height: var(--spacing-f55); border: 0; border-radius: 0; perspective: var(--container-f233); animation: app-spinner-logo-rise calc(var(--time-f89) * 2 + var(--time-f55)) var(--ease-orbit-in-out) infinite; } /* motion-allow: the cycle is f89 + f89 + f55, the sum of three ladder steps (D-01, M-024) */
+.app-spinner.is-logo > img { display: block; width: 100%; height: 100%; animation: app-spinner-logo-turn calc(var(--time-f89) * 2 + var(--time-f55)) var(--ease-orbit-in-out) infinite; } /* motion-allow: the cycle is f89 + f89 + f55, the sum of three ladder steps (D-01, M-024) */
+.app-spinner.is-logo.is-still, .app-spinner.is-logo.is-still > img { animation: none; }
+@keyframes app-spinner-logo-rise { 0% { translate: 0 0; } 40.23% { translate: 0 calc(var(--spacing-f13) * -1); } 80.46%, 100% { translate: 0 0; } }
+@keyframes app-spinner-logo-turn { 0%, 80.46% { rotate: y 0deg; } 100% { rotate: y 360deg; } }
 
 /* Startup: the brand over the deep space 300 extinction sky at magnitude three, then the star and the real step. */
 .app-startup { position: relative; isolation: isolate; width: 100%; height: 100%; overflow-y: auto; background-color: var(--color-deep-space-950); color: var(--c-text); }
@@ -222,7 +232,7 @@
   .app-startup-ring { display: none; }
   .app-startup-wait { transition: none; }
 }
-@media (prefers-reduced-motion: reduce) { .app-spinner { animation: none; } .app-cloudbar-fill { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .app-spinner, .app-spinner.is-logo, .app-spinner.is-logo > img { animation: none; } .app-cloudbar-fill { transition: none; } }
 
 .app-cells { display: flex; gap: var(--spacing-f8); }
 .app-cell {
