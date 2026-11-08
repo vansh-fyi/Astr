@@ -15,7 +15,7 @@ const STEP_CLASS: Record<number, string> = {
 export function DurationTable() {
   return (
     <div className="docs-table-wrap">
-      <table className="docs-table">
+      <table className="docs-table docs-time-table">
         <caption>
           T(f) = 1 ms times f^1.5, rounded to the nearest whole millisecond. The ratio between consecutive interface steps
           stays within {fit.ladder.maxRatioDeviationPercent.toFixed(2)} percent of phi^1.5 = {fit.ladder.ratioPerStep.toFixed(4)}{" "}
@@ -28,7 +28,6 @@ export function DurationTable() {
             <th>f^1.5</th>
             <th>ms</th>
             <th>Frames at 60 Hz</th>
-            <th>Frames at 120 Hz</th>
             <th>Used for</th>
           </tr>
         </thead>
@@ -42,7 +41,6 @@ export function DurationTable() {
               <td>{durationRaw(s.f).toFixed(3)}</td>
               <td>{durationMs(s.f)}</td>
               <td>{framesAt(durationMs(s.f), 60).toFixed(2)}</td>
-              <td>{framesAt(durationMs(s.f), 120).toFixed(2)}</td>
               <td>{s.interface ? (STEP_CLASS[s.f] ?? "Interface") : "Derivation only"}</td>
             </tr>
           ))}
@@ -53,54 +51,60 @@ export function DurationTable() {
 }
 
 const CURVES = [
-  { key: "in", token: "--ease-orbit-in", label: "Leaving: a quarter orbit in" },
-  { key: "out", token: "--ease-orbit-out", label: "Arriving: a quarter orbit out" },
-  { key: "inOut", token: "--ease-orbit-in-out", label: "Between two resting states: a half orbit" },
+  { key: "in", token: "--ease-orbit-in", label: "Leaving" },
+  { key: "out", token: "--ease-orbit-out", label: "Arriving" },
+  { key: "inOut", token: "--ease-orbit-in-out", label: "Between resting states" },
 ] as const;
 
-/** The fitted curves, with the error of the rounded curve against its Kepler profile and its span. */
+/** The fitted curves, one column each, with the error of the rounded curve against its Kepler profile. */
 export function EaseTable() {
   const span = fit.fit.kinds.in.kepler.roundedError.span;
+  const row = (label: string, cell: (key: (typeof CURVES)[number]["key"]) => string) => (
+    <tr>
+      <th scope="row">{label}</th>
+      {CURVES.map((c) => (
+        <td key={c.key}>{cell(c.key)}</td>
+      ))}
+    </tr>
+  );
   return (
     <div className="docs-table-wrap">
-      <table className="docs-table">
+      <table className="docs-table docs-time-table docs-time-ease">
         <caption>
-          Errors are measured over {span}. The fit is least squares by the quoted script; control numbers are rounded to three
+          The points are the four numbers of cubic-bezier(x1, y1, x2, y2). Errors are measured as a {span}. The fit is least squares by the quoted script; control numbers are rounded to three
           decimals; the threshold is the maximum rounded error times (1 + {fit.fit.margin}), a margin of {Math.round(fit.fit.margin * 100)} percent
           that absorbs floating-point differences between machines and is not a quality target.
         </caption>
         <thead>
           <tr>
-            <th>Token</th>
-            <th>Use</th>
-            <th>Control points</th>
-            <th>RMS error</th>
-            <th>Maximum error</th>
-            <th>Threshold</th>
-            <th>Sine fit maximum</th>
-            <th>Shift from sine fit</th>
+            <th>Quantity</th>
+            {CURVES.map((c) => (
+              <th key={c.key}>
+                <code>{c.token}</code>
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
-          {CURVES.map((c) => {
-            const k = fit.fit.kinds[c.key];
-            return (
-              <tr key={c.key}>
-                <td>
-                  <code>{c.token}</code>
-                </td>
-                <td>{c.label}</td>
-                <td>
-                  <code>cubic-bezier({k.kepler.points.join(", ")})</code>
-                </td>
-                <td>{k.kepler.roundedError.rms.toFixed(6)}</td>
-                <td>{k.kepler.roundedError.max.toFixed(6)}</td>
-                <td>{k.kepler.threshold.toFixed(6)}</td>
-                <td>{k.sine.roundedError.max.toFixed(6)}</td>
-                <td>{k.controlPointShift.toFixed(3)}</td>
-              </tr>
-            );
-          })}
+          <tr>
+            <th scope="row">Use</th>
+            {CURVES.map((c) => (
+              <td key={c.key}>{c.label}</td>
+            ))}
+          </tr>
+          <tr>
+            <th scope="row">Points</th>
+            {CURVES.map((c) => (
+              <td key={c.key}>
+                <code>{fit.fit.kinds[c.key].kepler.points.join(", ")}</code>
+              </td>
+            ))}
+          </tr>
+          {row("RMS error", (k) => fit.fit.kinds[k].kepler.roundedError.rms.toFixed(6))}
+          {row("Max error", (k) => fit.fit.kinds[k].kepler.roundedError.max.toFixed(6))}
+          {row("Threshold", (k) => fit.fit.kinds[k].kepler.threshold.toFixed(6))}
+          {row("Sine max", (k) => fit.fit.kinds[k].sine.roundedError.max.toFixed(6))}
+          {row("Sine shift", (k) => fit.fit.kinds[k].controlPointShift.toFixed(3))}
         </tbody>
       </table>
     </div>

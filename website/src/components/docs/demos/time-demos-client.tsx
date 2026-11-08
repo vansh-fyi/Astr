@@ -74,7 +74,7 @@ type KindKey = (typeof KINDS)[number]["key"];
 
 /* Plot geometry, from the Fibonacci tokens: a 233 square plot (144 + 89) with room for labels. */
 const W = F.f144 + F.f89;
-const PAD = { l: F.f34, r: F.f21, t: F.f21, b: F.f34 };
+const PAD = { l: F.f55, r: F.f21, t: F.f21, b: F.f34 };
 const VBW = PAD.l + W + PAD.r;
 const VBH = PAD.t + W + PAD.b;
 const px = (x: number): number => PAD.l + x * W;
@@ -319,6 +319,9 @@ export function SpringPlot() {
           <path d={curve(bouncy.zeta)} fill="none" stroke={stop("deep-space-200")} strokeWidth={F.f3} />
           <line x1={sx(SPRING.t0)} x2={sx(SPRING.t0)} y1={py(0)} y2={py(1)} stroke={stop("space-grey-50", 4)} strokeWidth={F.f1} />
           <text x={sx(SPRING.t0) + F.f3} y={py(0) - F.f5} fontSize={T.s2n}>T0</text>
+          <text x={sx(bouncy.peakTimeMs) + F.f8} y={sy(1 + overshoot(bouncy.zeta)) + F.f3} fontSize={T.s2n}>
+            +{(overshoot(bouncy.zeta) * 100).toFixed(1)} percent
+          </text>
           <circle cx={sx(horizon)} cy={sy(before)} r={F.f5} fill="none" stroke={stop("space-grey-50")} strokeWidth={F.f2} />
           <circle cx={sx(horizon)} cy={sy(1)} r={F.f3} fill={stop("space-grey-50")} />
           <text x={px(1) - F.f8} y={sy(1) - F.f13} textAnchor="end" fontSize={T.s2n}>snapped end</text>

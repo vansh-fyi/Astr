@@ -1360,6 +1360,12 @@
     width: var(--spacing-f55);
     height: var(--spacing-f13);
   }
+  .docs-time-table code {
+    white-space: nowrap;
+  }
+  .docs-time-ease td code {
+    white-space: normal;
+  }
   .docs-time-readout {
     margin: 0;
     font-size: var(--text-s0);
