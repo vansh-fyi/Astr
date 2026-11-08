@@ -128,7 +128,7 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     controls: [{ kind: "segment", key: "shape", label: "Shape", options: [{ value: "ring", label: "Ring" }, { value: "logo", label: "Logo" }] }, { kind: "toggle", key: "still", label: "Still preview" }], initial: { shape: "ring", still: false },
     preview: (v) => <AppSpinner shape={v.shape as SpinnerShape} still={Boolean(v.still)} />,
     react: (v) => `<AppSpinner${v.shape === "logo" ? ' shape="logo"' : ""} still={${v.still}} />`,
-    flutter: (v) => `const AstrSpinner(${v.shape === "logo" ? "shape: AstrSpinnerShape.logo" : ""})\n// Reduced motion follows MediaQuery.disableAnimations.`,
+    flutter: (v) => `const AstrSpinner(${v.shape === "logo" ? "shape: AstrSpinnerShape.logo" : ""})\n// Reduced motion follows MediaQuery.disableAnimations.${v.shape === "logo" ? "\n// AstrSpinnerShape.logo is not yet mirrored in Flutter." : ""}`,
   },
   pill: {
     controls: [{ kind: "toggle", key: "quiet", label: "Quiet" }, { kind: "segment", key: "text", label: "Label", options: options("zone", "selected") }], initial: { quiet: false, text: "zone" },
@@ -221,8 +221,9 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
   },
 };
 
-export function ComponentPreview({ name }: { name: string }) {
+/** The static preview of a component: its initial values, with any `values` of a variant laid over them. */
+export function ComponentPreview({ name, values }: { name: string; values?: Values }) {
   const config = COMPONENT_CONFIGS[name];
   if (!config) throw new Error(`Unknown component preview: ${name}`);
-  return <>{config.preview(config.initial)}</>;
+  return <>{config.preview({ ...config.initial, ...values })}</>;
 }

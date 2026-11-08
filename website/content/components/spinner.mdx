@@ -4,28 +4,45 @@ export const meta = {
   sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
 };
 
-<DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="spinner" /></Gallery></DocSection>
-<DocSection id="variants" title="Variants"><Playground name="spinner" />The spinner has two shapes and no size or colour variants. The ring is the ordinary loading mark and the default, so every existing caller keeps it. The logo is the Astr mark with no container: it rises and settles back, then turns once about the vertical axis. The startup hand-off on the Time page draws it centred over the dimmed Home screen, and the startup itself shows no loader. The ring is drawn in the accent, deep space two hundred, and both shapes are named Loading, so the meaning never depends on the hue or the movement. The ring turns on a linear cycle. The still preview control stops the turn; operating-system reduced motion also stops it without a prop, and the still mark keeps its name.</DocSection>
+<DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="spinner" /><ComponentPreview name="spinner" values={{ shape: "logo" }} /></Gallery></DocSection>
+<DocSection id="variants" title="Variants">
+
+<Playground name="spinner" />
+
+The spinner has two shapes and no size or colour variants, and the preview above shows both, the ring first and the logo second.
+
+**Ring.** The ordinary loading mark and the default, so every existing caller keeps it. It is a ring of 13 with an f2 stroke in the accent, deep space two hundred, with one transparent side, and it turns once per f89 (840 ms) on a linear curve.
+
+**Logo.** The Astr mark (`/astr-mark.png`, the app icon with its square ground made transparent) at 55, with no container and no ring around it. Each cycle it rises 13 over f89 and settles back over f89, both on `--ease-orbit-in-out`, then turns once, 360 degrees about the vertical axis, over f55 on the same curve, drawn with a perspective of 233 so the turn reads as depth. One cycle is $840 + 840 + 408 = 2088$ ms and the next starts with no pause. The startup hand-off draws it centred over the dimmed Home screen, and the startup itself shows no loader. The dimming belongs to that hand-off, not to the spinner: the spinner has no scrim and no size prop (see [Screen](/components/screen) and [Time](/time#startup)). Under reduced motion it stays still.
+
+The star shape that the startup used is gone: the logo is used wherever the star was. Both shapes are named Loading, so the meaning never depends on the hue or the movement. The still preview control stops the movement; operating-system reduced motion also stops it without a prop, and the still mark keeps its name.
+
+</DocSection>
 <DocSection id="implementation" title="Implementation">
 <CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrSpinnerShape", "AstrSpinner"]} />}>
 <ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppSpinner"]} />
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-spinner", ".app-spinner.is-still"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-spinner", ".app-spinner.is-still", ".app-spinner.is-logo", "@keyframes app-spin", "@keyframes app-spinner-logo-rise", "@keyframes app-spinner-logo-turn"]} />
 </CodeTabs>
-Flutter draws the ring as a progress indicator: it turns as the platform's indeterminate ring, and under reduced motion it holds a fixed arc. The web ring is a border with one transparent side.
+The web ring is a border with one transparent side. Flutter does not mirror the web yet: its ring is the platform's indeterminate progress indicator, which turns at the framework's own pace and holds a fixed arc under reduced motion, and it still has the star shape (a 21 star glyph turning once a second) that the web removed. The Flutter logo shape is not yet mirrored in Flutter; the Dart tab shows the spinner as it is today.
 
-**Timing (proposal).** The one second turn in the Turn row below is not on the time ladder. Proposed: a continuous uniform rotation is linear, one turn per f89, 840 ms; see [Time](/time#rules).
+The logo's keyframe offsets are the shares of the 2088 ms cycle: the rise ends at 40.23 percent (840 / 2088) and the settle at 80.46 percent (1680 / 2088). A keyframe offset cannot hold a token, and every ladder step is the same factor of the one below, so the shares hold at any step. The cycle itself is written as the sum of the three ladder steps it is made of.
 </DocSection>
 <DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
   ["AppSpinner()", "const AstrSpinner()", "No required parameters. Announces Loading."],
   ["shape = \"ring\"", "shape = AstrSpinnerShape.ring", "The ordinary loading mark. The default."],
-  ["shape = \"logo\"", "AstrSpinnerShape.logo (not yet in Flutter)", "The Astr mark with no container, rising and settling then turning once. The startup hand-off draws it."],
+  ["shape = \"logo\"", "AstrSpinnerShape.logo (not yet mirrored in Flutter)", "The Astr mark with no container, rising and settling then turning once about the vertical axis. The startup hand-off draws it. It has no scrim or size prop."],
+  ["logo = \"/astr-mark.png\"", "Not yet mirrored in Flutter", "The image the logo shape draws. The default is the app icon without its square ground. The ring ignores it."],
+  ["No star shape", "shape = AstrSpinnerShape.star (still in Flutter, to be removed with the Flutter mirror)", "The web star shape was removed: the logo replaces it. Flutter keeps it until the mirror."],
   ["still = false", "No override prop", "Optional still browser preview; Flutter follows MediaQuery."],
-  ["prefers-reduced-motion", "MediaQuery.disableAnimations", "No ongoing rotation when motion is reduced; the name stays."],
+  ["prefers-reduced-motion", "MediaQuery.disableAnimations", "No ongoing movement when motion is reduced; the name stays."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
   ["Ring size", "--spacing-f13", "AstrSpace.f13", "Cards, hero, highlights, readouts, status bodies and the Forecast rating"],
   ["Ring stroke", "--spacing-f2", "AstrSpace.f2", "Shared loading mark"],
-  ["Logo size", "--spacing-f55", "AstrSize.mark", "The startup hand-off on the web; the Flutter spinner has no logo shape yet"],
   ["Colour", "--c-accent", "AstrRoles.accent", "The ring; the Loading name carries the meaning under the red overlay"],
-  ["Turn", "app-spin 1s linear", "AnimationController, 1 s repeat", "Stopped by reduced motion"],
+  ["Ring turn", "--time-f89 (840 ms), linear", "No ladder token yet (AstrTime arrives with the Flutter mirror); the platform indicator sets its own pace", "The web ring turns once per 840 ms. The Flutter ring turns at the framework's pace and the Flutter star at 1 s linear. Stopped by reduced motion"],
+  ["Logo size", "--spacing-f55", "AstrSize.mark", "The startup hand-off on the web; the Flutter spinner has no logo shape yet"],
+  ["Logo rise", "--spacing-f13", "AstrSpace.f13", "The web logo moves up 13 and back each cycle; not yet mirrored in Flutter"],
+  ["Logo perspective", "--container-f233", "AstrLayout.w233", "The web logo turn; not yet mirrored in Flutter"],
+  ["Logo cycle", "--time-f89 for the rise and for the settle, --time-f55 for the turn, 2088 ms in all; --ease-orbit-in-out", "No ladder token yet (AstrTime and AstrCurves arrive with the Flutter mirror)", "The web logo; not yet mirrored in Flutter. Still under reduced motion"],
 ]} /></DocSection>
