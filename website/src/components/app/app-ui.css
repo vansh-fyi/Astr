@@ -165,6 +165,21 @@
 .app-startup.is-still .app-startup-logo, .app-startup.is-still .app-startup-name, .app-startup.is-still .app-startup-wait-in { animation: none; }
 .app-startup.is-still .app-startup-ring { display: none; }
 .app-startup.is-still .app-startup-wait { transition: none; }
+/* Startup on the time ladder (PROPOSAL, see /time). Scoped by .app-startup-timeline, so the rules above stay as they are.
+   Every duration is a --time-f* token, every curve an --ease-* token, every delay a calc sum of ladder steps. */
+.app-startup-timeline { --t-release: calc(var(--time-f55) + var(--time-f21)); --t-tail: calc(var(--time-f55) + var(--time-f21) + var(--time-f55)); position: relative; width: 100%; height: 100%; }
+.app-startup-timeline-home { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.app-startup-timeline .app-startup-logo { animation: app-startup-in var(--time-f55) var(--ease-orbit-out) both, app-startup-tl-dip var(--time-f21) var(--ease-orbit-out) var(--time-f55) both, app-startup-tl-release var(--time-f89) var(--ease-spring) var(--t-release) both; }
+.app-startup-timeline .app-startup-ring { animation: app-startup-ring-grow var(--time-f89) var(--ease-orbit-out) var(--t-release) both, app-startup-ring-fade var(--time-f89) linear var(--t-release) both; }
+.app-startup-timeline .app-startup-name { animation: app-startup-in var(--time-f55) var(--ease-orbit-out) var(--t-release) both; }
+.app-startup-timeline .app-startup-wait-in { animation: app-startup-in var(--time-f55) var(--ease-orbit-out) var(--t-tail) both; }
+.app-startup-timeline.is-leaving .app-startup { animation: app-startup-out var(--time-f55) var(--ease-orbit-in-out) both; }
+@keyframes app-startup-tl-dip { from { scale: 1; } to { scale: var(--phi-inverse); } }
+@keyframes app-startup-tl-release { from { scale: var(--phi-inverse); } to { scale: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .app-startup-timeline .app-startup-logo, .app-startup-timeline .app-startup-name, .app-startup-timeline .app-startup-wait-in, .app-startup-timeline.is-leaving .app-startup { animation: none; }
+  .app-startup-timeline .app-startup-ring { display: none; }
+}
 @keyframes app-startup-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes app-startup-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes app-startup-dip { from { width: var(--spacing-f89); height: var(--spacing-f89); border-radius: var(--radius-f21); } to { width: var(--spacing-f55); height: var(--spacing-f55); border-radius: var(--radius-f13); } }

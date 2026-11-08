@@ -11,6 +11,8 @@ export const meta = {
     { id: "spring", title: "The spring" },
     { id: "resonance", title: "Ambient loops" },
     { id: "rules", title: "Rules" },
+    { id: "startup", title: "Startup animation (proposal)" },
+    { id: "adoption", title: "Adoption and differences" },
     { id: "usage", title: "Usage" },
   ],
 };
@@ -195,6 +197,63 @@ which is not zero. The angle then drifts by 5.2 degrees per base period, and the
 The Dart mirror (`AstrTime`) does not exist yet, by design. The time tokens sit in `scale.css`, where the scale check compares only the spacing, radius, width, breakpoint, type and golden-ratio groups with Dart. Adopting the rule in the app is a separate task for the owner to request after review.
 
 </DocNote>
+
+</DocSection>
+
+<DocSection id="startup" title="Startup animation (proposal)">
+
+<DocNote>
+
+**Proposal.** This is a proposal for owner review. It changes nothing in the app and nothing in the existing startup component: the example below wraps it and overrides only its timing. The dip depth, the damping ratio, the delays and the ring size are all open to change.
+
+</DocNote>
+
+The sequence, in the owner's words: the logo fades in, shrinks and springs back with a bounce, deep space rings pulse out from the logo as if it were tapped, the Astr wordmark in the heading font fades in below, and when the app is ready the whole screen fades to Home. Here every duration is a step of the ladder and every curve is one of the orbit curves or the bouncy spring.
+
+<AppStartupTimeline />
+
+<DocTable
+  head={["Step", "Starts at (ms)", "Duration", "Curve", "What moves", "The app today"]}
+  rows={[
+    ["Logo fade", "0", "f55, 408 ms", "`--ease-orbit-out`", "Logo opacity, 0 to 1", "300 ms, ease out"],
+    ["Dip", "f55, 408", "f21, 96 ms", "`--ease-orbit-out`", "Logo scale, 1 to $\\varphi^{-1} = 0.618$ (89 to 55)", "150 ms from 300, size 89 to 55, ease out"],
+    ["Release", "f55 + f21, 504", "f89, 840 ms", "`--ease-spring` (bouncy)", "Logo scale back to 1; peak about 1.10, about 98 of 89", "600 ms from 450, ease out back"],
+    ["Ring", "504", "f89, 840 ms", "`--ease-orbit-out`; the Mag fade is linear", "Ring grows from 89 to 233 (233 / 89 is $\\varphi^2$) while its stroke steps through $m_2$ to $m_{10}$", "1000 ms from 450, same sizes"],
+    ["Wordmark", "504", "f55, 408 ms", "`--ease-orbit-out`", "Wordmark opacity", "300 ms from 450"],
+    ["Star and status", "f55 + f21 + f55, 912", "f55, 408 ms", "`--ease-orbit-out`", "Spinner star and status line opacity", "300 ms from 750"],
+    ["Introduction ends", "1344", "", "", "The ring has finished", "1450"],
+    ["Exit", "at or after 1344, when ready", "f55, 408 ms", "`--ease-orbit-in-out`", "The whole screen fades to Home", "300 ms, ease out; earliest end 1750"],
+  ]}
+  caption="Times are milliseconds from the first frame."
+/>
+
+The sums are $t_{\text{release}} = 408 + 96 = 504$, $t_{\text{end}} = 504 + 840 = 1344$ and the earliest end of the exit is $1344 + 408 = 1752$.
+
+**Reduced motion.** Every movement and fade is removed: the final brand is shown at once and a ready app finishes with no fade, as the existing rule says. The example does this too; with reduced motion on it shows the finished brand and the Replay control does nothing visible.
+
+</DocSection>
+
+<DocSection id="adoption" title="Adoption and differences">
+
+The file for the startup in the Flutter app is `lib/core/design/astr_screen.dart` (the class `AstrStartup`), mirrored from `content/flutter/astr_screen.dart`. The brief named `astr_startup.dart`, which does not exist. This section reads that file and does not change it.
+
+<DocTable
+  head={["Part", "Flutter AstrStartup and the .app-startup rules today", "This proposal"]}
+  rows={[
+    ["Durations", "Free numbers: 300, 150, 600, 1000 ms, written as milliseconds in Dart and as seconds in CSS", "Ladder steps only: f55, f21, f89"],
+    ["Curves", "Flutter `Curves.easeOut` and `Curves.easeOutBack`; CSS `ease-out` and a hand-written cubic-bezier", "`--ease-orbit-out`, `--ease-orbit-in-out`, the bouncy spring and linear for the Mag fade"],
+    ["Dip", "A size animation, 89 to 55, 150 ms from 300", "A scale to 0.618 over f21 from f55; the radius follows the scale, 21 to 13"],
+    ["Release", "600 ms of ease out back from 450", "A spring valid only at f89, 840 ms, from 504"],
+    ["Sequence", "1450 ms, earliest end of the exit 1750 ms", "1344 ms, earliest end 1752 ms"],
+  ]}
+/>
+
+What the adoption task must do, when the owner asks for it:
+
+1. Add `astr_time.dart` to `website/content/flutter` and to `lib/core/design`, byte for byte, and add it to the token mirror test.
+2. Extend the check so its Dart comparison covers `AstrTime` and the curves.
+3. Implement the spring as a Dart `Curve` that is valid at f89 only, and the dip as a scale.
+4. Update `AstrStartup`, `AppStartup`, the Screen page and the component pages that state a duration, and extend the playground.
 
 </DocSection>
 
