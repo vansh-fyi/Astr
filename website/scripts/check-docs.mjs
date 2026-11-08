@@ -173,6 +173,62 @@ function scaleChecks() {
   ok("scale.css: Fibonacci spacing, radii, widths and breakpoints, phi-derived type, no colour; Dart mirrors match");
 }
 
+// ------------------------------------------------------------------ time ----
+// The time family (a PROPOSAL): scripts/time-derive.js writes content/data/time-fit.json, and scale.css and tokens.ts
+// must equal it. There is no Dart comparison: the family has no Dart mirror yet, by design.
+function timeChecks() {
+  const data = JSON.parse(readFileSync(join(ROOT, "content/data/time-fit.json"), "utf8"));
+  const text = readFileSync(SCALE, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const tok = new Map();
+  for (const m of text.matchAll(/^\s*(--[\w-]+)\s*:\s*([^;]+);/gm)) tok.set(m[1], m[2].trim());
+  const steps = [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144];
+
+  assert(tok.get("--time-unit") === "1ms", "scale.css: --time-unit must be 1ms");
+  assert([...tok.keys()].filter((k) => /^--time-f\d+$/.test(k)).length === steps.length, "scale.css: expected 11 --time-f* tokens");
+  assert(data.ladder.steps.length === steps.length, "time-fit.json: expected 11 ladder steps");
+  for (const [i, n] of steps.entries()) {
+    const ms = Math.round(n ** 1.5);
+    assert(data.ladder.steps[i].f === n && data.ladder.steps[i].ms === ms, `time-fit.json: step f${n} is not round(f^1.5) = ${ms}`);
+    assert(tok.get(`--time-f${n}`) === `calc(var(--time-unit) * ${ms})`, `scale.css: --time-f${n} drifted from ${ms} ms`);
+  }
+  for (const [name, kind] of Object.entries(data.fit.tokens)) {
+    const want = `cubic-bezier(${data.fit.kinds[kind].kepler.points.join(", ")})`;
+    assert(tok.get(`--${name}`) === want, `scale.css: --${name} is ${tok.get(`--${name}`)}, the fit says ${want}`);
+  }
+  const springs = { "--ease-spring": data.spring.bouncy.linear.value, "--ease-spring-soft": data.spring.soft.linear.value };
+  for (const [name, want] of Object.entries(springs)) {
+    if (data.springDelivery === "css") assert(tok.get(name) === want, `scale.css: ${name} differs from the sampled oscillator in time-fit.json`);
+    else assert(!tok.has(name), `scale.css: ${name} must not exist when the spring is delivered inline`);
+  }
+
+  // The run-time mirror in tokens.ts, parsed with regular expressions.
+  const ts = readFileSync(join(ROOT, "src/components/app/tokens.ts"), "utf8");
+  const block = (name) => new RegExp(`export const ${name} = \\{([\\s\\S]*?)\\n\\} as const;`).exec(ts)?.[1] ?? "";
+  const time = new Map([...block("TIME").matchAll(/f(\d+):\s*(\d+)/g)].map((m) => [Number(m[1]), Number(m[2])]));
+  for (const [i, n] of steps.entries()) assert(time.get(n) === data.ladder.steps[i].ms, `tokens.ts: TIME.f${n} drifted from ${data.ladder.steps[i].ms}`);
+  const orbit = new Map([...block("EASE_ORBIT").matchAll(/(\w+):\s*\[([^\]]*)\]/g)].map((m) => [m[1], m[2].split(",").map(Number)]));
+  for (const kind of ["in", "out", "inOut"])
+    assert(JSON.stringify(orbit.get(kind)) === JSON.stringify(data.fit.kinds[kind].kepler.points), `tokens.ts: EASE_ORBIT.${kind} drifted from the fit`);
+  const spring = block("SPRING");
+  const linear = [...spring.matchAll(/linear:\s*"([^"]*)"/g)].map((m) => m[1]);
+  const zeta = [...spring.matchAll(/zeta:\s*([\d.]+)/g)].map((m) => Number(m[1]));
+  assert(linear[0] === springs["--ease-spring"] && linear[1] === springs["--ease-spring-soft"], "tokens.ts: SPRING.linear drifted from time-fit.json");
+  assert(zeta[0] === data.spring.bouncy.zeta && zeta[1] === data.spring.soft.zeta, "tokens.ts: SPRING.zeta drifted from time-fit.json");
+  assert(/t0:\s*TIME\.f55,/.test(spring) && /horizon:\s*TIME\.f89,/.test(spring), "tokens.ts: SPRING must take t0 from TIME.f55 and the horizon from TIME.f89");
+  assert(data.spring.t0Ms === time.get(55) && data.spring.horizonMs === time.get(89) && data.spring.validOnlyAtDurationMs === time.get(89), "time-fit.json: spring t0 and horizon must be f55 and f89");
+
+  // Every threshold is the measured maximum rounded error times one plus the stated margin (two units of the data
+  // precision of slack: the data is rounded to nine decimals). No number is chosen in advance of the measurement.
+  for (const kind of ["in", "out", "inOut"])
+    for (const which of ["kepler", "sine"]) {
+      const fit = data.fit.kinds[kind][which];
+      const want = fit.roundedError.max * (1 + data.fit.margin);
+      assert(Math.abs(fit.threshold - want) <= 2 * data.precision, `time-fit.json: ${kind} ${which} threshold ${fit.threshold} is not ${want.toFixed(9)}`);
+      assert(Boolean(fit.roundedError.span) && Boolean(fit.unroundedError.span), `time-fit.json: ${kind} ${which} error figures lack their span`);
+    }
+  ok("time family: --time-f*, --ease-orbit-*, --ease-spring* and tokens.ts equal time-fit.json; thresholds derive from measured maxima; no Dart mirror needed");
+}
+
 // ---------------------------------------------------------------- static ----
 function staticChecks() {
   const css = readFileSync(GLOBALS);
@@ -210,6 +266,7 @@ function staticChecks() {
   ok("globals.css: 66 stops, 11 --mag steps, 2 utilities, @theme static");
 
   scaleChecks();
+  timeChecks();
 
   for (const name of ["introduction", "colour-stops", "opacity-ladder", "gradients", "spacing", "typography", "layout", "components", "sky-science", "zone-scale", "light-pollution", "sky-brightness", "sky-states", "weather-clouds", "planets-sky", "graphs", "offline", "catalogue-paths"]) {
     const src = readFileSync(join(ROOT, `content/${name}.mdx`), "utf8");

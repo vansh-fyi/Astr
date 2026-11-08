@@ -1,0 +1,1062 @@
+{
+  "version": 1,
+  "generatedBy": "website/scripts/time-derive.js",
+  "note": "Generated file. Do not edit by hand: run node website/scripts/time-derive.js. Every error figure carries its span.",
+  "eccentricity": 0.0167,
+  "springDelivery": "css",
+  "precision": 1e-9,
+  "ladder": {
+    "rule": "T(f) = 1 ms times f^(3/2), rounded to the nearest whole millisecond (Kepler's third law: T is proportional to a^(3/2))",
+    "ratioPerStep": 2.058171027,
+    "ratioNote": "phi^(3/2); consecutive Fibonacci numbers have ratio tending to phi, so consecutive durations have ratio tending to phi^(3/2)",
+    "rounding": "nearest whole millisecond; the finest display interval in use is 120 Hz (8.33 ms), so sub-millisecond differences are invisible, and integers mirror exactly into Dart Duration(milliseconds:)",
+    "firstInterfaceStep": 13,
+    "steps": [
+      {
+        "f": 1,
+        "raw": 1,
+        "ms": 1,
+        "frames60": 0.06,
+        "frames120": 0.12,
+        "interface": false,
+        "ratioToPrevious": null,
+        "ratioDeviationPercent": null
+      },
+      {
+        "f": 2,
+        "raw": 2.828427125,
+        "ms": 3,
+        "frames60": 0.18,
+        "frames120": 0.36,
+        "interface": false,
+        "ratioToPrevious": 3,
+        "ratioDeviationPercent": 45.760481527
+      },
+      {
+        "f": 3,
+        "raw": 5.196152423,
+        "ms": 5,
+        "frames60": 0.3,
+        "frames120": 0.6,
+        "interface": false,
+        "ratioToPrevious": 1.666666667,
+        "ratioDeviationPercent": -19.021954707
+      },
+      {
+        "f": 5,
+        "raw": 11.180339887,
+        "ms": 11,
+        "frames60": 0.66,
+        "frames120": 1.32,
+        "interface": false,
+        "ratioToPrevious": 2.2,
+        "ratioDeviationPercent": 6.891019786
+      },
+      {
+        "f": 8,
+        "raw": 22.627416998,
+        "ms": 23,
+        "frames60": 1.38,
+        "frames120": 2.76,
+        "interface": false,
+        "ratioToPrevious": 2.090909091,
+        "ratioDeviationPercent": 1.59063864
+      },
+      {
+        "f": 13,
+        "raw": 46.872166581,
+        "ms": 47,
+        "frames60": 2.82,
+        "frames120": 5.64,
+        "interface": true,
+        "ratioToPrevious": 2.043478261,
+        "ratioDeviationPercent": -0.713874902
+      },
+      {
+        "f": 21,
+        "raw": 96.234089594,
+        "ms": 96,
+        "frames60": 5.76,
+        "frames120": 11.52,
+        "interface": true,
+        "ratioToPrevious": 2.042553191,
+        "ratioDeviationPercent": -0.758821088
+      },
+      {
+        "f": 34,
+        "raw": 198.252364425,
+        "ms": 198,
+        "frames60": 11.88,
+        "frames120": 23.76,
+        "interface": true,
+        "ratioToPrevious": 2.0625,
+        "ratioDeviationPercent": 0.21033105
+      },
+      {
+        "f": 55,
+        "raw": 407.89091679,
+        "ms": 408,
+        "frames60": 24.48,
+        "frames120": 48.96,
+        "interface": true,
+        "ratioToPrevious": 2.060606061,
+        "ratioDeviationPercent": 0.118310544
+      },
+      {
+        "f": 89,
+        "raw": 839.624320753,
+        "ms": 840,
+        "frames60": 50.4,
+        "frames120": 100.8,
+        "interface": true,
+        "ratioToPrevious": 2.058823529,
+        "ratioDeviationPercent": 0.031703009
+      },
+      {
+        "f": 144,
+        "raw": 1728,
+        "ms": 1728,
+        "frames60": 103.68,
+        "frames120": 207.36,
+        "interface": true,
+        "ratioToPrevious": 2.057142857,
+        "ratioDeviationPercent": -0.049955524
+      }
+    ],
+    "maxRatioDeviationPercent": 0.758821088,
+    "maxRatioDeviationSpan": "percent difference between the ratio of consecutive rounded durations and phi^(3/2), for the interface steps f21 to f144 against their predecessors",
+    "top": {
+      "f": 144,
+      "ms": 1728,
+      "cubeOf": 12,
+      "note": "144^(3/2) = 12^3 = 1728"
+    },
+    "provenance": "computed here; the rule is the owner's decision D-01"
+  },
+  "earth": {
+    "checked": false,
+    "constants": {
+      "gmSun": 132712440018000000000,
+      "gmSunUnit": "m^3 per s^2",
+      "astronomicalUnit": 149597870700,
+      "astronomicalUnitUnit": "m",
+      "source": "IAU nominal values; not re-checked against a primary source (unverified)"
+    },
+    "visViva": "v^2 = GM (2/r - 1/a), with r = a(1 - e) at perihelion and r = a(1 + e) at aphelion",
+    "perihelionSpeedKmPerS": 30.286319756,
+    "aphelionSpeedKmPerS": 29.291372298,
+    "speedRatio": 1.033967253,
+    "speedRatioFormula": "(1 + e) / (1 - e)",
+    "speedRatioSqrt": 1.016841803,
+    "speedRatioSqrtPercent": 1.684180339,
+    "speedRatioSqrtNote": "the speed varies by this percent either side of the circular speed",
+    "briefSpeedRatio": 1.0346,
+    "briefSpeedRatioNote": "the owner's working figure; it does not follow from e = 0.0167 (the computed value is used and the discrepancy is reported)",
+    "literalPathLength": {
+      "description": "path length of the ellipse from perihelion against mean anomaly, compared with a straight line",
+      "halfOrbit": {
+        "maxDeviation": 0.005315821,
+        "span": "fraction of the half-orbit path length, over mean anomaly 0 to pi, 200001 points; normalised by the half-orbit path length"
+      },
+      "fullOrbit": {
+        "maxDeviation": 0.002657911,
+        "span": "fraction of the full-orbit path length, over mean anomaly 0 to 2 pi, 200001 points; normalised by the full-orbit path length"
+      }
+    },
+    "provenance": "computed here from the Kepler equation and the vis-viva equation"
+  },
+  "kepler": {
+    "equation": "M = E - e sin E",
+    "progress": "half(u) = (1 - cos E) / 2 for mean anomaly M = pi u, from perihelion (u = 0) to aphelion (u = 1)",
+    "halfAtQuarter": 0.508348448,
+    "halfAtQuarterNote": "half(1/2): the progress along the axis after a quarter of the period; a circle gives exactly 1/2",
+    "skew": {
+      "in": {
+        "maxAbsSkew": 0.004262394,
+        "at": 0.6645,
+        "span": "fraction of the 0 to 1 range, over u in [0, 1], 2001 points"
+      },
+      "out": {
+        "maxAbsSkew": 0.004088126,
+        "at": 0.331,
+        "span": "fraction of the 0 to 1 range, over u in [0, 1], 2001 points"
+      },
+      "inOut": {
+        "maxAbsSkew": 0.008349757,
+        "at": 0.496,
+        "span": "fraction of the 0 to 1 range, over u in [0, 1], 2001 points"
+      }
+    },
+    "provenance": "computed here by Newton iteration on the Kepler equation"
+  },
+  "fit": {
+    "method": "least squares by Nelder-Mead on 401 samples uniform in x, 1500 iterations, three fixed starting points each with the best kept; endpoints fixed at (0, 0) and (1, 1); all four free numbers within 0 and 1 (y within 0 and 1 is a design choice: the spring owns overshoot); control numbers rounded to 3 decimals",
+    "margin": 0.1,
+    "marginWhy": "ten percent over the measured maximum, to absorb floating-point differences between machines; it is not a quality target",
+    "largestControlPointShift": 0.007,
+    "tokens": {
+      "ease-orbit-in": "in",
+      "ease-orbit-out": "out",
+      "ease-orbit-in-out": "inOut"
+    },
+    "kinds": {
+      "in": {
+        "kepler": {
+          "unrounded": [
+            0.357736867,
+            0,
+            0.666534204,
+            0.484439463
+          ],
+          "points": [
+            0.358,
+            0,
+            0.667,
+            0.484
+          ],
+          "unroundedError": {
+            "rms": 0.000028333,
+            "max": 0.000046815,
+            "span": "fraction of the 0 to 1 range, over x in [0, 1], 2001 points"
+          },
+          "roundedError": {
+            "rms": 0.000363301,
+            "max": 0.00054091,
+            "span": "fraction of the 0 to 1 range, over x in [0, 1], 2001 points"
+          },
+          "threshold": 0.000595001,
+          "thresholdRule": "maximum rounded error times (1 + margin)"
+        },
+        "sine": {
+          "unrounded": [
+            0.36028985,
+            0,
+            0.671055236,
+            0.482780748
+          ],
+          "points": [
+            0.36,
+            0,
+            0.671,
+            0.483
+          ],
+          "unroundedError": {
+            "rms": 0.000025431,
+            "max": 0.000042075,
+            "span": "fraction of the 0 to 1 range, over x in [0, 1], 2001 points"
+          },
+          "roundedError": {
+            "rms": 0.000158407,
+            "max": 0.000244326,
+            "span": "fraction of the 0 to 1 range, over x in [0, 1], 2001 points"
+          },
+          "threshold": 0.000268759,
+          "thresholdRule": "maximum rounded error times (1 + margin)"
+        },
+        "controlPointShift": 0.004,
+        "controlPointShiftNote": "largest difference of any of the four control numbers between the Kepler fit and the sine fit"
+      },
+      "out": {
+        "kepler": {
+          "unrounded": [
+            0.324598167,
+            0.518778717,
+            0.637262315,
+            1
+          ],
+          "points": [
+            0.325,
+            0.519,
+            0.637,
+            1
+          ],
+          "unroundedError": {
+            "rms": 0.000022733,
+            "max": 0.000037631,
+            "span": "fraction of the 0 to 1 range, over x in [0, 1], 2001 points"
+          },
+          "roundedError": {
+            "rms": 0.000066876,
+            "max": 0.000127556,
+            "span": "fraction of the 0 to 1 range, over x in [0, 1], 2001 points"
+          },
+          "threshold": 0.000140311,
+          "thresholdRule": "maximum rounded error times (1 + margin)"
+        },
+        "sine": {
+          "unrounded": [
+            0.328944764,
+            0.517219252,
+            0.63971015,
+            1
+          ],
+          "points": [
+            0.329,
+            0.517,
+            0.64,
+            1
+          ],
+          "unroundedError": {
+            "rms": 0.000025431,
+            "max": 0.000042075,
+            "span": "fraction of the 0 to 1 range, over x in [0, 1], 2001 points"
+          },
+          "roundedError": {
+            "rms": 0.000158407,
+            "max": 0.000244326,
+            "span": "fraction of the 0 to 1 range, over x in [0, 1], 2001 points"
+          },
+          "threshold": 0.000268759,
+          "thresholdRule": "maximum rounded error times (1 + margin)"
+        },
+        "controlPointShift": 0.004,
+        "controlPointShiftNote": "largest difference of any of the four control numbers between the Kepler fit and the sine fit"
+      },
+      "inOut": {
+        "kepler": {
+          "unrounded": [
+            0.357223029,
+            0,
+            0.628739136,
+            0.999968663
+          ],
+          "points": [
+            0.357,
+            0,
+            0.629,
+            1
+          ],
+          "unroundedError": {
+            "rms": 0.000148706,
+            "max": 0.00031345,
+            "span": "fraction of the 0 to 1 range, over x in [0, 1], 2001 points"
+          },
+          "roundedError": {
+            "rms": 0.000156853,
+            "max": 0.000359285,
+            "span": "fraction of the 0 to 1 range, over x in [0, 1], 2001 points"
+          },
+          "threshold": 0.000395213,
+          "thresholdRule": "maximum rounded error times (1 + margin)"
+        },
+        "sine": {
+          "unrounded": [
+            0.364224842,
+            0,
+            0.635775158,
+            1
+          ],
+          "points": [
+            0.364,
+            0,
+            0.636,
+            1
+          ],
+          "unroundedError": {
+            "rms": 0.000128545,
+            "max": 0.000209396,
+            "span": "fraction of the 0 to 1 range, over x in [0, 1], 2001 points"
+          },
+          "roundedError": {
+            "rms": 0.000137564,
+            "max": 0.000250648,
+            "span": "fraction of the 0 to 1 range, over x in [0, 1], 2001 points"
+          },
+          "threshold": 0.000275712,
+          "thresholdRule": "maximum rounded error times (1 + margin)"
+        },
+        "controlPointShift": 0.007,
+        "controlPointShiftNote": "largest difference of any of the four control numbers between the Kepler fit and the sine fit"
+      }
+    },
+    "provenance": "computed here; the Kepler fits become the tokens, the sine fits are the comparison"
+  },
+  "spring": {
+    "equation": "x'' + 2 zeta w0 x' + w0^2 x = w0^2 (unit step), w0 = 2 pi / T0",
+    "t0Ms": 408,
+    "t0Step": "f55",
+    "horizonMs": 840,
+    "horizonStep": "f89",
+    "validOnlyAtDurationMs": 840,
+    "validityNote": "the list is sampled over the horizon and stretched to the unit interval, so the token is valid only when used with a duration of 840 ms (f89); at any other duration the effective natural period changes",
+    "oneUnitError": "1/34: one pixel of the 34 pixel travel from spacing 55 to 89",
+    "bouncy": {
+      "zeta": 0.381966011,
+      "zetaFormula": "phi^-2",
+      "overshoot": 0.272959033,
+      "overshootFormula": "exp(-pi zeta / sqrt(1 - zeta^2))",
+      "peakTimeMs": 220.737086767,
+      "firstUndershoot": 0.074506634,
+      "firstUndershootNote": "the second extremum, below the target; amplitude is the overshoot squared",
+      "secondOvershoot": 0.020337259,
+      "lastTimeErrorAboveOnePixelMs": 532.2,
+      "onePixelError": 0.029411765,
+      "valueAtHorizon": 0.995842486,
+      "linear": {
+        "points": 101,
+        "decimals": 4,
+        "tolerance": 0.002,
+        "interpolationError": 0.001986413,
+        "interpolationErrorSpan": "fraction of the 0 to 1 range, linear interpolation of the unsnapped samples against the true response, 21 points per segment, over the horizon of 840 ms",
+        "valueBeforeSnap": 0.9958,
+        "snappedEndError": 0.004157514,
+        "snappedEndErrorSpan": "fraction of the 0 to 1 range, at the end of the horizon of 840 ms",
+        "finalListError": 0.004157514,
+        "finalListErrorSpan": "fraction of the 0 to 1 range, the finished list (snapped end included) against the true response, 21 points per segment, over the horizon of 840 ms",
+        "value": "linear(0, 0.0081, 0.0312, 0.0675, 0.1153, 0.1727, 0.2378, 0.3089, 0.3843, 0.4624, 0.5418, 0.6209, 0.6986, 0.7739, 0.8456, 0.913, 0.9755, 1.0325, 1.0836, 1.1286, 1.1673, 1.1997, 1.2258, 1.246, 1.2603, 1.2691, 1.2728, 1.2718, 1.2666, 1.2576, 1.2454, 1.2304, 1.2132, 1.1942, 1.1739, 1.1527, 1.1311, 1.1095, 1.0881, 1.0674, 1.0475, 1.0287, 1.0113, 0.9953, 0.9809, 0.9681, 0.9571, 0.9478, 0.9402, 0.9342, 0.9299, 0.9271, 0.9257, 0.9256, 0.9267, 0.9289, 0.932, 0.9359, 0.9404, 0.9455, 0.951, 0.9567, 0.9626, 0.9685, 0.9743, 0.9801, 0.9856, 0.9908, 0.9956, 1.0001, 1.0042, 1.0078, 1.0109, 1.0136, 1.0158, 1.0175, 1.0188, 1.0197, 1.0202, 1.0203, 1.0201, 1.0196, 1.0188, 1.0178, 1.0166, 1.0153, 1.0138, 1.0123, 1.0107, 1.0091, 1.0074, 1.0059, 1.0044, 1.0029, 1.0016, 1.0003, 0.9992, 0.9981, 0.9972, 0.9965, 1)",
+        "values": [
+          0,
+          0.0081,
+          0.0312,
+          0.0675,
+          0.1153,
+          0.1727,
+          0.2378,
+          0.3089,
+          0.3843,
+          0.4624,
+          0.5418,
+          0.6209,
+          0.6986,
+          0.7739,
+          0.8456,
+          0.913,
+          0.9755,
+          1.0325,
+          1.0836,
+          1.1286,
+          1.1673,
+          1.1997,
+          1.2258,
+          1.246,
+          1.2603,
+          1.2691,
+          1.2728,
+          1.2718,
+          1.2666,
+          1.2576,
+          1.2454,
+          1.2304,
+          1.2132,
+          1.1942,
+          1.1739,
+          1.1527,
+          1.1311,
+          1.1095,
+          1.0881,
+          1.0674,
+          1.0475,
+          1.0287,
+          1.0113,
+          0.9953,
+          0.9809,
+          0.9681,
+          0.9571,
+          0.9478,
+          0.9402,
+          0.9342,
+          0.9299,
+          0.9271,
+          0.9257,
+          0.9256,
+          0.9267,
+          0.9289,
+          0.932,
+          0.9359,
+          0.9404,
+          0.9455,
+          0.951,
+          0.9567,
+          0.9626,
+          0.9685,
+          0.9743,
+          0.9801,
+          0.9856,
+          0.9908,
+          0.9956,
+          1.0001,
+          1.0042,
+          1.0078,
+          1.0109,
+          1.0136,
+          1.0158,
+          1.0175,
+          1.0188,
+          1.0197,
+          1.0202,
+          1.0203,
+          1.0201,
+          1.0196,
+          1.0188,
+          1.0178,
+          1.0166,
+          1.0153,
+          1.0138,
+          1.0123,
+          1.0107,
+          1.0091,
+          1.0074,
+          1.0059,
+          1.0044,
+          1.0029,
+          1.0016,
+          1.0003,
+          0.9992,
+          0.9981,
+          0.9972,
+          0.9965,
+          1
+        ]
+      }
+    },
+    "soft": {
+      "zeta": 0.618033989,
+      "zetaFormula": "phi^-1",
+      "overshoot": 0.084604536,
+      "overshootFormula": "exp(-pi zeta / sqrt(1 - zeta^2))",
+      "peakTimeMs": 259.492008566,
+      "firstUndershoot": 0.007157928,
+      "firstUndershootNote": "the second extremum, below the target; amplitude is the overshoot squared",
+      "secondOvershoot": 0.000605593,
+      "lastTimeErrorAboveOnePixelMs": 370,
+      "onePixelError": 0.029411765,
+      "valueAtHorizon": 1.000427586,
+      "linear": {
+        "points": 100,
+        "decimals": 4,
+        "tolerance": 0.002,
+        "interpolationError": 0.001964749,
+        "interpolationErrorSpan": "fraction of the 0 to 1 range, linear interpolation of the unsnapped samples against the true response, 21 points per segment, over the horizon of 840 ms",
+        "valueBeforeSnap": 1.0004,
+        "snappedEndError": -0.000427586,
+        "snappedEndErrorSpan": "fraction of the 0 to 1 range, at the end of the horizon of 840 ms",
+        "finalListError": 0.001972832,
+        "finalListErrorSpan": "fraction of the 0 to 1 range, the finished list (snapped end included) against the true response, 21 points per segment, over the horizon of 840 ms",
+        "value": "linear(0, 0.0081, 0.0306, 0.065, 0.109, 0.1604, 0.2174, 0.2783, 0.3414, 0.4054, 0.4693, 0.532, 0.5927, 0.6508, 0.7057, 0.7571, 0.8046, 0.8481, 0.8875, 0.9228, 0.9541, 0.9814, 1.0049, 1.0249, 1.0415, 1.0549, 1.0655, 1.0735, 1.0791, 1.0826, 1.0844, 1.0845, 1.0833, 1.0809, 1.0776, 1.0736, 1.0691, 1.0641, 1.0589, 1.0535, 1.048, 1.0427, 1.0374, 1.0324, 1.0276, 1.023, 1.0188, 1.015, 1.0114, 1.0082, 1.0054, 1.0029, 1.0007, 0.9988, 0.9973, 0.996, 0.995, 0.9942, 0.9936, 0.9932, 0.9929, 0.9928, 0.9929, 0.993, 0.9933, 0.9936, 0.9939, 0.9943, 0.9948, 0.9952, 0.9957, 0.9961, 0.9966, 0.997, 0.9974, 0.9978, 0.9982, 0.9985, 0.9989, 0.9992, 0.9994, 0.9996, 0.9998, 1, 1.0002, 1.0003, 1.0004, 1.0005, 1.0005, 1.0006, 1.0006, 1.0006, 1.0006, 1.0006, 1.0006, 1.0006, 1.0005, 1.0005, 1.0005, 1)",
+        "values": [
+          0,
+          0.0081,
+          0.0306,
+          0.065,
+          0.109,
+          0.1604,
+          0.2174,
+          0.2783,
+          0.3414,
+          0.4054,
+          0.4693,
+          0.532,
+          0.5927,
+          0.6508,
+          0.7057,
+          0.7571,
+          0.8046,
+          0.8481,
+          0.8875,
+          0.9228,
+          0.9541,
+          0.9814,
+          1.0049,
+          1.0249,
+          1.0415,
+          1.0549,
+          1.0655,
+          1.0735,
+          1.0791,
+          1.0826,
+          1.0844,
+          1.0845,
+          1.0833,
+          1.0809,
+          1.0776,
+          1.0736,
+          1.0691,
+          1.0641,
+          1.0589,
+          1.0535,
+          1.048,
+          1.0427,
+          1.0374,
+          1.0324,
+          1.0276,
+          1.023,
+          1.0188,
+          1.015,
+          1.0114,
+          1.0082,
+          1.0054,
+          1.0029,
+          1.0007,
+          0.9988,
+          0.9973,
+          0.996,
+          0.995,
+          0.9942,
+          0.9936,
+          0.9932,
+          0.9929,
+          0.9928,
+          0.9929,
+          0.993,
+          0.9933,
+          0.9936,
+          0.9939,
+          0.9943,
+          0.9948,
+          0.9952,
+          0.9957,
+          0.9961,
+          0.9966,
+          0.997,
+          0.9974,
+          0.9978,
+          0.9982,
+          0.9985,
+          0.9989,
+          0.9992,
+          0.9994,
+          0.9996,
+          0.9998,
+          1,
+          1.0002,
+          1.0003,
+          1.0004,
+          1.0005,
+          1.0005,
+          1.0006,
+          1.0006,
+          1.0006,
+          1.0006,
+          1.0006,
+          1.0006,
+          1.0006,
+          1.0005,
+          1.0005,
+          1.0005,
+          1
+        ]
+      }
+    },
+    "provenance": "computed here; the damping ratios and the use are a proposal"
+  },
+  "resonance": {
+    "periodsDays": {
+      "io": 1.769,
+      "europa": 3.551,
+      "ganymede": 7.155
+    },
+    "periodsChecked": false,
+    "periodsSource": "The owner's brief. Not checked against a primary source (one read of the JPL planetary satellite mean elements page was attempted and is recorded in the SUMMARY).",
+    "jplRead": {
+      "url": "https://ssd.jpl.nasa.gov/sats/elem/",
+      "readOn": "2026-11-08",
+      "column": "P(days)",
+      "ephemeris": "JUP365",
+      "periodsDays": {
+        "io": 1.762732,
+        "europa": 3.525463,
+        "ganymede": 7.155588
+      },
+      "residualDegPerDay": -1.493643269,
+      "agreesWithBrief": {
+        "io": false,
+        "europa": false,
+        "ganymede": true
+      },
+      "note": "the P column of the JPL mean elements table; for Io and Europa it differs from the periods in the brief, the reason was not investigated here, so the brief's periods are not confirmed and the relation is shown as computed from the brief's figures only"
+    },
+    "ratios": {
+      "europaOverIo": 2.007348785,
+      "ganymedeOverEuropa": 2.014925373
+    },
+    "meanMotionsDegPerDay": [
+      203.504804975,
+      101.379892988,
+      50.314465409
+    ],
+    "laplaceRelation": "n1 - 3 n2 + 2 n3 = 0",
+    "residualDegPerDay": -0.005943172,
+    "roundingToleranceDegPerDay": 0.107376312,
+    "roundingToleranceNote": "worst case: the periods are quoted to three decimals (half a thousandth of a day each), and the residual weights the three mean motions by 1, 3 and 2",
+    "verdict": "zero within the rounding of the quoted periods",
+    "exactSetResidual": 0,
+    "exactSetNote": "periods P, 2P, 4P give n(1 - 3/2 + 2/4) = 0 exactly",
+    "resonanceAngle": {
+      "relation": "phi1 - 3 phi2 + 2 phi3 stays constant; with start phases (pi, 0, 0) it stays pi (180 degrees)",
+      "constantDeg": 180,
+      "tripleConjunctionValueDeg": 0,
+      "note": "all three at the same angle would give 0, so a triple conjunction cannot happen"
+    },
+    "ladderNeighbour": {
+      "ratio": 2.058171027,
+      "factor": 0.01453114,
+      "factorFormula": "(r - 1)(r - 2) / r^2 with r = phi^(3/2)",
+      "angleDriftDegPerBasePeriod": 5.231210303,
+      "note": "periods P, rP, r^2P taken from consecutive ladder steps leave n1 - 3 n2 + 2 n3 = factor times n1, not zero: the guarantee does not hold"
+    },
+    "sets": [
+      {
+        "base": "f144",
+        "basePeriodMs": 1728,
+        "periodsMs": [
+          1728,
+          3456,
+          6912
+        ],
+        "writtenAs": [
+          "var(--time-f144)",
+          "calc(var(--time-f144) * 2)",
+          "calc(var(--time-f144) * 4)"
+        ],
+        "onlyBaseOnLadder": true,
+        "startPhasesRad": [
+          "pi",
+          "0",
+          "0"
+        ]
+      },
+      {
+        "base": "f89",
+        "basePeriodMs": 840,
+        "periodsMs": [
+          840,
+          1680,
+          3360
+        ],
+        "writtenAs": [
+          "var(--time-f89)",
+          "calc(var(--time-f89) * 2)",
+          "calc(var(--time-f89) * 4)"
+        ],
+        "onlyBaseOnLadder": true,
+        "startPhasesRad": [
+          "pi",
+          "0",
+          "0"
+        ]
+      }
+    ],
+    "provenance": "computed here; the loop rule is a proposal"
+  },
+  "port": {
+    "precision": 1e-9,
+    "precisionNote": "values are rounded to nine decimals; the port must agree within this",
+    "points": [
+      0,
+      0.05,
+      0.1,
+      0.15,
+      0.2,
+      0.25,
+      0.3,
+      0.35,
+      0.4,
+      0.45,
+      0.5,
+      0.55,
+      0.6,
+      0.65,
+      0.7,
+      0.75,
+      0.8,
+      0.85,
+      0.9,
+      0.95,
+      1
+    ],
+    "samples": {
+      "in": {
+        "kepler": [
+          0,
+          0.003135737,
+          0.012521602,
+          0.028093745,
+          0.049746365,
+          0.077332628,
+          0.110665929,
+          0.149521485,
+          0.193638235,
+          0.242721017,
+          0.296442994,
+          0.354448305,
+          0.416354891,
+          0.481757477,
+          0.55023066,
+          0.62133209,
+          0.694605683,
+          0.769584862,
+          0.845795771,
+          0.922760461,
+          1
+        ],
+        "sine": [
+          0,
+          0.003082666,
+          0.012311659,
+          0.02763008,
+          0.048943484,
+          0.076120467,
+          0.108993476,
+          0.147359836,
+          0.190983006,
+          0.239594034,
+          0.292893219,
+          0.350551952,
+          0.412214748,
+          0.477501435,
+          0.5460095,
+          0.617316568,
+          0.690983006,
+          0.766554636,
+          0.843565535,
+          0.921540904,
+          1
+        ],
+        "token": [
+          0,
+          0.003140327,
+          0.01252482,
+          0.028075766,
+          0.049683161,
+          0.077202945,
+          0.110455695,
+          0.149225866,
+          0.193261687,
+          0.242275774,
+          0.295946524,
+          0.353920303,
+          0.415814417,
+          0.481220814,
+          0.549710427,
+          0.620838034,
+          0.694147473,
+          0.769177068,
+          0.845465052,
+          0.922554844,
+          1
+        ]
+      },
+      "out": {
+        "kepler": [
+          0,
+          0.079653755,
+          0.158610655,
+          0.236390774,
+          0.312524971,
+          0.386557494,
+          0.458048434,
+          0.526576013,
+          0.591738713,
+          0.653157232,
+          0.710476285,
+          0.763366229,
+          0.81152454,
+          0.854677123,
+          0.892579476,
+          0.925017699,
+          0.95180936,
+          0.972804225,
+          0.987884838,
+          0.996966983,
+          1
+        ],
+        "sine": [
+          0,
+          0.078459096,
+          0.156434465,
+          0.233445364,
+          0.309016994,
+          0.382683432,
+          0.4539905,
+          0.522498565,
+          0.587785252,
+          0.649448048,
+          0.707106781,
+          0.760405966,
+          0.809016994,
+          0.852640164,
+          0.891006524,
+          0.923879533,
+          0.951056516,
+          0.97236992,
+          0.987688341,
+          0.996917334,
+          1
+        ],
+        "token": [
+          0,
+          0.07963568,
+          0.158550197,
+          0.236289943,
+          0.312400704,
+          0.386432466,
+          0.45794419,
+          0.526508415,
+          0.591715566,
+          0.653177832,
+          0.710532536,
+          0.7634449,
+          0.811610186,
+          0.854755181,
+          0.892639035,
+          0.925053501,
+          0.951822614,
+          0.972801883,
+          0.987877076,
+          0.996962661,
+          1
+        ]
+      },
+      "inOut": {
+        "kepler": [
+          0,
+          0.006365337,
+          0.025288487,
+          0.056256853,
+          0.098435696,
+          0.150696336,
+          0.211653363,
+          0.279708902,
+          0.353101721,
+          0.429958968,
+          0.508348448,
+          0.586329623,
+          0.662001835,
+          0.733548671,
+          0.799277705,
+          0.857655216,
+          0.907335747,
+          0.947186533,
+          0.976306997,
+          0.994043562,
+          1
+        ],
+        "sine": [
+          0,
+          0.00615583,
+          0.024471742,
+          0.054496738,
+          0.095491503,
+          0.146446609,
+          0.206107374,
+          0.27300475,
+          0.345491503,
+          0.421782767,
+          0.5,
+          0.578217233,
+          0.654508497,
+          0.72699525,
+          0.793892626,
+          0.853553391,
+          0.904508497,
+          0.945503262,
+          0.975528258,
+          0.99384417,
+          1
+        ],
+        "token": [
+          0,
+          0.006472581,
+          0.025560748,
+          0.056613563,
+          0.098759012,
+          0.150895687,
+          0.211695245,
+          0.279617746,
+          0.352940863,
+          0.429802342,
+          0.508253336,
+          0.586318605,
+          0.662058488,
+          0.733627313,
+          0.799323527,
+          0.857628157,
+          0.907229933,
+          0.947037111,
+          0.976177384,
+          0.993988177,
+          1
+        ]
+      }
+    },
+    "oscillator": {
+      "timesMs": [
+        0,
+        42,
+        84,
+        126,
+        168,
+        210,
+        252,
+        294,
+        336,
+        378,
+        420,
+        462,
+        504,
+        546,
+        588,
+        630,
+        672,
+        714,
+        756,
+        798,
+        840
+      ],
+      "bouncy": [
+        0,
+        0.172658425,
+        0.541757719,
+        0.91303872,
+        1.167285734,
+        1.269074296,
+        1.245395496,
+        1.152716196,
+        1.047485084,
+        0.968143816,
+        0.929892439,
+        0.928905174,
+        0.950967993,
+        0.980060315,
+        1.004166746,
+        1.017546041,
+        1.020115221,
+        1.015269942,
+        1.007445686,
+        1.000298302,
+        0.995842486
+      ],
+      "soft": [
+        0,
+        0.157711997,
+        0.462963048,
+        0.749611577,
+        0.948142834,
+        1.051822701,
+        1.084014328,
+        1.075111043,
+        1.050210312,
+        1.025045916,
+        1.006764486,
+        0.996663808,
+        0.993051182,
+        0.993360464,
+        0.995346825,
+        0.997534467,
+        0.999203929,
+        1.000175943,
+        1.000563968,
+        1.000581496,
+        1.000427586
+      ]
+    },
+    "scalars": {
+      "literalHalfOrbit": 0.005315821,
+      "literalFullOrbit": 0.002657911,
+      "laplaceResidual": -0.005943172,
+      "ladderNeighbourFactor": 0.01453114,
+      "keplerHalfAtQuarter": 0.508348448
+    },
+    "literalPathSteps": 200000
+  }
+}
