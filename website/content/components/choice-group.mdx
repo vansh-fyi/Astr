@@ -1,0 +1,26 @@
+export const meta = {
+  title: "Choice group", group: "Components",
+  description: "One selection from a small set, using compact glass buttons with named selected states. The group wraps or scrolls horizontally.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="choice-group" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="choice-group" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_list.dart" symbols={["AstrChoice", "AstrChoiceGroup"]} />}>
+<ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppChoiceGroup"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-choice-group", ".app-choice-group.is-scroll"]} />
+</CodeTabs>
+The caller owns the selected value. Flutter's `AstrChoice<T>` carries a value, label and optional icon; `AstrChoiceGroup<T>` keeps the same type for its callback. Null selection means no choice is selected. The web uses labelled native buttons in a group.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["choices: {value, label}[]", "choices: List of AstrChoice<T>", "Required choices, with optional Flutter icon."],
+  ["selected, onSelected", "selected, onSelected", "Controlled selection and required update callback."],
+  ["scroll = false", "scroll = false", "Wrap by default; horizontal scroll when true."],
+  ["tone, label", "tone, semanticLabel", "Common tone and accessible group name."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Gap", "--spacing-f8", "AstrSpace.f8", "Object categories and coordinate directions"],
+  ["Drawn / hit height", "--spacing-f34 / --spacing-f55", "AstrSize.controlCompact / touchTarget", "Every choice button"],
+  ["Selected", "Glass button aria-selected", "AstrGlassButton.selected", "One selected choice, named in semantics"],
+]} /></DocSection>

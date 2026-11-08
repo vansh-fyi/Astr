@@ -1,0 +1,25 @@
+export const meta = {
+  title: "Pill", group: "Components",
+  description: "A short tag whose words carry its meaning: a zone, a selected place or the current hour.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="pill" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="pill" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrPill"]} />}>
+<ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppPill"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-zone-pill", ".app-zone-pill.is-quiet"]} />
+</CodeTabs>
+A pill is a label, not a button. Quiet means the value is not known; use words such as “No data” rather than an invented value.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["text", "text (positional)", "Required short label."],
+  ["quiet = false", "quiet = false", "Muted unknown-value treatment."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Padding and shape", "--spacing-f8, --spacing-f3, --radius-full", "AstrSpace.f8, f3; StadiumBorder", "Visibility card, selected rows, object details and hourly Now"],
+  ["Type", "--text-s-2 with its leading and tracking; 700", "AstrText.micro, FontWeight.w700", "All pills"],
+  ["Known", "--c-accent at --mag-4; --c-accent-ink", "AstrRoles.accent, accentInk, Mag.m4", "Value tags"],
+  ["Quiet", "--track, --hair-strong, --c-muted", "AstrRoles.track, hairStrong, muted", "Unknown zone"],
+]} /></DocSection>

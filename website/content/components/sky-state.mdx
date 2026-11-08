@@ -80,7 +80,7 @@ export const meta = {
 
 </DocSection>
 
-<DocSection id="tokens" title="Design tokens" description="Every value on this component is a system token. The last column is what the app widget uses today, so the gap to close is visible.">
+<DocSection id="tokens" title="Design tokens" description="The current Flutter component uses the shared tokens below. Implementation differences are called out on this page.">
 
 <DocTable
   head={["Role", "CSS token", "Dart token", "App widget today"]}
@@ -101,13 +101,13 @@ export const meta = {
     "Image opacity",
     "--mag-1",
     "Mag.m1",
-    "0.5"
+    "Mag.m1 through AstrSkyBackground"
   ],
   [
     "Wash",
     "deep-space-200 at --mag-4, top to clear",
     "Mag.m4",
-    "Color(0x33448AFF)"
+    "AstrRoles.accent at Mag.m4 to transparent"
   ],
   [
     "Label",

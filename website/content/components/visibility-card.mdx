@@ -139,8 +139,8 @@ AstrCardPair(
   [
     "Zone pill",
     "--radius-full, deep-space-200 at --mag-4, text deep-space-50",
-    "AstrColors.deepSpace[200], [50]",
-    "same, through AstrVisibilityCard"
+    "AstrPill",
+    "AstrVisibilityCard composes AstrPill, quiet when the zone is unknown"
   ],
   [
     "Sky label",
@@ -157,8 +157,8 @@ AstrCardPair(
   [
     "Bars",
     "--spacing-f5 high, gap f5, lit deep-space-200",
-    "AstrSpace.f5",
-    "same, through AstrVisibilityCard"
+    "AstrRatingBars; AstrSpace.f5",
+    "AstrVisibilityCard composes AstrRatingBars with a measured lit count"
   ]
 ]}
 />

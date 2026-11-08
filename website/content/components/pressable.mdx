@@ -1,0 +1,32 @@
+export const meta = {
+  title: "Pressable", group: "Components",
+  description: "One interaction contract for buttons, tiles, toggles and rows: keyboard focus, hover, press, disabled and reduced motion.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="pressable" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="pressable" />Use Tab to reach the control, then Space or Enter to activate it. Hover applies only to a fine pointer. Reduced motion keeps the glow and drops the lift and squeeze.</DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_glass.dart" symbols={["AstrPressState", "AstrPressable"]} />}>
+<ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppPressable"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-pressable", ".app-pressable:focus-visible", ".app-pressable:disabled", ".app-pressable:enabled:active"]} />
+</CodeTabs>
+The web uses a native button and pseudo-classes. Flutter's builder receives `AstrPressState`; it supplies `hovered`, `focused`, `pressed`, `enabled`, `still`, `active`, `scale`, `lift(step)` and `duration`.
+</DocSection>
+<DocSection id="api" title="API reference">
+<DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["children", "builder(context, state)", "Draw the control using the shared interaction state."],
+  ["tone = deep-space (sets --tone)", "No parameter; the control's own tone", "Hover, press and focus glow in this tone. A Flutter control reads its tone from its own AstrTone."],
+  ["onClick; disabled", "onPressed; enabled", "Activation and availability. Null Flutter callbacks disable the control."],
+  ["onContextMenu or caller gesture", "onLongPress", "Flutter supports long press; the browser primitive does not implement a timed long press."],
+  ["aria-pressed, aria-label", "selected, toggled, semanticLabel, button", "Name and state for assistive technology."],
+  ["Native focus and autoFocus", "focusNode, autofocus", "Keyboard focus; focus-visible is separate from pointer focus."],
+]} />
+</DocSection>
+<DocSection id="tokens" title="Design tokens">
+<DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Disabled", "--mag-2", "Mag.m2", "Every shared Flutter pressable"],
+  ["Focus", "--spacing-f2, --spacing-f3", "AstrSize.focusRing, AstrSpace.f3", "Tile, button, toggle and list-row rings"],
+  ["Hover and press", "--spacing-f2; scale 0.97", "AstrPressState.lift, scale", "Control-specific lift; 0.97 press squeeze"],
+]} />
+</DocSection>

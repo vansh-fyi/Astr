@@ -6,7 +6,7 @@
 
 export type StopName =
   | "space-grey-50" | "space-grey-300" | "space-grey-500" | "space-grey-950"
-  | "deep-space-50" | "deep-space-200" | "deep-space-300"
+  | "deep-space-50" | "deep-space-200" | "deep-space-300" | "deep-space-950"
   | "aurora-green-400" | "aurora-pink-400" | "sodium-airglow-400" | "oxygen-airglow-400";
 
 /** A colour stop, optionally at a --mag-* opacity step (1 is 63%, 5 is 10%, 10 is 1%). */
@@ -18,6 +18,9 @@ export const F = { f1: 1, f2: 2, f3: 3, f5: 5, f8: 8, f13: 13, f21: 21, f34: 34,
 
 /** Type steps in pixels: s-2 10, s-1 13, s0 16, s1 20. */
 export const T = { s2n: 10, s1n: 13, s0: 16, s1: 20 } as const;
+
+/** Step -2 tracking converted from em to SVG user units, matching scale.css. */
+export const MICRO_TRACKING = T.s2n * 0.0043;
 
 /** Colours of the graph layers, by what they mean. */
 export const GRAPH = {

@@ -1,0 +1,29 @@
+export const meta = {
+  title: "Theme", group: "Components",
+  description: "The dark page ground and the small Material bridge that keeps Flutter's text, selection and system bars on the Astr roles.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="theme" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="theme" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_theme.dart" symbols={["AstrTheme"]} />}>
+<ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppTheme"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-ground", ".app-body"]} />
+</CodeTabs>
+The browser takes its roles from CSS. Flutter supplies `AstrTheme.dark` to both theme properties of `MaterialApp`; `AstrTheme.overlay` sets the system bars. Screens use the components and roles directly, rather than looking up a Material text theme.
+</DocSection>
+<DocSection id="api" title="API reference">
+<DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["AppTheme(children)", "AstrTheme.dark", "Dark ground; text, icon, selection and sheet roles."],
+  ["Browser-owned system chrome", "AstrTheme.overlay", "Transparent status bar, ground navigation bar and light system icons."],
+]} />
+</DocSection>
+<DocSection id="tokens" title="Design tokens">
+<DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Ground", "--color-deep-space-950", "AstrColors.deepSpace[950]", "MaterialApp and AstrScreen"],
+  ["Text and ink", "--c-text, --c-ink, --c-muted", "AstrRoles.text, ink, muted", "AstrTheme's colour and text themes"],
+  ["Selection", "--c-accent at --mag-3", "AstrRoles.accent, Mag.m3", "Text selection and cursor"],
+  ["Type", "--text-s*", "AstrText, AstrType.style", "Inter body; Satoshi component labels and headings"],
+]} />
+</DocSection>

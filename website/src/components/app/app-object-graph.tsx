@@ -5,7 +5,8 @@ import "./app-ui.css";
 import { useElementWidth } from "../docs/viz/use-width";
 import { CLOUD_HOURLY, LATITUDE, MOON_RISE_MINUTES, NIGHT_END, NIGHT_START, OBJECTS, moonAltitude, objectAltitude } from "@/lib/viz-data";
 import { F, GRAPH, T, TONE_STOP, stop, type Tone } from "./tokens";
-import { legendColor } from "./app-graphs";
+import { AppLegend, smooth } from "./app-graphs";
+import { AppGraphHead, AppGraphFrame, AppGraphAxis, AppGraphTooltip } from "./app-graph-chrome";
 import { GraphPill } from "./graph-pill";
 
 const NOW = 20 * 60 + 15;
@@ -16,19 +17,6 @@ const NOW_TOP = F.f89 - F.f8;
 const HEIGHT = 233;
 
 type Pt = readonly [number, number];
-
-/** Cubic segments with tension 0.2, as the app draws every cloud area. */
-function smooth(points: Pt[]): string {
-  let d = `M${points[0][0]} ${points[0][1]}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[Math.max(0, i - 1)];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[Math.min(points.length - 1, i + 2)];
-    d += ` C${p1[0] + (p2[0] - p0[0]) * 0.2} ${p1[1] + (p2[1] - p0[1]) * 0.2} ${p2[0] - (p3[0] - p1[0]) * 0.2} ${p2[1] - (p3[1] - p1[1]) * 0.2} ${p2[0]} ${p2[1]}`;
-  }
-  return d;
-}
 
 const hour12 = (m: number): string => {
   const h = Math.floor(m / 60) % 24;
@@ -139,16 +127,9 @@ export function AppObjectGraph({
   return (
     <div className="app-ui app-og">
       {full && (
-        <div className="app-og-head">
-          <strong>Visibility</strong>
-          <span className="app-legend" style={{ margin: 0 }}>
-            <span><i style={{ background: legendColor("object", color) }} />OBJECT</span>
-            <span><i style={{ background: legendColor("moon") }} />MOON</span>
-            <span><i style={{ background: legendColor("cloud") }} />CLOUD</span>
-          </span>
-        </div>
+        <AppGraphHead title="Visibility" legend={<AppLegend objectTone={tone} items={[{ label: "OBJECT", kind: "object" }, { label: "MOON", kind: "moon" }, { label: "CLOUD", kind: "cloud" }]} />} />
       )}
-      <div ref={ref} className="app-og-plot" style={{ height: HEIGHT, backgroundImage: full ? `linear-gradient(to bottom, color-mix(in srgb, ${color} var(--mag-5), transparent), transparent)` : undefined }}>
+      <AppGraphFrame ref={ref} height={HEIGHT} wash={full ? tone : undefined}>
         <svg viewBox={`0 0 ${w} ${HEIGHT}`} height={HEIGHT} role="img" aria-label={`${o.name} visibility over the night`} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setScrub(null)}>
           <defs>
             <filter id="og-curve-glow" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation={F.f3} /></filter>
@@ -176,7 +157,7 @@ export function AppObjectGraph({
               <line x1={riseX} x2={riseX} y1={plotH} y2={riseY + F.f8} stroke={stop(GRAPH.moonLine, 2)} />
               <circle cx={riseX} cy={riseY + F.f5} r={F.f8} fill={stop(GRAPH.rise, 3)} />
               <circle cx={riseX} cy={riseY + F.f5} r={F.f3} fill={stop(GRAPH.rise)} />
-              <GraphPill x={riseX + F.f13} y={riseY + F.f5} text="MOON RISE" tracking={1} color={stop("deep-space-50")} fill={stop(GRAPH.moon, 4)} stroke={stop(GRAPH.moonLine, 3)} />
+              <GraphPill x={riseX + F.f13} y={riseY + F.f5} text="MOON RISE" color={stop("deep-space-50")} fill={stop(GRAPH.moon, 4)} stroke={stop(GRAPH.moonLine, 3)} />
               <rect x={nowX - F.f2} y={NOW_TOP} width={F.f3 + F.f1} height={plotH - NOW_TOP} fill="url(#og-now)" filter="url(#og-curve-glow)" />
               <rect x={nowX - F.f1 / 2} y={NOW_TOP} width={F.f1} height={plotH - NOW_TOP} fill="url(#og-now)" />
               <circle className="app-pulse" cx={nowX} cy={NOW_TOP} r={F.f8} fill={stop(GRAPH.now, 2)} />
@@ -192,7 +173,7 @@ export function AppObjectGraph({
               <circle cx={w * 0.2} cy={plotH - Math.sin(0.2 * Math.PI) * plotH * 0.8} r={F.f5} fill={stop(GRAPH.ink)} />
               <circle cx={w * 0.2} cy={plotH - Math.sin(0.2 * Math.PI) * plotH * 0.8} r={F.f2} fill={color} />
               {[0, 1, 2, 3, 4].map((i) => (
-                <text key={i} x={(w * i) / 4} y={HEIGHT - F.f13} fontSize={T.s2n} fontWeight={i === 2 ? 700 : 400} fill={i === 2 ? stop(GRAPH.ink) : stop("space-grey-300")} textAnchor={i === 0 ? "start" : i === 4 ? "end" : "middle"}>{clock(NIGHT_START + (SPAN * i) / 4)}</text>
+                <text key={i} x={(w * i) / 4} y={HEIGHT - F.f13} fontSize={T.s2n} fontWeight={i === 2 ? 700 : 500} fill={i === 2 ? stop(GRAPH.ink) : stop("space-grey-300")} textAnchor={i === 0 ? "start" : i === 4 ? "end" : "middle"}>{clock(NIGHT_START + (SPAN * i) / 4)}</text>
               ))}
             </>
           )}
@@ -209,18 +190,11 @@ export function AppObjectGraph({
           )}
         </svg>
         {scrub !== null && (
-          <div className="app-og-tip" style={{ left: Math.max(0, Math.min(w - F.f144, scrub * w)) }}>
-            <strong>{clock(mm)}</strong>
-            <span style={{ color }}>Alt: {Math.max(0, alt(mm)).toFixed(1)}°</span>
-          </div>
+          <AppGraphTooltip title={clock(mm)} value={`Alt: ${Math.max(0, alt(mm)).toFixed(1)}°`} tone={tone} style={{ left: Math.max(0, Math.min(w - F.f144, scrub * w)) }} />
         )}
-      </div>
+      </AppGraphFrame>
       {full && (
-        <div className="app-og-axis">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <span key={i}>{hour12(NIGHT_START + (SPAN * i) / 4)}</span>
-          ))}
-        </div>
+        <AppGraphAxis labels={[0, 1, 2, 3, 4].map((i) => hour12(NIGHT_START + (SPAN * i) / 4))} />
       )}
       {horizon && <HorizonView objectId={objectId} minutes={mm} color={color} />}
     </div>

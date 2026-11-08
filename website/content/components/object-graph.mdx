@@ -2,7 +2,7 @@ export const meta = {
   title: "Object visibility graph",
   group: "Components",
   description:
-    "Where a planet or deep sky object is over the night: its altitude above the horizon, the moon and the clouds in the way, and an optional horizon strip showing where it sits at the scrubbed time. The app has two variants.",
+    "An object's altitude or visibility through the night, with measured cloud and moon inputs. The website also demonstrates a proposed altitude-only view and horizon strip; those variants are not app components.",
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
@@ -31,10 +31,10 @@ export const meta = {
 <CodeTabs labels={["React", "Flutter"]} second={<>
 <CodeBlock lang="dart" filename="Usage" code={`VisibilityGraphWidget(
   objectId: 'jupiter',
-  highlightColor: AppColors.accent,
+  tone: AstrTone.deepSpace,
 )
 
-AltitudeGraph(themeColor: Colors.orange)`} />
+// The app uses VisibilityGraphWidget; its old AltitudeGraph was deleted.`} />
 
 <SourceExcerpt file="lib/features/catalog/presentation/widgets/visibility_graph_widget.dart" symbols={["VisibilityGraphWidget"]} />
 
@@ -42,7 +42,7 @@ AltitudeGraph(themeColor: Colors.orange)`} />
 
 <SourceExcerpt file="lib/features/catalog/presentation/providers/visibility_graph_notifier.dart" symbols={["visibilityGraphResultProvider"]} />
 
-<SourceExcerpt file="lib/features/dashboard/presentation/widgets/altitude_graph.dart" symbols={["AltitudeGraph", "_AltitudeGraphPainter"]} />
+<DartExcerpt file="content/flutter/astr_graph.dart" symbols={["AstrGraphFrame", "AstrGraphAxis", "AstrGraphTooltip"]} />
 
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppObjectGraph />
@@ -77,10 +77,10 @@ The plotted graph keeps its fixed height. A status grows with the text scale, so
   rows={[
   [
     "variant",
-    "VisibilityGraphWidget or AltitudeGraph",
+    "VisibilityGraphWidget",
     "visibility, altitude",
     "visibility",
-    "The full graph with moon and cloud, or the single curve."
+    "The app has the full graph. The website's altitude-only view is a proposal."
   ],
   [
     "objectId",
@@ -91,7 +91,7 @@ The plotted graph keeps its fixed height. A status grows with the text scale, so
   ],
   [
     "tone",
-    "highlightColor, themeColor",
+    "tone",
     "deep-space, aurora-green, aurora-pink, sodium-airglow, oxygen-airglow",
     "deep-space",
     "A system colour stop for the curve, peak dot, scrubber and tooltip."
@@ -108,7 +108,7 @@ The plotted graph keeps its fixed height. A status grows with the text scale, so
 
 </DocSection>
 
-<DocSection id="tokens" title="Design tokens" description="Every value on this component is a system token. The last column is what the app widget uses today, so the gap to close is visible.">
+<DocSection id="tokens" title="Design tokens" description="The current Flutter component uses the shared tokens below. Implementation differences are called out on this page.">
 
 <DocTable
   head={["Role", "CSS token", "Dart token", "App widget today"]}
@@ -117,37 +117,37 @@ The plotted graph keeps its fixed height. A status grows with the text scale, so
     "Plot",
     "space-grey-50 at --mag-6, --radius-f21",
     "Mag.m6, AstrRadius.f21",
-    "white 5%, 24"
+    "AstrGraph in VisibilityGraphWidget: Mag.m6, AstrRadius.f21"
   ],
   [
     "Object curve",
     "tone stop, --spacing-f3, glow --spacing-f5",
     "AstrTone.color",
-    "highlightColor #3B82F6"
+    "AstrGraph in VisibilityGraphWidget: AstrTone.color"
   ],
   [
     "Moon",
     "deep-space-300 at --mag-2, line deep-space-200",
     "AstrColors.deepSpace[300], [200]",
-    "#1E1B4B, #6366F1"
+    "AstrGraph in VisibilityGraphWidget: AstrColors.deepSpace[300], [200]"
   ],
   [
     "Now",
-    "sodium-airglow-400, starts --spacing-f89 \u2212 f8 from the top",
+    "sodium-airglow-400, starts --spacing-f89 − f8 from the top",
     "AstrColors.sodiumAirglow[400]",
-    "#F97316, topY 80"
+    "AstrGraph in VisibilityGraphWidget: AstrColors.sodiumAirglow[400]"
   ],
   [
     "Tooltip",
     "--radius-f8, --spacing-f8, --text-s-1",
     "AstrRadius.f8, AstrSpace.f8",
-    "8, 8, 12"
+    "AstrGraph in VisibilityGraphWidget: AstrRadius.f8, AstrSpace.f8"
   ],
   [
     "Hour axis",
     "--text-s-1, space-grey-300",
     "AstrType.sNeg1",
-    "12, white 30%"
+    "AstrGraph in VisibilityGraphWidget: AstrType.sNeg1"
   ]
 ]}
 />

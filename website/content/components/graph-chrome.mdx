@@ -1,0 +1,27 @@
+export const meta = {
+  title: "Graph chrome", group: "Components",
+  description: "A section head, clipped plot frame, time axis and named scrub tooltip. The graph painter is supplied separately.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="graph-chrome" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="graph-chrome" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_graph.dart" symbols={["AstrGraphHead", "AstrGraphFrame", "AstrGraphAxis", "AstrGraphTooltip"]} />}>
+<ReactExcerpt file="src/components/app/app-graph-chrome.tsx" symbols={["AppGraphHead", "AppGraphFrame", "AppGraphAxis", "AppGraphTooltip"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-og-head", ".app-og-plot", ".app-og-axis", ".app-og-tip"]} />
+</CodeTabs>
+The preview shows chrome with labelled sample content, not an astronomy calculation. The head shares its row between title and legend; the legend wraps its own items. The Flutter head does not stack the entire legend below the title. The plot has no glow. Scrub position and tooltip values belong to the caller.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["AppGraphHead(title, legend)", "AstrGraphHead(title, legend)", "Section title and flexible legend."],
+  ["AppGraphFrame(children, height, wash, ref)", "AstrGraphFrame(child, height, wash)", "Clipped frame; optional system-tone gradient wash. Browser ref measures the available plot width."],
+  ["AppGraphAxis(labels)", "AstrGraphAxis(labels)", "Caller-formatted time labels; narrow Flutter labels ellipsise."],
+  ["AppGraphTooltip(title, value, tone, style)", "AstrGraphTooltip(title, value, tone)", "Named time and value, with tone as secondary information. The web style prop positions the scrub tooltip; Flutter places it in the caller's stack."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Head padding / gap", "f8 × f13 / f8", "AstrSpace.f8, f13", "Object graph"],
+  ["Plot corners / fill", "--radius-f21; text at --mag-6", "AstrRadius.f21; AstrRoles.text at Mag.m6", "VisibilityGraphWidget"],
+  ["Axis", "f13 sides; f8 top; label-md", "AstrSpace.f13, f8; AstrText.labelMd", "Object graph time axis"],
+  ["Tooltip", "f8 padding/radius; f2 gap", "AstrSpace.f8, f2; AstrRadius.f8", "Object scrubber"],
+]} /></DocSection>

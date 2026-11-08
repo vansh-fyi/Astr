@@ -53,7 +53,7 @@ export const meta = {
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-tile", ".app-tile svg", ".app-tile:hover", ".app-tile[aria-pressed=\"true\"]", ".app-tile.is-sm", ".app-tile.is-lg"]} />
 </CodeTabs>
 
-<DocNote>There is no tile in the app yet. The Flutter tab is the proposed implementation; it uses only <code>AstrColors</code> and <code>Mag</code> from <code>content/flutter</code>.</DocNote>
+<DocNote>AstrGlassTile is used by navigation, screen headers and highlights. Its interaction states come from <a href="/components/pressable">AstrPressable</a>, including keyboard focus and reduced motion. Compact tiles need a <a href="/components/focus-and-hit-targets">55 hit target</a>.</DocNote>
 
 </DocSection>
 
@@ -105,6 +105,13 @@ export const meta = {
     "Not interactive."
   ],
   [
+    "onClick",
+    "onPressed",
+    "handler",
+    "none",
+    "Activation. Flutter wraps it with the keyboard, focus and press states of AstrPressable."
+  ],
+  [
     "none (the nav bar adds .is-round)",
     "round",
     "boolean",
@@ -116,7 +123,7 @@ export const meta = {
 
 </DocSection>
 
-<DocSection id="tokens" title="Design tokens" description="Every value on this component is a system token. The last column is what the app widget uses today, so the gap to close is visible.">
+<DocSection id="tokens" title="Design tokens" description="The current Flutter component uses the shared tokens below. Implementation differences are called out on this page.">
 
 <DocTable
   head={["Role", "CSS token", "Dart token", "App widget today"]}
@@ -125,49 +132,49 @@ export const meta = {
     "Sizes",
     "--spacing-f34, f55, f89",
     "AstrTileSize.sm, md, lg",
-    "new"
+    "AstrGlassTile: AstrTileSize.sm, md, lg"
   ],
   [
     "Corner radius",
-    "size \u00d7 --phi-inverse-squared (13, 21, 34)",
+    "size × --phi-inverse-squared (13, 21, 34)",
     "size * AstrLayout.minor",
-    "new"
+    "AstrGlassTile: size * AstrLayout.minor"
   ],
   [
     "Glyph size",
-    "size \u00d7 --phi-inverse-squared",
+    "size × --phi-inverse-squared",
     "size * AstrLayout.minor",
-    "new"
+    "AstrGlassTile: size * AstrLayout.minor"
   ],
   [
     "Border",
     "tone at --mag-3",
     "tone.withValues(alpha: Mag.m3)",
-    "new"
+    "AstrGlassTile: tone.withValues(alpha: Mag.m3)"
   ],
   [
     "Fill",
     "tone at --mag-4 to --mag-6 over --color-space-grey-950",
     "Color.alphaBlend(tone, Mag.m4 and m6)",
-    "new"
+    "AstrGlassTile: Color.alphaBlend(tone, Mag.m4 and m6)"
   ],
   [
     "Selected fill",
     "the tone, glyph --color-space-grey-950",
     "tone, _ink",
-    "new"
+    "AstrGlassTile: tone, _ink"
   ],
   [
     "Disabled",
     "opacity --mag-2",
     "Mag.m2",
-    "new"
+    "AstrGlassTile: Mag.m2"
   ],
   [
     "Tones",
     "--color-deep-space-200, aurora-green-400, aurora-pink-400, sodium-airglow-400, oxygen-airglow-400",
     "AstrTone.color",
-    "new"
+    "AstrGlassTile: AstrTone.color"
   ]
 ]}
 />

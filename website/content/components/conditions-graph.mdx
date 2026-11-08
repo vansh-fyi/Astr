@@ -46,7 +46,7 @@ In the app the Atmospherics sheet owns the graph's states, with the shared statu
 
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/conditions_graph.dart" symbols={["ConditionsGraph"]} />
 
-<SourceExcerpt file="lib/features/dashboard/presentation/theme/graph_theme.dart" symbols={["GraphTheme"]} />
+<DartExcerpt file="content/flutter/astr_graph.dart" symbols={["AstrGraphColors", "AstrGraph"]} />
 
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppConditionsGraph />
@@ -82,15 +82,15 @@ In the app the Atmospherics sheet owns the graph's states, with the shared statu
     "height",
     "parent height",
     "number",
-    "200",
-    "Includes 30 px for the time labels."
+    "233 (144 + 89)",
+    "Includes the 34 step for time labels."
   ]
 ]}
 />
 
 </DocSection>
 
-<DocSection id="tokens" title="Design tokens" description="Every value on this component is a system token. The last column is what the app widget uses today, so the gap to close is visible.">
+<DocSection id="tokens" title="Design tokens" description="The current Flutter component uses the shared tokens below. Implementation differences are called out on this page.">
 
 <DocTable
   head={["Role", "CSS token", "Dart token", "App widget today"]}
@@ -99,49 +99,49 @@ In the app the Atmospherics sheet owns the graph's states, with the shared statu
     "Cloud",
     "space-grey-50 at --mag-3 to --mag-6, stroke --mag-3",
     "AstrColors.spaceGrey[50], Mag.m3",
-    "Colors.white 25% to 5%"
+    "AstrGraph in ConditionsGraph: AstrColors.spaceGrey[50], Mag.m3"
   ],
   [
     "Moon",
     "deep-space-300 at --mag-2, line deep-space-200",
     "AstrColors.deepSpace[300], [200]",
-    "GraphTheme.moonFillColor #1E1B4B"
+    "AstrGraph in ConditionsGraph: AstrColors.deepSpace[300], [200]"
   ],
   [
     "Moon rise",
     "aurora-pink-400",
     "AstrColors.auroraPink[400]",
-    "#A855F7"
+    "AstrGraph in ConditionsGraph: AstrColors.auroraPink[400]"
   ],
   [
     "Now",
     "sodium-airglow-400, pulsing",
     "AstrColors.sodiumAirglow[400]",
-    "GraphTheme.nowIndicatorColor #F97316"
+    "AstrGraph in ConditionsGraph: AstrColors.sodiumAirglow[400]"
   ],
   [
     "Prime view",
     "aurora-green-400 band at --mag-5",
     "AstrColors.auroraGreen[400]",
-    "GraphTheme.primeViewColor #10B981"
+    "AstrGraph in ConditionsGraph: AstrColors.auroraGreen[400]"
   ],
   [
     "Grid",
     "space-grey-50 at --mag-6",
     "Mag.m6",
-    "white 5%"
+    "AstrGraph in ConditionsGraph: Mag.m6"
   ],
   [
     "Strokes, dots",
     "Fibonacci 2, 3, 5, 8",
     "AstrSpace.f2, f3, f5, f8",
-    "1.5, 3, 6"
+    "AstrGraph in ConditionsGraph: AstrSpace.f2, f3, f5, f8"
   ],
   [
     "Labels",
     "--text-s-2",
     "AstrType.sNeg2",
-    "9 and 10"
+    "AstrGraph in ConditionsGraph: AstrType.sNeg2"
   ]
 ]}
 />

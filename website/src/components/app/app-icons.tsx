@@ -86,20 +86,20 @@ export function AppButton({
   selected,
   onClick,
   wrapLabel = false,
+  snug = false,
 }: {
   glyph?: GlyphName;
   tone?: TileTone;
-  snug = false,
   variant?: ButtonVariant;
   size?: "sm";
   disabled?: boolean;
   children: string;
   wrapLabel?: boolean;
+  /** Side padding steps down to f5, for a control fixed narrower than its label wants (the top bar's date pill). */
+  snug?: boolean;
   selected?: boolean;
   onClick?: MouseEventHandler<HTMLButtonElement>;
 }) {
-  /** Side padding steps down to f5, for a control fixed narrower than its label wants (the top bar's date pill). */
-  snug?: boolean;
   const cls = ["app-ui app-button", variant !== "filled" && `is-${variant}`, size && `is-${size}`, wrapLabel && "is-wrap", snug && "is-snug"].filter(Boolean).join(" ");
   return (
     <button type="button" className={cls} style={{ ["--tone" as string]: toneVar(tone) }} disabled={disabled} aria-pressed={variant === "glass" ? selected : undefined} onClick={onClick}>

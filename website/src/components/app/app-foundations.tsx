@@ -1,8 +1,27 @@
 "use client";
 
+import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { AppButton, Glyph, type GlyphName } from "./app-icons";
+import { TONE_STOP, type Tone } from "./tokens";
 import "./app-ui.css";
-import type { ReactNode } from "react";
-import { Glyph } from "./app-icons";
+
+export function AppTheme({ children }: { children: ReactNode }) {
+  return <div className="app-ui app-ground">{children}</div>;
+}
+
+export function AppPressable({ tone = "deep-space", children, className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: Tone }) {
+  return <button {...props} type="button" className={`app-ui app-pressable ${className}`} style={{ ...props.style, ["--tone" as string]: `var(--color-${TONE_STOP[tone]})` }}>{children}</button>;
+}
+
+export function AppFocusRing({ visible, children }: { visible: boolean; children: ReactNode }) {
+  return <span className={`app-ui app-focus-ring${visible ? " is-visible" : ""}`}>{children}</span>;
+}
+
+export function AppHitTarget({ children }: { children: ReactNode }) {
+  return <span className="app-hit-target" onClick={(event) => {
+    if (event.target === event.currentTarget) event.currentTarget.querySelector<HTMLButtonElement>("button")?.click();
+  }}>{children}</span>;
+}
 
 export type SpinnerShape = "ring" | "star" | "logo";
 
@@ -19,8 +38,72 @@ export function AppSpinner({ still = false, shape = "ring", logo = "/astr-mark.p
   </span>;
 }
 
-export function AppHitTarget({ children }: { children: ReactNode }) {
-  return <span className="app-hit-target" onClick={(event) => {
-    if (event.target === event.currentTarget) event.currentTarget.querySelector<HTMLButtonElement>("button")?.click();
-  }}>{children}</span>;
+export function AppPill({ text, quiet = false }: { text: string; quiet?: boolean }) {
+  return <span className={`app-ui app-zone-pill${quiet ? " is-quiet" : ""}`}>{text}</span>;
+}
+
+export function AppRatingBars({ lit, count = 5 }: { lit: number; count?: number }) {
+  return <div className="app-ui app-rating" role="img" aria-label={`${lit} of ${count}`}>
+    {Array.from({ length: count }, (_, index) => <i key={index} className={index < lit ? "on" : undefined} />)}
+  </div>;
+}
+
+export function AppScreen({ header, children }: { header?: ReactNode; children: ReactNode }) {
+  return <AppTheme><div className="app-screen">{header}<div className="app-screen-body">{children}</div></div></AppTheme>;
+}
+
+export function AppScreenHeader({ title, subtitle, onBack, actions }: { title: string; subtitle?: string; onBack?: () => void; actions?: ReactNode }) {
+  return <header className="app-screen-header">
+    {onBack && <AppHitTarget><AppButton glyph="chevron-left" variant="glass" size="sm" onClick={onBack}>Back</AppButton></AppHitTarget>}
+    <div className="app-screen-header-copy"><h3>{title}</h3>{subtitle && <p className="app-body">{subtitle}</p>}</div>
+    {actions}
+  </header>;
+}
+
+export function AppSectionHeader({ label, trailing }: { label: string; trailing?: ReactNode }) {
+  return <div className="app-section-header"><h4>{label}</h4>{trailing}</div>;
+}
+
+export function AppListRow({ title, subtitle, glyph, trailing, selected, selectedLabel = "Selected", disabled, tone = "deep-space", onClick }: {
+  title: string; subtitle?: string; glyph?: GlyphName; trailing?: ReactNode; selected?: boolean; selectedLabel?: string; disabled?: boolean; tone?: Tone; onClick?: () => void;
+}) {
+  const body = <>{glyph && <span className="app-row-mark"><Glyph name={glyph} /></span>}<span className="app-row-copy"><span className="app-heading">{title}</span>{subtitle && <span className="app-label-sm">{subtitle}</span>}</span>{(selected || trailing) && <span className="app-row-end">{trailing}{selected && <AppPill text={selectedLabel} />}</span>}</>;
+  return onClick
+    ? <AppPressable className="app-list-row" tone={tone} aria-pressed={selected} disabled={disabled} onClick={onClick}>{body}</AppPressable>
+    : <div className="app-ui app-list-row" style={{ ["--tone" as string]: `var(--color-${TONE_STOP[tone]})` }} data-selected={selected || undefined} aria-disabled={disabled || undefined}>{body}</div>;
+}
+
+export function AppChoiceGroup({ choices, selected, onSelected, scroll = false, tone = "deep-space", label = "Choose one" }: {
+  choices: { value: string; label: string }[]; selected?: string; onSelected: (value: string) => void; scroll?: boolean; tone?: Tone; label?: string;
+}) {
+  return <div className={`app-ui app-choice-group${scroll ? " is-scroll" : ""}`} role="group" aria-label={label}>
+    {choices.map((choice) => <AppHitTarget key={choice.value}><AppButton variant="glass" size="sm" tone={tone} selected={choice.value === selected} onClick={() => onSelected(choice.value)}>{choice.label}</AppButton></AppHitTarget>)}
+  </div>;
+}
+
+export type ReadoutState = "data" | "loading" | "stale" | "unavailable";
+
+export function AppReadout({ label, value, detail, meter, state = "data" }: { label: string; value?: string; detail?: string; meter?: number; state?: ReadoutState }) {
+  const id = useId();
+  const known = state === "data" || state === "stale";
+  return <div className="app-ui app-readout-cell" aria-labelledby={id}>
+    <span id={id} className="app-label-sm">{label}</span>
+    {state === "loading" ? <AppSpinner /> : <span className="app-title">{known ? value : "Unavailable"}</span>}
+    {state !== "loading" && (detail || state === "stale") && <span className="app-label-sm">{detail ?? "Stale"}</span>}
+    {known && meter !== undefined && <div className="app-readout-meter" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={1} aria-valuenow={Math.max(0, Math.min(1, meter))}><i style={{ width: `${Math.max(0, Math.min(1, meter)) * 100}%` }} /></div>}
+  </div>;
+}
+
+export function AppReadoutGrid({ children }: { children: ReactNode }) {
+  return <div className="app-ui app-readout-grid">{children}</div>;
+}
+
+export type AppHour = { time: string; cloud: string; temperature: string; wind: string; seeing: string; now?: boolean };
+
+export function AppHourlyList({ title, note, hours }: { title: string; note?: string; hours: AppHour[] }) {
+  return <div className="app-ui app-hourly-list"><div className="app-hourly-head"><AppSectionHeader label={title} />{note && <p className="app-label-sm">{note}</p>}</div>
+    <table aria-label={title}><thead><tr>{["Time", "Cloud", "Temp.", "Wind", "Seeing"].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead><tbody>
+      {hours.length ? hours.map((hour, index) => <tr key={`${hour.time}-${index}`} aria-current={hour.now ? "time" : undefined}><th scope="row">{hour.time} {hour.now && <AppPill text="Now" />}</th><td>{hour.cloud}</td><td>{hour.temperature}</td><td>{hour.wind}</td><td>{hour.seeing}</td></tr>) : <tr><td colSpan={5}>No hourly forecast</td></tr>}
+    </tbody></table>
+  </div>;
 }

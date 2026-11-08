@@ -1,0 +1,30 @@
+export const meta = {
+  title: "Focus and hit targets", group: "Components",
+  description: "An outside focus ring and an invisible 55 hit area let compact controls remain small without becoming hard to use.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="focus-and-hit-targets" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="focus-and-hit-targets" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_glass.dart" symbols={["AstrFocusRing", "AstrHitTarget"]} />}>
+<ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppFocusRing", "AppHitTarget"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-focus-ring", ".app-focus-ring.is-visible", ".app-hit-target"]} />
+</CodeTabs>
+The wrapper adds no second keyboard stop or semantics node. Flutter's `AstrHitTarget.onPressed` must be the same callback as the child control. The browser forwards a margin click to its child button. `AppFocusRing.visible` is a demonstration aid; production controls use native focus-visible.
+
+<DocNote>The app's top bar still has compact controls without the 55 hit area. This page defines the required target; it does not claim that the top bar has been corrected.</DocNote>
+</DocSection>
+<DocSection id="api" title="API reference">
+<DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["AppFocusRing: visible, children", "AstrFocusRing: visible, child, color, radius", "Outside ring; no change to layout."],
+  ["AppHitTarget: children", "AstrHitTarget: child, onPressed", "Expand only the hit area. The drawn control keeps its size."],
+]} />
+</DocSection>
+<DocSection id="tokens" title="Design tokens">
+<DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Target", "--spacing-f55", "AstrSize.touchTarget", "Screen headers, choices, settings and sheet actions"],
+  ["Ring stroke and offset", "--spacing-f2, --spacing-f3", "AstrSize.focusRing, AstrSpace.f3", "Shared controls"],
+  ["Ring tone", "--tone or --c-accent", "Control tone", "Matches the control, with keyboard focus semantics"],
+]} />
+</DocSection>

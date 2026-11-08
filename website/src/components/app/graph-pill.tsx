@@ -1,7 +1,7 @@
-import { F, T } from "./tokens";
+import { F, T, MICRO_TRACKING } from "./tokens";
 
 /** Width of a pill for an all-caps label: the glyphs, the tracking between them and --spacing-f8 either side. */
-export const pillWidth = (text: string, tracking: number): number =>
+export const pillWidth = (text: string, tracking = MICRO_TRACKING): number =>
   Math.round(text.length * (T.s2n * 0.66 + tracking) - tracking + 2 * F.f8);
 
 /**
@@ -15,8 +15,8 @@ export function GraphPill({
   color,
   fill,
   stroke,
-  weight = 600,
-  tracking = 0.5,
+  weight = 500,
+  tracking = MICRO_TRACKING,
   radius = F.f5,
 }: {
   /** Left edge. */

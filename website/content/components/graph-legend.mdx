@@ -1,0 +1,27 @@
+export const meta = {
+  title: "Graph legend", group: "Components",
+  description: "Named swatches for graph layers. The words preserve meaning when Red Mode collapses the hues.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="graph-legend" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="graph-legend" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_graph.dart" symbols={["AstrLegendKind", "AstrLegendItem", "AstrLegend"]} />}>
+<ReactExcerpt file="src/components/app/app-graphs.tsx" symbols={["legendColor", "AppLegend"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-legend", ".app-legend span", ".app-legend i"]} />
+</CodeTabs>
+Each item has a label and one of cloud, moon, prime, now, rise or object. The object tone is supplied by the caller and must match the curve. Curves still need distinguishable forms as well as these named labels.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["items: {label, kind}[]", "List of AstrLegendItem", "Required named layers."],
+  ["LegendKind", "AstrLegendKind", "Cloud, moon, prime, now, rise or object."],
+  ["objectTone = deep-space", "objectTone = AstrTone.deepSpace", "Only changes the object swatch."],
+  ["legendColor(kind, object)", "AstrLegend.colorOf(kind, objectTone: …)", "Shared colour lookup."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Swatch and label gap", "--spacing-f8", "AstrSpace.f8", "Graph legends"],
+  ["Wrap gaps", "--spacing-f21, --spacing-f8", "AstrSpace.f21, f8", "Narrow graph layouts"],
+  ["Label", ".app-label-sm", "AstrText.labelSm", "Conditions and object graphs"],
+  ["Colours", "GRAPH and object tone", "AstrGraphColors and objectTone", "Same palette as the graph"],
+]} /></DocSection>

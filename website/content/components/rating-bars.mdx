@@ -1,0 +1,26 @@
+export const meta = {
+  title: "Rating bars", group: "Components",
+  description: "A count of lit bars, read from left to right. Shape and a spoken count preserve the value under Red Mode.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="rating-bars" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="rating-bars" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrRatingBars"]} />}>
+<ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppRatingBars"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-rating", ".app-rating i", ".app-rating i.on"]} />
+</CodeTabs>
+The caller calculates the rating. The component only displays a count; zero lit bars must not be used to imply a measured poor sky when the data is unavailable.
+
+In the Forecast list a night's bars appear only when its rating exists, which needs valid weather, Moon and zone for that night. A pending rating shows the spinner in their place and a withheld one names its reason, never zero or partly lit bars.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["lit", "lit", "Required integer from zero to count."],
+  ["count = 5", "count = 5", "Total bars; spoken as lit of count."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Height and gap", "--spacing-f5", "AstrSpace.f5", "Visibility card and forecast rows"],
+  ["Lit track", "--c-accent, --glow", "AstrRoles.accent, glow", "Glow belongs to the lit track, not the card"],
+  ["Unlit track", "--track", "AstrRoles.track", "Remaining bars"],
+]} /></DocSection>

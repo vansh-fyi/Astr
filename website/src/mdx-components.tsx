@@ -37,6 +37,7 @@ import { AppToggle } from "@/components/app/app-toggle";
 import { AppNavBar } from "@/components/app/app-nav-bar";
 import { AppTextField } from "@/components/app/app-text-field";
 import { Playground } from "@/components/app/playground";
+import { ComponentPreview } from "@/components/app/component-playgrounds";
 import { Gallery, Variants } from "@/components/app/showcase";
 import { Flow } from "@/components/docs/viz/flow";
 import { StopMatrix } from "@/components/docs/demos/stop-matrix";
@@ -102,6 +103,7 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
     AppLegend,
     Gallery,
     Playground,
+    ComponentPreview,
     AppNavBar,
     AppTextField,
     AppToggle,

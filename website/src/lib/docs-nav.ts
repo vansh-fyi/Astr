@@ -30,6 +30,33 @@ export const DOCS_GROUPS = [
     ],
   },
   {
+    name: "Interface primitives",
+    links: [
+      { href: "/components/theme", label: "Theme" },
+      { href: "/components/pressable", label: "Pressable" },
+      { href: "/components/focus-and-hit-targets", label: "Focus and hit targets" },
+    ],
+  },
+  {
+    name: "Layout and data",
+    links: [
+      { href: "/components/screen", label: "Screen" },
+      { href: "/components/list-row", label: "List row" },
+      { href: "/components/choice-group", label: "Choice group" },
+      { href: "/components/readout", label: "Readout" },
+      { href: "/components/hourly-forecast", label: "Hourly forecast" },
+    ],
+  },
+  {
+    name: "Feedback",
+    links: [
+      { href: "/components/status", label: "Status" },
+      { href: "/components/toast", label: "Toast" },
+      { href: "/components/sheet", label: "Sheet" },
+      { href: "/components/dialog", label: "Dialog" },
+    ],
+  },
+  {
     name: "Forms",
     links: [{ href: "/components/text-field", label: "Text field" }],
   },
@@ -42,6 +69,9 @@ export const DOCS_GROUPS = [
     links: [
       { href: "/components/cloud-bar", label: "Cloud bar" },
       { href: "/components/sky-hero", label: "Sky hero" },
+      { href: "/components/spinner", label: "Spinner" },
+      { href: "/components/pill", label: "Pill" },
+      { href: "/components/rating-bars", label: "Rating bars" },
     ],
   },
   {
@@ -60,6 +90,9 @@ export const DOCS_GROUPS = [
       { href: "/components/conditions-graph", label: "Conditions graph" },
       { href: "/components/cloud-cover-graph", label: "Cloud cover graph" },
       { href: "/components/object-graph", label: "Object visibility graph" },
+      { href: "/components/graph-primitives", label: "Graph primitives" },
+      { href: "/components/graph-legend", label: "Graph legend" },
+      { href: "/components/graph-chrome", label: "Graph chrome" },
     ],
   },
   {

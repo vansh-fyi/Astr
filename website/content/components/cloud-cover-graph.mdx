@@ -49,7 +49,7 @@ In the app the cloud layer is the place's keyed weather hours. A new place remov
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-graph", ".app-graph svg", ".app-pulse"]} />
 </CodeTabs>
 
-<DocNote>The app's separate <code>CloudCoverGraphPainter</code> draws straight edges; this page follows the conditions graph, whose cloud layer is smoothed. The pulse is proposed: the app draws a still dot.</DocNote>
+<DocNote>The legacy CloudCoverGraphPainter was deleted. The app draws the cloud layer through ConditionsGraph and the shared AstrGraph helpers. NOW uses AstrGraphPulse, with no ticker under reduced motion.</DocNote>
 
 </DocSection>
 
@@ -70,14 +70,14 @@ In the app the cloud layer is the place's keyed weather hours. A new place remov
     "parent height",
     "number",
     "160",
-    "Includes 30 px for the time labels."
+    "Includes the 34 step for time labels."
   ]
 ]}
 />
 
 </DocSection>
 
-<DocSection id="tokens" title="Design tokens" description="Every value on this component is a system token. The last column is what the app widget uses today, so the gap to close is visible.">
+<DocSection id="tokens" title="Design tokens" description="The current Flutter component uses the shared tokens below. Implementation differences are called out on this page.">
 
 <DocTable
   head={["Role", "CSS token", "Dart token", "App widget today"]}
@@ -86,31 +86,31 @@ In the app the cloud layer is the place's keyed weather hours. A new place remov
     "Fill",
     "space-grey-50 at --mag-3 to --mag-6",
     "AstrColors.spaceGrey[50], Mag.m3, m6",
-    "Colors.white 25% to 5%"
+    "AstrGraph in ConditionsGraph: AstrColors.spaceGrey[50], Mag.m3, m6"
   ],
   [
     "Stroke",
     "--mag-3, --spacing-f2",
     "Mag.m3, AstrSpace.f2",
-    "1.5"
+    "AstrGraph in ConditionsGraph: Mag.m3, AstrSpace.f2"
   ],
   [
     "Grid",
     "space-grey-50 at --mag-6",
     "Mag.m6",
-    "white 5%"
+    "AstrGraph in ConditionsGraph: Mag.m6"
   ],
   [
     "Now",
     "sodium-airglow-400",
     "AstrColors.sodiumAirglow[400]",
-    "#F97316"
+    "AstrGraph in ConditionsGraph: AstrColors.sodiumAirglow[400]"
   ],
   [
     "Smoothing",
     "cubic, tension 0.2",
     "(p2 - p0) * 0.2",
-    "0.2"
+    "AstrGraph in ConditionsGraph: (p2 - p0) * 0.2"
   ]
 ]}
 />

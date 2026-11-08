@@ -1,0 +1,29 @@
+export const meta = {
+  title: "Hourly forecast", group: "Components",
+  description: "Caller-formatted hours, cloud, temperature, wind and seeing. A named Now pill marks the current hour without relying on hue.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="hourly-forecast" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="hourly-forecast" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_list.dart" symbols={["AstrHour", "AstrHourlyList"]} />}>
+<ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppHourlyList"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-hourly-list", ".app-hourly-head", ".app-hourly-list table"]} />
+</CodeTabs>
+The component does not convert units or time zones. Its caller formats all five values using the observer's location and preferences. Example values on this page are illustrative. Flutter returns `AstrStatus.empty` for an empty list; the web also says there is no hourly forecast. Numeric figures use tabular spacing to avoid shifting between hours.
+
+In the app the caller is `HourlyForecastList` in the Atmospherics sheet. It formats each hour in the observed place's time zone, starts at the selected time and marks Now for the hour holding the current instant, compared as instants. The rows come from the place's keyed weather hours: a new place shows the shared loading status (Reading hourly forecast) in the same frame, and a failure reads Hourly forecast unavailable, never an empty forecast.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["hours: AppHour[]", "hours: List of AstrHour", "Required rows; empty is an explicit state."],
+  ["time, cloud, temperature, wind, seeing", "AstrHour fields of the same names", "Caller-formatted strings."],
+  ["now = false", "AstrHour.now = false", "Current-hour wash, words and semantics."],
+  ["title, note", "title = HOURLY FORECAST, note", "Heading and optional age or source note."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Row padding / radius", "f8 × f13 / f13", "AstrSpace.f8, f13; AstrRadius.f13", "Atmospherics hourly forecast adapter"],
+  ["Values", "label-md; tabular-nums", "AstrText.labelMd; FontFeature.tabularFigures()", "Formatted hourly values"],
+  ["Current hour", "accent at --mag-4 and Now pill", "AstrRoles.accent, Mag.m4, AstrPill", "Named current-hour row"],
+  ["Separators", "--spacing-f1, --hair", "AstrSize.hairline, AstrRoles.hair", "Plain glass table"],
+]} /></DocSection>

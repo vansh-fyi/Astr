@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type MouseEvent } from "react";
+import { useEffect, useId, useRef, type ReactNode, type MouseEvent } from "react";
 import { AppButton } from "./app-icons";
 import { AppHitTarget, AppSpinner } from "./app-foundations";
 import "./app-ui.css";
@@ -89,6 +89,22 @@ function outside(event: MouseEvent<HTMLDialogElement>) {
   if (event.target !== event.currentTarget) return false;
   const rect = event.currentTarget.getBoundingClientRect();
   return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+}
+
+/** Bottom sheet. An expanding sheet opens at the tall share (major times one plus minor) unless snapped to minor or major;
+ * an optional footer stays fixed under the scrolling body. */
+export function AppSheet({ open, title, subtitle, expand = true, snap = "tall", onClose, footer, children }: {
+  open: boolean; title: string; subtitle?: string; expand?: boolean; snap?: "minor" | "major" | "tall"; onClose: () => void; footer?: ReactNode; children: ReactNode;
+}) {
+  const ref = useModal(open);
+  const id = useId();
+  return <dialog ref={ref} className={`app-ui app-modal app-sheet${footer ? " has-footer" : ""}`} data-snap={expand ? snap : undefined} aria-labelledby={id} onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (outside(event)) onClose(); }}>
+    <div className="app-sheet-handle" aria-hidden="true" />
+    <div className="app-modal-head"><h3 id={id}>{title}</h3><AppHitTarget><AppButton variant="glass" size="sm" onClick={onClose}>Close</AppButton></AppHitTarget></div>
+    {subtitle && <p className="app-label-sm">{subtitle}</p>}
+    <div className="app-modal-body">{children}</div>
+    {footer && <div className="app-sheet-footer">{footer}</div>}
+  </dialog>;
 }
 
 export type AppDialogResult = "primary" | "secondary" | "dismissed";

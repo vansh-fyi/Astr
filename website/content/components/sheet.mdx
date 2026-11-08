@@ -1,0 +1,39 @@
+export const meta = {
+  title: "Sheet", group: "Components",
+  description: "Plain glass modal chrome with a fixed header, a scrolling body and an optional fixed footer. A short sheet fits its content; an expanding sheet opens at the tall golden share of the screen.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="sheet" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="sheet" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_feedback.dart" symbols={["AstrSheet", "showAstrSheet"]} />}>
+<ReactExcerpt file="src/components/app/app-feedback.tsx" symbols={["AppSheet", "useModal"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-modal", ".app-sheet", ".app-sheet[data-snap=\"minor\"]", ".app-sheet[data-snap=\"major\"]", ".app-sheet[data-snap=\"tall\"]", ".app-sheet-handle", ".app-sheet-footer"]} />
+</CodeTabs>
+Flutter starts at the tall share and drags/snaps between the minor, major and tall shares. The tall share is the major share times one plus the minor share, about 85.4 percent of the height below the status bar ([Layout and size](/layout#golden)); it is a proposal for owner review, taken from the report that sheets filled only half the screen. With `expand: false`, the sheet fits content up to the tall share. The web uses a native modal dialog with controlled open/close and a selected minor, major or tall height (default tall), the same compound of the two phi tokens; it does not implement drag snapping. Escape, backdrop and the named Close action dismiss it, with native focus containment and return to the opener.
+Use shared rows and readouts for the body. NightPickerSheet, AtmosphericsSheet, the celestial sheet and LocationSheet are app compositions of this component, not separate design components.
+
+LocationSheet is exactly this composition and nothing more. Its title is Location and its subtitle Saved places. The body is a scrollable list of saved places: the place in use is marked Selected, a pinned place carries a Pinned pill and an out-of-date one a Stale pill, a long press opens the place's options, and loading (Loading saved locations), empty (No saved locations) and unavailable (Saved locations unavailable) are plain statuses. There is no section header and no row for the device fix. The footer holds two actions of identical size and full width, f8 apart: **Enter location manually**, filled, above **Choose last known Location**, glass. The second exists only when a stored fix exists; above the pair a single caption in the muted small label names that place and when it was recorded, written `Ridge · Recorded 3 minutes ago` and wrapping rather than truncating at large text (`Recorded just now`, `Recorded 1 minute ago`, `Recorded 3 minutes ago`, `Recorded 2 hours ago`, `Recorded 1 day ago`, with singular and plural, or `Age unknown`). Without a stored fix the footer is the first action alone. The footer takes the room it needs; past the minor share of the screen height (very large text with a long place name, or a short screen) it scrolls inside itself so the header and list never overflow. A failed lookup is not shown inside the sheet: the shell's dialog says so (see [Dialog](/components/dialog)), and the sheet is the place it sends the person to.
+
+A footer is a fixed region under the scrolling body for actions that must stay in reach, such as the two equal actions of LocationSheet, which is a list with a footer. It never scrolls away. A hairline above it separates it from the list, its side padding is the sheet's own f21, a f13 gap sits between the hairline and the actions and its bottom is f34 plus the safe-area inset; actions inside it are f8 apart, a step down from the f21 around them, so they read as one group. When a footer exists, the body's own bottom padding drops to f13 so the two do not stack.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["open, onClose", "showAstrSheet(context, builder, useRootNavigator)", "Browser caller owns visibility; Flutter helper opens the route."],
+  ["title, subtitle", "title, subtitle", "Required title and optional description."],
+  ["children", "children", "Scrollable content built from existing components."],
+  ["footer", "footer", "Optional fixed actions under the scrolling body; hairline above, never scrolls away."],
+  ["expand = true; snap = tall", "expand = true", "Tall golden height on web (minor, major or tall); draggable snaps in Flutter."],
+  ["Close text button", "onClose, closeIcon, trailing", "Flutter close icon and optional trailing header control."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Golden shares", "--phi-inverse, --phi-inverse-squared", "AstrLayout.major, minor", "Snap heights of every expanding sheet"],
+  ["Tall share (proposal)", "calc(--phi-inverse × (1 + --phi-inverse-squared))", "AstrLayout.major × (1 + AstrLayout.minor)", "Opening height and content-fit cap of every sheet: location, night picker, atmospherics, celestial, highlights, conditions, location options"],
+  ["Corners / blur", "--radius-f21 / --spacing-f13", "AstrRadius.f21 / AstrSpace.f13", "All shared sheets"],
+  ["Handle", "--spacing-f34 × --spacing-f3; --track", "AstrSpace.f34, f3; AstrRoles.track", "Sheet header"],
+  ["Content gaps / bottom", "--spacing-f21 / --spacing-f34", "AstrSpace.f21 / f34 + inset", "Scrollable body"],
+  ["Footer edge", "--hair-strong", "AstrRoles.hairStrong", "Hairline above the footer"],
+  ["Footer padding", "--spacing-f21 sides; --spacing-f13 top; --spacing-f34 bottom", "AstrSpace.f21; f13; f34 + inset", "Fixed actions under the body"],
+  ["Footer action gap / height", "--spacing-f8 / --spacing-f55", "AstrSpace.f8 / AstrSize.control", "Two equal actions of LocationSheet"],
+  ["Footer caption", "--text-s-2, --muted (.app-label-sm); --spacing-f8 above the actions", "AstrText.labelSm in AstrRoles.muted; AstrSpace.f8", "LocationSheet: the last-known place and its recorded age"],
+]} /></DocSection>

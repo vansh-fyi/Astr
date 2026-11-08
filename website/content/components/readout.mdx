@@ -1,0 +1,32 @@
+export const meta = {
+  title: "Readout", group: "Components",
+  description: "A labelled value, an optional explanation and a meter. The responsive grid fits fixed minimum cells to the available width.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="readout" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="readout" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_list.dart" symbols={["AstrReadout", "AstrReadoutGrid"]} />}>
+<ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppReadout", "AppReadoutGrid"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-readout-cell", ".app-readout-grid", ".app-readout-meter"]} />
+</CodeTabs>
+Loading replaces the value with a spinner and removes detail and meter. Stale keeps the value and its age. Unavailable says so and draws no meter. Flutter's grid column count is `floor((width + f8) / (f144 + f8))`, clamped to the number of cells; rows use equal expanded children. Neither a value nor a cell size is scaled with the viewport.
+
+In the celestial sheet, TRANSIT and SET follow the object's own keyed events: loading until they are determined for this place and date, then the time in the observed place's zone. A failed calculation, or a time that was not determined, reads unavailable with "Times unavailable" and never `--:--`, because the engine interface cannot tell an event that does not occur from one it did not determine. TIMEZONE is loading until the place resolves and is never the phone's offset.
+
+In the Atmospherics sheet each readout follows its own keyed input. Seeing, humidity and temperature are the selected hour's weather: they load for a new place or hour, and they read unavailable when the weather cannot support that hour. Darkness follows this place's zone and the Moon, so it stays through a weather outage. It is unavailable without the zone (Zone unavailable) or the Moon's position (Moon position unavailable), and never computed for a Moon below the horizon.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["label, value, detail", "label, value, detail", "Required label; optional caller-formatted value and explanation."],
+  ["state = data", "state = AstrDataState.data", "Data, loading, stale or unavailable."],
+  ["meter", "meter", "Optional measured fraction from zero to one."],
+  ["No icon prop", "icon", "Optional small Flutter mark beside the label."],
+  ["AppReadoutGrid(children)", "AstrReadoutGrid(children); columnsFor(width, count)", "Responsive equal-width cells, top aligned."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Minimum cell width / gap", "--spacing-f144 / --spacing-f8", "AstrSpace.f144, f8", "Object details, celestial and atmospherics sheets"],
+  ["Cell surface", "--sheen, --fill, --hair", "astrGlassSurface(edge: AstrRoles.hair)", "Plain glass; no cell glow"],
+  ["Label / value / detail", "label-sm / title / label-sm", "AstrText.labelSm, title", "Shared readouts"],
+  ["Meter", "--spacing-f5; --track; --c-accent", "AstrSpace.f5; AstrRoles.track, accent", "Glow only on the lit track"],
+]} /></DocSection>

@@ -1,0 +1,31 @@
+export const meta = {
+  title: "Graph primitives", group: "Components",
+  description: "Shared graph geometry, semantic colours, smoothing, label pills, markers and reduced-motion pulse. Callers supply real data.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="graph-primitives" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="graph-primitives" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_graph.dart" symbols={["AstrGraphColors", "AstrGraph", "AstrGraphPulse"]} />}>
+<ReactExcerpt file="src/components/app/app-graphs.tsx" symbols={["smooth", "NowMarker"]} />
+<ReactExcerpt file="src/components/app/graph-pill.tsx" symbols={["GraphPill"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-graph", ".app-pulse"]} />
+</CodeTabs>
+The preview uses an example night. These helpers do not calculate weather, events or visibility. Plot positions and curve interpolation are data geometry; fixed strokes, dots, plot heights and label bands come from tokens. Pulse interpolates its scale and opacity as motion, and stops under reduced motion.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["GRAPH, stop()", "AstrGraphColors", "Cloud, moon, rise, now and prime colour roles."],
+  ["smooth(points)", "AstrGraph.smooth, smoothArea", "Shared cubic interpolation; area closes at its supplied baseline."],
+  ["GraphPill: x (left edge), y (centre), text, color, fill, stroke, weight, tracking, radius", "paintPill(canvas, leftCentre, text, textColor, fill, …); pillWidth(text)", "Caller-supplied words, colours and position. The pill is f21 tall and as wide as its text plus f8 each side."],
+  ["NowMarker: x, top, bottom", "paintNowMarker(canvas, x, top, bottom, pulse)", "A vertical NOW line. Flutter takes the pulse scale from AstrGraphPulse."],
+  ["graph groups", "paintMoonRise, paintPrimeView", "Named markers, not inferred event values."],
+  ["Grid and axis SVG", "paintGrid, paintTimeLabels", "Grid subdivisions and caller-formatted labels."],
+  [".app-pulse", "AstrGraphPulse(builder)", "Two-second repeat; no ticker under reduced motion."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Plot / compact / labels", "f144 + f89 / f144 + f34 / f34", "AstrGraph.height, compactHeight, labelBand", "Conditions, cloud and object graphs"],
+  ["Strokes / dots", "f1, f2; f3, f8", "AstrSize.hairline; AstrSpace.f2, f3, f8", "Grid, curves and markers"],
+  ["Pill type and padding", "--text-s-2 with tracking; --spacing-f8", "AstrText.micro; AstrSpace.f8", "NOW, MOON RISE and PRIME VIEW"],
+  ["Palette", "GRAPH colour stops at --mag-*", "AstrGraphColors with Mag steps", "Shared semantic layer colours"],
+]} /></DocSection>

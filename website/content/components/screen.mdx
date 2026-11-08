@@ -1,0 +1,71 @@
+export const meta = {
+  title: "Screen", group: "Components",
+  description: "A page frame, a screen header, a section header and the startup composition. The frame handles ground and insets; callers supply the content.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="screen" /><ComponentPreview name="startup" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="screen" />
+
+**Startup.** The startup composition is a screen of its own, built from the page ground, the shared extinction gradient, the actual app icon, the spinner's star shape and the shared status. It is the one startup presentation: the bootstrap host and the routed startup both draw it, and no screen draws its own loader. It plays a short brand introduction, in the owner's words: the logo fades in, shrinks a little with a bounce while a deep space ring pulses outward from it as if the logo tapped it, the Astr wordmark in the heading face fades in below the logo as the ring starts, and then the whole screen fades out to Home. Only the separate star turns; the logo is the actual icon and is never redrawn, rotated or recoloured.
+
+This supersedes two lines of the Phase 10 startup specification ("no spring, bounce" and "no minimum splash time"): the introduction is a fixed brand sequence of 1450 ms, and the exit fade ends 1750 ms after the first frame at the earliest. The app still waits for nothing except that introduction and its own readiness. The timeline below is a proposal for owner review; the dip depth, the overshoot and every delay in it are open to change.
+
+<DocTable head={["Window", "What moves", "Token and source"]} rows={[
+  ["0 to 300 ms", "The logo fades in", "The 300 ms feedback fade, Curves.easeOut"],
+  ["300 to 450 ms", "The logo dips, the tap, to the mark size", "AstrSize.mark (55 over 89, the golden major); 150 ms is half the feedback fade (proposal)"],
+  ["450 to 1050 ms", "The logo springs back to full size with one overshoot", "AstrSize.markLarge; Curves.easeOutBack, cubic-bezier(0.175, 0.885, 0.32, 1.275) in CSS and Flutter; 600 ms (proposal)"],
+  ["450 to 1450 ms", "The ring pulses out from the logo and fades", "Diameter AstrSize.markLarge to AstrLayout.w233, stroke AstrSpace.f2 in AstrRoles.accent, colour along the Mag ladder from Mag.m2 to the transparent endpoint; the 1 s loader cycle"],
+  ["450 to 750 ms", "The wordmark fades in below the logo", "AstrText.display(4) at AstrSpace.f13 below the logo; the 300 ms feedback fade"],
+  ["From 750 ms", "The star and the real status show while the app is not ready", "The 300 ms feedback fade; AstrSpace.f34 below the brand, AstrSpace.f8 between star and step"],
+  ["1450 ms onward", "The finished brand holds with the star and the status until the caller says the app is ready", "The introduction ends at 1450 ms and never ends sooner"],
+  ["Exit, 300 ms", "The whole screen fades out and onFinished is called once", "Starts when 1450 ms has passed and ready is true; the 300 ms feedback fade, so the end is 1750 ms at the earliest"],
+]} />
+
+The wordmark's space, the ring's room and the logo's box are laid out from the first frame, so nothing jumps while the sequence runs; the dip and the ring never move the layout. Under reduced motion nothing animates: the final brand shows at once with no ring, the star holds still, and a ready app finishes at once with no fade. Without ready and onFinished the composition plays and holds, as the bootstrap recovery and these examples use it.
+
+The caller passes the step that is really running (Loading sky data, Finding your location, or Preparing Astr for another real step) and says ready when the app is usable. The exit begins only once both the sequence has run and the app is ready, so a slow start holds the finished brand with the real status and star instead of cutting off, and a fast start still plays the whole introduction. With no step named, only the brand and the star show. A failure that stops initialization replaces the star and the step with the shared error status, Retry appears only when retrying can recover, and a failure never exits, even when ready is true. On a short screen or at large text the composition scrolls instead of clipping, and the message wraps.
+
+<Playground name="startup" />
+
+These are documentation examples, and the browser frame stands in for a phone screen. In the app, `BootstrapHost` (`lib/app/bootstrap.dart`) draws this composition only when required bootstrap work (time zones, localization or storage) fails or is retried: Preparing Astr while a retry runs, then Astr couldn’t start. Try again. with Retry if it fails. A first attempt that succeeds stays behind the static native launch screen and draws no startup frame of its own; the first Flutter frame is the app, which opens the startup route. The startup route (`SplashScreen`, `lib/features/splash/presentation/splash_screen.dart`) draws the same composition from the app's real startup state: Loading sky data while the bundled ephemeris loads, Finding your location while the current location is acquired, and nothing once Astr is usable. It passes `ready` when the app is usable, that is when the location attempt has ended with a place or with the shell's manual and last-known choice, and an `onFinished` that sets the session flag `StartupIntroNotifier` (below). The router leaves the startup route only when the app is usable and the flag is set, so the sequence always plays once, even when the app is usable at once, and it never waits for sky data, weather or zones. Terms come first, so on a first-ever launch the sequence plays after Terms. A failure shows the error with Retry and never exits. Home appears through the shell route's 300 ms fade page transition, with none under reduced motion, so the screen fades out and Home fades in. Before Flutter runs, the platform's static native launch screen shows; it claims no progress and is a plain deep space ground with no mark, so the logo first appears in the Flutter startup; on Android 12 and later the system also draws the launcher icon, which is the actual Astr icon. No Lottie remains on the startup path.
+</DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_screen.dart" symbols={["AstrScreen", "AstrScreenHeader", "AstrSectionHeader", "AstrStartup", "AstrStartupRingPainter"]} />}>
+<ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppScreen", "AppScreenHeader", "AppSectionHeader"]} />
+<ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AppStartup"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-screen", ".app-screen-body", ".app-screen-header", ".app-section-header", ".app-startup", ".app-startup-sky", ".app-startup-body", ".app-startup-brand", ".app-startup-mark", ".app-startup-logo", ".app-startup-ring", ".app-startup-name", ".app-startup-status", ".app-startup-status > .app-body", ".app-startup-wait", ".app-startup-wait-in", ".app-startup.is-ready .app-startup-wait", ".app-startup.is-leaving", ".app-startup.is-still .app-startup-logo", ".app-startup.is-still .app-startup-ring", ".app-startup.is-still .app-startup-wait", "@keyframes app-startup-in", "@keyframes app-startup-out", "@keyframes app-startup-dip", "@keyframes app-startup-spring", "@keyframes app-startup-ring-grow", "@keyframes app-startup-ring-fade"]} />
+</CodeTabs>
+<SourceExcerpt file="lib/features/splash/presentation/providers/startup_intro_provider.dart" symbols={["StartupIntroNotifier"]} />
+
+Flutter puts the header below the safe inset and leaves the body under the navigation bar. A scrolling body uses `AstrScreen.scrollPadding(context)`. Set `underNavBar: false` on that helper for screens outside the shell. The browser example sits inside the documentation and does not simulate device safe areas or pull-to-refresh.
+
+`AstrStartup` is an `AstrScreen` outside the shell. Its body adds the bottom inset to the f21 padding. In Flutter one 1450 ms sequence controller drives the logo, the wordmark and the ring, and a 300 ms exit controller starts when the sequence has completed and `ready` is true; the whole screen fades with a `FadeTransition` so Home shows through, and `onFinished` is called once. Flutter takes the logo as an image, such as `AssetImage('assets/favicon/Icon.png')`, the launcher icon; the web uses the same mark at `/astr-icon.png`. The deep space three hundred extinction sky sits at magnitude three, so the accent star and the muted step keep their contrast over it.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["Component", "Parameters", "Meaning"]} rows={[
+  ["AppScreen / AstrScreen", "children / body; header", "Required body and optional fixed header."],
+  ["AstrScreen", "background, underNavBar, onRefresh", "Optional sky backdrop, shell flag and real asynchronous refresh callback."],
+  ["AstrScreen.scrollPadding", "context, underNavBar = true", "21 sides/top; nav height plus 55 and bottom inset, or 34 plus inset."],
+  ["AppScreenHeader / AstrScreenHeader", "title, subtitle, onBack, actions", "Title and optional subtitle/back/action controls. Flutter also takes backIcon and backLabel."],
+  ["AppSectionHeader / AstrSectionHeader", "label, trailing", "Small semantic heading with an optional trailing control."],
+  ["AppStartup / AstrStartup", "logo; status", "The actual app icon (web default /astr-icon.png). The real step running now; none shows no message."],
+  ["AppStartup / AstrStartup", "failure, onRetry, retryLabel = Retry", "A failure that stops initialization replaces the star and the step; Retry only with onRetry. A failure never exits."],
+  ["AppStartup / AstrStartup", "ready = false", "The app is usable. The exit may begin once the sequence has run and ready is true; a slow start holds the finished brand with the real status."],
+  ["AppStartup / AstrStartup", "onFinished", "Called once when the exit fade ends, or at once under reduced motion. Without ready and onFinished the composition plays and holds."],
+  ["AppStartup", "still = false", "Optional still browser preview, the final brand at once; Flutter follows MediaQuery.disableAnimations."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Ground", "--color-deep-space-950", "AstrColors.deepSpace[950]", "Home and rebuilt screens"],
+  ["Body padding", "--spacing-f21", "AstrSpace.f21", "Scroll bodies"],
+  ["Header padding/gap", "--spacing-f13, --spacing-f21, --spacing-f8", "AstrSpace.f13, f21, f8", "Pushed and tab screen headers"],
+  ["Title and section type", "--text-s3; --text-s-2", "AstrText.display(3), labelSm", "Screens and sheet sections"],
+  ["Startup sky", "gradient-extinction, --color-deep-space-300, --mag-3", "AstrGradients.extinction(AstrColors.deepSpace[300]), Mag.m3", "Bootstrap recovery (BootstrapHost) and the startup route (SplashScreen)"],
+  ["Startup logo", "--spacing-f89, --radius-f21", "AstrSize.markLarge, AstrRadius.f21", "Startup composition"],
+  ["Startup wordmark", "--text-s4, Satoshi 700", "AstrText.display(4)", "Startup composition"],
+  ["Startup gaps", "--spacing-f13, --spacing-f34, --spacing-f8", "AstrSpace.f13, f34, f8", "Logo to name, brand to star, star to step"],
+  ["Startup step", "--text-s0, --c-muted, --container-f377", "AstrText.body, AstrRoles.muted, AstrLayout.w377", "Startup composition"],
+  ["Startup logo dip", "--spacing-f55", "AstrSize.mark", "Tap dip of the logo, back to the logo size with one overshoot"],
+  ["Startup ring", "--spacing-f89 to --container-f233, --spacing-f2, --c-accent, --mag-2 to --mag-10", "AstrSize.markLarge to AstrLayout.w233, AstrSpace.f2, AstrRoles.accent, Mag.m2 to Mag.m10", "Pulse outward from the logo, fading to the transparent endpoint"],
+  ["Startup spring", "cubic-bezier(0.175, 0.885, 0.32, 1.275)", "Curves.easeOutBack", "Return from the dip, identical in CSS and Flutter"],
+  ["Startup durations", "0.3s feedback fade, 1s loader cycle, 0.15s dip, 0.6s spring", "Duration(milliseconds: 300), 1000, 150, 600", "Logo in, wordmark in, exit; ring; dip; spring. The dip and spring lengths are proposals. Off under reduced motion"],
+]} /></DocSection>

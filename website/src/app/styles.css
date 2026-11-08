@@ -11,7 +11,7 @@
   :root {
     --app-stops-in-use:
       var(--color-space-grey-50) var(--color-space-grey-300) var(--color-space-grey-500) var(--color-space-grey-950)
-      var(--color-deep-space-50) var(--color-deep-space-200) var(--color-deep-space-300)
+      var(--color-deep-space-50) var(--color-deep-space-200) var(--color-deep-space-300) var(--color-deep-space-950)
       var(--color-aurora-green-400) var(--color-aurora-pink-400)
       var(--color-sodium-airglow-400) var(--color-oxygen-airglow-400);
   }

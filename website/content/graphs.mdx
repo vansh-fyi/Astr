@@ -42,7 +42,7 @@ The sections below follow the code. Colours are given by design-system tone and 
 - **The window is the night.** Both real graphs span the night window: from sunset on the selected date to the next sunrise, from the ephemeris (see [Planets and the sky](/planets-sky)). The horizontal position of a point is its minutes since the start divided by the minutes in the window.
 - **Time labels.** The conditions graph shows five labels, evenly spaced, as hours such as 18:00. The object graph shows five labels the same way.
 - **Sampling.** Altitudes are sampled every 15 minutes. Cloud cover is sampled hourly. Between samples the graphs draw straight or smoothed lines, and never compute extra points.
-- **Heights.** Each graph is 200 px tall in a rounded glass card. The conditions graph reserves the bottom 30 px of its plot for the time labels.
+- **Heights.** Conditions and object plots use the 233 step (144 plus 89). The compact cloud graph uses 178 (144 plus 34), and the conditions graph reserves the 34 step for time labels. The shared values live in `AstrGraph`.
 - **Now.** A vertical line marks the current time when it falls inside the window.
 - **Legend.** Labels sit above the graph and name each layer.
 

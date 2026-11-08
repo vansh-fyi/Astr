@@ -52,7 +52,7 @@ export const meta = {
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-field", ".app-field-control", ".app-field.is-sm .app-field-control", ".app-field-control:focus-within", ".app-field.is-error .app-field-control", ".app-field svg", ".app-field-help"]} />
 </CodeTabs>
 
-<DocNote>There is no text field in the app yet. The Flutter tab is the proposed implementation, built from <code>AstrColors</code>, <code>Mag</code>, <code>AstrSpace</code> and <code>AstrType</code>.</DocNote>
+<DocNote>AstrGlassTextField is used by the add and edit location screen, for its place search and manual entry. The Objects screen has no text field yet. Text takes a complete type step, including leading and tracking; the label, helper and error use AstrText roles. Compact web inputs may trigger iOS focus zoom; use the default size for mobile forms.</DocNote>
 
 </DocSection>
 
@@ -143,7 +143,7 @@ export const meta = {
 
 </DocSection>
 
-<DocSection id="tokens" title="Design tokens" description="Every value on this component is a system token. The last column is what the app widget uses today, so the gap to close is visible.">
+<DocSection id="tokens" title="Design tokens" description="The current Flutter component uses the shared tokens below. Implementation differences are called out on this page.">
 
 <DocTable
   head={["Role", "CSS token", "Dart token", "App widget today"]}
@@ -152,55 +152,55 @@ export const meta = {
     "Control height",
     "--spacing-f55, small --spacing-f34",
     "AstrSize.control, controlCompact",
-    "new"
+    "AstrGlassTextField: AstrSize.control, controlCompact"
   ],
   [
     "Radius",
     "--radius-f13, small --radius-f8",
     "AstrRadius.f13, f8",
-    "new"
+    "AstrGlassTextField: AstrRadius.f13, f8"
   ],
   [
     "Padding",
     "0 --spacing-f13, small f8",
     "AstrSpace.f13, f8",
-    "new"
+    "AstrGlassTextField: AstrSpace.f13, f8"
   ],
   [
     "Label",
     "--text-s-1, 500",
     "AstrType.sNeg1",
-    "new"
+    "AstrGlassTextField: AstrType.sNeg1"
   ],
   [
     "Text",
     "--text-s0 (16, no zoom on phones)",
     "AstrType.s0",
-    "new"
+    "AstrGlassTextField: AstrType.s0"
   ],
   [
     "Help, error",
     "--text-s-2; error --color-oxygen-airglow-400",
     "AstrType.sNeg2; AstrColors.oxygenAirglow[400]",
-    "new"
+    "AstrGlassTextField: AstrType.sNeg2; AstrColors.oxygenAirglow[400]"
   ],
   [
     "Surface",
     "--sheen over --fill, border --hair-strong",
     "Mag.m5, m7",
-    "new"
+    "AstrGlassTextField: Mag.m5, m7"
   ],
   [
     "Focus",
     "border the tone, ring tone at --mag-3 (--spacing-f3)",
     "tone.color",
-    "new"
+    "AstrGlassTextField: tone.color"
   ],
   [
     "Disabled",
     "opacity --mag-2",
     "Mag.m2",
-    "new"
+    "AstrGlassTextField: Mag.m2"
   ]
 ]}
 />

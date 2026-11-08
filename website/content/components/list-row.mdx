@@ -1,0 +1,28 @@
+export const meta = {
+  title: "List row", group: "Components",
+  description: "A shared row for objects, saved places, settings and choices in sheets. Selection is named with a pill as well as a tone.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="list-row" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants"><Playground name="list-row" /></DocSection>
+<DocSection id="implementation" title="Implementation">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_list.dart" symbols={["AstrListRow"]} />}>
+<ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppListRow"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-list-row", ".app-list-row[aria-pressed=\"true\"]", ".app-row-copy", ".app-row-end", ".app-row-mark"]} />
+</CodeTabs>
+The trailing content and the selected pill sit together at the end and wrap onto a second line, never taking more than the golden-ratio share (0.618) of the row, so the title keeps the rest and nothing overflows at large text. A row without an action is static, with no hover glow or button semantics. An actionable row uses the pressable contract. Flutter also supports long press for location options. Put interactive trailing controls only on a static row so controls are not nested inside buttons.
+</DocSection>
+<DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
+  ["title, subtitle", "title, subtitle", "Required heading; optional secondary description."],
+  ["glyph, trailing", "icon or leading; trailing or trailingIcon", "Leading mark and optional trailing content."],
+  ["selected, selectedLabel", "selected, selectedLabel", "Tone border and named selection, default label Selected."],
+  ["tone, disabled, onClick", "tone, enabled, onPressed, onLongPress", "Colour tone, availability and actions."],
+  ["Native button text", "semanticLabel", "Optional Flutter accessible name override."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Minimum height", "--spacing-f55", "AstrSize.touchTarget", "Objects, forecast, settings, places and sheets"],
+  ["Padding / gap / radius", "f13 × f8; f13 gap and radius", "AstrSpace.f13, f8; AstrRadius.f13", "All list rows"],
+  ["Type", ".app-heading, .app-label-sm", "AstrText.heading, labelSm", "Row title and subtitle"],
+  ["Selected wash", "tone at --mag-4", "tone.color at Mag.m4", "Selected places and civil nights"],
+]} /></DocSection>

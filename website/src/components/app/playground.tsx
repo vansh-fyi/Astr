@@ -2,6 +2,7 @@
 
 import { useId, useState, type ReactNode } from "react";
 import { CodeBlock } from "../docs/code-block";
+import { COMPONENT_CONFIGS } from "./component-playgrounds";
 import { AppButton, AppIconTile, type GlyphName, type TileTone } from "./app-icons";
 import { AppToggle } from "./app-toggle";
 import { AppTextField } from "./app-text-field";
@@ -16,9 +17,9 @@ type Control =
   | { kind: "segment"; key: string; label: string; options: Opt[] }
   | { kind: "toggle"; key: string; label: string }
   | { kind: "range"; key: string; label: string; min: number; max: number; step?: number; unit?: string };
-type Values = Record<string, string | number | boolean>;
+export type Values = Record<string, string | number | boolean>;
 
-interface Config {
+export interface Config {
   controls: Control[];
   initial: Values;
   preview: (v: Values) => ReactNode;
@@ -30,9 +31,9 @@ interface Config {
 const opts = (...values: string[]): Opt[] => values.map((value) => ({ value }));
 const TONES: Opt[] = (Object.keys(TONE_LABEL) as Tone[]).map((value) => ({ value, label: TONE_LABEL[value] }));
 const tone = (v: Values) => v.tone as TileTone;
-/** App artwork for each sky state, as SKY_STATE_ASSETS names it. */
 /** A saved place name too long for the top bar's pill, to show the ellipsis. */
 const LONG_PLACE = "Rothera Research Station, Adelaide Island";
+/** App artwork for each sky state, as SKY_STATE_ASSETS names it. */
 const SKY_IMAGE: Record<string, string> = {
   milkyWayVisible: "milky_way", starrySkies: "starry_sky", planetsVisible: "planets",
   fewStars: "few_stars", cloudy: "cloudy", tooMuchLight: "excessive_light_pollution",
@@ -190,8 +191,8 @@ const CONFIGS: Record<string, Config> = {
       { kind: "segment", key: "variant", label: "Variant", options: [{ value: "bottom", label: "Bottom bar" }, { value: "top", label: "Top bar" }] },
       { kind: "segment", key: "active", label: "Active tab", options: [{ value: "home", label: "Home" }, { value: "objects", label: "Objects" }, { value: "forecast", label: "Forecast" }, { value: "settings", label: "Settings" }] },
       { kind: "toggle", key: "action", label: "Centre action" },
-    ],
       { kind: "toggle", key: "longName", label: "Long place name (top bar)" },
+    ],
     initial: { variant: "bottom", active: "home", action: true, longName: false },
     column: true,
     preview: (v) => <AppNavBar key={`${v.variant}-${v.active}-${v.action}-${v.longName}`} variant={v.variant as "bottom"} active={v.active as NavTab} action={Boolean(v.action)} location={v.longName ? LONG_PLACE : undefined} />,
@@ -329,8 +330,8 @@ const CONFIGS: Record<string, Config> = {
     react: (v) => `<AppObjectGraph${attrs([["variant", v.variant, "visibility"], ["objectId", v.object, "high"], ["tone", v.tone, "deep-space"], ["horizon", v.horizon]])} />`,
     flutter: (v) =>
       v.variant === "visibility"
-        ? `VisibilityGraphWidget(\n  objectId: '${v.object}',\n${v.tone !== "deep-space" ? `  highlightColor: AstrTone.${dartTone(v.tone as Tone)}.color,\n` : ""})${v.horizon ? "\n// Horizon view: proposed, not in the app yet." : ""}`
-        : `AltitudeGraph(\n  themeColor: AstrTone.${dartTone(v.tone as Tone)}.color,\n)`,
+        ? `VisibilityGraphWidget(\n  objectId: '${v.object}',\n${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""})${v.horizon ? "\n// Horizon view: proposed, not in the app yet." : ""}`
+        : "// Altitude-only view is proposed; the app uses VisibilityGraphWidget.\nVisibilityGraphWidget(objectId: 'jupiter')",
   },
   "cloud-cover-graph": {
     controls: [{ kind: "segment", key: "night", label: "Forecast", options: [{ value: "night", label: "Night" }, { value: "overcast", label: "Overcast" }, { value: "clear", label: "Clear" }] }],
@@ -379,7 +380,7 @@ function ControlRow({ control, value, onChange }: { control: Control; value: str
 
 /** Pick a variant with the controls: the preview and both code blocks follow. */
 export function Playground({ name }: { name: string }) {
-  const config = CONFIGS[name];
+  const config = CONFIGS[name] ?? COMPONENT_CONFIGS[name];
   if (!config) throw new Error(`No playground for ${name}`);
   const [values, setValues] = useState<Values>(config.initial);
   const [tab, setTab] = useState<"react" | "flutter">("react");

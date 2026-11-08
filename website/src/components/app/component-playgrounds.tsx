@@ -1,0 +1,228 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import type { Config, Values } from "./playground";
+import { AppButton, AppIconTile } from "./app-icons";
+import { AppChoiceGroup, AppHitTarget, AppFocusRing, AppHourlyList, AppListRow, AppPill, AppPressable, AppRatingBars, AppReadout, AppReadoutGrid, AppScreen, AppScreenHeader, AppSectionHeader, AppSpinner, AppTheme, type AppHour, type ReadoutState, type SpinnerShape } from "./app-foundations";
+import { AppDialog, AppSheet, AppStatus, AppToast, type StatusKind } from "./app-feedback";
+import { AppGraphChrome } from "./app-graph-chrome";
+import { AppConditionsGraph, AppLegend, type LegendKind } from "./app-graphs";
+import { AppStartup } from "./app-widgets";
+import { dartTone, TONE_LABEL, type Tone } from "./tokens";
+
+const tones = Object.entries(TONE_LABEL).map(([value, label]) => ({ value, label }));
+const options = (...values: string[]) => values.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }));
+const tone = (v: Values) => v.tone as Tone;
+const dt = (v: Values) => `AstrTone.${dartTone(tone(v))}`;
+const toneControl = { kind: "segment" as const, key: "tone", label: "Tone", options: tones };
+const dataStates = options("data", "loading", "stale", "unavailable");
+const readoutDetail = (v: Values) => v.state === "unavailable" ? "No position available" : v.state === "stale" ? "Updated 3 hours ago" : "Above the horizon";
+const statusTitles: Record<StatusKind, string> = { loading: "Loading forecast", empty: "No saved places", offline: "You are offline", unavailable: "Forecast unavailable", error: "Could not load forecast" };
+const choices = [{ value: "planets", label: "Planets" }, { value: "stars", label: "Stars" }, { value: "clusters", label: "Clusters" }];
+const hourRows = (now: boolean): AppHour[] => [
+  { time: "21:00", cloud: "12%", temperature: "8°", wind: "4 km/h", seeing: "Good", now },
+  { time: "22:00", cloud: "18%", temperature: "7°", wind: "5 km/h", seeing: "Fair" },
+];
+
+function ChoicePreview({ values }: { values: Values }) {
+  const [selected, setSelected] = useState(String(values.selected));
+  return <AppChoiceGroup choices={choices} selected={selected} onSelected={setSelected} scroll={Boolean(values.scroll)} tone={tone(values)} label="Object category" />;
+}
+
+function PressPreview({ values }: { values: Values }) {
+  const [count, setCount] = useState(0);
+  return <AppPressable tone={tone(values)} disabled={Boolean(values.disabled)} onClick={() => setCount((value) => value + 1)}>Pressed {count} times</AppPressable>;
+}
+
+function RowPreview({ values }: { values: Values }) {
+  const [selected, setSelected] = useState(Boolean(values.selected));
+  return <AppListRow title="London" subtitle={values.subtitle ? "Saved observing place" : undefined} glyph={values.icon ? "pin" : undefined} selected={selected} disabled={Boolean(values.disabled)} tone={tone(values)} onClick={values.pressable ? () => setSelected((current) => !current) : undefined} />;
+}
+
+function ScreenPreview({ values }: { values: Values }) {
+  const [back, setBack] = useState(false);
+  return <AppScreen header={<AppScreenHeader title="Objects" subtitle={values.subtitle ? "Tonight's sky" : undefined} onBack={values.back ? () => setBack(true) : undefined} />}><AppSectionHeader label="Planets" /><AppListRow title="Jupiter" subtitle="Example catalogue row" glyph="planet" />{back && <p className="app-label-md" role="status">Back requested</p>}</AppScreen>;
+}
+
+const startupSteps = [{ value: "sky", label: "Loading sky data" }, { value: "location", label: "Finding your location" }, { value: "other", label: "Preparing Astr" }];
+const startupStatus = (v: Values) => startupSteps.find((step) => step.value === v.step)?.label ?? "Preparing Astr";
+const startupFailure = (v: Values) => v.long ? "Astr couldn’t start because the sky data on this device could not be opened. Try again." : "Astr couldn’t start. Try again.";
+
+function StartupPreview({ values }: { values: Values }) {
+  const [retried, setRetried] = useState(false);
+  const [run, setRun] = useState(0);
+  const [finished, setFinished] = useState(false);
+  const failed = values.state === "error" && !retried;
+  const finish = useCallback(() => setFinished(true), []);
+  const replay = () => { setRetried(false); setFinished(false); setRun((count) => count + 1); };
+  return <div className="app-startup-demo">
+    <div className={`app-startup-frame${values.short ? " is-short" : ""}`}>
+      {finished
+        ? <div className="app-ui app-screen"><p className="app-label-md" role="status">Startup finished. Home appears here.</p></div>
+        : <AppStartup key={run} still={Boolean(values.still)} ready={Boolean(values.ready)} onFinished={finish}
+          status={values.state === "loading" || retried ? startupStatus(values) : undefined}
+          failure={failed ? startupFailure(values) : undefined}
+          onRetry={failed && values.retry ? () => setRetried(true) : undefined} />}
+    </div>
+    <AppButton variant="glass" size="sm" onClick={replay}>Replay</AppButton>
+  </div>;
+}
+
+const toastMessage = (v: Values) => v.kind === "error"
+  ? v.long ? "This place could not be saved because the device storage is full. Free some space and try again." : "Place could not be saved"
+  : v.long ? "Saved place beside the northern mountain ridge renamed to Dark-sky field" : "Place saved";
+
+function FeedbackPreview({ name, values }: { name: string; values: Values }) {
+  const [open, setOpen] = useState(false);
+  const [result, setResult] = useState<string>();
+  const close = useCallback(() => setOpen(false), []);
+  return <div className="app-screen">
+    <AppButton variant="glass" onClick={() => setOpen(true)}>{name === "toast" ? "Show toast" : name === "sheet" ? "Open sheet" : values.usage === "gps" ? "Show GPS guidance" : values.usage === "recovery" ? "Show location recovery" : "Delete place"}</AppButton>
+    {result && <p className="app-label-md" role="status">{result}</p>}
+    {name === "toast" && open && <AppToast message={toastMessage(values)} kind={values.kind as "info" | "error"} duration={Number(values.duration) * 1000} onDismiss={close} />}
+    {name === "sheet" && <AppSheet open={open} title="Choose a place" subtitle={values.subtitle ? "Saved observing locations" : undefined} expand={Boolean(values.expand)} snap={values.snap as "minor" | "major" | "tall"} onClose={close}
+      footer={values.footer ? <><AppButton variant="glass" onClick={close}>Cancel</AppButton><AppButton onClick={close}>Done</AppButton></> : undefined}>
+      {Array.from({ length: Number(values.rows) }, (_, index) => <AppListRow key={index} title={index === 0 ? "Current location" : `Saved place ${index}`} subtitle="Example location" glyph="pin" onClick={() => { setResult(`Selected place ${index + 1}`); close(); }} />)}
+    </AppSheet>}
+    {name === "dialog" && <AppDialog open={open}
+      title={values.usage === "gps" ? "Location services are off" : values.usage === "recovery" ? "Couldn’t find your location" : "Delete this place?"}
+      message={values.usage === "gps" ? "Turn on location services in your device settings to use your current location. You can also choose a place manually." : values.usage === "recovery" ? "Choose a place manually or try again." : "This removes the saved place from this device."}
+      confirmLabel={values.usage === "gps" ? "Understood" : values.usage === "recovery" ? "Choose location" : "Delete"}
+      cancelLabel={values.usage === "gps" ? "Ignore" : values.usage === "recovery" ? "Try again" : values.cancelLabel === "keep" ? "Keep place" : "Cancel"}
+      confirmTone={values.usage === "delete" ? tone(values) : "deep-space"}
+      stackActions={values.usage === "recovery"} dismissible={values.usage !== "recovery"}
+      onActionResult={(action) => { setResult(action === "primary" ? "Primary action" : action === "secondary" ? "Secondary action" : "Dismissed"); close(); }} />}
+  </div>;
+}
+
+function StatusPreview({ values }: { values: Values }) {
+  const [retried, setRetried] = useState(false);
+  const kind = values.kind as StatusKind;
+  return <AppStatus kind={kind} title={retried ? "Retry requested" : statusTitles[kind]} detail={values.detail ? "Try again when a connection is available." : undefined} actionLabel={values.action ? "Retry" : undefined} actionBusy={Boolean(values.busy)} onAction={values.action ? () => setRetried(true) : undefined} />;
+}
+
+const legendItems: { label: string; kind: LegendKind }[] = [
+  { label: "Cloud", kind: "cloud" }, { label: "Moon", kind: "moon" }, { label: "Prime view", kind: "prime" }, { label: "Now", kind: "now" }, { label: "Moon rise", kind: "rise" }, { label: "Object", kind: "object" },
+];
+
+export const COMPONENT_CONFIGS: Record<string, Config> = {
+  theme: {
+    controls: [{ kind: "toggle", key: "body", label: "Body text" }], initial: { body: true }, column: true,
+    preview: (v) => <AppTheme><div className="app-screen-body"><span className="app-title">Astr at night</span>{v.body && <p className="app-body">Dark ground, shared text and colour roles.</p>}</div></AppTheme>,
+    react: (v) => `<AppTheme><div className="app-screen-body"><span className="app-title">Astr at night</span>${v.body ? '<p className="app-body">Dark ground, shared text and colour roles.</p>' : ""}</div></AppTheme>`,
+    flutter: () => "MaterialApp(theme: AstrTheme.dark, darkTheme: AstrTheme.dark, themeMode: ThemeMode.dark)",
+  },
+  pressable: {
+    controls: [toneControl, { kind: "toggle", key: "disabled", label: "Disabled" }], initial: { tone: "deep-space", disabled: false },
+    preview: (v) => <PressPreview values={v} />,
+    react: (v) => `<AppPressable tone="${v.tone}" disabled={${v.disabled}} onClick={activate}>Activate</AppPressable>`,
+    flutter: (v) => `AstrPressable(enabled: ${!v.disabled}, onPressed: activate, builder: (context, state) => drawControl(state))\n// state: hovered, focused, pressed, enabled, still`,
+  },
+  "focus-and-hit-targets": {
+    controls: [{ kind: "toggle", key: "visible", label: "Focus ring" }], initial: { visible: true },
+    preview: (v) => <AppHitTarget><AppFocusRing visible={Boolean(v.visible)}><AppIconTile glyph="compass" size="sm" label="Explore" /></AppFocusRing></AppHitTarget>,
+    react: (v) => `<AppHitTarget><AppFocusRing visible={${v.visible}}><AppIconTile glyph="compass" size="sm" label="Explore" /></AppFocusRing></AppHitTarget>`,
+    flutter: (v) => `AstrFocusRing(visible: ${v.visible}, color: AstrRoles.accent, radius: BorderRadius.circular(AstrRadius.f13), child: AstrHitTarget(onPressed: explore, child: AstrGlassTile(size: AstrTileSize.sm, icon: Icons.explore, label: 'Explore', onPressed: explore)))`,
+  },
+  spinner: {
+    controls: [{ kind: "segment", key: "shape", label: "Shape", options: [{ value: "ring", label: "Ring" }, { value: "logo", label: "Logo" }] }, { kind: "toggle", key: "still", label: "Still preview" }], initial: { shape: "ring", still: false },
+    preview: (v) => <AppSpinner shape={v.shape as SpinnerShape} still={Boolean(v.still)} />,
+    react: (v) => `<AppSpinner${v.shape === "logo" ? ' shape="logo"' : ""} still={${v.still}} />`,
+    flutter: (v) => `const AstrSpinner(${v.shape === "logo" ? "shape: AstrSpinnerShape.logo" : ""})\n// Reduced motion follows MediaQuery.disableAnimations.`,
+  },
+  pill: {
+    controls: [{ kind: "toggle", key: "quiet", label: "Quiet" }, { kind: "segment", key: "text", label: "Label", options: options("zone", "selected") }], initial: { quiet: false, text: "zone" },
+    preview: (v) => <AppPill text={v.text === "zone" ? "Zone 3" : "Selected"} quiet={Boolean(v.quiet)} />,
+    react: (v) => `<AppPill text="${v.text === "zone" ? "Zone 3" : "Selected"}" quiet={${v.quiet}} />`,
+    flutter: (v) => `AstrPill('${v.text === "zone" ? "Zone 3" : "Selected"}', quiet: ${v.quiet})`,
+  },
+  "rating-bars": {
+    controls: [{ kind: "range", key: "lit", label: "Lit bars", min: 0, max: 5 }], initial: { lit: 3 }, column: true,
+    preview: (v) => <AppRatingBars lit={Number(v.lit)} />,
+    react: (v) => `<AppRatingBars lit={${v.lit}} count={5} />`, flutter: (v) => `AstrRatingBars(lit: ${v.lit}, count: 5)`,
+  },
+  screen: {
+    controls: [{ kind: "toggle", key: "subtitle", label: "Subtitle" }, { kind: "toggle", key: "back", label: "Back action" }], initial: { subtitle: true, back: true }, column: true,
+    preview: (v) => <ScreenPreview values={v} />,
+    react: (v) => `<AppScreen header={<AppScreenHeader title="Objects"${v.subtitle ? ' subtitle="Tonight’s sky"' : ""}${v.back ? " onBack={goBack}" : ""} />}><AppSectionHeader label="Planets" /><AppListRow title="Jupiter" /></AppScreen>`,
+    flutter: (v) => `AstrScreen(header: AstrScreenHeader(title: 'Objects'${v.subtitle ? ", subtitle: 'Tonight’s sky'" : ""}${v.back ? ", onBack: goBack, backIcon: Icons.arrow_back" : ""}), body: ListView(padding: AstrScreen.scrollPadding(context), children: const [AstrSectionHeader('Planets')]))`,
+  },
+  startup: {
+    controls: [{ kind: "segment", key: "state", label: "State", options: [{ value: "loading", label: "Loading" }, { value: "error", label: "Critical error" }, { value: "fallback", label: "No step named" }] }, { kind: "segment", key: "step", label: "Real step", options: startupSteps }, { kind: "toggle", key: "retry", label: "Retry can recover" }, { kind: "toggle", key: "long", label: "Long failure text" }, { kind: "toggle", key: "short", label: "Short screen" }, { kind: "toggle", key: "ready", label: "App is ready" }, { kind: "toggle", key: "still", label: "Still preview" }],
+    initial: { state: "loading", step: "sky", retry: true, long: false, short: false, ready: false, still: false }, column: true,
+    preview: (v) => <StartupPreview key={`${v.state}-${v.retry}-${v.long}`} values={v} />,
+    react: (v) => v.state === "error" ? `<AppStartup failure="${startupFailure(v)}"${v.retry ? " onRetry={retry}" : ""} ready={appReady} onFinished={showHome} />` : v.state === "loading" ? `<AppStartup status="${startupStatus(v)}" ready={appReady} onFinished={showHome} />` : "<AppStartup ready={appReady} onFinished={showHome} />",
+    flutter: (v) => v.state === "error" ? `AstrStartup(logo: const AssetImage('assets/favicon/Icon.png'), failure: '${startupFailure(v)}'${v.retry ? ", onRetry: retry" : ""}, ready: appReady, onFinished: showHome)` : v.state === "loading" ? `AstrStartup(logo: const AssetImage('assets/favicon/Icon.png'), status: '${startupStatus(v)}', ready: appReady, onFinished: showHome)` : "AstrStartup(logo: const AssetImage('assets/favicon/Icon.png'), ready: appReady, onFinished: showHome)",
+  },
+  "list-row": {
+    controls: [toneControl, { kind: "toggle", key: "selected", label: "Selected" }, { kind: "toggle", key: "disabled", label: "Disabled" }, { kind: "toggle", key: "pressable", label: "Pressable" }, { kind: "toggle", key: "subtitle", label: "Subtitle" }, { kind: "toggle", key: "icon", label: "Icon" }], initial: { tone: "deep-space", selected: false, disabled: false, pressable: true, subtitle: true, icon: true }, column: true,
+    preview: (v) => <RowPreview key={`${v.selected}-${v.disabled}-${v.pressable}`} values={v} />,
+    react: (v) => `<AppListRow title="London"${v.subtitle ? ' subtitle="Saved observing place"' : ""}${v.icon ? ' glyph="pin"' : ""} selected={${v.selected}} disabled={${v.disabled}} tone="${v.tone}"${v.pressable ? " onClick={openPlace}" : ""} />`,
+    flutter: (v) => `AstrListRow(title: 'London'${v.subtitle ? ", subtitle: 'Saved observing place'" : ""}${v.icon ? ", icon: Icons.place" : ""}, selected: ${v.selected}, enabled: ${!v.disabled}, tone: ${dt(v)}${v.pressable ? ", onPressed: openPlace" : ""})`,
+  },
+  "choice-group": {
+    controls: [toneControl, { kind: "segment", key: "selected", label: "Selected", options: choices }, { kind: "toggle", key: "scroll", label: "Horizontal scroll" }], initial: { tone: "deep-space", selected: "planets", scroll: false }, column: true,
+    preview: (v) => <ChoicePreview key={`${v.selected}-${v.scroll}-${v.tone}`} values={v} />,
+    react: (v) => `<AppChoiceGroup choices={categories} selected="${v.selected}" onSelected={setCategory} scroll={${v.scroll}} tone="${v.tone}" />`,
+    flutter: (v) => `AstrChoiceGroup<String>(choices: const [AstrChoice(value: 'planets', label: 'Planets'), AstrChoice(value: 'stars', label: 'Stars'), AstrChoice(value: 'clusters', label: 'Clusters')], selected: '${v.selected}', onSelected: setCategory, scroll: ${v.scroll}, tone: ${dt(v)})`,
+  },
+  readout: {
+    controls: [{ kind: "segment", key: "state", label: "State", options: dataStates }, { kind: "toggle", key: "grid", label: "Grid" }, { kind: "toggle", key: "meter", label: "Meter" }, { kind: "toggle", key: "detail", label: "Detail" }], initial: { state: "data", grid: true, meter: true, detail: true }, column: true,
+    preview: (v) => { const cell = <AppReadout label="Altitude" value="58°" state={v.state as ReadoutState} meter={v.meter ? 0.65 : undefined} detail={v.detail ? readoutDetail(v) : undefined} />; return v.grid ? <AppReadoutGrid>{cell}<AppReadout label="Cloud" value="12%" state={v.state as ReadoutState} /></AppReadoutGrid> : cell; },
+    react: (v) => `${v.grid ? "<AppReadoutGrid>" : ""}<AppReadout label="Altitude" value="58°" state="${v.state}"${v.meter ? " meter={0.65}" : ""}${v.detail ? ` detail="${readoutDetail(v)}"` : ""} />${v.grid ? "</AppReadoutGrid>" : ""}`,
+    flutter: (v) => `${v.grid ? "AstrReadoutGrid(children: [" : ""}AstrReadout(label: 'Altitude', value: '58°', state: AstrDataState.${v.state}${v.meter ? ", meter: 0.65" : ""}${v.detail ? `, detail: '${readoutDetail(v)}'` : ""})${v.grid ? "])" : ""}`,
+  },
+  status: {
+    controls: [{ kind: "segment", key: "kind", label: "Kind", options: options("loading", "empty", "offline", "unavailable", "error") }, { kind: "toggle", key: "action", label: "Retry action" }, { kind: "toggle", key: "busy", label: "Retry in progress" }, { kind: "toggle", key: "detail", label: "Detail" }], initial: { kind: "unavailable", action: true, busy: false, detail: true },
+    preview: (v) => <StatusPreview key={`${v.kind}-${v.action}`} values={v} />,
+    react: (v) => `<AppStatus kind="${v.kind}" title="${statusTitles[v.kind as StatusKind]}"${v.detail ? ' detail="Try again when a connection is available."' : ""}${v.action ? ` actionLabel="Retry" onAction={retry}${v.busy ? " actionBusy" : ""}` : ""} />`,
+    flutter: (v) => `AstrStatus(kind: AstrStatusKind.${v.kind}, title: '${statusTitles[v.kind as StatusKind]}'${v.detail ? ", detail: 'Try again when a connection is available.'" : ""}${v.action ? `, actionLabel: 'Retry', onAction: retry${v.busy ? ", actionBusy: true" : ""}` : ""})`,
+  },
+  toast: {
+    controls: [{ kind: "segment", key: "kind", label: "Kind", options: options("info", "error") }, { kind: "toggle", key: "long", label: "Long text" }, { kind: "range", key: "duration", label: "Duration", min: 3, max: 5, unit: " s" }], initial: { kind: "info", long: false, duration: 3 }, column: true,
+    preview: (v) => <FeedbackPreview name="toast" values={v} />,
+    react: (v) => `<AppToast message="${toastMessage(v)}" kind="${v.kind}" duration={${Number(v.duration) * 1000}} onDismiss={dismiss} />`,
+    flutter: (v) => `showAstrToast(context, '${toastMessage(v)}', kind: AstrToastKind.${v.kind}, duration: const Duration(seconds: ${v.duration}))`,
+  },
+  sheet: {
+    controls: [{ kind: "toggle", key: "expand", label: "Golden snap height" }, { kind: "segment", key: "snap", label: "Snap", options: options("minor", "major", "tall") }, { kind: "toggle", key: "subtitle", label: "Subtitle" }, { kind: "toggle", key: "footer", label: "Footer" }, { kind: "range", key: "rows", label: "Rows", min: 1, max: 8 }], initial: { expand: true, snap: "tall", subtitle: true, footer: false, rows: 3 },
+    preview: (v) => <FeedbackPreview name="sheet" values={v} />,
+    react: (v) => `<AppSheet open={open} title="Choose a place" expand={${v.expand}} snap="${v.snap}"${v.subtitle ? ' subtitle="Saved observing locations"' : ""}${v.footer ? " footer={<><AppButton variant=\"glass\" onClick={close}>Cancel</AppButton><AppButton onClick={save}>Done</AppButton></>}" : ""} onClose={close}>{rows}</AppSheet>`,
+    flutter: (v) => `showAstrSheet<void>(context: context, builder: (context) => AstrSheet(title: 'Choose a place', closeIcon: Icons.close, expand: ${v.expand}${v.subtitle ? ", subtitle: 'Saved observing locations'" : ""}${v.footer ? ", footer: Row(spacing: AstrSpace.f8, children: [Expanded(child: AstrGlassButton(label: 'Cancel', variant: AstrButtonVariant.glass, onPressed: close)), Expanded(child: AstrGlassButton(label: 'Done', onPressed: save))])" : ""}, children: rows))\n// Expanding Flutter sheets open at the tall share (AstrLayout.major × (1 + AstrLayout.minor)) and drag between minor, major and tall.`,
+  },
+  dialog: {
+    controls: [{ kind: "segment", key: "usage", label: "Usage", options: [{ value: "gps", label: "GPS guidance" }, { value: "recovery", label: "Location recovery" }, { value: "delete", label: "Delete place" }] }, toneControl, { kind: "segment", key: "cancelLabel", label: "Cancel label", options: [{ value: "cancel", label: "Cancel" }, { value: "keep", label: "Keep place" }] }], initial: { usage: "gps", cancelLabel: "cancel", tone: "oxygen-airglow" },
+    preview: (v) => <FeedbackPreview name="dialog" values={v} />,
+    react: (v) => v.usage === "recovery" ? '<AppDialog open={open} title="Couldn’t find your location" message="Choose a place manually or try again." confirmLabel="Choose location" cancelLabel="Try again" confirmTone="deep-space" stackActions dismissible={false} onActionResult={handleActionResult} />' : v.usage === "gps" ? '<AppDialog open={open} title="Location services are off" message="Turn on location services in your device settings to use your current location. You can also choose a place manually." confirmLabel="Understood" cancelLabel="Ignore" confirmTone="deep-space" onActionResult={handleActionResult} />' : `<AppDialog open={open} title="Delete this place?" message="This removes the saved place." confirmLabel="Delete" cancelLabel="${v.cancelLabel === "keep" ? "Keep place" : "Cancel"}" confirmTone="${v.tone}" onResult={handleResult} />`,
+    flutter: (v) => v.usage === "recovery" ? "final result = await showAstrDialogResult(context: context, title: 'Couldn’t find your location', message: 'Choose a place manually or try again.', confirmLabel: 'Choose location', cancelLabel: 'Try again', stackActions: true, dismissible: false);" : v.usage === "gps" ? "final result = await showAstrDialogResult(context: context, title: 'Location services are off', message: 'Turn on location services in your device settings to use your current location. You can also choose a place manually.', confirmLabel: 'Understood', cancelLabel: 'Ignore');" : `final confirmed = await showAstrDialog(context: context, title: 'Delete this place?', message: 'This removes the saved place.', confirmLabel: 'Delete', cancelLabel: '${v.cancelLabel === "keep" ? "Keep place" : "Cancel"}', confirmTone: ${dt(v)});`,
+  },
+  "graph-primitives": {
+    controls: [{ kind: "toggle", key: "cloud", label: "Cloud curve" }, { kind: "toggle", key: "moon", label: "Moon curve" }, { kind: "toggle", key: "now", label: "Now marker" }], initial: { cloud: true, moon: true, now: true }, column: true,
+    preview: (v) => <AppConditionsGraph layers={{ cloud: Boolean(v.cloud), moon: Boolean(v.moon), now: Boolean(v.now) }} />,
+    react: (v) => `<AppConditionsGraph layers={{ cloud: ${v.cloud}, moon: ${v.moon}, now: ${v.now} }} />\n// smooth, GraphPill, NowMarker and GRAPH supply the primitives.`,
+    flutter: () => "AstrGraph.paintGrid(canvas, plot);\nfinal curve = AstrGraph.smooth(points);\nAstrGraph.paintNowMarker(canvas, x: nowX, top: markerTop, bottom: plot.height);",
+  },
+  "graph-legend": {
+    controls: [toneControl, { kind: "segment", key: "set", label: "Layers", options: options("all", "weather", "object") }], initial: { tone: "deep-space", set: "all" }, column: true,
+    preview: (v) => <AppLegend items={v.set === "all" ? legendItems : v.set === "weather" ? legendItems.slice(0, 4) : legendItems.filter((item) => item.kind === "object" || item.kind === "moon")} objectTone={tone(v)} />,
+    react: (v) => `<AppLegend items={layers} objectTone="${v.tone}" />`, flutter: (v) => `AstrLegend(items: const [AstrLegendItem(label: 'Object', kind: AstrLegendKind.object), AstrLegendItem(label: 'Moon', kind: AstrLegendKind.moon)], objectTone: ${dt(v)})`,
+  },
+  "graph-chrome": {
+    controls: [toneControl, { kind: "toggle", key: "tooltip", label: "Tooltip" }], initial: { tone: "deep-space", tooltip: true }, column: true,
+    preview: (v) => <AppGraphChrome wash={tone(v)} tooltip={Boolean(v.tooltip)} />,
+    react: (v) => `<AppGraphChrome title="Jupiter" wash="${v.tone}" tooltip={${v.tooltip}} />`,
+    flutter: (v) => `Column(children: [AstrGraphHead(title: 'Jupiter', legend: legend), AstrGraphFrame(wash: ${dt(v)}, child: plot), const AstrGraphAxis(labels: ['18:00', '00:00', '06:00'])${v.tooltip ? `, AstrGraphTooltip(title: '00:00', value: '58° altitude', tone: ${dt(v)})` : ""}])`,
+  },
+  "hourly-forecast": {
+    controls: [{ kind: "toggle", key: "empty", label: "Empty" }, { kind: "toggle", key: "now", label: "Current hour" }, { kind: "toggle", key: "note", label: "Note" }], initial: { empty: false, now: true, note: true }, column: true,
+    preview: (v) => <AppHourlyList title="Hourly forecast" note={v.note ? "Example values, formatted by the caller" : undefined} hours={v.empty ? [] : hourRows(Boolean(v.now))} />,
+    react: (v) => `<AppHourlyList title="Hourly forecast" hours={${v.empty ? "[]" : "hours"}}${v.note ? ' note="Example values"' : ""} />`,
+    flutter: (v) => `AstrHourlyList(title: 'Hourly forecast', hours: ${v.empty ? "const []" : "hours"}${v.note ? ", note: 'Example values'" : ""})\n// AstrHour(time: '21:00', cloud: '12%', temperature: '8°', wind: '4 km/h', seeing: 'Good', now: ${v.now})`,
+  },
+};
+
+export function ComponentPreview({ name }: { name: string }) {
+  const config = COMPONENT_CONFIGS[name];
+  if (!config) throw new Error(`Unknown component preview: ${name}`);
+  return <>{config.preview(config.initial)}</>;
+}

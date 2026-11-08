@@ -5,7 +5,7 @@ import "./app-ui.css";
 import { useElementWidth } from "../docs/viz/use-width";
 import { CLOUD_HOURLY, MOON_RISE_MINUTES, NIGHT_END, NIGHT_START, moonAltitude, primeView } from "@/lib/viz-data";
 import { clock } from "@/lib/viz";
-import { F, GRAPH, T, stop } from "./tokens";
+import { F, GRAPH, T, stop, TONE_STOP, type Tone } from "./tokens";
 import { GraphPill, pillWidth } from "./graph-pill";
 
 const LABEL_H = F.f34;
@@ -14,7 +14,7 @@ const NOW = 20 * 60 + 15;
 type Pt = readonly [number, number];
 
 /** Cubic segments with tension 0.2, exactly as _drawCloudCover builds them. */
-function smooth(points: Pt[]): string {
+export function smooth(points: Pt[]): string {
   let d = `M${points[0][0]} ${points[0][1]}`;
   for (let i = 0; i < points.length - 1; i++) {
     const p0 = points[Math.max(0, i - 1)];
@@ -29,7 +29,7 @@ function smooth(points: Pt[]): string {
 }
 
 /** The NOW marker: a glowing line, a pulsing dot at its head and a small label. */
-function NowMarker({ x, top, bottom }: { x: number; top: number; bottom: number }) {
+export function NowMarker({ x, top, bottom }: { x: number; top: number; bottom: number }) {
   const id = useId();
   return (
     <g>
@@ -43,7 +43,7 @@ function NowMarker({ x, top, bottom }: { x: number; top: number; bottom: number 
       <rect x={x - F.f1 / 2} y={top} width={F.f1} height={bottom - top} fill={`url(#${id})`} />
       <circle className="app-pulse" cx={x} cy={top} r={F.f8} fill={stop(GRAPH.now, 2)} />
       <circle cx={x} cy={top} r={F.f3} fill={stop(GRAPH.now)} />
-      <GraphPill x={x + F.f13} y={top} text="NOW" weight={700} tracking={0.5} color={stop(GRAPH.now)} fill={stop(GRAPH.now, 5)} stroke={stop(GRAPH.now, 3)} />
+      <GraphPill x={x + F.f13} y={top} text="NOW" weight={700} color={stop(GRAPH.now)} fill={stop(GRAPH.now, 5)} stroke={stop(GRAPH.now, 3)} />
     </g>
   );
 }
@@ -123,13 +123,13 @@ export function AppConditionsGraph({ layers = {}, height = 233, cloudData = CLOU
             <line x1={riseX} x2={riseX} y1={h} y2={labelY + F.f8} stroke={stop(GRAPH.moonLine, 2)} />
             <circle cx={riseX} cy={labelY + F.f5} r={F.f8} fill={stop(GRAPH.rise, 3)} />
             <circle cx={riseX} cy={labelY + F.f5} r={F.f3} fill={stop(GRAPH.rise)} />
-            <GraphPill x={riseX + F.f13} y={labelY + F.f5} text="MOON RISE" tracking={1} color={stop("deep-space-50")} fill={stop(GRAPH.moon, 4)} stroke={stop(GRAPH.moonLine, 3)} />
+            <GraphPill x={riseX + F.f13} y={labelY + F.f5} text="MOON RISE" color={stop("deep-space-50")} fill={stop(GRAPH.moon, 4)} stroke={stop(GRAPH.moonLine, 3)} />
           </g>
         )}
         {win && (
           <g>
             <rect x={winStart} y={0} width={winEnd - winStart} height={h} fill="url(#g-prime)" />
-            <GraphPill x={winMid - pillWidth("PRIME VIEW", 0.5) / 2} y={F.f8 + F.f21 / 2} text="PRIME VIEW" radius={F.f21} color={stop(GRAPH.prime)} fill={stop(GRAPH.prime, 5)} stroke={stop(GRAPH.prime, 3)} />
+            <GraphPill x={winMid - pillWidth("PRIME VIEW") / 2} y={F.f8 + F.f21 / 2} text="PRIME VIEW" radius={F.f21} color={stop(GRAPH.prime)} fill={stop(GRAPH.prime, 5)} stroke={stop(GRAPH.prime, 3)} />
           </g>
         )}
         {now && <NowMarker x={nowX} top={nowTop} bottom={h} />}
@@ -137,7 +137,7 @@ export function AppConditionsGraph({ layers = {}, height = 233, cloudData = CLOU
           const m = NIGHT_START + (span * i) / 4;
           const midnight = Math.round(m) % 1440 === 0;
           return (
-            <text key={i} x={(w * i) / 4} y={h + F.f21} fontSize={T.s2n} fontWeight={midnight ? 700 : 400} fill={midnight ? stop(GRAPH.ink) : stop("space-grey-300")} textAnchor={i === 0 ? "start" : i === 4 ? "end" : "middle"}>
+            <text key={i} x={(w * i) / 4} y={h + F.f21} fontSize={T.s2n} fontWeight={midnight ? 700 : 500} fill={midnight ? stop(GRAPH.ink) : stop("space-grey-300")} textAnchor={i === 0 ? "start" : i === 4 ? "end" : "middle"}>
               {clock(m)}
             </text>
           );
@@ -162,12 +162,12 @@ export const legendColor = (kind: LegendKind, object: string = stop("deep-space-
   kind === "cloud" ? stop(GRAPH.cloud, 3) : kind === "moon" ? stop(GRAPH.moonLine) : kind === "prime" ? stop(GRAPH.prime) : kind === "now" ? stop(GRAPH.now) : kind === "rise" ? stop(GRAPH.rise) : object;
 
 /** GraphLegendItem: a dot and a label per layer. */
-export function AppLegend({ items }: { items: { label: string; kind: LegendKind }[] }) {
+export function AppLegend({ items, objectTone = "deep-space" }: { items: { label: string; kind: LegendKind }[]; objectTone?: Tone }) {
   return (
     <div className="app-ui app-legend">
       {items.map((i) => (
         <span key={i.label}>
-          <i style={{ background: legendColor(i.kind) }} />
+          <i style={{ background: legendColor(i.kind, stop(TONE_STOP[objectTone])) }} />
           {i.label}
         </span>
       ))}
