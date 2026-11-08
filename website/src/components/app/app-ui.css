@@ -337,7 +337,7 @@
   transition: transform 0.4s cubic-bezier(0.215, 0.61, 0.355, 1), box-shadow 0.4s;
 }
 .app-button { white-space: nowrap; }
-.app-button svg { width: var(--spacing-f21); height: var(--spacing-f21); fill: currentColor; }
+.app-button svg { flex: none; width: var(--spacing-f21); height: var(--spacing-f21); fill: currentColor; }
 .app-button:hover { transform: translateY(calc(var(--spacing-f2) * -1)); box-shadow: var(--highlight), 0 var(--spacing-f13) var(--spacing-f21) calc(var(--spacing-f5) * -1) var(--tone); }
 .app-button:focus-visible { outline: var(--spacing-f2) solid var(--tone); outline-offset: var(--spacing-f3); }
 .app-button.is-glass {
@@ -524,7 +524,7 @@
 /* Two equal fixed flanks around the logo, so the logo sits on the exact centre of the column. A flank is two 34 arrow tiles,
    the date pill (--spacing-f55) and two --spacing-f3 gaps, whatever the place name or the date says. */
 .app-navbar.is-top { --flank: calc(var(--spacing-f34) * 2 + var(--spacing-f55) + var(--spacing-f3) * 2); display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f8); }
-.app-navbar-logo { flex: none; width: var(--spacing-f34); height: var(--spacing-f34); border-radius: var(--radius-f8); }
+.app-navbar-logo { flex: none; width: var(--spacing-f34); height: var(--spacing-f34); }
 .app-navbar-date { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f3); flex: 0 1 var(--flank); min-width: 0; }
 .app-navbar-date > .app-button { width: var(--spacing-f55); }
 /* A long place name ends in an ellipsis on one line; the pill keeps the flank's width. */

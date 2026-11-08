@@ -63,7 +63,7 @@ export function AppNavBar({
           <span className="app-navbar-loc">{location}</span>
         </button>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="app-navbar-logo" src="/astr-icon.png" alt="Astr" />
+        <img className="app-navbar-logo" src="/astr-mark.png" alt="Astr" />
         <div className="app-navbar-date">
           <button type="button" className="app-ui app-tile is-sm" aria-label="Previous day"><Glyph name="chevron-left" /></button>
           <AppButton variant="glass" size="sm" snug>{date}</AppButton>
