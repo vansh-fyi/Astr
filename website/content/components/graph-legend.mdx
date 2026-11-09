@@ -1,7 +1,7 @@
 export const meta = {
   title: "Graph legend", group: "Components",
   description: "Named swatches for graph layers. The words preserve meaning when Red Mode collapses the hues.",
-  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
 <DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="graph-legend" /></Gallery></DocSection>
@@ -25,3 +25,9 @@ Each item has a label and one of cloud, moon, prime, now, rise or object. The ob
   ["Label", ".app-label-sm", "AstrText.labelSm", "Conditions and object graphs"],
   ["Colours", "GRAPH and object tone", "AstrGraphColors and objectTone", "Same palette as the graph"],
 ]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">
+
+<DocTiming none="A graph legend is static: its swatches and labels have no transition and no animation." />
+
+</DocSection>

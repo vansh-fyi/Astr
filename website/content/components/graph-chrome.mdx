@@ -1,7 +1,7 @@
 export const meta = {
   title: "Graph chrome", group: "Components",
   description: "A section head, clipped plot frame, time axis and named scrub tooltip. The graph painter is supplied separately.",
-  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
 <DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="graph-chrome" /></Gallery></DocSection>
@@ -25,3 +25,9 @@ The preview shows chrome with labelled sample content, not an astronomy calculat
   ["Axis", "f13 sides; f8 top; label-md", "AstrSpace.f13, f8; AstrText.labelMd", "Object graph time axis"],
   ["Tooltip", "f8 padding/radius; f2 gap", "AstrSpace.f8, f2; AstrRadius.f8", "Object scrubber"],
 ]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">
+
+<DocTiming none="Graph chrome, the head, the frame, the time axis and the tooltip, is static: none of them has a transition or an animation." />
+
+</DocSection>
