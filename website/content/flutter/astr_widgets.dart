@@ -154,6 +154,18 @@ class _AstrRingPainter extends CustomPainter {
 /// does on the web with `margin-inline-start: auto`: beside the label when it
 /// fits, on its own line when it wraps, and at large text sizes (cloud-bar.mdx,
 /// the trailing-edge contract).
+///
+/// [compact] is the short form for a narrow column, the mirror of
+/// `AppCloudBar` compact (a proposal on the Cloud bar page): in the error state
+/// it says just "Unavailable" with no info glyph, and Retry is the small
+/// [AstrGlassTile] (the web's `AppIconTile` at size sm) holding
+/// [CupertinoIcons.arrow_counterclockwise], the counter-clockwise arrow the web
+/// draws as its `replay` glyph and the one Cupertino glyph of that shape, as
+/// the bar already uses [CupertinoIcons.info_circle] for its message. The
+/// label, the message and the tile then share one line that never wraps, the
+/// group at the trailing edge: f3 after the label, f5 between the message and
+/// the tile. The message gives way (an ellipsis) before the tile does, and the
+/// label before the tile too. The data and loading states do not change.
 class AstrCloudBar extends StatelessWidget {
   const AstrCloudBar({
     super.key,
@@ -161,6 +173,7 @@ class AstrCloudBar extends StatelessWidget {
     this.state = AstrCloudBarState.data,
     this.message,
     this.onRetry,
+    this.compact = false,
   });
 
   /// Cloud cover in percent, 0 to 100.
@@ -173,14 +186,22 @@ class AstrCloudBar extends StatelessWidget {
   /// Retry action for a recoverable failure; null draws no Retry at all.
   final VoidCallback? onRetry;
 
+  /// The short form for a narrow column: the error says "Unavailable" (a
+  /// supplied [message] is ignored) and Retry is the icon tile. Only the error
+  /// state differs.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final VoidCallback? retry = onRetry;
     final double fraction =
         state == AstrCloudBarState.data ? value!.clamp(0, 100) / 100 : 0;
+    final Widget label = Text('Cloud Cover', style: AstrText.labelMd);
     final Widget trailing = switch (state) {
       AstrCloudBarState.loading => const AstrSpinner(),
+      AstrCloudBarState.error when compact =>
+        const SizedBox.shrink(), // drawn by the compact head below
       AstrCloudBarState.error => Wrap(
           spacing: AstrSpace.f21,
           alignment: WrapAlignment.end,
@@ -215,10 +236,10 @@ class AstrCloudBar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          _AstrCloudHead(
-            label: Text('Cloud Cover', style: AstrText.labelMd),
-            trailing: trailing,
-          ),
+          if (compact && state == AstrCloudBarState.error)
+            _AstrCompactCloudHead(label: label, onRetry: retry)
+          else
+            _AstrCloudHead(label: label, trailing: trailing),
           const SizedBox(height: AstrSpace.f8),
           Opacity(
             opacity: state == AstrCloudBarState.error ? Mag.m2 : 1,
@@ -248,6 +269,68 @@ class AstrCloudBar extends StatelessWidget {
                         ),
                       ),
                     ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The compact head (`.app-cloudbar.is-compact .app-cloudbar-head`): one line
+/// that never wraps, with `gap: f3` between the label and the group. The label
+/// does not shrink unless the line cannot hold the tile (`flex: none`,
+/// `white-space: nowrap`); the group (`.app-cloudbar-problem`, `gap: f5`) sits at
+/// the trailing edge (`margin-inline-start: auto`) and is the message, which
+/// gives way with an ellipsis, then the Retry tile, drawn only with a callback.
+class _AstrCompactCloudHead extends StatelessWidget {
+  const _AstrCompactCloudHead({required this.label, required this.onRetry});
+
+  final Widget label;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final VoidCallback? retry = onRetry;
+    // What the label must leave for the tile and its gaps before it gives way.
+    final double reserved = AstrSpace.f3 +
+        (retry == null ? 0 : AstrTileSize.sm.edge + AstrSpace.f5);
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) => Row(
+        children: <Widget>[
+          ConstrainedBox(
+            constraints: BoxConstraints(
+                maxWidth: constraints.hasBoundedWidth
+                    ? math.max(0, constraints.maxWidth - reserved)
+                    : double.infinity),
+            child: label,
+          ),
+          const SizedBox(width: AstrSpace.f3),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Flexible(
+                    child: Text('Unavailable',
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            AstrText.labelMd.copyWith(color: AstrRoles.muted)),
+                  ),
+                  if (retry != null) ...<Widget>[
+                    const SizedBox(width: AstrSpace.f5),
+                    AstrGlassTile(
+                      icon: CupertinoIcons.arrow_counterclockwise,
+                      label: 'Retry',
+                      size: AstrTileSize.sm,
+                      onPressed: retry,
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ],

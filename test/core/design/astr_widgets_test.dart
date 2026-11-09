@@ -230,6 +230,179 @@ void main() {
     expect(retries, 1);
   });
 
+  // `AstrCloudBar(compact: true)` mirrors `AppCloudBar` compact (the
+  // `.app-cloudbar.is-compact` rules in app-ui.css). The test font draws every
+  // glyph as a square of its size, so the real fit of the words is checked at
+  // the wider widths, and the 233 column checks that nothing overflows.
+  group('AstrCloudBar compact', () {
+    // The card's f21 padding plus its f1 hairline edge.
+    const double inset = AstrSpace.f21 + AstrSpace.f1;
+    Widget bar({
+      double width = AstrLayout.w233,
+      AstrCloudBarState state = AstrCloudBarState.error,
+      double? value,
+      String? message,
+      VoidCallback? onRetry,
+      bool compact = true,
+    }) =>
+        SizedBox(
+            width: width,
+            child: AstrCloudBar(
+                value: value,
+                state: state,
+                message: message,
+                onRetry: onRetry,
+                compact: compact));
+
+    for (final double scale in <double>[1, 2]) {
+      testWidgets(
+          'in a 233 column at text scale ${scale.toInt()} it says Unavailable '
+          'with no info glyph and Retry is an icon tile',
+          (WidgetTester tester) async {
+        final SemanticsHandle semantics = tester.ensureSemantics();
+        int retries = 0;
+        await tester.pumpWidget(_host(
+            bar(message: 'Weather unavailable', onRetry: () => retries++),
+            textScale: scale));
+        expect(tester.takeException(), isNull);
+        expect(find.text('Unavailable'), findsOneWidget);
+        expect(find.text('Weather unavailable'), findsNothing);
+        expect(find.byIcon(CupertinoIcons.info_circle), findsNothing);
+        expect(find.text('Retry'), findsNothing);
+        final Finder tile = find.byType(AstrGlassTile);
+        expect(tile, findsOneWidget);
+        expect(tester.getSize(tile), const Size.square(AstrSpace.f34));
+        expect(find.bySemanticsLabel('Retry'), findsOneWidget);
+        expect(
+            tester.getSemantics(find.bySemanticsLabel('Retry')),
+            matchesSemantics(
+                label: 'Retry',
+                isButton: true,
+                isEnabled: true,
+                hasEnabledState: true,
+                hasSelectedState: true,
+                isFocusable: true,
+                hasTapAction: true,
+                hasFocusAction: true));
+        // The tile stays inside the card, at its trailing content edge.
+        final Rect card = tester.getRect(find.byType(AstrCloudBar));
+        expect(tester.getRect(tile).right, card.right - inset);
+        await tester.tap(tile);
+        expect(retries, 1);
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('the label and the group share one line, f3 then f5 apart',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(bar(onRetry: () {})));
+      expect(tester.takeException(), isNull);
+      final Rect label = tester.getRect(find.text('Cloud Cover'));
+      final Rect message = tester.getRect(find.text('Unavailable'));
+      final Rect tile = tester.getRect(find.byType(AstrGlassTile));
+      // The head is as tall as the tile and never wraps.
+      expect(label.center.dy, closeTo(tile.center.dy, 0.5));
+      expect(message.center.dy, closeTo(tile.center.dy, 0.5));
+      expect(message.left - label.right, AstrSpace.f3);
+      expect(tile.left - message.right, AstrSpace.f5);
+      // The head is the tile's height: f13 above it, the f8 gap, then the track.
+      final Rect card = tester.getRect(find.byType(AstrCloudBar));
+      expect(tile.top - card.top, AstrSpace.f1 + AstrSpace.f13);
+      final Rect track = tester.getRect(find
+          .descendant(
+              of: find.byType(AstrCloudBar),
+              matching: find.byWidgetPredicate(
+                  (Widget w) => w is Opacity && w.opacity == Mag.m2))
+          .first);
+      expect(track.top - tile.bottom, AstrSpace.f8);
+    });
+
+    testWidgets('with room to spare the group sits at the trailing edge',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(bar(width: AstrLayout.w610, onRetry: () {})));
+      final Rect card = tester.getRect(find.byType(AstrCloudBar));
+      final Rect label = tester.getRect(find.text('Cloud Cover'));
+      final Rect tile = tester.getRect(find.byType(AstrGlassTile));
+      expect(label.left, card.left + inset);
+      expect(tile.right, card.right - inset);
+      expect(tester.getRect(find.text('Unavailable')).right + AstrSpace.f5,
+          tile.left);
+      expect(label.center.dy, closeTo(tile.center.dy, 0.5));
+    });
+
+    testWidgets('without onRetry the message stands alone, nothing Retry-shaped',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_host(bar(width: AstrLayout.w610)));
+      expect(find.text('Unavailable'), findsOneWidget);
+      expect(find.byType(AstrGlassTile), findsNothing);
+      expect(find.byType(AstrPressable), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('Retry')), findsNothing);
+      expect(find.byIcon(CupertinoIcons.info_circle), findsNothing);
+      final Rect card = tester.getRect(find.byType(AstrCloudBar));
+      expect(tester.getRect(find.text('Unavailable')).right,
+          card.right - inset);
+      semantics.dispose();
+    });
+
+    testWidgets('a supplied message is ignored, however long',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(bar(
+          width: AstrLayout.w377,
+          message: 'Weather request timed out, please try again later',
+          onRetry: () {})));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Unavailable'), findsOneWidget);
+      expect(find.textContaining('timed out'), findsNothing);
+    });
+
+    testWidgets('the unavailable track stays dimmed and empty',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(bar(onRetry: () {})));
+      final Finder track = find.descendant(
+          of: find.byType(AstrCloudBar),
+          matching: find.byWidgetPredicate(
+              (Widget w) => w is Opacity && w.opacity == Mag.m2));
+      expect(track, findsOneWidget);
+      expect(
+          find.descendant(of: track, matching: find.byType(FractionallySizedBox)),
+          findsNothing);
+    });
+
+    testWidgets('compact changes nothing in the data and loading states',
+        (WidgetTester tester) async {
+      Future<Size> size(Widget w) async {
+        await tester.pumpWidget(_host(w));
+        return tester.getSize(find.byType(AstrCloudBar));
+      }
+
+      final Size data = await size(
+          bar(state: AstrCloudBarState.data, value: 45, compact: false));
+      expect(
+          await size(bar(state: AstrCloudBarState.data, value: 45)), data);
+      expect(find.text('45%'), findsOneWidget);
+      final Size loading =
+          await size(bar(state: AstrCloudBarState.loading, compact: false));
+      expect(await size(bar(state: AstrCloudBarState.loading)), loading);
+      expect(find.byType(AstrSpinner), findsOneWidget);
+      expect(find.byType(AstrGlassTile), findsNothing);
+    });
+
+    testWidgets('without compact the error is the ordinary bar, unchanged',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(bar(
+          width: AstrLayout.w610,
+          compact: false,
+          message: 'Weather unavailable',
+          onRetry: () {})));
+      expect(find.text('Weather unavailable'), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.info_circle), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.byType(AstrGlassTile), findsNothing);
+      expect(find.text('Unavailable'), findsNothing);
+    });
+  });
+
   group('AstrSpinner', () {
     testWidgets('a 13 ring named Loading', (WidgetTester tester) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
