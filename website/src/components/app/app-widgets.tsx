@@ -21,7 +21,7 @@ export function AppCloudBar({ value, state = "data", message, onRetry, compact =
   state?: "data" | "loading" | "error";
   message?: string;
   onRetry?: () => void;
-  /** The short form for a narrow column (a proposal, no Flutter mirror yet): the error says just "Unavailable" and Retry is the icon tile, so the group fits beside the label. */
+  /** The short form for a narrow column (a proposal, mirrored in Flutter as `AstrCloudBar` compact): the error says just "Unavailable" and Retry is the icon tile, so the group fits beside the label. */
   compact?: boolean;
 }) {
   return (

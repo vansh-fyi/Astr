@@ -13,7 +13,7 @@ export const meta = {
   ],
 };
 
-<DocSection id="preview" title="Preview" description="The first bar shows data. The second is the error with no Retry: the message stands alone at the trailing edge. The third is the compact error (a proposal, with no Flutter mirror yet) in a column no wider than 233 (AstrLayout.w233, the --container-f233 token): it says just Unavailable (without the info glyph) and Retry is the icon tile, so the group fits on the label's line and still sits at the trailing edge.">
+<DocSection id="preview" title="Preview" description="The first bar shows data. The second is the error with no Retry: the message stands alone at the trailing edge. The third is the compact error (a proposal, mirrored in Flutter as AstrCloudBar compact) in a column no wider than 233 (AstrLayout.w233, the --container-f233 token): it says just Unavailable (without the info glyph) and Retry is the icon tile, so the group fits on the label's line and still sits at the trailing edge.">
 
 <Gallery column>
   <AppCloudBar value={45} />
@@ -41,9 +41,14 @@ AstrCloudBar(value: null, state: AstrCloudBarState.error, message: 'Weather unav
 SizedBox(
   width: AstrLayout.w233,
   child: AstrCloudBar(value: null, state: AstrCloudBarState.error, message: 'Weather unavailable', onRetry: retry),
+)
+// Narrow column, compact (a proposal): it says Unavailable and Retry is the icon tile, so it fits on the label's line.
+SizedBox(
+  width: AstrLayout.w233,
+  child: AstrCloudBar(value: null, state: AstrCloudBarState.error, onRetry: retry, compact: true),
 )`} />
 
-<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrCloudBarState", "AstrCloudBar", "_AstrCloudHead", "_RenderAstrCloudHead", "_AstrCloudRetry"]} />
+<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrCloudBarState", "AstrCloudBar", "_AstrCompactCloudHead", "_AstrCloudHead", "_RenderAstrCloudHead", "_AstrCloudRetry"]} />
 
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/conditions_card.dart" symbols={["ConditionsCard"]} />
 
@@ -98,7 +103,14 @@ SizedBox(
     "onRetry",
     "callback / VoidCallback",
     "none",
-    "Retry action, offered only for a recoverable failure. Without a callback no Retry word or control is drawn at all (the message stands alone). Inline Space Grey hyperlink appearance; text/focus states only, no button box or added row height."
+    "Retry action, offered only for a recoverable failure. Without a callback no Retry word or control is drawn at all (the message stands alone). Inline Space Grey hyperlink appearance; text/focus states only, no button box or added row height. With compact it is the small icon tile named Retry (the replay glyph on the web, CupertinoIcons.arrow_counterclockwise in Flutter)."
+  ],
+  [
+    "compact",
+    "compact",
+    "boolean / bool",
+    "false",
+    "The short form for a narrow column (a proposal): the error says just Unavailable, with no info glyph and whatever message is supplied ignored, and Retry is the icon tile. The label, the group and the tile share one line that does not wrap: f3 after the label, f5 between the text and the tile. The data and loading states do not change."
   ]
 ]}
 />
@@ -127,6 +139,12 @@ SizedBox(
     "margin-inline-start: auto; justify-content: flex-end; --container-f233 narrow example",
     "Aligned to the card's trailing content edge in the fit, wrapped and large-text cases; AstrLayout.w233 narrow example",
     "AstrCloudBar"
+  ],
+  [
+    "Compact group",
+    ".is-compact: gap --spacing-f3 (head), --spacing-f5 (group); .app-tile.is-sm --spacing-f34",
+    "AstrSpace.f3, AstrSpace.f5; AstrTileSize.sm (AstrSpace.f34)",
+    "AstrCloudBar(compact: true): the label, Unavailable and the AstrGlassTile on one line, the group at the trailing edge"
   ],
   [
     "Surface",
