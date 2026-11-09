@@ -41,11 +41,11 @@ A footer is a fixed region under the scrolling body for actions that must stay i
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
 
 <DocTiming
-  note="Dragging follows the finger and has no duration. The web sheet opens and closes at once and has no snaps, so it has no step. Flutter does not use these steps yet: it draws the framework's own default for the sheet, which the app sets no number for."
+  note="Dragging follows the finger and has no duration. The web sheet opens and closes at once and has no snaps, so it has no step. The Flutter sheet opens and closes over step f55, the same both ways, through one explicit animation style (`showAstrSheet`). Flutter's modal sheet reads the two durations from that style and draws its slide and its scrim on its own curves, so the curve column states what the style requests, not what the framework draws."
   rows={[
     { moves: "A snap between the minor, major and tall shares", step: "f55", curve: "orbit-in-out" },
-    { moves: "The Flutter sheet and its scrim appear", step: "f55", curve: "orbit-out" },
-    { moves: "The Flutter sheet and its scrim leave", step: "f55", curve: "orbit-in" },
+    { moves: "The Flutter sheet and its scrim appear (the step; the slide is the framework's)", step: "f55", curve: "orbit-out" },
+    { moves: "The Flutter sheet and its scrim leave (the step; the slide is the framework's)", step: "f55", curve: "orbit-in" },
   ]}
   reduced="Reduced motion shows and removes the sheet at once."
 />

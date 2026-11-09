@@ -42,10 +42,10 @@ The browser's native dialog and Flutter's modal route contain focus, and the tit
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
 
 <DocTiming
-  note="The web dialog is the browser's native dialog element and opens and closes at once, with no step. The Flutter dialog and its scrim fade in and out, and do not use these steps yet: Flutter draws the framework's own default, which the app sets no number for."
+  note="The web dialog is the browser's native dialog element and opens and closes at once, with no step. The Flutter dialog fades in over step f55 on the orbit-out curve and out over f55 on the orbit-in curve, through one explicit animation style (`showAstrDialogResult`). Its scrim takes the same step and fades on the framework's own curve."
   rows={[
-    { moves: "The Flutter dialog and its scrim appear", step: "f55", curve: "orbit-out" },
-    { moves: "The Flutter dialog and its scrim leave", step: "f55", curve: "orbit-in" },
+    { moves: "The Flutter dialog fades in", step: "f55", curve: "orbit-out" },
+    { moves: "The Flutter dialog fades out", step: "f55", curve: "orbit-in" },
   ]}
   reduced="Reduced motion shows and removes the dialog at once."
 />
