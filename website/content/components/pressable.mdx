@@ -11,7 +11,7 @@ export const meta = {
 <ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppPressable"]} />
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-pressable", ".app-pressable:focus-visible", ".app-pressable:disabled", ".app-pressable:enabled:active"]} />
 </CodeTabs>
-The web uses a native button and pseudo-classes. Flutter's builder receives `AstrPressState`; it supplies `hovered`, `focused`, `pressed`, `enabled`, `still`, `active`, `scale`, `lift(step)` and `duration`.
+The web uses a native button and pseudo-classes. Flutter's builder receives `AstrPressState`; it supplies `hovered`, `focused`, `pressed`, `enabled`, `still`, `active`, `scale`, `lift(step)`, `moveDuration` (the lift and the squeeze, `AstrTime.f13`, zero when `still`) and `glowDuration` (the glow, border and fill, `AstrTime.f21`).
 </DocSection>
 <DocSection id="api" title="API reference">
 <DocTable head={["React", "Flutter", "Meaning"]} rows={[

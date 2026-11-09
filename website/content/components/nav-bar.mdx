@@ -232,7 +232,7 @@ AstrTopBar(
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
 
 <DocTiming
-  note="The action tiles of both bars follow the [Icon tile](/components/icon-tile) page. The Flutter label also animates its glow shadows. Flutter does not use these steps yet: its label still changes over its own 300 ms."
+  note="The action tiles of both bars follow the [Icon tile](/components/icon-tile) page. The Flutter label also animates its glow shadows, on the same step and curve; the web switches its text shadow at once. Flutter takes the same steps and curves through `AstrTime` and `AstrCurves`."
   rows={[
     { moves: "A tab label changes colour", step: "f21", curve: "orbit-out" },
     { moves: "An action tile lifts on hover and squeezes on press, and releases", step: "f13", curve: "orbit-out" },

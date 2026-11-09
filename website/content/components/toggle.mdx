@@ -51,7 +51,7 @@ export const meta = {
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-toggle", ".app-toggle.is-sm", ".app-toggle input", ".app-toggle-track", ".app-toggle-thumb", ".app-toggle input:checked + .app-toggle-track", ".app-toggle input:checked + .app-toggle-track .app-toggle-thumb"]} />
 </CodeTabs>
 
-<DocNote>AstrGlassToggle controls Red Mode in Settings. Flutter uses AstrPressable for keyboard activation, focus and disabled semantics. It glows on hover; the web track glows while held or checked. On the web, reduced motion removes the thumb travel and keeps the track colour and glow; Flutter still removes both until its toggle moves onto the Time steps.</DocNote>
+<DocNote>AstrGlassToggle controls Red Mode in Settings. Flutter uses AstrPressable for keyboard activation, focus and disabled semantics. It glows on hover; the web track glows while held or checked. On the web, reduced motion removes the thumb travel and keeps the track colour and glow; Flutter does the same on the Time steps (AstrTime and AstrCurves).</DocNote>
 
 </DocSection>
 
@@ -139,8 +139,8 @@ export const meta = {
   [
     "Motion",
     "--time-f21 for the colour and the thumb (--time-f13 on the compact toggle); the thumb travel is off with reduced motion",
-    "Duration(milliseconds: 300)",
-    "AstrGlassToggle: Duration(milliseconds: 300)"
+    "AstrTime.f21 for the colour and the thumb (AstrTime.f13 for the thumb on the compact toggle); the thumb travel is off with reduced motion",
+    "AstrGlassToggle: AstrTime.f21, AstrTime.f13, AstrCurves.orbitInOut, AstrCurves.orbitOut"
   ],
   [
     "Disabled",
