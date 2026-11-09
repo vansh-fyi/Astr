@@ -9,6 +9,7 @@ export const meta = {
     { id: "implementation", title: "Implementation" },
     { id: "api", title: "API reference" },
     { id: "tokens", title: "Design tokens" },
+    { id: "timing", title: "Timing" },
   ],
 };
 
@@ -144,6 +145,18 @@ export const meta = {
     "AstrTimeCell(state:) from timesState: loading while the day's times are calculated, Unavailable when that failed"
   ]
 ]}
+/>
+
+</DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  note="The card itself does not move: it is plain glass and carries no glow and no motion of its own. What moves inside it keeps the timing of its own component: the cloud bar, and its compact form, grow as on the [Cloud bar](/components/cloud-bar) page, and the Explore button follows the [Button](/components/button) page."
+  rows={[
+    { moves: "The cloud bar fill inside the card grows or shrinks to a new value", step: "f55", curve: "orbit-out" },
+  ]}
+  reduced="Reduced motion shows the new cloud value at once."
 />
 
 </DocSection>
