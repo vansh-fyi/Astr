@@ -41,6 +41,7 @@ Each thing is defined in exactly one place. Everything else reads it or mirrors 
 | --- | --- | --- |
 | The sixty-six colour stops, the eleven opacity steps, the two gradient utilities | `src/app/globals.css` | everything |
 | Spacing, radii, container widths, type steps, breakpoints, the golden ratios | `src/app/scale.css` | everything |
+| Time steps and curves: the `fN^1.5` duration ladder, the three orbit curves, the two springs (see the Time page) | `src/app/scale.css` (`--time-f*`, `--ease-*`), `src/components/app/tokens.ts` (`TIME`, `EASE_ORBIT`, `SPRING`), `content/flutter/astr_time.dart` (`AstrTime`, `AstrCurves`) | the components, the docs chrome, the Flutter app |
 | Component roles (the glass material, the shared custom properties, every component rule) | `src/components/app/app-ui.css` | the components, the docs chrome |
 | Stops and sizes for run-time code (graphs, SVG) | `src/components/app/tokens.ts` | the TypeScript components |
 | The docs shell | `src/components/docs/docs.css` | the shell only |
