@@ -1,7 +1,7 @@
 export const meta = {
   title: "Theme", group: "Components",
   description: "The dark page ground and the small Material bridge that keeps Flutter's text, selection and system bars on the Astr roles.",
-  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
 <DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="theme" /></Gallery></DocSection>
@@ -26,4 +26,10 @@ The browser takes its roles from CSS. Flutter supplies `AstrTheme.dark` to both 
   ["Selection", "--c-accent at --mag-3", "AstrRoles.accent, Mag.m3", "Text selection and cursor"],
   ["Type", "--text-s*", "AstrText, AstrType.style", "Inter body; Satoshi component labels and headings"],
 ]} />
+</DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">
+
+<DocTiming none="Theme sets the colour, ground and type tokens and has no motion." />
+
 </DocSection>

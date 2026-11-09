@@ -1,7 +1,7 @@
 export const meta = {
   title: "Hourly forecast", group: "Components",
   description: "Caller-formatted hours, cloud, temperature, wind and seeing. A named Now pill marks the current hour without relying on hue.",
-  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
 <DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="hourly-forecast" /></Gallery></DocSection>
@@ -27,3 +27,9 @@ In the app the caller is `HourlyForecastList` in the Atmospherics sheet. It form
   ["Current hour", "accent at --mag-4 and Now pill", "AstrRoles.accent, Mag.m4, AstrPill", "Named current-hour row"],
   ["Separators", "--spacing-f1, --hair", "AstrSize.hairline, AstrRoles.hair", "Plain glass table"],
 ]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">
+
+<DocTiming none="The hourly list is static." />
+
+</DocSection>

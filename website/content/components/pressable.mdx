@@ -1,7 +1,7 @@
 export const meta = {
   title: "Pressable", group: "Components",
   description: "One interaction contract for buttons, tiles, toggles and rows: keyboard focus, hover, press, disabled and reduced motion.",
-  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
 <DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="pressable" /></Gallery></DocSection>
@@ -29,4 +29,16 @@ The web uses a native button and pseudo-classes. Flutter's builder receives `Ast
   ["Focus", "--spacing-f2, --spacing-f3", "AstrSize.focusRing, AstrSpace.f3", "Tile, button, toggle and list-row rings"],
   ["Hover and press", "--spacing-f2; scale 0.97", "AstrPressState.lift, scale", "Control-specific lift; 0.97 press squeeze"],
 ]} />
+</DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  note="Press, hover and focus feedback take f13 or f21 on `--ease-orbit-out`; reduced motion removes the movement and keeps the glow. The focus ring itself is drawn at once."
+  rows={[
+    { moves: "Press squeeze and hover lift, and their release", step: "f13", curve: "orbit-out" },
+    { moves: "Glow on hover and press", step: "f21", curve: "orbit-out" },
+  ]}
+/>
+
 </DocSection>

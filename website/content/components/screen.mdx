@@ -1,7 +1,7 @@
 export const meta = {
   title: "Screen", group: "Components",
   description: "A page frame, a screen header, a section header and the startup composition. The frame handles ground and insets; callers supply the content.",
-  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
 <DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="screen" /><ComponentPreview name="startup" /></Gallery></DocSection>
@@ -81,3 +81,26 @@ Today Flutter has not been mirrored. `AstrStartup` is an `AstrScreen` outside th
   ["Hand-off scrim", "--fill", "AstrRoles.fill", "The colour of the Dialog's barrier. The web hand-off dims Home with it; Flutter has no hand-off yet"],
   ["Hand-off loader", "AppSpinner shape logo, --spacing-f55", "Not yet mirrored in Flutter", "Centred over the dimmed Home on the web (see the Spinner page)"],
 ]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  note="On the time ladder the introduction ends at 1752 ms and the exit ends at 2160 ms at the earliest; see [Time](/time#startup)."
+  rows={[
+    { moves: "The logo fades in", step: "f55", curve: "orbit-out" },
+    { moves: "The logo dips, the tap, from the end of the fade", step: "f21", curve: "orbit-out" },
+    { moves: "The logo springs back to its size", step: "f89", curve: "spring" },
+    { moves: "The ring grows out from the logo", step: "f89", curve: "orbit-out" },
+    { moves: "The ring stroke fades along the Mag ladder", step: "f89", curve: "linear" },
+    { moves: "The wordmark fades in", step: "f55", curve: "orbit-out" },
+    { moves: "The status line fades in while the app is not ready", step: "f55", curve: "orbit-out" },
+    { moves: "The status line fades away", step: "f55", curve: "orbit-in" },
+    { moves: "The exit: the whole screen fades out to Home", step: "f55", curve: "orbit-in-out" },
+    { moves: "The hand-off: the dimmed Home and the logo loader fade in", step: "f55", curve: "orbit-in-out" },
+    { moves: "The logo loader rises and settles, each way", step: "f89", curve: "orbit-in-out" },
+    { moves: "The logo loader turns once about the vertical axis", step: "f55", curve: "orbit-in-out" },
+  ]}
+  reduced="Reduced motion shows the finished brand at once and the exit at once."
+/>
+
+</DocSection>

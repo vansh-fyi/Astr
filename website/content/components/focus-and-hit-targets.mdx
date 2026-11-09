@@ -1,7 +1,7 @@
 export const meta = {
   title: "Focus and hit targets", group: "Components",
   description: "An outside focus ring and an invisible 55 hit area let compact controls remain small without becoming hard to use.",
-  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
 <DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="focus-and-hit-targets" /></Gallery></DocSection>
@@ -27,4 +27,10 @@ The wrapper adds no second keyboard stop or semantics node. Flutter's `AstrHitTa
   ["Ring stroke and offset", "--spacing-f2, --spacing-f3", "AstrSize.focusRing, AstrSpace.f3", "Shared controls"],
   ["Ring tone", "--tone or --c-accent", "Control tone", "Matches the control, with keyboard focus semantics"],
 ]} />
+</DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">
+
+<DocTiming none="The focus ring and the hit target are drawn at once and nothing moves." />
+
 </DocSection>

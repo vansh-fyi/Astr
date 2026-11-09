@@ -1,7 +1,7 @@
 export const meta = {
   title: "List row", group: "Components",
   description: "A shared row for objects, saved places, settings and choices in sheets. Selection is named with a pill as well as a tone.",
-  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
 <DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="list-row" /></Gallery></DocSection>
@@ -26,3 +26,16 @@ The trailing content and the selected pill sit together at the end and wrap onto
   ["Type", ".app-heading, .app-label-sm", "AstrText.heading, labelSm", "Row title and subtitle"],
   ["Selected wash", "tone at --mag-4", "tone.color at Mag.m4", "Selected places and civil nights"],
 ]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  note="A row with no callback is static and does not move. A row with a callback follows [Pressable](/components/pressable):"
+  rows={[
+    { moves: "Hover lift and press squeeze, and their release", step: "f13", curve: "orbit-out" },
+    { moves: "Glow, border and fill on hover and press", step: "f21", curve: "orbit-out" },
+  ]}
+  reduced="Reduced motion removes the lift and the squeeze and keeps the glow."
+/>
+
+</DocSection>

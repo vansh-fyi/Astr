@@ -1,7 +1,7 @@
 export const meta = {
   title: "Readout", group: "Components",
   description: "A labelled value, an optional explanation and a meter. The responsive grid fits fixed minimum cells to the available width.",
-  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
 <DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="readout" /></Gallery></DocSection>
@@ -30,3 +30,9 @@ In the Atmospherics sheet each readout follows its own keyed input. Seeing, humi
   ["Label / value / detail", "label-sm / title / label-sm", "AstrText.labelSm, title", "Shared readouts"],
   ["Meter", "--spacing-f5; --track; --c-accent", "AstrSpace.f5; AstrRoles.track, accent", "Glow only on the lit track"],
 ]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">
+
+<DocTiming none="A readout is static and its meter is drawn at its value at once." />
+
+</DocSection>

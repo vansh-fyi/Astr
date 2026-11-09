@@ -1,7 +1,7 @@
 export const meta = {
   title: "Choice group", group: "Components",
   description: "One selection from a small set, using compact glass buttons with named selected states. The group wraps or scrolls horizontally.",
-  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
 <DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="choice-group" /></Gallery></DocSection>
@@ -24,3 +24,16 @@ The caller owns the selected value. Flutter's `AstrChoice<T>` carries a value, l
   ["Drawn / hit height", "--spacing-f34 / --spacing-f55", "AstrSize.controlCompact / touchTarget", "Every choice button"],
   ["Selected", "Glass button aria-selected", "AstrGlassButton.selected", "One selected choice, named in semantics"],
 ]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  note="The group does not move and a new selection shows at once. Each choice is a [Button](/components/button), so a hover and a press follow its timing:"
+  rows={[
+    { moves: "A choice's hover lift and press squeeze, and their release", step: "f13", curve: "orbit-out" },
+    { moves: "A choice's glow, border and fill on hover and press", step: "f21", curve: "orbit-out" },
+  ]}
+  reduced="Reduced motion removes the lift and the squeeze and keeps the glow."
+/>
+
+</DocSection>
