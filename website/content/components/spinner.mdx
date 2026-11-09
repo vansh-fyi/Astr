@@ -23,7 +23,7 @@ The star shape that the startup used is gone: the logo is used wherever the star
 <ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppSpinner"]} />
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-spinner", ".app-spinner.is-still", ".app-spinner.is-logo", "@keyframes app-spin", "@keyframes app-spinner-logo-rise", "@keyframes app-spinner-logo-turn"]} />
 </CodeTabs>
-The web ring is a border with one transparent side. The Flutter ring is painted the same way, with an open quarter on the right, and turns once per `AstrTime.f89` on `AstrCurves.linear`; under reduced motion it stands at its resting angle. Flutter still has the star shape (a 21 star glyph, turning on the same period) that the web removed. The Flutter logo shape is mirrored: `AstrSpinnerShape.logo` draws the image given as `logo` at `AstrSize.mark` with no container, rises `AstrSpace.f13` over `AstrTime.f89` and settles back over `AstrTime.f89`, each on `AstrCurves.orbitInOut`, then turns once about the vertical axis over `AstrTime.f55` on the same curve in a perspective of `AstrLayout.w233`, and the 2088 ms cycle repeats with no pause. Under reduced motion it stands at rest. The component names no asset: the app passes the transparent mark (`assets/icons/astr/astr-mark.png`) as an image. The Dart tab shows the spinner as it is.
+The web ring is a border with one transparent side. The Flutter ring is painted the same way, with an open quarter on the right, and turns once per `AstrTime.f89` on `AstrCurves.linear`; under reduced motion it stands at its resting angle. Flutter has no star shape either: `AstrSpinnerShape.star` was removed with its tests when `AstrStartup` stopped drawing it, and nothing else used it. The Flutter logo shape is mirrored: `AstrSpinnerShape.logo` draws the image given as `logo` at `AstrSize.mark` with no container, rises `AstrSpace.f13` over `AstrTime.f89` and settles back over `AstrTime.f89`, each on `AstrCurves.orbitInOut`, then turns once about the vertical axis over `AstrTime.f55` on the same curve in a perspective of `AstrLayout.w233`, and the 2088 ms cycle repeats with no pause. Under reduced motion it stands at rest. The component names no asset: the app passes the transparent mark (`assets/icons/astr/astr-mark.png`) as an image. The Dart tab shows the spinner as it is.
 
 The logo's keyframe offsets are the shares of the 2088 ms cycle: the rise ends at 40.23 percent (840 / 2088) and the settle at 80.46 percent (1680 / 2088). A keyframe offset cannot hold a token, and every ladder step is the same factor of the one below, so the shares hold at any step. The cycle itself is written as the sum of the three ladder steps it is made of.
 </DocSection>
@@ -31,8 +31,8 @@ The logo's keyframe offsets are the shares of the 2088 ms cycle: the rise ends a
   ["AppSpinner()", "const AstrSpinner()", "No required parameters. Announces Loading."],
   ["shape = \"ring\"", "shape = AstrSpinnerShape.ring", "The ordinary loading mark. The default."],
   ["shape = \"logo\"", "shape = AstrSpinnerShape.logo", "The Astr mark with no container, rising and settling then turning once about the vertical axis. The startup hand-off draws it. It has no scrim or size prop."],
-  ["logo = \"/astr-mark.png\"", "logo = AssetImage('assets/icons/astr/astr-mark.png')", "The image the logo shape draws, required for that shape (an assertion fails without it). On the web it defaults to the app icon without its square ground; in Flutter the caller gives it, so the component names no asset. The ring and the star ignore it."],
-  ["No star shape", "shape = AstrSpinnerShape.star (still in Flutter, to be removed once no screen draws it)", "The web star shape was removed: the logo replaces it. Flutter keeps the star until the screens that draw it use the logo."],
+  ["logo = \"/astr-mark.png\"", "logo = AssetImage('assets/icons/astr/astr-mark.png')", "The image the logo shape draws, required for that shape (an assertion fails without it). On the web it defaults to the app icon without its square ground; in Flutter the caller gives it, so the component names no asset. The ring ignores it."],
+  ["No star shape", "No `AstrSpinnerShape.star` (removed with its tests)", "The star shape was removed on both platforms: the logo replaces it. The Flutter startup draws no loader, and the hand-off composition `AstrStartupHandoff` draws the logo shape."],
   ["still = false", "No override prop", "Optional still browser preview; Flutter follows MediaQuery."],
   ["prefers-reduced-motion", "MediaQuery.disableAnimations", "No ongoing movement when motion is reduced; the name stays."],
 ]} /></DocSection>
@@ -40,7 +40,7 @@ The logo's keyframe offsets are the shares of the 2088 ms cycle: the rise ends a
   ["Ring size", "--spacing-f13", "AstrSpace.f13", "Cards, hero, highlights, readouts, status bodies and the Forecast rating"],
   ["Ring stroke", "--spacing-f2", "AstrSpace.f2", "Shared loading mark"],
   ["Colour", "--c-accent", "AstrRoles.accent", "The ring; the Loading name carries the meaning under the red overlay"],
-  ["Ring turn", "--time-f89 (840 ms), linear", "AstrTime.f89, AstrCurves.linear", "Both platforms turn the ring once per 840 ms, and the Flutter star on the same period. Stopped by reduced motion"],
+  ["Ring turn", "--time-f89 (840 ms), linear", "AstrTime.f89, AstrCurves.linear", "Both platforms turn the ring once per 840 ms. Stopped by reduced motion"],
   ["Logo size", "--spacing-f55", "AstrSize.mark", "The startup hand-off on the web; the Flutter logo shape draws the mark at this size"],
   ["Logo rise", "--spacing-f13", "AstrSpace.f13", "The logo moves up 13 and back each cycle, on the web and in Flutter"],
   ["Logo perspective", "--container-f233", "AstrLayout.w233", "The logo turn, on the web and in Flutter"],
@@ -50,7 +50,7 @@ The logo's keyframe offsets are the shares of the 2088 ms cycle: the rise ends a
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
 
 <DocTiming
-  note="Both shapes are loops that run only while something loads. One logo cycle is f89 for the rise, f89 for the settle and f55 for the turn, 2088 ms in all, and the next cycle starts at once. The Flutter ring and star turn once per `AstrTime.f89` on `AstrCurves.linear`; the Flutter logo runs the same cycle from `AstrTime.f89`, `AstrTime.f55` and `AstrCurves.orbitInOut`."
+  note="Both shapes are loops that run only while something loads. One logo cycle is f89 for the rise, f89 for the settle and f55 for the turn, 2088 ms in all, and the next cycle starts at once. The Flutter ring turns once per `AstrTime.f89` on `AstrCurves.linear`; the Flutter logo runs the same cycle from `AstrTime.f89`, `AstrTime.f55` and `AstrCurves.orbitInOut`."
   rows={[
     { moves: "The ring turns once", step: "f89", curve: "linear" },
     { moves: "The logo rises 13", step: "f89", curve: "orbit-in-out" },

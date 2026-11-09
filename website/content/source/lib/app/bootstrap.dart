@@ -147,7 +147,7 @@ class BootstrapHost extends StatefulWidget {
       {super.key,
       required this.bootstrap,
       required this.app,
-      this.logo = const AssetImage('assets/favicon/Icon.png')});
+      this.logo = const AssetImage('assets/icons/astr/astr-mark.png')});
 
   final AppBootstrap bootstrap;
   final WidgetBuilder app;
