@@ -2,6 +2,7 @@ import 'package:astr/app/router/app_router.dart';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_nav.dart';
+import 'package:astr/core/design/astr_time.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/services/i_location_service.dart';
 import 'package:astr/core/services/location_service_provider.dart';
@@ -233,10 +234,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(seconds: 1));
-    // The startup sequence (1750 ms at the earliest) plays before Home, then
-    // Home fades in over 300 ms.
-    for (int i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 500));
+    // The startup sequence (the 1752 ms introduction and the f55 exit, 2160 ms
+    // at the earliest) plays before Home, then Home fades in over 300 ms. 1200
+    // ms have been pumped; the rest is the sum plus a margin.
+    const Duration pumped = Duration(milliseconds: 1200);
+    const Duration homeFade = Duration(milliseconds: 300);
+    const Duration margin = Duration(milliseconds: 500);
+    final Duration startupAndHome =
+        AstrTime.f55 + AstrTime.f21 + AstrTime.f89 + AstrTime.f55 + AstrTime.f55 + homeFade + margin;
+    for (Duration at = pumped; at < startupAndHome; at += margin) {
+      await tester.pump(margin);
     }
 
     // Verify Home Screen is displayed by default

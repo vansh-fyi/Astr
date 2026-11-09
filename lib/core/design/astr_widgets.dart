@@ -25,9 +25,6 @@ enum AstrSpinnerShape {
   /// The ordinary loading mark: a 13 ring with a gap.
   ring,
 
-  /// The startup loading mark: a 21 star. Startup only (D-13).
-  star,
-
   /// The logo loader (`logo` on `AppSpinner`): the mark itself, rising,
   /// settling and turning, with no container. It is the loader shown over the
   /// dimmed screen when startup hands over to Home. The mark is the image
@@ -37,10 +34,9 @@ enum AstrSpinnerShape {
 
 /// The loading mark (`.app-spinner`), in the accent and read as "Loading".
 /// The [AstrSpinnerShape.ring] (the default) is a 13 ring with an f2 stroke
-/// and a quarter gap, painted here so its period is ours; [AstrSpinnerShape.star]
-/// is the shared 21 star glyph. Both turn once per step f89 ([AstrTime.f89],
-/// 840 ms) on a linear curve, as `app-spin` does on the web, and hold still
-/// when the platform asks for reduced motion.
+/// and a quarter gap, painted here so its period is ours. It turns once per
+/// step f89 ([AstrTime.f89], 840 ms) on a linear curve, as `app-spin` does on
+/// the web, and holds still when the platform asks for reduced motion.
 ///
 /// [AstrSpinnerShape.logo] draws [logo] at [AstrSize.mark], bare (no clip, no
 /// decoration), as `.app-spinner.is-logo` does. It rises [AstrSpace.f13] over
@@ -69,7 +65,7 @@ class AstrSpinner extends StatefulWidget {
 
 class _AstrSpinnerState extends State<AstrSpinner>
     with SingleTickerProviderStateMixin {
-  // The ring and the star turn once per step f89 on a linear curve, as
+  // The ring turns once per step f89 on a linear curve, as
   // `app-spin var(--time-f89) linear infinite` on the web (the Spinner page,
   // the Time page); the logo runs one cycle of f89 + f89 + f55, as
   // `app-spinner-logo-rise` does.
@@ -168,14 +164,6 @@ class _AstrSpinnerState extends State<AstrSpinner>
               child: CustomPaint(
                 painter: _AstrRingPainter(color: AstrRoles.accent),
               ),
-            ),
-          ),
-        AstrSpinnerShape.star => SizedBox.square(
-            dimension: AstrSize.icon,
-            child: RotationTransition(
-              turns: _turns,
-              child: Icon(CupertinoIcons.star_fill,
-                  size: AstrSize.icon, color: AstrRoles.accent),
             ),
           ),
         AstrSpinnerShape.logo => AnimatedBuilder(

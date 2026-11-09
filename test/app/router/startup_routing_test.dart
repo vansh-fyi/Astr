@@ -1,7 +1,8 @@
 // Startup routing (D-12-D-15, S1 populated/empty, G-10-1): the router is built
 // once and follows actual readiness. It stays on the startup route until the
-// selection is terminal AND the brand sequence has finished (about 1.75 s,
-// owner decision), then opens the shell through a 300 ms fade; a failed
+// selection is terminal AND the brand sequence has finished (the 1752 ms
+// introduction and the f55 exit on the Time ladder, 2160 ms at the earliest),
+// then opens the shell through a 300 ms fade; a failed
 // location opens the shell's own manual/last-known recovery, never a forced
 // setup screen. Terms stay enforced and come first. Progress stages, late startup state and a late launch
 // result never recreate the router or move a user who is already navigating.
@@ -11,6 +12,7 @@ import 'dart:async';
 import 'package:astr/app/router/app_router.dart';
 import 'package:astr/app/router/scaffold_with_nav_bar.dart';
 import 'package:astr/core/design/astr_screen.dart';
+import 'package:astr/core/design/astr_time.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/services/i_location_service.dart';
@@ -155,8 +157,22 @@ Future<void> _elapse(WidgetTester tester, int milliseconds) async {
   }
 }
 
-/// Long enough for the whole sequence (1750 ms), the redirect and the Home fade.
-Future<void> _settle(WidgetTester tester) => _elapse(tester, 2600);
+/// The startup on the Time ladder: the introduction ends at f55 + f21 + f89 + f55
+/// (1752 ms) and the exit fade takes f55 more, so the sequence ends 2160 ms
+/// after the first frame at the earliest.
+final Duration _introduction = AstrTime.f55 + AstrTime.f21 + AstrTime.f89 + AstrTime.f55;
+final Duration _earliestEnd = _introduction + AstrTime.f55;
+
+/// The shell route's page transition, a screen-level number outside the design
+/// components.
+const Duration _homeFade = Duration(milliseconds: 300);
+
+/// A few 50 ms frames of room after the earliest end.
+const Duration _margin = Duration(milliseconds: 200);
+
+/// Long enough for the whole sequence, the redirect and the Home fade.
+Future<void> _settle(WidgetTester tester) =>
+    _elapse(tester, (_earliestEnd + _homeFade + _margin).inMilliseconds);
 
 /// Whether the app shell (Home) is in the tree.
 Finder get _homeShell => find.byType(ScaffoldWithNavBar);
@@ -206,26 +222,28 @@ void main() {
     expect(container.read(startupIntroProvider), isFalse);
 
     // Through the whole introduction and almost to the end of the exit fade.
-    await _elapse(tester, 1700);
+    final int almost = (_earliestEnd - _margin).inMilliseconds;
+    await _elapse(tester, almost);
     expect(_path(container), '/splash');
     expect(find.byType(AstrStartup), findsOneWidget);
     expect(_homeShell, findsNothing);
 
-    // The exit ends: Home fades in through the 300 ms shell page.
-    // The flag is set when the exit ends: never before 1750 ms (frames are
-    // 50 ms here and the clock starts with the first frame), and soon after.
-    int ms = 1700;
-    while (!container.read(startupIntroProvider) && ms < 2400) {
+    // The exit ends: Home fades in through the shell page.
+    // The flag is set when the exit ends: never before the introduction plus
+    // the exit (frames are 50 ms here and the clock starts with the first
+    // frame), and within a few frames after it.
+    int ms = almost - almost % 50;
+    while (!container.read(startupIntroProvider) && ms < (_earliestEnd + _margin * 2).inMilliseconds) {
       await tester.pump(const Duration(milliseconds: 50));
       ms += 50;
     }
-    expect(ms, inInclusiveRange(1750, 2000));
+    expect(ms, inInclusiveRange(_earliestEnd.inMilliseconds, (_earliestEnd + _margin).inMilliseconds));
     expect(container.read(startupIntroProvider), isTrue);
     await tester.pump(const Duration(milliseconds: 50));
     expect(_path(container), '/');
     expect(_homeShell, findsOneWidget);
     final ModalRoute<Object?> route = ModalRoute.of(tester.element(_homeShell))!;
-    expect(route.transitionDuration, const Duration(milliseconds: 300));
+    expect(route.transitionDuration, _homeFade);
     await _settle(tester);
     expect(find.byType(AstrStartup), findsNothing);
     await _end(tester, container);
@@ -242,14 +260,14 @@ void main() {
     await _elapse(tester, 3000);
     expect(_path(container), '/splash');
     expect(find.byType(AstrStartup), findsOneWidget);
-    expect(find.byType(AstrSpinner), findsOneWidget);
+    expect(find.byType(AstrSpinner), findsNothing, reason: 'the startup shows no loader');
     expect(find.text('Finding your location'), findsOneWidget);
     expect(_homeShell, findsNothing);
     expect(container.read(startupIntroProvider), isFalse);
 
-    // Usable: the exit runs (300 ms) and Home follows.
+    // Usable: the exit runs (f55) and Home follows.
     startup.set(_usable);
-    await _elapse(tester, 250);
+    await _elapse(tester, AstrTime.f21.inMilliseconds * 2);
     expect(_homeShell, findsNothing);
     await _settle(tester);
     expect(_path(container), '/');

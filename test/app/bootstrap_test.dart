@@ -144,7 +144,7 @@ void main() {
 
       expect(find.byType(AstrStartup), findsOneWidget);
       expect(find.text(StartupStage.preparing.label), findsOneWidget);
-      expect(find.byType(AstrSpinner), findsOneWidget);
+      expect(find.byType(AstrSpinner), findsNothing, reason: 'the startup shows no loader');
       expect(find.text('APP'), findsNothing);
 
       storage.completeError(StateError('box locked'));
@@ -185,7 +185,7 @@ void main() {
       await tester.pump();
       expect(find.text(kStartupFailureMessage), findsNothing);
       expect(find.text(StartupStage.preparing.label), findsOneWidget);
-      expect(find.byType(AstrSpinner), findsOneWidget);
+      expect(find.byType(AstrSpinner), findsNothing, reason: 'the startup shows no loader');
 
       storage.complete();
       await tester.pump();

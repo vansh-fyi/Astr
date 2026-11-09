@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import 'astr_colors.dart';
@@ -11,6 +12,8 @@ import 'astr_opacity.dart';
 import 'astr_roles.dart';
 import 'astr_spacing.dart';
 import 'astr_theme.dart';
+import 'astr_time.dart';
+import 'astr_type.dart';
 import 'astr_widgets.dart';
 
 /// The frame of a screen: the page ground, an optional sky [background]
@@ -189,35 +192,41 @@ class AstrSectionHeader extends StatelessWidget {
 }
 
 /// The startup composition (`AppStartup`): a short brand introduction, then
-/// the real work. The actual app [logo] at 89 fades in, dips to the mark size
-/// with a tap and springs back with one overshoot while a deep space ring
-/// pulses outward from it; the Astr wordmark at display step 4 fades in 13
-/// below the logo; 34 below them the turning star spinner with the caller's
-/// real-work [status] 8 under it shows while the app is not [ready]. The whole
-/// screen then fades out and [onFinished] is called once.
+/// the real work. It shows the actual app [logo] with no container (no clip, no
+/// corner radius, no ground of its own), a ring and the Astr wordmark at type
+/// step 2, over the Moffat glow ([AstrGradients.moffat]) in deep space 900 on a
+/// space grey 950 ground. It shows no loader.
 ///
-/// Timeline (website/content/components/screen.mdx, Startup; a proposal for
-/// owner review), in milliseconds from the first frame: 0 to 300 the logo fades
-/// in; 300 to 450 it dips to [AstrSize.mark]; 450 to 1050 it springs back with
-/// [Curves.easeOutBack]; 450 to 1450 the ring pulses from [AstrSize.markLarge]
-/// to [AstrLayout.w233] and fades along the [Mag] ladder; 450 to 750 the
-/// wordmark fades in; from 750 the star and status show. The introduction
-/// ends at 1450. The exit is the 300 ms feedback fade and starts only once the
-/// introduction has run and [ready] is true, so it ends 1750 ms after the
-/// first frame at the earliest, and a slow start holds the finished brand
-/// with the real status instead of cutting off.
+/// The timeline is the Time ladder (website/content/components/screen.mdx,
+/// Startup, and `/time#startup`), in milliseconds from the first frame. The
+/// logo fades in over [AstrTime.f55] on [AstrCurves.orbitOut] (0 to 408); it
+/// dips to the golden minor of its size over [AstrTime.f21] (408 to 504); and
+/// it is released over [AstrTime.f89] on [AstrCurves.spring] (504 to 1344, a
+/// peak of about 1.10). The ring grows from [AstrSize.markLarge] to
+/// [AstrLayout.w233] over [AstrTime.f89] on [AstrCurves.orbitOut] from the
+/// release, its colour falling along the [Mag] ladder to transparent. The
+/// wordmark fades in over [AstrTime.f55] on [AstrCurves.orbitOut] at the
+/// release, and the caller's [status] after it (912 to 1320). The introduction
+/// ends at 1752 ms, when the finished brand has held for [AstrTime.f55]. The
+/// exit fades the whole screen over [AstrTime.f55] on [AstrCurves.orbitInOut],
+/// and starts only once the introduction has run and [ready] is true, so it
+/// ends 2160 ms after the first frame at the earliest; a slow start holds the
+/// finished brand with the real status instead of cutting off.
 ///
-/// Only the separate star turns; the brand is never rotated or recoloured.
-/// Reduced motion shows the final brand at once with no ring and holds the
-/// star, and a [ready] app finishes on the next frame with no fade. Without
-/// [ready] and [onFinished] the composition plays and holds, as the bootstrap
-/// recovery uses it. The caller sets [status] only while that work runs.
+/// [onLeaving] is called once as the exit starts, so the caller can show what
+/// comes next, such as the logo spinner on its scrim ([AstrStartupHandoff]);
+/// [onFinished] is called once when the fade ends. Reduced motion shows the
+/// final brand at once with no ring, and a [ready] app calls [onLeaving] and
+/// finishes on the next frame with no fade. Without [ready] and [onFinished]
+/// the composition plays and holds, as the bootstrap recovery uses it. The
+/// caller sets [status] only while that work runs, and it gives way when the
+/// app is [ready].
 ///
-/// A critical [failure] replaces the star and status with the shared error
-/// [AstrStatus]; Retry appears only with [onRetry], when retrying can recover.
-/// A failure never exits, even when [ready] is true. The cluster is centred in
-/// the safe area and scrolls instead of clipping on a short screen or at large
-/// text.
+/// The logo is never rotated or recoloured. A critical [failure] replaces the
+/// status with the shared error [AstrStatus]; Retry appears only with
+/// [onRetry], when retrying can recover. A failure never exits, even when
+/// [ready] is true. The cluster is centred in the safe area and scrolls
+/// instead of clipping on a short screen or at large text.
 class AstrStartup extends StatefulWidget {
   const AstrStartup({
     super.key,
@@ -227,16 +236,21 @@ class AstrStartup extends StatefulWidget {
     this.onRetry,
     this.retryLabel = 'Retry',
     this.ready = false,
+    this.onLeaving,
     this.onFinished,
   });
 
-  /// The actual app icon, such as `AssetImage('assets/favicon/Icon.png')`.
+  /// The Astr mark with no container, such as
+  /// `AssetImage('assets/icons/astr/astr-mark.png')`: the app icon's own pixels
+  /// with the square ground transparent. It is drawn at [AstrSize.markLarge]
+  /// and never clipped.
   final ImageProvider logo;
 
-  /// The step running now, such as Loading sky data. Null shows no message.
+  /// The step running now, such as Loading sky data, at type step -2 in the
+  /// muted role. Null shows no message.
   final String? status;
 
-  /// A failure that stops initialization. Replaces the star and [status].
+  /// A failure that stops initialization. Replaces [status].
   final String? failure;
 
   /// Retries the failed initialization. Shown with [failure] only.
@@ -246,6 +260,11 @@ class AstrStartup extends StatefulWidget {
   /// The app is usable. The exit begins once the introduction has run and this
   /// is true. Ignored while [failure] is set.
   final bool ready;
+
+  /// Called once as the exit starts (on the next frame under reduced motion,
+  /// where the exit is at once), so the caller can show what comes next while
+  /// the startup fades out.
+  final VoidCallback? onLeaving;
 
   /// Called once when the exit fade ends, or on the next frame under reduced
   /// motion.
@@ -284,47 +303,48 @@ class AstrStartupRingPainter extends CustomPainter {
 }
 
 class _AstrStartupState extends State<AstrStartup> with TickerProviderStateMixin {
-  // The timeline in milliseconds. The 300 ms feedback fade and the 1 s loader
-  // cycle are the system's; the dip and the spring are proposals (screen.mdx).
-  static const int _kFadeMs = 300;
-  static const int _kDipMs = 150;
-  static const int _kSpringMs = 600;
-  static const int _kPulseStartMs = 450;
-  static const int _kPulseMs = 1000;
-  static const int _kStatusStartMs = 750;
-  static const int _kSequenceMs = 1450;
-
-  // The sequence, from the first frame to the end of the ring.
-  late final AnimationController _run =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: _kSequenceMs));
+  // The timeline is sums of the Time ladder, as the web's `--t-release` is.
+  // The release starts after the fade and the dip; the introduction ends when
+  // the finished brand has held for one more f55.
+  // The sequence, from the first frame to the end of the introduction.
+  late final AnimationController _run = AnimationController(vsync: this, duration: _sequence);
   // The exit: the whole screen fades out.
-  late final AnimationController _out =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: _kFadeMs));
+  late final AnimationController _out = AnimationController(vsync: this, duration: AstrTime.f55);
 
-  static double _at(int ms) => ms / _kSequenceMs;
+  static final Duration _sequence = AstrTime.f55 + AstrTime.f21 + AstrTime.f89 + AstrTime.f55;
+  static final Duration _releaseAt = AstrTime.f55 + AstrTime.f21;
+
+  static double _at(Duration d) => d.inMicroseconds / _sequence.inMicroseconds;
+  static double _ms(Duration d) => d.inMilliseconds.toDouble();
 
   late final Animation<double> _logoOpacity =
-      CurvedAnimation(parent: _run, curve: Interval(0, _at(_kFadeMs), curve: Curves.easeOut));
-  // 1 at rest, easeOut down to the mark size, then easeOutBack back to 1.
+      CurvedAnimation(parent: _run, curve: Interval(0, _at(AstrTime.f55), curve: AstrCurves.orbitOut));
+  // 1 at rest while the logo fades in, a dip to the golden minor of its size
+  // (the mark over the large mark), the release on the spring from there to 1.
   late final Animation<double> _logoScale = TweenSequence<double>(<TweenSequenceItem<double>>[
-    TweenSequenceItem<double>(tween: ConstantTween<double>(1), weight: _kFadeMs.toDouble()),
+    TweenSequenceItem<double>(tween: ConstantTween<double>(1), weight: _ms(AstrTime.f55)),
     TweenSequenceItem<double>(
-        tween: Tween<double>(begin: 1, end: AstrSize.mark / AstrSize.markLarge).chain(CurveTween(curve: Curves.easeOut)),
-        weight: _kDipMs.toDouble()),
+        tween: Tween<double>(begin: 1, end: AstrSize.mark / AstrSize.markLarge)
+            .chain(CurveTween(curve: AstrCurves.orbitOut)),
+        weight: _ms(AstrTime.f21)),
     TweenSequenceItem<double>(
-        tween: Tween<double>(begin: AstrSize.mark / AstrSize.markLarge, end: 1).chain(CurveTween(curve: Curves.easeOutBack)),
-        weight: _kSpringMs.toDouble()),
-    TweenSequenceItem<double>(
-        tween: ConstantTween<double>(1), weight: (_kSequenceMs - _kPulseStartMs - _kSpringMs).toDouble()),
+        tween: Tween<double>(begin: AstrSize.mark / AstrSize.markLarge, end: 1)
+            .chain(CurveTween(curve: AstrCurves.spring)),
+        weight: _ms(AstrTime.f89)),
+    TweenSequenceItem<double>(tween: ConstantTween<double>(1), weight: _ms(AstrTime.f55)),
   ]).animate(_run);
   late final Animation<double> _wordmarkOpacity = CurvedAnimation(
-      parent: _run, curve: Interval(_at(_kPulseStartMs), _at(_kPulseStartMs + _kFadeMs), curve: Curves.easeOut));
+      parent: _run, curve: Interval(_at(_releaseAt), _at(_releaseAt + AstrTime.f55), curve: AstrCurves.orbitOut));
+  // The status follows the wordmark.
   late final Animation<double> _statusOpacity = CurvedAnimation(
-      parent: _run, curve: Interval(_at(_kStatusStartMs), _at(_kStatusStartMs + _kFadeMs), curve: Curves.easeOut));
+      parent: _run,
+      curve: Interval(_at(_releaseAt + AstrTime.f55), _at(_releaseAt + AstrTime.f55 + AstrTime.f55),
+          curve: AstrCurves.orbitOut));
   late final Animation<double> _screenOpacity =
-      Tween<double>(begin: 1, end: 0).animate(CurvedAnimation(parent: _out, curve: Curves.easeOut));
+      Tween<double>(begin: 1, end: 0).animate(CurvedAnimation(parent: _out, curve: AstrCurves.orbitInOut));
 
   bool _calm = false;
+  bool _leaving = false;
   bool _finished = false;
 
   @override
@@ -364,10 +384,22 @@ class _AstrStartupState extends State<AstrStartup> with TickerProviderStateMixin
   void _maybeExit() {
     if (!mounted || _finished || widget.failure != null || !widget.ready) return;
     if (_calm) {
+      _leave();
       WidgetsBinding.instance.addPostFrameCallback((Duration _) => _finish());
-    } else if (_run.isCompleted && _out.isDismissed) {
-      _out.forward();
+    } else if (_run.isCompleted) {
+      _leave();
+      if (_out.isDismissed) _out.forward();
     }
+  }
+
+  /// Tells the caller the exit has started, once. It runs after the frame, so
+  /// the caller may set state in it even when the exit began during a build.
+  void _leave() {
+    if (_leaving) return;
+    _leaving = true;
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      if (mounted) widget.onLeaving?.call();
+    });
   }
 
   void _finish() {
@@ -383,16 +415,20 @@ class _AstrStartupState extends State<AstrStartup> with TickerProviderStateMixin
     super.dispose();
   }
 
-  /// The ring now, or null before the pulse starts and after it has ended. It grows from the logo size to [AstrLayout.w233] and
+  /// The ring now, or null before the release and after the ring has ended. It
+  /// grows from the logo size to [AstrLayout.w233] on [AstrCurves.orbitOut] and
   /// its colour falls along the [Mag] ladder, from [Mag.m2] to transparent.
   Widget? _ring() {
-    final double raw = (_run.value * _kSequenceMs - _kPulseStartMs) / _kPulseMs;
-    if (raw < 0 || raw >= 1) return null;
+    // Whole microseconds, so the edges of the ring are exact.
+    final int elapsed = (_run.value * _sequence.inMicroseconds).round();
+    final int start = _releaseAt.inMicroseconds;
+    if (elapsed < start || elapsed >= start + AstrTime.f89.inMicroseconds) return null;
+    final double raw = (elapsed - start) / AstrTime.f89.inMicroseconds;
     final double diameter = AstrSize.markLarge +
-        (AstrLayout.w233 - AstrSize.markLarge) * Curves.easeOut.transform(raw);
-    // Ten stops, m2 to m10 then transparent: nine equal segments.
+        (AstrLayout.w233 - AstrSize.markLarge) * AstrCurves.orbitOut.transform(raw);
+    // Ten stops, m2 to m10 then transparent: nine equal segments, linear.
     final List<double> stops = <double>[...Mag.steps.sublist(2), 0];
-    final double position = raw * (stops.length - 1);
+    final double position = AstrCurves.linear.transform(raw) * (stops.length - 1);
     final int segment = position.floor().clamp(0, stops.length - 2);
     final double alpha = stops[segment] + (stops[segment + 1] - stops[segment]) * (position - segment);
     return CustomPaint(
@@ -417,9 +453,11 @@ class _AstrStartupState extends State<AstrStartup> with TickerProviderStateMixin
       opacity: _screenOpacity,
       child: AstrScreen(
         underNavBar: false,
-        background: Opacity(
-          opacity: Mag.m3,
-          child: DecoratedBox(decoration: BoxDecoration(gradient: AstrGradients.extinction(AstrColors.deepSpace[300]!))),
+        // The space grey 950 ground with the Moffat glow in deep space 900, at
+        // full strength: `.app-startup-sky` on the web.
+        background: ColoredBox(
+          color: AstrColors.spaceGrey[950]!,
+          child: DecoratedBox(decoration: BoxDecoration(gradient: AstrGradients.moffat(AstrColors.deepSpace[900]!))),
         ),
         body: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) => SingleChildScrollView(
@@ -450,25 +488,27 @@ class _AstrStartupState extends State<AstrStartup> with TickerProviderStateMixin
                                 scale: _logoScale,
                                 // The wordmark below already names the screen.
                                 child: ExcludeSemantics(
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(AstrRadius.f21),
-                                    child: Image(image: widget.logo, width: AstrSize.markLarge, height: AstrSize.markLarge),
-                                  ),
+                                  child: Image(image: widget.logo, width: AstrSize.markLarge, height: AstrSize.markLarge),
                                 ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: AstrSpace.f13),
+                      const SizedBox(height: AstrSpace.f3),
                       FadeTransition(
                         opacity: _wordmarkOpacity,
-                        child: Semantics(
-                          header: true,
-                          child: Text('Astr', textAlign: TextAlign.center, style: AstrText.display(4)),
+                        // Pulled up by f21 to cancel the mark's own empty
+                        // margin; the column is really that much shorter.
+                        child: _AstrPullUp(
+                          pull: AstrSpace.f21,
+                          child: Semantics(
+                            header: true,
+                            child: Text('Astr', textAlign: TextAlign.center, style: AstrText.display(2)),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: AstrSpace.f34),
+                      if (failure != null || status != null) const SizedBox(height: AstrSpace.f34),
                       Semantics(
                         container: true,
                         liveRegion: true,
@@ -479,27 +519,21 @@ class _AstrStartupState extends State<AstrStartup> with TickerProviderStateMixin
                                 actionLabel: retry == null ? null : widget.retryLabel,
                                 onAction: retry,
                               )
-                            : FadeTransition(
-                                opacity: _statusOpacity,
-                                // Once the app is ready the star and step give way.
-                                child: AnimatedOpacity(
-                                  opacity: widget.ready ? 0 : 1,
-                                  duration: _calm ? Duration.zero : const Duration(milliseconds: _kFadeMs),
-                                  curve: Curves.easeOut,
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: <Widget>[
-                                      const AstrSpinner(shape: AstrSpinnerShape.star),
-                                      if (status != null) ...<Widget>[
-                                        const SizedBox(height: AstrSpace.f8),
-                                        Text(status,
-                                            textAlign: TextAlign.center,
-                                            style: AstrText.body.copyWith(color: AstrRoles.muted)),
-                                      ],
-                                    ],
+                            : status == null
+                                ? const SizedBox.shrink()
+                                : AnimatedOpacity(
+                                    // Once the app is ready the step gives way.
+                                    opacity: widget.ready ? 0 : 1,
+                                    duration: _calm ? Duration.zero : AstrTime.f55,
+                                    curve: AstrCurves.orbitIn,
+                                    child: FadeTransition(
+                                      opacity: _statusOpacity,
+                                      child: Text(status,
+                                          textAlign: TextAlign.center,
+                                          style: AstrType.style(-2)
+                                              .copyWith(fontWeight: FontWeight.w400, color: AstrRoles.muted)),
+                                    ),
                                   ),
-                                ),
-                              ),
                       ),
                     ],
                   ),
@@ -509,6 +543,147 @@ class _AstrStartupState extends State<AstrStartup> with TickerProviderStateMixin
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A child pulled up by [pull] with its box really shortened by that much, so
+/// what follows moves up with it (a negative margin on the web). The child is
+/// laid out in full and painted [pull] higher than the top of the box.
+class _AstrPullUp extends SingleChildRenderObjectWidget {
+  const _AstrPullUp({required this.pull, super.child});
+
+  final double pull;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderPullUp(pull);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderPullUp renderObject) => renderObject.pull = pull;
+}
+
+class _RenderPullUp extends RenderShiftedBox {
+  _RenderPullUp(this._pull) : super(null);
+
+  double _pull;
+
+  double get pull => _pull;
+
+  set pull(double value) {
+    if (value == _pull) return;
+    _pull = value;
+    markNeedsLayout();
+  }
+
+  double _shorter(double height) => height > _pull ? height - _pull : 0;
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _shorter(child?.getMinIntrinsicHeight(width) ?? 0);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _shorter(child?.getMaxIntrinsicHeight(width) ?? 0);
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final RenderBox? box = child;
+    if (box == null) return constraints.smallest;
+    final Size inner = box.getDryLayout(constraints);
+    return constraints.constrain(Size(inner.width, _shorter(inner.height)));
+  }
+
+  @override
+  void performLayout() {
+    final RenderBox? box = child;
+    if (box == null) {
+      size = constraints.smallest;
+      return;
+    }
+    box.layout(constraints, parentUsesSize: true);
+    size = constraints.constrain(Size(box.size.width, _shorter(box.size.height)));
+    (box.parentData! as BoxParentData).offset = Offset(0, size.height - box.size.height);
+  }
+}
+
+/// The startup hand-off, composed from the components (`StartupHandoff` on the
+/// Time page): [home] underneath, [AstrStartup] on top, and when its exit
+/// starts ([AstrStartup.onLeaving]) the Dialog's scrim ([AstrRoles.fill], the
+/// colour of the barrier of [AstrDialog]) over the dimmed [home] with the logo
+/// [AstrSpinner] centred on it, fading in over [AstrTime.f55] on
+/// [AstrCurves.orbitInOut] as the startup fades out. The scrim and the
+/// centring belong to this hand-off, not to the spinner, which has no scrim.
+///
+/// The startup is removed when it has finished; the dimmed [home] and the
+/// loader then stay until the caller replaces this widget (the app's router
+/// does that when Home is ready). Under reduced motion the dimmed [home] and
+/// the still logo show at once. [status], [failure], [onRetry], [retryLabel]
+/// and [ready] go to the startup unchanged, and [onFinished] is called when it
+/// has finished.
+class AstrStartupHandoff extends StatefulWidget {
+  const AstrStartupHandoff({
+    super.key,
+    required this.home,
+    required this.logo,
+    this.status,
+    this.failure,
+    this.onRetry,
+    this.retryLabel = 'Retry',
+    this.ready = false,
+    this.onFinished,
+  });
+
+  /// What comes next, drawn under the startup and dimmed by the scrim.
+  final Widget home;
+
+  /// The mark, for the startup and for the logo spinner.
+  final ImageProvider logo;
+  final String? status;
+  final String? failure;
+  final VoidCallback? onRetry;
+  final String retryLabel;
+  final bool ready;
+  final VoidCallback? onFinished;
+
+  @override
+  State<AstrStartupHandoff> createState() => _AstrStartupHandoffState();
+}
+
+class _AstrStartupHandoffState extends State<AstrStartupHandoff> {
+  bool _leaving = false;
+  bool _finished = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool calm = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        widget.home,
+        if (_leaving)
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: calm ? 1 : 0, end: 1),
+            duration: calm ? Duration.zero : AstrTime.f55,
+            curve: AstrCurves.orbitInOut,
+            builder: (BuildContext context, double opacity, Widget? child) => Opacity(opacity: opacity, child: child),
+            child: ColoredBox(
+              color: AstrRoles.fill,
+              child: Center(child: AstrSpinner(shape: AstrSpinnerShape.logo, logo: widget.logo)),
+            ),
+          ),
+        if (!_finished)
+          AstrStartup(
+            logo: widget.logo,
+            status: widget.status,
+            failure: widget.failure,
+            onRetry: widget.onRetry,
+            retryLabel: widget.retryLabel,
+            ready: widget.ready,
+            onLeaving: () => setState(() => _leaving = true),
+            onFinished: () {
+              setState(() => _finished = true);
+              widget.onFinished?.call();
+            },
+          ),
+      ],
     );
   }
 }

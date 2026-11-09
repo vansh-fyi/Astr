@@ -21,7 +21,7 @@ class SplashScreen extends StatelessWidget {
       this.onRetry,
       this.ready = false,
       this.onFinished,
-      this.logo = const AssetImage('assets/favicon/Icon.png')});
+      this.logo = const AssetImage('assets/icons/astr/astr-mark.png')});
 
   final StartupState state;
   final VoidCallback? onRetry;

@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_screen.dart';
+import 'package:astr/core/design/astr_time.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/features/splash/presentation/providers/initialization_provider.dart';
 import 'package:astr/features/splash/presentation/splash_screen.dart';
@@ -16,15 +17,14 @@ Widget _host(Widget child) => MaterialApp(home: child);
 
 void main() {
   for (final StartupStage stage in StartupStage.values) {
-    testWidgets('${stage.name} shows "${stage.label}" with the startup star',
+    testWidgets('${stage.name} shows "${stage.label}" and no loader',
         (WidgetTester tester) async {
       await tester.pumpWidget(_host(SplashScreen(state: StartupState(stage: stage))));
       final AstrStartup startup = tester.widget(find.byType(AstrStartup));
       expect(startup.status, stage.label);
       expect(startup.failure, isNull);
-      expect(startup.logo, const AssetImage('assets/favicon/Icon.png'));
-      final AstrSpinner star = tester.widget(find.byType(AstrSpinner));
-      expect(star.shape, AstrSpinnerShape.star);
+      expect(startup.logo, const AssetImage('assets/icons/astr/astr-mark.png'));
+      expect(find.byType(AstrSpinner), findsNothing, reason: 'the startup shows no loader and no star');
       expect(find.text(stage.label), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -37,12 +37,14 @@ void main() {
     expect(kStartupFailureMessage, 'Astr couldn’t start. Try again.');
   });
 
-  testWidgets('with no running stage only the brand and the star show',
+  testWidgets('with no running stage only the brand shows, with no message and no loader',
       (WidgetTester tester) async {
     await tester.pumpWidget(_host(const SplashScreen(state: StartupState())));
     final AstrStartup startup = tester.widget(find.byType(AstrStartup));
     expect(startup.status, isNull);
-    expect(find.byType(AstrSpinner), findsOneWidget);
+    expect(find.byType(AstrSpinner), findsNothing);
+    expect(find.text('Astr'), findsOneWidget);
+    expect(find.byType(Text), findsOneWidget, reason: 'only the wordmark');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -72,10 +74,15 @@ void main() {
     expect(startup.ready, isTrue);
     expect(startup.onFinished, isNotNull);
 
-    // Not before the sequence (1450 ms) and the exit fade (300 ms) have run.
-    await tester.pump(const Duration(milliseconds: 1600));
-    expect(finished, 0);
-    await tester.pump(const Duration(milliseconds: 400));
+    // Not before the introduction (f55 + f21 + f89 + f55) and the exit fade
+    // (f55) have run: 1752 ms and then 408 ms, 2160 ms at the earliest.
+    final Duration introduction = AstrTime.f55 + AstrTime.f21 + AstrTime.f89 + AstrTime.f55;
+    await tester.pump(introduction - const Duration(milliseconds: 1));
+    expect(finished, 0, reason: 'the introduction has not ended');
+    await tester.pump(const Duration(milliseconds: 2)); // the exit starts
+    await tester.pump(AstrTime.f55 ~/ 2);
+    expect(finished, 0, reason: 'half way through the exit fade');
+    await tester.pump(AstrTime.f55);
     expect(finished, 1);
     await tester.pump(const Duration(seconds: 1));
     expect(finished, 1);
