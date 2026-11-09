@@ -3,12 +3,15 @@
 // shows a ring only for the keyboard, disabled is Mag.m2, reduced motion drops
 // the lift and the squeeze and keeps the glow. AstrHitTarget gives a compact
 // control a 55 hit area. Mirrors app-ui.css `.app-tile`, `.app-button` and
-// `.app-toggle`.
+// `.app-toggle`. Timing follows the Time page (`AstrTime`, `AstrCurves`): the
+// lift and the squeeze take f13, the glow and the colour f21, the toggle thumb
+// f21 (f13 compact), on the orbit curves of the signed motion map.
 import 'package:astr/core/design/astr_colors.dart';
 import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_layout.dart';
 import 'package:astr/core/design/astr_opacity.dart';
 import 'package:astr/core/design/astr_spacing.dart';
+import 'package:astr/core/design/astr_time.dart';
 import 'package:astr/core/design/astr_type.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -375,6 +378,120 @@ void main() {
       expect(_decoration(tester, toggle).boxShadow, isNotNull);
       await gesture.up();
       await tester.pumpAndSettle();
+    });
+  });
+  group('timing', () {
+    AnimatedScale scaleOf(WidgetTester tester, Finder control) => tester.widget<AnimatedScale>(_inside<AnimatedScale>(control));
+    TweenAnimationBuilder<double> liftOf(WidgetTester tester, Finder control) =>
+        tester.widget<TweenAnimationBuilder<double>>(_inside<TweenAnimationBuilder<double>>(control).first);
+    AnimatedContainer surfaceOf(WidgetTester tester, Finder control) =>
+        tester.widget<AnimatedContainer>(_inside<AnimatedContainer>(control).first);
+
+    for (final bool still in <bool>[false, true]) {
+      testWidgets('tile and button: squeeze and lift take f13, glow takes f21, on orbit out${still ? ' (still: glow only)' : ''}',
+          (WidgetTester tester) async {
+        await tester.pumpWidget(_host(
+            Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
+              AstrGlassTile(icon: Icons.star, label: 'Star', onPressed: () {}),
+              AstrGlassButton(label: 'Go', onPressed: () {}),
+            ]),
+            still: still));
+        final Duration move = still ? Duration.zero : AstrTime.f13;
+        for (final Finder control in <Finder>[tile, button]) {
+          expect(scaleOf(tester, control).duration, move);
+          expect(scaleOf(tester, control).curve, AstrCurves.orbitOut);
+          expect(liftOf(tester, control).duration, move);
+          expect(liftOf(tester, control).curve, AstrCurves.orbitOut);
+          // The glow and the colour keep their ladder step, also under reduced motion.
+          expect(surfaceOf(tester, control).duration, AstrTime.f21);
+          expect(surfaceOf(tester, control).curve, AstrCurves.orbitOut);
+        }
+      });
+    }
+
+    testWidgets('press and release are symmetric: the squeeze lands within f13 both ways', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(AstrGlassTile(icon: Icons.star, label: 'Star', onPressed: () {})));
+      final TestGesture gesture = await tester.startGesture(tester.getCenter(tile));
+      await tester.pump(kPressTimeout);
+      expect(scaleOf(tester, tile).duration, AstrTime.f13);
+      await tester.pump(); // the controller starts on the next frame
+      await tester.pump(AstrTime.f13);
+      expect(tester.getRect(_inside<AnimatedContainer>(tile).first).width, closeTo(AstrSize.touchTarget * 0.97, 0.01));
+      await gesture.up();
+      await tester.pump();
+      expect(scaleOf(tester, tile).duration, AstrTime.f13);
+      await tester.pump();
+      await tester.pump(AstrTime.f13);
+      expect(tester.getRect(_inside<AnimatedContainer>(tile).first).width, closeTo(AstrSize.touchTarget, 0.01));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the glow of a held tile completes within f21 and not before', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(AstrGlassTile(icon: Icons.star, label: 'Star', onPressed: () {})));
+      final TestGesture gesture = await tester.startGesture(tester.getCenter(tile));
+      await tester.pump(kPressTimeout);
+      await tester.pump(AstrTime.f21 ~/ 2);
+      expect(tester.hasRunningAnimations, isTrue);
+      await tester.pump(AstrTime.f21);
+      await tester.pump(AstrTime.f21);
+      expect(tester.hasRunningAnimations, isFalse);
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the hover lift of a button takes f13 on orbit out', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(AstrGlassButton(label: 'Go', onPressed: () {})));
+      final Rect rest = _box(tester, button);
+      final TestGesture mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await tester.pump();
+      await mouse.moveTo(tester.getCenter(button));
+      await tester.pump();
+      expect(liftOf(tester, button).duration, AstrTime.f13);
+      await tester.pump(AstrTime.f13);
+      expect(_box(tester, button).top, rest.top - AstrSpace.f2);
+    });
+
+    for (final bool compact in <bool>[false, true]) {
+      testWidgets('toggle${compact ? ' (compact)' : ''}: thumb travels in ${compact ? 'f13' : 'f21'} on orbit in-out, track colour in f21 on orbit out',
+          (WidgetTester tester) async {
+        bool value = false;
+        await tester.pumpWidget(_host(StatefulBuilder(
+          builder: (BuildContext context, StateSetter setState) => AstrGlassToggle(
+            value: value,
+            compact: compact,
+            label: 'Red mode',
+            onChanged: (bool next) => setState(() => value = next),
+          ),
+        )));
+        final AnimatedAlign thumb = tester.widget<AnimatedAlign>(_inside<AnimatedAlign>(toggle));
+        expect(thumb.duration, compact ? AstrTime.f13 : AstrTime.f21);
+        expect(thumb.curve, AstrCurves.orbitInOut);
+        expect(surfaceOf(tester, toggle).duration, AstrTime.f21);
+        expect(surfaceOf(tester, toggle).curve, AstrCurves.orbitOut);
+
+        final Finder knob = find.descendant(of: toggle, matching: find.byType(Padding));
+        final double left = tester.getTopLeft(knob.last).dx;
+        await tester.tap(toggle);
+        await tester.pump();
+        await tester.pump(); // the controller starts on the next frame
+        await tester.pump((compact ? AstrTime.f13 : AstrTime.f21) ~/ 2);
+        final double midway = tester.getTopLeft(knob.last).dx;
+        expect(midway, greaterThan(left));
+        await tester.pump(compact ? AstrTime.f13 : AstrTime.f21);
+        final double arrived = tester.getTopLeft(knob.last).dx;
+        // 21 units of travel on the 55 by 34 track, 13 on the 34 by 21 track.
+        expect(arrived - left, closeTo(compact ? AstrSpace.f13 : AstrSpace.f21, 0.01));
+        expect(midway, lessThan(arrived));
+        await tester.pumpAndSettle();
+      });
+    }
+
+    testWidgets('toggle under reduced motion: the thumb jumps, the track colour keeps f21', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(AstrGlassToggle(value: true, label: 'Red mode', onChanged: (_) {}), still: true));
+      expect(tester.widget<AnimatedAlign>(_inside<AnimatedAlign>(toggle)).duration, Duration.zero);
+      expect(surfaceOf(tester, toggle).duration, AstrTime.f21);
     });
   });
 }

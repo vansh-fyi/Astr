@@ -7,6 +7,7 @@ import 'astr_layout.dart';
 import 'astr_opacity.dart';
 import 'astr_roles.dart';
 import 'astr_spacing.dart';
+import 'astr_time.dart';
 import 'astr_type.dart';
 
 /// The tones for glass tiles and buttons, named by the colour they are: five
@@ -48,12 +49,6 @@ final Color _ink = AstrColors.spaceGrey[950]!;
 
 /// The squeeze of a pressed control (`transform: scale(0.97)` on `:active`).
 const double _squeeze = 0.97;
-
-/// How fast a control answers a press (`transition-duration: 0.1s` on `:active`).
-const Duration _pressDuration = Duration(milliseconds: 100);
-
-/// How fast a control lifts and settles (`transition: transform 0.4s`).
-const Duration _settleDuration = Duration(milliseconds: 400);
 
 /// The interaction state of a pressable control, as [AstrPressable] hands it
 /// to its builder. It mirrors the CSS pseudo-classes: `:hover` ([hovered]),
@@ -97,8 +92,19 @@ class AstrPressState {
   /// Hovered or pressed: the states that glow.
   bool get active => hovered || pressed;
 
-  /// How long a change of state takes to draw.
-  Duration get duration => still ? Duration.zero : pressed ? _pressDuration : _settleDuration;
+  /// How long the lift and the squeeze take, going and returning alike: step
+  /// f13 (`transition: transform var(--time-f13)`), the floor for a small
+  /// movement. Zero when [still], as neither is drawn then.
+  Duration get moveDuration => still ? Duration.zero : AstrTime.f13;
+
+  /// How long the glow, the border and the fill take to change: step f21
+  /// (`transition: box-shadow var(--time-f21)`). Colour and glow have no
+  /// distance and keep their step under reduced motion.
+  Duration get glowDuration => AstrTime.f21;
+
+  /// Transitional alias of [glowDuration] for the list row, which moves to
+  /// [moveDuration] and [glowDuration] in the next commit; removed there.
+  Duration get duration => glowDuration;
 }
 
 /// The shared state machine of every pressable component. It tracks hover,
@@ -232,13 +238,13 @@ class _AstrMotion extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(end: state.lift(lift)),
-      duration: state.duration,
-      curve: Curves.easeOutCubic,
+      duration: state.moveDuration,
+      curve: AstrCurves.orbitOut,
       builder: (BuildContext context, double dy, Widget? child) => Transform.translate(offset: Offset(0, dy), child: child),
       child: AnimatedScale(
         scale: state.scale,
-        duration: state.duration,
-        curve: Curves.easeOutCubic,
+        duration: state.moveDuration,
+        curve: AstrCurves.orbitOut,
         child: child,
       ),
     );
@@ -380,8 +386,8 @@ class AstrGlassTile extends StatelessWidget {
             child: Material(
               type: MaterialType.transparency,
               child: AnimatedContainer(
-                duration: state.duration,
-                curve: Curves.easeOutCubic,
+                duration: state.glowDuration,
+                curve: AstrCurves.orbitOut,
                 width: size.edge,
                 height: size.edge,
                 alignment: Alignment.center,
@@ -511,8 +517,8 @@ class AstrGlassButton extends StatelessWidget {
             child: Material(
               type: MaterialType.transparency,
               child: AnimatedContainer(
-                duration: state.duration,
-                curve: Curves.easeOutCubic,
+                duration: state.glowDuration,
+                curve: AstrCurves.orbitOut,
                 height: wrapLabel ? null : compact ? AstrSize.controlCompact : AstrSize.control,
                 constraints: wrapLabel ? const BoxConstraints(minHeight: AstrSize.control) : null,
                 padding: EdgeInsets.symmetric(horizontal: snug ? AstrSpace.f5 : compact ? AstrSpace.f13 : AstrSpace.f21,
@@ -671,14 +677,17 @@ class AstrGlassToggle extends StatelessWidget {
       button: false,
       semanticLabel: label,
       builder: (BuildContext context, AstrPressState state) {
-        final Duration duration = state.still ? Duration.zero : const Duration(milliseconds: 300);
+        // The thumb travels the track: 21 units, or 13 when compact, so one
+        // step each; it does not move under reduced motion. The track only
+        // changes colour and glow, which keep step f21.
+        final Duration travel = state.still ? Duration.zero : (compact ? AstrTime.f13 : AstrTime.f21);
         return AstrFocusRing(
           visible: state.focused,
           color: c,
           radius: BorderRadius.circular(trackH),
           child: AnimatedContainer(
-            duration: duration,
-            curve: Curves.easeOutCubic,
+            duration: AstrTime.f21,
+            curve: AstrCurves.orbitOut,
             width: trackW,
             height: trackH,
             decoration: BoxDecoration(
@@ -700,8 +709,8 @@ class AstrGlassToggle extends StatelessWidget {
                   : null,
             ),
             child: AnimatedAlign(
-              duration: duration,
-              curve: Curves.easeOutCubic,
+              duration: travel,
+              curve: AstrCurves.orbitInOut,
               alignment: value ? Alignment.centerRight : Alignment.centerLeft,
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: inset - AstrSpace.f1),
