@@ -1,7 +1,7 @@
 export const meta = {
   title: "Rating bars", group: "Components",
   description: "A count of lit bars, read from left to right. Shape and a spoken count preserve the value under Red Mode.",
-  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
 <DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="rating-bars" /></Gallery></DocSection>
@@ -24,3 +24,9 @@ In the Forecast list a night's bars appear only when its rating exists, which ne
   ["Lit track", "--c-accent, --glow", "AstrRoles.accent, glow", "Glow belongs to the lit track, not the card"],
   ["Unlit track", "--track", "AstrRoles.track", "Remaining bars"],
 ]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">
+
+<DocTiming none="The bars are static: they are drawn at their value at once, and nothing on them moves." />
+
+</DocSection>

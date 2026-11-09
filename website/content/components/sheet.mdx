@@ -1,7 +1,7 @@
 export const meta = {
   title: "Sheet", group: "Components",
   description: "Plain glass modal chrome with a fixed header, a scrolling body and an optional fixed footer. A short sheet fits its content; an expanding sheet opens at the tall golden share of the screen.",
-  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
 <DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="sheet" /></Gallery></DocSection>
@@ -37,3 +37,17 @@ A footer is a fixed region under the scrolling body for actions that must stay i
   ["Footer action gap / height", "--spacing-f8 / --spacing-f55", "AstrSpace.f8 / AstrSize.control", "Two equal actions of LocationSheet"],
   ["Footer caption", "--text-s-2, --muted (.app-label-sm); --spacing-f8 above the actions", "AstrText.labelSm in AstrRoles.muted; AstrSpace.f8", "LocationSheet: the last-known place and its recorded age"],
 ]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  note="Dragging follows the finger and has no duration. The web sheet opens and closes at once and has no snaps, so it has no step. Flutter does not use these steps yet: it draws the framework's own default for the sheet, which the app sets no number for."
+  rows={[
+    { moves: "A snap between the minor, major and tall shares", step: "f55", curve: "orbit-in-out" },
+    { moves: "The Flutter sheet and its scrim appear", step: "f55", curve: "orbit-out" },
+    { moves: "The Flutter sheet and its scrim leave", step: "f55", curve: "orbit-in" },
+  ]}
+  reduced="Reduced motion shows and removes the sheet at once."
+/>
+
+</DocSection>

@@ -1,7 +1,7 @@
 export const meta = {
   title: "Pill", group: "Components",
   description: "A short tag whose words carry its meaning: a zone, a selected place or the current hour.",
-  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
 <DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="pill" /></Gallery></DocSection>
@@ -23,3 +23,9 @@ A pill is a label, not a button. Quiet means the value is not known; use words s
   ["Known", "--c-accent at --mag-4; --c-accent-ink", "AstrRoles.accent, accentInk, Mag.m4", "Value tags"],
   ["Quiet", "--track, --hair-strong, --c-muted", "AstrRoles.track, hairStrong, muted", "Unknown zone"],
 ]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">
+
+<DocTiming none="A pill is static: it has no hover, press or focus state of its own and nothing on it moves." />
+
+</DocSection>
