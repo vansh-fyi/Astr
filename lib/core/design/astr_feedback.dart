@@ -406,6 +406,19 @@ class AstrSheet extends StatelessWidget {
       ]);
 }
 
+/// The motion of a modal route (a sheet or a dialog): in over [AstrTime.f55] on
+/// the orbit-out curve, out over the same step on the orbit-in curve. Reduced
+/// motion shows and removes it at once. A dialog takes the curves as well; the
+/// framework draws a sheet's slide on its own curve, so a sheet takes the steps.
+AnimationStyle _modalAnimationStyle(BuildContext context) =>
+    (MediaQuery.maybeDisableAnimationsOf(context) ?? false)
+        ? AnimationStyle.noAnimation
+        : const AnimationStyle(
+            duration: AstrTime.f55,
+            curve: AstrCurves.orbitOut,
+            reverseDuration: AstrTime.f55,
+            reverseCurve: AstrCurves.orbitIn);
+
 /// Opens system modal routing around Astr's sheet chrome. Transparent background
 /// uses the stop-at-alpha-zero idiom, and the barrier uses the fill role.
 Future<T?> showAstrSheet<T>(
@@ -422,10 +435,7 @@ Future<T?> showAstrSheet<T>(
         backgroundColor: AstrRoles.ink.withValues(alpha: 0),
         barrierColor: AstrRoles.fill,
         elevation: 0,
-        sheetAnimationStyle:
-            (MediaQuery.maybeDisableAnimationsOf(context) ?? false)
-                ? AnimationStyle.noAnimation
-                : null);
+        sheetAnimationStyle: _modalAnimationStyle(context));
 
 /// An explicit dialog action is distinct from route/barrier dismissal.
 enum AstrDialogResult { primary, secondary, dismissed }
@@ -587,14 +597,13 @@ Future<AstrDialogResult> showAstrDialogResult({
       }
     }
     final FocusNode? previousFocus = FocusManager.instance.primaryFocus;
-    final bool still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final AstrDialogResult result = await showDialog<AstrDialogResult>(
           context: context,
           barrierColor: AstrRoles.fill,
           barrierDismissible: dismissible,
           requestFocus: true,
           traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
-          animationStyle: still ? AnimationStyle.noAnimation : null,
+          animationStyle: _modalAnimationStyle(context),
           builder: (BuildContext routeContext) => PopScope(
             canPop: dismissible,
             child: SafeArea(

@@ -162,6 +162,77 @@ void main() {
       expect(find.text('Row 20').hitTestable(), findsOneWidget);
     });
   });
+  group('modal motion', () {
+    // The sheet and the dialog open and close over step f55; a dialog also
+    // takes the arriving and leaving orbit curves (M-012, A-10).
+    final List<Route<dynamic>> routes = <Route<dynamic>>[];
+
+    Future<BuildContext> boot(WidgetTester tester, {bool still = false}) async {
+      routes.clear();
+      late BuildContext c;
+      await tester.pumpWidget(MaterialApp(
+          theme: AstrTheme.dark,
+          navigatorObservers: <NavigatorObserver>[_RouteLog(routes)],
+          home: MediaQuery(
+              data: MediaQueryData(disableAnimations: still),
+              child: Builder(builder: (BuildContext context) {
+                c = context;
+                return const Scaffold(body: SizedBox.shrink());
+              }))));
+      return c;
+    }
+
+    for (final bool still in <bool>[false, true]) {
+      testWidgets(
+          still
+              ? 'reduced motion shows the sheet and the dialog at once'
+              : 'the sheet opens and closes over f55',
+          (WidgetTester tester) async {
+        final BuildContext c = await boot(tester, still: still);
+        unawaited(showAstrSheet<void>(
+            context: c,
+            builder: (BuildContext context) => const AstrSheet(
+                title: 'Atmospherics',
+                closeIcon: Icons.close,
+                children: <Widget>[Text('Row')])));
+        await tester.pumpAndSettle();
+        final ModalBottomSheetRoute<dynamic> sheet =
+            routes.last as ModalBottomSheetRoute<dynamic>;
+        final Duration step = still ? Duration.zero : AstrTime.f55;
+        expect(sheet.transitionDuration, step);
+        expect(sheet.reverseTransitionDuration, step);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets(
+          still
+              ? 'reduced motion shows the dialog at once'
+              : 'the dialog opens over f55 on orbit out and closes on orbit in',
+          (WidgetTester tester) async {
+        final BuildContext c = await boot(tester, still: still);
+        unawaited(showAstrDialogResult(
+            context: c, title: 'Delete', confirmLabel: 'Delete'));
+        await tester.pump();
+        await tester.pump(AstrTime.f55);
+        final DialogRoute<dynamic> dialog = routes.last as DialogRoute<dynamic>;
+        expect(dialog.transitionDuration, still ? Duration.zero : AstrTime.f55);
+        if (!still) {
+          final Iterable<CurvedAnimation> curved = tester
+              .widgetList<FadeTransition>(find.ancestor(
+                  of: find.byType(AstrDialog),
+                  matching: find.byType(FadeTransition)))
+              .map((FadeTransition t) => t.opacity)
+              .whereType<CurvedAnimation>();
+          expect(curved.map((CurvedAnimation a) => a.curve),
+              contains(AstrCurves.orbitOut));
+          expect(curved.map((CurvedAnimation a) => a.reverseCurve),
+              contains(AstrCurves.orbitIn));
+        }
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    }
+  });
   group('AstrDialog', () {
     for (final String action in <String>['Understood', 'Ignore', 'Barrier', 'Escape', 'Back']) {
       testWidgets('detailed result distinguishes $action and restores focus',
@@ -818,3 +889,13 @@ void main() {
 }
 
 void _noop() {}
+
+/// Records the routes a navigator pushes, so a test can read their timing.
+class _RouteLog extends NavigatorObserver {
+  _RouteLog(this.routes);
+  final List<Route<dynamic>> routes;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      routes.add(route);
+}

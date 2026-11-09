@@ -493,5 +493,39 @@ void main() {
       expect(tester.widget<AnimatedAlign>(_inside<AnimatedAlign>(toggle)).duration, Duration.zero);
       expect(surfaceOf(tester, toggle).duration, AstrTime.f21);
     });
+
+    for (final bool still in <bool>[false, true]) {
+      testWidgets('toggle thumb colour changes over f21 on orbit out${still ? ', kept under reduced motion' : ''}',
+          (WidgetTester tester) async {
+        bool value = false;
+        await tester.pumpWidget(_host(
+            StatefulBuilder(
+              builder: (BuildContext context, StateSetter setState) => AstrGlassToggle(
+                value: value,
+                label: 'Red mode',
+                onChanged: (bool next) => setState(() => value = next),
+              ),
+            ),
+            still: still));
+        // The track is the first animated container, the thumb the last.
+        final Finder thumb = _inside<AnimatedContainer>(toggle).last;
+        final AnimatedContainer widget = tester.widget<AnimatedContainer>(thumb);
+        expect(widget.duration, AstrTime.f21);
+        expect(widget.curve, AstrCurves.orbitOut);
+        Color painted() => (tester.widget<DecoratedBox>(find.descendant(of: thumb, matching: find.byType(DecoratedBox))).decoration as BoxDecoration).color!;
+        final Color before = painted();
+        expect(before, AstrColors.spaceGrey[300]);
+        await tester.tap(toggle);
+        await tester.pump();
+        await tester.pump(); // the controller starts on the next frame
+        await tester.pump(AstrTime.f21 ~/ 2);
+        // Halfway the thumb is between the two colours, so it is animating.
+        expect(painted(), isNot(before));
+        expect(painted(), isNot(AstrColors.spaceGrey[950]));
+        await tester.pump(AstrTime.f21);
+        expect(painted(), AstrColors.spaceGrey[950]);
+        await tester.pumpAndSettle();
+      });
+    }
   });
 }

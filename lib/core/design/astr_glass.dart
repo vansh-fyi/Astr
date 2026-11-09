@@ -710,7 +710,11 @@ class AstrGlassToggle extends StatelessWidget {
               alignment: value ? Alignment.centerRight : Alignment.centerLeft,
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: inset - AstrSpace.f1),
-                child: Container(
+                // The thumb colour is feedback, so it keeps step f21 under
+                // reduced motion, like the track colour and glow.
+                child: AnimatedContainer(
+                  duration: AstrTime.f21,
+                  curve: AstrCurves.orbitOut,
                   width: thumb,
                   height: thumb,
                   decoration: BoxDecoration(
