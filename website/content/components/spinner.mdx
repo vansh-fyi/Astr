@@ -1,7 +1,7 @@
 export const meta = {
   title: "Spinner", group: "Components",
   description: "A small loading mark in the accent with an accessible name: a ring for ordinary loading and the Astr mark for the startup hand-off. Under reduced motion it stays still.",
-  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
 <DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="spinner" /><ComponentPreview name="spinner" values={{ shape: "logo" }} /></Gallery></DocSection>
@@ -46,3 +46,18 @@ The logo's keyframe offsets are the shares of the 2088 ms cycle: the rise ends a
   ["Logo perspective", "--container-f233", "AstrLayout.w233", "The web logo turn; not yet mirrored in Flutter"],
   ["Logo cycle", "--time-f89 for the rise and for the settle, --time-f55 for the turn, 2088 ms in all; --ease-orbit-in-out", "No ladder token yet (AstrTime and AstrCurves arrive with the Flutter mirror)", "The web logo; not yet mirrored in Flutter. Still under reduced motion"],
 ]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  note="Both shapes are loops that run only while something loads. One logo cycle is f89 for the rise, f89 for the settle and f55 for the turn, 2088 ms in all, and the next cycle starts at once. The Flutter spinner does not use these steps yet: its ring turns at the platform's own pace and the logo shape is not mirrored."
+  rows={[
+    { moves: "The ring turns once", step: "f89", curve: "linear" },
+    { moves: "The logo rises 13", step: "f89", curve: "orbit-in-out" },
+    { moves: "The logo settles back", step: "f89", curve: "orbit-in-out" },
+    { moves: "The logo turns once about the vertical axis", step: "f55", curve: "orbit-in-out" },
+  ]}
+  reduced="Reduced motion holds the ring and the logo still, and the mark keeps its name."
+/>
+
+</DocSection>

@@ -9,6 +9,7 @@ export const meta = {
     { id: "implementation", title: "Implementation" },
     { id: "api", title: "API reference" },
     { id: "tokens", title: "Design tokens" },
+    { id: "timing", title: "Timing" },
   ],
 };
 
@@ -203,6 +204,18 @@ export const meta = {
     "AstrGlassTextField: Mag.m2"
   ]
 ]}
+/>
+
+</DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  note="Nothing in the field moves: focus changes colour and glow only. The Flutter field does not animate, its border and ring change at once."
+  rows={[
+    { moves: "Border colour and the focus glow", step: "f21", curve: "orbit-out" },
+  ]}
+  reduced="Reduced motion keeps the colour and the glow."
 />
 
 </DocSection>
