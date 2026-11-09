@@ -369,6 +369,71 @@ void main() {
           findsNothing);
     });
 
+    testWidgets('a long supplied message still says Unavailable at 233 and 200%',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(
+          bar(
+              message: 'Weather request timed out, please try again later',
+              onRetry: () {}),
+          textScale: 2));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Unavailable'), findsOneWidget);
+      expect(find.textContaining('timed out'), findsNothing);
+      // The tile keeps its size when the text gives way.
+      expect(tester.getSize(find.byType(AstrGlassTile)),
+          const Size.square(AstrSpace.f34));
+    });
+
+    testWidgets('without onRetry it fits at 200% text with no overflow',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(bar(), textScale: 2));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Unavailable'), findsOneWidget);
+    });
+
+    testWidgets('a tap at the edge of the tile still calls Retry',
+        (WidgetTester tester) async {
+      int retries = 0;
+      await tester.pumpWidget(_host(bar(onRetry: () => retries++)));
+      final Rect tile = tester.getRect(find.byType(AstrGlassTile));
+      // The middle of each side, 2 inside it (the corners are rounded).
+      await tester.tapAt(tile.centerLeft + const Offset(2, 0));
+      await tester.tapAt(tile.bottomCenter - const Offset(0, 2));
+      expect(retries, 2);
+    });
+
+    testWidgets('Retry is a named button and Unavailable is plain text',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_host(bar(onRetry: () {})));
+      expect(find.bySemanticsLabel('Retry'), findsOneWidget);
+      expect(
+          tester
+              .getSemantics(find.bySemanticsLabel('Retry'))
+              .flagsCollection
+              .isButton,
+          isTrue);
+      expect(find.bySemanticsLabel('Unavailable'), findsOneWidget);
+      expect(
+          tester
+              .getSemantics(find.bySemanticsLabel('Unavailable'))
+              .flagsCollection
+              .isButton,
+          isFalse);
+      semantics.dispose();
+    });
+
+    testWidgets('it holds under the red overlay and a Retry press reaches the tile',
+        (WidgetTester tester) async {
+      int retries = 0;
+      await tester.pumpWidget(_host(RedModeOverlay(
+          enabled: true,
+          child: bar(onRetry: () => retries++))));
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byType(AstrGlassTile));
+      expect(retries, 1);
+    });
+
     testWidgets('compact changes nothing in the data and loading states',
         (WidgetTester tester) async {
       Future<Size> size(Widget w) async {
