@@ -6,6 +6,7 @@ import 'package:astr/core/design/astr_graph.dart';
 import 'package:astr/core/design/astr_opacity.dart';
 import 'package:astr/core/design/astr_roles.dart';
 import 'package:astr/core/design/astr_spacing.dart';
+import 'package:astr/core/design/astr_time.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -35,7 +36,7 @@ void main() {
         AstrTone.oxygenAirglow.color);
   });
   testWidgets(
-      'pulse repeats over 2 seconds, stops for reduced motion and disposes',
+      'pulse repeats over f144, stops for reduced motion and disposes',
       (WidgetTester tester) async {
     double value = -1;
     Widget pulse({bool still = false}) =>
@@ -43,17 +44,39 @@ void main() {
           value = p;
           return const SizedBox.shrink();
         }), still: still);
+    expect(AstrGraph.pulsePeriod, AstrTime.f144);
     await tester.pumpWidget(pulse());
-    await tester.pump(const Duration(milliseconds: 1000));
-    expect(value, closeTo(0.5, 0.01));
-    await tester.pump(const Duration(milliseconds: 2000));
-    expect(value, closeTo(0.5, 0.01));
+    expect(value, 0);
+    // It peaks at the 55 percent keyframe, eased on the in-out orbit curve
+    // either side, and is back at rest at the end of the period.
+    await tester.pump(AstrTime.f144 * AstrGraph.pulsePeak ~/ 2);
+    expect(value, closeTo(AstrCurves.orbitInOut.transform(0.5), 0.02));
+    await tester.pump(AstrTime.f144 * AstrGraph.pulsePeak ~/ 2);
+    expect(value, closeTo(1, 0.01));
+    await tester.pump(AstrTime.f144 * (1 - AstrGraph.pulsePeak) ~/ 2);
+    expect(value, closeTo(0.5, 0.02));
+    await tester.pump(AstrTime.f144 * (1 - AstrGraph.pulsePeak) ~/ 2);
+    expect(value, closeTo(0, 0.01));
+    // The loop repeats: a whole period on, it is at the same place.
+    await tester.pump(AstrTime.f144 ~/ 2);
+    final double half = value;
+    await tester.pump(AstrTime.f144);
+    expect(value, closeTo(half, 0.02));
     await tester.pumpWidget(pulse(still: true));
     await tester.pump();
     expect(value, 0);
     expect(tester.binding.transientCallbackCount, 0);
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(), isNull);
+  });
+  test('the pulse fraction is 0 at rest, 1 at the peak and eased between', () {
+    expect(AstrGraph.pulseFraction(0), 0);
+    expect(AstrGraph.pulseFraction(AstrGraph.pulsePeak), closeTo(1, 1e-9));
+    expect(AstrGraph.pulseFraction(1), closeTo(0, 1e-9));
+    expect(AstrGraph.pulseFraction(AstrGraph.pulsePeak / 2),
+        closeTo(AstrCurves.orbitInOut.transform(0.5), 1e-9));
+    // Slow at both ends: well under a straight line a tenth of the way in.
+    expect(AstrGraph.pulseFraction(AstrGraph.pulsePeak / 10), lessThan(0.1));
   });
   testWidgets('frame is clipped, token-sized plain glass with optional wash',
       (WidgetTester tester) async {

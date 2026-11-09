@@ -10,6 +10,7 @@ import 'astr_layout.dart';
 import 'astr_opacity.dart';
 import 'astr_roles.dart';
 import 'astr_spacing.dart';
+import 'astr_time.dart';
 
 /// What a card can show (`AppDataState`). Stale data is shown with its age;
 /// loading and unavailable never show a value. Offline and stale are normal
@@ -29,11 +30,12 @@ enum AstrSpinnerShape {
 }
 
 /// The loading mark (`.app-spinner`), in the accent and read as "Loading".
-/// The [AstrSpinnerShape.ring] (the default) is a 13 ring with an f2 stroke;
-/// [AstrSpinnerShape.star] is the shared 21 star glyph turning once a second
-/// on a linear cycle. Both hold still when the platform asks for reduced
-/// motion and keep their name, so the meaning never depends on movement or
-/// hue.
+/// The [AstrSpinnerShape.ring] (the default) is a 13 ring with an f2 stroke
+/// and a quarter gap, painted here so its period is ours; [AstrSpinnerShape.star]
+/// is the shared 21 star glyph. Both turn once per step f89 ([AstrTime.f89],
+/// 840 ms) on a linear curve, as `app-spin` does on the web, and hold still
+/// when the platform asks for reduced motion. Both keep their name, so the
+/// meaning never depends on movement or hue.
 class AstrSpinner extends StatefulWidget {
   const AstrSpinner({super.key, this.shape = AstrSpinnerShape.ring});
 
@@ -45,18 +47,24 @@ class AstrSpinner extends StatefulWidget {
 
 class _AstrSpinnerState extends State<AstrSpinner>
     with SingleTickerProviderStateMixin {
-  // One turn a second, as `app-spin 1s linear infinite` on the web.
+  // One turn per step f89 on a linear curve, as `app-spin var(--time-f89)
+  // linear infinite` on the web (the Spinner page, the Time page).
   late final AnimationController _turn =
-      AnimationController(vsync: this, duration: const Duration(seconds: 1));
+      AnimationController(vsync: this, duration: AstrTime.f89);
+  late final Animation<double> _turns =
+      _turn.drive(CurveTween(curve: AstrCurves.linear));
 
   bool _still = false;
 
-  // Only a star turns, and never under reduced motion.
+  // Both shapes turn, and never under reduced motion: the mark stands at its
+  // resting angle, as `animation: none` does on the web.
   void _sync() {
-    if (widget.shape == AstrSpinnerShape.star && !_still) {
-      if (!_turn.isAnimating) _turn.repeat();
-    } else {
-      _turn.stop();
+    if (_still) {
+      _turn
+        ..stop()
+        ..value = 0;
+    } else if (!_turn.isAnimating) {
+      _turn.repeat();
     }
   }
 
@@ -81,22 +89,22 @@ class _AstrSpinnerState extends State<AstrSpinner>
 
   @override
   Widget build(BuildContext context) {
-    final bool still = _still;
     return Semantics(
       label: 'Loading',
       child: switch (widget.shape) {
         AstrSpinnerShape.ring => SizedBox.square(
             dimension: AstrSpace.f13,
-            child: CircularProgressIndicator(
-              strokeWidth: AstrSpace.f2,
-              color: AstrRoles.accent,
-              value: still ? Mag.m1 : null,
+            child: RotationTransition(
+              turns: _turns,
+              child: CustomPaint(
+                painter: _AstrRingPainter(color: AstrRoles.accent),
+              ),
             ),
           ),
         AstrSpinnerShape.star => SizedBox.square(
             dimension: AstrSize.icon,
             child: RotationTransition(
-              turns: _turn,
+              turns: _turns,
               child: Icon(CupertinoIcons.star_fill,
                   size: AstrSize.icon, color: AstrRoles.accent),
             ),
@@ -104,6 +112,37 @@ class _AstrSpinnerState extends State<AstrSpinner>
       },
     );
   }
+}
+
+/// The spinner ring (`.app-spinner`): a circle with an f2 stroke whose
+/// trailing quarter, centred on the right, is left open, as the web draws it
+/// with a transparent right border.
+class _AstrRingPainter extends CustomPainter {
+  const _AstrRingPainter({required this.color});
+
+  final Color color;
+
+  /// The open quarter of the ring, in radians.
+  static const double _gap = math.pi / 2;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Rect box = (Offset.zero & size).deflate(AstrSpace.f2 / 2);
+    canvas.drawArc(
+      box,
+      _gap / 2,
+      2 * math.pi - _gap,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = AstrSpace.f2
+        ..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_AstrRingPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 /// Cloud cover as a glowing track: label and percentage over an 8-high track
@@ -192,9 +231,10 @@ class AstrCloudBar extends StatelessWidget {
                   ? null
                   : TweenAnimationBuilder<double>(
                       tween: Tween<double>(end: fraction),
-                      duration:
-                          still ? Duration.zero : const Duration(seconds: 1),
-                      curve: Curves.easeOutCubic,
+                      // The fill grows over step f55, the ceiling for a surface
+                      // the user waits on, on the arriving orbit curve.
+                      duration: still ? Duration.zero : AstrTime.f55,
+                      curve: AstrCurves.orbitOut,
                       builder: (BuildContext context, double t, Widget? _) =>
                           FractionallySizedBox(
                         widthFactor: t,

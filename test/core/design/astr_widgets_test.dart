@@ -8,6 +8,7 @@ import 'package:astr/core/design/astr_layout.dart';
 import 'package:astr/core/design/astr_opacity.dart';
 import 'package:astr/core/design/astr_roles.dart';
 import 'package:astr/core/design/astr_spacing.dart';
+import 'package:astr/core/design/astr_time.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/widgets/red_mode_overlay.dart';
 import 'package:flutter/cupertino.dart';
@@ -152,6 +153,51 @@ void main() {
     semantics.dispose();
   });
 
+  group('cloud bar fill timing', () {
+    // The fill grows over step f55 on the arriving orbit curve (M-008, A-06).
+    double fillWidth(WidgetTester tester) => tester
+        .widget<FractionallySizedBox>(find.descendant(
+            of: find.byType(AstrCloudBar),
+            matching: find.byType(FractionallySizedBox)))
+        .widthFactor!;
+
+    testWidgets('grows over f55 on the orbit-out curve',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(
+          _host(const AstrCloudBar(value: 0)));
+      expect(fillWidth(tester), 0);
+      await tester.pumpWidget(
+          _host(const AstrCloudBar(value: 80)));
+      final TweenAnimationBuilder<double> builder =
+          tester.widget<TweenAnimationBuilder<double>>(
+              find.byType(TweenAnimationBuilder<double>));
+      expect(builder.duration, AstrTime.f55);
+      expect(builder.curve, AstrCurves.orbitOut);
+      await tester.pump();
+      await tester.pump(AstrTime.f55 ~/ 2);
+      expect(fillWidth(tester),
+          closeTo(0.8 * AstrCurves.orbitOut.transform(0.5), 0.01));
+      await tester.pump(AstrTime.f55 ~/ 2);
+      expect(fillWidth(tester), closeTo(0.8, 0.001));
+    });
+
+    testWidgets('reduced motion shows the final width at once',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(
+          const AstrCloudBar(value: 0),
+          still: true));
+      await tester.pumpWidget(_host(
+          const AstrCloudBar(value: 80),
+          still: true));
+      final TweenAnimationBuilder<double> builder =
+          tester.widget<TweenAnimationBuilder<double>>(
+              find.byType(TweenAnimationBuilder<double>));
+      expect(builder.duration, Duration.zero);
+      await tester.pump();
+      expect(fillWidth(tester), closeTo(0.8, 0.001));
+    });
+  });
+
   testWidgets('cloud failure retains a dimmed empty track and factual recovery',
       (WidgetTester tester) async {
     int retries = 0;
@@ -192,40 +238,77 @@ void main() {
           const Size.square(AstrSpace.f13));
       expect(find.bySemanticsLabel('Loading'), findsOneWidget);
       expect(
-          tester
-              .widget<CircularProgressIndicator>(
-                  find.byType(CircularProgressIndicator))
-              .value,
-          isNull);
+          find.descendant(
+              of: find.byType(AstrSpinner),
+              matching: find.byType(RotationTransition)),
+          findsOneWidget);
       semantics.dispose();
     });
 
     testWidgets('holds still under reduced motion',
         (WidgetTester tester) async {
       await tester.pumpWidget(_host(const AstrSpinner(), still: true));
-      expect(
-          tester
-              .widget<CircularProgressIndicator>(
-                  find.byType(CircularProgressIndicator))
-              .value,
-          isNotNull);
-      // A determinate ring does not animate, so the frames settle.
+      final Animation<double> turns = tester
+          .widget<RotationTransition>(find.descendant(
+              of: find.byType(AstrSpinner),
+              matching: find.byType(RotationTransition)))
+          .turns;
+      expect(turns.value, 0);
+      expect(tester.hasRunningAnimations, isFalse);
+      // Nothing turns, so the frames settle.
       await tester.pumpAndSettle();
+      expect(turns.value, 0);
     });
 
     testWidgets('the ring is the default, drawn in the accent with an f2 stroke',
         (WidgetTester tester) async {
       expect(const AstrSpinner().shape, AstrSpinnerShape.ring);
       await tester.pumpWidget(_host(const AstrSpinner()));
-      final CircularProgressIndicator ring = tester
-          .widget<CircularProgressIndicator>(
-              find.byType(CircularProgressIndicator));
-      expect(ring.color, AstrRoles.accent);
-      expect(ring.strokeWidth, AstrSpace.f2);
+      final Finder spinner = find.byType(AstrSpinner);
+      final RenderObject ring = tester.renderObject(find.descendant(
+          of: spinner, matching: find.byType(CustomPaint)));
+      // An open quarter on the right: 270 degrees of stroke, as the web's
+      // ring with a transparent right border.
+      expect(
+          ring,
+          paints
+            ..arc(
+                color: AstrRoles.accent,
+                strokeWidth: AstrSpace.f2,
+                style: PaintingStyle.stroke));
       expect(find.byType(Icon), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
     });
 
-    testWidgets('the star is a 21 accent star turning once a second',
+    testWidgets('the ring turns once per f89 on a linear curve',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrSpinner()));
+      final Animation<double> turns = tester
+          .widget<RotationTransition>(find.descendant(
+              of: find.byType(AstrSpinner),
+              matching: find.byType(RotationTransition)))
+          .turns;
+      expect(turns.value, 0);
+      await tester.pump(AstrTime.f89 ~/ 4);
+      expect(turns.value, closeTo(0.25, 0.001));
+      await tester.pump(AstrTime.f89 ~/ 2);
+      expect(turns.value, closeTo(0.75, 0.001));
+      // A uniform turn, one full turn per period, then it repeats.
+      await tester.pump(AstrTime.f89 ~/ 4);
+      expect(turns.value, closeTo(0, 0.001));
+    });
+
+    testWidgets('a turning ring stops when reduced motion is switched on',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrSpinner()));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.hasRunningAnimations, isTrue);
+      await tester.pumpWidget(_host(const AstrSpinner(), still: true));
+      expect(tester.hasRunningAnimations, isFalse);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the star is a 21 accent star turning once per f89',
         (WidgetTester tester) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
       await tester.pumpWidget(
@@ -245,9 +328,9 @@ void main() {
               of: spinner, matching: find.byType(RotationTransition)))
           .turns;
       expect(turns.value, 0);
-      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump(AstrTime.f89 ~/ 4);
       expect(turns.value, closeTo(0.25, 0.001));
-      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(AstrTime.f89 ~/ 2);
       expect(turns.value, closeTo(0.75, 0.001));
       semantics.dispose();
     });

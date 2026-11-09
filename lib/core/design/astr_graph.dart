@@ -8,6 +8,7 @@ import 'astr_layout.dart';
 import 'astr_opacity.dart';
 import 'astr_roles.dart';
 import 'astr_spacing.dart';
+import 'astr_time.dart';
 import 'astr_type.dart';
 
 /// Value-for-value GRAPH mapping in website/src/components/app/tokens.ts.
@@ -62,8 +63,24 @@ abstract final class AstrGraph {
   static const double pulseMin = 0.7;
   static const double pulseMax = 1.9;
 
-  /// .app-pulse's repeat period in app-ui.css.
-  static const Duration pulsePeriod = Duration(seconds: 2);
+  /// .app-pulse's repeat period in app-ui.css: step f144, one period P of an
+  /// ambient loop (a single pulse has no partners, so no 2P or 4P).
+  static const Duration pulsePeriod = AstrTime.f144;
+
+  /// Where the pulse peaks in its period: the 55 percent keyframe of
+  /// `app-pulse`, which grows to [pulseMax] and fades out, then returns.
+  static const double pulsePeak = 0.55;
+
+  /// The pulse fraction (0 at rest size and full strength, 1 at [pulseMax]
+  /// and gone) for [t], the repeat position from 0 to 1. Each of the two
+  /// keyframe spans eases on the in-out orbit curve, as the web applies
+  /// `--ease-orbit-in-out` between keyframes.
+  static double pulseFraction(double t) {
+    if (t < pulsePeak) {
+      return AstrCurves.orbitInOut.transform(t / pulsePeak);
+    }
+    return 1 - AstrCurves.orbitInOut.transform((t - pulsePeak) / (1 - pulsePeak));
+  }
 
   static Path smooth(List<Offset> points) {
     final Path path = Path();
@@ -310,7 +327,8 @@ class _AstrGraphPulseState extends State<AstrGraphPulse>
   Widget build(BuildContext context) => AnimatedBuilder(
       animation: _controller,
       builder: (BuildContext context, Widget? child) =>
-          widget.builder(context, _still ? 0 : _controller.value));
+          widget.builder(
+              context, _still ? 0 : AstrGraph.pulseFraction(_controller.value)));
 }
 
 enum AstrLegendKind { cloud, moon, prime, now, rise, object }
