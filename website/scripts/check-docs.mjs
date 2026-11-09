@@ -322,6 +322,392 @@ function timePageChecks() {
   ok("time.mdx: meta, every declared section, one code-tabs block quoting the derivation script");
 }
 
+// ------------------------------------------------- the Time rules, kept ----
+// Added by quick task 261108-kji (plan 23, D-02) for owner review. Additions only: no earlier line of this file was
+// changed. The comment above timeChecks() says the time family has no Dart mirror yet; it was written before
+// content/flutter/astr_time.dart existed, and timeDartChecks() now compares that mirror, so the comment is out of
+// date and is left as it was. The two functions below keep the rules on the Time page from drifting:
+//   motionTokenChecks() fails a free duration, delay or curve in the stylesheets, in the app and documentation
+//     components and in the Flutter files (every .dart under content/flutter except astr_time.dart).
+//   timingPageChecks() fails a component page that has no Timing section holding a DocTiming.
+// A deliberate exception carries the visible marker `motion-allow:` and a reason, in a comment on the same line or
+// on the line before it. Every used exception is printed, so each can be audited.
+const MOTION_MARK_RE = /motion-allow:[ \t]*(\S[^\n]*?)[ \t]*$/m;
+const MOTION_CLOSER_RE = /[ \t]*(\*\/|-->)[ \t]*$/;
+const motionIsIdent = (c) => /[A-Za-z0-9_$]/.test(c);
+
+// A comment-aware scanner for css, dart and tsx: `clean` is the text with comments blanked (and, for blankStrings,
+// string interiors too), the same length and the same line breaks, so offsets and lines stay the same.
+function motionScan(text, lang, blankStrings = false) {
+  const n = text.length;
+  const out = text.split("");
+  const qmap = new Array(n).fill("");
+  const comments = [];
+  const starts = [0];
+  for (let i = 0; i < n; i++) if (text[i] === "\n") starts.push(i + 1);
+  const lineOf = (i) => {
+    let lo = 0;
+    let hi = starts.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (starts[mid] <= i) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  const blank = (a, b) => {
+    for (let k = a; k < Math.min(b, n); k++) if (out[k] !== "\n") out[k] = " ";
+  };
+  let code = () => 0;
+  const string = (i0) => {
+    let i = i0;
+    const q = text[i];
+    const triple = lang === "dart" && text.startsWith(q.repeat(3), i);
+    const raw = lang === "dart" && i > 0 && text[i - 1] === "r" && !(i >= 2 && motionIsIdent(text[i - 2]));
+    const template = lang === "tsx" && q === "`";
+    const interp = (lang === "dart" && !raw) || template;
+    const closing = triple ? q.repeat(3) : q;
+    const start = i;
+    let terminated = false;
+    i += triple ? 3 : 1;
+    while (i < n) {
+      const c = text[i];
+      if (c === "\\" && !raw) {
+        i += 2;
+        continue;
+      }
+      if (text.startsWith(closing, i)) {
+        i += closing.length;
+        terminated = true;
+        break;
+      }
+      if (!triple && !template && c === "\n") break;
+      if (interp && text.startsWith("${", i)) {
+        i = code(i + 2, true) + 1;
+        continue;
+      }
+      i += 1;
+    }
+    const end = Math.min(i, n);
+    for (let k = start; k < end; k++) qmap[k] = q;
+    if (blankStrings) blank(start + closing.length, end - (terminated ? closing.length : 0));
+    return end;
+  };
+  code = (i0, untilBrace) => {
+    let i = i0;
+    let depth = 0;
+    while (i < n) {
+      const c = text[i];
+      if (c === "/" && i + 1 < n) {
+        const d = text[i + 1];
+        if (d === "/" && lang !== "css") {
+          let j = text.indexOf("\n", i);
+          j = j === -1 ? n : j;
+          comments.push([lineOf(i), lineOf(j > i ? j - 1 : i), text.slice(i, j)]);
+          blank(i, j);
+          i = j;
+          continue;
+        }
+        if (d === "*") {
+          const j = text.indexOf("*/", i + 2);
+          const end = j === -1 ? n : j + 2;
+          comments.push([lineOf(i), lineOf(end - 1), text.slice(i, end)]);
+          blank(i, end);
+          i = end;
+          continue;
+        }
+      }
+      if (c === '"' || c === "'" || (c === "`" && lang === "tsx")) {
+        i = string(i);
+        continue;
+      }
+      if (untilBrace) {
+        if (c === "{") depth += 1;
+        else if (c === "}") {
+          if (depth === 0) return i;
+          depth -= 1;
+        }
+      }
+      i += 1;
+    }
+    return i;
+  };
+  code(0, false);
+  const lineText = (line) => {
+    const a = starts[line - 1];
+    const b = text.indexOf("\n", a);
+    return b === -1 ? text.slice(a) : text.slice(a, b);
+  };
+  return { text, clean: out.join(""), comments, qmap, lineOf, lineText };
+}
+
+// The comments that carry a non-empty reason, and those that carry the marker without one (ignored, and reported).
+function motionMarkers(sc) {
+  const marked = [];
+  const bare = [];
+  for (const [s, e, raw] of sc.comments) {
+    const t = raw.trimEnd().replace(MOTION_CLOSER_RE, "");
+    const m = MOTION_MARK_RE.exec(t);
+    if (m && m[1].trim()) marked.push([s, e, m[1].trim()]);
+    else if (t.includes("motion-allow:")) bare.push([s, e]);
+  }
+  return { marked, bare };
+}
+function motionMarkerFor(marked, ...lines) {
+  for (const [s, e, reason] of marked) for (const ln of lines) if (s <= ln && ln <= e + 1) return [s, reason];
+  return null;
+}
+
+const MOTION_TIME_LIT = /^[+-]?(\d+\.?\d*|\.\d+)(ms|s)$/i;
+const MOTION_EASE_KEYWORDS = new Set(["ease", "ease-in", "ease-out", "ease-in-out"]);
+const MOTION_VAR_OK = /^var\(\s*(--time-f\d+|--ease-[\w-]+)\s*\)$/;
+const MOTION_CALC_OK = [/^calc\(\s*var\(\s*--time-f\d+\s*\)\s*\*\s*\d+(\.\d+)?\s*\)$/, /^calc\(\s*\d+(\.\d+)?\s*\*\s*var\(\s*--time-f\d+\s*\)\s*\)$/];
+const MOTION_PROP = /^(-webkit-|-moz-)?(transition|animation)(-(duration|delay|timing-function|iteration-count))?$/i;
+const MOTION_INNER_TIME = /(?<![\w.-])[+-]?(\d+\.?\d*|\.\d+)(ms|s)\b/i;
+
+// The tokens of one value, split at top-level whitespace and commas, each with its offset.
+function motionSplitValue(val) {
+  const toks = [];
+  let depth = 0;
+  let start = -1;
+  for (let i = 0; i < val.length; i++) {
+    const c = val[i];
+    if (c === "(") depth += 1;
+    else if (c === ")") depth = Math.max(0, depth - 1);
+    const sep = depth === 0 && (/\s/.test(c) || c === ",");
+    if (sep) {
+      if (start !== -1) {
+        toks.push([val.slice(start, i), start]);
+        start = -1;
+      }
+    } else if (start === -1) start = i;
+  }
+  if (start !== -1) toks.push([val.slice(start), start]);
+  return toks;
+}
+
+// The findings of one transition or animation value: a time literal, a hand-written curve, a keyword, or anything
+// that is not a --time-f* or --ease-* token (or a calc of one --time-f* by a number).
+function motionCheckValue(value) {
+  const val = value.trim().replace(/!\s*important\s*$/i, "");
+  const out = [];
+  for (const [tok, off] of motionSplitValue(val)) {
+    const low = tok.toLowerCase();
+    if (MOTION_TIME_LIT.test(low)) out.push([off, `time literal ${tok} (use a --time-f* token)`]);
+    else if (low.startsWith("cubic-bezier(")) out.push([off, "hand-written bezier (use a --ease-* token)"]);
+    else if (low.startsWith("linear(")) out.push([off, "linear() easing list (use a --ease-* token)"]);
+    else if (low.startsWith("steps(") || low === "step-start" || low === "step-end") out.push([off, "step function (use a --ease-* token)"]);
+    else if (MOTION_EASE_KEYWORDS.has(low)) out.push([off, `plain keyword ${tok} (use a --ease-* token)`]);
+    else if (low.startsWith("var(")) {
+      if (!MOTION_VAR_OK.test(tok)) out.push([off, `var() that is not a --time-f* or --ease-* token: ${tok}`]);
+    } else if (low.startsWith("calc(")) {
+      if (!MOTION_CALC_OK.some((p) => p.test(tok))) out.push([off, `calc() that is not calc(var(--time-f*) * N): ${tok}`]);
+    } else if (low.includes("(") && MOTION_INNER_TIME.test(tok)) out.push([off, `time literal inside ${tok}`]);
+  }
+  return out;
+}
+
+// Every declaration of a comment-stripped stylesheet with its value offset and its selector chain.
+function motionCssDeclarations(clean) {
+  const n = clean.length;
+  const stack = [];
+  const decls = [];
+  let buf = 0;
+  let paren = 0;
+  const flush = (end) => {
+    const txt = clean.slice(buf, end);
+    if (stack.length === 0 || !txt.includes(":")) return;
+    if (txt.trimStart().startsWith("@")) return;
+    const k = txt.indexOf(":");
+    decls.push({ prop: txt.slice(0, k).trim(), value: txt.slice(k + 1), voff: buf + k + 1, sel: stack.filter(Boolean).join(" ") });
+  };
+  let i = 0;
+  while (i < n) {
+    const c = clean[i];
+    if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < n && clean[j] !== c && clean[j] !== "\n") j += clean[j] === "\\" ? 2 : 1;
+      i = j + 1;
+      continue;
+    }
+    if (c === "(") paren += 1;
+    else if (c === ")") paren = Math.max(0, paren - 1);
+    else if (paren === 0) {
+      if (c === "{") {
+        stack.push(clean.slice(buf, i).trim());
+        buf = i + 1;
+      } else if (c === "}") {
+        flush(i);
+        stack.pop();
+        buf = i + 1;
+      } else if (c === ";") {
+        flush(i);
+        buf = i + 1;
+      }
+    }
+    i += 1;
+  }
+  return decls;
+}
+
+function motionCssFile(label, text, report) {
+  const sc = motionScan(text, "css");
+  const mk = motionMarkers(sc);
+  for (const { prop, value, voff, sel } of motionCssDeclarations(sc.clean)) {
+    if (!MOTION_PROP.test(prop)) continue;
+    const dline = sc.lineOf(voff);
+    for (const [off, msg] of motionCheckValue(value)) {
+      const line = sc.lineOf(voff + off);
+      const hit = motionMarkerFor(mk.marked, line, dline);
+      if (hit) report.allowed.push(`${label}:${line}: ${hit[1]}`);
+      else report.findings.push(`${label}:${line}: ${msg} [${sel.slice(-60)}: ${prop}]`);
+    }
+  }
+  for (const [s] of mk.bare) report.findings.push(`${label}:${s}: a motion-allow marker without a reason`);
+}
+
+const MOTION_DART_PATTERNS = [
+  [/(?<![\w.])(?:const\s+)?Duration\s*\(/g, "raw Duration constructor (use AstrTime)"],
+  [/(?<![\w.])Curves\s*\.\s*\w+/g, "raw Curves constant (use AstrCurves)"],
+  [/(?<![\w.])Cubic\s*\(/g, "cubic constructor (use AstrCurves)"],
+  [/\b(?:milliseconds|seconds)\s*:\s*[-+]?\.?\d/g, "numeric milliseconds:/seconds: argument (use AstrTime)"],
+];
+function motionDartFile(label, text, report) {
+  const sc = motionScan(text, "dart", true);
+  const mk = motionMarkers(sc);
+  for (const [pat, msg] of MOTION_DART_PATTERNS)
+    for (const m of sc.clean.matchAll(pat)) {
+      const line = sc.lineOf(m.index);
+      const hit = motionMarkerFor(mk.marked, line);
+      if (hit) report.allowed.push(`${label}:${line}: ${hit[1]}`);
+      else report.findings.push(`${label}:${line}: ${msg}: ${sc.lineText(line).trim().slice(0, 100)}`);
+    }
+  for (const [s] of mk.bare) report.findings.push(`${label}:${s}: a motion-allow marker without a reason`);
+}
+
+const MOTION_TSX_KEY = /(?<![\w$.-])["']?(?:transition|animation)(?:-duration|-delay|-timing-function|Duration|Delay|TimingFunction)?["']?\s*:/g;
+const MOTION_TSX_TIME = /(?<![\w.$-])(\d+\.?\d*|\.\d+)\s*(ms|s)(?![\w])/gi;
+const MOTION_TIMER = /(?<![\w$.])(setTimeout|setInterval)\s*\(/g;
+const MOTION_TIME_TOKEN = /\bTIME\.f\d+\b/;
+// A bare 0 is the immediate (reduced-motion) delay, not a duration; every other numeric literal is a finding.
+const MOTION_NUM_LIT = /(?<![\w.$])(?!0(?![\d.]))\d+(\.\d+)?(?![\w.])/;
+
+function motionValueEnd(clean, i, inQuote) {
+  const limit = Math.min(clean.length, i + 600);
+  let depth = 0;
+  let j = i;
+  while (j < limit) {
+    const c = clean[j];
+    if (inQuote) {
+      if (c === inQuote || c === ";") return j;
+      j += 1;
+      continue;
+    }
+    if ("([{".includes(c)) depth += 1;
+    else if (")]}".includes(c)) {
+      if (depth === 0) return j;
+      depth -= 1;
+    } else if ((c === "," || c === ";") && depth === 0) return j;
+    else if ("\"'`".includes(c)) {
+      let k = j + 1;
+      while (k < limit && clean[k] !== c) k += clean[k] === "\\" ? 2 : 1;
+      j = k;
+    }
+    j += 1;
+  }
+  return j;
+}
+function motionSplitArgs(s) {
+  const args = [];
+  let depth = 0;
+  let cur = [];
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if ("\"'`".includes(c)) {
+      let k = i + 1;
+      while (k < s.length && s[k] !== c) k += s[k] === "\\" ? 2 : 1;
+      cur.push(s.slice(i, k + 1));
+      i = k + 1;
+      continue;
+    }
+    if ("([{".includes(c)) depth += 1;
+    else if (")]}".includes(c)) {
+      if (depth === 0) break;
+      depth -= 1;
+    }
+    if (c === "," && depth === 0) {
+      args.push(cur.join(""));
+      cur = [];
+    } else cur.push(c);
+    i += 1;
+  }
+  if (cur.join("").trim()) args.push(cur.join(""));
+  return args;
+}
+
+function motionTsxFile(label, text, report) {
+  const sc = motionScan(text, "tsx");
+  const mk = motionMarkers(sc);
+  const flag = (line, msg) => {
+    const hit = motionMarkerFor(mk.marked, line);
+    if (hit) report.allowed.push(`${label}:${line}: ${hit[1]}`);
+    else report.findings.push(`${label}:${line}: ${msg}: ${sc.lineText(line).trim().slice(0, 100)}`);
+  };
+  for (const m of sc.clean.matchAll(MOTION_TSX_KEY)) {
+    const valueStart = m.index + m[0].length;
+    const val = sc.clean.slice(valueStart, motionValueEnd(sc.clean, valueStart, sc.qmap[m.index] ?? ""));
+    for (const t of val.matchAll(MOTION_TSX_TIME)) flag(sc.lineOf(valueStart + t.index), `inline style time literal ${t[1]}${t[2]} (use TIME.f*)`);
+    for (const b of val.matchAll(/cubic-bezier\s*\(|linear\s*\(|steps\s*\(/g)) flag(sc.lineOf(valueStart + b.index), "inline style hand-written easing (use an --ease-* token)");
+  }
+  for (const m of sc.clean.matchAll(MOTION_TIMER)) {
+    const args = motionSplitArgs(sc.clean.slice(m.index + m[0].length, m.index + m[0].length + 2000));
+    if (args.length >= 2 && MOTION_NUM_LIT.test(args[1]) && !MOTION_TIME_TOKEN.test(args[1]))
+      flag(sc.lineOf(m.index), `${m[1]} with a numeric literal delay ${args[1].trim()} (use TIME.f*)`);
+  }
+  for (const [s] of mk.bare) report.findings.push(`${label}:${s}: a motion-allow marker without a reason`);
+}
+
+function motionTokenChecks() {
+  const report = { findings: [], allowed: [] };
+  const rel = (f) => relative(ROOT, f);
+  for (const css of ["src/components/app/app-ui.css", "src/components/docs/docs.css"]) {
+    motionCssFile(css, readFileSync(join(ROOT, css), "utf8"), report);
+    assert(report.findings.length === 0, `motion: free duration or curve in ${css}:\n  ${report.findings.join("\n  ")}`);
+  }
+  const tsx = [...walk(join(ROOT, "src/components/app")), ...walk(join(ROOT, "src/components/docs"))].filter((f) => f.endsWith(".tsx"));
+  assert(tsx.length > 10, "motion: expected the app and documentation TSX files");
+  for (const f of tsx) motionTsxFile(rel(f), readFileSync(f, "utf8"), report);
+  assert(report.findings.length === 0, `motion: free duration, delay or curve in a component:\n  ${report.findings.join("\n  ")}`);
+  const dart = walk(join(ROOT, "content/flutter")).filter((f) => f.endsWith(".dart") && !f.endsWith("/astr_time.dart"));
+  assert(dart.length > 10, "motion: expected the Flutter files in content/flutter");
+  for (const f of dart) motionDartFile(rel(f), readFileSync(f, "utf8"), report);
+  assert(report.findings.length === 0, `motion: free duration or curve in Flutter code (use AstrTime and AstrCurves):\n  ${report.findings.join("\n  ")}`);
+  ok(`motion: no free duration, delay or curve in app-ui.css, docs.css, ${tsx.length} TSX files or ${dart.length} Flutter files (astr_time.dart is the token home); ${report.allowed.length} marked exception(s)`);
+  for (const line of report.allowed) console.log(`     motion-allow ${line}`);
+}
+
+// Every component page needs a Timing section that holds a DocTiming, named in its meta section list.
+function timingPageChecks() {
+  const dir = join(ROOT, "content/components");
+  const pages = readdirSync(dir).filter((f) => f.endsWith(".mdx"));
+  assert(pages.length > 20, "timing: expected the component pages in content/components");
+  for (const name of pages) {
+    const raw = readFileSync(join(dir, name), "utf8");
+    const blankOut = (m) => m.replace(/[^\n]/g, " ");
+    const t = raw.replace(/```[\s\S]*?```/g, blankOut).replace(/\{\/\*[\s\S]*?\*\/\}/g, blankOut).replace(/<!--[\s\S]*?-->/g, blankOut);
+    const first = t.search(/<DocSection\b/);
+    const meta = first === -1 ? t : t.slice(0, first);
+    assert(/export\s+const\s+meta\b/.test(meta) && /\{\s*id:\s*"timing"/.test(meta), `components/${name}: the meta section list has no entry with id "timing"`);
+    const open = /<DocSection\b[^>]*\bid="timing"[^>]*>/.exec(t);
+    assert(open, `components/${name}: no <DocSection id="timing">`);
+    const end = t.indexOf("</DocSection>", open.index + open[0].length);
+    const body = t.slice(open.index + open[0].length, end === -1 ? t.length : end);
+    assert(/<DocTiming(\s|\/|>)/.test(body), `components/${name}: the Timing section holds no <DocTiming>`);
+  }
+  ok(`timing: ${pages.length} component pages each have a Timing section with a DocTiming`);
+}
+
 // ---------------------------------------------------------------- static ----
 function staticChecks() {
   const css = readFileSync(GLOBALS);
@@ -363,6 +749,8 @@ function staticChecks() {
   timePortChecks();
   timeDartChecks();
   timePageChecks();
+  motionTokenChecks();
+  timingPageChecks();
 
   for (const name of ["introduction", "colour-stops", "opacity-ladder", "gradients", "spacing", "typography", "layout", "components", "sky-science", "zone-scale", "light-pollution", "sky-brightness", "sky-states", "weather-clouds", "planets-sky", "graphs", "offline", "catalogue-paths"]) {
     const src = readFileSync(join(ROOT, `content/${name}.mdx`), "utf8");
