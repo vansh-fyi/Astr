@@ -133,7 +133,7 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     controls: [{ kind: "segment", key: "shape", label: "Shape", options: [{ value: "ring", label: "Ring" }, { value: "logo", label: "Logo" }] }, { kind: "toggle", key: "still", label: "Still preview" }], initial: { shape: "ring", still: false },
     preview: (v) => <AppSpinner shape={v.shape as SpinnerShape} still={Boolean(v.still)} />,
     react: (v) => `<AppSpinner${v.shape === "logo" ? ' shape="logo"' : ""} still={${v.still}} />`,
-    flutter: (v) => `const AstrSpinner(${v.shape === "logo" ? "shape: AstrSpinnerShape.logo" : ""})\n// Reduced motion follows MediaQuery.disableAnimations.${v.shape === "logo" ? "\n// AstrSpinnerShape.logo is not yet mirrored in Flutter." : ""}`,
+    flutter: (v) => `const AstrSpinner(${v.shape === "logo" ? "\n  shape: AstrSpinnerShape.logo,\n  logo: AssetImage('assets/icons/astr/astr-mark.png'),\n" : ""})\n// Reduced motion follows MediaQuery.disableAnimations: the mark stands still.`,
   },
   pill: {
     controls: [{ kind: "toggle", key: "quiet", label: "Quiet" }, { kind: "segment", key: "text", label: "Label", options: options("zone", "selected") }], initial: { quiet: false, text: "zone" },
