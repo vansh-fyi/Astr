@@ -101,10 +101,6 @@ class AstrPressState {
   /// (`transition: box-shadow var(--time-f21)`). Colour and glow have no
   /// distance and keep their step under reduced motion.
   Duration get glowDuration => AstrTime.f21;
-
-  /// Transitional alias of [glowDuration] for the list row, which moves to
-  /// [moveDuration] and [glowDuration] in the next commit; removed there.
-  Duration get duration => glowDuration;
 }
 
 /// The shared state machine of every pressable component. It tracks hover,

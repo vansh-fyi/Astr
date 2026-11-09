@@ -7,6 +7,7 @@ import 'astr_opacity.dart';
 import 'astr_roles.dart';
 import 'astr_screen.dart';
 import 'astr_spacing.dart';
+import 'astr_time.dart';
 import 'astr_widgets.dart';
 
 /// Caller-formatted values for one hour; the caller decides which hour is now.
@@ -198,9 +199,9 @@ class AstrListRow extends StatelessWidget {
           )
         : glass;
 
-    Widget cell(AstrPressState state) => AnimatedContainer(
-          duration: state.duration,
-          curve: Curves.easeOutCubic,
+    Widget cell(AstrPressState state, Duration duration) => AnimatedContainer(
+          duration: duration,
+          curve: AstrCurves.orbitOut,
           constraints: const BoxConstraints(minHeight: AstrSize.touchTarget),
           padding: const EdgeInsets.symmetric(
               horizontal: AstrSpace.f13, vertical: AstrSpace.f8),
@@ -265,7 +266,7 @@ class AstrListRow extends StatelessWidget {
         );
 
     if (onPressed == null && onLongPress == null) {
-      final Widget still = cell(AstrPressState(enabled: enabled, still: true));
+      final Widget still = cell(AstrPressState(enabled: enabled, still: true), Duration.zero);
       return Semantics(
         container: true,
         selected: selected ? true : null,
@@ -283,19 +284,19 @@ class AstrListRow extends StatelessWidget {
       builder: (BuildContext context, AstrPressState state) =>
           TweenAnimationBuilder<double>(
         tween: Tween<double>(end: state.lift(AstrSpace.f2)),
-        duration: state.duration,
-        curve: Curves.easeOutCubic,
+        duration: state.moveDuration,
+        curve: AstrCurves.orbitOut,
         builder: (BuildContext context, double dy, Widget? child) =>
             Transform.translate(offset: Offset(0, dy), child: child),
         child: AnimatedScale(
           scale: state.scale,
-          duration: state.duration,
-          curve: Curves.easeOutCubic,
+          duration: state.moveDuration,
+          curve: AstrCurves.orbitOut,
           child: AstrFocusRing(
               visible: state.focused,
               color: c,
               radius: radius,
-              child: cell(state)),
+              child: cell(state, state.glowDuration)),
         ),
       ),
     );

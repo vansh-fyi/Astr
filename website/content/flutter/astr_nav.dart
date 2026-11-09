@@ -7,6 +7,7 @@ import 'astr_layout.dart';
 import 'astr_opacity.dart';
 import 'astr_roles.dart';
 import 'astr_spacing.dart';
+import 'astr_time.dart';
 
 /// One tab of the bottom bar.
 class AstrNavTab {
@@ -139,9 +140,10 @@ class _AstrNavItem extends StatelessWidget {
             ),
             ExcludeSemantics(
               child: AnimatedDefaultTextStyle(
-                duration: (MediaQuery.maybeDisableAnimationsOf(context) ?? false)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 300),
+                // Colour and glow have no distance, so they take step f21 and
+                // keep it under reduced motion, as `.app-navbar-tab` does.
+                duration: AstrTime.f21,
+                curve: AstrCurves.orbitOut,
                 style: AstrText.micro.copyWith(
                   color: active ? AstrRoles.text : AstrRoles.muted,
                   shadows: active

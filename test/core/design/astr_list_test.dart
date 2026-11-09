@@ -11,6 +11,7 @@ import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_opacity.dart';
 import 'package:astr/core/design/astr_roles.dart';
 import 'package:astr/core/design/astr_spacing.dart';
+import 'package:astr/core/design/astr_time.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -218,6 +219,67 @@ void main() {
         expect(_box(tester).top, rest.top - (still ? 0 : AstrSpace.f2));
       });
     }
+
+    group('timing', () {
+      for (final bool still in <bool>[false, true]) {
+        testWidgets(
+            'lift and squeeze take f13, the glow takes f21, on orbit out${still ? ' (still: glow only)' : ''}',
+            (WidgetTester tester) async {
+          await tester.pumpWidget(
+              _host(AstrListRow(title: 'Paris', onPressed: () {}), still: still));
+          final AnimatedScale scale =
+              tester.widget<AnimatedScale>(_inside<AnimatedScale>(_row));
+          final TweenAnimationBuilder<double> lift = tester
+              .widget<TweenAnimationBuilder<double>>(
+                  _inside<TweenAnimationBuilder<double>>(_row).first);
+          final AnimatedContainer cell = tester
+              .widget<AnimatedContainer>(_inside<AnimatedContainer>(_row).first);
+          final Duration move = still ? Duration.zero : AstrTime.f13;
+          expect(scale.duration, move);
+          expect(scale.curve, AstrCurves.orbitOut);
+          expect(lift.duration, move);
+          expect(lift.curve, AstrCurves.orbitOut);
+          expect(cell.duration, AstrTime.f21);
+          expect(cell.curve, AstrCurves.orbitOut);
+        });
+      }
+
+      testWidgets('a row with no callback does not animate at all',
+          (WidgetTester tester) async {
+        await tester.pumpWidget(_host(const AstrListRow(title: 'Paris')));
+        expect(
+            tester
+                .widget<AnimatedContainer>(
+                    _inside<AnimatedContainer>(_row).first)
+                .duration,
+            Duration.zero);
+      });
+
+      testWidgets('the squeeze lands within f13 and the glow within f21',
+          (WidgetTester tester) async {
+        await tester.pumpWidget(_host(AstrListRow(
+            title: 'Paris', tone: AstrTone.auroraGreen, onPressed: () {})));
+        final TestGesture gesture =
+            await tester.startGesture(tester.getCenter(_row));
+        await tester.pump(kPressTimeout);
+        await tester.pump(); // the controllers start on the next frame
+        await tester.pump(AstrTime.f13);
+        final double squeezed = _box(tester).height;
+        await tester.pumpAndSettle();
+        expect(squeezed, closeTo(_box(tester).height, 0.01));
+        expect(_decoration(tester).boxShadow, isNotNull);
+
+        await gesture.up();
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(AstrTime.f13);
+        final double released = _box(tester).height;
+        await tester.pump(AstrTime.f21);
+        expect(released, closeTo(_box(tester).height, 0.01));
+        expect(tester.hasRunningAnimations, isFalse);
+        expect(released, greaterThan(squeezed));
+      });
+    });
 
     testWidgets(
         'shows a focus ring in its tone from the keyboard and activates',

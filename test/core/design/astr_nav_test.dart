@@ -12,6 +12,7 @@ import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_layout.dart';
 import 'package:astr/core/design/astr_nav.dart';
 import 'package:astr/core/design/astr_spacing.dart';
+import 'package:astr/core/design/astr_time.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -204,6 +205,75 @@ void main() {
       await tester.tap(_tiles.first);
       await tester.tap(_tiles.last);
       expect(calls, <String>['location', 'date', 'previous', 'next']);
+    });
+  });
+
+  group('AstrNavBar tab label timing', () {
+    Future<AnimatedDefaultTextStyle> label(WidgetTester tester, {required bool still}) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: still),
+            child: Scaffold(
+              body: AstrNavBar(
+                tabs: const <AstrNavTab>[
+                  AstrNavTab(label: 'Home', icon: Icons.home),
+                  AstrNavTab(label: 'Objects', icon: Icons.star),
+                  AstrNavTab(label: 'Forecast', icon: Icons.cloud),
+                  AstrNavTab(label: 'Settings', icon: Icons.settings),
+                ],
+                currentIndex: 0,
+                onSelect: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      return tester.widget<AnimatedDefaultTextStyle>(
+          find.ancestor(of: find.text('Home'), matching: find.byType(AnimatedDefaultTextStyle)).first);
+    }
+
+    testWidgets('colour and glow take f21 on orbit out', (WidgetTester tester) async {
+      final AnimatedDefaultTextStyle text = await label(tester, still: false);
+      expect(text.duration, AstrTime.f21);
+      expect(text.curve, AstrCurves.orbitOut);
+    });
+
+    testWidgets('reduced motion keeps colour and glow at f21 (nothing moves)', (WidgetTester tester) async {
+      final AnimatedDefaultTextStyle text = await label(tester, still: true);
+      expect(text.duration, AstrTime.f21);
+      expect(text.curve, AstrCurves.orbitOut);
+    });
+
+    testWidgets('changing the active tab lights the label within f21', (WidgetTester tester) async {
+      int current = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (BuildContext context, StateSetter setState) => AstrNavBar(
+                tabs: const <AstrNavTab>[
+                  AstrNavTab(label: 'Home', icon: Icons.home),
+                  AstrNavTab(label: 'Objects', icon: Icons.star),
+                  AstrNavTab(label: 'Forecast', icon: Icons.cloud),
+                  AstrNavTab(label: 'Settings', icon: Icons.settings),
+                ],
+                currentIndex: current,
+                onSelect: (int i) => setState(() => current = i),
+              ),
+            ),
+          ),
+        ),
+      );
+      final Finder objects = find.ancestor(of: find.text('Objects'), matching: find.byType(AnimatedDefaultTextStyle)).first;
+      final Color before = tester.widget<AnimatedDefaultTextStyle>(objects).style.color!;
+      await tester.tap(find.text('Objects'), warnIfMissed: false);
+      await tester.pump();
+      await tester.pump(); // the controller starts on the next frame
+      await tester.pump(AstrTime.f21);
+      await tester.pump(AstrTime.f21);
+      expect(tester.widget<AnimatedDefaultTextStyle>(objects).style.color, isNot(before));
+      await tester.pumpAndSettle();
     });
   });
 
