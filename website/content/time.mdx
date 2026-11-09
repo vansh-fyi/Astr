@@ -290,12 +290,12 @@ What the adoption did, in order. Each step says where it is:
 7. Done, with one limit. The sheet and the dialog open and close over f55 through one explicit animation style (`showAstrSheet` and `showAstrDialogResult`), and the dialog fade takes the orbit-out and orbit-in curves. Flutter 3.35 reads only the two durations from that style for a modal sheet, so the sheet's slide and scrim stay on the framework's own curves: the sheet takes the step, not the curve. Drawing the slide on the orbit curves would need a custom route, which is not done. The snap between the sheet's shares also runs on the framework's own simulation, not on a step.
 8. Not done, the screens' work. The router's Home transition is still a plain 300 ms fade with no curve, a screen-level number outside the design components. No screen composes `AstrStartupHandoff`, so the startup route fades out and Home fades in with no dimmed Home and no logo loader between them. No screen chooses `AstrSpinnerShape.logo`, and `AstrConditionsCard` does not pass `compact` to the cloud bar, so no screen shows the compact form. `BootstrapHost` and `SplashScreen` draw `AstrStartup` with the transparent mark and nothing more. These are for the owner to decide and are not done here.
 
-**Timing lines for the pages the first adoption left out.** The Pressable, Sheet and Screen pages were not edited when the lines below were proposed. They now have their Timing sections, which say:
+**Timing lines for the pages the first adoption left out.** The Pressable, Sheet and Screen pages (the startup has since moved to [its own page](/components/startup)) were not edited when the lines below were proposed. They now have their Timing sections, which say:
 
 <DocTable
   head={["Page", "What its Timing section says now"]}
   rows={[
-    ["Screen", "On the time ladder the introduction ends at 1752 ms and the exit ends at 2160 ms at the earliest, with the step and curve of every part of the startup, the hand-off and the logo loader; see [Time](/time#startup)."],
+    ["Startup", "On the time ladder the introduction ends at 1752 ms and the exit ends at 2160 ms at the earliest, with the step and curve of every part of the startup, the hand-off and the logo loader; see [Time](/time#startup). The Screen page now says it is static."],
     ["Pressable", "Press, hover and focus feedback take f13 or f21 on `--ease-orbit-out`; reduced motion removes the movement and keeps the glow. The focus ring is drawn at once."],
     ["Sheet", "The proposed line, a snap between shares at f55 on `--ease-orbit-in-out`, is not applied: the web sheet has no snaps and the Flutter snap is the framework's own. What the page states is the Flutter open and close over f55, with the slide on the framework's curve (step 7 above)."],
   ]}

@@ -41,6 +41,7 @@ export const DOCS_GROUPS = [
     name: "Layout and data",
     links: [
       { href: "/components/screen", label: "Screen" },
+      { href: "/components/startup", label: "Startup" },
       { href: "/components/list-row", label: "List row" },
       { href: "/components/choice-group", label: "Choice group" },
       { href: "/components/readout", label: "Readout" },

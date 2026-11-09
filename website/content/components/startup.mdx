@@ -1,0 +1,97 @@
+export const meta = {
+  title: "Startup", group: "Components",
+  description: "The startup screen: the Astr mark, a ring and the wordmark in a short brand introduction, the real status, and the hand-off to a dimmed Home with the logo loader.",
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
+};
+
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="startup" /></Gallery></DocSection>
+<DocSection id="variants" title="Variants" description="Pick a state with the controls and replay the sequence. The preview and both code blocks follow.">
+
+**Startup.** The startup composition is a screen of its own, and it is the one startup presentation: the bootstrap host and the routed startup both draw it, and no screen draws its own loader. On the web it is `AppStartup`, and it shows only the Astr mark with no container (`/astr-mark.png`, the app icon's own pixels with its square ground made transparent), a ring, the wordmark and the shared status, on the Moffat glow in deep space 900 (`gradient-moffat`) over a space grey 950 ground. It has no loader inside: the star is gone, and the loading mark that follows the startup is the logo shape of the spinner, shown in the hand-off below. It plays a short brand introduction, in the owner's words: the logo fades in, shrinks a little with a bounce while a deep space ring pulses outward from it as if the logo tapped it, the Astr wordmark in the heading face fades in below the logo as the ring starts, and then the whole screen fades out to Home. The logo is the actual icon and is never redrawn, rotated or recoloured.
+
+The wordmark is type step 2 (26) in Satoshi 700, f3 under the mark and pulled up by f21 to cancel the transparent margin inside the mark image. The status line is optional, at type step minus two (10), f34 below the brand.
+
+This supersedes two lines of the Phase 10 startup specification ("no spring, bounce" and "no minimum splash time"): the introduction is a fixed brand sequence of 1752 ms, and the exit fade ends 2160 ms after the first frame at the earliest. The app still waits for nothing except that introduction and its own readiness. Every duration in the timeline is a step of the Time ladder and every curve is one of its curves (see [Time](/time#startup)); the timeline is the behaviour of the web components, adopted at the owner's request. The dip depth, the damping ratio, the delays and the ring size remain the owner's to change.
+
+<DocTable head={["Window", "What moves", "Step, curve and token"]} rows={[
+  ["0 to 408 ms", "The logo fades in", "f55, `--ease-orbit-out`"],
+  ["408 to 504 ms", "The logo dips, the tap: a scale from 1 to $\\varphi^{-1} = 0.618$ (89 to 55)", "f21 from f55, `--ease-orbit-out`; `--phi-inverse`"],
+  ["504 to 1344 ms", "The logo springs back to scale 1 with one overshoot, peak about 1.10", "f89, `--ease-spring`, which is valid only at f89, from $t_{\\text{release}}$"],
+  ["504 to 1344 ms", "The ring pulses out from the logo and fades", "f89; growth on `--ease-orbit-out` from `--spacing-f89` to `--container-f233`, stroke `--spacing-f2` in `--c-accent`, colour along the Mag ladder from `--mag-2` to the transparent endpoint on `linear`"],
+  ["504 to 912 ms", "The wordmark fades in below the logo", "f55, `--ease-orbit-out`"],
+  ["From 912 ms", "The real status shows while the app is not ready, and fades away once it is", "f55, `--ease-orbit-out` in and `--ease-orbit-in` away; type step minus two; `--spacing-f34` below the brand"],
+  ["1344 to 1752 ms", "The finished brand holds", "f55 of stillness"],
+  ["1752 ms onward", "The finished brand holds with the status until the caller says the app is ready", "The introduction ends at 1752 ms and never ends sooner"],
+  ["Exit, 408 ms", "The whole screen fades out; `onLeaving` is called as it starts and `onFinished` once when it ends", "f55, `--ease-orbit-in-out`; starts when 1752 ms has passed and ready is true, so the end is 2160 ms at the earliest"],
+]} />
+
+The sums are $t_{\text{release}} = 408 + 96 = 504$, $t_{\text{ring}} = 504 + 840 = 1344$, $t_{\text{end}} = 1344 + 408 = 1752$, and the earliest end of the exit is $1752 + 408 = 2160$. The wordmark's space, the ring's room and the logo's box are laid out from the first frame, so nothing jumps while the sequence runs; the dip and the ring never move the layout. Under reduced motion nothing animates: the final brand shows at once with no ring, and a ready app finishes at once with no fade. Without ready and onFinished the composition plays and holds, as the bootstrap recovery and these examples use it.
+
+**The hand-off.** The loader is not part of the startup. When the exit starts (`onLeaving`), the Home screen is dimmed with the Dialog's scrim (`--fill`, the colour the Dialog's barrier uses) and the logo loader, `AppSpinner` with `shape="logo"` (see [Spinner](/components/spinner)), is centred over it. The scrim and the loader fade in over f55 on `--ease-orbit-in-out` as the startup fades out. The scrim and the centring belong to this hand-off, not to the spinner, which has no scrim prop. The caller mounts the dimmed layer from `onLeaving` and removes the startup at `onFinished`; the example below, and the one on [Time](/time#startup), are composed that way from `AppStartup` and `AppSpinner` with no override. Turn on App is ready in the example and the placeholder Home appears under the dimmed scrim with the logo loader at its centre. Under reduced motion the dimmed Home and the still logo show at once.
+
+The caller passes the step that is really running (Loading sky data, Finding your location, or Preparing Astr for another real step) and says ready when the app is usable. The exit begins only once both the sequence has run and the app is ready, so a slow start holds the finished brand with the real status instead of cutting off, and a fast start still plays the whole introduction. With no step named, only the brand shows. A failure that stops initialization replaces the step with the shared error status, Retry appears only when retrying can recover, and a failure never exits, even when ready is true. On a short screen or at large text the composition scrolls instead of clipping, and the message wraps.
+
+<Playground name="startup" />
+
+These are documentation examples, and the browser frame stands in for a phone screen. Flutter draws the same sequence: `AstrStartup` is the mirror of `AppStartup`, built from `AstrTime` and `AstrCurves` (a 1752 ms introduction, a 408 ms exit, the spring, the Moffat glow in deep space 900, the mark with no container and no loader), and `AstrStartupHandoff` is the mirror of the hand-off composition. In the app, `BootstrapHost` (`lib/app/bootstrap.dart`) draws `AstrStartup` only when required bootstrap work (time zones, localization or storage) fails or is retried: Preparing Astr while a retry runs, then Astr couldn’t start. Try again. with Retry if it fails. A first attempt that succeeds stays behind the static native launch screen and draws no startup frame of its own; the first Flutter frame is the app, which opens the startup route. The startup route (`SplashScreen`, `lib/features/splash/presentation/splash_screen.dart`) draws `AstrStartup` from the app's real startup state: Loading sky data while the bundled ephemeris loads, Finding your location while the current location is acquired, and nothing once Astr is usable. It passes `ready` when the app is usable, that is when the location attempt has ended with a place or with the shell's manual and last-known choice, and an `onFinished` that sets the session flag `StartupIntroNotifier` (below). The router leaves the startup route only when the app is usable and the flag is set, so the sequence always plays once, even when the app is usable at once, and it never waits for sky data, weather or zones. Terms come first, so on a first-ever launch the sequence plays after Terms. A failure shows the error with Retry and never exits. The startup route does not compose `AstrStartupHandoff` yet: Home appears through the shell route's 300 ms fade page transition, a screen-level number outside the design components, with none under reduced motion, so the screen fades out and Home fades in, with no dimmed Home and no logo loader between them. Both screens pass the transparent mark, `assets/icons/astr/astr-mark.png`. Before Flutter runs, the platform's static native launch screen shows; it claims no progress and is a plain deep space ground with no mark, so the logo first appears in the Flutter startup; on Android 12 and later the system also draws the launcher icon, which is the actual Astr icon. No Lottie remains on the startup path.
+</DocSection>
+<DocSection id="implementation" title="Implementation" description="The React tab is this site's own component, the same source that draws the preview, styled by the CSS below it. The Flutter tab is the Dart a screen builds it with, from the app's tokens.">
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_screen.dart" symbols={["AstrStartup", "AstrStartupRingPainter", "AstrStartupHandoff"]} />}>
+<ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AppStartup"]} />
+<ReactExcerpt file="src/components/app/component-playgrounds.tsx" symbols={["StartupPreview"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-startup", ".app-startup-sky", ".app-startup-body", ".app-startup-brand", ".app-startup-mark", ".app-startup-logo", ".app-startup-ring", ".app-startup-name", ".app-startup-status", ".app-startup-status .app-body", ".app-startup-wait", ".app-startup-wait-in", ".app-startup.is-ready .app-startup-wait", ".app-startup.is-leaving", ".app-startup.is-still .app-startup-logo", ".app-startup.is-still .app-startup-ring", ".app-startup.is-still .app-startup-wait", "@keyframes app-startup-in", "@keyframes app-startup-out", "@keyframes app-startup-dip", "@keyframes app-startup-release", "@keyframes app-startup-ring-grow", "@keyframes app-startup-ring-fade", ".app-handoff", ".app-handoff-home", ".app-handoff-loading"]} />
+</CodeTabs>
+<SourceExcerpt file="lib/features/splash/presentation/providers/startup_intro_provider.dart" symbols={["StartupIntroNotifier"]} />
+
+On the web, `AppStartup` builds its timeline in `app-ui.css` from the Time tokens: every duration is a `--time-f*`, every curve an `--ease-*`, and a delay is a sum of ladder steps, written once as `--t-release` (f55 + f21) and `--t-status`. Its two lengths in `app-widgets.tsx` are sums of the same steps (`STARTUP_SEQUENCE_MS` is f55 + f21 + f89 + f55, 1752 ms, and `STARTUP_EXIT_MS` is f55). The hand-off is not a prop: the caller composes it, as `StartupHandoff` does on the [Time](/time#startup) page.
+
+Flutter mirrors it. `AstrStartup` is an `AstrScreen` outside the shell. Its body adds the bottom inset to the f21 padding. One sequence controller of f55 + f21 + f89 + f55 (1752 ms) drives the logo, the wordmark, the status and the ring from `AstrTime` and `AstrCurves`, and an exit controller of `AstrTime.f55` starts when the sequence has completed and `ready` is true; the whole screen fades with a `FadeTransition` on `AstrCurves.orbitInOut` so Home shows through, `onLeaving` is called once as it starts and `onFinished` once when it ends. The wordmark's f21 pull-up is a render object that shortens its box, so the status line below it moves up with it. Flutter takes the logo as an image, and the app passes `AssetImage('assets/icons/astr/astr-mark.png')`, the same pixels as the web's `/astr-mark.png`, with the ground transparent. The ground is space grey 950 with `AstrGradients.moffat` in deep space 900 at full strength; the extinction sky, the star and the 1450 ms and 300 ms lengths are gone.
+
+`AstrStartupHandoff` composes the hand-off as the web's `StartupHandoff` does: the `home` widget under the startup, and when the exit starts the Dialog's scrim (`AstrRoles.fill`, the colour of the barrier of `AstrDialog`) with the logo `AstrSpinner` centred on it, fading in over `AstrTime.f55` on `AstrCurves.orbitInOut` as the startup fades out. The scrim is the hand-off's, not the spinner's. The startup is removed when it has finished and the dimmed Home and the loader stay until the caller replaces them. Under reduced motion the dimmed Home and the still logo show at once.
+</DocSection>
+<DocSection id="api" title="API reference" description="The parameters of the startup screen on the web and in Flutter, and of the Flutter hand-off composition."><DocTable head={["Component", "Parameters", "Meaning"]} rows={[
+  ["AppStartup / AstrStartup", "logo; status", "The Astr mark with no container (web default `/astr-mark.png`; Flutter takes the image, and the app passes `assets/icons/astr/astr-mark.png`, the same pixels). status is the real step running now, optional, drawn at type step minus two on the web; none shows no message."],
+  ["AppStartup / AstrStartup", "failure, onRetry, retryLabel = Retry", "A failure that stops initialization replaces the step; Retry only with onRetry. A failure never exits."],
+  ["AppStartup / AstrStartup", "ready = false", "The app is usable. The exit may begin once the sequence has run and ready is true; a slow start holds the finished brand with the real status."],
+  ["AppStartup / AstrStartup", "onLeaving", "Optional. Called once as the exit starts, also under reduced motion where the exit is at once, so the caller can mount the hand-off: the dimmed Home and the logo loader. Flutter calls it after the frame, so the caller may set state in it."],
+  ["AstrStartupHandoff", "home, logo; status, failure, onRetry, retryLabel, ready, onFinished", "Flutter's composition of the hand-off (the web's `StartupHandoff` example): `home` under the startup, and as the exit starts the Dialog scrim (`AstrRoles.fill`) with the logo `AstrSpinner` centred, fading in over f55 on `AstrCurves.orbitInOut`. The other parameters go to the startup. The startup is removed when it has finished."],
+  ["AppStartup / AstrStartup", "onFinished", "Called once when the exit fade ends, or at once under reduced motion. Without ready and onFinished the composition plays and holds."],
+  ["AppStartup", "still = false", "Optional still browser preview, the final brand at once; Flutter follows MediaQuery.disableAnimations."],
+]} /></DocSection>
+<DocSection id="tokens" title="Design tokens" description="The startup and its hand-off take these tokens. The frame's own tokens are on the Screen page."><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Startup ground", "--color-space-grey-950", "AstrColors.spaceGrey[950]", "AstrStartup draws it (BootstrapHost and SplashScreen)"],
+  ["Startup glow", "`gradient-moffat` in --color-deep-space-900", "AstrGradients.moffat, AstrColors.deepSpace[900]", "AstrStartup draws it at full strength, with no extinction sky (BootstrapHost and SplashScreen)"],
+  ["Startup logo", "--spacing-f89, no container", "AstrSize.markLarge", "AstrStartup draws the mark with no container and no clip; BootstrapHost and SplashScreen pass assets/icons/astr/astr-mark.png"],
+  ["Startup wordmark", "--text-s2, Satoshi 700", "AstrText.display(2)", "AstrStartup draws AstrText.display(2)"],
+  ["Startup gaps", "--spacing-f3, --spacing-f21, --spacing-f34", "AstrSpace.f3, f21, f34", "Logo to name, the name's pull-up that cancels the image margin, and brand to status. AstrStartup uses all three, the pull-up as a real shortening of the column"],
+  ["Startup step", "--text-s-2, --c-muted, --container-f377", "AstrType.style(-2) at weight 400, AstrRoles.muted, AstrLayout.w377", "AstrStartup draws the status at this step"],
+  ["Startup logo dip", "--phi-inverse (scale 0.618)", "AstrSize.mark over AstrSize.markLarge", "A scale to 0.618, 89 to 55. AstrStartup dips by that ratio over AstrTime.f21 from AstrTime.f55"],
+  ["Startup ring", "--spacing-f89 to --container-f233, --spacing-f2, --c-accent, --mag-2 to --mag-10", "AstrSize.markLarge to AstrLayout.w233, AstrSpace.f2, AstrRoles.accent, Mag.m2 to Mag.m10", "Pulse outward from the logo, fading to the transparent endpoint"],
+  ["Startup durations", "--time-f55 (logo in, wordmark, status, exit, hand-off), --time-f21 (dip), --time-f89 (release, ring)", "AstrTime.f55, AstrTime.f21, AstrTime.f89", "AstrStartup uses them for the fades, the dip, the release, the ring and the exit. Off under reduced motion"],
+  ["Startup curves", "--ease-orbit-out, --ease-orbit-in-out, --ease-orbit-in (the status leaving), --ease-spring (valid only at f89), linear for the Mag fade", "AstrCurves.orbitOut, orbitInOut, orbitIn, spring, linear", "AstrStartup uses them; no Curves.* remains in it"],
+  ["Hand-off scrim", "--fill", "AstrRoles.fill", "The colour of the Dialog's barrier. AstrStartupHandoff dims Home with it; the app's startup route does not compose it yet"],
+  ["Hand-off loader", "AppSpinner shape logo, --spacing-f55", "AstrSpinner(shape: AstrSpinnerShape.logo, logo: ...)", "Centred over the dimmed Home by AstrStartupHandoff (see the Spinner page)"],
+]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  note="On the time ladder the introduction ends at 1752 ms and the exit ends at 2160 ms at the earliest; see [Time](/time#startup)."
+  rows={[
+    { moves: "The logo fades in", step: "f55", curve: "orbit-out" },
+    { moves: "The logo dips, the tap, from the end of the fade", step: "f21", curve: "orbit-out" },
+    { moves: "The logo springs back to its size", step: "f89", curve: "spring" },
+    { moves: "The ring grows out from the logo", step: "f89", curve: "orbit-out" },
+    { moves: "The ring stroke fades along the Mag ladder", step: "f89", curve: "linear" },
+    { moves: "The wordmark fades in", step: "f55", curve: "orbit-out" },
+    { moves: "The status line fades in while the app is not ready", step: "f55", curve: "orbit-out" },
+    { moves: "The status line fades away", step: "f55", curve: "orbit-in" },
+    { moves: "The exit: the whole screen fades out to Home", step: "f55", curve: "orbit-in-out" },
+    { moves: "The hand-off: the dimmed Home and the logo loader fade in", step: "f55", curve: "orbit-in-out" },
+    { moves: "The logo loader rises and settles, each way", step: "f89", curve: "orbit-in-out" },
+    { moves: "The logo loader turns once about the vertical axis", step: "f55", curve: "orbit-in-out" },
+  ]}
+  reduced="Reduced motion shows the finished brand at once and the exit at once."
+/>
+
+</DocSection>
