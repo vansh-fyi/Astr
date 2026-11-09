@@ -27,6 +27,12 @@ enum AstrSpinnerShape {
 
   /// The startup loading mark: a 21 star. Startup only (D-13).
   star,
+
+  /// The logo loader (`logo` on `AppSpinner`): the mark itself, rising,
+  /// settling and turning, with no container. It is the loader shown over the
+  /// dimmed screen when startup hands over to Home. The mark is the image
+  /// given as `logo`, never redrawn or recoloured.
+  logo,
 }
 
 /// The loading mark (`.app-spinner`), in the accent and read as "Loading".
@@ -34,12 +40,28 @@ enum AstrSpinnerShape {
 /// and a quarter gap, painted here so its period is ours; [AstrSpinnerShape.star]
 /// is the shared 21 star glyph. Both turn once per step f89 ([AstrTime.f89],
 /// 840 ms) on a linear curve, as `app-spin` does on the web, and hold still
-/// when the platform asks for reduced motion. Both keep their name, so the
-/// meaning never depends on movement or hue.
+/// when the platform asks for reduced motion.
+///
+/// [AstrSpinnerShape.logo] draws [logo] at [AstrSize.mark], bare (no clip, no
+/// decoration), as `.app-spinner.is-logo` does. It rises [AstrSpace.f13] over
+/// [AstrTime.f89] and settles back over [AstrTime.f89], each on
+/// [AstrCurves.orbitInOut], then turns once about the vertical axis in
+/// [AstrTime.f55] on the same curve, in a perspective of [AstrLayout.w233].
+/// The cycle is f89 + f89 + f55, 2088 ms, and repeats with no pause. Under
+/// reduced motion the mark stands at rest, as `animation: none` does on the
+/// web. [logo] is a parameter, so the component names no asset; the app gives
+/// it the transparent Astr mark.
+///
+/// Every shape keeps its name, so the meaning never depends on movement or hue.
 class AstrSpinner extends StatefulWidget {
-  const AstrSpinner({super.key, this.shape = AstrSpinnerShape.ring});
+  const AstrSpinner({super.key, this.shape = AstrSpinnerShape.ring, this.logo})
+      : assert(shape != AstrSpinnerShape.logo || logo != null,
+            'AstrSpinnerShape.logo needs the logo image');
 
   final AstrSpinnerShape shape;
+
+  /// The mark drawn by [AstrSpinnerShape.logo]; unused by the other shapes.
+  final ImageProvider? logo;
 
   @override
   State<AstrSpinner> createState() => _AstrSpinnerState();
@@ -47,16 +69,56 @@ class AstrSpinner extends StatefulWidget {
 
 class _AstrSpinnerState extends State<AstrSpinner>
     with SingleTickerProviderStateMixin {
-  // One turn per step f89 on a linear curve, as `app-spin var(--time-f89)
-  // linear infinite` on the web (the Spinner page, the Time page).
+  // The ring and the star turn once per step f89 on a linear curve, as
+  // `app-spin var(--time-f89) linear infinite` on the web (the Spinner page,
+  // the Time page); the logo runs one cycle of f89 + f89 + f55, as
+  // `app-spinner-logo-rise` does.
+  static Duration _periodOf(AstrSpinnerShape shape) =>
+      shape == AstrSpinnerShape.logo
+          ? AstrTime.times(AstrTime.f89, 2) + AstrTime.f55
+          : AstrTime.f89;
+
   late final AnimationController _turn =
-      AnimationController(vsync: this, duration: AstrTime.f89);
+      AnimationController(vsync: this, duration: _periodOf(widget.shape));
   late final Animation<double> _turns =
       _turn.drive(CurveTween(curve: AstrCurves.linear));
 
+  // The logo's cycle as fractions of its period, weighted by the ladder steps
+  // so the keyframe offsets are the web's 40.23 and 80.46 percent: it rises
+  // (f89), settles (f89) and rests (f55) while it turns (f55) after resting
+  // for the two f89 steps.
+  static double _ms(Duration d) => d.inMilliseconds.toDouble();
+
+  late final Animation<double> _rise = TweenSequence<double>(
+    <TweenSequenceItem<double>>[
+      TweenSequenceItem<double>(
+          tween: Tween<double>(begin: 0, end: 1)
+              .chain(CurveTween(curve: AstrCurves.orbitInOut)),
+          weight: _ms(AstrTime.f89)),
+      TweenSequenceItem<double>(
+          tween: Tween<double>(begin: 1, end: 0)
+              .chain(CurveTween(curve: AstrCurves.orbitInOut)),
+          weight: _ms(AstrTime.f89)),
+      TweenSequenceItem<double>(
+          tween: ConstantTween<double>(0), weight: _ms(AstrTime.f55)),
+    ],
+  ).animate(_turn);
+
+  late final Animation<double> _angle = TweenSequence<double>(
+    <TweenSequenceItem<double>>[
+      TweenSequenceItem<double>(
+          tween: ConstantTween<double>(0),
+          weight: _ms(AstrTime.times(AstrTime.f89, 2))),
+      TweenSequenceItem<double>(
+          tween: Tween<double>(begin: 0, end: 2 * math.pi)
+              .chain(CurveTween(curve: AstrCurves.orbitInOut)),
+          weight: _ms(AstrTime.f55)),
+    ],
+  ).animate(_turn);
+
   bool _still = false;
 
-  // Both shapes turn, and never under reduced motion: the mark stands at its
+  // Every shape moves, and never under reduced motion: the mark stands at its
   // resting angle, as `animation: none` does on the web.
   void _sync() {
     if (_still) {
@@ -78,6 +140,13 @@ class _AstrSpinnerState extends State<AstrSpinner>
   @override
   void didUpdateWidget(AstrSpinner oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // A new shape has a new period: start it from its own beginning.
+    if (oldWidget.shape != widget.shape) {
+      _turn
+        ..stop()
+        ..duration = _periodOf(widget.shape)
+        ..value = 0;
+    }
     _sync();
   }
 
@@ -107,6 +176,31 @@ class _AstrSpinnerState extends State<AstrSpinner>
               turns: _turns,
               child: Icon(CupertinoIcons.star_fill,
                   size: AstrSize.icon, color: AstrRoles.accent),
+            ),
+          ),
+        AstrSpinnerShape.logo => AnimatedBuilder(
+            animation: _turn,
+            child: SizedBox.square(
+              dimension: AstrSize.mark,
+              child: Image(
+                image: widget.logo!,
+                fit: BoxFit.contain,
+                excludeFromSemantics: true,
+              ),
+            ),
+            // The rise moves the mark; the turn is in a perspective whose
+            // depth is w233, as `perspective: var(--container-f233)` is on the
+            // web. A y turn is the rotation in the XZ plane.
+            builder: (BuildContext context, Widget? mark) =>
+                Transform.translate(
+              offset: Offset(0, -_rise.value * AstrSpace.f13),
+              child: Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, -1 / AstrLayout.w233)
+                  ..rotateY(_angle.value),
+                child: mark,
+              ),
             ),
           ),
       },

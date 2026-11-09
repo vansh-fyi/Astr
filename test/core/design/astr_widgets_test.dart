@@ -1,8 +1,10 @@
 // The small public parts of the documented cards: AstrSpinner
-// (`.app-spinner`, ring and `.is-star`), AstrPill (`.app-zone-pill`,
+// (`.app-spinner`, ring, `.is-star` and `.is-logo`), AstrPill (`.app-zone-pill`,
 // `.is-quiet`) and AstrRatingBars (`.app-rating`), and the visibility card
 // that is built from them. See website/content/components/visibility-card.mdx
-// and spinner.mdx (D-11 accent ring, D-13 startup star).
+// and spinner.mdx (D-11 accent ring, D-13 startup star, D-01 logo shape).
+import 'dart:math' as math;
+
 import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_layout.dart';
 import 'package:astr/core/design/astr_opacity.dart';
@@ -614,6 +616,208 @@ void main() {
       expect(find.byType(ColorFiltered), findsOneWidget);
       expect(find.bySemanticsLabel('Loading'), findsOneWidget);
       semantics.dispose();
+    });
+
+    group('logo shape', () {
+      // The transparent mark the app ships (`/astr-mark.png` on the web); the
+      // component takes it as a parameter, so a test hands it in.
+      const AssetImage mark = AssetImage('assets/icons/astr/astr-mark.png');
+      const double lift = AstrSpace.f13;
+      final Finder spinner = find.byType(AstrSpinner);
+
+      Widget logo() => const AstrSpinner(
+          shape: AstrSpinnerShape.logo, logo: mark);
+
+      /// The rise: the translation of the outer transform (up is negative).
+      double rise(WidgetTester tester) => tester
+          .widgetList<Transform>(
+              find.descendant(of: spinner, matching: find.byType(Transform)))
+          .firstWhere((Transform t) => t.transform.entry(3, 2) == 0)
+          .transform
+          .getTranslation()
+          .y;
+
+      /// The turn: the transform that carries the perspective.
+      Matrix4 turn(WidgetTester tester) => tester
+          .widgetList<Transform>(
+              find.descendant(of: spinner, matching: find.byType(Transform)))
+          .firstWhere((Transform t) => t.transform.entry(3, 2) != 0)
+          .transform;
+
+      // Angle of the turn about the vertical axis, read from the matrix
+      // (cos on the diagonal, sin beside it).
+      double angle(WidgetTester tester) {
+        final Matrix4 m = turn(tester);
+        return math.atan2(m.entry(0, 2), m.entry(0, 0));
+      }
+
+      testWidgets('draws the mark at AstrSize.mark, bare, named Loading',
+          (WidgetTester tester) async {
+        final SemanticsHandle semantics = tester.ensureSemantics();
+        await tester.pumpWidget(_host(logo()));
+        expect(tester.getSize(spinner), const Size.square(AstrSize.mark));
+        final Image image = tester.widget<Image>(
+            find.descendant(of: spinner, matching: find.byType(Image)));
+        expect(image.image, mark);
+        expect(tester.getSize(find.byType(Image)),
+            const Size.square(AstrSize.mark));
+        // No container: no clip, no decoration, no painted ring.
+        for (final Type bare in <Type>[
+          ClipRRect,
+          ClipOval,
+          ClipPath,
+          DecoratedBox,
+          Container,
+          CustomPaint,
+          Icon,
+          RotationTransition
+        ]) {
+          expect(find.descendant(of: spinner, matching: find.byType(bare)),
+              findsNothing,
+              reason: '$bare');
+        }
+        expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+        semantics.dispose();
+      });
+
+      testWidgets('needs the mark image', (WidgetTester tester) async {
+        AstrSpinner make(AstrSpinnerShape shape) => AstrSpinner(shape: shape);
+        expect(() => make(AstrSpinnerShape.logo), throwsAssertionError);
+        expect(make(AstrSpinnerShape.ring).logo, isNull);
+      });
+
+      testWidgets('is at rest at 0 ms, under a perspective of w233',
+          (WidgetTester tester) async {
+        await tester.pumpWidget(_host(logo()));
+        expect(rise(tester), 0);
+        expect(angle(tester), 0);
+        expect(turn(tester).entry(3, 2), -1 / AstrLayout.w233);
+      });
+
+      testWidgets('rises f13 over f89 on the in-out orbit curve',
+          (WidgetTester tester) async {
+        await tester.pumpWidget(_host(logo()));
+        // A mid sample against the curve, then the top at the end of f89.
+        await tester.pump(AstrTime.f89 ~/ 2);
+        expect(rise(tester),
+            closeTo(-lift * AstrCurves.orbitInOut.transform(0.5), 0.01));
+        await tester.pump(AstrTime.f89 ~/ 4);
+        expect(rise(tester),
+            closeTo(-lift * AstrCurves.orbitInOut.transform(0.75), 0.01));
+        await tester.pump(AstrTime.f89 ~/ 4);
+        expect(rise(tester), closeTo(-lift, 0.01));
+        // The mark has not begun to turn.
+        expect(angle(tester), 0);
+      });
+
+      testWidgets('settles back over the next f89', (WidgetTester tester) async {
+        await tester.pumpWidget(_host(logo()));
+        await tester.pump(AstrTime.f89);
+        await tester.pump(AstrTime.f89 ~/ 2);
+        expect(rise(tester),
+            closeTo(-lift * (1 - AstrCurves.orbitInOut.transform(0.5)), 0.01));
+        await tester.pump(AstrTime.f89 ~/ 2);
+        expect(rise(tester), closeTo(0, 0.01));
+        expect(angle(tester), 0);
+      });
+
+      testWidgets('then turns once about the vertical axis in f55',
+          (WidgetTester tester) async {
+        await tester.pumpWidget(_host(logo()));
+        await tester.pump(AstrTime.times(AstrTime.f89, 2));
+        expect(rise(tester), closeTo(0, 0.01));
+        expect(angle(tester), closeTo(0, 0.001));
+        // A quarter of f55 in, then half way: the in-out curve is at its middle
+        // there, so the mark is half a turn round and back to front.
+        await tester.pump(AstrTime.f55 ~/ 4);
+        expect(angle(tester),
+            closeTo(2 * math.pi * AstrCurves.orbitInOut.transform(0.25), 0.002));
+        await tester.pump(AstrTime.f55 ~/ 4);
+        // Half a turn is the angle's wrap point, so read its cosine.
+        expect(math.cos(angle(tester)), closeTo(-1, 0.002));
+        expect(turn(tester).entry(0, 0), closeTo(-1, 0.002));
+        // The rise stays at rest while it turns.
+        expect(rise(tester), closeTo(0, 0.01));
+        // A turn about Y only: the vertical stays the vertical.
+        expect(turn(tester).entry(1, 1), 1);
+        expect(turn(tester).entry(1, 0), 0);
+      });
+
+      testWidgets('the cycle is f89 + f89 + f55 and repeats with no pause',
+          (WidgetTester tester) async {
+        expect(
+            AstrTime.times(AstrTime.f89, 2) + AstrTime.f55,
+            const Duration(milliseconds: 2088));
+        await tester.pumpWidget(_host(logo()));
+        await tester.pump(AstrTime.times(AstrTime.f89, 2) + AstrTime.f55);
+        // The turn is complete and the cycle is back at its start.
+        expect(rise(tester), closeTo(0, 0.01));
+        expect(math.cos(angle(tester)), closeTo(1, 0.001));
+        // It rises again at once.
+        await tester.pump(AstrTime.f89);
+        expect(rise(tester), closeTo(-lift, 0.01));
+        expect(tester.hasRunningAnimations, isTrue);
+      });
+
+      testWidgets('is still, bare of motion, under reduced motion',
+          (WidgetTester tester) async {
+        final SemanticsHandle semantics = tester.ensureSemantics();
+        await tester.pumpWidget(_host(logo(), still: true));
+        expect(rise(tester), 0);
+        expect(angle(tester), 0);
+        expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+        expect(tester.hasRunningAnimations, isFalse);
+        // Nothing moves, so the frames settle and the mark stays at rest.
+        await tester.pumpAndSettle();
+        await tester.pump(AstrTime.times(AstrTime.f89, 2));
+        expect(rise(tester), 0);
+        expect(angle(tester), 0);
+        semantics.dispose();
+      });
+
+      testWidgets('stops when reduced motion is switched on',
+          (WidgetTester tester) async {
+        await tester.pumpWidget(_host(logo()));
+        await tester.pump(AstrTime.f89 ~/ 2);
+        expect(tester.hasRunningAnimations, isTrue);
+        expect(rise(tester), isNot(0));
+        await tester.pumpWidget(_host(logo(), still: true));
+        expect(tester.hasRunningAnimations, isFalse);
+        expect(rise(tester), 0);
+        expect(angle(tester), 0);
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('takes its period from the shape it has now',
+          (WidgetTester tester) async {
+        // A ring turns once per f89; changed to the logo it follows the
+        // 2088 ms cycle, and back to the ring it turns once per f89 again.
+        await tester.pumpWidget(_host(const AstrSpinner()));
+        await tester.pump(AstrTime.f89 ~/ 2);
+        await tester.pumpWidget(_host(logo()));
+        await tester.pump();
+        await tester.pump(AstrTime.f89);
+        expect(rise(tester), closeTo(-lift, 0.01));
+        await tester.pumpWidget(_host(const AstrSpinner()));
+        await tester.pump();
+        final Animation<double> turns = tester
+            .widget<RotationTransition>(
+                find.descendant(of: spinner, matching: find.byType(RotationTransition)))
+            .turns;
+        await tester.pump(AstrTime.f89 ~/ 4);
+        expect(turns.value, closeTo(0.25, 0.001));
+      });
+
+      testWidgets('keeps its name under the red overlay',
+          (WidgetTester tester) async {
+        final SemanticsHandle semantics = tester.ensureSemantics();
+        await tester.pumpWidget(_host(
+            RedModeOverlay(enabled: true, child: logo()),
+            still: true));
+        expect(find.byType(ColorFiltered), findsOneWidget);
+        expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+        semantics.dispose();
+      });
     });
   });
 
