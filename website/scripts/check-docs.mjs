@@ -252,13 +252,36 @@ function timeDartChecks() {
     const m = new RegExp(`static const Cubic ${name} = Cubic\\(([^)]*)\\);`).exec(dart);
     return m ? m[1].split(",").map((n) => Number(n.trim())) : null;
   };
-  for (const [name, kind] of [["orbitOut", "out"]]) {
+  for (const [name, kind] of [["orbitOut", "out"], ["orbitIn", "in"], ["orbitInOut", "inOut"]]) {
     const want = data.fit.kinds[kind].kepler.points;
     assert(JSON.stringify(cubic(name)) === JSON.stringify(want), `astr_time.dart: AstrCurves.${name} is ${JSON.stringify(cubic(name))}, time-fit.json says ${JSON.stringify(want)}`);
     const token = Object.entries(data.fit.tokens).find(([, k]) => k === kind)[0];
     assert(tok.get(`--${token}`) === `cubic-bezier(${want.join(", ")})`, `astr_time.dart: AstrCurves.${name} differs from --${token} in scale.css`);
   }
-  ok("time dart: AstrTime.f13 to f144 and AstrCurves.orbitOut equal scale.css and time-fit.json");
+  ok("time dart: AstrTime.f13 to f144 and the three AstrCurves.orbit* curves equal scale.css and time-fit.json");
+
+  // The springs: each sample list in Dart must equal, number for number, the list inside --ease-spring and
+  // --ease-spring-soft of scale.css and the values of time-fit.json, and the curve must be built from that list.
+  const samples = (name) => {
+    const m = new RegExp(`static const List<double> ${name} = <double>\\[([^\\]]*)\\];`).exec(dart);
+    return m ? m[1].split(",").map((n) => n.trim()).filter(Boolean).map(Number) : null;
+  };
+  const cssList = (token) => {
+    const m = /^linear\(([^)]*)\)$/.exec(tok.get(token) ?? "");
+    return m ? m[1].split(",").map((n) => Number(n.trim())) : null;
+  };
+  for (const [name, list, token, which] of [
+    ["spring", "_springSamples", "--ease-spring", "bouncy"],
+    ["springSoft", "_springSoftSamples", "--ease-spring-soft", "soft"],
+  ]) {
+    const got = samples(list);
+    assert(got !== null && got.length === data.spring[which].linear.points, `astr_time.dart: ${list} must hold the ${data.spring[which].linear.points} samples of the ${which} spring`);
+    assert(JSON.stringify(got) === JSON.stringify(data.spring[which].linear.values), `astr_time.dart: AstrCurves.${name} samples differ from time-fit.json (${which} spring)`);
+    assert(JSON.stringify(got) === JSON.stringify(cssList(token)), `astr_time.dart: AstrCurves.${name} samples differ from ${token} in scale.css`);
+    assert(new RegExp(`static const Curve ${name} = AstrSpringCurve\\(${list}\\);`).test(dart), `astr_time.dart: AstrCurves.${name} must be an AstrSpringCurve over ${list}`);
+  }
+  assert(/static const Curve linear = Curves\.linear;/.test(dart), "astr_time.dart: AstrCurves.linear must exist and be Curves.linear");
+  ok("time dart: AstrCurves.orbitIn, orbitInOut, spring, springSoft (every sample) and linear equal scale.css and time-fit.json");
 }
 
 // The TypeScript port in src/lib/time.ts must reproduce the data at its sample points, and every shipped curve must
