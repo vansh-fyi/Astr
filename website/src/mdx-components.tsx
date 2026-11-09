@@ -10,7 +10,7 @@ import {
 } from "react";
 import { CodeBlock } from "@/components/docs/code-block";
 import { CodeTabs } from "@/components/docs/code-tabs";
-import { DocNote, DocSection, DocTable } from "@/components/docs/documentation";
+import { DocNote, DocSection, DocTable, DocTiming } from "@/components/docs/documentation";
 import { DartSource } from "@/components/docs/demos/dart-source";
 import { CssSource } from "@/components/docs/demos/css-source";
 import { FibonacciSpiral } from "@/components/docs/demos/fibonacci-spiral";
@@ -72,6 +72,7 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
     DocSection,
     DocNote,
     DocTable,
+    DocTiming,
     CodeBlock,
     CodeTabs,
     PaletteGrid,

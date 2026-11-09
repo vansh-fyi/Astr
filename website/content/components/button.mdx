@@ -9,6 +9,7 @@ export const meta = {
     { id: "implementation", title: "Implementation" },
     { id: "api", title: "API reference" },
     { id: "tokens", title: "Design tokens" },
+    { id: "timing", title: "Timing" },
   ],
 };
 
@@ -209,6 +210,18 @@ padding; content may grow rather than clipping or shrinking text.
     "AstrGlassButton: AnimatedScale 0.97, BoxShadow"
   ]
 ]}
+/>
+
+</DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  rows={[
+    { moves: "Hover lift and press squeeze, and their release", step: "f13", curve: "orbit-out" },
+    { moves: "Glow, border and fill on hover and press", step: "f21", curve: "orbit-out" },
+  ]}
+  reduced="Reduced motion removes the lift and the squeeze and keeps the glow."
 />
 
 </DocSection>

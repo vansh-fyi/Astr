@@ -1,6 +1,7 @@
 import katex from "katex";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
+import { durationMs } from "@/lib/time";
 
 export interface DocMeta {
   title: string;
@@ -228,5 +229,79 @@ export function DocTable({
       {table}
       <figcaption className="docs-table-caption">{caption}</figcaption>
     </figure>
+  );
+}
+
+/** The interface steps of the Time page, f13 to f144 (f1 to f8 are for the derivation only). */
+export type TimingStep = "f13" | "f21" | "f34" | "f55" | "f89" | "f144";
+
+/** The curves of the Time page; `linear` is only for the Mag-stepped fade and a continuous turn. */
+export type TimingCurve = "orbit-in" | "orbit-out" | "orbit-in-out" | "spring" | "spring-soft" | "linear";
+
+export interface TimingRow {
+  /** What moves, in a few words. Cells take `code`, **bold** and [links](/path) like a table. */
+  moves: string;
+  step: TimingStep;
+  curve: TimingCurve;
+}
+
+/** The Dart name of each curve, from the naming contract of the Time page. */
+const DART_CURVE: Record<TimingCurve, string> = {
+  "orbit-in": "AstrCurves.orbitIn",
+  "orbit-out": "AstrCurves.orbitOut",
+  "orbit-in-out": "AstrCurves.orbitInOut",
+  spring: "AstrCurves.spring",
+  "spring-soft": "AstrCurves.springSoft",
+  linear: "AstrCurves.linear",
+};
+
+/**
+ * The Timing section of a component page, from steps and curves, never from typed numbers: each row shows its step
+ * with the millisecond figure read from the Time port (`durationMs`), so a page cannot disagree with the rule.
+ * Pass `none` for a component that does not move; it says so, and that reduced motion changes nothing.
+ * The bouncy spring is valid only at f89, so any other pairing fails the build.
+ */
+export function DocTiming({
+  rows,
+  reduced,
+  note,
+  none,
+}: {
+  rows?: TimingRow[];
+  /** What reduced motion does, one sentence. */
+  reduced?: string;
+  /** An introductory sentence above the table, for a timeline that is more than a list of steps. */
+  note?: string;
+  /** The reason a static component does not move; a section with `none` has no table. */
+  none?: string;
+}) {
+  const link = "See the [Time](/time#rules) page for the steps and the curves.";
+  if (none !== undefined) {
+    return (
+      <p>
+        {inline(`${none} Reduced motion changes nothing. ${link}`)}
+      </p>
+    );
+  }
+  const list = rows ?? [];
+  for (const row of list) {
+    if ((row.curve === "spring" || row.curve === "spring-soft") && row.step !== "f89") {
+      throw new Error(`DocTiming: the spring curves are valid only at f89, not at ${row.step} (${row.moves})`);
+    }
+  }
+  return (
+    <>
+      {note && <p>{inline(note)}</p>}
+      <DocTable
+        head={["What moves", "Step", "Curve", "Dart"]}
+        rows={list.map((row) => [
+          row.moves,
+          `${row.step}, ${durationMs(Number(row.step.slice(1)))} ms, \`--time-${row.step}\``,
+          row.curve === "linear" ? "`linear`" : `\`--ease-${row.curve}\``,
+          `\`AstrTime.${row.step}\`, \`${DART_CURVE[row.curve]}\``,
+        ])}
+      />
+      <p>{inline(reduced ? `${reduced} ${link}` : link)}</p>
+    </>
   );
 }
