@@ -23,7 +23,7 @@ Every animation needs a duration and a curve. Without a rule they are free numbe
 
 <DocNote>
 
-**Proposal.** Everything on this page is a proposal for owner review. The app does not use it yet, and there is no Dart mirror yet, by design: the tokens sit in `scale.css`, where the scale check demands none. Measurements are labelled with what they are measured over. Claims that were not checked against a primary source are marked unverified.
+**Proposal, adopted.** The rule is a proposal that the owner has adopted for the components. The tokens sit in `scale.css`, the web components use them, and the Flutter design components use their Dart mirror, `AstrTime` and `AstrCurves` in `content/flutter/astr_time.dart`, which `npm run check` compares with `scale.css` and the derivation data. The screens of the app have not moved onto it yet: [Adoption and differences](#adoption) lists what is done and what is the screens' work. Measurements are labelled with what they are measured over. Claims that were not checked against a primary source are marked unverified.
 
 </DocNote>
 
@@ -41,7 +41,7 @@ The spacing steps are Fibonacci numbers, so consecutive steps have the ratio $\v
 
 $$ \varphi^{3/2} = 2.058 $$
 
-Durations are rounded to the nearest whole millisecond. The finest display interval in use is 120 Hz, which is 8.33 ms, so sub-millisecond differences cannot be seen, and whole numbers mirror exactly into a Dart `Duration` later. After rounding, the ratio between consecutive interface steps stays within 0.76 percent of $\varphi^{3/2}$. The largest step is $144^{3/2} = 12^3 = 1728$ ms.
+Durations are rounded to the nearest whole millisecond. The finest display interval in use is 120 Hz, which is 8.33 ms, so sub-millisecond differences cannot be seen, and whole numbers mirror exactly into a Dart `Duration` (the constants of `AstrTime`). After rounding, the ratio between consecutive interface steps stays within 0.76 percent of $\varphi^{3/2}$. The largest step is $144^{3/2} = 12^3 = 1728$ ms.
 
 </DocSection>
 
@@ -205,7 +205,7 @@ which is not zero. The angle then drifts by 5.2 degrees per base period, and the
 
 <DocNote>
 
-The Dart mirror (`AstrTime`) does not exist yet, by design. The time tokens sit in `scale.css`, where the scale check compares only the spacing, radius, width, breakpoint, type and golden-ratio groups with Dart. Adopting the rule in the app is a separate task for the owner to request after review.
+The Dart mirror exists. `AstrTime` holds f13 to f144 as `Duration` constants (47, 96, 198, 408, 840 and 1728 ms) and `AstrTime.times(step, n)` for the 2P and 4P multiples; `AstrCurves` holds `orbitIn`, `orbitOut` and `orbitInOut` as `Cubic` curves with the control numbers of the fit, `spring` and `springSoft` as curves that interpolate the same 101 and 100 samples as the CSS lists (valid only with `AstrTime.f89`), and `linear`. The file is `content/flutter/astr_time.dart`, copied byte for byte to `lib/core/design/astr_time.dart`. Two checks hold it: `npm run check` compares every constant and every sample with `scale.css` and `time-fit.json`, and the app's token mirror test compares the two copies. Dart outside `astr_time.dart` writes no raw duration or curve; `Duration.zero` for reduced motion is the one exception. The check also fails a free duration or curve in the stylesheets, the app components and the Flutter files.
 
 </DocNote>
 
@@ -256,7 +256,7 @@ The sums are $t_{\text{release}} = 408 + 96 = 504$, $t_{\text{ring}} = 504 + 840
   caption="Times are milliseconds from the start of a cycle. One cycle is 840 + 840 + 408 = 2088 ms. The stylesheet writes the offsets as the shares of that cycle (40.23 and 80.46 percent), because a keyframe offset cannot hold a token. Every ladder step is the same factor of the one below, so the shares are the same at any step."
 />
 
-The loader is the mark at f55 (55), the same image as the startup, drawn with a perspective of 233 so the turn reads as depth. With reduced motion the mark stays still.
+The loader is the mark at f55 (55), the same image as the startup, drawn with a perspective of 233 so the turn reads as depth. With reduced motion the mark stays still. Flutter draws it as `AstrSpinnerShape.logo` of `AstrSpinner`, with the same cycle from `AstrTime.f89`, `AstrTime.f55` and `AstrCurves.orbitInOut`; no app screen chooses that shape yet, and `AstrStartupHandoff` is the one component that places it over the dimmed Home.
 
 **Reduced motion.** Every movement and fade is removed: the final brand is shown at once and a ready app finishes with no fade, as the existing rule says. The example does this too; with reduced motion on it shows the finished brand and the Replay control does nothing visible.
 
@@ -279,25 +279,29 @@ The file for the startup in the Flutter app is `lib/core/design/astr_screen.dart
   ]}
 />
 
-What the adoption did, in order:
+What the adoption did, in order. Each step says where it is:
 
-1. Added `astr_time.dart` to `website/content/flutter` and to `lib/core/design`, byte for byte, and to the token mirror test.
-2. Extended the check so its Dart comparison covers `AstrTime` and the curves.
-3. Implemented the spring as a Dart `Curve` that is valid at f89 only, and the dip as a scale.
-4. Updated `AstrStartup` to match `AppStartup` (the table above), added `onLeaving` and `AstrStartupHandoff`, and removed the star spinner shape, so no loader is left in the startup. The screens still decide when to use them: `BootstrapHost` and `SplashScreen` draw `AstrStartup` with the transparent mark, and the router's 300 ms Home fade is a screen-level number outside the components.
+1. Done. Added `astr_time.dart` to `website/content/flutter` and to `lib/core/design`, byte for byte, and to the token mirror test (`test/core/design/token_mirror_test.dart`).
+2. Done. Extended the check so its Dart comparison covers `AstrTime`, every curve and every spring sample (`timeDartChecks` in `scripts/check-docs.mjs`), and added a check that fails a free duration, delay or curve in the stylesheets, the components and the Flutter files, and one that fails a component page without a Timing section.
+3. Done. Implemented the spring as a Dart `Curve` (`AstrSpringCurve`) that is valid at f89 only, and the dip as a scale.
+4. Done. Updated `AstrStartup` to match `AppStartup` (the table above), added `onLeaving` and `AstrStartupHandoff`, and removed the star spinner shape, so no loader is left in the startup.
+5. Done. Moved the motion of the Flutter design components onto the ladder: the lift, squeeze and glow of the glass button, tile, pressable and list row (f13 and f21 on `AstrCurves.orbitOut`), the toggle thumb and its colours, the nav bar tab label, the cloud bar fill (f55), the spinner ring (f89, linear), the graph NOW pulse (f144) and the toast entrance (f21). Each component page states its own step and curve in its Timing section.
+6. Done. Added the logo shape to `AstrSpinner` (the 2088 ms cycle) and `compact` to `AstrCloudBar`, the mirrors of the web components, each with tests.
+7. Done, with one limit. The sheet and the dialog open and close over f55 through one explicit animation style (`showAstrSheet` and `showAstrDialogResult`), and the dialog fade takes the orbit-out and orbit-in curves. Flutter 3.35 reads only the two durations from that style for a modal sheet, so the sheet's slide and scrim stay on the framework's own curves: the sheet takes the step, not the curve. Drawing the slide on the orbit curves would need a custom route, which is not done. The snap between the sheet's shares also runs on the framework's own simulation, not on a step.
+8. Not done, the screens' work. The router's Home transition is still a plain 300 ms fade with no curve, a screen-level number outside the design components. No screen composes `AstrStartupHandoff`, so the startup route fades out and Home fades in with no dimmed Home and no logo loader between them. No screen chooses `AstrSpinnerShape.logo`, and `AstrConditionsCard` does not pass `compact` to the cloud bar, so no screen shows the compact form. `BootstrapHost` and `SplashScreen` draw `AstrStartup` with the transparent mark and nothing more. These are for the owner to decide and are not done here.
 
-**Timing lines proposed for pages this task did not edit.** The Pressable, Sheet and Screen pages are the owner's uncommitted pages, so they are not edited here. These are the lines to add when the owner takes them in.
+**Timing lines for the pages the first adoption left out.** The Pressable, Sheet and Screen pages were not edited when the lines below were proposed. They now have their Timing sections, which say:
 
 <DocTable
-  head={["Page", "What it says today", "Proposed Timing line (a proposal)"]}
+  head={["Page", "What its Timing section says now"]}
   rows={[
-    ["Screen", "The startup section states the ladder timeline (the introduction ends at 1752 ms, the exit at 2160 ms at the earliest) for the web, and has no Timing section yet", "**Timing (proposal).** On the time ladder the introduction ends at 1752 ms and the exit ends at 2160 ms at the earliest; see [Time](/time#startup)."],
-    ["Pressable", "The press builder supplies a `duration`, and no value is stated", "**Timing (proposal).** Press, hover and focus feedback take f13 or f21 on `--ease-orbit-out`; reduced motion removes the movement and keeps the glow; see [Time](/time#rules)."],
-    ["Sheet", "The sheet drags and snaps between shares, and no duration is stated", "**Timing (proposal).** A snap between shares is a transition: f55 on `--ease-orbit-in-out`; see [Time](/time#rules)."],
+    ["Screen", "On the time ladder the introduction ends at 1752 ms and the exit ends at 2160 ms at the earliest, with the step and curve of every part of the startup, the hand-off and the logo loader; see [Time](/time#startup)."],
+    ["Pressable", "Press, hover and focus feedback take f13 or f21 on `--ease-orbit-out`; reduced motion removes the movement and keeps the glow. The focus ring is drawn at once."],
+    ["Sheet", "The proposed line, a snap between shares at f55 on `--ease-orbit-in-out`, is not applied: the web sheet has no snaps and the Flutter snap is the framework's own. What the page states is the Flutter open and close over f55, with the slide on the framework's curve (step 7 above)."],
   ]}
 />
 
-The Spinner page's one-line proposal about its one second turn was withdrawn when the web ring moved onto the ladder (f89, linear); its Timing section is written with the other component pages. Left untouched because they state no motion duration that the rule contradicts: Toast (its only time value is the optional expiry, which is not a movement), Dialog and Status.
+Every component page has a Timing section, and `npm run check` fails a page that has none. The Spinner page's one-line proposal about its one second turn was withdrawn when the web ring moved onto the ladder (f89, linear).
 
 </DocSection>
 

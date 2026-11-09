@@ -30,7 +30,7 @@ The logo's keyframe offsets are the shares of the 2088 ms cycle: the rise ends a
 <DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
   ["AppSpinner()", "const AstrSpinner()", "No required parameters. Announces Loading."],
   ["shape = \"ring\"", "shape = AstrSpinnerShape.ring", "The ordinary loading mark. The default."],
-  ["shape = \"logo\"", "shape = AstrSpinnerShape.logo", "The Astr mark with no container, rising and settling then turning once about the vertical axis. The startup hand-off draws it. It has no scrim or size prop."],
+  ["shape = \"logo\"", "shape = AstrSpinnerShape.logo", "The Astr mark with no container, rising and settling then turning once about the vertical axis. The startup hand-off draws it (in Flutter, `AstrStartupHandoff`, which no app screen composes yet; no screen chooses the shape). It has no scrim or size prop."],
   ["logo = \"/astr-mark.png\"", "logo = AssetImage('assets/icons/astr/astr-mark.png')", "The image the logo shape draws, required for that shape (an assertion fails without it). On the web it defaults to the app icon without its square ground; in Flutter the caller gives it, so the component names no asset. The ring ignores it."],
   ["No star shape", "No `AstrSpinnerShape.star` (removed with its tests)", "The star shape was removed on both platforms: the logo replaces it. The Flutter startup draws no loader, and the hand-off composition `AstrStartupHandoff` draws the logo shape."],
   ["still = false", "No override prop", "Optional still browser preview; Flutter follows MediaQuery."],
@@ -41,7 +41,7 @@ The logo's keyframe offsets are the shares of the 2088 ms cycle: the rise ends a
   ["Ring stroke", "--spacing-f2", "AstrSpace.f2", "Shared loading mark"],
   ["Colour", "--c-accent", "AstrRoles.accent", "The ring; the Loading name carries the meaning under the red overlay"],
   ["Ring turn", "--time-f89 (840 ms), linear", "AstrTime.f89, AstrCurves.linear", "Both platforms turn the ring once per 840 ms. Stopped by reduced motion"],
-  ["Logo size", "--spacing-f55", "AstrSize.mark", "The startup hand-off on the web; the Flutter logo shape draws the mark at this size"],
+  ["Logo size", "--spacing-f55", "AstrSize.mark", "The startup hand-off on the web; the Flutter logo shape draws the mark at this size, and no app screen uses the shape yet"],
   ["Logo rise", "--spacing-f13", "AstrSpace.f13", "The logo moves up 13 and back each cycle, on the web and in Flutter"],
   ["Logo perspective", "--container-f233", "AstrLayout.w233", "The logo turn, on the web and in Flutter"],
   ["Logo cycle", "--time-f89 for the rise and for the settle, --time-f55 for the turn, 2088 ms in all; --ease-orbit-in-out", "AstrTime.f89 for the rise and for the settle, AstrTime.f55 for the turn, 2088 ms in all; AstrCurves.orbitInOut", "The web and Flutter logo. Still under reduced motion"],
