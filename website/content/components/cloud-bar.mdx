@@ -2,13 +2,14 @@ export const meta = {
   title: "Cloud bar",
   group: "Components",
   description:
-    "Cloud cover as a label, a percentage and an eight pixel track whose glowing fill animates to the new value over a second.",
+    "Cloud cover as a label, a percentage and an eight pixel track whose glowing fill animates to the new value in step f55.",
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
     { id: "implementation", title: "Implementation" },
     { id: "api", title: "API reference" },
     { id: "tokens", title: "Design tokens" },
+    { id: "timing", title: "Timing" },
   ],
 };
 
@@ -170,6 +171,18 @@ SizedBox(
     "AstrCloudBar: AstrType.sNeg1"
   ]
 ]}
+/>
+
+</DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  note="Step f55 is the ceiling for a surface the user waits for. The compact variant moves nothing extra. The Flutter bar does not use this step yet: its fill still grows over a second."
+  rows={[
+    { moves: "The fill grows or shrinks to a new value", step: "f55", curve: "orbit-out" },
+  ]}
+  reduced="Reduced motion shows the new value at once."
 />
 
 </DocSection>

@@ -1,7 +1,7 @@
 export const meta = {
   title: "Dialog", group: "Components",
   description: "A plain glass dialog with explicit primary, secondary and dismissed outcomes, scrolling content, full-label actions that can always stack, and an optional required decision.",
-  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }],
+  sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
 <DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="dialog" /></Gallery></DocSection>
@@ -38,3 +38,16 @@ The browser's native dialog and Flutter's modal route contain focus, and the tit
   ["Body / action gaps", "--spacing-f13 / --spacing-f8", "AstrSpace.f13 / f8", "Message and buttons; stacked actions are f8 apart"],
   ["Controls", "--spacing-f55", "AstrSize.control, wrapLabel", "Filled confirm; glass Cancel, Ignore or Try again; labels wrap rather than shrink"],
 ]} /></DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  note="The web dialog is the browser's native dialog element and opens and closes at once, with no step. The Flutter dialog and its scrim fade in and out, and do not use these steps yet: Flutter draws the framework's own default, which the app sets no number for."
+  rows={[
+    { moves: "The Flutter dialog and its scrim appear", step: "f55", curve: "orbit-out" },
+    { moves: "The Flutter dialog and its scrim leave", step: "f55", curve: "orbit-in" },
+  ]}
+  reduced="Reduced motion shows and removes the dialog at once."
+/>
+
+</DocSection>
