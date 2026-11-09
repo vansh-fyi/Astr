@@ -226,7 +226,39 @@ function timeChecks() {
       assert(Math.abs(fit.threshold - want) <= 2 * data.precision, `time-fit.json: ${kind} ${which} threshold ${fit.threshold} is not ${want.toFixed(9)}`);
       assert(Boolean(fit.roundedError.span) && Boolean(fit.unroundedError.span), `time-fit.json: ${kind} ${which} error figures lack their span`);
     }
-  ok("time family: --time-f*, --ease-orbit-*, --ease-spring* and tokens.ts equal time-fit.json; thresholds derive from measured maxima; no Dart mirror needed");
+  ok("time family: --time-f*, --ease-orbit-*, --ease-spring* and tokens.ts equal time-fit.json; thresholds derive from measured maxima");
+}
+
+// The Dart mirror of the time family: content/flutter/astr_time.dart (AstrTime, AstrCurves) must equal scale.css and
+// time-fit.json, value for value. The app copy in lib/core/design is held byte for byte equal to this file by
+// test/core/design/token_mirror_test.dart.
+function timeDartChecks() {
+  const data = JSON.parse(readFileSync(join(ROOT, "content/data/time-fit.json"), "utf8"));
+  const css = readFileSync(SCALE, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const tok = new Map();
+  for (const m of css.matchAll(/^\s*(--[\w-]+)\s*:\s*([^;]+);/gm)) tok.set(m[1], m[2].trim());
+  const dart = readFileSync(join(ROOT, "content/flutter/astr_time.dart"), "utf8").replace(/\/\/[^\n]*/g, "");
+  assert(/abstract final class AstrTime\b/.test(dart) && /abstract final class AstrCurves\b/.test(dart), "astr_time.dart: AstrTime and AstrCurves must exist");
+
+  const interfaceSteps = data.ladder.steps.filter((s) => s.interface);
+  const durations = new Map([...dart.matchAll(/static const Duration f(\d+) = Duration\(milliseconds: (\d+)\);/g)].map((m) => [Number(m[1]), Number(m[2])]));
+  assert(durations.size === interfaceSteps.length && count(dart, "static const Duration ") === interfaceSteps.length, `astr_time.dart: AstrTime must hold exactly the ${interfaceSteps.length} interface steps as Duration constants`);
+  for (const step of interfaceSteps) {
+    assert(durations.get(step.f) === step.ms, `astr_time.dart: AstrTime.f${step.f} is ${durations.get(step.f)} ms, time-fit.json says ${step.ms}`);
+    assert(tok.get(`--time-f${step.f}`) === `calc(var(--time-unit) * ${durations.get(step.f)})`, `astr_time.dart: AstrTime.f${step.f} differs from --time-f${step.f} in scale.css`);
+  }
+
+  const cubic = (name) => {
+    const m = new RegExp(`static const Cubic ${name} = Cubic\\(([^)]*)\\);`).exec(dart);
+    return m ? m[1].split(",").map((n) => Number(n.trim())) : null;
+  };
+  for (const [name, kind] of [["orbitOut", "out"]]) {
+    const want = data.fit.kinds[kind].kepler.points;
+    assert(JSON.stringify(cubic(name)) === JSON.stringify(want), `astr_time.dart: AstrCurves.${name} is ${JSON.stringify(cubic(name))}, time-fit.json says ${JSON.stringify(want)}`);
+    const token = Object.entries(data.fit.tokens).find(([, k]) => k === kind)[0];
+    assert(tok.get(`--${token}`) === `cubic-bezier(${want.join(", ")})`, `astr_time.dart: AstrCurves.${name} differs from --${token} in scale.css`);
+  }
+  ok("time dart: AstrTime.f13 to f144 and AstrCurves.orbitOut equal scale.css and time-fit.json");
 }
 
 // The TypeScript port in src/lib/time.ts must reproduce the data at its sample points, and every shipped curve must
@@ -306,6 +338,7 @@ function staticChecks() {
   scaleChecks();
   timeChecks();
   timePortChecks();
+  timeDartChecks();
   timePageChecks();
 
   for (const name of ["introduction", "colour-stops", "opacity-ladder", "gradients", "spacing", "typography", "layout", "components", "sky-science", "zone-scale", "light-pollution", "sky-brightness", "sky-states", "weather-clouds", "planets-sky", "graphs", "offline", "catalogue-paths"]) {
