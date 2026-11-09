@@ -6,6 +6,7 @@ import 'package:astr/core/design/astr_nav.dart';
 import 'package:astr/core/design/astr_roles.dart';
 import 'package:astr/core/design/astr_spacing.dart';
 import 'package:astr/core/design/astr_theme.dart';
+import 'package:astr/core/design/astr_time.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -737,6 +738,66 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(AstrToast), findsNothing);
       handle.dispose();
+    });
+    group('entrance timing', () {
+      // The entrance is step f21 on the arriving orbit curve (M-011, A-09).
+      Future<BuildContext> open(WidgetTester tester, {bool still = false}) async {
+        late BuildContext c;
+        await tester.pumpWidget(host(Builder(builder: (BuildContext context) {
+          c = context;
+          return const SizedBox.shrink();
+        }), still: still));
+        return c;
+      }
+
+      FadeTransition fadeOf(WidgetTester tester) => tester.widget<FadeTransition>(
+          find
+              .ancestor(
+                  of: find.byType(AstrToast),
+                  matching: find.byType(FadeTransition))
+              .first);
+
+      testWidgets('fades and slides in over f21 on the orbit-out curve',
+          (WidgetTester tester) async {
+        final BuildContext c = await open(tester);
+        showAstrToast(c, 'Saved');
+        await tester.pump();
+        final Animation<double> opacity = fadeOf(tester).opacity;
+        expect(opacity, isA<CurvedAnimation>());
+        final CurvedAnimation curved = opacity as CurvedAnimation;
+        expect(curved.curve, AstrCurves.orbitOut);
+        expect((curved.parent as AnimationController).duration, AstrTime.f21);
+        expect(opacity.value, 0);
+        await tester.pump(AstrTime.f21 ~/ 2);
+        expect(opacity.value, closeTo(AstrCurves.orbitOut.transform(0.5), 0.01));
+        expect(opacity.value, inExclusiveRange(0, 1));
+        await tester.pump(AstrTime.f21 ~/ 2);
+        expect(opacity.value, 1);
+        final SlideTransition slide = tester.widget<SlideTransition>(find
+            .ancestor(
+                of: find.byType(AstrToast),
+                matching: find.byType(SlideTransition))
+            .first);
+        expect(slide.position.value, Offset.zero);
+        await tester.pump(const Duration(seconds: 6));
+        expect(find.byType(AstrToast), findsNothing);
+      });
+
+      testWidgets('reduced motion shows the toast at once, with no fade',
+          (WidgetTester tester) async {
+        final BuildContext c = await open(tester, still: true);
+        showAstrToast(c, 'Saved');
+        await tester.pump();
+        expect(
+            find.ancestor(
+                of: find.byType(AstrToast),
+                matching: find.byType(FadeTransition)),
+            findsNothing);
+        expect(find.byType(SlideTransition), findsNothing);
+        expect(find.byType(AstrToast), findsOneWidget);
+        await tester.pump(const Duration(seconds: 6));
+        expect(find.byType(AstrToast), findsNothing);
+      });
     });
     testWidgets('tap dismisses; reduced motion has no slide',
         (WidgetTester tester) async {

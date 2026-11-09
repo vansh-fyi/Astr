@@ -6,6 +6,7 @@ import 'astr_layout.dart';
 import 'astr_nav.dart';
 import 'astr_roles.dart';
 import 'astr_spacing.dart';
+import 'astr_time.dart';
 import 'astr_widgets.dart';
 
 /// Offline and unavailable are normal states, not errors.
@@ -172,11 +173,14 @@ class _AstrToastPresentation extends StatefulWidget {
   final AstrToastKind kind;
   final bool still;
   final Duration duration;
-  // Motion and reading durations, independent of the length scale.
-  static const Duration entranceDuration = Duration(milliseconds: 300);
-  static const Duration infoDuration = Duration(seconds: 3);
-  static const Duration errorDuration = Duration(seconds: 5);
-  static const Curve entranceCurve = Curves.easeOutCubic;
+  // The entrance is step f21 on the arriving orbit curve (the Toast page, the
+  // Time page); the web toast has no entrance.
+  static const Duration entranceDuration = AstrTime.f21;
+  static const Curve entranceCurve = AstrCurves.orbitOut;
+  // Reading times, independent of the length scale. They are dwell times, not
+  // movements, so they keep their numbers.
+  static const Duration infoDuration = Duration(seconds: 3); // motion-allow: reading time before the toast dismisses, not a movement
+  static const Duration errorDuration = Duration(seconds: 5); // motion-allow: reading time before the toast dismisses, not a movement
   @override
   State<_AstrToastPresentation> createState() => _AstrToastPresentationState();
 }
@@ -189,8 +193,13 @@ class _AstrToastPresentationState extends State<_AstrToastPresentation>
   void initState() {
     super.initState();
     _controller = AnimationController(
-        vsync: this, duration: _AstrToastPresentation.entranceDuration)
-      ..forward();
+        vsync: this, duration: _AstrToastPresentation.entranceDuration);
+    // Reduced motion shows the final state at once: no fade, no slide.
+    if (widget.still) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
     _fade = CurvedAnimation(
         parent: _controller, curve: _AstrToastPresentation.entranceCurve);
     widget.handle.timer = Timer(widget.duration, widget.handle.dismiss);
@@ -218,13 +227,12 @@ class _AstrToastPresentationState extends State<_AstrToastPresentation>
                 message: widget.message,
                 kind: widget.kind,
                 onDismiss: widget.handle.dismiss)));
-    if (!widget.still) {
-      toast = SlideTransition(
-          position: Tween<Offset>(
-                  begin: const Offset(0, AstrLayout.minor), end: Offset.zero)
-              .animate(_fade),
-          child: toast);
-    }
+    if (widget.still) return toast;
+    toast = SlideTransition(
+        position: Tween<Offset>(
+                begin: const Offset(0, AstrLayout.minor), end: Offset.zero)
+            .animate(_fade),
+        child: toast);
     return FadeTransition(opacity: _fade, child: toast);
   }
 }
