@@ -9,6 +9,7 @@ export const meta = {
     { id: "implementation", title: "Implementation" },
     { id: "api", title: "API reference" },
     { id: "tokens", title: "Design tokens" },
+    { id: "timing", title: "Timing" },
   ],
 };
 
@@ -50,7 +51,7 @@ export const meta = {
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-toggle", ".app-toggle.is-sm", ".app-toggle input", ".app-toggle-track", ".app-toggle-thumb", ".app-toggle input:checked + .app-toggle-track", ".app-toggle input:checked + .app-toggle-track .app-toggle-thumb"]} />
 </CodeTabs>
 
-<DocNote>AstrGlassToggle controls Red Mode in Settings. Flutter uses AstrPressable for keyboard activation, focus and disabled semantics. It glows on hover; the web track glows while held or checked. Reduced motion removes the track and thumb transitions.</DocNote>
+<DocNote>AstrGlassToggle controls Red Mode in Settings. Flutter uses AstrPressable for keyboard activation, focus and disabled semantics. It glows on hover; the web track glows while held or checked. On the web, reduced motion removes the thumb travel and keeps the track colour and glow; Flutter still removes both until its toggle moves onto the Time steps.</DocNote>
 
 </DocSection>
 
@@ -137,7 +138,7 @@ export const meta = {
   ],
   [
     "Motion",
-    "0.3s, off with reduced motion",
+    "--time-f21 for the colour and the thumb (--time-f13 on the compact toggle); the thumb travel is off with reduced motion",
     "Duration(milliseconds: 300)",
     "AstrGlassToggle: Duration(milliseconds: 300)"
   ],
@@ -154,6 +155,18 @@ export const meta = {
     "AstrGlassToggle: BoxShadow on tap down"
   ]
 ]}
+/>
+
+</DocSection>
+
+<DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
+
+<DocTiming
+  rows={[
+    { moves: "The thumb crosses the track (f13 on the compact toggle)", step: "f21", curve: "orbit-in-out" },
+    { moves: "Track colour, glow and thumb colour", step: "f21", curve: "orbit-out" },
+  ]}
+  reduced="Reduced motion removes the thumb travel and keeps the colour and glow."
 />
 
 </DocSection>
