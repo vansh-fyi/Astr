@@ -178,7 +178,7 @@ SizedBox(
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
 
 <DocTiming
-  note="Step f55 is the ceiling for a surface the user waits for. The compact variant moves nothing extra. The Flutter bar does not use this step yet: its fill still grows over a second."
+  note="Step f55 is the ceiling for a surface the user waits for. The compact variant moves nothing extra. The Flutter bar uses it too: its fill grows over `AstrTime.f55` on `AstrCurves.orbitOut`."
   rows={[
     { moves: "The fill grows or shrinks to a new value", step: "f55", curve: "orbit-out" },
   ]}

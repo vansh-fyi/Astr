@@ -34,7 +34,7 @@ The toast announces its message politely, once. An error adds the exclamation ma
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
 
 <DocTiming
-  note="The web toast appears at once and has no step. The Flutter toast arrives with a fade and a slide up of about 23, and does not use these steps yet: it still arrives on its own 300 ms ease-out. The expiry, three seconds for info and five for an error, is reading time and not a movement, so it has no step and is not on the ladder."
+  note="The web toast appears at once and has no step. The Flutter toast arrives with a fade and a slide up of about 23 in step f21 on `--ease-orbit-out` (`AstrTime.f21`, `AstrCurves.orbitOut`). The expiry, three seconds for info and five for an error, is reading time and not a movement, so it has no step and is not on the ladder."
   rows={[
     { moves: "The Flutter toast arrives: a fade and a slide up of about 23", step: "f21", curve: "orbit-out" },
   ]}

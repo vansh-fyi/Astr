@@ -121,7 +121,7 @@ In the app the cloud layer is the place's keyed weather hours. A new place remov
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
 
 <DocTiming
-  note="The NOW marker is the only part of a graph that moves; the curves, the grid, the labels and the tooltip have no transition. The pulse is an ambient loop with a single period, so the 1:2:4 rule for partnered loops is not applied to it. The Flutter pulse (`AstrGraphPulse`) does not use this step yet: its period is still two seconds."
+  note="The NOW marker is the only part of a graph that moves; the curves, the grid, the labels and the tooltip have no transition. The pulse is an ambient loop with a single period, so the 1:2:4 rule for partnered loops is not applied to it. The Flutter pulse (`AstrGraphPulse`) uses it too: its period is `AstrTime.f144` and its value eases on `AstrCurves.orbitInOut` over the two keyframe spans, growing until 55 percent of the period and returning after."
   rows={[
     { moves: "The NOW marker pulses: the dot grows from 0.7 to 1.9 times its size while it fades out, then starts again", step: "f144", curve: "orbit-in-out" },
   ]}

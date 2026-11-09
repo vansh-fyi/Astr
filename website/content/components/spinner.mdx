@@ -23,7 +23,7 @@ The star shape that the startup used is gone: the logo is used wherever the star
 <ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppSpinner"]} />
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-spinner", ".app-spinner.is-still", ".app-spinner.is-logo", "@keyframes app-spin", "@keyframes app-spinner-logo-rise", "@keyframes app-spinner-logo-turn"]} />
 </CodeTabs>
-The web ring is a border with one transparent side. Flutter does not mirror the web yet: its ring is the platform's indeterminate progress indicator, which turns at the framework's own pace and holds a fixed arc under reduced motion, and it still has the star shape (a 21 star glyph turning once a second) that the web removed. The Flutter logo shape is not yet mirrored in Flutter; the Dart tab shows the spinner as it is today.
+The web ring is a border with one transparent side. The Flutter ring is painted the same way, with an open quarter on the right, and turns once per `AstrTime.f89` on `AstrCurves.linear`; under reduced motion it stands at its resting angle. Flutter still has the star shape (a 21 star glyph, turning on the same period) that the web removed. The Flutter logo shape is not yet mirrored in Flutter; the Dart tab shows the spinner as it is today.
 
 The logo's keyframe offsets are the shares of the 2088 ms cycle: the rise ends at 40.23 percent (840 / 2088) and the settle at 80.46 percent (1680 / 2088). A keyframe offset cannot hold a token, and every ladder step is the same factor of the one below, so the shares hold at any step. The cycle itself is written as the sum of the three ladder steps it is made of.
 </DocSection>
@@ -40,7 +40,7 @@ The logo's keyframe offsets are the shares of the 2088 ms cycle: the rise ends a
   ["Ring size", "--spacing-f13", "AstrSpace.f13", "Cards, hero, highlights, readouts, status bodies and the Forecast rating"],
   ["Ring stroke", "--spacing-f2", "AstrSpace.f2", "Shared loading mark"],
   ["Colour", "--c-accent", "AstrRoles.accent", "The ring; the Loading name carries the meaning under the red overlay"],
-  ["Ring turn", "--time-f89 (840 ms), linear", "No ladder token yet (AstrTime arrives with the Flutter mirror); the platform indicator sets its own pace", "The web ring turns once per 840 ms. The Flutter ring turns at the framework's pace and the Flutter star at 1 s linear. Stopped by reduced motion"],
+  ["Ring turn", "--time-f89 (840 ms), linear", "AstrTime.f89, AstrCurves.linear", "Both platforms turn the ring once per 840 ms, and the Flutter star on the same period. Stopped by reduced motion"],
   ["Logo size", "--spacing-f55", "AstrSize.mark", "The startup hand-off on the web; the Flutter spinner has no logo shape yet"],
   ["Logo rise", "--spacing-f13", "AstrSpace.f13", "The web logo moves up 13 and back each cycle; not yet mirrored in Flutter"],
   ["Logo perspective", "--container-f233", "AstrLayout.w233", "The web logo turn; not yet mirrored in Flutter"],
@@ -50,7 +50,7 @@ The logo's keyframe offsets are the shares of the 2088 ms cycle: the rise ends a
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
 
 <DocTiming
-  note="Both shapes are loops that run only while something loads. One logo cycle is f89 for the rise, f89 for the settle and f55 for the turn, 2088 ms in all, and the next cycle starts at once. The Flutter spinner does not use these steps yet: its ring turns at the platform's own pace and the logo shape is not mirrored."
+  note="Both shapes are loops that run only while something loads. One logo cycle is f89 for the rise, f89 for the settle and f55 for the turn, 2088 ms in all, and the next cycle starts at once. The Flutter ring and star turn once per `AstrTime.f89` on `AstrCurves.linear`; the logo shape is not yet mirrored in Flutter."
   rows={[
     { moves: "The ring turns once", step: "f89", curve: "linear" },
     { moves: "The logo rises 13", step: "f89", curve: "orbit-in-out" },
