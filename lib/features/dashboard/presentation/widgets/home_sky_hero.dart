@@ -49,11 +49,12 @@ class HomeSkyHero extends ConsumerStatefulWidget {
       };
 
   /// The Best time line: the verdict's window in the observed place's local
-  /// time, 24-hour, joined by an en dash with a space on each side (the range
-  /// form of the highlights feed). Null, so the line is hidden, when no window
-  /// speaks for the night (including the whole-night fallback), when there is
-  /// no place, or when the place's time zone cannot be resolved: a UTC or
-  /// device time is never shown as the place's local time.
+  /// time, 24-hour, joined by a plain hyphen with a space on each side (the
+  /// owner's decision of 2026-11-22; the highlights feed keeps its own en
+  /// dash). Null, so the line is hidden, when no window speaks for the night
+  /// (including the whole-night fallback), when there is no place, or when the
+  /// place's time zone cannot be resolved: a UTC or device time is never shown
+  /// as the place's local time.
   static String? bestTimeLabel(SkyVerdict verdict, GeoLocation? location) {
     final DateTime? start = verdict.windowStart;
     final DateTime? end = verdict.windowEnd;
@@ -64,7 +65,7 @@ class HomeSkyHero extends ConsumerStatefulWidget {
         return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
       }
 
-      return 'Best time: ${local(start)} \u2013 ${local(end)}';
+      return 'Best time: ${local(start)} - ${local(end)}';
     } on Object {
       return null;
     }
