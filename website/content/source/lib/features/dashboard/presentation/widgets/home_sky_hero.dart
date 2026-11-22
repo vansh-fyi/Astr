@@ -6,14 +6,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../../../core/engine/models/sky_state.dart';
 import '../../../../core/providers/observer_input_provider.dart';
+import '../../../context/domain/entities/astr_context.dart';
+import '../../../context/domain/entities/geo_location.dart';
+import '../../../context/domain/entities/observer_timezone.dart';
+import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../domain/logic/sky_verdict.dart';
 import '../providers/sky_verdict_provider.dart';
 import '../providers/visibility_provider.dart';
 import '../providers/weather_provider.dart';
 
 /// Home's hero: puts the keyed sky verdict into words for the documented
-/// [AstrSkyHero]: the state and its cause. Computes nothing and invents
-/// nothing. A new place or night is pending in the same frame; a withheld
+/// [AstrSkyHero]: the state, its cause and, when a window speaks for the night,
+/// its Best time in the observed place's local time. Computes nothing and
+/// invents nothing. A new place or night is pending in the same frame; a withheld
 /// verdict names each missing input beside it, with Retry only when it can
 /// help (docs/runtime-contracts.md, "Guidance eligibility").
 class HomeSkyHero extends ConsumerStatefulWidget {
@@ -42,6 +47,28 @@ class HomeSkyHero extends ConsumerStatefulWidget {
             : 'Weather unavailable for this time',
         GuidanceInput.lightPollution => 'Light-pollution information is unavailable for this place.',
       };
+
+  /// The Best time line: the verdict's window in the observed place's local
+  /// time, 24-hour, joined by an en dash with a space on each side (the range
+  /// form of the highlights feed). Null, so the line is hidden, when no window
+  /// speaks for the night (including the whole-night fallback), when there is
+  /// no place, or when the place's time zone cannot be resolved: a UTC or
+  /// device time is never shown as the place's local time.
+  static String? bestTimeLabel(SkyVerdict verdict, GeoLocation? location) {
+    final DateTime? start = verdict.windowStart;
+    final DateTime? end = verdict.windowEnd;
+    if (start == null || end == null || location == null) return null;
+    try {
+      String local(DateTime instant) {
+        final DateTime t = observerTime(location, instant);
+        return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+      }
+
+      return 'Best time: ${local(start)} \u2013 ${local(end)}';
+    } on Object {
+      return null;
+    }
+  }
 
   /// A failure with no named input: recoverable local retrieval error.
   static const String loadFailure = 'Couldn’t load this information. Try again.';
@@ -79,6 +106,9 @@ class _HomeSkyHeroState extends ConsumerState<HomeSkyHero> {
   @override
   Widget build(BuildContext context) {
     final CurrentInput<SkyVerdict> result = ref.watch(skyVerdictStateProvider);
+    // The observed place, as the highlights feed reads it. Selecting the
+    // location keeps the minute tick from rebuilding the hero.
+    final GeoLocation? location = ref.watch(astrContextProvider.select((AsyncValue<AstrContext> v) => v.valueOrNull?.location));
     if (result.isLoading) return const AstrSkyHero(state: AstrHeroState.loading);
     final SkyVerdict? v = result.value;
     if (v == null) {
@@ -97,6 +127,7 @@ class _HomeSkyHeroState extends ConsumerState<HomeSkyHero> {
     return AstrSkyHero(
       title: HomeSkyHero.stateLabel(v.state!),
       cause: v.cause == null ? null : HomeSkyHero.causeLabel(v.cause!.primary),
+      bestTime: HomeSkyHero.bestTimeLabel(v, location),
     );
   }
 }
