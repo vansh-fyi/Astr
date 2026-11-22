@@ -67,10 +67,7 @@ class LocationsScreen extends ConsumerWidget {
                                     spacing: AstrSpace.f5,
                                     children: <Widget>[
                                       if (location.isPinned)
-                                        const AstrPill('Pinned'),
-                                      if (UserLocationsNotifier.isStale(
-                                          location))
-                                        const AstrPill('Stale', quiet: true)
+                                        const AstrPill('Pinned')
                                     ]),
                                 AstrHitTarget(
                                     onPressed: options,
