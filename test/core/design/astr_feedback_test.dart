@@ -26,7 +26,10 @@ const double tall = AstrLayout.major + AstrLayout.major * AstrLayout.minor;
 void main() {
   group('AstrSheet', () {
     Future<void> open(WidgetTester tester,
-        {bool expand = true, bool many = false, Widget? footer}) async {
+        {bool expand = true,
+        bool many = false,
+        Widget? footer,
+        VoidCallback? onRefresh}) async {
       late BuildContext c;
       await tester.pumpWidget(host(Builder(builder: (BuildContext context) {
         c = context;
@@ -39,7 +42,16 @@ void main() {
                 subtitle: 'Tonight',
                 closeIcon: Icons.close,
                 onClose: () => Navigator.pop(context),
-                trailing: const <Widget>[Text('Updated')],
+                trailing: onRefresh == null
+                    ? const <Widget>[Text('Updated')]
+                    : <Widget>[
+                        AstrGlassTile(
+                            icon: Icons.refresh,
+                            label: 'Refresh',
+                            tone: AstrTone.spaceGrey,
+                            size: AstrTileSize.sm,
+                            onPressed: onRefresh)
+                      ],
                 expand: expand,
                 footer: footer,
                 children: <Widget>[
@@ -51,7 +63,7 @@ void main() {
     }
 
     testWidgets(
-        'opens on the fill barrier with title, subtitle, trailing and close hit area',
+        'opens on the fill barrier with title, subtitle and trailing, and the Close tile closes it',
         (WidgetTester tester) async {
       await open(tester);
       expect(find.text('Atmospherics'), findsOneWidget);
@@ -59,11 +71,53 @@ void main() {
       expect(find.text('Updated'), findsOneWidget);
       expect(tester.widget<ModalBarrier>(find.byType(ModalBarrier).last).color,
           AstrRoles.fill);
-      final Finder target = find.byType(AstrHitTarget);
-      expect(tester.getSize(target).height,
-          greaterThanOrEqualTo(AstrSize.touchTarget));
-      await tester.tapAt(tester.getTopLeft(target) +
-          const Offset(AstrSpace.f21, AstrSpace.f3));
+      final Finder close = find.byWidgetPredicate(
+          (Widget w) => w is AstrGlassTile && w.label == 'Close');
+      expect(close, findsOneWidget);
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrSheet), findsNothing);
+    });
+    // The header tiles (owner decision, H1W-12): f3 apart, space grey, drawn
+    // 34 with no hit-target wrapper. The missing 55 hit margin is reported as
+    // open question OQ-11 against the 55 rule, so it is asserted as it is.
+    testWidgets(
+        'header tiles: the trailing tile and Close sit f3 apart, Close is space grey and 34, no hit target',
+        (WidgetTester tester) async {
+      int refreshes = 0;
+      await open(tester, onRefresh: () => refreshes++);
+      final Finder sheet = find.byType(AstrSheet);
+      expect(find.descendant(of: sheet, matching: find.byType(AstrHitTarget)),
+          findsNothing);
+
+      final Finder close = find.byWidgetPredicate(
+          (Widget w) => w is AstrGlassTile && w.label == 'Close');
+      final Finder refresh = find.byWidgetPredicate(
+          (Widget w) => w is AstrGlassTile && w.label == 'Refresh');
+      expect(close, findsOneWidget);
+      expect(refresh, findsOneWidget);
+      final AstrGlassTile closeTile = tester.widget<AstrGlassTile>(close);
+      expect(closeTile.tone, AstrTone.spaceGrey);
+      expect(closeTile.size, AstrTileSize.sm);
+      expect(tester.getSize(close),
+          Size.square(AstrTileSize.sm.edge));
+      expect(tester.getSize(refresh), Size.square(AstrTileSize.sm.edge));
+
+      // One row: the same top, the Close tile after the trailing tile, f3 apart.
+      expect(tester.getTopLeft(close).dy, tester.getTopLeft(refresh).dy);
+      expect(tester.getTopLeft(close).dx - tester.getTopRight(refresh).dx,
+          AstrSpace.f3);
+
+      // The tap area is the tile itself: just outside its edge nothing fires.
+      await tester.tapAt(tester.getTopRight(refresh) + const Offset(AstrSpace.f2, 0) +
+          const Offset(0, AstrSpace.f8));
+      await tester.pumpAndSettle();
+      expect(refreshes, 0);
+      expect(find.byType(AstrSheet), findsOneWidget);
+      await tester.tap(refresh);
+      await tester.pumpAndSettle();
+      expect(refreshes, 1);
+      await tester.tap(close);
       await tester.pumpAndSettle();
       expect(find.byType(AstrSheet), findsNothing);
     });

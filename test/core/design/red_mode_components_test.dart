@@ -4,12 +4,16 @@ import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/widgets/red_mode_overlay.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  // Selection and the current hour carry no word (the owner removed Selected and
+  // Now): a selected row is told by Semantics, the edge and the wash. The zone
+  // pill words, the quiet pill words, the error and empty marks, the glass
+  // choice semantics and the rating bars label keep their meaning under the
+  // red overlay.
   testWidgets(
-      'Red Mode retains words, marks and selection semantics across components',
+      'Red Mode retains the pill words, marks and selection semantics across components, with no Selected or Now word',
       (WidgetTester tester) async {
     final SemanticsHandle semantics = tester.ensureSemantics();
     tester.view.physicalSize = const Size(800, 2400);
@@ -49,25 +53,25 @@ void main() {
                   const SizedBox(width: 144, child: AstrRatingBars(lit: 3)),
                 ]))))));
     expect(find.byType(ColorFiltered), findsOneWidget);
-    expect(find.text('Selected'), findsOneWidget);
+    expect(find.text('Selected'), findsNothing);
+    expect(find.text('Now'), findsNothing);
     expect(
         tester
             .getSemantics(find.widgetWithText(AstrListRow, 'Selected row'))
-            .hasFlag(SemanticsFlag.isSelected),
+            .flagsCollection.isSelected,
         isTrue);
     expect(
         tester
             .getSemantics(find.widgetWithText(AstrListRow, 'Other row'))
-            .hasFlag(SemanticsFlag.isSelected),
+            .flagsCollection.isSelected,
         isFalse);
     expect(find.text('!'), findsNWidgets(2));
     expect(find.text('Zone 3'), findsOneWidget);
     expect(find.text('No data'), findsOneWidget);
-    expect(find.text('Now'), findsOneWidget);
     expect(
         tester
             .getSemantics(find.widgetWithText(AstrGlassButton, 'Choice'))
-            .hasFlag(SemanticsFlag.isSelected),
+            .flagsCollection.isSelected,
         isTrue);
     expect(find.bySemanticsLabel('3 of 5'), findsOneWidget);
     semantics.dispose();

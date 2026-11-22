@@ -1,10 +1,12 @@
 // The small public parts of the documented cards: AstrSpinner
 // (`.app-spinner`, ring and `.is-logo`), AstrPill (`.app-zone-pill`,
-// `.is-quiet`) and AstrRatingBars (`.app-rating`), and the visibility card
+// `.is-quiet`, `.is-compact`), AstrHeroRegion, AstrSkyBackground and AstrRatingBars (`.app-rating`), and the visibility card
 // that is built from them. See website/content/components/visibility-card.mdx
 // and spinner.mdx (D-11 accent ring, D-01 logo shape; the startup star is gone,
 // the logo shape replaces it).
+import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_layout.dart';
@@ -786,6 +788,62 @@ void main() {
       expect(find.bySemanticsLabel('No data'), findsOneWidget);
       semantics.dispose();
     });
+
+    Container pillContainer(WidgetTester tester) => tester.widget<Container>(
+        find.descendant(of: find.byType(AstrPill), matching: find.byType(Container)));
+
+    testWidgets('compact is one micro line tall, the same as the label line, with no fixed height',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrPill('Zone 3', compact: true), still: true));
+      final double micro = AstrText.micro.fontSize! * AstrText.micro.height!;
+      final double label = AstrText.labelSm.fontSize! * AstrText.labelSm.height!;
+      expect(tester.getSize(find.byType(AstrPill)).height, closeTo(micro, 0.01));
+      expect(tester.getSize(find.byType(AstrPill)).height, closeTo(label, 0.01));
+      // The pill is as tall as its text line: nothing sets the height.
+      expect(pillContainer(tester).constraints, isNull);
+      expect(pillContainer(tester).alignment, isNull);
+      expect(pillContainer(tester).padding,
+          const EdgeInsets.symmetric(horizontal: AstrSpace.f5));
+      expect(tester.getSize(find.byType(AstrPill)).height,
+          tester.getSize(find.text('Zone 3')).height);
+    });
+
+    testWidgets('compact keeps the micro text step, bold, with no height override',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrPill('Zone 3', compact: true), still: true));
+      final TextStyle style = tester.widget<Text>(find.text('Zone 3')).style!;
+      expect(style.height, AstrText.micro.height);
+      expect(style.fontSize, AstrText.micro.fontSize);
+      expect(style.fontWeight, FontWeight.w700);
+      expect(style.color, AstrRoles.accentInk);
+    });
+
+    testWidgets('compact draws its hairline outside, known and quiet, and keeps the colours',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrPill('Zone 3', compact: true)));
+      ShapeDecoration d = pillDecoration(tester, find.byType(AstrPill));
+      expect((d.shape as StadiumBorder).side.strokeAlign, BorderSide.strokeAlignOutside);
+      expect((d.shape as StadiumBorder).side.color, AstrRoles.accent);
+      expect(d.color, AstrRoles.accent.withValues(alpha: Mag.m4));
+      await tester.pumpWidget(_host(const AstrPill('No data', quiet: true, compact: true)));
+      d = pillDecoration(tester, find.byType(AstrPill));
+      expect((d.shape as StadiumBorder).side.strokeAlign, BorderSide.strokeAlignOutside);
+      expect((d.shape as StadiumBorder).side.color, AstrRoles.hairStrong);
+      expect(d.color, AstrRoles.track);
+    });
+
+    testWidgets('the regular pill keeps its f8 by f3 padding and its inside stroke',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrPill('Zone 3'), still: true));
+      expect(pillContainer(tester).padding,
+          const EdgeInsets.symmetric(horizontal: AstrSpace.f8, vertical: AstrSpace.f3));
+      expect((pillDecoration(tester, find.byType(AstrPill)).shape as StadiumBorder).side.strokeAlign,
+          BorderSide.strokeAlignInside);
+      final double line = AstrText.micro.fontSize! * AstrText.micro.height!;
+      // The inside stroke is taken from the box, so the regular pill is taller by the padding and the hairline.
+      expect(tester.getSize(find.byType(AstrPill)).height,
+          closeTo(line + 2 * AstrSpace.f3 + 2 * AstrSize.hairline, 0.01));
+    });
   });
 
   group('AstrRatingBars', () {
@@ -877,9 +935,9 @@ void main() {
     testWidgets('Best time sits below the cause one type step lower, hidden when null, ignored outside data',
         (WidgetTester tester) async {
       await tester.pumpWidget(hero(const AstrSkyHero(
-          title: 'Starry skies', cause: 'Limited by the moon', bestTime: 'Best time: 21:00 \u2013 02:00')));
+          title: 'Starry skies', cause: 'Limited by the moon', bestTime: 'Best time: 21:00 - 02:00')));
       final Finder cause = find.text('Limited by the moon');
-      final Finder best = find.text('Best time: 21:00 \u2013 02:00');
+      final Finder best = find.text('Best time: 21:00 - 02:00');
       expect(best, findsOneWidget);
       expect(tester.getTopLeft(best).dy, greaterThan(tester.getTopLeft(cause).dy));
       // Step -1 (13), muted: leading and tracking come with the step, none set by hand.
@@ -896,7 +954,7 @@ void main() {
       await tester.pumpWidget(hero(const AstrSkyHero(title: 'Starry skies', cause: 'Limited by the moon')));
       expect(find.textContaining('Best time'), findsNothing);
       for (final AstrHeroState s in <AstrHeroState>[AstrHeroState.loading, AstrHeroState.unavailable, AstrHeroState.noNight]) {
-        await tester.pumpWidget(hero(AstrSkyHero(state: s, bestTime: 'Best time: 21:00 \u2013 02:00')));
+        await tester.pumpWidget(hero(AstrSkyHero(state: s, bestTime: 'Best time: 21:00 - 02:00')));
         expect(find.textContaining('Best time'), findsNothing, reason: s.name);
       }
     });
@@ -1105,9 +1163,9 @@ void main() {
     });
   });
 
-  // G-10-6: the hero region takes at least the golden major share of the
-  // scrolling viewport and centres the hero (layout.mdx, the golden section;
-  // sky-hero.mdx, Hero region).
+  // The hero region takes at least the golden minor share (38.2 percent, the
+  // owner's decision of 2026-11-22) of the scrolling viewport and centres the
+  // hero (layout.mdx, the golden section; sky-hero.mdx, Hero region).
   group('AstrHeroRegion', () {
     Future<void> pumpRegion(WidgetTester tester, double viewport, {double childHeight = 50}) {
       return tester.pumpWidget(_host(
@@ -1118,14 +1176,17 @@ void main() {
           still: true));
     }
 
-    testWidgets('is at least the golden major share of the viewport and follows it',
+    testWidgets('is at least the golden minor share of the viewport and follows it',
         (WidgetTester tester) async {
       await pumpRegion(tester, 700);
       expect(tester.getSize(find.byType(AstrHeroRegion)).height,
-          closeTo(700 * AstrLayout.major, 0.01));
+          closeTo(700 * AstrLayout.minor, 0.01));
       await pumpRegion(tester, 500);
       expect(tester.getSize(find.byType(AstrHeroRegion)).height,
-          closeTo(500 * AstrLayout.major, 0.01));
+          closeTo(500 * AstrLayout.minor, 0.01));
+      // Not the major share any more.
+      expect(tester.getSize(find.byType(AstrHeroRegion)).height,
+          lessThan(500 * AstrLayout.major));
     });
 
     testWidgets('centres its child in both directions', (WidgetTester tester) async {
@@ -1139,6 +1200,37 @@ void main() {
     testWidgets('grows past the share when the content is taller', (WidgetTester tester) async {
       await pumpRegion(tester, 700, childHeight: 800);
       expect(tester.getSize(find.byType(AstrHeroRegion)).height, 800);
+    });
+  });
+
+  group('AstrSkyBackground', () {
+    final Uint8List png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+
+    testWidgets('draws the picture at Mag.m5 over ink, under a wash of the accent at Mag.m4 fading to zero',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(
+          SizedBox(
+              width: AstrLayout.w377,
+              height: AstrLayout.w377,
+              child: AstrSkyBackground(image: MemoryImage(png))),
+          still: true));
+      final Finder background = find.byType(AstrSkyBackground);
+      final Stack stack = tester.widget<Stack>(
+          find.descendant(of: background, matching: find.byType(Stack)).first);
+      expect(stack.children, hasLength(3));
+      expect((stack.children[0] as ColoredBox).color, AstrRoles.ink);
+      final Opacity picture = stack.children[1] as Opacity;
+      expect(picture.opacity, Mag.m5);
+      expect((picture.child! as Image).fit, BoxFit.cover);
+      final LinearGradient wash =
+          ((stack.children[2] as DecoratedBox).decoration as BoxDecoration).gradient! as LinearGradient;
+      expect(wash.begin, Alignment.topCenter);
+      expect(wash.end, Alignment.bottomCenter);
+      expect(wash.colors, <Color>[
+        AstrRoles.accent.withValues(alpha: Mag.m4),
+        AstrRoles.accent.withValues(alpha: 0),
+      ]);
     });
   });
 }

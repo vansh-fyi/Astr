@@ -2,8 +2,10 @@
 // "States", and prime rule 7). A row is plain glass at least 55 tall with the
 // `.app-hour` cell states: pressed squeezes to 0.97 and glows, hover lifts and
 // glows, focus shows a ring, disabled is Mag.m2, and no glow at rest. A
-// selected row says "Selected" and reports it, so red mode never relies on the
-// hue. A choice group marks one compact glass button selected. Readouts mirror
+// selected row is drawn with the tone edge and wash and reports itself as
+// selected through Semantics, pressable or static; it adds words only when
+// `selectedLabel` is given. The current hour of the hourly list keeps an accent
+// wash and no word. A choice group marks one compact glass button selected. Readouts mirror
 // `.app-readout`; the grid fits as many 144-minimum columns as the width allows.
 import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_layout.dart';
@@ -28,6 +30,17 @@ Widget _host(Widget child,
             child: Center(child: SizedBox(width: width, child: child)),
           ),
         ),
+      ),
+    );
+
+/// The same host as [_host], at the given text scale.
+Widget _scaledHost(Widget child, double scale) => MaterialApp(
+      builder: (BuildContext context, Widget? app) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+        child: app!,
+      ),
+      home: Scaffold(
+        body: Center(child: SizedBox(width: AstrLayout.w377, child: child)),
       ),
     );
 
@@ -68,7 +81,7 @@ void main() {
           wind: '13 km/h',
           seeing: 'Fair'),
     ];
-    testWidgets('shows five columns, all values and Now words',
+    testWidgets('shows five columns and all values, and the current hour has a wash and no word',
         (WidgetTester tester) async {
       await tester.pumpWidget(_host(const AstrHourlyList(hours: hours)));
       for (final String text in <String>[
@@ -87,7 +100,8 @@ void main() {
       ]) {
         expect(find.text(text), findsOneWidget);
       }
-      expect(find.widgetWithText(AstrPill, 'Now'), findsOneWidget);
+      expect(find.text('Now'), findsNothing);
+      expect(find.byType(AstrPill), findsNothing);
       final BoxDecoration now = tester
           .widget<Container>(find
               .ancestor(
@@ -106,6 +120,40 @@ void main() {
       expect((now.border! as Border).top.width, AstrSize.hairline);
       expect(tester.widget<Text>(find.text('12%')).style!.fontFeatures,
           const <FontFeature>[FontFeature.tabularFigures()]);
+    });
+    testWidgets(
+        'cloud and seeing tints colour only those two values; null keeps the text colour',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(AstrHourlyList(hours: <AstrHour>[
+        AstrHour(
+            time: '21:00',
+            cloud: '12%',
+            temperature: '9°',
+            wind: '11 km/h',
+            seeing: 'Good',
+            cloudColor: AstrTone.auroraGreen.color,
+            seeingColor: AstrTone.oxygenAirglow.color),
+        const AstrHour(
+            time: '22:00',
+            cloud: '21%',
+            temperature: '8°',
+            wind: '13 km/h',
+            seeing: 'Fair'),
+      ])));
+      Color? colour(String text) =>
+          tester.widget<Text>(find.text(text)).style!.color;
+      expect(colour('12%'), AstrTone.auroraGreen.color);
+      expect(colour('Good'), AstrTone.oxygenAirglow.color);
+      for (final String text in <String>['21:00', '9°', '11 km/h']) {
+        expect(colour(text), AstrText.labelMd.color);
+      }
+      // No tint given: every value of the second row keeps the text colour.
+      for (final String text in <String>['22:00', '21%', '8°', '13 km/h', 'Fair']) {
+        expect(colour(text), AstrText.labelMd.color);
+      }
+      // The value text stays beside the tint.
+      expect(find.text('12%'), findsOneWidget);
+      expect(find.text('Good'), findsOneWidget);
     });
     testWidgets('empty list names the normal empty state and custom note',
         (WidgetTester tester) async {
@@ -138,6 +186,7 @@ void main() {
               child: AstrListRow(
                 title: 'Paris',
                 selected: true,
+                selectedLabel: 'Selected',
                 trailing: const AstrPill('Stale', quiet: true),
                 onPressed: () {},
               ),
@@ -304,11 +353,12 @@ void main() {
     });
 
     testWidgets(
-        'a selected row shows a Selected pill, the tone edge and the wash',
+        'a selected row shows the tone edge and the wash and no pill',
         (WidgetTester tester) async {
       await tester.pumpWidget(
           _host(AstrListRow(title: 'Paris', selected: true, onPressed: () {})));
-      expect(find.widgetWithText(AstrPill, 'Selected'), findsOneWidget);
+      expect(find.byType(AstrPill), findsNothing);
+      expect(find.text('Selected'), findsNothing);
       final BoxDecoration selected = _decoration(tester);
       expect((selected.border! as Border).top.color, AstrTone.deepSpace.color);
 
@@ -322,14 +372,44 @@ void main() {
           isNot((plain.gradient! as LinearGradient).colors));
     });
 
-    testWidgets('a custom selectedLabel is shown', (WidgetTester tester) async {
+    testWidgets('a pressable selected row reports selected to assistive technology',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+          _host(AstrListRow(title: 'Paris', selected: true, onPressed: () {})));
+      expect(tester.getSemantics(find.text('Paris')),
+          containsSemantics(isSelected: true, isButton: true));
+      semantics.dispose();
+    });
+
+    testWidgets('a static selected row reports selected, an unselected one does not',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_host(const Column(children: <Widget>[
+        AstrListRow(title: 'Paris', selected: true),
+        AstrListRow(title: 'Lyon'),
+      ])));
+      expect(tester.getSemantics(find.text('Paris')),
+          containsSemantics(isSelected: true, isButton: false));
+      expect(tester.getSemantics(find.text('Lyon')),
+          containsSemantics(isSelected: false, hasSelectedState: false));
+      expect(find.byType(AstrPill), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('a custom selectedLabel is an explicit opt-in and shows its pill',
+        (WidgetTester tester) async {
       await tester.pumpWidget(_host(const AstrListRow(
           title: 'Paris', selected: true, selectedLabel: 'Current')));
       expect(find.widgetWithText(AstrPill, 'Current'), findsOneWidget);
+      // Given for a row that is not selected, it draws nothing.
+      await tester.pumpWidget(_host(const AstrListRow(
+          title: 'Paris', selectedLabel: 'Current')));
+      expect(find.byType(AstrPill), findsNothing);
     });
 
     testWidgets(
-        'red mode: selected and unselected differ by words and semantics, not only hue',
+        'red mode: selected and unselected differ by semantics, the edge and the wash, with no words',
         (WidgetTester tester) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
       await tester.pumpWidget(_host(Column(children: <Widget>[
@@ -337,16 +417,26 @@ void main() {
         AstrListRow(title: 'Lyon', onPressed: () {}),
       ])));
 
-      final Finder paris = find.widgetWithText(AstrListRow, 'Paris');
-      final Finder lyon = find.widgetWithText(AstrListRow, 'Lyon');
-      expect(find.descendant(of: paris, matching: find.text('Selected')),
-          findsOneWidget);
-      expect(find.descendant(of: lyon, matching: find.text('Selected')),
-          findsNothing);
+      expect(find.text('Selected'), findsNothing);
+      expect(find.byType(AstrPill), findsNothing);
       expect(tester.getSemantics(find.text('Paris')),
           containsSemantics(isSelected: true, isButton: true));
       expect(tester.getSemantics(find.text('Lyon')),
           containsSemantics(isSelected: false, hasSelectedState: false));
+
+      BoxDecoration cellOf(String title) => tester
+          .widget<AnimatedContainer>(find
+              .descendant(
+                  of: find.widgetWithText(AstrListRow, title),
+                  matching: find.byType(AnimatedContainer))
+              .first)
+          .decoration! as BoxDecoration;
+      final BoxDecoration paris = cellOf('Paris');
+      final BoxDecoration lyon = cellOf('Lyon');
+      expect((paris.border! as Border).top.color,
+          isNot((lyon.border! as Border).top.color));
+      expect((paris.gradient! as LinearGradient).colors,
+          isNot((lyon.gradient! as LinearGradient).colors));
       semantics.dispose();
     });
 
@@ -599,6 +689,99 @@ void main() {
       await tester.pumpWidget(_host(const AstrReadout(
           label: 'CLOUD', value: '21%', state: AstrDataState.stale)));
       expect(find.text('Stale'), findsOneWidget);
+    });
+
+    testWidgets('a badge is a compact pill at the end of the head, with no icon',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrReadout(
+          label: 'VISIBILITY',
+          badge: 'Zone 3',
+          value: 'Rural Sky',
+          detail: '21.50 MPSAS',
+          icon: Icons.visibility)));
+      final Finder pill = find.widgetWithText(AstrPill, 'Zone 3');
+      expect(pill, findsOneWidget);
+      expect(tester.widget<AstrPill>(pill).compact, isTrue);
+      expect(find.byIcon(Icons.visibility), findsNothing);
+      final Rect cell = tester.getRect(find.byType(AstrReadout));
+      expect(tester.getTopRight(find.text('VISIBILITY')).dx,
+          lessThanOrEqualTo(tester.getTopLeft(pill).dx));
+      expect(tester.getTopRight(pill).dx,
+          closeTo(cell.right - AstrSpace.f13 - AstrSize.hairline, 1));
+    });
+
+    testWidgets('an icon shows when there is no badge',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrReadout(
+          label: 'HUMIDITY', value: '40%', icon: Icons.water_drop)));
+      expect(find.byIcon(Icons.water_drop), findsOneWidget);
+      expect(find.byType(AstrPill), findsNothing);
+    });
+
+    for (final AstrDataState state in <AstrDataState>[
+      AstrDataState.loading,
+      AstrDataState.unavailable
+    ]) {
+      testWidgets('the badge is hidden while $state and the icon shows instead',
+          (WidgetTester tester) async {
+        await tester.pumpWidget(_host(AstrReadout(
+            label: 'VISIBILITY',
+            badge: 'Zone 3',
+            icon: Icons.visibility,
+            bars: 3,
+            state: state)));
+        expect(find.byType(AstrPill), findsNothing);
+        expect(find.byIcon(Icons.visibility), findsOneWidget);
+        expect(find.byType(AstrRatingBars), findsNothing);
+      });
+    }
+
+    testWidgets('bars draw the rating, read as n of 5, and no meter track',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_host(
+          const AstrReadout(label: 'VISIBILITY', value: 'Rural Sky', bars: 3)));
+      final AstrRatingBars bars =
+          tester.widget<AstrRatingBars>(find.byType(AstrRatingBars));
+      expect(bars.lit, 3);
+      expect(find.byType(FractionallySizedBox), findsNothing);
+      expect(tester.getSemantics(find.byType(AstrReadout)).label,
+          contains('3 of 5'));
+      semantics.dispose();
+    });
+
+    testWidgets('bars win over a meter when both are given',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrReadout(
+          label: 'VISIBILITY', value: 'Rural Sky', meter: 0.5, bars: 2)));
+      expect(find.byType(AstrRatingBars), findsOneWidget);
+      expect(find.byType(FractionallySizedBox), findsNothing);
+    });
+
+    testWidgets('a readout with a badge is as tall as one with an icon, at 100 and 200 percent text',
+        (WidgetTester tester) async {
+      for (final double scale in <double>[1, 2]) {
+        await tester.pumpWidget(_scaledHost(
+            const AstrReadout(
+                label: 'VISIBILITY',
+                icon: Icons.visibility,
+                value: 'Rural Sky',
+                detail: '21.50 MPSAS',
+                bars: 3),
+            scale));
+        final double withIcon = tester.getSize(find.byType(AstrReadout)).height;
+        await tester.pumpWidget(_scaledHost(
+            const AstrReadout(
+                label: 'VISIBILITY',
+                badge: 'Zone 3',
+                value: 'Rural Sky',
+                detail: '21.50 MPSAS',
+                bars: 3),
+            scale));
+        final double withBadge = tester.getSize(find.byType(AstrReadout)).height;
+        expect(withBadge, withIcon, reason: 'text scale $scale');
+        expect(tester.takeException(), isNull);
+      }
     });
   });
 

@@ -312,6 +312,46 @@ void main() {
     });
   });
 
+  group('rounded button', () {
+    BorderRadius corner(WidgetTester tester) =>
+        _decoration(tester, button).borderRadius! as BorderRadius;
+
+    testWidgets('the default button keeps the pill radius', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(AstrGlassButton(label: 'Go', onPressed: () {})));
+      expect(corner(tester), BorderRadius.circular(AstrRadius.f34 * 2));
+      await tester.pumpWidget(_host(AstrGlassButton(label: 'Go', compact: true, onPressed: () {})));
+      expect(corner(tester), BorderRadius.circular(AstrRadius.f34 * 2));
+    });
+
+    testWidgets('rounded takes f21 when medium and f13 when compact, the corner of a tile of its height',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(AstrGlassButton(label: 'Go', rounded: true, onPressed: () {})));
+      expect(corner(tester), BorderRadius.circular(AstrRadius.f21));
+      expect(AstrRadius.f21, closeTo(AstrSize.control * AstrLayout.minor, 0.5));
+      expect(_box(tester, button).height, AstrSize.control);
+
+      await tester.pumpWidget(_host(AstrGlassButton(label: 'Go', rounded: true, compact: true, onPressed: () {})));
+      await tester.pumpAndSettle(); // the container animates its size
+      expect(corner(tester), BorderRadius.circular(AstrRadius.f13));
+      expect(AstrRadius.f13, closeTo(AstrSize.controlCompact * AstrLayout.minor, 0.5));
+      expect(_box(tester, button).height, AstrSize.controlCompact);
+    });
+
+    testWidgets('the focus ring follows the rounded corner and the label step is unchanged',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(AstrGlassButton(label: 'Go', rounded: true, compact: true, onPressed: () {})));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final AstrFocusRing ring = tester.widget<AstrFocusRing>(_inside<AstrFocusRing>(button));
+      expect(ring.visible, isTrue);
+      expect(ring.radius, BorderRadius.circular(AstrRadius.f13));
+      final TextStyle style = tester.widget<Text>(find.text('Go')).style!;
+      expect(style.fontSize, AstrType.sNeg1);
+      await tester.pumpWidget(_host(AstrGlassButton(label: 'Go', rounded: true, onPressed: () {})));
+      expect(tester.widget<Text>(find.text('Go')).style!.fontSize, AstrType.s0);
+    });
+  });
+
   group('type steps', () {
     testWidgets('button labels are step 0, or -1 when compact', (WidgetTester tester) async {
       await tester.pumpWidget(_host(Column(mainAxisSize: MainAxisSize.min, children: <Widget>[

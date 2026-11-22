@@ -128,6 +128,38 @@ void main() {
     });
   });
 
+  group('rounded location and date buttons', () {
+    testWidgets('both buttons are compact rounded rectangles with the corner of a 34 tile',
+        (WidgetTester tester) async {
+      await _pump(tester);
+      final List<AstrGlassButton> buttons =
+          tester.widgetList<AstrGlassButton>(find.byType(AstrGlassButton)).toList();
+      expect(buttons, hasLength(2));
+      for (final AstrGlassButton b in buttons) {
+        expect(b.rounded, isTrue);
+        expect(b.compact, isTrue);
+      }
+      for (final Finder button in <Finder>[_locationPill, _datePill]) {
+        final BoxDecoration d = tester
+            .widget<AnimatedContainer>(
+                find.descendant(of: button, matching: find.byType(AnimatedContainer)).first)
+            .decoration! as BoxDecoration;
+        expect(d.borderRadius, BorderRadius.circular(AstrRadius.f13));
+      }
+    });
+
+    testWidgets('the tiles are unchanged and the controls stay 34 tall', (WidgetTester tester) async {
+      await _pump(tester);
+      expect(_tiles, findsNWidgets(2));
+      for (final AstrGlassTile t in tester.widgetList<AstrGlassTile>(_tiles)) {
+        expect(t.size, AstrTileSize.sm);
+      }
+      expect(tester.getSize(_tiles.first), const Size.square(AstrSize.controlCompact));
+      expect(tester.getSize(_locationPill).height, AstrSize.controlCompact);
+      expect(tester.getSize(_datePill).height, AstrSize.controlCompact);
+    });
+  });
+
   group('long place name', () {
     testWidgets('ends in an ellipsis on one line and the pill keeps its width', (WidgetTester tester) async {
       await _pump(tester, location: _long);
