@@ -56,10 +56,11 @@ Radii use the same numbers. Anything fully rounded is a pill and uses the platfo
 <DocSection id="rules" title="Rules">
 
 1. **Use only these steps** for padding, margin, gap, offsets and radii. Never write a pixel value that is not on the scale.
-2. **Neighbours inside, a step up outside.** Space between related things is one step smaller than the space around the group. Padding inside a card is 21, the gap between cards is 21 or 34, and the gap between sections is 55.
+2. **Neighbours inside, a step up outside.** Space between related things is one step smaller than the space around the group. Padding inside a card is 21, the gap between cards is 21 or 34, and the gap between sections is 55. The one exception is rule 6.
 3. **Skip a step to make a difference visible.** If two gaps need to read as different, use steps that are two apart (8 and 21), not neighbours (13 and 21).
 4. **Never subdivide a step.** If a gap needs half of 13, the layout needs a different structure, not a new number.
 5. **Do not carry meaning through space alone.** Separation also needs a visible boundary, label or alignment, because spacing is lost when text is enlarged.
+6. **The hero region's gap is its own use.** On Home the gap between the hero region and the first card is 8 (`--spacing-f8`, `AstrSpace.f8`), smaller than the 21 between cards, so the first card reads as the continuation of the hero's statement rather than a new section. It is the one place a gap between a region and what follows is smaller than the gap between cards. The owner decided it on 2026-11-22 and asked to keep it. It is a documented exception, not a licence for other screens, and a proposal for owner review. Rule 3 still holds: 8 against 21 skips a step, so the two gaps read as different.
 
 <DocNote>
 

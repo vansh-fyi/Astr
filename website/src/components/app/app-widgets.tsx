@@ -124,7 +124,7 @@ export function AppSkyHero({
   title?: string;
   /** What limits the sky, such as "Limited by cloud". */
   cause?: string;
-  /** Data: the best window as one line, such as "Best time: 21:00 – 02:00", in the observed place's local time. Set one type step below the cause (step -1, muted). Hidden when absent. */
+  /** Data: the best window as one line, such as "Best time: 21:00 - 02:00", in the observed place's local time. Set one type step below the cause (step -1, muted). Hidden when absent. */
   bestTime?: string;
   /** Data: a material context disclosure, never a routine age. Unavailable: the reason. */
   note?: string;
@@ -164,9 +164,9 @@ export function AppSkyHero({
 }
 
 /**
- * The region the hero sits in on Home: at least the golden major share of the scrolling viewport (layout.mdx, the
- * golden section: the main content takes the upper 61.8 percent), the hero centred in it. The share follows the
- * height of the frame it is placed in, so a screen gives it the measured viewport.
+ * The region the hero sits in on Home: at least the golden minor share of the scrolling viewport (layout.mdx, the
+ * golden section: 38.2 percent), the hero centred in it and the cards in the rest. The share follows the height of
+ * the frame it is placed in, so a screen gives it the measured viewport. The gap under it is 8 (spacing.mdx rule 6).
  */
 export function AppHeroRegion({ children }: { children: ReactNode }) {
   return <div className="app-ui app-hero-region">{children}</div>;
@@ -383,7 +383,7 @@ export const SKY_STATE_ASSETS: Record<SkyStateKey, { image: string; label: strin
   tooMuchLight: { image: "excessive_light_pollution", label: "Too much light" },
 };
 
-/** SkyStateBackground: the illustrated sky at half opacity under the blue wash, with its state name. */
+/** SkyStateBackground: the illustrated sky at magnitude five (10 percent) under a wash of deep space 200 at magnitude four, with its state name. */
 export function AppSkyState({ state, note }: { state: SkyStateKey; note?: string }) {
   const { image, label } = SKY_STATE_ASSETS[state];
   return (

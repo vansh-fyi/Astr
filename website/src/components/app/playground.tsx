@@ -59,8 +59,8 @@ const HERO_CAUSE: Record<string, { title: string; cause: string }> = {
   moon: { title: "Planets visible", cause: "Limited by the moon" },
   none: { title: "Milky Way visible", cause: "Nothing significant limits the sky" },
 };
-/** Example Best time line: the observed place's local time, en dash with a space on each side. */
-const HERO_BEST_TIME = "Best time: 21:00 – 02:00";
+/** Example Best time line: the observed place's local time, a plain hyphen with a space on each side (owner decision of 2026-11-22). */
+const HERO_BEST_TIME = "Best time: 21:00 - 02:00";
 /** Local limitations for the unavailable hero: copy from the Phase 10 contract. */
 const HERO_LIMITS: Record<string, { notes: string[]; retry: boolean }> = {
   time: { notes: ["Weather unavailable for this time"], retry: true },
@@ -134,7 +134,7 @@ function CloudBarPreview({ value, state, retryOffered, narrow }: { value: number
 const cloudBarNarrow = (code: string, narrow: unknown, dart: boolean): string =>
   narrow ? (dart ? `SizedBox(\n  width: AstrLayout.w233,\n  child: ${code},\n)` : `<AppFrame width="f233">\n  ${code}\n</AppFrame>`) : code;
 
-/** The hero inside Home's hero region: at least the golden major share of the scrolling viewport, content centred. */
+/** The hero inside Home's hero region: at least the golden minor share (38.2 percent) of the scrolling viewport, content centred. */
 const heroRegion = (code: string, region: unknown, dart: boolean): string =>
   region ? (dart ? `AstrHeroRegion(\n  viewportHeight: viewport, // the scrolling viewport, measured\n  child: ${code.replace(/\n/g, "\n  ")},\n)` : `<AppHeroRegion>\n  ${code}\n</AppHeroRegion>`) : code;
 

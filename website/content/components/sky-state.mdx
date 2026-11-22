@@ -2,7 +2,7 @@ export const meta = {
   title: "Sky state background",
   group: "Components",
   description:
-    "Each of the six sky states has an illustrated sky drawn at half opacity under a blue wash.",
+    "Each of the six sky states has an illustrated sky drawn at magnitude five (10 percent) under a wash of deep space 200.",
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
@@ -51,7 +51,7 @@ export const meta = {
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-state", ".app-state img", ".app-state::after", ".app-state > div"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab starts with <code>AstrSkyBackground</code>, the full-screen picture behind home: the artwork at magnitude one under a wash of deep space two hundred at magnitude four, the same values as the tile. The app widget below it chooses the artwork for the night state.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrSkyBackground</code>, the full-screen picture behind home: the artwork at magnitude five (10 percent) under a wash of deep space two hundred at magnitude four, the same values as the tile. The picture is faint on purpose so the words and cards stay the subject. The app widget below it chooses the artwork for the night state.</DocNote>
 
 <DocNote>Home draws the picture only for a usable verdict for the current place and night (<code>skyVerdictStateProvider</code>). When the place or night changes, the old picture goes in the same frame as the old labels, and no picture shows until the new verdict is ready. When weather or zone data cannot support a verdict, there is no picture, because there is no state to show. Missing data never produces a clear-sky or dark-sky picture. A refresh for the same place and night keeps the picture with no change.</DocNote>
 
@@ -100,9 +100,9 @@ export const meta = {
   ],
   [
     "Image opacity",
-    "--mag-1",
-    "Mag.m1",
-    "Mag.m1 through AstrSkyBackground"
+    "--mag-5",
+    "Mag.m5",
+    "Mag.m5 through AstrSkyBackground"
   ],
   [
     "Wash",
@@ -123,6 +123,6 @@ export const meta = {
 
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">
 
-<DocTiming none="A sky state is a still illustration drawn at half opacity under a blue wash, and nothing on it moves." />
+<DocTiming none="A sky state is a still illustration drawn at magnitude five under a wash of deep space 200, and nothing on it moves." />
 
 </DocSection>

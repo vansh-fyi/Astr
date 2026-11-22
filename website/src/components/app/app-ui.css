@@ -99,14 +99,15 @@
 .app-hero-title { font-size: var(--text-s4); line-height: var(--text-s4--line-height); letter-spacing: var(--text-s4--letter-spacing); font-weight: 700; color: var(--c-text); text-wrap: balance; }
 .app-hero-cause { font-size: var(--text-s0); line-height: var(--text-s0--line-height); font-weight: 500; color: var(--c-muted); }
 .app-hero-best { font-size: var(--text-s-1); line-height: var(--text-s-1--line-height); letter-spacing: var(--text-s-1--letter-spacing); font-weight: 500; color: var(--c-muted); }
-/* The region a hero sits in on Home: at least the golden major share of the scrolling viewport (layout.mdx, the golden section), content centred. */
-.app-hero-region { display: flex; align-items: center; justify-content: center; width: 100%; min-height: calc(100% * var(--phi-inverse)); }
+/* The region a hero sits in on Home: at least the golden minor share of the scrolling viewport (layout.mdx, the golden section), content centred. */
+.app-hero-region { display: flex; align-items: center; justify-content: center; width: 100%; min-height: calc(100% * var(--phi-inverse-squared)); }
 /* A docs frame with a fixed measure: --container-f233 wide shows the wrapped case, --container-f610 tall gives a hero region its share. */
 .app-frame { box-sizing: border-box; display: flex; flex-direction: column; width: 100%; margin-inline: auto; overflow: hidden; border-radius: var(--radius-f13); border: var(--spacing-f1) dashed var(--hair); }
 .app-frame.is-w233 { max-width: var(--container-f233); }
 .app-frame.is-h610 { height: var(--container-f610); }
 .app-frame > .app-hero-region { border-bottom: var(--spacing-f1) dashed var(--hair); }
-.app-frame > .app-hero-region + * { margin-top: var(--spacing-f55); }
+/* The gap under the hero region is its own documented use: 8 (spacing.mdx rule 6). */
+.app-frame > .app-hero-region + * { margin-top: var(--spacing-f8); }
 
 /* Cloud bar */
 .app-cloudbar {
@@ -231,7 +232,7 @@
 .app-moon-img { width: var(--spacing-f89); height: var(--spacing-f89); object-fit: contain; }
 .app-moon-name { text-align: center; }
 
-/* Sky state tile: the backdrop at half opacity under a wash of the accent. */
+/* Sky state tile: the backdrop at magnitude five (10 percent) under a wash of the accent. */
 .app-state {
   position: relative;
   overflow: hidden;
@@ -242,7 +243,7 @@
   border: var(--spacing-f1) solid var(--hair-strong);
   box-shadow: var(--highlight);
 }
-.app-state img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: var(--mag-1); }
+.app-state img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: var(--mag-5); }
 .app-state::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--c-accent) var(--mag-4), transparent), transparent); pointer-events: none; }
 .app-state > div { position: absolute; left: var(--spacing-f13); right: var(--spacing-f13); bottom: var(--spacing-f13); z-index: 1; }
 
