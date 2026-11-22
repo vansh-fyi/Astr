@@ -75,7 +75,10 @@ class SkyWindow {
   String toString() => 'SkyWindow($start, $end)';
 }
 
-/// The result for a night: a state and, when there is one, the best window.
+/// The result for a night: a state and, when the best window speaks for the night, that window.
+///
+/// The window is null when no run is long enough and also when the best window covers less than
+/// [AstrSkyModel.windowShareMin] of the dark hours; the state then comes from every dark hour.
 @immutable
 class NightSky {
   const NightSky(this.state, this.window);
@@ -95,6 +98,10 @@ abstract final class AstrSkyModel {
   static const double cloudStarryMax = 0.50;
   static const double nelmUsableMin = 3.5;
   static const int minWindowHours = 2;
+
+  /// The share of the dark hours a best window must cover to speak for the night: the golden major
+  /// share, equal to `AstrLayout.major`. A proposal, not a measurement.
+  static const double windowShareMin = 0.618;
 
   /// Limiting-magnitude loss below which a cause is not worth naming.
   static const double lossNoticeableMag = 0.25;
@@ -279,12 +286,16 @@ abstract final class AstrSkyModel {
   }
 
   /// State for a night of hourly samples, or null when there is no astronomical night.
+  ///
+  /// The best window speaks for the night only when it covers at least [windowShareMin] of the dark
+  /// hours. Otherwise (and when there is no window) the state comes from the mean over every dark
+  /// hour and the returned window is null.
   static NightSky? nightState(List<SkyHour> hours) {
-    final SkyWindow? window = bestWindow(hours);
-    final List<SkyHour> span = window != null
-        ? hours.sublist(window.start, window.end)
-        : hours.where((SkyHour h) => h.dark).toList();
-    if (span.isEmpty) return null;
+    final List<SkyHour> dark = hours.where((SkyHour h) => h.dark).toList();
+    if (dark.isEmpty) return null;
+    final SkyWindow? best = bestWindow(hours);
+    final SkyWindow? window = best != null && (best.end - best.start) / dark.length >= windowShareMin ? best : null;
+    final List<SkyHour> span = window != null ? hours.sublist(window.start, window.end) : dark;
     final double n = span.length.toDouble();
     final double cloud = span.fold<double>(0, (double a, SkyHour h) => a + h.cloud) / n;
     final double rArt = span.fold<double>(0, (double a, SkyHour h) => a + h.rArt) / n;

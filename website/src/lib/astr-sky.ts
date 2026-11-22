@@ -9,6 +9,7 @@ export const CLOUD_MILKY_WAY_MAX = 0.3;
 export const CLOUD_STARRY_MAX = 0.5;
 export const NELM_USABLE_MIN = 3.5;
 export const MIN_WINDOW_HOURS = 2;
+export const WINDOW_SHARE_MIN = 0.618;
 export const LOSS_NOTICEABLE_MAG = 0.25;
 export const STAR_COUNT_SLOPE = 0.48;
 export const SUN_ALTITUDE_DARK = -18;
@@ -137,9 +138,11 @@ export function skyState(cloud: number, rArt: number, rEff: number): SkyStateNam
 const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 export function nightState(hours: SkyHour[]): { state: SkyStateName; window: [number, number] | null } | null {
-  const window = bestWindow(hours);
-  const span = window ? hours.slice(window[0], window[1]) : hours.filter((h) => h.dark);
-  if (span.length === 0) return null;
+  const dark = hours.filter((h) => h.dark);
+  if (dark.length === 0) return null;
+  const best = bestWindow(hours);
+  const window = best && (best[1] - best[0]) / dark.length >= WINDOW_SHARE_MIN ? best : null;
+  const span = window ? hours.slice(window[0], window[1]) : dark;
   return {
     state: skyState(
       mean(span.map((h) => h.cloud)),

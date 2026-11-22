@@ -59,6 +59,10 @@ export function assertAstrVectors(): void {
     eq(res ? res.state : null, c.state, `night: ${c.name}`);
     eq(JSON.stringify(res?.window ?? null), JSON.stringify(c.window), `window: ${c.name}`);
   }
+  for (const c of s.best_window.cases) {
+    const hours = c.hours.map((h: [boolean, number, number, number]) => sky.hourQuality(...h));
+    eq(JSON.stringify(sky.bestWindow(hours)), JSON.stringify(c.window), `best window: ${c.name}`);
+  }
   for (const c of s.instant_state) eq(sky.instantState(sky.hourQuality(...(c.hour as [boolean, number, number, number]))), c.state, "instant");
   for (const c of s.why.cases) {
     const w = sky.why(c.cloud, c.r_art, c.r_eff);

@@ -458,7 +458,7 @@
         "state": "milkyWayVisible"
       },
       {
-        "name": "cloud gap splits the night; the longer clear run wins",
+        "name": "cloud gap splits the night; the longer clear run covers 3 of 6 dark hours, so the whole night speaks and there is no window",
         "hours": [
           [
             true,
@@ -497,10 +497,7 @@
             0
           ]
         ],
-        "window": [
-          3,
-          6
-        ],
+        "window": null,
         "state": "milkyWayVisible"
       },
       {
@@ -637,7 +634,7 @@
         "state": null
       },
       {
-        "name": "ties go to the earlier window",
+        "name": "ties go to the earlier window, but two equal runs cover 2 of 5 dark hours, so the whole night speaks and there is no window",
         "hours": [
           [
             true,
@@ -670,10 +667,7 @@
             0
           ]
         ],
-        "window": [
-          0,
-          2
-        ],
+        "window": null,
         "state": "milkyWayVisible"
       },
       {
@@ -746,6 +740,320 @@
           5
         ],
         "state": "milkyWayVisible"
+      },
+      {
+        "name": "a window of 5 of 8 dark hours (0.625) speaks for the night",
+        "hours": [
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.9,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ]
+        ],
+        "window": [
+          3,
+          8
+        ],
+        "state": "milkyWayVisible"
+      },
+      {
+        "name": "a window of 3 of 5 dark hours (0.6) does not; the whole night speaks, mean cloud 0.34",
+        "hours": [
+          [
+            true,
+            0.5,
+            0,
+            0
+          ],
+          [
+            true,
+            0.9,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ]
+        ],
+        "window": null,
+        "state": "starrySkies"
+      },
+      {
+        "name": "Test place: the run 19:00 to 23:00 covers 5 of 10 dark hours, the mean cloud over all ten is 0.724",
+        "hours": [
+          [
+            true,
+            0.44,
+            0,
+            0
+          ],
+          [
+            true,
+            0.34,
+            0,
+            0
+          ],
+          [
+            true,
+            0.69,
+            0,
+            0
+          ],
+          [
+            true,
+            0.51,
+            0,
+            0
+          ],
+          [
+            true,
+            0.6,
+            0,
+            0
+          ],
+          [
+            true,
+            0.8,
+            0,
+            0
+          ],
+          [
+            true,
+            0.98,
+            0,
+            0
+          ],
+          [
+            true,
+            0.99,
+            0,
+            0
+          ],
+          [
+            true,
+            0.91,
+            0,
+            0
+          ],
+          [
+            true,
+            0.98,
+            0,
+            0
+          ]
+        ],
+        "window": null,
+        "state": "cloudy"
+      }
+    ]
+  },
+  "best_window": {
+    "description": "Each hour is [dark, cloud, r_art, b_moon]. window is [start, end) or null. This is the run selection alone: the greatest summed utility, at least 2 hours, ties to the earlier run. Whether the run speaks for the night is night_state.",
+    "cases": [
+      {
+        "name": "cloud gap splits the night; the longer clear run wins",
+        "hours": [
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.9,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ]
+        ],
+        "window": [
+          3,
+          6
+        ]
+      },
+      {
+        "name": "ties go to the earlier window",
+        "hours": [
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.9,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ]
+        ],
+        "window": [
+          0,
+          2
+        ]
+      },
+      {
+        "name": "one usable hour is not a window",
+        "hours": [
+          [
+            true,
+            0.9,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.9,
+            0,
+            0
+          ]
+        ],
+        "window": null
+      },
+      {
+        "name": "daylight hours are ignored",
+        "hours": [
+          [
+            false,
+            0.1,
+            0,
+            0
+          ],
+          [
+            false,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ]
+        ],
+        "window": [
+          2,
+          5
+        ]
       }
     ]
   },
