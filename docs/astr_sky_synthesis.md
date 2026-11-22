@@ -181,7 +181,10 @@ disagree on a moonless night.
   Example: ten dark hours with hourly cloud 44, 34, 69, 51, 60, 80, 98, 99, 91 and 98 percent. The usable run is the
   first five hours, `5 / 10 = 0.5 < 0.618`, so the state comes from the mean over all ten hours, `724 / 10 = 72.4`
   percent cloud: Cloudy, limited by cloud, with no window.
-- **Hero.** Shows the night state. The date arrows move the night.
+- **Hero.** Shows the night state and its cause. Only when a window speaks for the night (the Night state bullet),
+  it shows one more line, `Best time`, with the window's start and end as 24-hour time of the observed place, joined
+  by an en dash with a space on each side, the same range form as the highlights feed: `Best time: 21:00 – 02:00`.
+  With no window, including the whole-night fallback, there is no such line. The date arrows move the night.
 - **Right now.** The same state function applied to the current hour. It is empty when the Sun is not below -18°.
   Because both use `sky_state`, the two can never disagree about the method.
 - **Night window.** The night runs from sunset to the next sunrise, as the app computes today; dark hours inside it
