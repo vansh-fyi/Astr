@@ -2,7 +2,7 @@ export const meta = {
   title: "Sky hero",
   group: "Components",
   description:
-    "The home hero: the night's sky state and what limits it. It also says when there is no verdict and why, with Retry only when it can help.",
+    "The home hero: the night's sky state, what limits it and, when a window speaks for the night, the Best time. It also says when there is no verdict and why, with Retry only when it can help.",
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
@@ -14,12 +14,12 @@ export const meta = {
   ],
 };
 
-<DocSection id="preview" title="Preview" description="The hero follows the best window tonight (see Sky states). It carries only the state and its cause: the zone is on the visibility card and the night's hours on the conditions card. A routine refresh is quiet: there is no stale badge or Updating label. The words carry every state, so it survives the red overlay.">
+<DocSection id="preview" title="Preview" description="The hero follows the best window tonight (see Sky states). It carries the state, its cause and, only when a window speaks for the night, the Best time: the zone is on the visibility card and the night's hours on the conditions card. A routine refresh is quiet: there is no stale badge or Updating label. The words carry every state, so it survives the red overlay.">
 
 <Gallery>
-  <AppSkyHero title="Starry skies" cause="Limited by light pollution" />
+  <AppSkyHero title="Starry skies" cause="Limited by light pollution" bestTime="Best time: 21:00 – 02:00" />
   <AppSkyHero title="Cloudy" cause="Limited by cloud" />
-  <AppSkyHero title="Planets visible" cause="Limited by the moon" note="Previous location: Keswick" />
+  <AppSkyHero title="Planets visible" cause="Limited by the moon" bestTime="Best time: 21:00 – 02:00" note="Previous location: Keswick" />
   <AppSkyHero state="loading" />
   <AppSkyHero state="unavailable" notes={["Weather unavailable for this place/time"]} />
   <AppSkyHero state="unavailable" notes={["Weather unavailable for this time", "Light-pollution information is unavailable for this place."]} />
@@ -28,7 +28,7 @@ export const meta = {
 
 </DocSection>
 
-<DocSection id="variants" title="Variants" description="Pick a state and a cause with the controls. The preview and both code blocks follow. Unavailable shows the chosen limitation; a recoverable one offers Retry, and Retry in progress shows it disabled and announced as in progress.">
+<DocSection id="variants" title="Variants" description="Pick a state and a cause, and switch the Best time line, with the controls. The preview and both code blocks follow. Unavailable shows the chosen limitation; a recoverable one offers Retry, and Retry in progress shows it disabled and announced as in progress.">
 
 <Playground name="sky-hero" />
 
@@ -57,6 +57,7 @@ The frame below is 610 tall (`--container-f610`). The dashed line ends the regio
 <CodeBlock lang="dart" filename="Usage" code={`AstrSkyHero(
   title: 'Starry skies',
   cause: 'Limited by light pollution',
+  bestTime: 'Best time: 21:00 – 02:00', // the observed place's local time; null hides it
 )
 AstrSkyHero(
   state: AstrHeroState.unavailable,
@@ -75,7 +76,7 @@ AstrHeroRegion(
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/home_sky_hero.dart" symbols={["HomeSkyHero", "_HomeSkyHeroState"]} />
 
 </>}>
-<CodeBlock lang="javascript" filename="Usage" code={`<AppSkyHero title="Starry skies" cause="Limited by light pollution" />
+<CodeBlock lang="javascript" filename="Usage" code={`<AppSkyHero title="Starry skies" cause="Limited by light pollution" bestTime="Best time: 21:00 – 02:00" />
 <AppSkyHero state="unavailable" notes={["Weather unavailable for this time"]} onRetry={retry} retryBusy={retrying} />
 {/* On Home: a region of at least the golden major share of the scrolling viewport. */}
 <AppHeroRegion>
@@ -87,7 +88,7 @@ AstrHeroRegion(
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-hero", ".app-hero-title", ".app-hero-cause", ".app-hero-region"]} />
 </CodeTabs>
 
-<DocNote>The screen turns the sky model's result into words: the state name and the cause (cloud, the moon, light pollution or nothing significant). The hero never computes a verdict itself. When a required input is missing, the screen passes one line per limitation, using the Phase 10 copy, and passes Retry only when retrying can help. While a Retry runs, the button is disabled and announced as in progress. A recovered verdict replaces the lines with no success message. The zone, best-window and right-now chips were removed at the owner's request on 2026-10-12. The wording is a proposal for owner review.</DocNote>
+<DocNote>The screen turns the sky model's result into words: the state name and the cause (cloud, the moon, light pollution or nothing significant). The hero never computes a verdict itself. When a required input is missing, the screen passes one line per limitation, using the Phase 10 copy, and passes Retry only when retrying can help. While a Retry runs, the button is disabled and announced as in progress. A recovered verdict replaces the lines with no success message. The zone and right-now chips were removed at the owner's request on 2026-10-12 and stay removed. The best window returns as one line of words, Best time, in the observed place's local time, and the screen leaves it out when no window speaks for the night (the whole-night fallback of the Sky states page). The wording is a proposal for owner review.</DocNote>
 
 </DocSection>
 
@@ -99,6 +100,7 @@ AstrHeroRegion(
     ["state", "state", "\"data\" | \"loading\" | \"unavailable\" | \"no-night\" / AstrHeroState", "data", "Loading shows the spinner. Unavailable says No verdict and the reasons. No night says so: there is no astronomical night and no verdict. There is no stale state: a routine refresh is quiet."],
     ["title", "title", "string / String?", "none", "The night state, such as Starry skies."],
     ["cause", "cause", "string / String?", "none", "What limits the sky, such as Limited by cloud."],
+    ["bestTime", "bestTime", "string / String?", "none", "The best window as one line, such as Best time: 21:00 – 02:00, in the observed place's local time, 24-hour, joined by an en dash with a space on each side like the highlights feed. Data state only. The screen leaves it out when there is no window or the whole-night fallback applies."],
     ["note", "note", "string / String?", "none, or Sky data is missing", "Data: a material context disclosure (such as retained previous-location content), never a routine age. Unavailable: one reason."],
     ["notes", "notes", "string[] / List<String>", "[]", "Unavailable: one line per limitation, each beside the verdict it withholds."],
     ["onRetry", "onRetry", "() => void / VoidCallback?", "none", "Unavailable: Retry, only for a recoverable limitation."],
@@ -116,6 +118,7 @@ AstrHeroRegion(
   rows={[
     ["Title", "--text-s4, weight 700", "AstrText.display(4)", "AstrSkyHero on Home, through HomeSkyHero"],
     ["Cause", "--text-s0, muted", "AstrText.heading, AstrRoles.muted", "AstrSkyHero"],
+    ["Best time", "--text-s0, muted", "AstrText.heading, AstrRoles.muted", "AstrSkyHero on Home, through HomeSkyHero"],
     ["Gap", "--spacing-f8", "AstrSpace.f8", "AstrSkyHero"],
     ["Retry", ".app-busy-action, glass small button", "AstrBusyAction (AstrGlassButton compact, glass)", "HomeSkyHero for recoverable weather or zone limits"],
     ["Hero region minimum (layout.mdx, the golden section)", "--phi-inverse of the scrolling viewport", "AstrLayout.major times the viewport height, in AstrHeroRegion", "HomeScreen, with the measured scroll viewport"],

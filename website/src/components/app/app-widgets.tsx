@@ -112,6 +112,7 @@ export function AppSkyHero({
   state = "data",
   title,
   cause,
+  bestTime,
   note,
   notes = [],
   onRetry,
@@ -123,6 +124,8 @@ export function AppSkyHero({
   title?: string;
   /** What limits the sky, such as "Limited by cloud". */
   cause?: string;
+  /** Data: the best window as one line, such as "Best time: 21:00 – 02:00", in the observed place's local time. Hidden when absent. */
+  bestTime?: string;
   /** Data: a material context disclosure, never a routine age. Unavailable: the reason. */
   note?: string;
   /** Unavailable: one line per limitation, each kept beside the verdict it withholds. */
@@ -147,7 +150,7 @@ export function AppSkyHero({
       ? ["The Sun stays above \u221218\u00b0 all night"]
       : state === "unavailable"
         ? [...(note ? [note] : []), ...notes].concat(note || notes.length ? [] : ["Sky data is missing"])
-        : cause ? [cause] : [];
+        : [...(cause ? [cause] : []), ...(bestTime ? [bestTime] : [])];
   // A routine refresh changes nothing here: no stale badge or Updating label.
   return (
     <div className="app-ui app-hero">

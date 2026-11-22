@@ -141,7 +141,8 @@ The 0.25 cut is a proposal.
 <AppNightStrip />
 
 - **Night state.** The state of the best window when $n_{\text{window}} / n_{\text{dark}} \ge 0.618$ (a proposal), computed from the window's mean cloud and mean $r_{\text{eff}}$, so a moon-up hour counts in luminance and not in magnitudes. Below that share, and also with no window at all, the state **and the cause** come from the mean cloud and mean $r_{\text{eff}}$ over all dark hours, and there is no window. That way a cloudy night, a city sky or a night with only a short good stretch still gets an honest label. A window's hours all have $c \le 0.70$, so its mean cloud cannot exceed 0.70: a Cloudy night never has a window. With no dark hour at all (polar summer) there is no verdict, and no share is computed.
-- **Hero.** Shows the night state, and the date arrows move the night.
+- **Hero.** Shows the night state and its cause. Only when a window speaks for the night, it shows one more line, Best time, with the window's start and end as 24-hour time of the observed place. With no window, including the whole-night fallback, there is no such line. The date arrows move the night.
+- **Best time copy.** The line reads `Best time: 21:00 – 02:00`: the label, the start, an en dash with a space on each side (the range form of the highlights feed) and the end, in the local time of the observed place and never in UTC or the phone's zone. It is shown only when a window speaks for the night, so a Cloudy night never has one. The wording is a proposal for owner review.
 - **Right now.** The same state function applied to the current hour. It is empty when the Sun is not below −18°. Because both use the same function, the two can never disagree about the method.
 - **The night.** Runs from sunset to the next sunrise, as the app computes today. Dark hours inside it are those with the Sun at or below −18°.
 

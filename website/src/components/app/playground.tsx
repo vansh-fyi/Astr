@@ -59,6 +59,8 @@ const HERO_CAUSE: Record<string, { title: string; cause: string }> = {
   moon: { title: "Planets visible", cause: "Limited by the moon" },
   none: { title: "Milky Way visible", cause: "Nothing significant limits the sky" },
 };
+/** Example Best time line: the observed place's local time, en dash with a space on each side. */
+const HERO_BEST_TIME = "Best time: 21:00 – 02:00";
 /** Local limitations for the unavailable hero: copy from the Phase 10 contract. */
 const HERO_LIMITS: Record<string, { notes: string[]; retry: boolean }> = {
   time: { notes: ["Weather unavailable for this time"], retry: true },
@@ -74,7 +76,8 @@ const heroProps = (v: Record<string, unknown>): Record<string, string | number |
   }
   if (state === "no-night") return { state };
   const c = HERO_CAUSE[String(v.cause)];
-  return { title: c.title, cause: c.cause };
+  // A Cloudy night never has a window (usable hours have cloud at most 0.70), so cloud never shows Best time.
+  return { title: c.title, cause: c.cause, ...(v.bestTime && v.cause !== "cloud" ? { bestTime: HERO_BEST_TIME } : {}) };
 };
 const heroRetry = (v: Record<string, unknown>) => v.state === "unavailable" && HERO_LIMITS[String(v.limits)].retry;
 const heroReact = (v: Record<string, unknown>) =>
@@ -263,10 +266,11 @@ const CONFIGS: Record<string, Config> = {
       { kind: "segment", key: "state", label: "State", options: [{ value: "data", label: "Data" }, { value: "loading", label: "Loading" }, { value: "unavailable", label: "Unavailable" }, { value: "no-night", label: "No night" }] },
       { kind: "segment", key: "cause", label: "Cause", options: [{ value: "light", label: "Light" }, { value: "cloud", label: "Cloud" }, { value: "moon", label: "Moon" }, { value: "none", label: "None" }] },
       { kind: "segment", key: "limits", label: "Limitation", options: [{ value: "time", label: "Weather time" }, { value: "place", label: "Unsupported" }, { value: "both", label: "Two" }] },
+      { kind: "toggle", key: "bestTime", label: "Best time" },
       { kind: "toggle", key: "busy", label: "Retry in progress" },
       { kind: "toggle", key: "region", label: "In Home's hero region" },
     ],
-    initial: { state: "data", cause: "light", limits: "time", busy: false, region: false },
+    initial: { state: "data", cause: "light", limits: "time", bestTime: true, busy: false, region: false },
     preview: (v) => {
       const hero = <AppSkyHero {...(heroProps(v) as Parameters<typeof AppSkyHero>[0])} onRetry={heroRetry(v) ? () => undefined : undefined} />;
       return v.region ? <AppFrame height="f610"><AppHeroRegion>{hero}</AppHeroRegion></AppFrame> : hero;
