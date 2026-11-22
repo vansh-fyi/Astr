@@ -30,6 +30,8 @@ export const meta = {
     ["$\\text{NELM}_{\\text{eff}}$", "limiting magnitude with the moon included", "magnitude"],
     ["$u$", "utility of an hour: expected visible stars relative to a natural clear sky", "none"],
     ["$\\Delta_{\\text{light}},\\ \\Delta_{\\text{moon}}$", "limiting magnitude lost to light pollution, and to the moon", "magnitude"],
+    ["$n_{\\text{window}}$", "hours in the best window", "hours"],
+    ["$n_{\\text{dark}}$", "dark hours in the night", "hours"],
   ]}
 />
 
@@ -68,6 +70,12 @@ $$ u = (1 - c)\;10^{\,0.48\,(\text{NELM}_{\text{eff}} - \text{NELM}_{\text{natur
 The utility $u$ is the expected number of naked-eye stars you can see relative to a natural clear sky: the clear fraction times the star-count ratio. The slope 0.48 is the logarithmic slope of commonly cited all-sky star counts, to be recomputed from the catalogue once the corpus exists (**unverified**). The three thresholds are proposals.
 
 **Best window.** Split the night into runs of consecutive usable hours. The best window is the run with the greatest summed utility, at least **2 hours** long. Ties go to the earlier run. If no run qualifies, there is no window.
+
+**The window speaks for the night.** A window describes the night only if it covers enough of it:
+
+$$ \frac{n_{\text{window}}}{n_{\text{dark}}} \ge 0.618 $$
+
+Here $n_{\text{window}}$ is the hours in the best window and $n_{\text{dark}}$ is every dark hour of the night, not only those inside the window. The share 0.618 is the golden major share, the same proportion the [Layout](/layout) page gives the main content. It is a proposal, not a measurement. A short good stretch in a long dark night is not a night worth going out for, so it must not set the state. Below the share, the whole night speaks instead (see [The night, the hero and the chip](#night)).
 
 </DocSection>
 
@@ -132,10 +140,12 @@ The 0.25 cut is a proposal.
 
 <AppNightStrip />
 
-- **Night state.** The state of the best window, computed from the window's mean cloud and mean $r_{\text{eff}}$, so a moon-up hour counts in luminance and not in magnitudes. With no window, the state comes from the dark hours, so a cloudy night or a city sky still gets an honest label. With no dark hour at all (polar summer) there is no verdict.
+- **Night state.** The state of the best window when $n_{\text{window}} / n_{\text{dark}} \ge 0.618$ (a proposal), computed from the window's mean cloud and mean $r_{\text{eff}}$, so a moon-up hour counts in luminance and not in magnitudes. Below that share, and also with no window at all, the state **and the cause** come from the mean cloud and mean $r_{\text{eff}}$ over all dark hours, and there is no window. That way a cloudy night, a city sky or a night with only a short good stretch still gets an honest label. A window's hours all have $c \le 0.70$, so its mean cloud cannot exceed 0.70: a Cloudy night never has a window. With no dark hour at all (polar summer) there is no verdict, and no share is computed.
 - **Hero.** Shows the night state, and the date arrows move the night.
 - **Right now.** The same state function applied to the current hour. It is empty when the Sun is not below −18°. Because both use the same function, the two can never disagree about the method.
 - **The night.** Runs from sunset to the next sunrise, as the app computes today. Dark hours inside it are those with the Sun at or below −18°.
+
+**Worked example.** A night has ten dark hours, 19:00 to 04:00, with hourly cloud of 44, 34, 69, 51, 60, 80, 98, 99, 91 and 98 percent. The usable run is 19:00 to 23:00, five hours, so $n_{\text{window}} / n_{\text{dark}} = 5 / 10 = 0.5$, below 0.618. The window does not speak for the night. The state comes from the mean over all ten hours, $\bar{c} = 724 / 10 = 72.4$ percent, which is above 70: Cloudy, limited by cloud, with no window. The window alone would have said a mean of $258 / 5 = 51.6$ percent, which is no reason to call the night Cloudy and would hide that the other five hours are overcast.
 
 </DocSection>
 
@@ -176,7 +186,7 @@ Today's evaluation, for reference:
 
 - Twilight brightness is not modelled; the model is gated at −18°.
 - Clouds are one number per hour from a forecast model. Moonlit clouds and cloud-amplified skyglow near cities are ignored, and a low cover does not guarantee a clear line to a given star.
-- The cloud cuts (0.30, 0.50, 0.70), the 3.5 limiting-magnitude floor, the two-hour minimum and the 0.25 magnitude cause cut are proposals to tune against observer reports.
+- The cloud cuts (0.30, 0.50, 0.70), the 3.5 limiting-magnitude floor, the two-hour minimum, the 0.25 magnitude cause cut and the 0.618 window share are proposals to tune against observer reports.
 - The star-count slope is not verified.
 
 </DocSection>
