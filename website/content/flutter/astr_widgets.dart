@@ -592,24 +592,36 @@ class _AstrCardHead extends StatelessWidget {
 /// (`.is-quiet`) is for a value that is not known: the track fill, the strong
 /// hairline and muted text, so the words carry the meaning, not the hue.
 class AstrPill extends StatelessWidget {
-  const AstrPill(this.text, {super.key, this.quiet = false});
+  const AstrPill(this.text, {super.key, this.quiet = false, this.compact = false});
 
   final String text;
   final bool quiet;
 
+  /// A pill for a head row, beside icons: one line of micro text tall, with no
+  /// fixed height, so it is as tall as the row's label line and the row and the
+  /// card keep their height. Zero vertical padding, [AstrSpace.f5] across, and
+  /// the hairline is drawn outside the box so it adds nothing to the height.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
+    final TextStyle style =
+        AstrText.micro.copyWith(fontWeight: FontWeight.w700, color: quiet ? AstrRoles.muted : AstrRoles.accentInk);
+    final BorderSide side = BorderSide(
+      color: quiet ? AstrRoles.hairStrong : AstrRoles.accent,
+      strokeAlign: compact ? BorderSide.strokeAlignOutside : BorderSide.strokeAlignInside,
+    );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f8, vertical: AstrSpace.f3),
+      padding: EdgeInsets.symmetric(horizontal: compact ? AstrSpace.f5 : AstrSpace.f8, vertical: compact ? 0 : AstrSpace.f3),
       decoration: ShapeDecoration(
-        shape: StadiumBorder(side: BorderSide(color: quiet ? AstrRoles.hairStrong : AstrRoles.accent)),
+        shape: StadiumBorder(side: side),
         color: quiet ? AstrRoles.track : AstrRoles.accent.withValues(alpha: Mag.m4),
       ),
       child: Text(
         text,
         maxLines: 1,
         softWrap: false,
-        style: AstrText.micro.copyWith(fontWeight: FontWeight.w700, color: quiet ? AstrRoles.muted : AstrRoles.accentInk),
+        style: style,
       ),
     );
   }
@@ -1131,7 +1143,7 @@ class AstrSkyHero extends StatelessWidget {
   /// What limits the sky, such as "Limited by cloud".
   final String? cause;
 
-  /// Data: the best window as one line, such as "Best time: 21:00 – 02:00",
+  /// Data: the best window as one line, such as "Best time: 21:00 - 02:00",
   /// in the observed place's local time. Null hides it. It is set one type
   /// step below the cause (step -1, muted) and sits after it.
   final String? bestTime;
@@ -1197,14 +1209,13 @@ class AstrSkyHero extends StatelessWidget {
 }
 
 /// The region the hero sits in on Home (`.app-hero-region`): at least the
-/// golden major share ([AstrLayout.major]) of the scrolling viewport, with the
-/// hero centred in it. The state and its statement are the main content of
-/// Home, and the layout page gives the main content the upper 61.8 percent
-/// (layout.mdx, the golden section); the cards begin in the rest, after the
-/// section gap (sky-hero.mdx, Hero region). A screen passes the measured
-/// height of its scroll viewport as [viewportHeight]; a taller hero makes the
-/// region taller, never shorter than the share. The share is a proposal for
-/// owner review.
+/// golden minor share ([AstrLayout.minor], 38.2 percent) of the scrolling
+/// viewport, with the hero centred in it. The cards begin in the rest, after
+/// the f8 gap a screen leaves under the region. This is a component rule for
+/// any screen with a hero region (sky-hero.mdx, Hero region; layout.mdx, the
+/// golden section); the share is the owner's decision of 2026-11-22. A screen
+/// passes the measured height of its scroll viewport as [viewportHeight]; a
+/// taller hero makes the region taller, never shorter than the share.
 class AstrHeroRegion extends StatelessWidget {
   const AstrHeroRegion({super.key, required this.viewportHeight, required this.child});
 
@@ -1216,14 +1227,15 @@ class AstrHeroRegion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
-        constraints: BoxConstraints(minHeight: viewportHeight * AstrLayout.major),
+        constraints: BoxConstraints(minHeight: viewportHeight * AstrLayout.minor),
         child: Center(child: child),
       );
 }
 
 /// The sky state picture behind a screen (`.app-state`): the artwork at
-/// magnitude one over ink, under a wash of deep space two hundred at magnitude
-/// four. The screen chooses the artwork for the night state; without a state
+/// magnitude five (10 percent) over ink, under a wash of deep space two
+/// hundred at magnitude four. The screen chooses the artwork for the night
+/// state; without a state
 /// it shows no picture.
 class AstrSkyBackground extends StatelessWidget {
   const AstrSkyBackground({super.key, required this.image});
@@ -1236,7 +1248,7 @@ class AstrSkyBackground extends StatelessWidget {
       fit: StackFit.expand,
       children: <Widget>[
         ColoredBox(color: AstrRoles.ink),
-        Opacity(opacity: Mag.m1, child: Image(image: image, fit: BoxFit.cover)),
+        Opacity(opacity: Mag.m5, child: Image(image: image, fit: BoxFit.cover)),
         DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(

@@ -18,17 +18,28 @@ class AstrHour {
       required this.temperature,
       required this.wind,
       required this.seeing,
+      this.cloudColor,
+      this.seeingColor,
       this.now = false});
   final String time;
   final String cloud;
   final String temperature;
   final String wind;
   final String seeing;
+
+  /// Optional tint for the cloud and seeing values; null keeps the text colour.
+  /// The value text stays, so the tint never carries the meaning alone.
+  final Color? cloudColor;
+  final Color? seeingColor;
+
+  /// The current hour: its row keeps a wash of the accent at [Mag.m4]. No word
+  /// marks it, and the row reports no semantic state for it.
   final bool now;
 }
 
-/// The hourly forecast as five flexible columns, with words marking Now.
-/// Empty data is a normal AstrStatus, and numeric readouts use tabular figures.
+/// The hourly forecast as five flexible columns. The current hour keeps an
+/// accent wash and no word. Empty data is a normal AstrStatus, and numeric
+/// readouts use tabular figures.
 class AstrHourlyList extends StatelessWidget {
   const AstrHourlyList(
       {super.key,
@@ -47,6 +58,8 @@ class AstrHourlyList extends StatelessWidget {
     }
     final TextStyle values = AstrText.labelMd.copyWith(
         fontFeatures: const <FontFeature>[FontFeature.tabularFigures()]);
+    TextStyle tinted(TextStyle style, Color? color) =>
+        color == null ? style : style.copyWith(color: color);
     Widget cell(String value, TextStyle style) => Expanded(
         child: Text(value,
             style: style, maxLines: 1, overflow: TextOverflow.ellipsis));
@@ -88,23 +101,11 @@ class AstrHourlyList extends StatelessWidget {
                               border: Border(
                                   top: BorderSide(color: AstrRoles.hair))),
                           child: Row(children: <Widget>[
-                            Expanded(
-                                child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    spacing: AstrSpace.f2,
-                                    children: <Widget>[
-                                  if (hour.now) const AstrPill('Now'),
-                                  Text(hour.time,
-                                      style: values,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis),
-                                ])),
-                            cell(hour.cloud, values),
+                            cell(hour.time, values),
+                            cell(hour.cloud, tinted(values, hour.cloudColor)),
                             cell(hour.temperature, values),
                             cell(hour.wind, values),
-                            cell(hour.seeing, values),
+                            cell(hour.seeing, tinted(values, hour.seeingColor)),
                           ])),
                   ]))),
         ]);
@@ -113,12 +114,13 @@ class AstrHourlyList extends StatelessWidget {
 
 /// A row of a list (the `.app-hour` cell roles): plain glass at least
 /// [AstrSize.touchTarget] tall, with a leading [icon] or [leading] mark, the
-/// [title] and an optional [subtitle], then [trailing], the selected pill and
-/// a [trailingIcon] at the end.
+/// [title] and an optional [subtitle], then [trailing], the optional selected
+/// pill and a [trailingIcon] at the end.
 ///
-/// The [trailing] widget and the selected pill sit together at the end and wrap
-/// onto a second line, never taking more than [AstrLayout.major] of the row, so
-/// the title keeps the rest and nothing overflows at large text.
+/// The [trailing] widget and the selected pill (when [selectedLabel] is given)
+/// sit together at the end and wrap onto a second line, never taking more than
+/// [AstrLayout.major] of the row, so the title keeps the rest and nothing
+/// overflows at large text.
 ///
 /// With [onPressed] or [onLongPress] it is pressable: hovered, it lifts by 2
 /// and glows in its [tone]; pressed, it squeezes to 0.97 and glows
@@ -127,8 +129,10 @@ class AstrHourlyList extends StatelessWidget {
 /// a static row: not a button, full strength unless [enabled] is false.
 ///
 /// [selected] draws the tone edge and a wash of the tone over the sheen
-/// (`.app-hour[aria-pressed="true"]`), and also shows [selectedLabel] in a pill
-/// and reports the selected state, so the meaning never rests on the hue.
+/// (`.app-hour[aria-pressed="true"]`) and reports the selected state to
+/// assistive technology through Semantics, pressable or static. It adds no
+/// words of its own: [selectedLabel], null by default, shows a pill only when
+/// a screen gives one.
 class AstrListRow extends StatelessWidget {
   const AstrListRow({
     super.key,
@@ -139,7 +143,7 @@ class AstrListRow extends StatelessWidget {
     this.trailing,
     this.trailingIcon,
     this.selected = false,
-    this.selectedLabel = 'Selected',
+    this.selectedLabel,
     this.tone = AstrTone.deepSpace,
     this.onPressed,
     this.onLongPress,
@@ -167,8 +171,10 @@ class AstrListRow extends StatelessWidget {
   final IconData? trailingIcon;
   final bool selected;
 
-  /// The words that say the row is selected.
-  final String selectedLabel;
+  /// Words for a selected row, drawn in a pill at the end. Null (the default)
+  /// draws no pill: the tone edge and wash and the Semantics selected state
+  /// carry the selection.
+  final String? selectedLabel;
   final AstrTone tone;
   final VoidCallback? onPressed;
   final VoidCallback? onLongPress;
@@ -242,7 +248,7 @@ class AstrListRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (trailing != null || selected)
+                if (trailing != null || (selected && selectedLabel != null))
                   ConstrainedBox(
                     constraints: BoxConstraints(
                         maxWidth: box.maxWidth * AstrLayout.major),
@@ -253,7 +259,7 @@ class AstrListRow extends StatelessWidget {
                       runSpacing: AstrSpace.f5,
                       children: <Widget>[
                         if (trailing != null) trailing!,
-                        if (selected) AstrPill(selectedLabel),
+                        if (selected && selectedLabel != null) AstrPill(selectedLabel!),
                       ],
                     ),
                   ),
@@ -387,12 +393,12 @@ class AstrChoiceGroup<T> extends StatelessWidget {
 }
 
 /// A readout cell (`.app-readout > div`): plain glass with a small [label] and
-/// an optional [icon], the [value] at the title step, a [detail] line, and an
-/// optional [meter] (0 to 1) drawn as a lit track. Loading shows a spinner in
-/// place of the value and no meter; unavailable says "Unavailable" with the
-/// detail as the reason and no meter; stale keeps the value and shows the
-/// detail as its age ("Stale" when none is given). Never glows; only the lit
-/// track does.
+/// an optional [icon] or [badge], the [value] at the title step, a [detail]
+/// line, and an optional [meter] (0 to 1) drawn as a lit track or [bars] drawn
+/// as rating bars. Loading shows a spinner in place of the value and no meter,
+/// bars or badge; unavailable says "Unavailable" with the detail as the reason
+/// and no meter, bars or badge; stale keeps the value and shows the detail as
+/// its age ("Stale" when none is given). Never glows; only the lit track does.
 class AstrReadout extends StatelessWidget {
   const AstrReadout({
     super.key,
@@ -400,7 +406,9 @@ class AstrReadout extends StatelessWidget {
     this.value,
     this.detail,
     this.icon,
+    this.badge,
     this.meter,
+    this.bars,
     this.state = AstrDataState.data,
   }) : assert(meter == null || (meter >= 0 && meter <= 1),
             'meter is a fraction from 0 to 1');
@@ -410,8 +418,18 @@ class AstrReadout extends StatelessWidget {
   final String? detail;
   final IconData? icon;
 
+  /// A compact pill at the end of the head, in place of [icon], such as a zone.
+  /// It is as tall as the head's label line, so the card keeps its height.
+  /// Hidden while loading or unavailable, when the [icon] shows instead.
+  final String? badge;
+
   /// The lit fraction of the track, 0 to 1. Null draws no track.
   final double? meter;
+
+  /// Lit rating bars, 0 to 5, drawn in place of the [meter] track: bars win
+  /// when both are given, and both are hidden while loading or unavailable. The
+  /// bars read as "n of 5", so the count never rests on the hue.
+  final int? bars;
   final AstrDataState state;
 
   @override
@@ -444,7 +462,9 @@ class AstrReadout extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AstrText.labelSm)),
-                if (icon != null)
+                if (badge != null && !loading && !unavailable)
+                  AstrPill(badge!, compact: true)
+                else if (icon != null)
                   Icon(icon, size: AstrSize.iconSmall, color: AstrRoles.muted),
               ],
             ),
@@ -465,7 +485,9 @@ class AstrReadout extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AstrText.labelSm),
-            if (lit != null)
+            if (bars != null && !loading && !unavailable)
+              AstrRatingBars(lit: bars!)
+            else if (lit != null)
               Semantics(
                 value: '${(lit * 100).round()}%',
                 child: Container(

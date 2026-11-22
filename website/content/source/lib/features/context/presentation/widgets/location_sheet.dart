@@ -113,9 +113,7 @@ class LocationSheet extends ConsumerWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 spacing: AstrSpace.f5,
                                 children: <Widget>[
-                                  if (place.isPinned) const AstrPill('Pinned'),
-                                  if (UserLocationsNotifier.isStale(place))
-                                    const AstrPill('Stale', quiet: true)
+                                  if (place.isPinned) const AstrPill('Pinned')
                                 ]),
                             onLongPress: () => showLocationOptions(
                                 context, ref, place,

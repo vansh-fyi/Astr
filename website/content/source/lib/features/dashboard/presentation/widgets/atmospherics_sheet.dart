@@ -7,13 +7,13 @@ import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_glass.dart';
 import '../../../../core/design/astr_graph.dart';
 import '../../../../core/design/astr_list.dart';
-import '../../../../core/design/astr_screen.dart';
 import '../../../../core/design/astr_spacing.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../../../core/engine/prime_view_calculator.dart';
 import '../../../../core/providers/observer_input_provider.dart';
 import '../../../astronomy/domain/entities/observing_night.dart';
 import '../../../context/domain/entities/astr_context.dart';
+import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/domain/entities/observer_timezone.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../domain/entities/hourly_forecast.dart';
@@ -21,6 +21,7 @@ import '../../domain/entities/weather.dart';
 import '../providers/darkness_provider.dart';
 import '../providers/home_facts_provider.dart';
 import '../providers/prime_view_provider.dart';
+import '../providers/visibility_provider.dart';
 import '../providers/weather_provider.dart';
 import 'conditions_card.dart';
 import 'conditions_graph.dart';
@@ -41,7 +42,6 @@ class AtmosphericsSheet extends ConsumerWidget {
   // graphs.mdx: the darkness bar maps 17 to 22 mag/arcsec².
   static const double _darkMin = 17;
   static const double _darkMax = 22;
-  static const int _seeingMax = 10;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -120,16 +120,34 @@ class AtmosphericsSheet extends ConsumerWidget {
                 icon: Ionicons.moon_outline,
                 meter: ((dark.mpsas - _darkMin) / (_darkMax - _darkMin)).clamp(0, 1));
 
+    // The zone of this place, as Home's visibility card words it: the Astr zone
+    // in a badge, the sky label, the sky brightness and the rating bars.
+    final VisibilityState zone = ref.watch(visibilityProvider);
+    final GeoLocation? place = observer?.location;
+    final ZoneGuidance? guidance = place == null ? null : zone.guidanceFor(place);
+    final AstrReadout visibilityReadout = guidance == null || guidance.pending
+        ? const AstrReadout(label: 'VISIBILITY', state: AstrDataState.loading)
+        : guidance.usable
+            ? AstrReadout(
+                label: 'VISIBILITY',
+                badge: 'Zone ${zone.lightPollution.visibilityIndex}',
+                value: AstrVisibilityCard.skyLabel(zone.lightPollution.visibilityIndex),
+                detail: '${zone.lightPollution.mpsas.toStringAsFixed(2)} MPSAS',
+                bars: AstrVisibilityCard.activeBars(zone.lightPollution.visibilityIndex))
+            : const AstrReadout(label: 'VISIBILITY', state: AstrDataState.unavailable, detail: 'No zone data');
+
     return AstrSheet(
       title: 'Atmospherics',
       subtitle: 'Current viewing conditions',
       onClose: () => Navigator.pop(context),
       closeIcon: Ionicons.close,
       trailing: <Widget>[
-        AstrHitTarget(
-            onPressed: refresh,
-            child: AstrGlassTile(
-                icon: Ionicons.refresh, label: 'Refresh', size: AstrTileSize.sm, onPressed: refresh))
+        AstrGlassTile(
+            icon: Ionicons.refresh,
+            label: 'Refresh',
+            tone: AstrTone.spaceGrey,
+            size: AstrTileSize.sm,
+            onPressed: refresh)
       ],
       children: <Widget>[
         Column(spacing: AstrSpace.f13, children: <Widget>[
@@ -141,18 +159,14 @@ class AtmosphericsSheet extends ConsumerWidget {
           ]),
           graph,
         ]),
-        Column(spacing: AstrSpace.f8, children: <Widget>[
-          const AstrSectionHeader('RISE AND SET'),
-          Row(spacing: AstrSpace.f8, children: <Widget>[
-            Expanded(child: time('SUNRISE', (DayEvents e) => e.sunrise)),
-            Expanded(child: time('SUNSET', (DayEvents e) => e.sunset)),
-            Expanded(child: time('MOONRISE', (DayEvents e) => e.moonrise)),
-            Expanded(child: time('MOONSET', (DayEvents e) => e.moonset)),
-          ]),
+        Row(spacing: AstrSpace.f8, children: <Widget>[
+          Expanded(child: time('SUNRISE', (DayEvents e) => e.sunrise)),
+          Expanded(child: time('SUNSET', (DayEvents e) => e.sunset)),
+          Expanded(child: time('MOONRISE', (DayEvents e) => e.moonrise)),
+          Expanded(child: time('MOONSET', (DayEvents e) => e.moonset)),
         ]),
         AstrReadoutGrid(children: <Widget>[
-          weatherReadout('SEEING', w?.seeingScore?.toString(), Ionicons.eye_outline,
-              detail: w?.seeingLabel, meter: w?.seeingScore == null ? null : (w!.seeingScore! / _seeingMax).clamp(0, 1)),
+          visibilityReadout,
           darknessReadout,
           weatherReadout('HUMIDITY', w?.humidity == null ? null : '${w!.humidity!.round()}%', Ionicons.water_outline),
           weatherReadout(
@@ -168,7 +182,11 @@ class AtmosphericsSheet extends ConsumerWidget {
         if (hours.isLoading)
           const AstrStatus(kind: AstrStatusKind.loading, title: 'Reading hourly forecast')
         else if (hours.value != null)
-          HourlyForecastList(forecasts: hours.value!, location: observer?.location, from: observer?.selectedDate)
+          HourlyForecastList(
+              forecasts: hours.value!,
+              location: observer?.location,
+              from: observer?.selectedDate,
+              night: nightValue is NightInterval ? nightValue : null)
         else
           const AstrStatus(kind: AstrStatusKind.unavailable, title: 'Hourly forecast unavailable'),
       ],

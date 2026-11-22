@@ -181,8 +181,8 @@ final StateNotifierProvider<VisibilityNotifier, VisibilityState> visibilityProvi
   // ref.watch would dispose+recreate the notifier each time, causing the
   // "used after dispose" crash when async fetchData completes on a stale instance.
   ref.listen<AsyncValue<AstrContext>>(astrContextProvider, (AsyncValue<AstrContext>? previous, AsyncValue<AstrContext> next) {
-    final GeoLocation? newLocation = next.value?.location;
-    final GeoLocation? oldLocation = previous?.value?.location;
+    final GeoLocation? newLocation = next.valueOrNull?.location;
+    final GeoLocation? oldLocation = previous?.valueOrNull?.location;
     if (newLocation == null) {
       notifier.clear();
     } else if (!VisibilityState.samePlace(newLocation, oldLocation)) {
@@ -191,7 +191,7 @@ final StateNotifierProvider<VisibilityNotifier, VisibilityState> visibilityProvi
   });
 
   // Initial fetch if context is already available
-  final AstrContext? currentContext = ref.read(astrContextProvider).value;
+  final AstrContext? currentContext = ref.read(astrContextProvider).valueOrNull;
   if (currentContext != null) {
     Future<void>.microtask(() => notifier.fetchData(currentContext.location));
   }
