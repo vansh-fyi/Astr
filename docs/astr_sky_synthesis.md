@@ -125,6 +125,9 @@ times the star-count ratio. The slope 0.48 is the logarithmic slope of commonly 
 greatest summed utility, and it must be at least **2 hours** long (proposal). Ties go to the earlier run. If no run
 qualifies there is no window.
 
+A window speaks for the night only if it covers at least 0.618 of the night's dark hours (§9). That share is a
+proposal.
+
 ## 8. The six states
 
 The state is a function of the cloud fraction `c`, the artificial ratio `r`, and `r_eff = r + b_moon`. The moon
@@ -167,10 +170,17 @@ disagree on a moonless night.
 
 ## 9. The night, the hero state and the "right now" chip (D2)
 
-- **Night state.** The state of the best window, computed from the window's mean cloud and its mean `r_eff` (so a
-  moon-up hour counts in luminance, not in magnitudes). If there is no window the state comes from the dark hours
-  (so a cloudy night or a city sky still gets an honest label). If there is no dark hour at all (polar summer) there
-  is no verdict.
+- **Night state.** Let `n_window` be the hours in the best window and `n_dark` the dark hours of the night. The
+  state is the best window's state when `n_window / n_dark >= 0.618` (proposal: the golden major share, `1/phi`,
+  the share the layout page gives the main content). It is computed from the window's mean cloud and its mean
+  `r_eff` (so a moon-up hour counts in luminance, not in magnitudes). Otherwise the state **and the cause** come from
+  the mean cloud and the mean `r_eff` over all dark hours, and there is no window. The same holds when there is no
+  window at all (so a cloudy night, a city sky or a night with only a short good stretch still gets an honest label).
+  If there is no dark hour at all (polar summer) there is no verdict and no share is computed. A usable hour has
+  `c <= 0.70`, so a window's mean cloud cannot exceed 0.70: a Cloudy night never has a window.
+  Example: ten dark hours with hourly cloud 44, 34, 69, 51, 60, 80, 98, 99, 91 and 98 percent. The usable run is the
+  first five hours, `5 / 10 = 0.5 < 0.618`, so the state comes from the mean over all ten hours, `724 / 10 = 72.4`
+  percent cloud: Cloudy, limited by cloud, with no window.
 - **Hero.** Shows the night state. The date arrows move the night.
 - **Right now.** The same state function applied to the current hour. It is empty when the Sun is not below -18°.
   Because both use `sky_state`, the two can never disagree about the method.
