@@ -1106,9 +1106,9 @@ class AstrBusyAction extends StatelessWidget {
 
 /// The home hero: the night's sky state and what limits it. Every value
 /// arrives as words, so the screen supplies the labels and the hero only lays
-/// them out. In the data state the cause is followed by the Best time line
-/// when a window speaks for the night. A routine refresh changes nothing
-/// here: there is no stale badge or Updating label.
+/// them out. In the data state the cause is followed by the Best time line,
+/// one type step lower, when a window speaks for the night. A routine
+/// refresh changes nothing here: there is no stale badge or Updating label.
 class AstrSkyHero extends StatelessWidget {
   const AstrSkyHero({
     super.key,
@@ -1132,8 +1132,8 @@ class AstrSkyHero extends StatelessWidget {
   final String? cause;
 
   /// Data: the best window as one line, such as "Best time: 21:00 – 02:00",
-  /// in the observed place's local time. Null hides it. It uses the cause's
-  /// style and sits after it.
+  /// in the observed place's local time. Null hides it. It is set one type
+  /// step below the cause (step -1, muted) and sits after it.
   final String? bestTime;
 
   /// Data: a material context disclosure, such as retained previous-location
@@ -1175,7 +1175,7 @@ class AstrSkyHero extends StatelessWidget {
           ...notes,
           if (note == null && notes.isEmpty) 'Sky data is missing',
         ],
-      _ => <String>[if (cause != null) cause!, if (bestTime != null) bestTime!],
+      _ => <String>[if (cause != null) cause!],
     };
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1185,6 +1185,8 @@ class AstrSkyHero extends StatelessWidget {
           Text(heading, textAlign: TextAlign.center, maxLines: 2, style: AstrText.display(4)),
         for (final String line in why)
           Text(line, textAlign: TextAlign.center, style: AstrText.heading.copyWith(color: AstrRoles.muted)),
+        if (state == AstrHeroState.data && bestTime != null)
+          Text(bestTime!, textAlign: TextAlign.center, style: AstrText.labelMd.copyWith(color: AstrRoles.muted)),
         if (state == AstrHeroState.data && note != null)
           Text(note!, textAlign: TextAlign.center, style: AstrText.labelSm),
         if (state == AstrHeroState.unavailable && onRetry != null)
