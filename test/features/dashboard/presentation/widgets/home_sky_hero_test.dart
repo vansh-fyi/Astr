@@ -126,15 +126,20 @@ void main() {
     expect(find.text('Starry skies'), findsOneWidget);
     expect(find.text('Limited by light pollution'), findsOneWidget);
     // Delhi is UTC+5:30: the 15:30 to 20:30 UTC window reads 21:00 to 02:00.
-    expect(hero.bestTime, 'Best time: 21:00 \u2013 02:00');
-    expect(find.text('Best time: 21:00 \u2013 02:00'), findsOneWidget);
-    expect(tester.getTopLeft(find.text('Best time: 21:00 \u2013 02:00')).dy,
+    expect(hero.bestTime, 'Best time: 21:00 - 02:00');
+    expect(find.text('Best time: 21:00 - 02:00'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Best time: 21:00 - 02:00')).dy,
         greaterThan(tester.getTopLeft(find.text('Limited by light pollution')).dy));
     // The Best time is one type step below the cause: step -1 muted against the cause's step 0 muted.
-    expect(tester.widget<Text>(find.text('Best time: 21:00 \u2013 02:00')).style,
+    expect(tester.widget<Text>(find.text('Best time: 21:00 - 02:00')).style,
         AstrText.labelMd.copyWith(color: AstrRoles.muted));
     expect(tester.widget<Text>(find.text('Limited by light pollution')).style,
         AstrText.heading.copyWith(color: AstrRoles.muted));
+    // The range is joined by a plain hyphen with a space each side (owner,
+    // 2026-11-22): never an en dash or an em dash.
+    expect(hero.bestTime, isNot(contains('\u2013')));
+    expect(hero.bestTime, isNot(contains('\u2014')));
+    expect(hero.bestTime, matches(RegExp(r'^Best time: \d\d:\d\d - \d\d:\d\d$')));
     // The zone and right-now chips were removed (owner, 2026-10-12) and stay removed.
     expect(find.text('Zone 4'), findsNothing);
     expect(find.textContaining('Now ·'), findsNothing);
@@ -142,14 +147,14 @@ void main() {
 
   testWidgets("the Best time is the observed place's local time, not the phone's", (WidgetTester tester) async {
     await pump(tester, (ObserverInputKey key) => CurrentInput<SkyVerdict>.ready(key, tVerdict));
-    expect(find.text('Best time: 21:00 \u2013 02:00'), findsOneWidget);
+    expect(find.text('Best time: 21:00 - 02:00'), findsOneWidget);
     observer.select(tKeswick);
     for (int i = 0; i < 4; i++) {
       await tester.pump();
     }
     // Keswick is on BST (UTC+1) on 2026-10-11.
-    expect(find.text('Best time: 16:30 \u2013 21:30'), findsOneWidget);
-    expect(find.text('Best time: 21:00 \u2013 02:00'), findsNothing);
+    expect(find.text('Best time: 16:30 - 21:30'), findsOneWidget);
+    expect(find.text('Best time: 21:00 - 02:00'), findsNothing);
   });
 
   testWidgets('the whole-night fallback (no window) shows the cause and no Best time', (WidgetTester tester) async {
@@ -193,8 +198,8 @@ void main() {
 
     test('a window that crosses midnight reads in order, and a half-hour zone reads whole local hours', () {
       // Delhi UTC+5:30: 15:30 UTC is 21:00, 20:30 UTC is 02:00 the next day.
-      expect(HomeSkyHero.bestTimeLabel(tVerdict, tDelhi), 'Best time: 21:00 \u2013 02:00');
-      expect(HomeSkyHero.bestTimeLabel(tVerdict, tKeswick), 'Best time: 16:30 \u2013 21:30');
+      expect(HomeSkyHero.bestTimeLabel(tVerdict, tDelhi), 'Best time: 21:00 - 02:00');
+      expect(HomeSkyHero.bestTimeLabel(tVerdict, tKeswick), 'Best time: 16:30 - 21:30');
     });
 
     test('an unresolvable zone hides the line instead of showing UTC', () {
