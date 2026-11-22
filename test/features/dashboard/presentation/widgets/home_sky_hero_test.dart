@@ -1,5 +1,6 @@
 // HomeSkyHero puts the keyed sky verdict into words for AstrSkyHero (the
-// state and its cause) and never invents a verdict. Missing or unusable
+// state, its cause and, when a window speaks for the night, its Best time in
+// the observed place's local time) and never invents a verdict. Missing or unusable
 // weather or zone withholds only the verdict, with the local reason and Retry
 // only when it can help; a new place or night is pending in the same frame;
 // a routine refresh and a recovery are quiet (D-10, D-16 to D-20).
@@ -28,6 +29,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 
 const GeoLocation tDelhi = GeoLocation(latitude: 28.6, longitude: 77.2);
 const GeoLocation tKeswick = GeoLocation(latitude: 54.6, longitude: -3.1);
@@ -116,15 +118,85 @@ void main() {
   CurrentInput<SkyVerdict> withheld(ObserverInputKey key, List<InputLimit> limits) =>
       CurrentInput<SkyVerdict>.failed(key, null, availability: Availability.unavailable, limits: limits);
 
-  testWidgets('a verdict shows the state and its cause, and no chips', (WidgetTester tester) async {
+  testWidgets('a verdict shows the state, its cause and the Best time below it, and no chips',
+      (WidgetTester tester) async {
     final AstrSkyHero hero = await pump(tester, (ObserverInputKey key) => CurrentInput<SkyVerdict>.ready(key, tVerdict));
     expect(hero.state, AstrHeroState.data);
     expect(find.text('Starry skies'), findsOneWidget);
     expect(find.text('Limited by light pollution'), findsOneWidget);
-    // The zone, best-window and right-now chips were removed (owner, 2026-10-12).
+    // Delhi is UTC+5:30: the 15:30 to 20:30 UTC window reads 21:00 to 02:00.
+    expect(hero.bestTime, 'Best time: 21:00 \u2013 02:00');
+    expect(find.text('Best time: 21:00 \u2013 02:00'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Best time: 21:00 \u2013 02:00')).dy,
+        greaterThan(tester.getTopLeft(find.text('Limited by light pollution')).dy));
+    // The zone and right-now chips were removed (owner, 2026-10-12) and stay removed.
     expect(find.text('Zone 4'), findsNothing);
-    expect(find.textContaining('Best'), findsNothing);
     expect(find.textContaining('Now ·'), findsNothing);
+  });
+
+  testWidgets("the Best time is the observed place's local time, not the phone's", (WidgetTester tester) async {
+    await pump(tester, (ObserverInputKey key) => CurrentInput<SkyVerdict>.ready(key, tVerdict));
+    expect(find.text('Best time: 21:00 \u2013 02:00'), findsOneWidget);
+    observer.select(tKeswick);
+    for (int i = 0; i < 4; i++) {
+      await tester.pump();
+    }
+    // Keswick is on BST (UTC+1) on 2026-10-11.
+    expect(find.text('Best time: 16:30 \u2013 21:30'), findsOneWidget);
+    expect(find.text('Best time: 21:00 \u2013 02:00'), findsNothing);
+  });
+
+  testWidgets('the whole-night fallback (no window) shows the cause and no Best time', (WidgetTester tester) async {
+    const SkyVerdict whole = SkyVerdict(
+        state: SkyState.cloudy,
+        cause: SkyCause('cloud', 0, 0),
+        windowStart: null,
+        windowEnd: null,
+        now: null,
+        darkHours: 10,
+        moonUpHours: 0);
+    final AstrSkyHero hero = await pump(tester, (ObserverInputKey key) => CurrentInput<SkyVerdict>.ready(key, whole));
+    expect(hero.bestTime, isNull);
+    expect(find.text('Cloudy'), findsOneWidget);
+    expect(find.text('Limited by cloud'), findsOneWidget);
+    expect(find.textContaining('Best time'), findsNothing);
+  });
+
+  group('bestTimeLabel', () {
+    test('is null for a null place or a missing window edge', () {
+      expect(HomeSkyHero.bestTimeLabel(tVerdict, null), isNull);
+      final SkyVerdict noStart = SkyVerdict(
+          state: tVerdict.state,
+          cause: tVerdict.cause,
+          windowStart: null,
+          windowEnd: tVerdict.windowEnd,
+          now: tVerdict.now,
+          darkHours: tVerdict.darkHours,
+          moonUpHours: 0);
+      final SkyVerdict noEnd = SkyVerdict(
+          state: tVerdict.state,
+          cause: tVerdict.cause,
+          windowStart: tVerdict.windowStart,
+          windowEnd: null,
+          now: tVerdict.now,
+          darkHours: tVerdict.darkHours,
+          moonUpHours: 0);
+      expect(HomeSkyHero.bestTimeLabel(noStart, tDelhi), isNull);
+      expect(HomeSkyHero.bestTimeLabel(noEnd, tDelhi), isNull);
+    });
+
+    test('a window that crosses midnight reads in order, and a half-hour zone reads whole local hours', () {
+      // Delhi UTC+5:30: 15:30 UTC is 21:00, 20:30 UTC is 02:00 the next day.
+      expect(HomeSkyHero.bestTimeLabel(tVerdict, tDelhi), 'Best time: 21:00 \u2013 02:00');
+      expect(HomeSkyHero.bestTimeLabel(tVerdict, tKeswick), 'Best time: 16:30 \u2013 21:30');
+    });
+
+    test('an unresolvable zone hides the line instead of showing UTC', () {
+      // With no zone database the lookup throws: the line is hidden, never UTC.
+      tz.timeZoneDatabase.clear();
+      addTearDown(tz_data.initializeTimeZones);
+      expect(HomeSkyHero.bestTimeLabel(tVerdict, tDelhi), isNull);
+    });
   });
 
   testWidgets('polar day says there is no astronomical night', (WidgetTester tester) async {
@@ -132,6 +204,7 @@ void main() {
         const SkyVerdict(state: null, cause: null, windowStart: null, windowEnd: null, now: null, darkHours: 0, moonUpHours: 0)));
     expect(hero.state, AstrHeroState.noNight);
     expect(find.text('No astronomical night'), findsOneWidget);
+    expect(find.textContaining('Best time'), findsNothing);
   });
 
   testWidgets('a usable verdict from stale inputs stays quiet: no badge (D-10)', (WidgetTester tester) async {
@@ -151,6 +224,7 @@ void main() {
     expect(find.text('Light-pollution information is unavailable for this place.'), findsOneWidget);
     expect(find.text('Retry'), findsNothing);
     expect(find.text('Milky Way visible'), findsNothing);
+    expect(find.textContaining('Best time'), findsNothing);
   });
 
   testWidgets('unsupported weather keeps the selection and offers no futile Retry', (WidgetTester tester) async {
@@ -224,6 +298,7 @@ void main() {
     await pump(tester, (ObserverInputKey key) => null);
     expect(tester.widget<AstrSkyHero>(find.byType(AstrSkyHero)).state, AstrHeroState.loading);
     expect(find.text('Reading the sky'), findsOneWidget);
+    expect(find.textContaining('Best time'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 }

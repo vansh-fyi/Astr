@@ -1106,14 +1106,16 @@ class AstrBusyAction extends StatelessWidget {
 
 /// The home hero: the night's sky state and what limits it. Every value
 /// arrives as words, so the screen supplies the labels and the hero only lays
-/// them out. A routine refresh changes nothing here: there is no stale badge
-/// or Updating label.
+/// them out. In the data state the cause is followed by the Best time line
+/// when a window speaks for the night. A routine refresh changes nothing
+/// here: there is no stale badge or Updating label.
 class AstrSkyHero extends StatelessWidget {
   const AstrSkyHero({
     super.key,
     this.state = AstrHeroState.data,
     this.title,
     this.cause,
+    this.bestTime,
     this.note,
     this.notes = const <String>[],
     this.onRetry,
@@ -1128,6 +1130,11 @@ class AstrSkyHero extends StatelessWidget {
 
   /// What limits the sky, such as "Limited by cloud".
   final String? cause;
+
+  /// Data: the best window as one line, such as "Best time: 21:00 – 02:00",
+  /// in the observed place's local time. Null hides it. It uses the cause's
+  /// style and sits after it.
+  final String? bestTime;
 
   /// Data: a material context disclosure, such as retained previous-location
   /// content, never a routine age. Unavailable: the reason.
@@ -1168,7 +1175,7 @@ class AstrSkyHero extends StatelessWidget {
           ...notes,
           if (note == null && notes.isEmpty) 'Sky data is missing',
         ],
-      _ => <String>[if (cause != null) cause!],
+      _ => <String>[if (cause != null) cause!, if (bestTime != null) bestTime!],
     };
     return Column(
       mainAxisSize: MainAxisSize.min,

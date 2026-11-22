@@ -873,6 +873,23 @@ void main() {
       expect(AstrHeroState.values.map((AstrHeroState s) => s.name), isNot(contains('stale')));
     });
 
+    testWidgets("Best time sits below the cause in the cause's style, hidden when null, ignored outside data",
+        (WidgetTester tester) async {
+      await tester.pumpWidget(hero(const AstrSkyHero(
+          title: 'Starry skies', cause: 'Limited by the moon', bestTime: 'Best time: 21:00 \u2013 02:00')));
+      final Finder cause = find.text('Limited by the moon');
+      final Finder best = find.text('Best time: 21:00 \u2013 02:00');
+      expect(best, findsOneWidget);
+      expect(tester.getTopLeft(best).dy, greaterThan(tester.getTopLeft(cause).dy));
+      expect(tester.widget<Text>(best).style, tester.widget<Text>(cause).style);
+      await tester.pumpWidget(hero(const AstrSkyHero(title: 'Starry skies', cause: 'Limited by the moon')));
+      expect(find.textContaining('Best time'), findsNothing);
+      for (final AstrHeroState s in <AstrHeroState>[AstrHeroState.loading, AstrHeroState.unavailable, AstrHeroState.noNight]) {
+        await tester.pumpWidget(hero(AstrSkyHero(state: s, bestTime: 'Best time: 21:00 \u2013 02:00')));
+        expect(find.textContaining('Best time'), findsNothing, reason: s.name);
+      }
+    });
+
     testWidgets('a material context disclosure stays beside the verdict', (WidgetTester tester) async {
       await tester.pumpWidget(hero(const AstrSkyHero(
           title: 'Starry skies', cause: 'Limited by the moon', note: 'Previous location: Keswick')));
