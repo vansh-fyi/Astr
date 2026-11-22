@@ -85,13 +85,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               parent: AlwaysScrollableScrollPhysics()),
           padding: AstrScreen.scrollPadding(context),
           child: Column(children: <Widget>[
-            // At least the golden major share (layout.mdx, the golden
-            // section), the hero centred in it; then the section gap f55,
-            // the card gap f21 and f34 before the highlights (spacing.mdx
-            // rules 2 and 3).
+            // At least the golden minor share, 38.2 percent (layout.mdx, the
+            // golden section; sky-hero.mdx, Hero region), the hero centred
+            // in it; then f8 (spacing.mdx rule 6, the owner's decision of
+            // 2026-11-22), the card gap f21 and f34 before the highlights
+            // (rules 2 and 3).
             AstrHeroRegion(
                 viewportHeight: viewport.maxHeight, child: const HomeSkyHero()),
-            const SizedBox(height: AstrSpace.f55),
+            const SizedBox(height: AstrSpace.f8),
             const ConditionsCard(),
             const SizedBox(height: AstrSpace.f21),
             AstrCardPair(
