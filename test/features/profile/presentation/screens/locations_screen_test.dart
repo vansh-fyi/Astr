@@ -14,7 +14,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Locations unavailable'), findsOneWidget);
   });
-  testWidgets('Locations shows named pinned and stale states and options',
+  testWidgets('Locations shows named places, the Pinned pill and options, with no Stale pill',
       (WidgetTester tester) async {
     await tester.pumpWidget(ProviderScope(overrides: <Override>[
       userLocationsNotifierProvider.overrideWith(() =>
@@ -24,7 +24,9 @@ void main() {
           ])),
     ], child: const MaterialApp(home: LocationsScreen())));
     await tester.pumpAndSettle();
-    expect(find.text('Stale'), findsOneWidget);
+    // The first place is long unviewed, so it is stale; staleness is not drawn.
+    expect(UserLocationsNotifier.isStale(place), isTrue);
+    expect(find.text('Stale'), findsNothing);
     expect(find.text('Pinned'), findsOneWidget);
     expect(find.bySemanticsLabel('Options for Hill'), findsOneWidget);
     expect(find.text('1.0000, 2.0000'), findsNWidgets(2));

@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_glass.dart';
+import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_spacing.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/error/failure.dart';
@@ -61,7 +62,8 @@ void main() {
       {LastLocation? last,
       double width = 390,
       double height = 844,
-      double textScale = 1}) async {
+      double textScale = 1,
+      List<UserLocation>? places}) async {
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -88,7 +90,7 @@ void main() {
           lastLocationStoreProvider.overrideWithValue(
               last == null ? EmptyLastLocationStore() : StoredFix(last)),
           userLocationsNotifierProvider.overrideWith(
-              () => LocationsSpy(locations: <UserLocation>[place])),
+              () => LocationsSpy(locations: places ?? <UserLocation>[place])),
         ],
         child: MaterialApp.router(
             routerConfig: router,
@@ -111,13 +113,34 @@ void main() {
       GeoLocation(latitude: 4, longitude: 5, name: name),
       age == null ? null : tNow.subtract(age));
 
-  testWidgets('the list marks the selected place and shows its pills',
+  testWidgets('the list marks the selected place by edge, wash and semantics, with no words; only Pinned is a pill',
       (WidgetTester tester) async {
-    await open(tester, manualAtHill());
+    final SemanticsHandle semantics = tester.ensureSemantics();
+    final UserLocation pinned = place.copyWith(id: 'pinned', name: 'Pinned Ridge', latitude: 4, longitude: 5, isPinned: true);
+    // The fixture is long unviewed, so staleness exists; it is just not drawn.
+    expect(UserLocationsNotifier.isStale(place), isTrue);
+    await open(tester, manualAtHill(), places: <UserLocation>[place, pinned]);
     expect(find.text('Hill'), findsOneWidget);
-    expect(find.text('Selected'), findsOneWidget);
-    expect(find.text('Stale'), findsOneWidget);
+    expect(find.text('Selected'), findsNothing);
+    expect(find.text('Stale'), findsNothing);
+    expect(find.text('Pinned'), findsOneWidget);
     expect(find.text('Location'), findsOneWidget, reason: 'the sheet title');
+
+    // The selected row is told by its edge and wash and by Semantics.
+    final Finder hill = find.widgetWithText(AstrListRow, 'Hill');
+    final Finder ridge = find.widgetWithText(AstrListRow, 'Pinned Ridge');
+    expect(tester.widget<AstrListRow>(hill).selected, isTrue);
+    expect(tester.widget<AstrListRow>(ridge).selected, isFalse);
+    expect(tester.getSemantics(find.text('Hill')), containsSemantics(isSelected: true, isButton: true));
+    expect(tester.getSemantics(find.text('Pinned Ridge')),
+        containsSemantics(isSelected: false, hasSelectedState: false));
+    BoxDecoration cellOf(Finder row) => tester
+        .widget<AnimatedContainer>(find.descendant(of: row, matching: find.byType(AnimatedContainer)).first)
+        .decoration! as BoxDecoration;
+    expect((cellOf(hill).border! as Border).top.color, isNot((cellOf(ridge).border! as Border).top.color));
+    expect((cellOf(hill).gradient! as LinearGradient).colors,
+        isNot((cellOf(ridge).gradient! as LinearGradient).colors));
+    semantics.dispose();
   });
 
   testWidgets('a current fix is not a selected saved place',
@@ -126,8 +149,7 @@ void main() {
         tester,
         Future<AstrContext>.value(AstrContext(
             selectedDate: DateTime(2025),
-            location: const GeoLocation(latitude: 1, longitude: 2),
-            origin: SelectionOrigin.currentFix)));
+            location: const GeoLocation(latitude: 1, longitude: 2))));
     expect(find.text('Hill'), findsOneWidget);
     expect(find.text('Selected'), findsNothing);
   });
@@ -266,14 +288,13 @@ void main() {
       (WidgetTester tester) async {
     const String name =
         'A very long last-known observing place beside the northern mountain ridge';
-    // A current fix, so the saved row carries no Selected pill: Selected beside
-    // Stale on one row at 200 percent is the shared AstrListRow's own limit.
+    // A current fix, so the saved row is not the selected one; no saved row
+    // draws a Selected or a Stale pill (only Pinned is a pill).
     await open(
         tester,
         Future<AstrContext>.value(AstrContext(
             selectedDate: DateTime(2025),
-            location: const GeoLocation(latitude: 1, longitude: 2),
-            origin: SelectionOrigin.currentFix)),
+            location: const GeoLocation(latitude: 1, longitude: 2))),
         last: lastKnown(name: name),
         textScale: 2);
     final Text caption =
