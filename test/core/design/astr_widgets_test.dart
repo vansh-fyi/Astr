@@ -12,6 +12,7 @@ import 'package:astr/core/design/astr_opacity.dart';
 import 'package:astr/core/design/astr_roles.dart';
 import 'package:astr/core/design/astr_spacing.dart';
 import 'package:astr/core/design/astr_time.dart';
+import 'package:astr/core/design/astr_type.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/widgets/red_mode_overlay.dart';
 import 'package:flutter/cupertino.dart';
@@ -873,7 +874,7 @@ void main() {
       expect(AstrHeroState.values.map((AstrHeroState s) => s.name), isNot(contains('stale')));
     });
 
-    testWidgets("Best time sits below the cause in the cause's style, hidden when null, ignored outside data",
+    testWidgets('Best time sits below the cause one type step lower, hidden when null, ignored outside data',
         (WidgetTester tester) async {
       await tester.pumpWidget(hero(const AstrSkyHero(
           title: 'Starry skies', cause: 'Limited by the moon', bestTime: 'Best time: 21:00 \u2013 02:00')));
@@ -881,7 +882,17 @@ void main() {
       final Finder best = find.text('Best time: 21:00 \u2013 02:00');
       expect(best, findsOneWidget);
       expect(tester.getTopLeft(best).dy, greaterThan(tester.getTopLeft(cause).dy));
-      expect(tester.widget<Text>(best).style, tester.widget<Text>(cause).style);
+      // Step -1 (13), muted: leading and tracking come with the step, none set by hand.
+      final TextStyle? bestStyle = tester.widget<Text>(best).style;
+      expect(bestStyle, AstrText.labelMd.copyWith(color: AstrRoles.muted));
+      expect(bestStyle!.fontSize, AstrType.sNeg1);
+      expect(bestStyle.height, AstrText.labelMd.height);
+      expect(bestStyle.letterSpacing, AstrText.labelMd.letterSpacing);
+      // The cause stays at step 0 (16), muted: larger than the Best time line.
+      final TextStyle? causeStyle = tester.widget<Text>(cause).style;
+      expect(causeStyle, AstrText.heading.copyWith(color: AstrRoles.muted));
+      expect(causeStyle!.fontSize, AstrType.s0);
+      expect(causeStyle.fontSize, greaterThan(bestStyle.fontSize!));
       await tester.pumpWidget(hero(const AstrSkyHero(title: 'Starry skies', cause: 'Limited by the moon')));
       expect(find.textContaining('Best time'), findsNothing);
       for (final AstrHeroState s in <AstrHeroState>[AstrHeroState.loading, AstrHeroState.unavailable, AstrHeroState.noNight]) {

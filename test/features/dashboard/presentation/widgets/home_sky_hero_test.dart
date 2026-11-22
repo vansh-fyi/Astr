@@ -9,6 +9,7 @@ import 'dart:async';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_glass.dart';
+import 'package:astr/core/design/astr_roles.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/models/sky_state.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
@@ -129,6 +130,11 @@ void main() {
     expect(find.text('Best time: 21:00 \u2013 02:00'), findsOneWidget);
     expect(tester.getTopLeft(find.text('Best time: 21:00 \u2013 02:00')).dy,
         greaterThan(tester.getTopLeft(find.text('Limited by light pollution')).dy));
+    // The Best time is one type step below the cause: step -1 muted against the cause's step 0 muted.
+    expect(tester.widget<Text>(find.text('Best time: 21:00 \u2013 02:00')).style,
+        AstrText.labelMd.copyWith(color: AstrRoles.muted));
+    expect(tester.widget<Text>(find.text('Limited by light pollution')).style,
+        AstrText.heading.copyWith(color: AstrRoles.muted));
     // The zone and right-now chips were removed (owner, 2026-10-12) and stay removed.
     expect(find.text('Zone 4'), findsNothing);
     expect(find.textContaining('Now ·'), findsNothing);
