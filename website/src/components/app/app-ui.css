@@ -89,6 +89,9 @@
 
 /* A quiet pill for a zone that is not known: the words carry the meaning, not the hue. */
 .app-zone-pill.is-quiet { background: var(--track); border-color: var(--hair-strong); color: var(--c-muted); }
+/* Compact: the pill at the end of a readout's head. Step -2 at its own leading (10 x 2 = 20, the head row's label line), no vertical padding, f5 across, and the hairline drawn outside the box so the border adds nothing to the height. */
+.app-zone-pill.is-compact { padding: 0 var(--spacing-f5); border: 0; box-shadow: 0 0 0 var(--spacing-f1) var(--c-accent); }
+.app-zone-pill.is-compact.is-quiet { box-shadow: 0 0 0 var(--spacing-f1) var(--hair-strong); }
 
 .app-rating { display: flex; gap: var(--spacing-f5); width: 100%; }
 .app-rating i { display: block; flex: 1; height: var(--spacing-f5); border-radius: var(--radius-full); background: var(--track); }
@@ -358,8 +361,11 @@
 .app-button.is-block { display: flex; width: 100%; justify-content: flex-start; }
 .app-button.is-glass[aria-selected="true"] svg, .app-button.is-glass[aria-pressed="true"] svg { fill: var(--c-ink); }
 .app-button.is-sm { height: var(--spacing-f34); padding: 0 var(--spacing-f13); font-size: var(--text-s-1); line-height: var(--text-s-1--line-height); letter-spacing: var(--text-s-1--letter-spacing); }
-/* Snug: a control fixed narrower than its label wants, such as the top bar's date pill, steps its side padding down to --spacing-f5. */
+/* Snug: a control fixed narrower than its label wants, such as the top bar's date button, steps its side padding down to --spacing-f5. */
 .app-button.is-snug { padding-inline: var(--spacing-f5); }
+/* Rounded: a rounded rectangle with the glass tile's corner (the tile edge times --phi-inverse-squared: f21 for the 55 button, f13 for the 34 one), for a button beside tiles. The pill (--radius-full) stays the default. */
+.app-button.is-rounded { border-radius: var(--radius-f21); }
+.app-button.is-rounded.is-sm { border-radius: var(--radius-f13); }
 .app-button[disabled] { opacity: var(--mag-2); cursor: not-allowed; transform: none; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .app-tile, .app-button { transition: box-shadow var(--time-f21) var(--ease-orbit-out); } .app-tile:hover, .app-button:hover { transform: none; } }
 
@@ -545,6 +551,8 @@
 .app-choice-group.is-scroll > * { flex: none; }
 .app-readout-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--spacing-f144)), 1fr)); gap: var(--spacing-f8); width: 100%; }
 .app-readout-cell { display: flex; flex-direction: column; gap: var(--spacing-f2); min-width: 0; border-radius: var(--radius-f13); border: var(--spacing-f1) solid var(--hair); background: var(--sheen), var(--fill); padding: var(--spacing-f8) var(--spacing-f13); overflow-wrap: anywhere; }
+/* A readout's head with a badge: the label at the start, the compact pill at the end. */
+.app-readout-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f5); }
 .app-readout-meter { height: var(--spacing-f5); border-radius: var(--radius-full); background: var(--track); overflow: hidden; }
 .app-readout-meter > i { display: block; height: 100%; background: var(--c-accent); box-shadow: var(--glow); }
 .app-status { display: grid; justify-items: center; gap: var(--spacing-f8); padding: var(--spacing-f21); max-width: var(--container-f377); text-align: center; }
@@ -589,6 +597,8 @@
 .app-hourly-list table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .app-hourly-list th, .app-hourly-list td { padding: var(--spacing-f8); text-align: start; border-top: var(--spacing-f1) solid var(--hair); font-size: var(--text-s-2); line-height: var(--text-s-2--line-height); letter-spacing: var(--text-s-2--letter-spacing); font-weight: 500; }
 .app-hourly-list tr[aria-current="time"] { background: color-mix(in srgb, var(--c-accent) var(--mag-4), transparent); }
+/* A cell with a tint takes its tone as the text colour; the value stays as words or numbers, so the tint never carries the meaning alone. */
+.app-hourly-list td.is-tinted { color: var(--tone); }
 .app-graph-chrome { width: 100%; min-width: 0; }
 .app-graph-chrome .app-og-plot { height: calc(var(--spacing-f144) + var(--spacing-f89)); }
 .app-graph-chrome .app-og-tip { position: static; width: fit-content; margin: var(--spacing-f8) auto; }
@@ -613,7 +623,7 @@
 .app-navbar-action:hover { transform: translate(-50%, calc(var(--spacing-f3) * -1)); }
 /* The header has no bar of its own: each control is its own glass and sits on the sky, at the column's edges. */
 /* Two equal fixed flanks around the logo, so the logo sits on the exact centre of the column. A flank is two 34 arrow tiles,
-   the date pill (--spacing-f55) and two --spacing-f3 gaps, whatever the place name or the date says. */
+   the date button (--spacing-f55) and two --spacing-f3 gaps, whatever the place name or the date says. */
 .app-navbar.is-top { --flank: calc(var(--spacing-f34) * 2 + var(--spacing-f55) + var(--spacing-f3) * 2); display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f8); }
 .app-navbar-logo { flex: none; width: var(--spacing-f34); height: var(--spacing-f34); }
 .app-navbar-date { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f3); flex: 0 1 var(--flank); min-width: 0; }

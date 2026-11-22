@@ -1,6 +1,6 @@
 export const meta = {
   title: "Hourly forecast", group: "Components",
-  description: "Caller-formatted hours, cloud, temperature, wind and seeing. A named Now pill marks the current hour without relying on hue.",
+  description: "Caller-formatted hours, cloud, temperature, wind and seeing. The current hour has an accent wash and no words; cloud and seeing values can take a tint, always beside the value itself.",
   sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
@@ -9,22 +9,26 @@ export const meta = {
 <DocSection id="implementation" title="Implementation">
 <CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_list.dart" symbols={["AstrHour", "AstrHourlyList"]} />}>
 <ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppHourlyList"]} />
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-hourly-list", ".app-hourly-head", ".app-hourly-list table"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-hourly-list", ".app-hourly-head", ".app-hourly-list table", ".app-hourly-list td.is-tinted"]} />
 </CodeTabs>
-The component does not convert units or time zones. Its caller formats all five values using the observer's location and preferences. Example values on this page are illustrative. Flutter returns `AstrStatus.empty` for an empty list; the web also says there is no hourly forecast. Numeric figures use tabular spacing to avoid shifting between hours.
+The component does not convert units or time zones. Its caller formats all five values using the observer's location and preferences. Example values on this page are illustrative. The current hour is marked by an accent wash at magnitude four and no words, by the owner's decision of 2026-11-22. On the web the row carries `aria-current="time"`; the Flutter row reports no semantic state for the current hour yet (the word was the only carrier, and it is gone), which is an open item for the owner and also touches prime rule 7. The cloud and seeing values can take a tint (`cloudColor` and `seeingColor` in Flutter, a colour; `cloudTone` and `seeingTone` on the web, a tone); null keeps the text colour. The value text still states the quantity, so a tint never carries the meaning alone. Flutter returns `AstrStatus.empty` for an empty list; the web also says there is no hourly forecast. Numeric figures use tabular spacing to avoid shifting between hours.
 
-In the app the caller is `HourlyForecastList` in the Atmospherics sheet. It formats each hour in the observed place's time zone, starts at the selected time and marks Now for the hour holding the current instant, compared as instants. The rows come from the place's keyed weather hours: a new place shows the shared loading status (Reading hourly forecast) in the same frame, and a failure reads Hourly forecast unavailable, never an empty forecast.
+In the app the caller is `HourlyForecastList` in the Atmospherics sheet. It formats each hour in the observed place's time zone and washes the hour holding the current instant, compared as instants. With a `night` (a NightInterval) it lists only the hours from the sunset (the first hour at or after it) to before the sunrise; without one the list starts half an hour before the selected time and holds up to 24 rows. It tints cloud by the sky model's own cut-offs from the Sky states page: at most 0.30 aurora green, up to 0.70 sodium airglow, above that oxygen airglow. It tints seeing by its label bands: 7 and above (Good and Excellent) aurora green, 5 and 6 sodium airglow, below that oxygen airglow. The tints are the owner's accepted proposal; oxygen airglow is also the error colour, which is an open question for the owner. The rows come from the place's keyed weather hours: a new place shows the shared loading status (Reading hourly forecast) in the same frame, and a failure reads Hourly forecast unavailable, never an empty forecast.
 </DocSection>
 <DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
   ["hours: AppHour[]", "hours: List of AstrHour", "Required rows; empty is an explicit state."],
   ["time, cloud, temperature, wind, seeing", "AstrHour fields of the same names", "Caller-formatted strings."],
-  ["now = false", "AstrHour.now = false", "Current-hour wash, words and semantics."],
+  ["now = false", "AstrHour.now = false", "Current-hour accent wash. No words; aria-current on the web only."],
+  ["cloudTone, seeingTone", "AstrHour.cloudColor, seeingColor", "Optional tint of the cloud and seeing values (web: a tone; Flutter: a colour). Absent or null keeps the text colour."],
+  ["none", "HourlyForecastList(night:)", "App caller only: an optional NightInterval. With it, only sunset to before sunrise is listed."],
   ["title, note", "title = HOURLY FORECAST, note", "Heading and optional age or source note."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
   ["Row padding / radius", "f8 × f13 / f13", "AstrSpace.f8, f13; AstrRadius.f13", "Atmospherics hourly forecast adapter"],
   ["Values", "label-md; tabular-nums", "AstrText.labelMd; FontFeature.tabularFigures()", "Formatted hourly values"],
-  ["Current hour", "accent at --mag-4 and Now pill", "AstrRoles.accent, Mag.m4, AstrPill", "Named current-hour row"],
+  ["Current hour", "accent at --mag-4, no pill", "AstrRoles.accent, Mag.m4", "Current-hour row of the Atmospherics sheet"],
+  ["Cloud tint", "--tone: aurora-green 400, sodium-airglow 400 or oxygen-airglow 400 (the tone stops) as the text colour", "AstrTone.auroraGreen, sodiumAirglow, oxygenAirglow through cloudColor", "Cloud at most 0.30, up to 0.70, above"],
+  ["Seeing tint", "the same three tones as the text colour", "the same tones through seeingColor", "Seeing 7 and up, 5 and 6, below 5"],
   ["Separators", "--spacing-f1, --hair", "AstrSize.hairline, AstrRoles.hair", "Plain glass table"],
 ]} /></DocSection>
 

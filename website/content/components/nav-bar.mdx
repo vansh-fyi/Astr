@@ -2,7 +2,7 @@ export const meta = {
   title: "Nav bar",
   group: "Components",
   description:
-    "The app's two bars: the bottom tab bar with a notch for the centre action, and the top bar with the location pill, the logo and the date stepper.",
+    "The app's two bars: the bottom tab bar with a notch for the centre action, and the top bar with the location button, the logo and the date stepper, the two buttons rounded rectangles with the glass tile's corner.",
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
@@ -67,10 +67,10 @@ AstrTopBar(
 
 <ReactExcerpt file="src/components/app/app-nav-bar.tsx" symbols={["barPath", "AppNavBar", "NavItem"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-navbar", ".app-navbar.is-bottom > svg", ".app-navbar-items", ".app-navbar-gap", ".app-tile.is-round", ".app-navbar-tab", ".app-navbar-tab[data-active] .app-micro", ".app-navbar-action", ".app-navbar.is-top", ".app-navbar-date", ".app-navbar-loc"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-navbar", ".app-navbar.is-bottom > svg", ".app-navbar-items", ".app-navbar-gap", ".app-tile.is-round", ".app-navbar-tab", ".app-navbar-tab[data-active] .app-micro", ".app-navbar-action", ".app-navbar.is-top", ".app-navbar-date", ".app-navbar-loc", ".app-button.is-rounded", ".app-button.is-rounded.is-sm"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab starts with <code>AstrNavBar</code> and <code>AstrTopBar</code> from <code>astr_nav.dart</code>, which draw the same shapes as the web bar from the same tokens. The tabs and the centre action are glass tiles; inactive tabs use the neutral space grey tone. Home and Settings hold the bar's edges and Objects and Forecast sit beside the notch, so the four tabs read as evenly spaced. The top bar draws no bar of its own: the location pill, the logo and the date stepper sit on the sky, each its own glass, at the edges of the 377 column. The location pill and the arrows-and-date group are the same fixed width, built from tokens: two <code>AstrSize.controlCompact</code> arrow tiles, the date pill at <code>AstrSpace.f55</code> and two <code>AstrSpace.f3</code> gaps, whatever the place name or the date says. Because the two flanks are equal, the logo (<code>AstrSpace.f34</code>, unchanged) sits on the exact centre of the column. A place name that does not fit ends in an ellipsis on one line; the full name stays in the control's accessible label and in the location sheet. The control height is unchanged: compact controls are drawn at <code>AstrSize.controlCompact</code> (34), and this system has no smaller control size. The top bar's drawn 34 controls still lack the 55 hit area, and narrowing the date pill and the group gap does not correct that: the flank is 129 wide, so three 55 targets (165) cannot sit in it without overlapping. It stays an open item for the owner. "One scale lower" is therefore applied to the widths and gaps the docs leave free: the date pill from 89 to 55 and the group gap from 5 to 3, each one step down the spacing scale. That reading was requested by the owner (Phase 10 UAT, G-10-4) and is a proposal for owner review. The place-and-freshness caption was removed at the owner's request on 2026-10-12. The app source below them is the shell that uses them: it only wires the selection, the date range and the tabs.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrNavBar</code> and <code>AstrTopBar</code> from <code>astr_nav.dart</code>, which draw the same shapes as the web bar from the same tokens. The tabs and the centre action are glass tiles; inactive tabs use the neutral space grey tone. Home and Settings hold the bar's edges and Objects and Forecast sit beside the notch, so the four tabs read as evenly spaced. The top bar draws no bar of its own: the location button, the logo and the date stepper sit on the sky, each its own glass, the location and date buttons rounded rectangles with the corner of the tiles beside them (<code>rounded: true</code> on <code>AstrGlassButton</code>, <code>--radius-f13</code>, the tile edge times <code>AstrLayout.minor</code>; the pill stays the button default), at the edges of the 377 column. The location button and the arrows-and-date group are the same fixed width, built from tokens: two <code>AstrSize.controlCompact</code> arrow tiles, the date button at <code>AstrSpace.f55</code> and two <code>AstrSpace.f3</code> gaps, whatever the place name or the date says. Because the two flanks are equal, the logo (<code>AstrSpace.f34</code>, unchanged) sits on the exact centre of the column. A place name that does not fit ends in an ellipsis on one line; the full name stays in the control's accessible label and in the location sheet. The control height is unchanged: compact controls are drawn at <code>AstrSize.controlCompact</code> (34), and this system has no smaller control size. The top bar's drawn 34 controls still lack the 55 hit area, and narrowing the date button and the group gap does not correct that: the flank is 129 wide, so three 55 targets (165) cannot sit in it without overlapping. It stays an open item for the owner. "One scale lower" is therefore applied to the widths and gaps the docs leave free: the date button from 89 to 55 and the group gap from 5 to 3, each one step down the spacing scale. That reading was requested by the owner (Phase 10 UAT, G-10-4) and is a proposal for owner review. The place-and-freshness caption was removed at the owner's request on 2026-10-12. The app source below them is the shell that uses them: it only wires the selection, the date range and the tabs.</DocNote>
 
 </DocSection>
 
@@ -121,7 +121,7 @@ AstrTopBar(
     "AstrTopBar: location, date, logo, locationIcon, previousIcon, nextIcon",
     "String, String, ImageProvider, IconData",
     "required",
-    "The place label (one line, ellipsis when it does not fit), the date label, the Astr icon and the three glyphs."
+    "The place label (one line, ellipsis when it does not fit), the date label, the Astr icon and the three glyphs. The location and date buttons are drawn with the `rounded` option of the Button (a rounded rectangle with the tile corner), not as pills."
   ],
   [
     "none",
@@ -190,14 +190,20 @@ AstrTopBar(
   ],
   [
     "Top bar",
-    "no bar of its own: each pill and tile is its own glass on the sky, --spacing-f34 tall, at the column's edges",
+    "no bar of its own: each button and tile is its own glass on the sky, the buttons rounded with the tile corner (--radius-f13, rounded), --spacing-f34 tall, at the column's edges",
     "AstrSize.controlCompact",
     "same, through AstrTopBar"
   ],
   [
-    "Date pill",
+    "Location and date buttons: shape",
+    "--radius-f13 through .app-button.is-rounded.is-sm (the glass tile's corner: the tile edge times --phi-inverse-squared)",
+    "AstrRadius.f13 through AstrGlassButton(rounded: true, compact: true)",
+    "same, through AstrTopBar"
+  ],
+  [
+    "Date button",
     "a fixed --spacing-f55 wide, one scale below the earlier --spacing-f89, with --spacing-f5 side padding (snug) so the date still fits; the stepper never shifts as the date changes",
-    "AstrSpace.f55, AstrGlassButton(snug: true)",
+    "AstrSpace.f55, AstrGlassButton(snug: true, rounded: true)",
     "same, through AstrTopBar"
   ],
   [
@@ -208,12 +214,12 @@ AstrTopBar(
   ],
   [
     "Equal flanks",
-    "the location pill and the arrows-and-date group both take the group width; the logo between them is --spacing-f34, gaps --spacing-f8",
+    "the location button and the arrows-and-date group both take the group width; the logo between them is --spacing-f34, gaps --spacing-f8",
     "two SizedBox flanks of the group width around AstrSpace.f34 logo, AstrSpace.f8 gaps",
     "same, through AstrTopBar"
   ],
   [
-    "Pill truncation",
+    "Place name truncation",
     "the label span has min-width 0, overflow hidden, an ellipsis and no wrapping",
     "Text(maxLines: 1, overflow: TextOverflow.ellipsis) inside AstrGlassButton; Semantics label keeps the full name",
     "same, through AstrTopBar"

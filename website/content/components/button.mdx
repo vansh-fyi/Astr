@@ -2,7 +2,7 @@ export const meta = {
   title: "Button",
   group: "Components",
   description:
-    "A pill button, filled with its colour by default. Glass and outline are the quieter weights for secondary actions.",
+    "A pill button by default, filled with its colour. Glass and outline are the quieter weights for secondary actions, and a rounded option gives a button the corner of the tiles beside it.",
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
@@ -36,6 +36,13 @@ padding; content may grow rather than clipping or shrinking text.
   <AppButton wrapLabel>Choose last known Location</AppButton>
 </Gallery>
 
+A button that sits beside icon tiles can take `rounded`: a rounded rectangle with the glass tile's corner (`--radius-f21` for the 55 button, `--radius-f13` for the 34 one; the tile edge times the golden minor) instead of the pill, so it shares the shape of its neighbours. The pill stays the default. The top bar's location and date buttons use it.
+
+<Gallery>
+  <AppButton variant="glass" size="sm" rounded>Rounded</AppButton>
+  <AppButton variant="glass" size="sm">Pill</AppButton>
+</Gallery>
+
 </DocSection>
 
 <DocSection id="implementation" title="Implementation" description="The React tab is this site's own component, the same source that draws the preview, styled by the CSS below it. The Flutter tab is the Dart a screen builds it with, from the app's tokens.">
@@ -57,7 +64,7 @@ padding; content may grow rather than clipping or shrinking text.
 
 <ReactExcerpt file="src/components/app/app-icons.tsx" symbols={["AppButton"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-button", ".app-button svg", ".app-button:hover", ".app-button.is-glass", ".app-button.is-outline", ".app-button.is-sm", ".app-button.is-wrap", ".app-button.is-wrap.is-sm", ".app-button.is-snug"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-button", ".app-button svg", ".app-button:hover", ".app-button.is-glass", ".app-button.is-outline", ".app-button.is-sm", ".app-button.is-wrap", ".app-button.is-wrap.is-sm", ".app-button.is-snug", ".app-button.is-rounded", ".app-button.is-rounded.is-sm"]} />
 </CodeTabs>
 
 <DocNote>AstrGlassButton is used by ConditionsCard, choices, headers, sheets and dialogs. The glass variant supports selected state. Compact controls need the <a href="/components/focus-and-hit-targets">55 hit target</a>. Shared interaction state comes from <a href="/components/pressable">AstrPressable</a>.</DocNote>
@@ -116,7 +123,14 @@ padding; content may grow rather than clipping or shrinking text.
     "snug",
     "boolean",
     "false",
-    "Side padding steps down from f13 (small) to f5, for a control fixed narrower than its label wants. The top bar's date pill is f55 wide and uses it."
+    "Side padding steps down from f13 (small) to f5, for a control fixed narrower than its label wants. The top bar's date button is f55 wide and uses it."
+  ],
+  [
+    "rounded",
+    "rounded",
+    "boolean",
+    "false",
+    "A rounded rectangle with the glass tile's corner (--radius-f21 medium, --radius-f13 small; Dart AstrRadius.f21 and f13, the tile edge times AstrLayout.minor) instead of the pill. For a button beside tiles."
   ],
   [
     "selected",
@@ -157,9 +171,9 @@ padding; content may grow rather than clipping or shrinking text.
   ],
   [
     "Shape",
-    "--radius-full",
-    "BorderRadius.circular(…) pill",
-    "AstrGlassButton: BorderRadius.circular(…) pill"
+    "pill by default (--radius-full); rounded: --radius-f13 small, --radius-f21 medium",
+    "BorderRadius.circular(…) pill; rounded: AstrRadius.f13 (compact) or AstrRadius.f21, equal to the tile edge times AstrLayout.minor",
+    "AstrGlassButton: pill by default; the top bar's location and date buttons use rounded"
   ],
   [
     "Padding",

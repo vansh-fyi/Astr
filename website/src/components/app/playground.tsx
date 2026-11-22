@@ -163,16 +163,17 @@ const CONFIGS: Record<string, Config> = {
       { kind: "toggle", key: "disabled", label: "Disabled" },
       { kind: "toggle", key: "selected", label: "Selected (glass)" },
       { kind: "toggle", key: "wrapLabel", label: "Wrap recovery label" },
+      { kind: "toggle", key: "rounded", label: "Rounded (beside tiles)" },
     ],
-    initial: { variant: "filled", tone: "deep-space", size: "md", icon: true, disabled: false, selected: false, wrapLabel: false },
+    initial: { variant: "filled", tone: "deep-space", size: "md", icon: true, disabled: false, selected: false, wrapLabel: false, rounded: false },
     preview: (v) => (
-      <AppButton glyph={v.icon ? "compass" : undefined} tone={tone(v)} variant={v.variant as "filled"} size={v.size === "sm" ? "sm" : undefined} disabled={Boolean(v.disabled)} selected={Boolean(v.selected)} wrapLabel={Boolean(v.wrapLabel)}>
+      <AppButton glyph={v.icon ? "compass" : undefined} tone={tone(v)} variant={v.variant as "filled"} size={v.size === "sm" ? "sm" : undefined} disabled={Boolean(v.disabled)} selected={Boolean(v.selected)} wrapLabel={Boolean(v.wrapLabel)} rounded={Boolean(v.rounded)}>
         {v.wrapLabel ? "Choose last known Location" : "Explore"}
       </AppButton>
     ),
-    react: (v) => `<AppButton${attrs([["glyph", v.icon ? "compass" : "", ""], ["tone", v.tone, "deep-space"], ["variant", v.variant, "filled"], ["size", v.size, "md"], ["disabled", v.disabled], ["selected", v.variant === "glass" && v.selected], ["wrapLabel", v.wrapLabel]])}>${v.wrapLabel ? "Choose last known Location" : "Explore"}</AppButton>`,
+    react: (v) => `<AppButton${attrs([["glyph", v.icon ? "compass" : "", ""], ["tone", v.tone, "deep-space"], ["variant", v.variant, "filled"], ["size", v.size, "md"], ["disabled", v.disabled], ["selected", v.variant === "glass" && v.selected], ["wrapLabel", v.wrapLabel], ["rounded", v.rounded]])}>${v.wrapLabel ? "Choose last known Location" : "Explore"}</AppButton>`,
     flutter: (v) =>
-      `AstrGlassButton(\n  label: '${v.wrapLabel ? "Choose last known Location" : "Explore"}',\n${v.icon ? "  icon: Icons.explore,\n" : ""}${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""}${v.variant !== "filled" ? `  variant: AstrButtonVariant.${v.variant},\n` : ""}${v.size === "sm" ? "  compact: true,\n" : ""}${v.variant === "glass" && v.selected ? "  selected: true,\n" : ""}${v.wrapLabel ? "  wrapLabel: true,\n" : ""}  onPressed: ${v.disabled ? "null" : "() {}"},\n)`,
+      `AstrGlassButton(\n  label: '${v.wrapLabel ? "Choose last known Location" : "Explore"}',\n${v.icon ? "  icon: Icons.explore,\n" : ""}${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""}${v.variant !== "filled" ? `  variant: AstrButtonVariant.${v.variant},\n` : ""}${v.size === "sm" ? "  compact: true,\n" : ""}${v.variant === "glass" && v.selected ? "  selected: true,\n" : ""}${v.wrapLabel ? "  wrapLabel: true,\n" : ""}${v.rounded ? "  rounded: true,\n" : ""}  onPressed: ${v.disabled ? "null" : "() {}"},\n)`,
   },
   "text-field": {
     controls: [

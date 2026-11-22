@@ -87,6 +87,7 @@ export function AppButton({
   onClick,
   wrapLabel = false,
   snug = false,
+  rounded = false,
 }: {
   glyph?: GlyphName;
   tone?: TileTone;
@@ -95,12 +96,14 @@ export function AppButton({
   disabled?: boolean;
   children: string;
   wrapLabel?: boolean;
-  /** Side padding steps down to f5, for a control fixed narrower than its label wants (the top bar's date pill). */
+  /** Side padding steps down to f5, for a control fixed narrower than its label wants (the top bar's date button). */
   snug?: boolean;
+  /** A rounded rectangle with the glass tile's corner instead of a pill, for a button beside tiles (the top bar's location and date buttons). */
+  rounded?: boolean;
   selected?: boolean;
   onClick?: MouseEventHandler<HTMLButtonElement>;
 }) {
-  const cls = ["app-ui app-button", variant !== "filled" && `is-${variant}`, size && `is-${size}`, wrapLabel && "is-wrap", snug && "is-snug"].filter(Boolean).join(" ");
+  const cls = ["app-ui app-button", variant !== "filled" && `is-${variant}`, size && `is-${size}`, wrapLabel && "is-wrap", snug && "is-snug", rounded && "is-rounded"].filter(Boolean).join(" ");
   return (
     <button type="button" className={cls} style={{ ["--tone" as string]: toneVar(tone) }} disabled={disabled} aria-pressed={variant === "glass" ? selected : undefined} onClick={onClick}>
       {glyph && <Glyph name={glyph} />}

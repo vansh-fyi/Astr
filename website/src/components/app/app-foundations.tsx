@@ -37,8 +37,9 @@ export function AppSpinner({ still = false, shape = "ring", logo = "/astr-mark.p
   </span>;
 }
 
-export function AppPill({ text, quiet = false }: { text: string; quiet?: boolean }) {
-  return <span className={`app-ui app-zone-pill${quiet ? " is-quiet" : ""}`}>{text}</span>;
+/** Pill. `compact` is the form at the end of a readout head: its own line height, no vertical padding, the stroke outside. */
+export function AppPill({ text, quiet = false, compact = false }: { text: string; quiet?: boolean; compact?: boolean }) {
+  return <span className={`app-ui app-zone-pill${quiet ? " is-quiet" : ""}${compact ? " is-compact" : ""}`}>{text}</span>;
 }
 
 export function AppRatingBars({ lit, count = 5 }: { lit: number; count?: number }) {
@@ -63,10 +64,11 @@ export function AppSectionHeader({ label, trailing }: { label: string; trailing?
   return <div className="app-section-header"><h4>{label}</h4>{trailing}</div>;
 }
 
-export function AppListRow({ title, subtitle, glyph, trailing, selected, selectedLabel = "Selected", disabled, tone = "deep-space", onClick }: {
+/** List row. A selected row is marked by the tone edge and wash and reported as selected (aria-pressed); `selectedLabel` is an optional pill, none by default. */
+export function AppListRow({ title, subtitle, glyph, trailing, selected, selectedLabel, disabled, tone = "deep-space", onClick }: {
   title: string; subtitle?: string; glyph?: GlyphName; trailing?: ReactNode; selected?: boolean; selectedLabel?: string; disabled?: boolean; tone?: Tone; onClick?: () => void;
 }) {
-  const body = <>{glyph && <span className="app-row-mark"><Glyph name={glyph} /></span>}<span className="app-row-copy"><span className="app-heading">{title}</span>{subtitle && <span className="app-label-sm">{subtitle}</span>}</span>{(selected || trailing) && <span className="app-row-end">{trailing}{selected && <AppPill text={selectedLabel} />}</span>}</>;
+  const body = <>{glyph && <span className="app-row-mark"><Glyph name={glyph} /></span>}<span className="app-row-copy"><span className="app-heading">{title}</span>{subtitle && <span className="app-label-sm">{subtitle}</span>}</span>{(trailing || (selected && selectedLabel)) && <span className="app-row-end">{trailing}{selected && selectedLabel && <AppPill text={selectedLabel} />}</span>}</>;
   return onClick
     ? <AppPressable className="app-list-row" tone={tone} aria-pressed={selected} disabled={disabled} onClick={onClick}>{body}</AppPressable>
     : <div className="app-ui app-list-row" style={{ ["--tone" as string]: `var(--color-${TONE_STOP[tone]})` }} data-selected={selected || undefined} aria-disabled={disabled || undefined}>{body}</div>;
@@ -82,14 +84,19 @@ export function AppChoiceGroup({ choices, selected, onSelected, scroll = false, 
 
 export type ReadoutState = "data" | "loading" | "stale" | "unavailable";
 
-export function AppReadout({ label, value, detail, meter, state = "data" }: { label: string; value?: string; detail?: string; meter?: number; state?: ReadoutState }) {
+/**
+ * Readout. `badge` is a compact pill at the end of the head and `bars` (0 to 5) are rating bars in place of the meter track;
+ * both show only in the data and stale states, so loading and unavailable show neither.
+ */
+export function AppReadout({ label, value, detail, badge, meter, bars, state = "data" }: { label: string; value?: string; detail?: string; badge?: string; meter?: number; bars?: number; state?: ReadoutState }) {
   const id = useId();
   const known = state === "data" || state === "stale";
+  const labelSpan = <span id={id} className="app-label-sm">{label}</span>;
   return <div className="app-ui app-readout-cell" aria-labelledby={id}>
-    <span id={id} className="app-label-sm">{label}</span>
+    {known && badge ? <div className="app-readout-head">{labelSpan}<AppPill text={badge} compact /></div> : labelSpan}
     {state === "loading" ? <AppSpinner /> : <span className="app-title">{known ? value : "Unavailable"}</span>}
     {state !== "loading" && (detail || state === "stale") && <span className="app-label-sm">{detail ?? "Stale"}</span>}
-    {known && meter !== undefined && <div className="app-readout-meter" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={1} aria-valuenow={Math.max(0, Math.min(1, meter))}><i style={{ width: `${Math.max(0, Math.min(1, meter)) * 100}%` }} /></div>}
+    {known && bars !== undefined ? <AppRatingBars lit={bars} /> : known && meter !== undefined && <div className="app-readout-meter" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={1} aria-valuenow={Math.max(0, Math.min(1, meter))}><i style={{ width: `${Math.max(0, Math.min(1, meter)) * 100}%` }} /></div>}
   </div>;
 }
 
@@ -97,12 +104,15 @@ export function AppReadoutGrid({ children }: { children: ReactNode }) {
   return <div className="app-ui app-readout-grid">{children}</div>;
 }
 
-export type AppHour = { time: string; cloud: string; temperature: string; wind: string; seeing: string; now?: boolean };
+/** One hourly row. `cloudTone` and `seeingTone` tint those two values (the web names a tone where Flutter passes a colour); absent keeps the text colour. */
+export type AppHour = { time: string; cloud: string; temperature: string; wind: string; seeing: string; cloudTone?: Tone; seeingTone?: Tone; now?: boolean };
+
+const tint = (tone?: Tone) => tone ? { className: "is-tinted", style: { ["--tone" as string]: `var(--color-${TONE_STOP[tone]})` } } : {};
 
 export function AppHourlyList({ title, note, hours }: { title: string; note?: string; hours: AppHour[] }) {
   return <div className="app-ui app-hourly-list"><div className="app-hourly-head"><AppSectionHeader label={title} />{note && <p className="app-label-sm">{note}</p>}</div>
     <table aria-label={title}><thead><tr>{["Time", "Cloud", "Temp.", "Wind", "Seeing"].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead><tbody>
-      {hours.length ? hours.map((hour, index) => <tr key={`${hour.time}-${index}`} aria-current={hour.now ? "time" : undefined}><th scope="row">{hour.time} {hour.now && <AppPill text="Now" />}</th><td>{hour.cloud}</td><td>{hour.temperature}</td><td>{hour.wind}</td><td>{hour.seeing}</td></tr>) : <tr><td colSpan={5}>No hourly forecast</td></tr>}
+      {hours.length ? hours.map((hour, index) => <tr key={`${hour.time}-${index}`} aria-current={hour.now ? "time" : undefined}><th scope="row">{hour.time}</th><td {...tint(hour.cloudTone)}>{hour.cloud}</td><td>{hour.temperature}</td><td>{hour.wind}</td><td {...tint(hour.seeingTone)}>{hour.seeing}</td></tr>) : <tr><td colSpan={5}>No hourly forecast</td></tr>}
     </tbody></table>
   </div>;
 }

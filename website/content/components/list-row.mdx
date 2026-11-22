@@ -1,6 +1,6 @@
 export const meta = {
   title: "List row", group: "Components",
-  description: "A shared row for objects, saved places, settings and choices in sheets. Selection is named with a pill as well as a tone.",
+  description: "A shared row for objects, saved places, settings and choices in sheets. A selected row is marked by a tone edge and wash and reported as selected; words are optional.",
   sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
@@ -11,12 +11,13 @@ export const meta = {
 <ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppListRow"]} />
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-list-row", ".app-list-row[aria-pressed=\"true\"]", ".app-row-copy", ".app-row-end", ".app-row-mark"]} />
 </CodeTabs>
-The trailing content and the selected pill sit together at the end and wrap onto a second line, never taking more than the golden-ratio share (0.618) of the row, so the title keeps the rest and nothing overflows at large text. A row without an action is static, with no hover glow or button semantics. An actionable row uses the pressable contract. Flutter also supports long press for location options. Put interactive trailing controls only on a static row so controls are not nested inside buttons.
+A selected row is marked by the tone edge and the wash (brightness as well as hue, so the mark does not rest on hue alone) and is reported as selected to assistive technology: `aria-pressed` on the web and `Semantics` selected in Flutter. Words are optional through `selectedLabel`, which is empty by default, by the owner's decision of 2026-11-22: no word like Selected is drawn unless a caller passes one. Prime rule 7 (never express meaning by hue alone) asks for a word, a shape or a position beside the colour, so this is open for the owner's review. The trailing content and the optional selected pill sit together at the end and wrap onto a second line, never taking more than the golden-ratio share (0.618) of the row, so the title keeps the rest and nothing overflows at large text. A row without an action is static, with no hover glow or button semantics. An actionable row uses the pressable contract. Flutter also supports long press for location options. Put interactive trailing controls only on a static row so controls are not nested inside buttons.
 </DocSection>
 <DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
   ["title, subtitle", "title, subtitle", "Required heading; optional secondary description."],
   ["glyph, trailing", "icon or leading; trailing or trailingIcon", "Leading mark and optional trailing content."],
-  ["selected, selectedLabel", "selected, selectedLabel", "Tone border and named selection, default label Selected."],
+  ["selected", "selected", "Tone edge and wash, reported as selected."],
+  ["selectedLabel", "selectedLabel", "Optional pill at the end of a selected row. None by default (nullable in Flutter, absent in React)."],
   ["tone, disabled, onClick", "tone, enabled, onPressed, onLongPress", "Colour tone, availability and actions."],
   ["Native button text", "semanticLabel", "Optional Flutter accessible name override."],
 ]} /></DocSection>
@@ -24,6 +25,7 @@ The trailing content and the selected pill sit together at the end and wrap onto
   ["Minimum height", "--spacing-f55", "AstrSize.touchTarget", "Objects, forecast, settings, places and sheets"],
   ["Padding / gap / radius", "f13 × f8; f13 gap and radius", "AstrSpace.f13, f8; AstrRadius.f13", "All list rows"],
   ["Type", ".app-heading, .app-label-sm", "AstrText.heading, labelSm", "Row title and subtitle"],
+  ["Selected edge", "tone border (--tone)", "tone.color", "Selected places and civil nights"],
   ["Selected wash", "tone at --mag-4", "tone.color at Mag.m4", "Selected places and civil nights"],
 ]} /></DocSection>
 

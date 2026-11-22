@@ -17,11 +17,14 @@ const dt = (v: Values) => `AstrTone.${dartTone(tone(v))}`;
 const toneControl = { kind: "segment" as const, key: "tone", label: "Tone", options: tones };
 const dataStates = options("data", "loading", "stale", "unavailable");
 const readoutDetail = (v: Values) => v.state === "unavailable" ? "No position available" : v.state === "stale" ? "Updated 3 hours ago" : "Above the horizon";
+/** The Visibility reading of the Atmospherics sheet: a Zone badge, the sky label, MPSAS and five rating bars (no meter). */
+const visibilityDetail = (v: Values) => v.state === "unavailable" ? "No zone data" : v.state === "stale" ? "Updated 3 hours ago" : "21.30 MPSAS";
 const statusTitles: Record<StatusKind, string> = { loading: "Loading forecast", empty: "No saved places", offline: "You are offline", unavailable: "Forecast unavailable", error: "Could not load forecast" };
 const choices = [{ value: "planets", label: "Planets" }, { value: "stars", label: "Stars" }, { value: "clusters", label: "Clusters" }];
-const hourRows = (now: boolean): AppHour[] => [
-  { time: "21:00", cloud: "12%", temperature: "8°", wind: "4 km/h", seeing: "Good", now },
-  { time: "22:00", cloud: "18%", temperature: "7°", wind: "5 km/h", seeing: "Fair" },
+const hourRows = (now: boolean, tints = false): AppHour[] => [
+  { time: "21:00", cloud: "12%", temperature: "8°", wind: "4 km/h", seeing: "Good", now, ...(tints ? { cloudTone: "aurora-green" as const, seeingTone: "aurora-green" as const } : {}) },
+  { time: "22:00", cloud: "48%", temperature: "7°", wind: "5 km/h", seeing: "Fair", ...(tints ? { cloudTone: "sodium-airglow" as const, seeingTone: "sodium-airglow" as const } : {}) },
+  ...(tints ? [{ time: "23:00", cloud: "86%", temperature: "6°", wind: "6 km/h", seeing: "Poor", cloudTone: "oxygen-airglow" as const, seeingTone: "oxygen-airglow" as const }] : []),
 ];
 
 function ChoicePreview({ values }: { values: Values }) {
@@ -36,7 +39,7 @@ function PressPreview({ values }: { values: Values }) {
 
 function RowPreview({ values }: { values: Values }) {
   const [selected, setSelected] = useState(Boolean(values.selected));
-  return <AppListRow title="London" subtitle={values.subtitle ? "Saved observing place" : undefined} glyph={values.icon ? "pin" : undefined} selected={selected} disabled={Boolean(values.disabled)} tone={tone(values)} onClick={values.pressable ? () => setSelected((current) => !current) : undefined} />;
+  return <AppListRow title="London" subtitle={values.subtitle ? "Saved observing place" : undefined} glyph={values.icon ? "pin" : undefined} selected={selected} selectedLabel={values.selectedLabel ? "Selected" : undefined} disabled={Boolean(values.disabled)} tone={tone(values)} onClick={values.pressable ? () => setSelected((current) => !current) : undefined} />;
 }
 
 function ScreenPreview({ values }: { values: Values }) {
@@ -136,10 +139,10 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     flutter: (v) => `const AstrSpinner(${v.shape === "logo" ? "\n  shape: AstrSpinnerShape.logo,\n  logo: AssetImage('assets/icons/astr/astr-mark.png'),\n" : ""})\n// Reduced motion follows MediaQuery.disableAnimations: the mark stands still.`,
   },
   pill: {
-    controls: [{ kind: "toggle", key: "quiet", label: "Quiet" }, { kind: "segment", key: "text", label: "Label", options: options("zone", "selected") }], initial: { quiet: false, text: "zone" },
-    preview: (v) => <AppPill text={v.text === "zone" ? "Zone 3" : "Selected"} quiet={Boolean(v.quiet)} />,
-    react: (v) => `<AppPill text="${v.text === "zone" ? "Zone 3" : "Selected"}" quiet={${v.quiet}} />`,
-    flutter: (v) => `AstrPill('${v.text === "zone" ? "Zone 3" : "Selected"}', quiet: ${v.quiet})`,
+    controls: [{ kind: "toggle", key: "quiet", label: "Quiet" }, { kind: "toggle", key: "compact", label: "Compact (readout head)" }, { kind: "segment", key: "text", label: "Label", options: options("zone", "pinned") }], initial: { quiet: false, compact: false, text: "zone" },
+    preview: (v) => <AppPill text={v.text === "zone" ? "Zone 3" : "Pinned"} quiet={Boolean(v.quiet)} compact={Boolean(v.compact)} />,
+    react: (v) => `<AppPill text="${v.text === "zone" ? "Zone 3" : "Pinned"}" quiet={${v.quiet}}${v.compact ? " compact" : ""} />`,
+    flutter: (v) => `AstrPill('${v.text === "zone" ? "Zone 3" : "Pinned"}', quiet: ${v.quiet}${v.compact ? ", compact: true" : ""})`,
   },
   "rating-bars": {
     controls: [{ kind: "range", key: "lit", label: "Lit bars", min: 0, max: 5 }], initial: { lit: 3 }, column: true,
@@ -160,10 +163,10 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     flutter: (v) => v.state === "error" ? `AstrStartup(logo: const AssetImage('assets/icons/astr/astr-mark.png'), failure: '${startupFailure(v)}'${v.retry ? ", onRetry: retry" : ""}, ready: appReady, onLeaving: showLoader, onFinished: showHome)` : v.state === "loading" ? `AstrStartup(logo: const AssetImage('assets/icons/astr/astr-mark.png'), status: '${startupStatus(v)}', ready: appReady, onLeaving: showLoader, onFinished: showHome)` : "AstrStartup(logo: const AssetImage('assets/icons/astr/astr-mark.png'), ready: appReady, onLeaving: showLoader, onFinished: showHome)",
   },
   "list-row": {
-    controls: [toneControl, { kind: "toggle", key: "selected", label: "Selected" }, { kind: "toggle", key: "disabled", label: "Disabled" }, { kind: "toggle", key: "pressable", label: "Pressable" }, { kind: "toggle", key: "subtitle", label: "Subtitle" }, { kind: "toggle", key: "icon", label: "Icon" }], initial: { tone: "deep-space", selected: false, disabled: false, pressable: true, subtitle: true, icon: true }, column: true,
-    preview: (v) => <RowPreview key={`${v.selected}-${v.disabled}-${v.pressable}`} values={v} />,
-    react: (v) => `<AppListRow title="London"${v.subtitle ? ' subtitle="Saved observing place"' : ""}${v.icon ? ' glyph="pin"' : ""} selected={${v.selected}} disabled={${v.disabled}} tone="${v.tone}"${v.pressable ? " onClick={openPlace}" : ""} />`,
-    flutter: (v) => `AstrListRow(title: 'London'${v.subtitle ? ", subtitle: 'Saved observing place'" : ""}${v.icon ? ", icon: Icons.place" : ""}, selected: ${v.selected}, enabled: ${!v.disabled}, tone: ${dt(v)}${v.pressable ? ", onPressed: openPlace" : ""})`,
+    controls: [toneControl, { kind: "toggle", key: "selected", label: "Selected" }, { kind: "toggle", key: "disabled", label: "Disabled" }, { kind: "toggle", key: "pressable", label: "Pressable" }, { kind: "toggle", key: "subtitle", label: "Subtitle" }, { kind: "toggle", key: "icon", label: "Icon" }, { kind: "toggle", key: "selectedLabel", label: "Selected label" }], initial: { tone: "deep-space", selected: false, disabled: false, pressable: true, subtitle: true, icon: true, selectedLabel: false }, column: true,
+    preview: (v) => <RowPreview key={`${v.selected}-${v.disabled}-${v.pressable}-${v.selectedLabel}`} values={v} />,
+    react: (v) => `<AppListRow title="London"${v.subtitle ? ' subtitle="Saved observing place"' : ""}${v.icon ? ' glyph="pin"' : ""} selected={${v.selected}}${v.selectedLabel ? ' selectedLabel="Selected"' : ""} disabled={${v.disabled}} tone="${v.tone}"${v.pressable ? " onClick={openPlace}" : ""} />`,
+    flutter: (v) => `AstrListRow(title: 'London'${v.subtitle ? ", subtitle: 'Saved observing place'" : ""}${v.icon ? ", icon: Icons.place" : ""}, selected: ${v.selected}${v.selectedLabel ? ", selectedLabel: 'Selected'" : ""}, enabled: ${!v.disabled}, tone: ${dt(v)}${v.pressable ? ", onPressed: openPlace" : ""})`,
   },
   "choice-group": {
     controls: [toneControl, { kind: "segment", key: "selected", label: "Selected", options: choices }, { kind: "toggle", key: "scroll", label: "Horizontal scroll" }], initial: { tone: "deep-space", selected: "planets", scroll: false }, column: true,
@@ -172,10 +175,26 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     flutter: (v) => `AstrChoiceGroup<String>(choices: const [AstrChoice(value: 'planets', label: 'Planets'), AstrChoice(value: 'stars', label: 'Stars'), AstrChoice(value: 'clusters', label: 'Clusters')], selected: '${v.selected}', onSelected: setCategory, scroll: ${v.scroll}, tone: ${dt(v)})`,
   },
   readout: {
-    controls: [{ kind: "segment", key: "state", label: "State", options: dataStates }, { kind: "toggle", key: "grid", label: "Grid" }, { kind: "toggle", key: "meter", label: "Meter" }, { kind: "toggle", key: "detail", label: "Detail" }], initial: { state: "data", grid: true, meter: true, detail: true }, column: true,
-    preview: (v) => { const cell = <AppReadout label="Altitude" value="58°" state={v.state as ReadoutState} meter={v.meter ? 0.65 : undefined} detail={v.detail ? readoutDetail(v) : undefined} />; return v.grid ? <AppReadoutGrid>{cell}<AppReadout label="Cloud" value="12%" state={v.state as ReadoutState} /></AppReadoutGrid> : cell; },
-    react: (v) => `${v.grid ? "<AppReadoutGrid>" : ""}<AppReadout label="Altitude" value="58°" state="${v.state}"${v.meter ? " meter={0.65}" : ""}${v.detail ? ` detail="${readoutDetail(v)}"` : ""} />${v.grid ? "</AppReadoutGrid>" : ""}`,
-    flutter: (v) => `${v.grid ? "AstrReadoutGrid(children: [" : ""}AstrReadout(label: 'Altitude', value: '58°', state: AstrDataState.${v.state}${v.meter ? ", meter: 0.65" : ""}${v.detail ? `, detail: '${readoutDetail(v)}'` : ""})${v.grid ? "])" : ""}`,
+    controls: [{ kind: "segment", key: "state", label: "State", options: dataStates }, { kind: "toggle", key: "grid", label: "Grid" }, { kind: "toggle", key: "meter", label: "Meter" }, { kind: "toggle", key: "detail", label: "Detail" }, { kind: "toggle", key: "badge", label: "Badge (Visibility)" }, { kind: "toggle", key: "bars", label: "Rating bars (Visibility)" }], initial: { state: "data", grid: true, meter: true, detail: true, badge: false, bars: false }, column: true,
+    preview: (v) => {
+      const visibility = Boolean(v.badge || v.bars);
+      const cell = visibility
+        ? <AppReadout label="Visibility" value="Rural Sky" state={v.state as ReadoutState} badge={v.badge ? "Zone 3" : undefined} bars={v.bars ? 3 : undefined} detail={v.detail ? visibilityDetail(v) : undefined} />
+        : <AppReadout label="Altitude" value="58°" state={v.state as ReadoutState} meter={v.meter ? 0.65 : undefined} detail={v.detail ? readoutDetail(v) : undefined} />;
+      return v.grid ? <AppReadoutGrid>{cell}<AppReadout label="Cloud" value="12%" state={v.state as ReadoutState} /></AppReadoutGrid> : cell;
+    },
+    react: (v) => {
+      const body = v.badge || v.bars
+        ? `<AppReadout label="Visibility" value="Rural Sky" state="${v.state}"${v.badge ? ' badge="Zone 3"' : ""}${v.bars ? " bars={3}" : ""}${v.detail ? ` detail="${visibilityDetail(v)}"` : ""} />`
+        : `<AppReadout label="Altitude" value="58°" state="${v.state}"${v.meter ? " meter={0.65}" : ""}${v.detail ? ` detail="${readoutDetail(v)}"` : ""} />`;
+      return `${v.grid ? "<AppReadoutGrid>" : ""}${body}${v.grid ? "</AppReadoutGrid>" : ""}`;
+    },
+    flutter: (v) => {
+      const body = v.badge || v.bars
+        ? `AstrReadout(label: 'Visibility', value: 'Rural Sky', state: AstrDataState.${v.state}${v.badge ? ", badge: 'Zone 3'" : ""}${v.bars ? ", bars: 3" : ""}${v.detail ? `, detail: '${visibilityDetail(v)}'` : ""})`
+        : `AstrReadout(label: 'Altitude', value: '58°', state: AstrDataState.${v.state}${v.meter ? ", meter: 0.65" : ""}${v.detail ? `, detail: '${readoutDetail(v)}'` : ""})`;
+      return `${v.grid ? "AstrReadoutGrid(children: [" : ""}${body}${v.grid ? "])" : ""}`;
+    },
   },
   status: {
     controls: [{ kind: "segment", key: "kind", label: "Kind", options: options("loading", "empty", "offline", "unavailable", "error") }, { kind: "toggle", key: "action", label: "Retry action" }, { kind: "toggle", key: "busy", label: "Retry in progress" }, { kind: "toggle", key: "detail", label: "Detail" }], initial: { kind: "unavailable", action: true, busy: false, detail: true },
@@ -219,10 +238,10 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     flutter: (v) => `Column(children: [AstrGraphHead(title: 'Jupiter', legend: legend), AstrGraphFrame(wash: ${dt(v)}, child: plot), const AstrGraphAxis(labels: ['18:00', '00:00', '06:00'])${v.tooltip ? `, AstrGraphTooltip(title: '00:00', value: '58° altitude', tone: ${dt(v)})` : ""}])`,
   },
   "hourly-forecast": {
-    controls: [{ kind: "toggle", key: "empty", label: "Empty" }, { kind: "toggle", key: "now", label: "Current hour" }, { kind: "toggle", key: "note", label: "Note" }], initial: { empty: false, now: true, note: true }, column: true,
-    preview: (v) => <AppHourlyList title="Hourly forecast" note={v.note ? "Example values, formatted by the caller" : undefined} hours={v.empty ? [] : hourRows(Boolean(v.now))} />,
-    react: (v) => `<AppHourlyList title="Hourly forecast" hours={${v.empty ? "[]" : "hours"}}${v.note ? ' note="Example values"' : ""} />`,
-    flutter: (v) => `AstrHourlyList(title: 'Hourly forecast', hours: ${v.empty ? "const []" : "hours"}${v.note ? ", note: 'Example values'" : ""})\n// AstrHour(time: '21:00', cloud: '12%', temperature: '8°', wind: '4 km/h', seeing: 'Good', now: ${v.now})`,
+    controls: [{ kind: "toggle", key: "empty", label: "Empty" }, { kind: "toggle", key: "now", label: "Current hour" }, { kind: "toggle", key: "note", label: "Note" }, { kind: "toggle", key: "tints", label: "Cloud and seeing tints" }], initial: { empty: false, now: true, note: true, tints: false }, column: true,
+    preview: (v) => <AppHourlyList title="Hourly forecast" note={v.note ? "Example values, formatted by the caller" : undefined} hours={v.empty ? [] : hourRows(Boolean(v.now), Boolean(v.tints))} />,
+    react: (v) => `<AppHourlyList title="Hourly forecast" hours={${v.empty ? "[]" : "hours"}}${v.note ? ' note="Example values"' : ""} />${v.tints ? "\n// AppHour: { time: '21:00', cloud: '12%', ..., seeing: 'Good', cloudTone: 'aurora-green', seeingTone: 'aurora-green' }" : ""}`,
+    flutter: (v) => `AstrHourlyList(title: 'Hourly forecast', hours: ${v.empty ? "const []" : "hours"}${v.note ? ", note: 'Example values'" : ""})\n// AstrHour(time: '21:00', cloud: '12%', temperature: '8°', wind: '4 km/h', seeing: 'Good'${v.tints ? ",\\n//   cloudColor: AstrTone.auroraGreen.color, seeingColor: AstrTone.auroraGreen.color" : ""}, now: ${v.now})`,
   },
 };
 

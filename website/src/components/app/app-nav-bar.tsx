@@ -32,7 +32,7 @@ const notchPath = (w: number): string => {
 
 /**
  * The app's two navigation bars. "bottom" is the tab bar with a notch for the centre action: four tabs, the active
- * one lit with a glow under its label, and the map action in the notch. "top" is the header: the location pill, the
+ * one lit with a glow under its label, and the map action in the notch. "top" is the header: the location button, the
  * logo and the date stepper, each its own glass on the sky, with no bar behind them. The two flanks are the same fixed
  * width, so the logo sits on the exact centre, and a place name that does not fit ends in an ellipsis.
  */
@@ -58,7 +58,7 @@ export function AppNavBar({
   if (variant === "top") {
     return (
       <div className="app-ui app-navbar is-top">
-        <button type="button" className="app-ui app-button is-glass is-sm" aria-label={location}>
+        <button type="button" className="app-ui app-button is-glass is-sm is-rounded" aria-label={location}>
           <Glyph name="pin" />
           <span className="app-navbar-loc">{location}</span>
         </button>
@@ -66,7 +66,7 @@ export function AppNavBar({
         <img className="app-navbar-logo" src="/astr-mark.png" alt="Astr" />
         <div className="app-navbar-date">
           <button type="button" className="app-ui app-tile is-sm" aria-label="Previous day"><Glyph name="chevron-left" /></button>
-          <AppButton variant="glass" size="sm" snug>{date}</AppButton>
+          <AppButton variant="glass" size="sm" snug rounded>{date}</AppButton>
           <button type="button" className="app-ui app-tile is-sm" aria-label="Next day"><Glyph name="chevron-right" /></button>
         </div>
       </div>
