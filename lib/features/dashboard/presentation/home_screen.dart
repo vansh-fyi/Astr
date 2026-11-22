@@ -57,8 +57,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // Announce a change of observing night.
     ref.listen(astrContextProvider,
         (AsyncValue<AstrContext>? previous, AsyncValue<AstrContext> next) {
-      final DateTime? newDate = next.value?.selectedDate;
-      final DateTime? oldDate = previous?.value?.selectedDate;
+      final DateTime? newDate = next.valueOrNull?.selectedDate;
+      final DateTime? oldDate = previous?.valueOrNull?.selectedDate;
       if (newDate != null && !DateUtils.isSameDay(newDate, oldDate)) {
         _handleDateChange(newDate);
       }
