@@ -25,7 +25,7 @@ export const meta = {
   rows={[
     ["Conditions graph", "atmospherics sheet", "hourly cloud cover, the moon's altitude, the prime-view window", "real"],
     ["Rise and set times", "atmospherics sheet", "ephemeris sunrise, sunset, moonrise and moonset for the observed place and date", "real"],
-    ["Seeing, darkness, humidity and temperature readouts", "atmospherics sheet", "the selected hour's weather; darkness from this place's zone and the Moon", "real"],
+    ["Visibility, darkness, humidity and temperature readouts", "atmospherics sheet", "this place's zone (visibility), this place's zone and the Moon (darkness), the selected hour's weather (humidity, temperature)", "real"],
     ["Hourly forecast list", "atmospherics sheet", "hourly forecast", "real"],
     ["Object visibility graph", "object detail screen", "the object's altitude, a moon value, hourly cloud cover", "real"],
     ["Cloud bar, visibility and moon cards, highlights", "home screen", "forecast, zone, ephemeris", "real"],
@@ -107,14 +107,14 @@ The weights 0.7 and 0.3 and the cut-off 0.8 are fixed numbers with no stated bas
 
 <DocSection id="sheet" title="The rest of the atmospherics sheet">
 
-**Rise and set times.** Four cells in a row under RISE AND SET: SUNRISE, SUNSET, MOONRISE and MOONSET, from the ephemeris for the selected date, in the observed place's time zone. They are loading until the day's events are known and read unavailable if they cannot be determined, never an empty time.
+**Rise and set times.** Four cells in a row, with no section header over them: SUNRISE, SUNSET, MOONRISE and MOONSET, from the ephemeris for the selected date, in the observed place's time zone. They are loading until the day's events are known and read unavailable if they cannot be determined, never an empty time.
 
-**Readouts.** Four readouts in a responsive grid, each following its own input (the Readout component page describes the states). Seeing, humidity and temperature are the selected hour's weather; darkness needs this place's zone and the Moon, so it stays through a weather outage:
+**Readouts.** Four readouts in a responsive grid, each following its own input (the Readout component page describes the states). Humidity and temperature are the selected hour's weather; visibility and darkness need this place's zone (darkness also the Moon), so they stay through a weather outage. Seeing is no longer a readout: it is tinted in the hourly rows below.
 
 <DocTable
   head={["Readout", "Value", "Meter"]}
   rows={[
-    ["Seeing", "1 to 10 and a label, from the ground-weather proxy (see [Weather and clouds](/weather-clouds))", "score over 10, drawn in the accent; the meter does not change colour with the score"],
+    ["Visibility", "the sky label as the Visibility card words it, with a badge Zone N and the detail xx.xx MPSAS", "five rating bars: zone 1 lights five, zone 9 one. Loading while the zone is pending; unavailable, with the detail No zone data, when it cannot be had"],
     ["Darkness", "sky brightness in mag/arcsec² and a label", "maps 17 to 22 onto empty to full, drawn in the accent; the label carries the meaning"],
     ["Humidity", "percent", "none"],
     ["Temp", "degrees Celsius", "none"],
@@ -123,7 +123,15 @@ The weights 0.7 and 0.3 and the cut-off 0.8 are fixed numbers with no stated bas
 
 The darkness value is the zone's sky brightness minus a moon penalty of $4 \times i \times \sin(a)$ while the moon is up, where $i$ is the illuminated fraction and $a$ the moon's altitude. Its labels are Excellent from 21.5, Good from 21.0, Fair from 20.0, Poor from 19.0 and Very Poor below. The penalty is a heuristic, not a physical model; the [sky model](/sky-brightness) replaces it.
 
-**Hourly forecast list.** Up to 24 rows starting from half an hour before the selected time (the current time when no time is selected). Each row shows the time in the observed place's zone, cloud cover in percent, temperature, wind speed and the seeing label, and the hour holding the current instant is marked Now.
+**Hourly forecast list.** Up to 24 rows starting from half an hour before the selected time (the current time when no time is selected). Each row shows the time in the observed place's zone, cloud cover in percent, temperature, wind speed and the seeing label, and the hour holding the current instant keeps an accent wash at magnitude four and carries no words.
+
+When the night is known the list holds only the hours from the sunset (the first hour at or after it) to before the sunrise, so it shows the night and nothing else; when it is not known it starts half an hour before the selected time and holds up to 24 rows. The cloud and seeing values are tinted by cut-offs from the sky model and the seeing label bands: cloud at most 0.30 aurora green, up to 0.70 sodium airglow, above that oxygen airglow (the sky model's own cut-offs, which the [Sky states](/sky-states) page lists as proposals); seeing 7 to 10 (Good and Excellent) aurora green, 5 and 6 (Fair) sodium airglow, below that oxygen airglow. The percentage and the seeing word always stay as text, so a tint never carries the meaning alone. The tints are the owner's accepted proposal. Oxygen airglow is also the colour of errors, which is an open question for the owner.
+
+**Refresh.** The sheet header's Refresh tile is one trailing header tile, in space grey, f3 from Close (see the [Sheet](/components/sheet) page).
+
+The Visibility readout, live:
+
+<Gallery column><ComponentPreview name="readout" values={{ badge: true, bars: true, grid: false, meter: false }} /></Gallery>
 
 </DocSection>
 

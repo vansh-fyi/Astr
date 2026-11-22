@@ -92,15 +92,17 @@ function outside(event: MouseEvent<HTMLDialogElement>) {
 }
 
 /** Bottom sheet. An expanding sheet opens at the tall share (major times one plus minor) unless snapped to minor or major;
- * an optional footer stays fixed under the scrolling body. */
-export function AppSheet({ open, title, subtitle, expand = true, snap = "tall", onClose, footer, children }: {
-  open: boolean; title: string; subtitle?: string; expand?: boolean; snap?: "minor" | "major" | "tall"; onClose: () => void; footer?: ReactNode; children: ReactNode;
+ * an optional footer stays fixed under the scrolling body. The header puts the optional `trailing` controls and Close in one
+ * row f3 apart, in space grey, drawn 34 with no 55 hit area (the owner's decision of 2026-11-22; see the Focus and hit
+ * targets page). `trailing` takes raw small glass buttons, so the group can set their tone. */
+export function AppSheet({ open, title, subtitle, expand = true, snap = "tall", onClose, footer, trailing, children }: {
+  open: boolean; title: string; subtitle?: string; expand?: boolean; snap?: "minor" | "major" | "tall"; onClose: () => void; footer?: ReactNode; trailing?: ReactNode; children: ReactNode;
 }) {
   const ref = useModal(open);
   const id = useId();
   return <dialog ref={ref} className={`app-ui app-modal app-sheet${footer ? " has-footer" : ""}`} data-snap={expand ? snap : undefined} aria-labelledby={id} onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (outside(event)) onClose(); }}>
     <div className="app-sheet-handle" aria-hidden="true" />
-    <div className="app-modal-head"><h3 id={id}>{title}</h3><AppHitTarget><AppButton variant="glass" size="sm" onClick={onClose}>Close</AppButton></AppHitTarget></div>
+    <div className="app-modal-head"><h3 id={id}>{title}</h3><div className="app-sheet-head-tools">{trailing}<button type="button" className="app-ui app-button is-glass is-sm" onClick={onClose}>Close</button></div></div>
     {subtitle && <p className="app-label-sm">{subtitle}</p>}
     <div className="app-modal-body">{children}</div>
     {footer && <div className="app-sheet-footer">{footer}</div>}

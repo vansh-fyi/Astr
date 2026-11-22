@@ -585,6 +585,9 @@
 .app-sheet[data-snap="major"] { height: calc(100% * var(--phi-inverse)); }
 .app-sheet[data-snap="tall"] { height: calc(100% * var(--phi-inverse) * (1 + var(--phi-inverse-squared))); }
 .app-sheet[open] { display: flex; flex-direction: column; }
+/* The header's trailing controls and Close: one row, f3 apart, in space grey, drawn small with no hit-area wrapper (owner decision of 2026-11-22). */
+.app-sheet-head-tools { display: flex; align-items: center; gap: var(--spacing-f3); }
+.app-sheet-head-tools > .app-button { --tone: var(--color-space-grey-300); }
 .app-sheet-handle { flex: none; width: var(--spacing-f34); height: var(--spacing-f3); background: var(--track); border-radius: var(--radius-full); margin: 0 auto var(--spacing-f13); }
 .app-sheet .app-modal-body { overflow-y: auto; min-height: 0; }
 /* Footer: fixed under the scrolling body, hairline above; the sheet gives up its own bottom padding so the footer carries f34. */

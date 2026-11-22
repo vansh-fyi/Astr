@@ -13,7 +13,7 @@ export const meta = {
 </CodeTabs>
 The wrapper adds no second keyboard stop or semantics node. Flutter's `AstrHitTarget.onPressed` must be the same callback as the child control. The browser forwards a margin click to its child button. `AppFocusRing.visible` is a demonstration aid; production controls use native focus-visible.
 
-<DocNote>The app's top bar still has compact controls without the 55 hit area. This page defines the required target; it does not claim that the top bar has been corrected.</DocNote>
+<DocNote>The app's top bar still has compact controls without the 55 hit area. The sheet header tiles (Close, and the Atmospherics Refresh tile) are drawn 34 without the 55 area as well: the owner removed their hit wrappers on 2026-11-22 because a 55 margin made the visible gap between two tiles about 29 instead of 3 (see [Sheet](/components/sheet)). These tiles are therefore an exception to the 55 rule on this page, and the conflict between the rule and the layout is open for the owner (OQ-11): it is not resolved here, and website/AGENTS.md is unchanged. This page defines the required target; it does not claim that the top bar or the sheet headers have been corrected.</DocNote>
 </DocSection>
 <DocSection id="api" title="API reference">
 <DocTable head={["React", "Flutter", "Meaning"]} rows={[
@@ -23,7 +23,7 @@ The wrapper adds no second keyboard stop or semantics node. Flutter's `AstrHitTa
 </DocSection>
 <DocSection id="tokens" title="Design tokens">
 <DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
-  ["Target", "--spacing-f55", "AstrSize.touchTarget", "Screen headers, choices, settings and sheet actions"],
+  ["Target", "--spacing-f55", "AstrSize.touchTarget", "Screen headers, choices, settings and sheet actions (not the top bar or the sheet header tiles: see the note above)"],
   ["Ring stroke and offset", "--spacing-f2, --spacing-f3", "AstrSize.focusRing, AstrSpace.f3", "Shared controls"],
   ["Ring tone", "--tone or --c-accent", "Control tone", "Matches the control, with keyboard focus semantics"],
 ]} />
