@@ -1,35 +1,41 @@
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
-import 'package:astr/core/providers/observer_input_provider.dart';
-import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
-import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
+import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/error/failure.dart';
+import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
+import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
+import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
+import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:astr/features/catalog/domain/repositories/i_catalog_repository.dart';
 import 'package:astr/features/catalog/presentation/providers/object_detail_notifier.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
+import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
 import 'package:astr/features/dashboard/domain/entities/weather.dart';
+import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
+import 'package:astr/features/dashboard/domain/repositories/i_light_pollution_service.dart';
+import 'package:astr/features/dashboard/domain/repositories/i_weather_repository.dart';
+import 'package:astr/features/dashboard/presentation/providers/night_window_provider.dart';
+import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
+import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
 import 'package:astr/features/dashboard/presentation/widgets/conditions_card.dart';
 import 'package:flutter/material.dart';
-import 'package:mocktail/mocktail.dart';
-import 'package:astr/features/dashboard/domain/repositories/i_weather_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
-import 'package:astr/core/design/astr_feedback.dart';
-import 'package:astr/features/dashboard/presentation/providers/night_window_provider.dart';
-import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
-import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
-import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
-import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
-import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
-import 'package:astr/features/catalog/domain/entities/graph_point.dart';
+
+/// A zone service that is never asked: the sheet's Visibility readout reads
+/// `visibilityProvider`, whose real notifier opens the zone cache in Hive.
+class _NoZoneService extends Mock implements ILightPollutionService {}
 
 class MockWeatherNotifier extends AsyncNotifier<Weather>
     implements WeatherNotifier {
@@ -57,7 +63,7 @@ class _FakeCatalogRepository implements ICatalogRepository {
 
   @override
   Future<Either<Failure, CelestialObject>> getObjectById(String id) async {
-    return Right(_object);
+    return Right<Failure, CelestialObject>(_object);
   }
 
   @override
@@ -67,13 +73,13 @@ class _FakeCatalogRepository implements ICatalogRepository {
 
   @override
   Future<Either<Failure, List<CelestialObject>>> getAllObjects() async {
-    return Right(<CelestialObject>[_object]);
+    return Right<Failure, List<CelestialObject>>(<CelestialObject>[_object]);
   }
 
   @override
   Future<Either<Failure, List<CelestialObject>>> getObjectsByType(
       CelestialType type) async {
-    return Right(<CelestialObject>[_object]);
+    return Right<Failure, List<CelestialObject>>(<CelestialObject>[_object]);
   }
 }
 
@@ -184,13 +190,13 @@ class RetryWeatherRepository extends Mock implements IWeatherRepository {}
 void main() {
   setUpAll(tz_data.initializeTimeZones);
 
-  final CelestialObject sunObject = CelestialObject(
+  const CelestialObject sunObject = CelestialObject(
       id: 'sun',
       name: 'Sun',
       type: CelestialType.star,
       iconPath: '',
       magnitude: -26.74);
-  final CelestialObject moonObject = CelestialObject(
+  const CelestialObject moonObject = CelestialObject(
       id: 'moon',
       name: 'Moon',
       type: CelestialType.satellite,
@@ -414,7 +420,7 @@ void main() {
     await tester.pump();
     expect(find.text('06:00'), findsNWidgets(2), reason: 'same day: quiet');
     expect(find.bySemanticsLabel('Loading'), findsNothing);
-    expect(sky.eventCalls, calls, reason: 'a minute does not change the day\'s events');
+    expect(sky.eventCalls, calls, reason: "a minute does not change the day's events");
 
     selection.selectDate(DateTime.utc(2025, 1, 3, 20));
     await tester.pump();
@@ -469,7 +475,11 @@ void main() {
 
   testWidgets('Explore opens the shared atmospherics sheet',
       (WidgetTester tester) async {
-    await pump(tester);
+    // The sheet watches `visibilityProvider` for its Visibility readout; the
+    // real one reads the Hive zone cache, which this test never opens.
+    await pump(tester, extra: <Override>[
+      visibilityProvider.overrideWith((Ref ref) => VisibilityNotifier(_NoZoneService())),
+    ]);
     await tester.tap(find.text('Explore'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();

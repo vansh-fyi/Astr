@@ -1,10 +1,14 @@
+import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_list.dart';
+import 'package:astr/core/utils/astr_sky_model.dart';
+import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
+import 'package:astr/features/context/domain/entities/geo_location.dart';
+import 'package:astr/features/context/domain/entities/observer_timezone.dart';
 import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
 import 'package:astr/features/dashboard/presentation/widgets/hourly_forecast_list.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:astr/features/context/domain/entities/geo_location.dart';
-import 'package:astr/features/context/domain/entities/observer_timezone.dart';
+import 'package:intl/intl.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
 void main() {
@@ -34,7 +38,8 @@ void main() {
     expect(list.hours.where((AstrHour h) => h.now), hasLength(1));
     expect(list.hours.first.cloud, '21%');
     expect(list.hours.first.wind, '12 km/h');
-    expect(find.text('Now'), findsOneWidget);
+    // The current hour is told by its wash, not by a word.
+    expect(find.text('Now'), findsNothing);
   });
   testWidgets('empty input states that data is missing',
       (WidgetTester tester) async {
@@ -67,5 +72,140 @@ void main() {
     expect(list.hours.map((AstrHour h) => h.time), <String>['00:00', '01:00']);
     expect(list.hours.where((AstrHour h) => h.now), isEmpty);
     expect(observerTime(delhi, from).hour, 0);
+  });
+  group('the night window', () {
+    // A night from 18:20 to 06:40 UTC: neither end falls on an hour.
+    final DateTime base = DateTime.utc(2026, 3, 10, 12);
+    NightInterval night({DateTime? start, DateTime? end}) => NightInterval(
+        civilDate: DateTime(2026, 3, 10),
+        frameStart: base,
+        frameEnd: base.add(const Duration(hours: 24)),
+        start: start ?? DateTime.utc(2026, 3, 10, 18, 20),
+        end: end ?? DateTime.utc(2026, 3, 11, 6, 40),
+        hasSunset: true,
+        hasSunrise: true);
+    // One forecast per hour across the whole day, from 12:00 UTC.
+    List<HourlyForecast> day() => <HourlyForecast>[
+          for (int h = 0; h < 24; h++)
+            HourlyForecast(
+                time: base.add(Duration(hours: h)),
+                cloudCover: 10,
+                temperatureC: 10,
+                humidity: 50,
+                windSpeedKph: 5,
+                seeingScore: 8,
+                seeingLabel: 'Good')
+        ];
+    Future<List<AstrHour>> shown(WidgetTester tester, Widget list) async {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: list)));
+      return tester.widget<AstrHourlyList>(find.byType(AstrHourlyList)).hours;
+    }
+
+    testWidgets('lists the first hour at or after the start to the last before the end', (WidgetTester tester) async {
+      final List<AstrHour> hours = await shown(tester, HourlyForecastList(forecasts: day(), night: night()));
+      // 19:00 to 06:00 inclusive is twelve hours; 18:00 is before the sunset
+      // and 07:00 is after the sunrise.
+      expect(hours.first.time, DateFormat.Hm().format(DateTime.utc(2026, 3, 10, 19)));
+      expect(hours.last.time, DateFormat.Hm().format(DateTime.utc(2026, 3, 11, 6)));
+      expect(hours, hasLength(12));
+    });
+
+    testWidgets('a forecast exactly at the start is listed and one exactly at the end is not',
+        (WidgetTester tester) async {
+      final NightInterval exact = night(start: DateTime.utc(2026, 3, 10, 18), end: DateTime.utc(2026, 3, 11, 6));
+      final List<AstrHour> hours = await shown(tester, HourlyForecastList(forecasts: day(), night: exact));
+      expect(hours.first.time, DateFormat.Hm().format(DateTime.utc(2026, 3, 10, 18)));
+      expect(hours.last.time, DateFormat.Hm().format(DateTime.utc(2026, 3, 11, 5)));
+      expect(hours, hasLength(12));
+    });
+
+    testWidgets('from and maxItems are ignored when a night is given', (WidgetTester tester) async {
+      final List<AstrHour> hours = await shown(
+          tester,
+          HourlyForecastList(
+              forecasts: day(),
+              maxItems: 3,
+              from: DateTime.utc(2026, 3, 11, 2),
+              night: night()));
+      expect(hours, hasLength(12));
+      expect(hours.length, greaterThan(3));
+      expect(hours.first.time, DateFormat.Hm().format(DateTime.utc(2026, 3, 10, 19)));
+    });
+
+    testWidgets('without a night the list still starts at from and takes maxItems', (WidgetTester tester) async {
+      final List<AstrHour> hours = await shown(
+          tester, HourlyForecastList(forecasts: day(), maxItems: 3, from: DateTime.utc(2026, 3, 10, 20)));
+      expect(hours.map((AstrHour h) => h.time),
+          <String>[for (final int h in <int>[20, 21, 22]) DateFormat.Hm().format(DateTime.utc(2026, 3, 10, h))]);
+    });
+
+    testWidgets('a window holding no forecast shows the empty status', (WidgetTester tester) async {
+      final NightInterval beyond = night(start: DateTime.utc(2026, 3, 20, 18), end: DateTime.utc(2026, 3, 21, 6));
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: HourlyForecastList(forecasts: day(), night: beyond))));
+      expect(find.text('No hourly forecast for this night'), findsOneWidget);
+    });
+  });
+
+  group('the cloud and seeing tints', () {
+    Future<AstrHour> only(WidgetTester tester, {double cloud = 10, int seeing = 8}) async {
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: HourlyForecastList(forecasts: <HourlyForecast>[
+        HourlyForecast(
+            time: DateTime.now().add(const Duration(minutes: 5)),
+            cloudCover: cloud,
+            temperatureC: 10,
+            humidity: 50,
+            windSpeedKph: 5,
+            seeingScore: seeing,
+            seeingLabel: 'Label')
+      ]))));
+      return tester.widget<AstrHourlyList>(find.byType(AstrHourlyList)).hours.single;
+    }
+
+    // The thresholds are the sky model's own, never literals.
+    const double low = AstrSkyModel.cloudMilkyWayMax * 100;
+    const double high = AstrSkyModel.cloudUsableMax * 100;
+
+    testWidgets('cloud at or below the Milky Way limit is aurora green', (WidgetTester tester) async {
+      for (final double c in <double>[0, low]) {
+        final AstrHour h = await only(tester, cloud: c);
+        expect(h.cloudColor, AstrTone.auroraGreen.color, reason: 'cloud $c');
+      }
+    });
+
+    testWidgets('cloud above the Milky Way limit up to the usable limit is sodium airglow',
+        (WidgetTester tester) async {
+      for (final double c in <double>[low + 0.5, high]) {
+        final AstrHour h = await only(tester, cloud: c);
+        expect(h.cloudColor, AstrTone.sodiumAirglow.color, reason: 'cloud $c');
+      }
+    });
+
+    testWidgets('cloud above the usable limit is oxygen airglow', (WidgetTester tester) async {
+      for (final double c in <double>[high + 0.5, 100]) {
+        final AstrHour h = await only(tester, cloud: c);
+        expect(h.cloudColor, AstrTone.oxygenAirglow.color, reason: 'cloud $c');
+      }
+    });
+
+    testWidgets('the cloud text is unchanged beside the tint', (WidgetTester tester) async {
+      final AstrHour h = await only(tester, cloud: 30.4);
+      expect(h.cloud, '30%');
+    });
+
+    testWidgets('seeing 10 to 7 aurora green, 6 and 5 sodium airglow, 4 to 1 oxygen airglow',
+        (WidgetTester tester) async {
+      final Map<int, Color> expected = <int, Color>{
+        for (final int s in <int>[10, 9, 8, 7]) s: AstrTone.auroraGreen.color,
+        for (final int s in <int>[6, 5]) s: AstrTone.sodiumAirglow.color,
+        for (final int s in <int>[4, 3, 2, 1]) s: AstrTone.oxygenAirglow.color,
+      };
+      for (final MapEntry<int, Color> e in expected.entries) {
+        final AstrHour h = await only(tester, seeing: e.key);
+        expect(h.seeingColor, e.value, reason: 'seeing ${e.key}');
+        expect(h.seeing, 'Label');
+      }
+    });
   });
 }

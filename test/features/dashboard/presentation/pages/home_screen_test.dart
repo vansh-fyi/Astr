@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:astr/app/router/scaffold_with_nav_bar.dart';
+import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_colors.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_glass.dart';
@@ -5,47 +9,42 @@ import 'package:astr/core/design/astr_layout.dart';
 import 'package:astr/core/design/astr_screen.dart';
 import 'package:astr/core/design/astr_spacing.dart';
 import 'package:astr/core/design/astr_widgets.dart';
-import 'package:astr/app/router/scaffold_with_nav_bar.dart';
-import 'package:astr/core/providers/observer_selection_provider.dart';
-import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
-import 'package:astr/features/context/domain/entities/observer_selection.dart';
-import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
-import 'package:astr/features/dashboard/domain/entities/weather_forecast.dart';
-import 'package:astr/features/dashboard/presentation/widgets/conditions_card.dart';
-import 'package:astr/features/dashboard/presentation/widgets/highlights_feed.dart';
-import 'package:timezone/data/latest.dart' as tz_data;
-import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/engine/models/sky_state.dart';
 import 'package:astr/core/error/failure.dart';
+import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/core/providers/observer_selection_provider.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_state.dart';
-import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
-import 'package:astr/features/astronomy/presentation/providers/astronomy_provider.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
+import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
+import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
+import 'package:astr/features/astronomy/presentation/providers/astronomy_provider.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
+import 'package:astr/features/context/domain/entities/observer_selection.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/features/dashboard/domain/entities/bortle_scale.dart';
 import 'package:astr/features/dashboard/domain/entities/light_pollution.dart';
 import 'package:astr/features/dashboard/domain/entities/weather.dart';
-import 'package:astr/features/dashboard/domain/repositories/i_light_pollution_service.dart';
-import 'package:astr/core/engine/models/sky_state.dart';
-import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/features/dashboard/domain/entities/weather_forecast.dart';
 import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
+import 'package:astr/features/dashboard/domain/repositories/i_light_pollution_service.dart';
 import 'package:astr/features/dashboard/presentation/home_screen.dart';
-import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
-import 'package:astr/features/dashboard/presentation/widgets/sky_state_background.dart';
 import 'package:astr/features/dashboard/presentation/providers/bortle_provider.dart';
+import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
+import 'package:astr/features/dashboard/presentation/widgets/conditions_card.dart';
+import 'package:astr/features/dashboard/presentation/widgets/highlights_feed.dart';
+import 'package:astr/features/dashboard/presentation/widgets/sky_state_background.dart';
 import 'package:astr/features/splash/domain/entities/launch_result.dart';
 import 'package:astr/features/splash/presentation/providers/smart_launch_provider.dart';
 import 'package:flutter/material.dart';
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:intl/intl.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
 
 /// Shared provider overrides for HomeScreen tests.
 ///
@@ -298,10 +297,11 @@ void main() {
 
 
   // G-10-6 / G-10-5: Home gives the sky state and statement a hero region of
-  // at least the golden major share of the scrolling viewport (layout.mdx,
-  // the golden section), then f55 to the first card, f21 between cards and
-  // f34 before the highlights (spacing.mdx rules 2 and 3); and with the
-  // internet off the verdict area is visible with a wide Retry.
+  // at least the golden minor share of the scrolling viewport (layout.mdx,
+  // the golden section; owner decision of 2026-11-22), then f8 to the first
+  // card (spacing.mdx rule 6), f21 between cards and f34 before the
+  // highlights (spacing.mdx rules 2 and 3); and with the internet off the
+  // verdict area is visible with a wide Retry.
   group('Home arrangement and the offline verdict', () {
     final DateTime tNow = DateTime.utc(2026, 10, 11, 21);
     const GeoLocation tPlace = GeoLocation(latitude: 51.5, longitude: 0, name: 'London');
@@ -314,14 +314,13 @@ void main() {
         end: DateTime.utc(2026, 10, 12, 6),
         hasSunset: true,
         hasSunrise: true);
-    const Provenance tProv = Provenance(provider: 'open-meteo', schemaVersion: 1);
-    final VisibilityState tZone = VisibilityState(
-        lightPollution: const LightPollution(
+    const VisibilityState tZone = VisibilityState(
+        lightPollution: LightPollution(
             visibilityIndex: 4, brightnessRatio: 1, mpsas: 21.3, source: LightPollutionSource.precise, zone: '4'),
         availability: Availability.available,
         location: tPlace);
     // The shell gives a page the status bar plus the top bar in its top padding.
-    final double topInset = AstrSpace.f34 + ScaffoldWithNavBar.topBarExtent;
+    const double topInset = AstrSpace.f34 + ScaffoldWithNavBar.topBarExtent;
 
     Future<RecordingWeather> pumpHome(WidgetTester tester,
         {DataEnvelope<WeatherForecast>? forecast,
@@ -359,7 +358,7 @@ void main() {
         ],
         child: MaterialApp(
           builder: (BuildContext context, Widget? child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(padding: EdgeInsets.only(top: topInset), disableAnimations: true),
+              data: MediaQuery.of(context).copyWith(padding: const EdgeInsets.only(top: topInset), disableAnimations: true),
               child: child!),
           home: const HomeScreen(),
         ),
@@ -378,13 +377,13 @@ void main() {
     const SkyVerdict tVerdict = SkyVerdict(
         state: SkyState.starrySkies, cause: null, windowStart: null, windowEnd: null, now: null, darkHours: 8, moonUpHours: 0);
 
-    testWidgets('the hero region is the golden major share of the scroll viewport, with the hero centred in it',
+    testWidgets('the hero region is the golden minor share of the scroll viewport, with the hero centred in it',
         (WidgetTester tester) async {
       await pumpHome(tester, verdict: (ObserverInputKey key) => CurrentInput<SkyVerdict>.ready(key, tVerdict));
       final double viewport = tester.getSize(find.byType(SingleChildScrollView)).height;
       final Finder region = find.byType(AstrHeroRegion);
       expect(region, findsOneWidget);
-      expect(tester.getSize(region).height, greaterThanOrEqualTo(viewport * AstrLayout.major - 0.01));
+      expect(tester.getSize(region).height, greaterThanOrEqualTo(viewport * AstrLayout.minor - 0.01));
       final Finder hero = find.descendant(of: region, matching: find.byType(AstrSkyHero));
       expect(hero, findsOneWidget);
       expect(tester.getCenter(hero).dy, closeTo(tester.getCenter(region).dy, 0.01));
@@ -393,11 +392,11 @@ void main() {
       await dispose(tester);
     });
 
-    testWidgets('the first card starts f55 under the region, cards are f21 apart and the highlights f34 after the pair',
+    testWidgets('the first card starts f8 under the region, cards are f21 apart and the highlights f34 after the pair',
         (WidgetTester tester) async {
       await pumpHome(tester, verdict: (ObserverInputKey key) => CurrentInput<SkyVerdict>.ready(key, tVerdict));
       final double regionBottom = tester.getBottomLeft(find.byType(AstrHeroRegion)).dy;
-      expect(tester.getTopLeft(find.byType(ConditionsCard)).dy - regionBottom, AstrSpace.f55);
+      expect(tester.getTopLeft(find.byType(ConditionsCard)).dy - regionBottom, AstrSpace.f8);
       expect(tester.getTopLeft(find.byType(AstrCardPair)).dy - tester.getBottomLeft(find.byType(ConditionsCard)).dy,
           AstrSpace.f21);
       expect(tester.getTopLeft(find.byType(HighlightsFeed)).dy - tester.getBottomLeft(find.byType(AstrCardPair)).dy,
@@ -427,7 +426,7 @@ void main() {
       expect(find.text('Milky Way visible'), findsNothing);
 
       // All three are inside the viewport and below the top bar's extent.
-      final Rect screen = Rect.fromLTWH(0, topInset, 390, 844 - topInset);
+      const Rect screen = Rect.fromLTWH(0, topInset, 390, 844 - topInset);
       for (final Finder part in <Finder>[heading, line, retry]) {
         final Rect box = tester.getRect(part);
         expect(screen.contains(box.topLeft) && screen.contains(box.bottomRight), isTrue,
@@ -540,6 +539,6 @@ class MockLightPollutionService implements ILightPollutionService {
   @override
   Future<Either<Failure, LightPollution>> getLightPollution(
       GeoLocation location) async {
-    return Right(LightPollution.unknown());
+    return Right<Failure, LightPollution>(LightPollution.unknown());
   }
 }
