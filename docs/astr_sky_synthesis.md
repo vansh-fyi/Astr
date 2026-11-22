@@ -183,7 +183,8 @@ disagree on a moonless night.
   percent cloud: Cloudy, limited by cloud, with no window.
 - **Hero.** Shows the night state and its cause. Only when a window speaks for the night (the Night state bullet),
   it shows one more line, `Best time`, with the window's start and end as 24-hour time of the observed place, joined
-  by an en dash with a space on each side, the same range form as the highlights feed: `Best time: 21:00 – 02:00`.
+  by a plain hyphen with a space on each side (the owner's decision of 2026-11-22; the highlights feed keeps its en
+  dash): `Best time: 21:00 - 02:00`.
   With no window, including the whole-night fallback, there is no such line. The date arrows move the night.
 - **Right now.** The same state function applied to the current hour. It is empty when the Sun is not below -18°.
   Because both use `sky_state`, the two can never disagree about the method.
