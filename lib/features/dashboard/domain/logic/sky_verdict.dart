@@ -44,10 +44,12 @@ class SkyVerdict {
   /// reaches -18 degrees), which has no verdict.
   final SkyState? state;
 
-  /// What limits the sky over the window, or over the dark hours without one.
+  /// What limits the sky over the window, or over all dark hours without one. That is also the case
+  /// when the best window covers less than [AstrSkyModel.windowShareMin] of the dark hours.
   final SkyCause? cause;
 
-  /// The best window, UTC, or null when no run of usable hours is long enough.
+  /// The best window, UTC, or null when no run of usable hours is long enough or the best run
+  /// covers less than [AstrSkyModel.windowShareMin] of the dark hours (the whole night speaks then).
   final DateTime? windowStart;
   final DateTime? windowEnd;
 
@@ -109,6 +111,8 @@ abstract final class SkyVerdictCalculator {
     ];
 
     final NightSky? night = AstrSkyModel.nightState(model);
+    // A null window also means the whole-night fallback: the best run was too short a share of the
+    // dark hours (AstrSkyModel.windowShareMin), so the cause and the window times follow all of them.
     final SkyWindow? window = night?.window;
     final List<SkyHour> span = window != null
         ? model.sublist(window.start, window.end)

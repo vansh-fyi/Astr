@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:astr/core/design/astr_layout.dart';
 import 'package:astr/core/engine/models/sky_state.dart';
 import 'package:astr/core/utils/astr_sky_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -137,6 +138,59 @@ void main() {
         final List<dynamic>? w = c['window'] as List<dynamic>?;
         expect(res.window, w == null ? isNull : SkyWindow(w[0] as int, w[1] as int), reason: '${c['name']}');
       }
+    });
+
+    test('best window', () {
+      final Map<String, dynamic> t = v['best_window'] as Map<String, dynamic>;
+      for (final Map<String, dynamic> c in cases(t['cases'])) {
+        final List<SkyHour> hours = (c['hours'] as List<dynamic>)
+            .map((dynamic r) => hour(r as List<dynamic>))
+            .toList();
+        final List<dynamic>? w = c['window'] as List<dynamic>?;
+        expect(
+          AstrSkyModel.bestWindow(hours),
+          w == null ? isNull : SkyWindow(w[0] as int, w[1] as int),
+          reason: '${c['name']}',
+        );
+      }
+    });
+
+    group('window share', () {
+      List<SkyHour> clouds(List<double> cs) =>
+          cs.map((double c) => AstrSkyModel.hourQuality(dark: true, cloud: c, rArt: 0, bMoon: 0)).toList();
+
+      test('the share is the golden major share of the layout', () {
+        expect(AstrSkyModel.windowShareMin, AstrLayout.major);
+      });
+
+      test('Test place: the window is found but does not speak for the night', () {
+        final List<SkyHour> hours = clouds(<double>[.44, .34, .69, .51, .60, .80, .98, .99, .91, .98]);
+        expect(AstrSkyModel.bestWindow(hours), const SkyWindow(0, 5));
+        final NightSky? night = AstrSkyModel.nightState(hours);
+        expect(night!.state, SkyState.cloudy);
+        expect(night.window, isNull);
+      });
+
+      test('a window of 5 of 8 dark hours is kept', () {
+        final NightSky? night = AstrSkyModel.nightState(clouds(<double>[.1, .1, .9, .1, .1, .1, .1, .1]));
+        expect(night!.window, const SkyWindow(3, 8));
+        expect(night.state, SkyState.milkyWayVisible);
+      });
+
+      test('a window of 3 of 5 dark hours is not', () {
+        final NightSky? night = AstrSkyModel.nightState(clouds(<double>[.5, .9, .1, .1, .1]));
+        expect(night!.window, isNull);
+        expect(night.state, SkyState.starrySkies);
+      });
+
+      test('zero dark hours is no verdict, with no division', () {
+        final List<SkyHour> twilight = List<SkyHour>.generate(
+          6,
+          (int _) => AstrSkyModel.hourQuality(dark: false, cloud: 0.1, rArt: 0, bMoon: 0),
+        );
+        expect(AstrSkyModel.nightState(twilight), isNull);
+        expect(AstrSkyModel.nightState(const <SkyHour>[]), isNull);
+      });
     });
 
     test('instant state', () {

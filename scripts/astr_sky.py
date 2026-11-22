@@ -19,6 +19,7 @@ CLOUD_MILKY_WAY_MAX = 0.30
 CLOUD_STARRY_MAX = 0.50
 NELM_USABLE_MIN = 3.5
 MIN_WINDOW_HOURS = 2
+WINDOW_SHARE_MIN = 0.618       # share of the dark hours a best window must cover to speak for the night (golden major, proposal)
 LOSS_NOTICEABLE_MAG = 0.25     # limiting-magnitude loss below which a cause is not worth naming
 STAR_COUNT_SLOPE = 0.48        # d log10 N / d m, from commonly cited all-sky counts (unverified)
 SUN_ALTITUDE_DARK = -18.0      # degrees, astronomical night
@@ -171,15 +172,16 @@ def moon_hours(dark_flags, moon_altitudes):
 def night_state(hours):
     """(state, window) for a night of hourly samples, or None when there is no astronomical night.
 
-    With a usable window the state comes from that window. Without one it comes from the dark hours,
-    so a cloudy night or a city sky still gets an honest state.
+    The best window speaks for the night only when it covers at least WINDOW_SHARE_MIN of the dark
+    hours. Otherwise (and when there is no window) the state comes from the mean over every dark hour
+    and the window is None, so a cloudy night, a city sky or a short good stretch still gets an honest state.
     """
-    window = best_window(hours)
-    if window is not None:
-        return window_state(hours, window), window
     dark = [h for h in hours if h["dark"]]
     if not dark:
         return None
+    window = best_window(hours)
+    if window is not None and (window[1] - window[0]) / len(dark) >= WINDOW_SHARE_MIN:
+        return window_state(hours, window), window
     cloud = sum(h["cloud"] for h in dark) / len(dark)
     r_art = sum(h["r_art"] for h in dark) / len(dark)
     r_eff = sum(h["r_art"] + h["b_moon"] for h in dark) / len(dark)

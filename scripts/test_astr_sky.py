@@ -67,6 +67,23 @@ class SkyModelTest(unittest.TestCase):
             self.assertEqual(res[0], c["state"], c["name"])
             self.assertEqual(None if res[1] is None else list(res[1]), c["window"], c["name"])
 
+    def test_best_window(self):
+        for c in V["best_window"]["cases"]:
+            hours = [hour(r) for r in c["hours"]]
+            res = s.best_window(hours)
+            self.assertEqual(None if res is None else list(res), c["window"], c["name"])
+
+    def test_window_share_is_golden_major(self):
+        self.assertEqual(s.WINDOW_SHARE_MIN, 0.618)
+
+    def test_window_share_boundaries(self):
+        def night(clouds):
+            return s.night_state([hour((True, c, 0, 0)) for c in clouds])
+
+        self.assertEqual(night([.1, .1, .9, .1, .1, .1, .1, .1])[1], (3, 8))  # 5 of 8 = 0.625, kept
+        self.assertIsNone(night([.5, .9, .1, .1, .1])[1])                    # 3 of 5 = 0.6, not
+        self.assertIsNone(s.night_state([hour((False, .1, 0, 0)) for _ in range(6)]))  # no dark hour
+
     def test_instant_state(self):
         for c in V["instant_state"]:
             self.assertEqual(s.instant_state(hour(c["hour"])), c["state"], c)

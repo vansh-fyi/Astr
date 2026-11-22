@@ -80,4 +80,53 @@ void main() {
   test('an invalid zone value is a gap', () {
     expect(run(night(), radiance: double.nan).$2, SkyVerdictGap.zone);
   });
+
+  group('window share (the best window speaks for the night above 0.618 of the dark hours)', () {
+    final DateTime d0 = DateTime.utc(2026, 10, 11, 19);
+
+    /// One fully dark, moonless hour per cloud value, from 19:00 UTC.
+    List<SkyHourInput> darkNight(List<double> cloudPercents) => <SkyHourInput>[
+          for (int i = 0; i < cloudPercents.length; i++)
+            SkyHourInput(
+              time: d0.add(Duration(hours: i)),
+              sunAltitude: -30,
+              moonAltitude: -30,
+              cloudPercent: cloudPercents[i],
+            ),
+        ];
+
+    SkyVerdict verdict(List<double> cloudPercents) => SkyVerdictCalculator.compute(
+          hours: darkNight(cloudPercents),
+          radiance: 0,
+          moonIllumination: 0,
+          elevationM: 30,
+          now: d0.add(const Duration(minutes: 30)),
+        ).$1!;
+
+    test('Test place: five usable hours of ten is Cloudy by cloud with no window', () {
+      final SkyVerdict v = verdict(<double>[44, 34, 69, 51, 60, 80, 98, 99, 91, 98]);
+      expect(v.state, SkyState.cloudy);
+      expect(v.cause!.primary, 'cloud');
+      expect(v.windowStart, isNull);
+      expect(v.windowEnd, isNull);
+      expect(v.darkHours, 10);
+    });
+
+    test('a window of 5 of 8 dark hours keeps its state and its times', () {
+      final SkyVerdict v = verdict(<double>[10, 10, 90, 10, 10, 10, 10, 10]);
+      expect(v.state, SkyState.milkyWayVisible);
+      expect(v.windowStart, d0.add(const Duration(hours: 3)));
+      expect(v.windowEnd, d0.add(const Duration(hours: 8)));
+      expect(v.cause!.primary, 'none');
+    });
+
+    test('a window of 3 of 5 has no window and the cause follows the whole night', () {
+      final SkyVerdict v = verdict(<double>[50, 90, 10, 10, 10]);
+      expect(v.windowStart, isNull);
+      expect(v.windowEnd, isNull);
+      expect(v.state, SkyState.starrySkies, reason: 'mean cloud 0.34 over all five hours caps the Milky Way');
+      // The window alone (mean cloud 0.1) would have said nothing limits the sky.
+      expect(v.cause!.primary, 'cloud');
+    });
+  });
 }
