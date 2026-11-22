@@ -450,6 +450,7 @@ class AstrGlassButton extends StatelessWidget {
     this.selected = false,
     this.wrapLabel = false,
     this.snug = false,
+    this.rounded = false,
     this.onPressed,
   });
 
@@ -458,6 +459,12 @@ class AstrGlassButton extends StatelessWidget {
   final AstrTone tone;
   final AstrButtonVariant variant;
   final bool compact;
+
+  /// A rounded rectangle instead of a pill, with the corner of a glass tile of
+  /// the same height (the tile edge times [AstrLayout.minor]: [AstrRadius.f13]
+  /// when compact, [AstrRadius.f21] otherwise), so a button beside tiles
+  /// shares their shape. The top bar's place and date buttons use it.
+  final bool rounded;
 
   /// Side padding steps down to [AstrSpace.f5], for a control fixed narrower
   /// than its label wants (`.is-snug`): the top bar's date pill is
@@ -485,7 +492,10 @@ class AstrGlassButton extends StatelessWidget {
             _ => text,
           };
     final Color tint = Color.alphaBlend(text.withValues(alpha: Mag.m3), c);
-    final BorderRadius radius = BorderRadius.circular(AstrRadius.f34 * 2);
+    // One corner feeds the surface, the glow and the focus ring alike.
+    final double tileCorner = compact ? AstrRadius.f13 : AstrRadius.f21;
+    const double pillCorner = AstrRadius.f34 * 2;
+    final BorderRadius radius = BorderRadius.circular(rounded ? tileCorner : pillCorner);
 
     return AstrPressable(
       onPressed: onPressed,

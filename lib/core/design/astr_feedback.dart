@@ -265,6 +265,13 @@ const double _kSheetTall =
 /// Glass modal chrome, with golden snap heights or content-fit scrolling.
 /// The close glyph is supplied by the caller, keeping app icon packages out.
 /// An optional [footer] is a fixed region under the scrolling body (sheet.mdx).
+///
+/// The header's tiles ([trailing] and the close tile) sit [AstrSpace.f3] apart,
+/// as the top bar's arrows do, and the close tile is space grey. They are
+/// drawn [AstrTileSize.sm] with no 55 hit margin around them: that conflicts
+/// with the rule that a control drawn smaller than 55 keeps a 55 hit area, and
+/// is reported to the owner, not resolved here (OQ-11). Do not wrap them in an
+/// [AstrHitTarget].
 class AstrSheet extends StatelessWidget {
   const AstrSheet(
       {super.key,
@@ -280,6 +287,10 @@ class AstrSheet extends StatelessWidget {
             'A close action needs a closeIcon');
   final String? title;
   final String? subtitle;
+
+  /// Tiles at the end of the header, before the close tile, such as a refresh
+  /// [AstrGlassTile] in [AstrTone.spaceGrey]. They keep their drawn size
+  /// ([AstrTileSize.sm]) with no 55 hit margin (see the class comment).
   final List<Widget> trailing;
   final VoidCallback? onClose;
   final IconData? closeIcon;
@@ -393,15 +404,18 @@ class AstrSheet extends StatelessWidget {
                     if (subtitle != null)
                       Text(subtitle!, style: AstrText.labelSm),
                   ])),
-              ...trailing,
-              if (onClose != null)
-                AstrHitTarget(
-                    onPressed: onClose,
-                    child: AstrGlassTile(
-                        icon: closeIcon!,
-                        label: 'Close',
-                        size: AstrTileSize.sm,
-                        onPressed: onClose)),
+              // The header's tiles sit f3 apart, as the top bar's arrows do, in
+              // space grey so no hue competes with the sheet's content.
+              Row(spacing: AstrSpace.f3, children: <Widget>[
+                ...trailing,
+                if (onClose != null)
+                  AstrGlassTile(
+                      icon: closeIcon!,
+                      label: 'Close',
+                      tone: AstrTone.spaceGrey,
+                      size: AstrTileSize.sm,
+                      onPressed: onClose),
+              ]),
             ])),
       ]);
 }
