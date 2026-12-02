@@ -63,7 +63,10 @@ export const DOCS_GROUPS = [
   },
   {
     name: "Navigation",
-    links: [{ href: "/components/nav-bar", label: "Nav bar" }],
+    links: [
+      { href: "/components/nav-bar", label: "Nav bar" },
+      { href: "/components/night-calendar", label: "Night calendar" },
+    ],
   },
   {
     name: "Indicators",

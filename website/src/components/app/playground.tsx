@@ -7,7 +7,6 @@ import { AppButton, AppIconTile, type GlyphName } from "./app-icons";
 import { AppToggle } from "./app-toggle";
 import { AppTextField } from "./app-text-field";
 import { AppNavBar, type NavTab } from "./app-nav-bar";
-import { AppNightCalendarPreview } from "./app-night-calendar";
 import { TONE_LABEL, dartTone, type Tone } from "./tokens";
 import { AppCloudCoverGraph, AppConditionsGraph } from "./app-graphs";
 import { AppObjectGraph } from "./app-object-graph";
@@ -206,13 +205,6 @@ const CONFIGS: Record<string, Config> = {
       v.variant === "bottom"
         ? `AstrNavBar(\n  tabs: navTabs, // Home, Objects, Forecast, Settings\n  currentIndex: ${["home", "objects", "forecast", "settings"].indexOf(String(v.active))},\n  onSelect: (int i) {},${v.action ? "\n  actionIcon: Ionicons.map,\n  actionLabel: 'Sky map',\n  onAction: () {}," : ""}\n)`
         : `AstrTopBar(\n  location: '${v.longName ? LONG_PLACE : "Current Location"}', // one line; ends in an ellipsis when it does not fit\n  date: 'Oct 10',\n  logo: const AssetImage('assets/icons/astr/logo.png'),\n  locationIcon: Ionicons.location,\n  previousIcon: Ionicons.chevron_back,\n  nextIcon: Ionicons.chevron_forward,\n)`,
-  },
-  "night-calendar": {
-    controls: [],
-    initial: {},
-    preview: () => <AppNightCalendarPreview />,
-    react: () => "<AppNightCalendarPreview />",
-    flutter: () => "AstrCalendar(\n  selected: selected,\n  today: today,\n  first: first,\n  last: last,\n  previousIcon: Ionicons.chevron_back,\n  nextIcon: Ionicons.chevron_forward,\n  onSelect: selectDay,\n)",
   },
   toggle: {
     controls: [

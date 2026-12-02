@@ -27,11 +27,7 @@ export const meta = {
 
 <Playground name="nav-bar" />
 
-The date button opens a month calendar in the shared sheet. It opens on the selected night, with month arrows available wherever the selection range crosses a month boundary. Filled glass marks the selected night and a dot marks today. Dates outside the selection range are dimmed. Tap a date to select its evening and close the sheet.
-
-The calendar and the date stepper use today at the observing place as the centre of their range.
-
-<Playground name="night-calendar" />
+The date button opens the [Night calendar](/components/night-calendar). The calendar and the date stepper use today at the observing place as the centre of their range.
 
 </DocSection>
 
@@ -62,7 +58,6 @@ AstrTopBar(
 )`} />
 
 <DartExcerpt file="content/flutter/astr_nav.dart" symbols={["AstrNavTab", "AstrNavBar", "_AstrNavItem", "_astrBarPath", "_AstrNavBarPainter", "AstrTopBar"]} />
-<DartExcerpt file="content/flutter/astr_calendar.dart" symbols={["AstrCalendar", "_AstrCalendarState"]} />
 
 <SourceExcerpt file="lib/app/router/scaffold_with_nav_bar.dart" symbols={["ScaffoldWithNavBar"]} />
 <SourceExcerpt file="lib/app/router/night_picker_sheet.dart" symbols={["NightPickerSheet"]} />
@@ -73,8 +68,6 @@ AstrTopBar(
 <AppNavBar variant="top" />`} />
 
 <ReactExcerpt file="src/components/app/app-nav-bar.tsx" symbols={["barPath", "AppNavBar", "NavItem"]} />
-<ReactExcerpt file="src/components/app/app-night-calendar.tsx" symbols={["AppNightCalendar", "AppNightCalendarPreview"]} />
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-calendar", ".app-calendar-head", ".app-calendar-scroll", ".app-calendar-grid", ".app-calendar-day", ".app-calendar-day[data-today]::after"]} />
 
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-navbar", ".app-navbar.is-bottom > svg", ".app-navbar-items", ".app-navbar-gap", ".app-tile.is-round", ".app-navbar-tab", ".app-navbar-tab[data-active] .app-micro", ".app-navbar-action", ".app-navbar.is-top", ".app-navbar-date", ".app-navbar-loc", ".app-button.is-rounded", ".app-button.is-rounded.is-sm"]} />
 </CodeTabs>

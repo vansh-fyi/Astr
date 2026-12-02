@@ -7,6 +7,7 @@ import { AppChoiceGroup, AppHitTarget, AppFocusRing, AppHourlyList, AppListRow, 
 import { AppDialog, AppSheet, AppStatus, AppToast, type StatusKind } from "./app-feedback";
 import { AppGraphChrome } from "./app-graph-chrome";
 import { AppConditionsGraph, AppLegend, type LegendKind } from "./app-graphs";
+import { AppNightCalendarPreview } from "./app-night-calendar";
 import { AppStartup } from "./app-widgets";
 import { dartTone, TONE_LABEL, type Tone } from "./tokens";
 
@@ -115,6 +116,13 @@ const legendItems: { label: string; kind: LegendKind }[] = [
 ];
 
 export const COMPONENT_CONFIGS: Record<string, Config> = {
+  "night-calendar": {
+    controls: [],
+    initial: {},
+    preview: () => <AppNightCalendarPreview />,
+    react: () => "<AppNightCalendarPreview />",
+    flutter: () => "AstrCalendar(\n  selected: selected,\n  today: today,\n  first: first,\n  last: last,\n  previousIcon: Ionicons.chevron_back,\n  nextIcon: Ionicons.chevron_forward,\n  onSelect: selectDay,\n)",
+  },
   theme: {
     controls: [{ kind: "toggle", key: "body", label: "Body text" }], initial: { body: true }, column: true,
     preview: (v) => <AppTheme><div className="app-screen-body"><span className="app-title">Astr at night</span>{v.body && <p className="app-body">Dark ground, shared text and colour roles.</p>}</div></AppTheme>,

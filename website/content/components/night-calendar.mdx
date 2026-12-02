@@ -1,0 +1,75 @@
+export const meta = {
+  title: "Night calendar",
+  group: "Components",
+  description: "A month grid for selecting an observing night within inclusive date bounds.",
+  sections: [
+    { id: "preview", title: "Preview" },
+    { id: "variants", title: "Variants" },
+    { id: "implementation", title: "Implementation" },
+    { id: "api", title: "API reference" },
+    { id: "tokens", title: "Design tokens" },
+    { id: "timing", title: "Timing" },
+  ],
+};
+
+<DocSection id="preview" title="Preview">
+
+Use the calendar when the person needs to pick an observing night by date. Use the top bar's date stepper for single-night moves and [List row](/components/list-row) for saved places. In Astr, the date button opens the calendar in a content-fit [Sheet](/components/sheet).
+
+<Gallery><ComponentPreview name="night-calendar" /></Gallery>
+
+</DocSection>
+
+<DocSection id="variants" title="Variants">
+
+The sheet opens on the selected night. Move the month forward to see the disabled next arrow and dates outside the selectable range. Filled glass marks the selection, and a dot marks today. A date button announces its full date, including today where applicable. Choosing a date closes the sheet.
+
+<Playground name="night-calendar" />
+
+</DocSection>
+
+<DocSection id="implementation" title="Implementation">
+
+Use the date at the observing place for today and for the inclusive bounds. The Flutter calendar emits a civil date. The app's sheet converts it to the evening of that date using the same observing-night rule as the stepper and Forecast. The web example represents civil dates with UTC date fields.
+
+<CodeTabs labels={["React", "Flutter"]} second={<>
+  <DartExcerpt file="content/flutter/astr_calendar.dart" symbols={["AstrCalendar", "_AstrCalendarState"]} />
+  <SourceExcerpt file="lib/app/router/night_picker_sheet.dart" symbols={["NightPickerSheet"]} />
+</>}>
+  <ReactExcerpt file="src/components/app/app-night-calendar.tsx" symbols={["civilDate", "AppNightCalendar", "AppNightCalendarPreview"]} />
+  <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-calendar", ".app-calendar-head", ".app-calendar-scroll", ".app-calendar-grid", ".app-calendar-day", ".app-calendar-day[data-today]::after"]} />
+</CodeTabs>
+
+</DocSection>
+
+<DocSection id="api" title="API reference">
+
+<DocTable head={["React prop", "Flutter parameter", "Meaning"]} rows={[
+  ["selected", "selected", "Selected civil date and starting month. If outside the allowed range, open on the nearest permitted month."],
+  ["today", "today", "Civil date marked by a dot and the accessible label Today."],
+  ["first, last", "first, last", "Inclusive bounds. Dates outside them remain visible without a selection action."],
+  ["onSelect", "onSelect", "Called with the chosen civil date. The caller applies it and owns sheet dismissal."],
+  ["built-in chevrons", "previousIcon, nextIcon", "Compact month controls. Each disables at its corresponding bound."],
+]} />
+
+Flutter uses the app locale for month and weekday labels and for the start of the week. The React example uses English and starts on Sunday.
+
+</DocSection>
+
+<DocSection id="tokens" title="Design tokens">
+
+<DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
+  ["Date and month touch targets", "--spacing-f55", "AstrSize.touchTarget", "A full target around each compact date or month button. The seven date columns scroll horizontally when the sheet is narrower than their combined width."],
+  ["Drawn controls", "--spacing-f34, --radius-f13", "AstrSize.controlCompact, AstrRadius.f13", "Compact rounded glass date buttons and compact icon tiles for month navigation."],
+  ["Selected and available dates", "deep-space-200, space-grey-300", "AstrTone.deepSpace, AstrTone.spaceGrey", "Filled glass marks the selected date. Available dates use neutral glass."],
+  ["Today marker", "--spacing-f3, --spacing-f5", "AstrSpace.f3, AstrSpace.f5", "A dot below the date, with a spoken Today label."],
+  ["Labels", "--text-s-1, --text-s-2", "AstrText.labelMd, AstrText.labelSm", "Month title and dates at step −1. Weekday headings at step −2."],
+]} />
+
+</DocSection>
+
+<DocSection id="timing" title="Timing">
+
+<DocTiming none="Month changes are immediate. The shared button and tile handle interaction motion, and the sheet handles opening and dismissal." />
+
+</DocSection>
