@@ -137,6 +137,36 @@ the retrieved copy (or update the pin deliberately and record why). Tolerances,
 fixed before the comparison: 1 arcsec great-circle separation with IERS UT1,
 20 arcsec with the UT1 = UTC policy, 0.05 km in distance.
 
+### Phase 11 position reference
+
+The new position reference uses the bundled DE442s, the same NAIF leap-second
+and planetary constants kernels, and the dated NAIF ITRF93 kernel generated
+2026-12-01. Its measured orientation ends at 2026-12-01 00:00 UTC. The
+original reference above remains available as the earlier checkpoint.
+
+Use Python 3.14 and the exact `requirements.txt` versions. Before installing,
+verify the selected wheels against the SHA-256 digests on their official PyPI
+version pages. The macOS arm64 wheels used here were:
+
+| Wheel | SHA-256 |
+| --- | --- |
+| `spiceypy-8.2.0-cp314-cp314-macosx_11_0_arm64.whl` | `f356e910bc5a080a898e234c077cd7b500e29bd81215f8063d27698d48a6b55d` |
+| `numpy-2.5.4-cp314-cp314-macosx_14_0_arm64.whl` | `956555e0603a4d38019ae6925711cb9dc43195c076a928accf7ea5d50bddfe53` |
+| `pyerfa-2.0.1.5-cp39-abi3-macosx_11_0_arm64.whl` | `be1aeb70390dd03a34faf96749d5cabc58437410b4aab7213c512323932427df` |
+
+With those wheels in a scratch directory, install only the verified files with
+`python -m pip install --no-index --no-deps /path/to/verified-wheels/*.whl`
+inside the reference virtual environment. The reported Python version is
+embedded in the fixture, so byte comparisons use Python 3.14.6.
+
+```sh
+curl --fail --location https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/earth_000101_270227_261201.bpc -o /tmp/astr-phase11-eop.bpc
+/tmp/astr-spice-validation/bin/python scripts/ephemeris/generate_phase11_topocentric_reference.py assets/ephemeris/de442s.bsp /tmp/astr-naif0012.tls /tmp/astr-pck00011.tpc /tmp/astr-phase11-eop.bpc /tmp/astr-phase11-position-reference.json
+cmp test/fixtures/ephemeris/phase11_topocentric_reference.json /tmp/astr-phase11-position-reference.json
+dart run scripts/ephemeris/validate_phase11_topocentric.dart assets/ephemeris/de442s.bsp test/fixtures/ephemeris/phase11_topocentric_reference.json
+flutter test --no-pub test/features/astronomy/data/jpl_astro_engine_test.dart
+```
+
 ## Rise and set events (independent check)
 
 `lib/core/engine/ephemeris/horizon_events.dart` defines the event altitudes

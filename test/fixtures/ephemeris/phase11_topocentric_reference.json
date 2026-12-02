@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "sources": {
+    "kernel": {
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp",
+      "bytes": 32701440,
+      "sha256": "54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c"
+    },
+    "lsk": {
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls",
+      "bytes": 5257,
+      "sha256": "678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b"
+    },
+    "pck": {
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc",
+      "bytes": 131226,
+      "sha256": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1"
+    },
+    "eop": {
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/earth_000101_270227_261201.bpc",
+      "bytes": 5172224,
+      "sha256": "28a5b2360c908a281ede7292c5ae0679c38d65da1d250956cfea3a2ed3bff882",
+      "measuredThroughUtc": "2026-12-01T00:00:00Z",
+      "coverageStartTdb": "2000 JAN 01 00:01:04.183 TDB",
+      "coverageEndTdb": "2027 FEB 27 00:01:09.185 TDB",
+      "commentUrl": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/earth_000101_270227_261201.cmt"
+    }
+  },
+  "reference": {
+    "spiceypy": "8.2.0",
+    "toolkit": "CSPICE_N0067",
+    "python": "3.14.6",
+    "method": "CSPICE azlcpo ELLIPSOID, ITRF93, CN+S, WGS84 georec",
+    "units": {
+      "direction": "degrees",
+      "distance": "km",
+      "lightTime": "seconds"
+    }
+  },
+  "ellipsoid": {
+    "equatorialRadiusKm": 6378.137,
+    "flattening": 0.0033528106647474805
+  },
+  "tolerance": {
+    "measuredUt1Arcsec": 1.0,
+    "utcVerifiedHeightArcsec": 20.0,
+    "measuredDistanceKm": 0.05
+  },
+  "cases": [
+    {
+      "target": 301,
+      "utc": "2026-07-15T12:00:00Z",
+      "latitude": -16.5,
+      "longitude": 180.0,
+      "heightMetres": 0.0,
+      "receptionTdbSeconds": 837388869.1837181,
+      "emissionTdbSeconds": 837388867.9516402,
+      "altitudeDegrees": -72.96160391569921,
+      "azimuthDegrees": 284.5988604187276,
+      "distanceKm": 369367.6360446968,
+      "lightTimeSeconds": 1.2320778131272963
+    }
+  ]
+}

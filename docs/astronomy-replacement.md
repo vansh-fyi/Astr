@@ -102,6 +102,10 @@ Results against predeclared limits: **0.43″** maximum separation with IERS UT1
 
 **Next gate.** Define refraction and the rise/set event (standard altitude, upper limb, polar and circumpolar outcomes as typed results) and validate events against an independent reference; qualify the centre supplements; then implement `IObservingEphemeris` on this chain and migrate callers.
 
+### Phase 11 active position tracer
+
+On 2026-07-15 at 12:00 UTC the bundled `JplAstroEngine` uses TAI − UTC of 37 s, UT1 = UTC and a WGS84 site at latitude −16.5°, longitude 180° and ellipsoidal height 0 m. Its Moon direction differs by **0.3103″** from the CSPICE `azlcpo` reference for the same Moon and site, inside the 20″ limit. CSPICE independently calculates reception light time and stellar aberration using reconstructed ITRF93 orientation. At the chain level the topocentric distance differs by 0.00285 km. The adapter exposes geocentric distance in AU. Both calculations use the identical DE442s input. This measures the agreement of the topocentric models against independently implemented geometry. [Reproduction](../scripts/ephemeris/README.md#phase-11-position-reference)
+
 ## Events and refraction — 2026-10-12
 
 **Definitions (proposal for owner review, common almanac practice).** Geometric topocentric centre altitude crosses −0.8333° for the Sun (34′ refraction plus 16′ semidiameter), −34′ minus the topocentric semidiameter for the Moon (upper limb on the refracted horizon, radius 1,737.4 km) and −34′ for planets and stars. A window returns events in time order, or *always above* or *always below*; never a null. Displayed altitude may add Sæmundsson refraction (1010 hPa, 10 °C), which is not used for event altitudes.

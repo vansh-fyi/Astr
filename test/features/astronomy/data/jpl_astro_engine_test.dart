@@ -16,6 +16,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 
+import '../../../../scripts/ephemeris/validate_phase11_topocentric.dart'
+    show positionErrorArcsec;
+
 Map<String, dynamic> _fixture(String name) =>
     jsonDecode(File('test/fixtures/ephemeris/$name').readAsStringSync()) as Map<String, dynamic>;
 
@@ -29,6 +32,23 @@ void main() {
   setUpAll(() async {
     kernel = await BundledKernel.load(rootBundle);
     sut = JplAstroEngine(loadKernel: () async => kernel);
+  });
+
+  test('the bundled engine Moon direction matches CSPICE at the nominal site', () async {
+    final Map<String, dynamic> fixture = _fixture('phase11_topocentric_reference.json');
+    final Map<String, dynamic> reference =
+        (fixture['cases'] as List<dynamic>).single as Map<String, dynamic>;
+    expect(JplObservingEphemeris.naifId(CelestialBody.moon), reference['target']);
+    expect(reference['heightMetres'], 0);
+    final CelestialPosition moon = _right(await JplAstroEngine().getPosition(
+      body: CelestialBody.moon,
+      time: DateTime.parse(reference['utc'] as String),
+      latitude: (reference['latitude'] as num).toDouble(),
+      longitude: (reference['longitude'] as num).toDouble(),
+    ));
+    final Map<String, dynamic> tolerance = fixture['tolerance'] as Map<String, dynamic>;
+    expect(positionErrorArcsec(reference, moon.altitude, moon.azimuth),
+        lessThanOrEqualTo(tolerance['utcVerifiedHeightArcsec'] as num));
   });
 
   test('magnitudes and the Moon phase angle match Astronomy Engine', () async {
