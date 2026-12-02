@@ -11,10 +11,13 @@ import 'dart:async';
 
 import 'package:astr/app/router/app_router.dart';
 import 'package:astr/app/router/scaffold_with_nav_bar.dart';
+import 'package:astr/core/design/astr_feedback.dart';
+import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_screen.dart';
 import 'package:astr/core/design/astr_time.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/error/failure.dart';
+import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/core/services/i_location_service.dart';
 import 'package:astr/core/services/location_service_provider.dart';
 import 'package:astr/features/astronomy/presentation/providers/astronomy_provider.dart';
@@ -28,11 +31,11 @@ import 'package:astr/features/dashboard/domain/entities/bortle_scale.dart';
 import 'package:astr/features/dashboard/presentation/providers/bortle_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
-import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/forecast/domain/entities/daily_forecast.dart';
 import 'package:astr/features/forecast/presentation/providers/forecast_provider.dart';
 import 'package:astr/features/profile/presentation/providers/settings_provider.dart';
 import 'package:astr/features/profile/presentation/providers/tos_provider.dart';
+import 'package:astr/features/profile/presentation/providers/user_locations_provider.dart';
 import 'package:astr/features/splash/domain/entities/launch_result.dart';
 import 'package:astr/features/splash/presentation/providers/initialization_provider.dart';
 import 'package:astr/features/splash/presentation/providers/smart_launch_provider.dart';
@@ -44,6 +47,8 @@ import 'package:fpdart/fpdart.dart';
 import 'package:go_router/go_router.dart';
 import 'package:timezone/data/latest.dart' as tz;
 
+import '../../features/profile/presentation/widgets/location_options_sheet_test.dart'
+    show LocationsSpy;
 import '../../navigation/navigation_test.dart'
     show
         FakeAstrContextNotifier,
@@ -101,6 +106,15 @@ class _Store implements LastLocationStore {
 
   @override
   Future<void> write(LastLocation value) async {}
+}
+
+class _ManualLocations extends LocationsSpy {
+  @override
+  Future<void> addLocation({
+    required String name,
+    required double latitude,
+    required double longitude,
+  }) async {}
 }
 
 const StartupState _finding = StartupState(stage: StartupStage.findingLocation);
@@ -429,7 +443,7 @@ void main() {
     await _end(tester, container);
   });
 
-  testWidgets('a denied location opens the shell recovery, not a forced setup screen',
+  testWidgets('the recovery dialog stays off manual entry and returns only if a place is still needed',
       (WidgetTester tester) async {
     final ProviderContainer container = await _pump(tester, <Override>[
       ..._shell(observer: false),
@@ -439,11 +453,45 @@ void main() {
       geocodingRepositoryProvider.overrideWithValue(_Geocoder()),
       lastLocationStoreProvider.overrideWithValue(_Store()),
       tosNotifierProvider.overrideWith(() => _Terms(accepted: true)),
+      userLocationsNotifierProvider.overrideWith(_ManualLocations.new),
     ]);
     await _settle(tester);
     expect(container.read(initializationNotifierProvider).usable, isTrue);
     expect(_path(container), '/');
     expect(find.text('Choose location'), findsOneWidget);
+
+    Future<void> openManualEntry() async {
+      await tester.tap(find.text('Choose location'));
+      await _elapse(tester, 550);
+      await tester.tap(find.text('Enter location manually'));
+      await _elapse(tester, 550);
+      expect(find.text('Add Location'), findsOneWidget);
+      expect(find.byType(AstrDialog), findsNothing);
+      expect(
+          find.text('Enter coordinates manually').hitTestable(), findsOneWidget);
+    }
+
+    await openManualEntry();
+    container.read(goRouterProvider).pop();
+    await _elapse(tester, 550);
+    expect(find.text('Choose location'), findsOneWidget);
+
+    await openManualEntry();
+    await tester.tap(find.text('Enter coordinates manually'));
+    await tester.pump();
+    Finder field(String label) => find.descendant(
+        of: find.widgetWithText(AstrGlassTextField, label),
+        matching: find.byType(TextField));
+    await tester.enterText(field('Name'), 'Hill');
+    await tester.enterText(field('Latitude'), '1');
+    await tester.enterText(field('Longitude'), '2');
+    await tester.ensureVisible(find.text('Save Location'));
+    await tester.tap(find.text('Save Location'));
+    await _elapse(tester, 550);
+    expect(find.text('Add Location'), findsNothing);
+    expect(find.byType(AstrDialog), findsNothing);
+    expect(
+        container.read(astrContextProvider).requireValue.location.name, 'Hill');
     await _end(tester, container);
   });
 }

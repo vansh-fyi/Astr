@@ -156,8 +156,10 @@ barrier, Escape and back do nothing. **Try again** makes an explicit
 current-location attempt (`refreshLocation(origin: explicitCurrent)`) and closes
 the dialog; if the attempt ends in fallback choice again the dialog opens again.
 **Choose location** opens the location sheet through `showObserverPickerSheet`;
-when the sheet closes and the phase is still fallback choice required the dialog
-returns, and when a place was chosen it does not. The host presents only while the
+closing the sheet without a choice returns to the dialog. **Enter location manually**
+opens Add Location above the navigation shell so recovery dialogs wait while the
+form is open. Going back without choosing a place resumes recovery if a place is
+still required. The host presents only while the
 shell route is current and never twice at once; it shares the dialog queue with the
 GPS-off reminder, so only one is open and the reminder waits (the shell does not
 count as current under a dialog). The shell no longer draws inline status text for

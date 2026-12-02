@@ -49,7 +49,8 @@ class LocationSheet extends ConsumerWidget {
     void enterManually() {
       final GoRouter router = GoRouter.of(context);
       Navigator.pop(context);
-      router.push('/settings/locations/add');
+      // The shell's recovery dialogs wait while Add Location covers it.
+      router.push('/add-location');
     }
 
     return AstrSheet(

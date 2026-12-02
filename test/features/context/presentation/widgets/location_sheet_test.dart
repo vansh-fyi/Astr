@@ -78,7 +78,7 @@ void main() {
                       context: context, builder: (_) => const LocationSheet()),
                   child: const Text('Open location')))),
       GoRoute(
-          path: '/settings/locations/add',
+          path: '/add-location',
           builder: (BuildContext context, GoRouterState state) =>
               const Scaffold(body: Text('Manual search'))),
     ]);
