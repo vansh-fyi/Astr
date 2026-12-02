@@ -280,7 +280,9 @@ void main() {
         expect(centres[0].dx + centres[3].dx, closeTo(centre * 2, 0.001));
         expect(centres[1].dx + centres[2].dx, closeTo(centre * 2, 0.001));
         expect(centres[1].dx - centres[0].dx,
-            closeTo(centres[3].dx - centres[2].dx, 0.001));
+            closeTo(AstrSize.touchTarget, 0.001));
+        expect(centres[3].dx - centres[2].dx,
+            closeTo(AstrSize.touchTarget, 0.001));
         final List<double> positions = centres.map((Offset point) => point.dx).toList();
         originalCentres ??= positions;
         expect(positions, originalCentres);
