@@ -1,10 +1,16 @@
 # Session handoff — 2026-10-11
 
-## Phase 10 follow-up — 2026-12-02
+## Phase 10 complete — 2026-12-02
+
+The owner confirmed the simulator checklist passed. Phase 10 is closed. The [reconciliation ledger](phase-10-reconciliation.md#closeout--2026-12-02) records the final test and documentation evidence. The design system now gives the [Night calendar](../website/content/components/night-calendar.mdx) its own component page and records its use in the nav bar, button and sheet docs.
+
+Phase 11, Astronomy Contract Completion, is ready for planning. It owns typed rise/set outcomes, observer/time/frame conventions at the engine boundary and independent reference comparisons. Wider weather coverage and final physical-device qualification remain in Phases 19 and 20.
+
+## Earlier Phase 10 follow-up — 2026-12-02
 
 All 12 plans are built. The Atmospherics graph now fills its plot width, and Home pull-to-refresh keeps a manual place and night. The calendar uses the observing place's date for its bounds. Both recovery dialogs wait behind detail screens, overlapping GPS requests share one device attempt, and deletion feedback reports a return to current location only after a successful device fix.
 
-The owner kept Phase 10 open for simulator acceptance. Astr built and launched on the booted iPhone 17 simulator, but interactive access was denied. The live follow-up covers the calendar, manual location recovery, the Atmospherics plot, pull-to-refresh, earlier startup and reconnect findings, and mobile accessibility. The checklist is in the local Phase 10 UAT record. Forecast coverage stays in Phase 19 and physical-device release qualification stays in Phase 20.
+At this earlier checkpoint, Astr built and launched on the booted iPhone 17 simulator, and the owner kept interactive acceptance open. The owner subsequently confirmed the checklist passed, as recorded above.
 
 The Flutter suite reported 1,514 passed and 12 skipped. The final two test files reran after the last cleanup and all 21 tests passed. Analysis on the changed Flutter files was clean. TypeScript, website lint, both builds, static checks with all 91 source copies, and production HTTP and console checks passed. The conditions graph was inspected in desktop and phone-width browser captures. The browser GPS dialog returned focus to its trigger.
 

@@ -1,5 +1,15 @@
 # Phase 10 reconciliation and evidence
 
+## Closeout — 2026-12-02
+
+All 12 plans are complete. The owner confirmed the [Phase 10 simulator checklist](../.planning/phases/10-current-baseline-and-runtime-consistency/10-UAT.md#2026-12-02-simulator-acceptance). This confirmation covers the simulator scenarios. Phase 20 retains physical Android and iOS release qualification. The wider forecast coverage request stays in Phase 19.
+
+- The [Night calendar](../website/content/components/night-calendar.mdx) has a dedicated page with an interactive preview, the actual React and Flutter sources, date-bound and accessibility contracts, and a token table. The component index and navigation link to it.
+- The [Nav bar](../website/content/components/nav-bar.mdx) documents the mirrored tab positions and 55 dp touch targets. The [Button](../website/content/components/button.mdx) and [Sheet](../website/content/components/sheet.mdx) pages cover the accessible date label and body inset used by the calendar. The [Dialog](../website/content/components/dialog.mdx) and [Conditions graph](../website/content/components/conditions-graph.mdx) pages record the current recovery and graph behaviour.
+- All 17 shared Flutter files match their website versions byte for byte. All 91 source copies match the repository.
+- The full Flutter suite passed with 1,515 tests and 12 skips. Analysis was clean across the eight calendar, navigation and shared-control files checked for closeout.
+- TypeScript, lint, webpack and Turbopack builds, static docs checks, and production HTTP and console checks passed. The calendar preview opened, moved across a month boundary and selected a date at desktop, phone and narrow widths. The desktop and narrow screenshots were inspected.
+
 Updated 2026-11-02 (plan 10-12). This ledger separates implementation, automated checks and visual/device acceptance. It is not a release qualification claim. Sections run in plan order; the last one, "Plan 10-12", holds the phase closure matrix, the fresh full-suite and analysis results and the page-by-page disposition of the existing documentation pass.
 
 ## Current baseline
