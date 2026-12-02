@@ -72,31 +72,23 @@ class AstrNavBar extends StatelessWidget {
               Positioned.fill(
                 child: LayoutBuilder(
                   builder: (BuildContext context, BoxConstraints box) {
-                    // Insets and clearance are measured from the drawn tiles.
-                    // Spend spare width on the hit margins before the side gaps.
+                    // Measure the centre clearance from the drawn tiles.
                     const double target = AstrSize.touchTarget;
                     final double spare = box.maxWidth - tabs.length * target;
                     final double clearance = spare.clamp(
                         AstrSpace.f55, AstrSpace.f89 - _hitSlop);
-                    final double inset = ((spare - clearance) / 2)
-                        .clamp(0, AstrSpace.f21 - _hitSlop / 2);
-                    final double slot =
-                        ((box.maxWidth - clearance - inset * 2) / tabs.length)
-                            .clamp(0, target);
+                    final double slot = ((box.maxWidth - clearance) / tabs.length)
+                        .clamp(0, target);
                     Widget fit(int i) => SizedBox(width: slot, child: tab(i));
-                    return Padding(
-                      padding: EdgeInsets.symmetric(horizontal: inset),
-                      child: Row(
-                        children: <Widget>[
-                          fit(0),
-                          const Spacer(),
-                          fit(1),
-                          SizedBox(width: clearance),
-                          fit(2),
-                          const Spacer(),
-                          fit(3),
-                        ],
-                      ),
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        fit(0),
+                        fit(1),
+                        SizedBox(width: clearance),
+                        fit(2),
+                        fit(3),
+                      ],
                     );
                   },
                 ),

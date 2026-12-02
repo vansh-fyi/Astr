@@ -636,14 +636,9 @@
   inset: 0;
   display: flex;
   align-items: center;
-  padding-inline: clamp(0rem, calc((var(--nav-spare) - var(--nav-clearance)) / 2), calc(var(--spacing-f21) - var(--nav-hit-slop) / 2));
+  justify-content: center;
 }
-/* Equal tab slots keep the visible centers independent of label width. */
-.app-navbar-items > :nth-child(2),
-.app-navbar-items > :nth-child(5) { margin-inline-start: auto; }
-/* Percentages in flex-basis resolve against the padded row, so bound the
-   clearance from its content width after padding has used the spare width. */
-.app-navbar-gap { flex: 0 0 clamp(var(--spacing-f55), calc(100% - var(--spacing-f55) * 4), calc(var(--spacing-f89) - var(--nav-hit-slop))); }
+.app-navbar-gap { flex: 0 0 var(--nav-clearance); }
 .app-navbar-action { position: absolute; left: 50%; top: calc(var(--spacing-f55) / -2); transform: translateX(-50%); }
 .app-navbar-action:hover { transform: translate(-50%, calc(var(--spacing-f3) * -1)); }
 /* The header has no bar of its own: each control is its own glass and sits on the sky, at the column's edges. */
