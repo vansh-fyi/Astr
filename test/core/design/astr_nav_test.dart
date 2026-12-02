@@ -240,6 +240,60 @@ void main() {
     });
   });
 
+  testWidgets('bottom tabs mirror around the notch and keep their tap margins',
+      (WidgetTester tester) async {
+    const List<AstrNavTab> tabs = <AstrNavTab>[
+      AstrNavTab(label: 'Home', icon: Icons.home),
+      AstrNavTab(label: 'Objects in the catalogue', icon: Icons.star),
+      AstrNavTab(label: 'Forecast', icon: Icons.cloud),
+      AstrNavTab(label: 'Settings and preferences', icon: Icons.settings),
+    ];
+    final List<int> selections = <int>[];
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.devicePixelRatio = 1;
+    for (final double width in <double>[294, 377]) {
+      tester.view.physicalSize = Size(width, 844);
+      List<double>? originalCentres;
+      for (final double scale in <double>[1, 2]) {
+        await tester.pumpWidget(MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(size: Size(width, 844),
+                textScaler: TextScaler.linear(scale)),
+            child: Scaffold(
+              body: AstrNavBar(
+                tabs: tabs,
+                currentIndex: 0,
+                onSelect: selections.add,
+                actionIcon: Icons.map,
+              ),
+            ),
+          ),
+        ));
+        final double centre = tester
+            .getCenter(find.widgetWithIcon(AstrGlassTile, Icons.map))
+            .dx;
+        final List<Offset> centres = <Offset>[
+          for (final AstrNavTab tab in tabs)
+            tester.getCenter(find.widgetWithIcon(AstrGlassTile, tab.icon)),
+        ];
+        expect(centres[0].dx + centres[3].dx, closeTo(centre * 2, 0.001));
+        expect(centres[1].dx + centres[2].dx, closeTo(centre * 2, 0.001));
+        expect(centres[1].dx - centres[0].dx,
+            closeTo(centres[3].dx - centres[2].dx, 0.001));
+        final List<double> positions = centres.map((Offset point) => point.dx).toList();
+        originalCentres ??= positions;
+        expect(positions, originalCentres);
+
+        selections.clear();
+        for (final Offset point in centres) {
+          await tester.tapAt(point + const Offset(AstrSpace.f21, 0));
+        }
+        expect(selections, <int>[0, 1, 2, 3]);
+      }
+    }
+  });
+
   group('AstrNavBar tab label timing', () {
     Future<AnimatedDefaultTextStyle> label(WidgetTester tester, {required bool still}) async {
       await tester.pumpWidget(

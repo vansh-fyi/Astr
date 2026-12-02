@@ -45,6 +45,8 @@ class AstrNavBar extends StatelessWidget {
   final VoidCallback? onAction;
 
   static const double height = AstrSpace.f89;
+  static const double _hitSlop =
+      AstrSize.touchTarget - AstrSize.controlCompact;
 
   @override
   Widget build(BuildContext context) {
@@ -68,28 +70,35 @@ class AstrNavBar extends StatelessWidget {
                 ),
               ),
               Positioned.fill(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f21),
-                  // Each tab gets at most a quarter of the room beside the notch, so a
-                  // long label at a large text size truncates instead of overflowing.
-                  child: LayoutBuilder(
-                    builder: (BuildContext context, BoxConstraints box) {
-                      final double slot = (box.maxWidth - AstrSpace.f89) / 4;
-                      Widget fit(int i) => ConstrainedBox(constraints: BoxConstraints(maxWidth: slot), child: tab(i));
-                      // Home and Settings hold the edges; Objects and Forecast sit beside the notch.
-                      return Row(
+                child: LayoutBuilder(
+                  builder: (BuildContext context, BoxConstraints box) {
+                    // Insets and clearance are measured from the drawn tiles.
+                    // Spend spare width on the hit margins before the side gaps.
+                    const double target = AstrSize.touchTarget;
+                    final double spare = box.maxWidth - tabs.length * target;
+                    final double clearance = spare.clamp(
+                        AstrSpace.f55, AstrSpace.f89 - _hitSlop);
+                    final double inset = ((spare - clearance) / 2)
+                        .clamp(0, AstrSpace.f21 - _hitSlop / 2);
+                    final double slot =
+                        ((box.maxWidth - clearance - inset * 2) / tabs.length)
+                            .clamp(0, target);
+                    Widget fit(int i) => SizedBox(width: slot, child: tab(i));
+                    return Padding(
+                      padding: EdgeInsets.symmetric(horizontal: inset),
+                      child: Row(
                         children: <Widget>[
                           fit(0),
                           const Spacer(),
                           fit(1),
-                          const SizedBox(width: AstrSpace.f89),
+                          SizedBox(width: clearance),
                           fit(2),
                           const Spacer(),
                           fit(3),
                         ],
-                      );
-                    },
-                  ),
+                      ),
+                    );
+                  },
                 ),
               ),
               if (actionIcon != null)
@@ -126,40 +135,44 @@ class _AstrNavItem extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: AstrSpace.f3,
-          children: <Widget>[
-            AstrGlassTile(
-              icon: tab.icon,
-              label: tab.label,
-              size: AstrTileSize.sm,
-              tone: active ? AstrTone.deepSpace : AstrTone.spaceGrey,
-              selected: active,
-              onPressed: onTap,
-            ),
-            ExcludeSemantics(
-              child: AnimatedDefaultTextStyle(
-                // Colour and glow have no distance, so they take step f21 and
-                // keep it under reduced motion, as `.app-navbar-tab` does.
-                duration: AstrTime.f21,
-                curve: AstrCurves.orbitOut,
-                style: AstrText.micro.copyWith(
-                  color: active ? AstrRoles.text : AstrRoles.muted,
-                  shadows: active
-                      ? <Shadow>[
-                          Shadow(
-                              color: AstrRoles.accent,
-                              blurRadius: AstrSpace.f13,
-                              offset: const Offset(0, AstrSpace.f1)),
-                          Shadow(color: AstrRoles.text.withValues(alpha: Mag.m3), blurRadius: AstrSpace.f1),
-                        ]
-                      : null,
-                ),
-                child: Text(tab.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AstrSize.touchTarget),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: AstrSpace.f3,
+            children: <Widget>[
+              AstrGlassTile(
+                icon: tab.icon,
+                label: tab.label,
+                size: AstrTileSize.sm,
+                tone: active ? AstrTone.deepSpace : AstrTone.spaceGrey,
+                selected: active,
+                onPressed: onTap,
               ),
-            ),
-          ],
+              ExcludeSemantics(
+                child: AnimatedDefaultTextStyle(
+                  // Colour and glow have no distance, so they take step f21 and
+                  // keep it under reduced motion, as `.app-navbar-tab` does.
+                  duration: AstrTime.f21,
+                  curve: AstrCurves.orbitOut,
+                  style: AstrText.micro.copyWith(
+                    color: active ? AstrRoles.text : AstrRoles.muted,
+                    shadows: active
+                        ? <Shadow>[
+                            Shadow(
+                                color: AstrRoles.accent,
+                                blurRadius: AstrSpace.f13,
+                                offset: const Offset(0, AstrSpace.f1)),
+                            Shadow(color: AstrRoles.text.withValues(alpha: Mag.m3), blurRadius: AstrSpace.f1),
+                          ]
+                        : null,
+                  ),
+                  child: Text(tab.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
