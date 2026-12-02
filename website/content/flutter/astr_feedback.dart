@@ -281,6 +281,7 @@ class AstrSheet extends StatelessWidget {
       this.onClose,
       this.closeIcon,
       required this.children,
+      this.bodySidePadding = AstrSpace.f21,
       this.footer,
       this.expand = true})
       : assert(onClose == null || closeIcon != null,
@@ -295,6 +296,7 @@ class AstrSheet extends StatelessWidget {
   final VoidCallback? onClose;
   final IconData? closeIcon;
   final List<Widget> children;
+  final double bodySidePadding;
 
   /// Fixed actions under the scrolling body: a hairline above, f21 at the
   /// sides, f34 plus the inset below. The body's own bottom padding drops to
@@ -304,8 +306,8 @@ class AstrSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final EdgeInsets padding = EdgeInsets.only(
-        left: AstrSpace.f21,
-        right: AstrSpace.f21,
+        left: bodySidePadding,
+        right: bodySidePadding,
         bottom: footer == null
             ? AstrSpace.f34 + MediaQuery.paddingOf(context).bottom
             : AstrSpace.f13);

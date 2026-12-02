@@ -443,6 +443,7 @@ class AstrGlassButton extends StatelessWidget {
   const AstrGlassButton({
     super.key,
     required this.label,
+    this.semanticLabel,
     this.icon,
     this.tone = AstrTone.deepSpace,
     this.variant = AstrButtonVariant.filled,
@@ -455,6 +456,7 @@ class AstrGlassButton extends StatelessWidget {
   });
 
   final String label;
+  final String? semanticLabel;
   final IconData? icon;
   final AstrTone tone;
   final AstrButtonVariant variant;
@@ -570,6 +572,7 @@ class AstrGlassButton extends StatelessWidget {
                     Flexible(
                       child: Text(
                         label,
+                        semanticsLabel: semanticLabel,
                         maxLines: wrapLabel ? null : 1,
                         overflow: wrapLabel ? null : TextOverflow.ellipsis,
                         textAlign: wrapLabel ? TextAlign.center : null,

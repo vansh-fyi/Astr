@@ -27,6 +27,10 @@ export const meta = {
 
 <Playground name="nav-bar" />
 
+The date button opens a month calendar in the shared sheet. It opens on the selected night, with month arrows available wherever the selection range crosses a month boundary. Filled glass marks the selected night and a dot marks today. Dates outside the selection range are dimmed. Tap a date to select its evening and close the sheet.
+
+<Playground name="night-calendar" />
+
 </DocSection>
 
 <DocSection id="implementation" title="Implementation" description="The React tab is this site's own component, the same source that draws the preview, styled by the CSS below it. The Flutter tab is the Dart a screen builds it with, from the app's tokens.">
@@ -56,6 +60,7 @@ AstrTopBar(
 )`} />
 
 <DartExcerpt file="content/flutter/astr_nav.dart" symbols={["AstrNavTab", "AstrNavBar", "_AstrNavItem", "_astrBarPath", "_AstrNavBarPainter", "AstrTopBar"]} />
+<DartExcerpt file="content/flutter/astr_calendar.dart" symbols={["AstrCalendar", "_AstrCalendarState"]} />
 
 <SourceExcerpt file="lib/app/router/scaffold_with_nav_bar.dart" symbols={["ScaffoldWithNavBar"]} />
 <SourceExcerpt file="lib/app/router/night_picker_sheet.dart" symbols={["NightPickerSheet"]} />
@@ -66,6 +71,8 @@ AstrTopBar(
 <AppNavBar variant="top" />`} />
 
 <ReactExcerpt file="src/components/app/app-nav-bar.tsx" symbols={["barPath", "AppNavBar", "NavItem"]} />
+<ReactExcerpt file="src/components/app/app-night-calendar.tsx" symbols={["AppNightCalendar", "AppNightCalendarPreview"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-calendar", ".app-calendar-head", ".app-calendar-scroll", ".app-calendar-grid", ".app-calendar-day", ".app-calendar-day[data-today]::after"]} />
 
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-navbar", ".app-navbar.is-bottom > svg", ".app-navbar-items", ".app-navbar-gap", ".app-tile.is-round", ".app-navbar-tab", ".app-navbar-tab[data-active] .app-micro", ".app-navbar-action", ".app-navbar.is-top", ".app-navbar-date", ".app-navbar-loc", ".app-button.is-rounded", ".app-button.is-rounded.is-sm"]} />
 </CodeTabs>
@@ -76,7 +83,7 @@ AstrTopBar(
 
 <DocSection id="api" title="API reference">
 
-<DocNote>The app's date control opens NightPickerSheet, an AstrSheet composition of civil-night list rows. Location also opens through showAstrSheet. The top bar's drawn 34 controls still need the required 55 hit areas; see <a href="/components/focus-and-hit-targets">Focus and hit targets</a>.</DocNote>
+<DocNote>The date control opens NightPickerSheet, an AstrSheet containing AstrCalendar. AstrCalendar takes inclusive civil-date bounds, today, the selected night and a day-selection callback. The sheet converts that day to the evening instant used by the date stepper and Forecast. Location also opens through showAstrSheet.</DocNote>
 
 <DocTable
   head={["React prop", "Flutter parameter", "Type", "Default", "Meaning"]}
@@ -229,6 +236,12 @@ AstrTopBar(
     "Home and Settings at the bar's edges, Objects and Forecast beside the notch",
     "Spacer on each side of the notch",
     "same, through AstrNavBar"
+  ],
+  [
+    "Calendar dates",
+    "compact rounded button, --spacing-f55 targets, --spacing-f3 today dot",
+    "AstrGlassButton, AstrSize.touchTarget, AstrSpace.f3",
+    "AstrCalendar in NightPickerSheet; seven columns scroll sideways if space is tight"
   ]
 ]}
 />

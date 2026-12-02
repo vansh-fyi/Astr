@@ -37,8 +37,9 @@ export const Glyph = ({ name }: { name: GlyphName }) => (
   </svg>
 );
 
-export type TileTone = Tone;
-const toneVar = (tone: Tone): string => `var(--color-${TONE_STOP[tone]})`;
+export type TileTone = Tone | "space-grey";
+const toneVar = (tone: TileTone): string =>
+  tone === "space-grey" ? "var(--color-space-grey-300)" : `var(--color-${TONE_STOP[tone]})`;
 
 /** Glass icon tile. Pass `pressed` for a toggle; `label` is the accessible name. */
 export function AppIconTile({
@@ -78,6 +79,7 @@ export type ButtonVariant = "filled" | "glass" | "outline";
 /** Button. Filled is the default; glass and outline are quieter. */
 export function AppButton({
   glyph,
+  ariaLabel,
   tone = "deep-space",
   variant = "filled",
   size,
@@ -90,6 +92,7 @@ export function AppButton({
   rounded = false,
 }: {
   glyph?: GlyphName;
+  ariaLabel?: string;
   tone?: TileTone;
   variant?: ButtonVariant;
   size?: "sm";
@@ -105,7 +108,7 @@ export function AppButton({
 }) {
   const cls = ["app-ui app-button", variant !== "filled" && `is-${variant}`, size && `is-${size}`, wrapLabel && "is-wrap", snug && "is-snug", rounded && "is-rounded"].filter(Boolean).join(" ");
   return (
-    <button type="button" className={cls} style={{ ["--tone" as string]: toneVar(tone) }} disabled={disabled} aria-pressed={variant === "glass" ? selected : undefined} onClick={onClick}>
+    <button type="button" className={cls} style={{ ["--tone" as string]: toneVar(tone) }} disabled={disabled} aria-label={ariaLabel} aria-pressed={variant === "glass" ? selected : undefined} onClick={onClick}>
       {glyph && <Glyph name={glyph} />}
       {children}
     </button>

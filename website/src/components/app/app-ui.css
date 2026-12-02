@@ -590,6 +590,17 @@
 .app-sheet-head-tools > .app-button { --tone: var(--color-space-grey-300); }
 .app-sheet-handle { flex: none; width: var(--spacing-f34); height: var(--spacing-f3); background: var(--track); border-radius: var(--radius-full); margin: 0 auto var(--spacing-f13); }
 .app-sheet .app-modal-body { overflow-y: auto; min-height: 0; }
+.app-sheet:has(.app-calendar) { width: min(100%, calc(var(--spacing-f55) * 7 + var(--spacing-f21) * 2 + var(--spacing-f1) * 2)); max-width: 100%; }
+.app-sheet:has(.app-calendar) .app-modal-body { margin-inline: calc(var(--spacing-f21) * -1); }
+.app-calendar { display: grid; gap: var(--spacing-f8); min-width: 0; }
+.app-calendar-head { display: flex; align-items: center; justify-content: space-between; text-align: center; gap: var(--spacing-f8); padding-inline: var(--spacing-f13); }
+.app-calendar-scroll { overflow-x: auto; }
+.app-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(var(--spacing-f55), 1fr)); text-align: center; align-items: center; padding-top: var(--spacing-f5); }
+.app-calendar-day { min-height: var(--spacing-f55); display: grid; place-items: center; position: relative; }
+.app-calendar-day > .app-hit-target { width: 100%; }
+.app-calendar-day > .app-hit-target > .app-button { min-width: var(--spacing-f34); justify-content: center; }
+.app-calendar-day > .app-label-md { color: var(--c-muted); }
+.app-calendar-day[data-today]::after { content: ""; position: absolute; inset-block-end: var(--spacing-f5); width: var(--spacing-f3); height: var(--spacing-f3); border-radius: var(--radius-full); background: var(--c-text); pointer-events: none; }
 /* Footer: fixed under the scrolling body, hairline above; the sheet gives up its own bottom padding so the footer carries f34. */
 .app-sheet.has-footer { padding-bottom: 0; }
 .app-sheet.has-footer .app-modal-body { padding-bottom: var(--spacing-f13); }

@@ -96,7 +96,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
       );
       if (next == null) {
         showAstrToast(context,
-            'Cloud cover forecasts reach 10 days either side of today');
+            'Choose a night within 10 days of today');
         return;
       }
       ref.read(astrContextProvider.notifier).updateDate(next);
