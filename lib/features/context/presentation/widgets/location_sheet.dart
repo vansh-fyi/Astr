@@ -30,11 +30,8 @@ import '../providers/astr_context_provider.dart';
 class LocationSheet extends ConsumerWidget {
   const LocationSheet({super.key});
 
-  /// Existing 11-metre selection tolerance.
-  static const double _coordinateTolerance = 0.0001;
   static bool _same(GeoLocation active, UserLocation saved) =>
-      (active.latitude - saved.latitude).abs() < _coordinateTolerance &&
-      (active.longitude - saved.longitude).abs() < _coordinateTolerance;
+      active.matchesCoordinates(saved.latitude, saved.longitude);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

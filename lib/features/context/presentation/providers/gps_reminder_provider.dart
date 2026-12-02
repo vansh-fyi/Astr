@@ -105,7 +105,7 @@ class GpsReminderController {
       // A choice made before the read finished wins over the stored one.
       if (!_commanded) _suppression = stored ?? GpsReminderSuppression.none;
       _loaded = true;
-    } on Exception {
+    } on Object {
       _durable = false;
     }
   }
@@ -181,7 +181,7 @@ class GpsReminderController {
       try {
         await _store.write(value);
         _durable = true;
-      } on Exception {
+      } on Object {
         _durable = false;
       }
     });
@@ -213,7 +213,7 @@ class GpsReminderController {
     bool enabled;
     try {
       enabled = await _servicesEnabled();
-    } on Exception {
+    } on Object {
       // Unconfirmed: never show GPS-off advice on a guess; look again later.
       if (token != _token || _disposed) return;
       _checking = false;
@@ -235,7 +235,13 @@ class GpsReminderController {
       return;
     }
     _presenting = true;
-    final AstrDialogResult result = await presenter.present();
+    AstrDialogResult result;
+    try {
+      result = await presenter.present();
+    } on Object {
+      // A failed presentation leaves the choice unchanged and backs off.
+      result = AstrDialogResult.dismissed;
+    }
     if (token != _token || _disposed) return;
     _presenting = false;
     switch (result) {

@@ -13,6 +13,13 @@ class GeoLocation extends Equatable {
   final String? name;
   final String? placeName;
 
+  /// Matches the coordinate tolerance used to select a saved place.
+  bool matchesCoordinates(double latitude, double longitude) =>
+      (this.latitude - latitude).abs() < _coordinateTolerance &&
+      (this.longitude - longitude).abs() < _coordinateTolerance;
+
+  static const double _coordinateTolerance = 0.0001;
+
   @override
   List<Object?> get props => <Object?>[latitude, longitude, name, placeName];
 

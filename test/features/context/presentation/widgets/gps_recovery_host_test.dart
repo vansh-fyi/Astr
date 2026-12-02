@@ -341,7 +341,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final GoRouter router = GoRouter(initialLocation: '/a', routes: <RouteBase>[
+    final GoRouter router =
+        GoRouter(initialLocation: '/a/detail', routes: <RouteBase>[
       StatefulShellRoute.indexedStack(
           builder: (BuildContext context, GoRouterState state,
                   StatefulNavigationShell shell) =>
@@ -352,7 +353,14 @@ void main() {
                 GoRoute(
                     path: path,
                     builder: (BuildContext context, GoRouterState state) =>
-                        Text('Page $path')),
+                        Text('Page $path'),
+                    routes: <RouteBase>[
+                      GoRoute(
+                        path: 'detail',
+                        builder: (BuildContext context, GoRouterState state) =>
+                            const Text('Branch detail'),
+                      ),
+                    ]),
               ]),
           ]),
     ]);
@@ -364,6 +372,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(GpsRecoveryHost), findsOneWidget);
     expect(find.byType(LocationRecoveryHost), findsOneWidget);
+    expect(find.text('Branch detail'), findsOneWidget);
+    expect(dialog(), findsNothing, reason: 'Both hosts wait behind branch detail');
+    router.pop();
+    await tester.pumpAndSettle();
     // Services off is both a GPS-off reminder and a place-needed dialog; they
     // share one queue, so exactly one is open and the other follows it.
     expect(dialog(), findsOneWidget);

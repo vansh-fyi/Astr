@@ -71,7 +71,11 @@ class ObjectDetailScreen extends ConsumerWidget {
             actionLabel: 'Retry',
             actionBusy: state.isLoading,
             onAction: retry);
-      default:
+      case Availability.available ||
+            Availability.partial ||
+            Availability.stale ||
+            Availability.unavailable ||
+            null:
         return AstrStatus(
             kind: AstrStatusKind.error,
             title: 'Object unavailable',
@@ -100,8 +104,7 @@ class ObjectDetailScreen extends ConsumerWidget {
                           width: AstrSpace.f144, height: AstrSpace.f144))),
               Align(
                   alignment: Alignment.centerLeft,
-                  child: AstrPill(object.type.displayName
-                      .substring(0, object.type.displayName.length - 1))),
+                  child: AstrPill(object.type.singularName)),
               const AstrSectionHeader('Details'),
               AstrReadoutGrid(children: <Widget>[
                 if (object.magnitude != null)

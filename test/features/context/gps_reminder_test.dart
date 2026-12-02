@@ -81,6 +81,7 @@ class FakeTimer implements Timer {
 class FakePresenter implements GpsReminderPresenter {
   bool available = true;
   int shown = 0;
+  bool failNext = false;
   final List<AstrDialogResult> results = <AstrDialogResult>[];
   Completer<AstrDialogResult>? open;
 
@@ -90,6 +91,10 @@ class FakePresenter implements GpsReminderPresenter {
   @override
   Future<AstrDialogResult> present() {
     shown++;
+    if (failNext) {
+      failNext = false;
+      throw StateError('Dialog presenter unavailable');
+    }
     if (results.isNotEmpty) {
       return Future<AstrDialogResult>.value(results.removeAt(0));
     }
@@ -164,6 +169,31 @@ void main() {
     }
     await settle();
   }
+
+  test('a failed platform check and dialog presentation retry after backoff',
+      () async {
+    final GpsReminderController reminder = controller();
+    addTearDown(reminder.dispose);
+    final FakePresenter presenter = FakePresenter()..failNext = true;
+    probe = Completer<bool>();
+    reminder.attach(presenter);
+    reminder.acquisitionChanged(servicesOff);
+    await settle();
+    probe!.completeError(StateError('Platform unavailable'));
+    await settle();
+    expect(presenter.shown, 0);
+    expect(reminder.dueAt, now.add(kGpsReminderInterval));
+
+    probe = null;
+    await elapse(kGpsReminderInterval);
+    expect(presenter.shown, 1);
+    expect(reminder.dueAt, now.add(kGpsReminderInterval));
+
+    await elapse(kGpsReminderInterval);
+    expect(presenter.shown, 2);
+    presenter.answer(AstrDialogResult.primary);
+    await settle();
+  });
 
   group('durable suppression store', () {
     test('round-trips a versioned value under its own key', () async {

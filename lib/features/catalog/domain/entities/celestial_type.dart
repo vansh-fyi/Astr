@@ -8,6 +8,16 @@ enum CelestialType {
   nebula,
   cluster;
 
+  String get singularName => switch (this) {
+        CelestialType.planet => 'Planet',
+        CelestialType.satellite => 'Satellite',
+        CelestialType.star => 'Star',
+        CelestialType.constellation => 'Constellation',
+        CelestialType.galaxy => 'Galaxy',
+        CelestialType.nebula => 'Nebula',
+        CelestialType.cluster => 'Cluster',
+      };
+
   String get displayName {
     switch (this)  {
       case CelestialType.planet:

@@ -568,6 +568,21 @@ void main() {
       container = ProviderContainer();
     }
 
+    testWidgets('calendar bounds use today at the observing place',
+        (WidgetTester tester) async {
+      // It is already Oct 12 in UTC, but still Oct 11 in New York.
+      now = DateTime.utc(2026, 10, 12, 1);
+      await pumpShell(tester);
+      await tester.tap(find.text('Mar 14'));
+      await tester.pumpAndSettle();
+      final NightPickerSheet picker =
+          tester.widget<NightPickerSheet>(find.byType(NightPickerSheet));
+      expect(picker.today.day, 11);
+      expect(picker.first, DateTime(2026, 10));
+      expect(picker.last, DateTime(2026, 10, 21));
+      await closeShell(tester);
+    });
+
     testWidgets(
         'the date picker held beyond five minutes keeps the manual selection',
         (WidgetTester tester) async {

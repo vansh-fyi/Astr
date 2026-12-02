@@ -22,7 +22,8 @@ final UserLocation place = UserLocation(
 class LocationsSpy extends UserLocationsNotifier {
   LocationsSpy({this.locations = const <UserLocation>[]});
   final List<UserLocation> locations;
-  int deletes = 0, pins = 0;
+  int deletes = 0;
+  int pins = 0;
   @override
   Future<List<UserLocation>> build() async => locations;
   @override
@@ -38,22 +39,40 @@ class LocationsSpy extends UserLocationsNotifier {
 }
 
 class ObserverSpy extends AstrContextNotifier {
+  ObserverSpy({this.resetFails = false});
+  final bool resetFails;
+  int resets = 0;
+
   @override
   Future<AstrContext> build() async => AstrContext(
       selectedDate: DateTime(2025),
-      location: const GeoLocation(latitude: 3, longitude: 4));
+      location: resetFails
+          ? const GeoLocation(latitude: 1.00001, longitude: 2)
+          : const GeoLocation(latitude: 3, longitude: 4),
+      origin: resetFails ? SelectionOrigin.manual : SelectionOrigin.currentFix);
+
+  @override
+  Future<void> refreshLocation(
+      {LocationAttemptOrigin origin = LocationAttemptOrigin.automatic}) async {
+    resets++;
+    state = AsyncError<AstrContext>(
+        StateError('No device fix'), StackTrace.current);
+  }
 }
 
 void main() {
-  Future<void> open(WidgetTester tester, LocationsSpy spy) async {
+  Future<void> open(WidgetTester tester, LocationsSpy spy,
+      {ObserverSpy? observer}) async {
     await tester.pumpWidget(ProviderScope(
         overrides: <Override>[
           userLocationsNotifierProvider.overrideWith(() => spy),
-          astrContextProvider.overrideWith(ObserverSpy.new),
+          astrContextProvider.overrideWith(() => observer ?? ObserverSpy()),
         ],
         child: MaterialApp(home: Scaffold(
             body: Consumer(builder: (BuildContext context, WidgetRef ref, _) {
-          ref.watch(userLocationsNotifierProvider);
+          ref
+            ..watch(userLocationsNotifierProvider)
+            ..watch(astrContextProvider);
           return AstrGlassButton(
               label: 'Options',
               onPressed: () => showLocationOptions(context, ref, place));
@@ -62,6 +81,23 @@ void main() {
     await tester.tap(find.text('Options'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+      'deleting a nearby selected place reports only the successful delete',
+      (WidgetTester tester) async {
+    final LocationsSpy spy = LocationsSpy();
+    final ObserverSpy observer = ObserverSpy(resetFails: true);
+    await open(tester, spy, observer: observer);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(spy.deletes, 1);
+    expect(observer.resets, 1);
+    expect(find.text('Hill deleted'), findsOneWidget);
+    expect(find.textContaining('Reset to current location'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   for (final bool confirm in <bool>[false, true]) {
     testWidgets(

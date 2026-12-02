@@ -104,6 +104,26 @@ void main() {
     expect(platform.calls, <String>['services']);
   });
 
+  test('overlapping acquisitions share the OS prompt and release it afterward',
+      () async {
+    platform
+      ..permission = LocationPermission.denied
+      ..prompt = Completer<LocationPermission>();
+    final DeviceLocationService service = DeviceLocationService();
+    final Future<Either<Failure, GeoLocation>> first =
+        service.getCurrentLocation();
+    await Future<void>.delayed(Duration.zero);
+    final Future<Either<Failure, GeoLocation>> second =
+        service.getCurrentLocation();
+    expect(second, same(first));
+    platform.prompt!.complete(LocationPermission.denied);
+    expect((await second).getLeft().toNullable(), isA<PermissionFailure>());
+    expect(platform.calls, <String>['services', 'check', 'prompt']);
+    platform.enabled = false;
+    expect((await service.getCurrentLocation()).getLeft().toNullable(),
+        isA<LocationServicesDisabledFailure>());
+  });
+
   test('denied-forever retains the permission cause without starting GPS',
       () async {
     platform.permission = LocationPermission.deniedForever;

@@ -88,7 +88,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final DateTime futureDate = DateTime.now().add(const Duration(days: 3));
+    final DateTime now = DateTime.now().toUtc();
+    final DateTime futureDate = DateTime.utc(now.year, now.month, now.day + 3, 22);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -127,7 +128,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final DateTime pastDate = DateTime.now().subtract(const Duration(days: 3));
+    final DateTime now = DateTime.now().toUtc();
+    final DateTime pastDate = DateTime.utc(now.year, now.month, now.day - 3, 22);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -325,7 +327,8 @@ void main() {
     Future<RecordingWeather> pumpHome(WidgetTester tester,
         {DataEnvelope<WeatherForecast>? forecast,
         CurrentInput<SkyVerdict>? Function(ObserverInputKey key)? verdict,
-        Completer<void>? gate}) async {
+        Completer<void>? gate,
+        FixedHomeContext? contextNotifier}) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -336,7 +339,8 @@ void main() {
           weatherProvider.overrideWith(() => weather),
           astronomyProvider.overrideWith(FakeAstronomyNotifier.new),
           bortleProvider.overrideWithValue(BortleScale.class4),
-          astrContextProvider.overrideWith(() => FixedHomeContext(tObserver)),
+          astrContextProvider.overrideWith(
+              () => contextNotifier ?? FixedHomeContext(tObserver)),
           visibilityProvider.overrideWith((Ref ref) => FixedZone(tZone)),
           launchResultProvider.overrideWith((Ref ref) async => const LaunchSuccess(
               location: GeoLocation(latitude: 0, longitude: 0, name: 'Test'), h3Index: 'test', zoneData: null)),
@@ -411,6 +415,24 @@ void main() {
       await dispose(tester);
     });
 
+    testWidgets('pull-to-refresh preserves the manually selected place and night',
+        (WidgetTester tester) async {
+      final AstrContext selected =
+          tObserver.copyWith(origin: SelectionOrigin.manual, isCurrentTime: false);
+      final FixedHomeContext observer = FixedHomeContext(selected);
+      final RecordingWeather weather =
+          await pumpHome(tester, contextNotifier: observer);
+      await tester.dragFrom(const Offset(195, 180), const Offset(0, 400));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(weather.refreshes, 1);
+      expect(observer.locationRefreshes, 0);
+      final ProviderContainer container =
+          ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
+      expect(container.read(astrContextProvider).requireValue, selected);
+      await dispose(tester);
+    });
+
     testWidgets('with the internet off the verdict area is visible: No verdict, the line and a wide Retry',
         (WidgetTester tester) async {
       final Completer<void> gate = Completer<void>();
@@ -474,8 +496,14 @@ class FakeAstrContextNotifier extends AstrContextNotifier {
 class FixedHomeContext extends AstrContextNotifier {
   FixedHomeContext(this._value);
   final AstrContext _value;
+  int locationRefreshes = 0;
   @override
   Future<AstrContext> build() async => _value;
+  @override
+  Future<void> refreshLocation(
+      {LocationAttemptOrigin origin = LocationAttemptOrigin.automatic}) async {
+    locationRefreshes++;
+  }
 }
 
 class FixedZone extends VisibilityNotifier {

@@ -21,8 +21,10 @@ import 'location_sheet.dart';
 /// reminder, and closing it triggers the recheck. Focus returns to the control
 /// that had it; an automatic reminder returns it to this recovery region.
 class GpsRecoveryHost extends ConsumerStatefulWidget {
-  const GpsRecoveryHost({required this.child, super.key});
+  const GpsRecoveryHost(
+      {required this.child, this.branchAtRoot = true, super.key});
   final Widget child;
+  final bool branchAtRoot;
   @override
   ConsumerState<GpsRecoveryHost> createState() => _GpsRecoveryHostState();
 }
@@ -57,7 +59,15 @@ class _GpsRecoveryHostState extends ConsumerState<GpsRecoveryHost>
   }
 
   @override
-  bool get canPresent => mounted && _routeCurrent;
+  void didUpdateWidget(GpsRecoveryHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.branchAtRoot && widget.branchAtRoot) {
+      _controller.presenterChanged();
+    }
+  }
+
+  @override
+  bool get canPresent => mounted && _routeCurrent && widget.branchAtRoot;
 
   @override
   Future<AstrDialogResult> present() async {

@@ -1,5 +1,13 @@
 # Session handoff — 2026-10-11
 
+## Phase 10 follow-up — 2026-12-02
+
+All 12 plans are built. The Atmospherics graph now fills its plot width, and Home pull-to-refresh keeps a manual place and night. The calendar uses the observing place's date for its bounds. Both recovery dialogs wait behind detail screens, overlapping GPS requests share one device attempt, and deletion feedback reports a return to current location only after a successful device fix.
+
+The owner kept Phase 10 open for simulator acceptance. Astr built and launched on the booted iPhone 17 simulator, but interactive access was denied. The live follow-up covers the calendar, manual location recovery, the Atmospherics plot, pull-to-refresh, earlier startup and reconnect findings, and mobile accessibility. The checklist is in the local Phase 10 UAT record. Forecast coverage stays in Phase 19 and physical-device release qualification stays in Phase 20.
+
+The Flutter suite reported 1,514 passed and 12 skipped. The final two test files reran after the last cleanup and all 21 tests passed. Analysis on the changed Flutter files was clean. TypeScript, website lint, both builds, static checks with all 91 source copies, and production HTTP and console checks passed. The conditions graph was inspected in desktop and phone-width browser captures. The browser GPS dialog returned focus to its trigger.
+
 ## Update 2026-11-07 (quick task 261107-vnt, fixes for the Phase 10 UAT gaps)
 
 This block supersedes the statements below that it names; the rest of the file is history and is unchanged. The runtime rules are in [runtime contracts](runtime-contracts.md).

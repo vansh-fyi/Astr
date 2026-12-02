@@ -29,15 +29,20 @@ class ConditionsGraph extends StatelessWidget {
 
   /// The axis labels from [startTime] to [endTime], in [location]'s time zone.
   /// Without a location the instants' own fields are used.
-  static List<String> timeLabels(DateTime startTime, DateTime endTime, {GeoLocation? location}) =>
+  static List<String> timeLabels(DateTime startTime, DateTime endTime,
+          {GeoLocation? location}) =>
       _axisTimes(startTime, endTime, location)
-          .map((DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}')
+          .map((DateTime t) =>
+              '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}')
           .toList();
 
-  static List<DateTime> _axisTimes(DateTime startTime, DateTime endTime, GeoLocation? location) =>
+  static List<DateTime> _axisTimes(
+          DateTime startTime, DateTime endTime, GeoLocation? location) =>
       List<DateTime>.generate(_labelIntervals + 1, (int i) {
         final DateTime t = startTime.add(Duration(
-            minutes: (endTime.difference(startTime).inMinutes * i / _labelIntervals).round()));
+            minutes:
+                (endTime.difference(startTime).inMinutes * i / _labelIntervals)
+                    .round()));
         return location == null ? t : observerTime(location, t);
       });
 
@@ -57,6 +62,9 @@ class ConditionsGraph extends StatelessWidget {
         height: AstrGraph.height,
         child: AstrGraphPulse(
             builder: (BuildContext context, double pulse) => CustomPaint(
+                  // A childless CustomPaint collapses to zero width under loose
+                  // constraints (the sheet's centred Column), painting nothing.
+                  size: Size.infinite,
                   painter: _ConditionsGraphPainter(
                       moonRiseTime: moonRiseTime,
                       moonCurve: moonCurve,
@@ -102,8 +110,9 @@ class _ConditionsGraphPainter extends CustomPainter {
         Size(size.width, math.max(0, size.height - AstrGraph.labelBand));
     AstrGraph.paintGrid(canvas, plot);
     if (endTime.isAfter(startTime)) {
-      canvas.save();
-      canvas.clipRect(Offset.zero & plot);
+      canvas
+        ..save()
+        ..clipRect(Offset.zero & plot);
       _drawCloudCover(canvas, plot.width, plot.height);
       _drawMoonCurve(canvas, plot.width, plot.height);
       if (moonRiseTime != null &&
@@ -131,11 +140,12 @@ class _ConditionsGraphPainter extends CustomPainter {
       }
       canvas.restore();
     }
-    final List<DateTime> times = ConditionsGraph._axisTimes(startTime, endTime, location);
+    final List<DateTime> times =
+        ConditionsGraph._axisTimes(startTime, endTime, location);
     final int midnight =
         times.indexWhere((DateTime t) => t.hour == 0 && t.minute == 0);
-    AstrGraph.paintTimeLabels(
-        canvas, plot, ConditionsGraph.timeLabels(startTime, endTime, location: location),
+    AstrGraph.paintTimeLabels(canvas, plot,
+        ConditionsGraph.timeLabels(startTime, endTime, location: location),
         emphasise: midnight < 0 ? null : midnight);
   }
 
@@ -154,14 +164,15 @@ class _ConditionsGraphPainter extends CustomPainter {
       ..lineTo(width, height)
       ..lineTo(0, height)
       ..close();
-    canvas.drawPath(
-        area, Paint()..color = AstrGraphColors.moon.withValues(alpha: Mag.m4));
-    canvas.drawPath(
-        line,
-        Paint()
-          ..color = AstrGraphColors.moonLine.withValues(alpha: Mag.m2)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = AstrSpace.f2);
+    canvas
+      ..drawPath(
+          area, Paint()..color = AstrGraphColors.moon.withValues(alpha: Mag.m4))
+      ..drawPath(
+          line,
+          Paint()
+            ..color = AstrGraphColors.moonLine.withValues(alpha: Mag.m2)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = AstrSpace.f2);
   }
 
   void _drawCloudCover(Canvas canvas, double width, double height) {
@@ -171,29 +182,30 @@ class _ConditionsGraphPainter extends CustomPainter {
                     .isBefore(startTime.subtract(const Duration(hours: 1))) &&
                 !f.time.isAfter(endTime.add(const Duration(hours: 1))))
             .toList() ??
-        <HourlyForecast>[];
-    data.sort((HourlyForecast a, HourlyForecast b) => a.time.compareTo(b.time));
+        <HourlyForecast>[]
+      ..sort((HourlyForecast a, HourlyForecast b) => a.time.compareTo(b.time));
     final List<Offset> points = data
         .map((HourlyForecast f) =>
             Offset(_x(f.time, width), height * (1 - f.cloudCover / _percent)))
         .toList();
     if (points.isEmpty) return;
-    canvas.drawPath(
-        AstrGraph.smoothArea(points, height),
-        Paint()
-          ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: <Color>[
-                AstrGraphColors.cloud.withValues(alpha: Mag.m3),
-                AstrGraphColors.cloud.withValues(alpha: Mag.m6)
-              ]).createShader(Rect.fromLTWH(0, 0, width, height)));
-    canvas.drawPath(
-        AstrGraph.smooth(points),
-        Paint()
-          ..color = AstrGraphColors.cloud.withValues(alpha: Mag.m3)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = AstrSpace.f2);
+    canvas
+      ..drawPath(
+          AstrGraph.smoothArea(points, height),
+          Paint()
+            ..shader = LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: <Color>[
+                  AstrGraphColors.cloud.withValues(alpha: Mag.m3),
+                  AstrGraphColors.cloud.withValues(alpha: Mag.m6)
+                ]).createShader(Rect.fromLTWH(0, 0, width, height)))
+      ..drawPath(
+          AstrGraph.smooth(points),
+          Paint()
+            ..color = AstrGraphColors.cloud.withValues(alpha: Mag.m3)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = AstrSpace.f2);
   }
 
   @override

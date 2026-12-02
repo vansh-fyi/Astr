@@ -21,7 +21,8 @@ retains `PermissionFailure.permanentlyDenied`; time limits return `TimeoutFailur
 unexpected service/permission/provider failures return `LocationFailure`.
 `onPermissionPromptChanged(active: true/false)` brackets only the actual OS permission
 future, including exception cleanup. The platform position `timeLimit` starts
-after that future; there is no competing outer timeout. Smart launch preserves
+after that future; there is no competing outer timeout. Overlapping callers
+share one device attempt and one permission prompt while it is in flight. Smart launch preserves
 these causes through `LaunchServiceDisabled`, `LaunchPermissionDenied`,
 `LaunchTimeout` and `LaunchLocationUnavailable`. Zone-prefetch failure after a
 valid fix keeps `LaunchSuccess` with unavailable zone data. H3 preparation failure
@@ -32,8 +33,10 @@ is generic unavailability, never evidence of a GPS timeout or disabled services.
 (`automatic`, `explicitCurrent`), generation, typed failure, optional stored fix,
 and separately identified `previousContext`/`previousRecordedAt`.
 `refreshLocation(origin: ...)` preserves manual time; only a genuine return
-changes it. Cold acquisition is automatic; pull-to-refresh and current location
-controls declare explicit intent; a genuine-return reset declares automatic intent.
+changes it. Home pull-to-refresh refreshes weather for a manually selected
+place without reacquiring GPS or changing the night. For a device or last-known
+place it makes an explicit current-location attempt before refreshing weather.
+Cold acquisition and a genuine-return reset declare automatic intent.
 Riverpod can retain an old payload through loading/error. Retained GPS coordinates
 are relabelled last-known and shell recovery covers the prior content instead of
 promoting it to a current fix. The acquisition state keeps the previous
@@ -159,8 +162,9 @@ the dialog; if the attempt ends in fallback choice again the dialog opens again.
 closing the sheet without a choice returns to the dialog. **Enter location manually**
 opens Add Location above the navigation shell so recovery dialogs wait while the
 form is open. Going back without choosing a place resumes recovery if a place is
-still required. The host presents only while the
-shell route is current and never twice at once; it shares the dialog queue with the
+still required. Both recovery hosts wait behind screens pushed inside a tab
+and behind routes covering the navigation shell. The place-recovery host shares
+the dialog queue with the
 GPS-off reminder, so only one is open and the reminder waits (the shell does not
 count as current under a dialog). The shell no longer draws inline status text for
 this state, so nothing overlaps the Home cards. The only entry points to an
@@ -247,7 +251,7 @@ The list never waits for the weather: the Moon shows at once, and the weather an
 
 `ForecastScreen` reads `forecastStateProvider` only. While a new key is pending, the new nights keep their rows (titles from `forecastNights`) with every value loading, so no previous selection's rating appears. Each row shows the ready facts in its second line (cloud, and the Moon's lit fraction; "Cloud loading" or "Moon loading" while pending) and the rating beside them: the named rating and its bars, a spinner while pending, or the local reason when withheld (the sky hero's wording, plus "Moon phase unavailable"). One shared status with Retry sits above the nights only when a weather or zone limit is retryable, or the weather failed without one. Retry is one action at a time, routed to `WeatherNotifier.refresh` and `VisibilityNotifier.retry`; the rows keep their reasons while it runs, and a recovery replaces them quietly. Unsupported nights have no Retry. Tapping a night still sets the shared date and opens Home. Tests: `test/features/forecast/data/forecast_envelope_test.dart`, `test/features/forecast/presentation/forecast_screen_test.dart`.
 
-**Date selection (quick 261103-1nr, CR-01).** The night for civil date D is the one that begins on the evening of D in the place's zone, and there is one rule for it (`observing_night_date.dart`): `observingNightInstant(D)` is D at 22:00 (`kObservingNightHour`, the hour Forecast samples), and `observingFrameOf(local)` maps a time back to its noon-to-noon frame date. The top-bar stepper, the night picker and a Forecast row all call `updateDate` with that evening instant, so each selects exactly the night it names. The top bar names the night by `observingFrameDate`, the date every night provider keys on, so before local noon in current-time mode it shows the date the night in progress began (the previous civil date). The stepper checks its ±10 day range on civil dates, so the last allowed day stays reachable.
+**Date selection (quick 261103-1nr, CR-01).** The night for civil date D is the one that begins on the evening of D in the place's zone, and there is one rule for it (`observing_night_date.dart`): `observingNightInstant(D)` is D at 22:00 (`kObservingNightHour`, the hour Forecast samples), and `observingFrameOf(local)` maps a time back to its noon-to-noon frame date. The top-bar stepper, the night picker and a Forecast row all call `updateDate` with that evening instant, so each selects exactly the night it names. The top bar names the night by `observingFrameDate`, the date every night provider keys on, so before local noon in current-time mode it shows the date the night in progress began (the previous civil date). The stepper and calendar check their ±10-day range against the observing place’s current civil date. The last allowed day stays reachable. Home’s past and future notices compare observing nights in that same time zone and are shown only for manual time.
 
 **Catalogue object detail (10-11).** `ICatalogRepository.getObjectData(id)` returns an object's identity facts in a `DataEnvelope<CelestialObject>`, with the source's provenance. `getObjectById` stays as a flattened adapter. The lookup states are separate outcomes, and none of them is a generic "not found":
 - **Available.** The object, with the source and schema version.
