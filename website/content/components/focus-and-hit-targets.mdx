@@ -11,7 +11,7 @@ export const meta = {
 <ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppFocusRing", "AppHitTarget"]} />
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-focus-ring", ".app-focus-ring.is-visible", ".app-hit-target"]} />
 </CodeTabs>
-The wrapper adds no second keyboard stop or semantics node. Flutter's `AstrHitTarget.onPressed` must be the same callback as the child control. The browser forwards a margin click to its child button. `AppFocusRing.visible` is a demonstration aid; production controls use native focus-visible.
+The wrapper adds no second keyboard stop or semantics node. Flutter's `AstrHitTarget.onPressed` must be the same callback as the child control. The browser forwards a margin click to its child button. `AppFocusRing.visible` is a demonstration aid; production controls use native focus-visible. The bottom navigation tabs make the full slot tappable, including the space around the icon and label, with a 55 minimum target on supported phone widths.
 
 <DocNote>The app's top bar still has compact controls without the 55 hit area. The sheet header tiles (Close, and the Atmospherics Refresh tile) are drawn 34 without the 55 area as well: the owner removed their hit wrappers on 2026-11-22 because a 55 margin made the visible gap between two tiles about 29 instead of 3 (see [Sheet](/components/sheet)). These tiles are therefore an exception to the 55 rule on this page, and the conflict between the rule and the layout is open for the owner (OQ-11): it is not resolved here, and website/AGENTS.md is unchanged. This page defines the required target; it does not claim that the top bar or the sheet headers have been corrected.</DocNote>
 </DocSection>

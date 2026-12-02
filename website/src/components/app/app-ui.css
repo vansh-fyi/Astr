@@ -628,11 +628,22 @@
 }
 .app-navbar { position: relative; width: min(100%, var(--container-f377)); margin-inline: auto; }
 .app-navbar.is-bottom > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.app-navbar-items { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 var(--spacing-f21); }
-/* Home and Settings hold the edges; Objects and Forecast sit beside the notch. */
+.app-navbar-items {
+  --nav-hit-slop: calc(var(--spacing-f55) - var(--spacing-f34));
+  --nav-spare: calc(100% - var(--spacing-f55) * 4);
+  --nav-clearance: clamp(var(--spacing-f55), var(--nav-spare), calc(var(--spacing-f89) - var(--nav-hit-slop)));
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding-inline: clamp(0rem, calc((var(--nav-spare) - var(--nav-clearance)) / 2), calc(var(--spacing-f21) - var(--nav-hit-slop) / 2));
+}
+/* Equal tab slots keep the visible centers independent of label width. */
 .app-navbar-items > :nth-child(2),
 .app-navbar-items > :nth-child(5) { margin-inline-start: auto; }
-.app-navbar-gap { flex: 0 0 var(--spacing-f89); }
+/* Percentages in flex-basis resolve against the padded row, so bound the
+   clearance from its content width after padding has used the spare width. */
+.app-navbar-gap { flex: 0 0 clamp(var(--spacing-f55), calc(100% - var(--spacing-f55) * 4), calc(var(--spacing-f89) - var(--nav-hit-slop))); }
 .app-navbar-action { position: absolute; left: 50%; top: calc(var(--spacing-f55) / -2); transform: translateX(-50%); }
 .app-navbar-action:hover { transform: translate(-50%, calc(var(--spacing-f3) * -1)); }
 /* The header has no bar of its own: each control is its own glass and sits on the sky, at the column's edges. */
@@ -674,8 +685,8 @@
 
 /* Nav bar tabs are icon tiles with their label under them. */
 .app-tile.is-round { border-radius: var(--radius-full); }
-.app-navbar-tab { display: grid; justify-items: center; gap: var(--spacing-f3); cursor: pointer; }
-.app-navbar-tab .app-micro { color: var(--c-muted); transition: color var(--time-f21) var(--ease-orbit-out); }
+.app-navbar-tab { flex: 0 1 var(--spacing-f55); min-width: 0; min-height: var(--spacing-f55); display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: var(--spacing-f3); cursor: pointer; }
+.app-navbar-tab .app-micro { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c-muted); transition: color var(--time-f21) var(--ease-orbit-out); }
 .app-navbar-tab[data-active] .app-micro,
 .app-navbar-tab:has(.app-tile:active) .app-micro { color: var(--c-text); text-shadow: 0 var(--spacing-f1) var(--spacing-f13) var(--c-accent), 0 0 var(--spacing-f1) color-mix(in srgb, var(--c-text) var(--mag-3), transparent); }
 .app-navbar-tab .app-tile { --tone: var(--color-space-grey-300); }
