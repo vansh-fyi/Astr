@@ -79,28 +79,32 @@ Future<void> showLocationOptions(
 
 Future<void> deleteLocationWithFeedback(
     BuildContext context, WidgetRef ref, UserLocation location) async {
-  final AstrContext? current = ref.read(astrContextProvider).valueOrNull;
-  final bool selected = current?.location.latitude == location.latitude &&
-      current?.location.longitude == location.longitude;
   try {
     await ref
         .read(userLocationsNotifierProvider.notifier)
         .deleteLocation(location.id);
-    if (selected) {
-      await ref.read(astrContextProvider.notifier).refreshLocation(
-          origin: LocationAttemptOrigin.explicitCurrent);
-    }
-    if (context.mounted) {
-      showAstrToast(
-          context,
-          selected
-              ? '${location.name} deleted. Reset to current location.'
-              : '${location.name} deleted');
-    }
   } catch (_) {
     if (context.mounted) {
       showAstrToast(context, 'Failed to delete location',
           kind: AstrToastKind.error);
     }
+    return;
   }
+  if (!context.mounted) return;
+  final AstrContext? current = ref.read(astrContextProvider).valueOrNull;
+  final bool selected = current != null &&
+      !current.isCurrentLocation &&
+      current.location.matchesCoordinates(location.latitude, location.longitude);
+  if (selected) {
+    await ref.read(astrContextProvider.notifier).refreshLocation(
+        origin: LocationAttemptOrigin.explicitCurrent);
+  }
+  if (!context.mounted) return;
+  final bool resetToCurrent = selected &&
+      (ref.read(astrContextProvider).valueOrNull?.isCurrentLocation ?? false);
+  showAstrToast(
+      context,
+      resetToCurrent
+          ? '${location.name} deleted. Reset to current location.'
+          : '${location.name} deleted');
 }

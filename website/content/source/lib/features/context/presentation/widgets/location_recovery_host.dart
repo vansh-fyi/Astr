@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,7 +11,7 @@ import '../providers/observer_lifecycle_provider.dart';
 import 'location_sheet.dart';
 
 /// The place-recovery host (UAT G-10-7), mounted once in the navigation shell
-/// beside [GpsRecoveryHost].
+/// beside `GpsRecoveryHost`.
 ///
 /// When the shared acquisition reaches fallback choice required it opens the
 /// shared `AstrDialog` through [showAstrDialogResult], in place of the inline
@@ -28,11 +27,13 @@ import 'location_sheet.dart';
 /// with the phase unchanged the dialog returns, and when a place was chosen it
 /// does not. The host presents only while its own route is current, so a screen
 /// or sheet above the shell defers it and closing that route brings it back,
-/// and it shares the dialog queue with [GpsRecoveryHost], so two never stack.
+/// and it shares the dialog queue with `GpsRecoveryHost`, so two never stack.
 /// It holds no acquisition state of its own beyond "I am presenting".
 class LocationRecoveryHost extends ConsumerStatefulWidget {
-  const LocationRecoveryHost({required this.child, super.key});
+  const LocationRecoveryHost(
+      {required this.child, this.branchAtRoot = true, super.key});
   final Widget child;
+  final bool branchAtRoot;
   @override
   ConsumerState<LocationRecoveryHost> createState() =>
       _LocationRecoveryHostState();
@@ -68,10 +69,22 @@ class _LocationRecoveryHostState extends ConsumerState<LocationRecoveryHost> {
       ref.read(observerAcquisitionProvider).phase ==
       ObserverAcquisitionPhase.fallbackChoiceRequired;
 
+  @override
+  void didUpdateWidget(LocationRecoveryHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.branchAtRoot && widget.branchAtRoot) _consider();
+  }
+
   /// Starts presenting when a place is needed, the shell is in front and no
   /// presentation of this host is already running.
   void _consider() {
-    if (!mounted || _presenting || !_routeCurrent || !_needsPlace) return;
+    if (!mounted ||
+        _presenting ||
+        !_routeCurrent ||
+        !widget.branchAtRoot ||
+        !_needsPlace) {
+      return;
+    }
     unawaited(_present());
   }
 
@@ -88,7 +101,12 @@ class _LocationRecoveryHostState extends ConsumerState<LocationRecoveryHost> {
         if (SchedulerBinding.instance.schedulerPhase != SchedulerPhase.idle) {
           await _nextFrame();
         }
-        if (!mounted || !_routeCurrent || !_needsPlace) return;
+        if (!mounted ||
+            !_routeCurrent ||
+            !widget.branchAtRoot ||
+            !_needsPlace) {
+          return;
+        }
         final Failure? failure = ref.read(observerAcquisitionProvider).failure;
         final AstrDialogResult result = await showAstrDialogResult(
             context: context,

@@ -30,39 +30,30 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   DateTime? _lastSelectedDate;
 
-  void _handleDateChange(DateTime date) {
-    final DateTime today = DateUtils.dateOnly(DateTime.now());
-    final DateTime selected = DateUtils.dateOnly(date);
-    if (selected != today && !DateUtils.isSameDay(date, _lastSelectedDate)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          showAstrToast(context,
-              'Viewing a ${selected.isAfter(today) ? 'future' : 'past'} night: ${DateFormat('MMM d').format(date)}');
-        }
-      });
-    }
-    _lastSelectedDate = date;
+  void _handleDateChange(AstrContext observer) {
+    final DateTime selected = observingFrameDate(observer);
+    if (selected == _lastSelectedDate) return;
+    _lastSelectedDate = selected;
+    if (observer.isCurrentTime) return;
+    final DateTime today = observingFrameDate(
+        observer.copyWith(selectedDate: ref.read(observerClockProvider)()));
+    if (selected == today) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        showAstrToast(context,
+            'Viewing a ${selected.isAfter(today) ? 'future' : 'past'} night: ${DateFormat('MMM d').format(selected)}');
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final VisibilityState visibilityState = ref.watch(visibilityProvider);
     final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
-    final DateTime? selectedDate = observer?.selectedDate;
-    if (selectedDate != null) _handleDateChange(selectedDate);
+    if (observer != null) _handleDateChange(observer);
 
     // Location recovery is persistent and local: the shell's recovery area
     // and the GPS-off dialog own it, so Home shows no one-shot launch toast.
-
-    // Announce a change of observing night.
-    ref.listen(astrContextProvider,
-        (AsyncValue<AstrContext>? previous, AsyncValue<AstrContext> next) {
-      final DateTime? newDate = next.valueOrNull?.selectedDate;
-      final DateTime? oldDate = previous?.valueOrNull?.selectedDate;
-      if (newDate != null && !DateUtils.isSameDay(newDate, oldDate)) {
-        _handleDateChange(newDate);
-      }
-    });
 
     // The background follows the keyed verdict; without a usable one for the
     // current place and night there is no sky picture, so a new selection
@@ -73,8 +64,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       background:
           skyState == null ? null : SkyStateBackground(skyState: skyState),
       onRefresh: () async {
-        await ref.read(astrContextProvider.notifier).refreshLocation(
-            origin: LocationAttemptOrigin.explicitCurrent);
+        // A manually chosen place is the identity being refreshed; only a
+        // current or last-known place is re-acquired (RUN-01, G-10-13).
+        final SelectionOrigin? origin =
+            ref.read(astrContextProvider).valueOrNull?.origin;
+        if (origin != SelectionOrigin.manual) {
+          await ref.read(astrContextProvider.notifier).refreshLocation(
+              origin: LocationAttemptOrigin.explicitCurrent);
+        }
         await ref.read(weatherProvider.notifier).refresh();
       },
       // The hero region takes its share of the scroll viewport, so the

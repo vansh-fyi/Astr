@@ -56,14 +56,13 @@ function useModal(open: boolean, fallbackFocus?: HTMLElement | null) {
     let previousFocus: Element | null = null;
     // Restore focus before a waiting modal opens, so the next one records the real trigger.
     const release = () => {
+      if (activeModal !== dialog || dialog.open) return;
       const target = previousFocus instanceof HTMLElement && previousFocus.isConnected && !dialog.contains(previousFocus)
         ? previousFocus : fallbackFocus;
       previousFocus = null;
       target?.focus();
-      if (activeModal === dialog) {
-        activeModal = null;
-        window.dispatchEvent(new Event("astr-modal-change"));
-      }
+      activeModal = null;
+      window.dispatchEvent(new Event("astr-modal-change"));
     };
     const sync = () => {
       if (open && !dialog.open && !activeModal) {

@@ -44,8 +44,13 @@ class DeviceLocationService implements ILocationService {
   /// The lifecycle owner can attach its interruption lease to this boundary.
   final void Function({required bool active})? onPermissionPromptChanged;
 
+  Future<Either<Failure, GeoLocation>>? _inFlight;
+
   @override
-  Future<Either<Failure, GeoLocation>> getCurrentLocation() async {
+  Future<Either<Failure, GeoLocation>> getCurrentLocation() =>
+      _inFlight ??= _acquire().whenComplete(() => _inFlight = null);
+
+  Future<Either<Failure, GeoLocation>> _acquire() async {
     try {
       if (!await platform.isLocationServiceEnabled()) {
         return const Left<Failure, GeoLocation>(
