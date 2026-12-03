@@ -8,6 +8,7 @@
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/design/astr_opacity.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
@@ -94,10 +95,15 @@ void main() {
     expect(find.descendant(of: find.byType(MoonMiniCard), matching: find.byType(GestureDetector)), findsNothing);
   });
 
-  testWidgets('while pending no moon is drawn', (WidgetTester tester) async {
+  testWidgets('while pending no calculated moon is drawn, only the decorative pulsing crescent',
+      (WidgetTester tester) async {
     final AstrMoonCard card = await pump(tester, const CurrentInput<MoonPhaseInfo>.pending(null));
     expect(card.state, AstrDataState.loading);
-    expect(find.byType(Image), findsNothing);
+    expect(find.byType(AstrSpinner), findsOneWidget, reason: 'loading is announced as before');
+    final Image crescent = tester.widget<Image>(find.byType(Image));
+    expect(crescent.excludeFromSemantics, isTrue, reason: 'the crescent is decoration');
+    expect(find.descendant(of: find.byType(AstrMoonPulse), matching: find.byType(Image)), findsOneWidget);
+    expect(find.bySemanticsLabel('Waning Crescent'), findsNothing);
     expect(find.text('New Moon'), findsNothing);
   });
 
@@ -105,11 +111,14 @@ void main() {
       (WidgetTester tester) async {
     final AstrMoonCard card = await pump(tester, CurrentInput<MoonPhaseInfo>.failed(null, Exception('x')));
     expect(card.state, AstrDataState.unavailable);
-    expect(pill(tester), 'Moon phase unavailable');
+    expect(pill(tester), 'Not available');
+    expect(find.bySemanticsLabel('Moon phase not available'), findsOneWidget, reason: 'heard in full');
     expect(find.text('--%'), findsOneWidget, reason: 'the lit share is a placeholder, not a value');
     expect(find.bySemanticsLabel('Illumination unavailable'), findsOneWidget);
     expect(find.text('Unavailable'), findsNothing, reason: 'no status word in place of the moon');
-    expect(find.byType(Image), findsNothing);
+    final Opacity dim = tester.widget<Opacity>(find.ancestor(of: find.byType(Image), matching: find.byType(Opacity)));
+    expect(dim.opacity, Mag.m2, reason: 'the new moon at the disabled role');
+    expect(tester.widget<Image>(find.byType(Image)).excludeFromSemantics, isTrue);
     expect(find.text('New Moon'), findsNothing);
     expect(retry(), findsNothing, reason: 'an escaped exception is not recoverable');
   });
@@ -118,7 +127,8 @@ void main() {
     await pump(tester,
         const CurrentInput<MoonPhaseInfo>.failed(null, AstroDateUnsupportedFailure(AstronomyCoverageLimit.utcTai),
             availability: Availability.missingCoverage));
-    expect(pill(tester), 'Moon phase not supported for this date');
+    expect(pill(tester), 'Not supported');
+    expect(find.bySemanticsLabel('Moon phase not supported for this date'), findsOneWidget);
     expect(find.text('Date not supported'), findsNothing);
     expect(retry(), findsNothing, reason: 'a coverage limit is not a transient outage');
   });
@@ -128,7 +138,7 @@ void main() {
         tester,
         const CurrentInput<MoonPhaseInfo>.failed(
             null, AstroCalculationFailure('x', AstronomyFailureKind.calculation, recoverable: false)));
-    expect(pill(tester), 'Moon phase unavailable');
+    expect(pill(tester), 'Not available');
     expect(retry(), findsNothing);
   });
 

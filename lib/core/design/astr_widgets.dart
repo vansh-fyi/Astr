@@ -595,12 +595,18 @@ class _AstrCardHead extends StatelessWidget {
 /// as "Moonset unavailable today": the info mark before the words, which wrap
 /// at large text so the pill grows in height. Several statements share one
 /// pill, joined with a middle dot. The pill stays a label: a Retry goes beside
-/// it, never inside it.
+/// it, never inside it. [spoken] is what a screen reader hears in place of
+/// short words that need their context, such as "Moon phase not supported
+/// for this date" for "Not supported"; it is never drawn.
 class AstrPill extends StatelessWidget {
-  const AstrPill(this.text, {super.key, this.quiet = false, this.compact = false, this.info = false});
+  const AstrPill(this.text,
+      {super.key, this.quiet = false, this.compact = false, this.info = false, this.spoken});
 
   final String text;
   final bool quiet;
+
+  /// Heard instead of [text]; null to hear [text] itself.
+  final String? spoken;
 
   /// The statement form: the info mark ([AstrSpace.f13], the text's colour,
   /// hidden from semantics) [AstrSpace.f5] before the words, which may wrap.
@@ -632,11 +638,12 @@ class AstrPill extends StatelessWidget {
               spacing: AstrSpace.f5,
               children: <Widget>[
                 ExcludeSemantics(child: Icon(CupertinoIcons.info_circle, size: AstrSpace.f13, color: style.color)),
-                Flexible(child: Text(text, style: style)),
+                Flexible(child: Text(text, semanticsLabel: spoken, style: style)),
               ],
             )
           : Text(
               text,
+              semanticsLabel: spoken,
               maxLines: 1,
               softWrap: false,
               style: style,
@@ -747,21 +754,27 @@ class AstrVisibilityCard extends StatelessWidget {
 }
 
 /// The painted moon for a phase angle, its illuminated percentage and the
-/// phase name. Loading and unavailable never draw a moon. Unavailable keeps
-/// the card and its head, shows `--%` for the lit share (heard as
-/// Illumination unavailable) and says why in one quiet info [AstrPill] in the
-/// body, such as "Moon phase unavailable" or "Moon phase not supported for
-/// this date", never a status block. A Retry for a recoverable failure
-/// ([onRetry]) goes beside that pill and wraps under it in the narrow card;
-/// while it runs ([retryBusy]) it keeps its place, its label and the pill, is
-/// disabled and announces In progress ([AstrBusyAction]).
+/// phase name. Loading and unavailable never draw the calculated moon.
+///
+/// Loading keeps the spinner and draws the waning crescent in the moon's
+/// place, decorative, its opacity pulsing between [Mag.m3] and [Mag.m1] on
+/// [AstrCurves.orbitInOut] over [AstrTime.f144] each way; under reduced
+/// motion it rests at [Mag.m2]. Unavailable shows `--%` for the lit share
+/// (heard as Illumination unavailable), the new moon at [Mag.m2], the
+/// disabled role, in the moon's place, and centred on the phase name's line
+/// one quiet info [AstrPill] with short words ([note]: "Not available", "Not
+/// supported") that a screen reader hears in full ([spoken]). A Retry for a
+/// recoverable failure ([onRetry]) sits on the dimmed moon; while it runs
+/// ([retryBusy]) it keeps its place and label, is disabled and announces In
+/// progress ([AstrBusyAction]).
 class AstrMoonCard extends StatelessWidget {
   const AstrMoonCard({
     super.key,
     required this.angle,
     this.illumination,
     this.state = AstrDataState.data,
-    this.note,
+    this.note = 'Not available',
+    this.spoken = 'Moon phase not available',
     this.onRetry,
     this.retryBusy = false,
     this.assetDirectory = 'assets/img/',
@@ -776,11 +789,14 @@ class AstrMoonCard extends StatelessWidget {
   /// Data, loading or unavailable.
   final AstrDataState state;
 
-  /// Unavailable: why, in plain words, such as "Moon phase not supported for
-  /// this date". "Moon phase unavailable" when null.
-  final String? note;
+  /// Unavailable: the pill's short words, "Not available" or "Not supported".
+  final String note;
 
-  /// Retry beside the note, only for a recoverable failure: never for an
+  /// Unavailable: what a screen reader hears for the pill, such as "Moon
+  /// phase not supported for this date".
+  final String spoken;
+
+  /// Retry on the dimmed moon, only for a recoverable failure: never for an
   /// unsupported date. Shown only when unavailable.
   final VoidCallback? onRetry;
 
@@ -807,8 +823,15 @@ class AstrMoonCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ({String asset, String label}) p = phase(angle);
     final int lit = ((illumination ?? (1 - math.cos(angle * math.pi / 180)) / 2) * 100).round();
-    final bool data = state == AstrDataState.data;
     final TextStyle value = AstrText.labelSm.copyWith(color: AstrRoles.text);
+    // A stand-in artwork in the moon's place, decorative.
+    Widget artwork(String asset) => Image.asset(
+          '$assetDirectory$asset.webp',
+          width: AstrSpace.f89,
+          height: AstrSpace.f89,
+          fit: BoxFit.contain,
+          excludeFromSemantics: true,
+        );
     return _AstrMiniCard(
       children: <Widget>[
         _AstrCardHead(
@@ -829,33 +852,90 @@ class AstrMoonCard extends StatelessWidget {
                   fit: BoxFit.contain,
                   semanticLabel: p.label,
                 ),
-              // The note, and a Retry beside it, centred in the body; the
-              // narrow card wraps the Retry under the pill.
-              AstrDataState.unavailable => Wrap(
-                  alignment: WrapAlignment.center,
-                  runAlignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: AstrSpace.f13,
-                  runSpacing: AstrSpace.f13,
+              AstrDataState.loading => AstrMoonPulse(child: artwork('moon_waning_crescent')),
+              // The dimmed new moon, and a Retry on it for a recoverable
+              // failure, in the same place.
+              _ => Stack(
+                  alignment: Alignment.center,
                   children: <Widget>[
-                    AstrPill(note ?? 'Moon phase unavailable', quiet: true, info: true),
+                    Opacity(opacity: Mag.m2, child: artwork('moon_new')),
                     if (onRetry case final VoidCallback retry)
                       AstrBusyAction(label: 'Retry', busy: retryBusy, onPressed: retry),
                   ],
                 ),
-              _ => const SizedBox.shrink(),
             },
           ),
         ),
-        if (state != AstrDataState.unavailable)
-          Text(
-            data ? p.label : '',
-            textAlign: TextAlign.center,
-            style: data ? AstrText.labelMd : AstrText.labelSm,
-          ),
+        // The name's line in every state, so the stand-in moons sit exactly
+        // where the moon does: the pill is centred on that line.
+        switch (state) {
+          AstrDataState.data => Text(p.label, textAlign: TextAlign.center, style: AstrText.labelMd),
+          AstrDataState.loading => Text('', textAlign: TextAlign.center, style: AstrText.labelMd),
+          _ => Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                Text('', style: AstrText.labelMd),
+                // Positioned across the line, so the pill never sizes it.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  child: Center(child: AstrPill(note, quiet: true, info: true, spoken: spoken)),
+                ),
+              ],
+            ),
+        },
       ],
     );
   }
+}
+
+/// The Moon card's loading pulse (`.app-moon-img.is-pulse`): [child]'s
+/// opacity moves between [Mag.m3] and [Mag.m1] and back, [AstrTime.f144]
+/// each way on [AstrCurves.orbitInOut], as `app-moon-pulse` alternates on the
+/// web. Under reduced motion it holds still at [Mag.m2].
+class AstrMoonPulse extends StatefulWidget {
+  const AstrMoonPulse({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<AstrMoonPulse> createState() => _AstrMoonPulseState();
+}
+
+class _AstrMoonPulseState extends State<AstrMoonPulse> with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: AstrTime.f144);
+  late final Animation<double> _opacity = _pulse
+      .drive(CurveTween(curve: AstrCurves.orbitInOut))
+      .drive(Tween<double>(begin: Mag.m3, end: Mag.m1));
+
+  bool _still = false;
+
+  void _sync() {
+    if (_still) {
+      _pulse.stop();
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _still
+      ? Opacity(opacity: Mag.m2, child: widget.child)
+      : FadeTransition(opacity: _opacity, child: widget.child);
 }
 
 /// Two mini cards sharing a row (`AppCardPair`), as on Home: each takes an

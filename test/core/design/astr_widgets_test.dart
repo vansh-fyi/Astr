@@ -1305,49 +1305,121 @@ void main() {
     });
   });
 
-  group('AstrMoonCard unavailable (moon-card.mdx)', () {
-    testWidgets('keeps the card, shows --%, says why in one pill and draws no moon', (WidgetTester tester) async {
+  group('AstrMoonCard loading and unavailable (moon-card.mdx)', () {
+    /// The artwork in the moon slot.
+    Image artwork(WidgetTester tester) => tester.widget<Image>(find.byType(Image));
+    String asset(WidgetTester tester) => (artwork(tester).image as AssetImage).assetName;
+
+    testWidgets('loading keeps the spinner and pulses a decorative waning crescent, and the pulse loops',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_host(const AstrMoonCard(angle: 0, state: AstrDataState.loading)));
+      expect(find.byType(AstrSpinner), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading'), findsOneWidget, reason: 'loading is announced as before');
+      expect(asset(tester), 'assets/img/moon_waning_crescent.webp');
+      expect(artwork(tester).excludeFromSemantics, isTrue, reason: 'the crescent is decoration');
+      expect(find.byType(AstrPill), findsNothing);
+      double opacity() => tester
+          .widget<FadeTransition>(find.descendant(of: find.byType(AstrMoonPulse), matching: find.byType(FadeTransition)))
+          .opacity
+          .value;
+      expect(opacity(), closeTo(Mag.m3, 1e-9), reason: 'it starts at Mag 3');
+      await tester.pump(AstrTime.f144 ~/ 2);
+      expect(opacity(), closeTo(Mag.m3 + (Mag.m1 - Mag.m3) * AstrCurves.orbitInOut.transform(0.5), 1e-3),
+          reason: 'on the orbit in-out curve');
+      await tester.pump(AstrTime.f144 ~/ 2);
+      expect(opacity(), closeTo(Mag.m1, 1e-3), reason: 'Mag 1 after f144');
+      await tester.pump(AstrTime.f144);
+      expect(opacity(), closeTo(Mag.m3, 1e-3), reason: 'back to Mag 3 after another f144');
+      await tester.pump(AstrTime.f144);
+      expect(opacity(), closeTo(Mag.m1, 1e-3), reason: 'and it keeps looping');
+      semantics.dispose();
+    });
+
+    testWidgets('under reduced motion the crescent rests at Mag 2', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrMoonCard(angle: 0, state: AstrDataState.loading), still: true));
+      final Finder pulse = find.byType(AstrMoonPulse);
+      expect(find.descendant(of: pulse, matching: find.byType(FadeTransition)), findsNothing);
+      expect(tester.widget<Opacity>(find.descendant(of: pulse, matching: find.byType(Opacity))).opacity, Mag.m2);
+      await tester.pump(AstrTime.f144);
+      expect(tester.widget<Opacity>(find.descendant(of: pulse, matching: find.byType(Opacity))).opacity, Mag.m2,
+          reason: 'still');
+      expect(tester.binding.hasScheduledFrame, isFalse, reason: 'nothing is animating');
+    });
+
+    testWidgets('unavailable dims the new moon to the disabled role, keeps --% and puts the pill in place of the name',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
       await tester.pumpWidget(_host(const AstrMoonCard(
-          angle: 0, state: AstrDataState.unavailable, note: 'Moon phase not supported for this date')));
+          angle: 0,
+          state: AstrDataState.unavailable,
+          note: 'Not supported',
+          spoken: 'Moon phase not supported for this date')));
       expect(find.text('MOON'), findsOneWidget);
       expect(find.text('--%'), findsOneWidget);
       expect(find.bySemanticsLabel('Illumination unavailable'), findsOneWidget);
+      expect(asset(tester), 'assets/img/moon_new.webp');
+      expect(artwork(tester).excludeFromSemantics, isTrue);
+      expect(tester.widget<Opacity>(find.ancestor(of: find.byType(Image), matching: find.byType(Opacity))).opacity,
+          Mag.m2);
       final AstrPill pill = tester.widget<AstrPill>(find.byType(AstrPill));
-      expect((pill.text, pill.quiet, pill.info), ('Moon phase not supported for this date', true, true));
+      expect((pill.text, pill.quiet, pill.info), ('Not supported', true, true));
+      expect(find.bySemanticsLabel('Moon phase not supported for this date'), findsOneWidget, reason: 'heard in full');
       expect(find.text('Unavailable'), findsNothing, reason: 'no status word');
-      expect(find.byType(Image), findsNothing);
       expect(find.byType(AstrBusyAction), findsNothing, reason: 'no Retry without a callback');
       await tester.pumpWidget(_host(const AstrMoonCard(angle: 0, state: AstrDataState.unavailable)));
-      expect(tester.widget<AstrPill>(find.byType(AstrPill)).text, 'Moon phase unavailable');
+      expect(tester.widget<AstrPill>(find.byType(AstrPill)).text, 'Not available');
+      expect(find.bySemanticsLabel('Moon phase not available'), findsOneWidget);
+      semantics.dispose();
     });
 
-    testWidgets('a Retry wraps under the pill, centred, and is single-shot while busy', (WidgetTester tester) async {
+    testWidgets('the stand-in moons sit where the moon does, and the pill where the name does',
+        (WidgetTester tester) async {
+      Future<(Rect, Rect)> slots(AstrDataState state) async {
+        // A one-line name, as Satoshi sets every phase name at this size.
+        await tester.pumpWidget(_host(AstrMoonCard(angle: 0, illumination: 0, state: state)));
+        final Rect card = tester.getRect(find.byType(AstrMoonCard));
+        final Rect moon = tester.getRect(find.byType(Image)).shift(-card.topLeft);
+        final Finder below = state == AstrDataState.unavailable ? find.byType(AstrPill) : find.text('New Moon');
+        return (moon, below.evaluate().isEmpty ? Rect.zero : tester.getRect(below).shift(-card.topLeft));
+      }
+
+      final (Rect moon, Rect name) = await slots(AstrDataState.data);
+      expect((await slots(AstrDataState.loading)).$1, moon, reason: 'the crescent in the moon slot');
+      final (Rect dim, Rect pill) = await slots(AstrDataState.unavailable);
+      expect(dim, moon, reason: 'the new moon in the moon slot');
+      expect(pill.center.dx, closeTo(name.center.dx, 0.01), reason: 'the pill in the name slot');
+      expect(pill.center.dy, closeTo(name.center.dy, 0.01), reason: "centred on the name's line");
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a Retry sits on the dimmed moon and is single-shot while busy', (WidgetTester tester) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
       int presses = 0;
-      Widget card({bool busy = false}) => AstrMoonCard(
-          angle: 0, state: AstrDataState.unavailable, note: 'Failed', onRetry: () => presses++, retryBusy: busy);
+      Widget card({bool busy = false}) =>
+          AstrMoonCard(angle: 0, state: AstrDataState.unavailable, onRetry: () => presses++, retryBusy: busy);
       await tester.pumpWidget(_host(card()));
-      final Rect pill = tester.getRect(find.byType(AstrPill));
+      final Rect moon = tester.getRect(find.byType(Image));
       final Rect action = tester.getRect(find.byType(AstrBusyAction));
-      final Rect frame = tester.getRect(find.byType(AstrMoonCard));
-      expect(action.top - pill.bottom, closeTo(AstrSpace.f13, 0.01), reason: 'under the pill in the narrow card');
-      expect(action.center.dx, closeTo(frame.center.dx, 0.01));
-      expect(action.bottom, lessThanOrEqualTo(frame.bottom));
+      expect(action.center.dx, closeTo(moon.center.dx, 0.01));
+      expect(action.center.dy, closeTo(moon.center.dy, 0.01));
+      expect(action.overlaps(tester.getRect(find.byType(AstrPill))), isFalse);
       await tester.tap(find.text('Retry'));
       expect(presses, 1);
       await tester.pumpWidget(_host(card(busy: true)));
       await tester.tap(find.text('Retry'), warnIfMissed: false);
       expect(presses, 1);
       expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
-      expect(tester.widget<AstrPill>(find.byType(AstrPill)).text, 'Failed', reason: 'the pill stays while it runs');
+      expect(tester.widget<AstrPill>(find.byType(AstrPill)).text, 'Not available', reason: 'the pill stays');
+      expect(tester.takeException(), isNull);
       semantics.dispose();
     });
 
-    testWidgets('loading draws no pill and data draws no placeholder', (WidgetTester tester) async {
-      await tester.pumpWidget(_host(const AstrMoonCard(angle: 0, state: AstrDataState.loading)));
-      expect(find.byType(AstrSpinner), findsOneWidget);
+    testWidgets('data draws no pill and no placeholder', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrMoonCard(angle: 135, illumination: 0.85)));
       expect(find.byType(AstrPill), findsNothing);
       expect(find.text('--%'), findsNothing);
+      expect(find.byType(AstrMoonPulse), findsNothing);
     });
   });
 
