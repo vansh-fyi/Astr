@@ -326,4 +326,14 @@ Weather-grid elevation is above mean sea level. Geodetic-to-body-fixed calculati
 
 Reception light-time correction is a distinct operation from stellar aberration, deflection and refraction. Record applied corrections and frames; do not label a partial correction as a complete apparent position. Exact target identities remain mandatory: a planet-system barycentre is not that planet's centre. Kernel combination must explicitly own conflicting target segments and compute intersected coverage, including retarded emission instants.
 
-See [the replacement investigation](astronomy-replacement.md) and [latest validation evidence](data/observer-layer-checkpoint.json). Numerical parity fixtures do not waive independent scientific or device acceptance.
+See [the replacement investigation](astronomy-replacement.md) and [the observer-layer checkpoint](data/observer-layer-checkpoint.json).
+
+### Phase 11 daily events
+
+`IQualifiedObservingEphemeris.dailyEvents` takes the selected instant and an `AstronomyObserverSite` with coordinates, the IANA zone and optional source-verified WGS84 height. The adapter can assume 0 m on WGS84 for a ground site within the qualified height policy. Its provenance records the assumption or verified height, the target identity, the ephemeris and the frame and time inputs. The weather grid's mean-sea-level height still requires a verified datum conversion.
+
+The service builds a half-open day from successive midnights in the observer's zone. It checks the UTC–TAI range (1972-01-01 to 2027-07-01 UTC), the separate UTC-as-UT1 range (2000-01-01 to 2027-02-27 UTC), and the DE442s reception and emission chains. The date ranges have exclusive upper bounds. If coverage ends during the day, the search stops before the cutoff. If the search cannot start on any eligible part of the day, the service returns a typed unsupported date or a calculation failure, according to the cause.
+
+A computed result retains every independently certified crossing in UTC order. Each rise and set slot can carry crossings, confirmed absence or indeterminacy with a cause. A partial search may return a sunrise and leave sunset indeterminate. Confirmation of absence or a whole-day horizon state requires a complete civil day under both the coverage and crossing checks. The optional peak is a refined daily geometric altitude maximum. The legacy `transit` key temporarily projects that peak and throws when the day is incomplete.
+
+The two observing providers share one JPL adapter and kernel load. A recoverable load failure drops the failed memoized attempt for the next request. Date limits and the height requirement travel as their own outcomes so feature callers can preserve independently valid content. [Position qualification](data/astronomy-phase-11-qualification.json) and [event qualification](data/astronomy-phase-11-event-qualification.json).

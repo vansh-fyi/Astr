@@ -4,19 +4,34 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
+import 'package:astr/core/engine/ephemeris/ephemeris_time.dart';
 import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/core/engine/ephemeris/topocentric.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/data/jpl_operation_coverage.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
+import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
 Map<String, dynamic> _fixture(String name) =>
     jsonDecode(File('test/fixtures/ephemeris/$name').readAsStringSync()) as Map<String, dynamic>;
+
+const AstronomyObserverSite _greenwich = AstronomyObserverSite(
+  latitudeDegrees: 51.4779,
+  longitudeDegrees: -0.0015,
+  timeZoneId: 'Europe/London',
+);
+
+double _tdbAt(DateTime utc) => EphemerisTime.utcToTdbSeconds(utc, LeapSeconds.at(utc).offset);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -31,8 +46,130 @@ void main() {
   });
 
   Map<String, dynamic> window(String site, String start, int target) =>
-      (_fixture('event_reference.json')['windows'] as List<dynamic>).cast<Map<String, dynamic>>().firstWhere(
-          (Map<String, dynamic> w) => w['site'] == site && w['startUtc'] == start && w['target'] == target);
+      (_fixture('event_reference.json')['windows'] as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .firstWhere((Map<String, dynamic> w) => w['site'] == site && w['startUtc'] == start && w['target'] == target);
+
+  ProviderContainer providerContainer([JplObservingEphemeris? adapter]) {
+    final ProviderContainer container = adapter == null
+        ? ProviderContainer()
+        : ProviderContainer(overrides: <Override>[
+            jplObservingEphemerisProvider.overrideWithValue(adapter),
+          ]);
+    addTearDown(container.dispose);
+    return container;
+  }
+
+  test('the bundled typed and legacy providers share one adapter and UTC daylight policy', () async {
+    final ProviderContainer container = providerContainer();
+    final IQualifiedObservingEphemeris service = container.read(qualifiedObservingEphemerisProvider);
+    expect(service, same(container.read(observingEphemerisProvider)));
+    final DateTime date = DateTime.utc(2023, 12, 1, 12);
+    final AstronomyComputed<DailyAstronomyEvents> outcome = await service.dailyEvents(
+      body: CelestialBody.sun,
+      instant: date,
+      site: _greenwich,
+    ) as AstronomyComputed<DailyAstronomyEvents>;
+    expect(outcome.provenance.kernelSha256, BundledKernel.sha256);
+    expect(outcome.provenance.targetNaifId, 10);
+    expect(outcome.provenance.height, isA<AssumedEllipsoidalHeight>());
+    expect(outcome.provenance.site, _greenwich);
+    expect(outcome.value.isComplete, isTrue);
+    expect(outcome.value.peakAltitudeUtc?.hour, 11);
+    expect(outcome.value.crossings.map((AstronomyCrossing e) => e.kind),
+        <AstronomyCrossingKind>[AstronomyCrossingKind.rise, AstronomyCrossingKind.set]);
+    final List<Map<String, dynamic>> events =
+        (window('Greenwich', '2023-12-01T00:00:00Z', 10)['events'] as List<dynamic>).cast<Map<String, dynamic>>();
+    for (int i = 0; i < events.length; i++) {
+      final DateTime want = DateTime.parse(events[i]['utc'] as String);
+      expect(outcome.value.crossings[i].utc.difference(want).abs(), lessThan(const Duration(seconds: 5)));
+    }
+    final AstronomyOutcome<DailyAstronomyEvents> cutoff = await service.dailyEvents(
+      body: CelestialBody.sun,
+      instant: JplOperationCoverage.rotationEndUtc,
+      site: _greenwich,
+    );
+    expect(
+        cutoff,
+        isA<AstronomyDateUnsupported<DailyAstronomyEvents>>().having(
+            (AstronomyDateUnsupported<DailyAstronomyEvents> result) => result.limit,
+            'limit',
+            AstronomyCoverageLimit.earthRotation));
+  });
+
+  test('a disjoint failed sample span preserves a certified rise through the provider', () async {
+    final double firstUnusableTdb = _tdbAt(DateTime.utc(2023, 12, 1, 13));
+    final ProviderContainer container = providerContainer(JplObservingEphemeris(
+      loadKernel: () async => kernel,
+      evaluateBody: (TopocentricFrame frame, int target) {
+        if (frame.tdb >= firstUnusableTdb) throw StateError('Geometry unavailable');
+        return frame.body(target);
+      },
+    ));
+    final AstronomyComputed<DailyAstronomyEvents> outcome =
+        await container.read(qualifiedObservingEphemerisProvider).dailyEvents(
+              body: CelestialBody.sun,
+              instant: DateTime.utc(2023, 12, 1, 12),
+              site: _greenwich,
+            ) as AstronomyComputed<DailyAstronomyEvents>;
+    expect(outcome.value.crossings.single.kind, AstronomyCrossingKind.rise);
+    expect(outcome.value.rise, isA<AstronomyEventCrossings>());
+    expect(
+        outcome.value.set,
+        isA<AstronomyEventIndeterminate>().having(
+            (AstronomyEventIndeterminate slot) => slot.cause, 'cause', AstronomyEventUncertainty.invalidSample));
+    expect(outcome.value.wholeDayState, isNull);
+    expect(outcome.value.isComplete, isFalse);
+  });
+
+  test('a cutoff inside the civil day preserves a rise and prevents out-of-range samples', () async {
+    final DateTime cutoff = DateTime.utc(2023, 12, 1, 12);
+    final List<double> evaluations = <double>[];
+    final ProviderContainer container = providerContainer(JplObservingEphemeris(
+      loadKernel: () async => kernel,
+      coverage: JplOperationCoverage(rotationEndUtc: cutoff),
+      evaluateBody: (TopocentricFrame frame, int target) {
+        evaluations.add(frame.tdb);
+        return frame.body(target);
+      },
+    ));
+    final AstronomyComputed<DailyAstronomyEvents> outcome =
+        await container.read(qualifiedObservingEphemerisProvider).dailyEvents(
+              body: CelestialBody.sun,
+              instant: cutoff,
+              site: _greenwich,
+            ) as AstronomyComputed<DailyAstronomyEvents>;
+    expect(outcome.value.crossings.single.kind, AstronomyCrossingKind.rise);
+    expect(
+        outcome.value.set,
+        isA<AstronomyEventIndeterminate>()
+            .having(
+                (AstronomyEventIndeterminate slot) => slot.cause, 'cause', AstronomyEventUncertainty.incompleteCoverage)
+            .having((AstronomyEventIndeterminate slot) => slot.coverageLimit, 'limit',
+                AstronomyCoverageLimit.earthRotation));
+    expect(outcome.value.wholeDayState, isNull);
+    expect(outcome.value.peakAltitudeUtc, isNull);
+    expect(evaluations, isNotEmpty);
+    expect(evaluations.every((double tdb) => tdb < _tdbAt(cutoff)), isTrue);
+  });
+
+  test('observer civil midnights form a half-open day across DST', () async {
+    final IQualifiedObservingEphemeris service = providerContainer().read(qualifiedObservingEphemerisProvider);
+    final AstronomyComputed<DailyAstronomyEvents> first = await service.dailyEvents(
+      body: CelestialBody.sun,
+      instant: DateTime.utc(2025, 3, 30, 12),
+      site: _greenwich,
+    ) as AstronomyComputed<DailyAstronomyEvents>;
+    final AstronomyComputed<DailyAstronomyEvents> next = await service.dailyEvents(
+      body: CelestialBody.sun,
+      instant: first.value.endUtc,
+      site: _greenwich,
+    ) as AstronomyComputed<DailyAstronomyEvents>;
+    expect(first.value.endUtc.difference(first.value.startUtc), const Duration(hours: 23));
+    expect(first.value.endUtc, next.value.startUtc);
+    expect(first.value.crossings.last.utc.isBefore(next.value.startUtc), isTrue);
+    expect(next.value.crossings.first.utc.isBefore(next.value.startUtc), isFalse);
+  });
 
   test('Sun rise and set at Greenwich match the CSPICE event reference', () async {
     // Europe/London is UTC in December, so the local day is the reference window.
@@ -54,7 +191,8 @@ void main() {
     for (final dynamic c in fixture['cases'] as List<dynamic>) {
       final Map<String, dynamic> row = c as Map<String, dynamic>;
       expect(await sut.getMoonPhase(DateTime.parse(row['utc'] as String)),
-          closeTo((row['illuminatedFraction'] as num).toDouble(), tolerance), reason: row['utc'] as String);
+          closeTo((row['illuminatedFraction'] as num).toDouble(), tolerance),
+          reason: row['utc'] as String);
     }
   });
 
@@ -64,9 +202,16 @@ void main() {
         body: CelestialBody.jupiter, startTime: start, lat: -33.8568, long: 151.2153);
     expect(curve, hasLength(49));
     final double direct = TopocentricFrame(
-            kernel: kernel, utc: start, utcTaiOffset: LeapSeconds.at(start).offset, ut1MinusUtcSeconds: 0,
-            site: const ObservingSite(latitudeDegrees: -33.8568, longitudeDegrees: 151.2153, ellipsoidHeightMetres: 0,
-                equatorialRadiusKm: 6378.137, flattening: 1 / 298.257223563))
+            kernel: kernel,
+            utc: start,
+            utcTaiOffset: LeapSeconds.at(start).offset,
+            ut1MinusUtcSeconds: 0,
+            site: const ObservingSite(
+                latitudeDegrees: -33.8568,
+                longitudeDegrees: 151.2153,
+                ellipsoidHeightMetres: 0,
+                equatorialRadiusKm: 6378.137,
+                flattening: 1 / 298.257223563))
         .body(5)
         .altitudeDegrees;
     expect(curve.first.value, direct);
@@ -74,7 +219,11 @@ void main() {
 
   test('a star curve uses the fixed-direction path', () async {
     final List<GraphPoint> curve = await sut.calculateFixedObjectTrajectory(
-        ra: 279.234735, dec: 38.783689, startTime: DateTime.utc(2026, 7, 15, 22), lat: 51.4779, long: 0,
+        ra: 279.234735,
+        dec: 38.783689,
+        startTime: DateTime.utc(2026, 7, 15, 22),
+        lat: 51.4779,
+        long: 0,
         duration: const Duration(hours: 1));
     expect(curve, hasLength(5));
     expect(curve.every((GraphPoint p) => p.value > 60), isTrue, reason: 'Vega is high over London in July');
@@ -82,7 +231,7 @@ void main() {
 
   test('the observing night: a normal night, polar day and polar night', () async {
     final ObservingNight greenwich =
-        await sut.observingNightFor(civilDate: DateTime(2023, 12, 1), lat: 51.4779, long: -0.0015);
+        await sut.observingNightFor(civilDate: DateTime(2023, 12), lat: 51.4779, long: -0.0015);
     expect(greenwich, isA<NightInterval>());
     final DateTime sunset = DateTime.parse((window('Greenwich', '2023-12-01T00:00:00Z', 10)['events'] as List<dynamic>)
         .cast<Map<String, dynamic>>()
@@ -91,7 +240,8 @@ void main() {
     expect(greenwich.hasSunset && greenwich.hasSunrise, isTrue);
 
     expect(await sut.observingNightFor(civilDate: DateTime(2025, 6, 21), lat: 69.6492, long: 18.9553), isA<NoNight>());
-    final ObservingNight polar = await sut.observingNightFor(civilDate: DateTime(2024, 12, 21), lat: 69.6492, long: 18.9553);
+    final ObservingNight polar =
+        await sut.observingNightFor(civilDate: DateTime(2024, 12, 21), lat: 69.6492, long: 18.9553);
     expect(polar, isA<NightInterval>());
     expect((polar as NightInterval).hasSunset || polar.hasSunrise, isFalse);
   });

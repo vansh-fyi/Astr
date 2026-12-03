@@ -1,6 +1,20 @@
 import '../../../catalog/domain/entities/graph_point.dart';
+import '../entities/astronomy_observer_site.dart';
+import '../entities/astronomy_outcome.dart';
 import '../entities/celestial_body.dart';
 import '../entities/observing_night.dart';
+
+/// Qualified observing operations on an explicitly identified observer site.
+// Trajectory, night and phase operations join this interface in later migration plans.
+// ignore: one_member_abstracts
+abstract interface class IQualifiedObservingEphemeris {
+  /// The observer-local civil day that contains [instant].
+  Future<AstronomyOutcome<DailyAstronomyEvents>> dailyEvents({
+    required CelestialBody body,
+    required DateTime instant,
+    required AstronomyObserverSite site,
+  });
+}
 
 /// Engine-neutral observing operations used by Home and catalogue callers.
 ///

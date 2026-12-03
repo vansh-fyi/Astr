@@ -124,6 +124,12 @@ The active search bounds each time span with a residual rate limit and, near the
 
 The new reference uses CSPICE `azlcpo` in ITRF93 for body targets and CSPICE aberration and Earth orientation for a fixed GCRS direction. The independent extrema search recovers a 185.4755 s solar crossing pair inside one of the former 600 s sample spans. Across 52 windows and 93 crossings there were zero topology mismatches. The largest differences were 0.119 s in measured ordinary cases, 4.251 s in measured grazing cases and 0.046 s in the separately reported predicted cases. In the UTC and assumed 0 m comparison, two grazing windows stayed indeterminate under the candidate uncertainty screen. The remaining 50 windows matched, with a largest difference of 0.517 s. These comparisons use the adopted mathematical horizon convention. See the [qualification ledger](data/astronomy-phase-11-event-qualification.json) and [offline reproduction commands](../scripts/ephemeris/README.md#phase-11-event-reference).
 
+### Typed daily observing boundary
+
+The active JPL daily-event adapter uses the qualified time and ground-site limits above. It checks the full observer and target chains in the kernel before searching. For the pinned target set it conservatively reserves a light-day of target emission coverage. Verified WGS84 height and the qualified 0 m assumption are identified separately in each computed result.
+
+The event adapter searches the nominal residual and both edges of the 25″ uncertainty envelope. It accepts a crossing when the envelope brackets the same direction within 30 seconds, the bracket stays inside eligible coverage, and the derivative remains clear of the residual-rate allowance of 0.00002°/s. Each certified crossing can survive a disjoint unresolved span. A whole-day horizon state or certified absence requires full coverage and matching topology. The ordinary Greenwich case, a disjoint geometry fault, and a cutoff after sunrise are tested through the existing JPL provider. [Runtime contract](runtime-contracts.md#phase-11-daily-events).
+
 ## Required acceptance sequence
 
 1. Freeze input/output conventions: canonical target/centre, UTC input and explicit internal time scales, frame and epoch, observer elevation provenance, geometric/apparent coordinates, refraction policy, event horizon definition and typed unavailable/no-event outcomes. Resolve the catalogue identity and observer contracts rather than introducing parallel ones.
