@@ -34,21 +34,31 @@ void main() {
     sut = JplAstroEngine(loadKernel: () async => kernel);
   });
 
-  test('the bundled engine Moon direction matches CSPICE at the nominal site', () async {
+  test('bundled engine directions match CSPICE across the qualified position matrix', () async {
     final Map<String, dynamic> fixture = _fixture('phase11_topocentric_reference.json');
-    final Map<String, dynamic> reference =
-        (fixture['cases'] as List<dynamic>).single as Map<String, dynamic>;
-    expect(JplObservingEphemeris.naifId(CelestialBody.moon), reference['target']);
-    expect(reference['heightMetres'], 0);
-    final CelestialPosition moon = _right(await JplAstroEngine().getPosition(
-      body: CelestialBody.moon,
-      time: DateTime.parse(reference['utc'] as String),
-      latitude: (reference['latitude'] as num).toDouble(),
-      longitude: (reference['longitude'] as num).toDouble(),
-    ));
+    final JplAstroEngine bundled = JplAstroEngine();
+    final Map<int, CelestialBody> byId = <int, CelestialBody>{
+      for (final CelestialBody body in CelestialBody.values) JplObservingEphemeris.naifId(body): body,
+    };
+    final Set<int> covered = <int>{};
     final Map<String, dynamic> tolerance = fixture['tolerance'] as Map<String, dynamic>;
-    expect(positionErrorArcsec(reference, moon.altitude, moon.azimuth),
-        lessThanOrEqualTo(tolerance['utcVerifiedHeightArcsec'] as num));
+    final Map<String, dynamic> rotation = fixture['earthOrientation'] as Map<String, dynamic>;
+    for (final Map<String, dynamic> reference in (fixture['cases'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+      final int naifId = reference['target'] as int;
+      covered.add(naifId);
+      final CelestialPosition actual = _right(await bundled.getPosition(
+        body: byId[naifId]!,
+        time: DateTime.parse(reference['utc'] as String),
+        latitude: (reference['latitude'] as num).toDouble(),
+        longitude: (reference['longitude'] as num).toDouble(),
+      ));
+      expect(actual.body, byId[naifId]);
+      final Map<String, dynamic> epoch = rotation[reference['utc']] as Map<String, dynamic>;
+      final num limit = tolerance[epoch['quality'] == 'measured' ? 'utcFallbackArcsec' : 'predictedComparisonArcsec'] as num;
+      expect(positionErrorArcsec(reference, actual.altitude, actual.azimuth),
+          lessThanOrEqualTo(limit), reason: '${reference['utc']} ${reference['site']} $naifId');
+    }
+    expect(covered, byId.keys.toSet());
   });
 
   test('magnitudes and the Moon phase angle match Astronomy Engine', () async {

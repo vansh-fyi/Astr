@@ -144,6 +144,14 @@ and planetary constants kernels, and the dated NAIF ITRF93 kernel generated
 2026-12-01. Its measured orientation ends at 2026-12-01 00:00 UTC. The
 original reference above remains available as the earlier checkpoint.
 
+The expanded matrix preserves the 16 bracketing Bulletin A rows it uses from
+the USNO copy of IERS `finals2000A.all`, revision 2026-11-26. The archived
+rows retain MJD, the measured/predicted flag, UT1 − UTC and formal uncertainty.
+The generator validates the archive digest and can audit the archive against the
+full publication with `--verify-finals /path/to/finals2000A.all`. The full
+publication is mutable. That flag deliberately rejects subsequent revisions.
+The original source, revision, byte count and hashes are also in the fixture.
+
 Use Python 3.14 and the exact `requirements.txt` versions. Before installing,
 verify the selected wheels against the SHA-256 digests on their official PyPI
 version pages. The macOS arm64 wheels used here were:
@@ -166,6 +174,14 @@ cmp test/fixtures/ephemeris/phase11_topocentric_reference.json /tmp/astr-phase11
 dart run scripts/ephemeris/validate_phase11_topocentric.dart assets/ephemeris/de442s.bsp test/fixtures/ephemeris/phase11_topocentric_reference.json
 flutter test --no-pub test/features/astronomy/data/jpl_astro_engine_test.dart
 ```
+
+The [position qualification ledger](../../docs/data/astronomy-phase-11-qualification.json)
+records the predeclared acceptance limits, exact measured and predicted results,
+and coverage checks. For the prediction, the IERS formal uncertainty describes
+the UT1 series and does not give a numerical uncertainty for the orientation in
+NAIF's prediction kernel. The bundled Dart kernel is checked in situ and the
+comparison requires no application runtime, network or live Earth-orientation
+feed once the inputs are present.
 
 ## Rise and set events (independent check)
 

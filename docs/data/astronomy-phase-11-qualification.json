@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "status": "candidate position policy qualified; activation belongs to the typed runtime boundary",
+  "targetNaifIds": [
+    10,
+    301,
+    199,
+    299,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "utcTai": {
+    "startInclusiveUtc": "1972-01-01T00:00:00Z",
+    "endExclusiveUtc": "2027-07-01T00:00:00Z",
+    "source": "NAIF naif0012.tls and IERS Bulletin C 72",
+    "bulletinUrl": "https://hpiers.obspm.fr/iers/bul/bulc/bulletinc.72"
+  },
+  "earthRotation": {
+    "model": "UT1 = UTC, IAU 2006/2000B, no polar motion",
+    "candidateStartInclusiveUtc": "2000-01-01T00:00:00Z",
+    "candidateEndExclusiveUtc": "2027-02-27T00:00:00Z",
+    "referenceMeasuredThroughUtc": "2026-12-01T00:00:00Z",
+    "maximumPolicyDut1Seconds": 0.9,
+    "preTransitionPolicyEndsUtc": "2027-05-20T00:00:00Z",
+    "transitionSource": "https://www.bipm.org/en/cgpm-2026/resolution-5"
+  },
+  "height": {
+    "datum": "WGS84 ellipsoidal metres",
+    "qualificationGroundMinMetres": -600,
+    "qualificationGroundMaxMetres": 10000,
+    "fallbackMetres": 0,
+    "minimumConservativeTargetRangeKm": 340000,
+    "budget": "With a geodetic site displacement of at most 10 km and a conservative 340,000 km minimum target range, height contributes at most asin(10/340000), about 6.07 arcseconds. The direction budget retains margin for the 0.9 s rotation policy, the site displacement due to rotation, polar motion and reference model differences. Weather-grid MSL is not accepted as ellipsoidal height."
+  },
+  "operation": {
+    "name": "instantaneous geometric topocentric direction of the supported solar-system targets",
+    "requiredCoverage": "Verified UTC–TAI, candidate Earth rotation coverage and all DE442s source segments for observer reception and target retarded emission. These bounds are independent. Applies to ground sites under the stated height assumption and does not certify an event or whole interval.",
+    "limits": {
+      "measuredUt1Arcsec": 1.0,
+      "measuredDistanceKm": 0.05,
+      "utcVerifiedHeightArcsec": 20.0,
+      "utcVerifiedHeightDistanceKm": 0.5,
+      "utcFallbackArcsec": 25.0,
+      "utcFallbackDistanceKm": 10.5,
+      "predictedComparisonArcsec": 25.0,
+      "receptionTdbSeconds": 1e-05,
+      "productDisplayArcsec": 60.0
+    }
+  },
+  "fixture": {
+    "path": "test/fixtures/ephemeris/phase11_topocentric_reference.json",
+    "sha256": "ace473dc8e270759c9d5ca4146dbd3c195337c3cd34c211c68589497d648fca1",
+    "regeneration": "byte-identical in Python 3.14.6; archived IERS rows audited against the original full publication"
+  },
+  "results": {
+    "passed": true,
+    "cases": 720,
+    "comparisons": {
+      "measured": {
+        "iersUt1VerifiedHeight": {
+          "passed": true,
+          "cases": 630,
+          "maxArcsec": 0.42810087044957673,
+          "maxDistanceKm": 0.013079404830932617,
+          "largestAngleCase": "2017-08-21T18:25:00Z Sydney 5",
+          "arcsecLimit": 1.0,
+          "distanceKmLimit": 0.05
+        },
+        "utcVerifiedHeight": {
+          "passed": true,
+          "cases": 630,
+          "maxArcsec": 8.838957517004046,
+          "maxDistanceKm": 0.2617015838623047,
+          "largestAngleCase": "2012-06-30T23:00:00Z Quito 4",
+          "arcsecLimit": 20.0,
+          "distanceKmLimit": 0.5
+        },
+        "utcZeroHeight": {
+          "passed": true,
+          "cases": 630,
+          "maxArcsec": 9.98676769416493,
+          "maxDistanceKm": 8.649389386177063,
+          "largestAngleCase": "2012-06-30T23:00:00Z Mauna Kea 301",
+          "arcsecLimit": 25.0,
+          "distanceKmLimit": 10.5
+        }
+      },
+      "predicted": {
+        "iersUt1VerifiedHeight": {
+          "passed": true,
+          "cases": 90,
+          "maxArcsec": 0.43501817457960545,
+          "maxDistanceKm": 0.012944698333740234,
+          "largestAngleCase": "2027-02-26T23:59:59Z Mauna Kea 7",
+          "arcsecLimit": 25.0,
+          "distanceKmLimit": null
+        },
+        "utcVerifiedHeight": {
+          "passed": true,
+          "cases": 90,
+          "maxArcsec": 2.620623826543863,
+          "maxDistanceKm": 0.07747077941894531,
+          "largestAngleCase": "2027-02-26T23:59:59Z Mauna Kea 6",
+          "arcsecLimit": 25.0,
+          "distanceKmLimit": null
+        },
+        "utcZeroHeight": {
+          "passed": true,
+          "cases": 90,
+          "maxArcsec": 4.001530447085562,
+          "maxDistanceKm": 6.6354594230651855,
+          "largestAngleCase": "2027-02-26T23:59:59Z Upper height bound 301",
+          "arcsecLimit": 25.0,
+          "distanceKmLimit": null
+        }
+      }
+    },
+    "maxTdbDeltaSeconds": 0.0,
+    "largestPredictionFormalUncertaintySeconds": 0.0087497,
+    "minimumReferenceRangeKm": 357273.68027694937,
+    "segments": {
+      "commonStartTdbSeconds": -4734072000.0,
+      "commonEndTdbSeconds": 4735368000.0,
+      "receptionOutsideRejected": true,
+      "emissionOutsideRejectedAtFirstReception": true
+    }
+  },
+  "referenceInterpretation": {
+    "measured": "CSPICE ITRF93 orientation and IERS Bulletin A observed UT1 rows. Targets and ranges use the same unmodified JPL DE442s. Agreement measures independently implemented geometry, not independent physical ephemeris accuracy.",
+    "predicted": "The dated NAIF binary uses predicted Earth orientation here. The separate IERS forecast has 0.0087497 s maximum formal uncertainty across the bracketing rows, equivalent to about 0.132 arcseconds of rotation. This is an IERS formal estimate, not an accuracy guarantee for the NAIF prediction or a measured comparison.",
+    "scope": "Point directions only. Rise/set timing, topology and complete interval support must qualify separately."
+  }
+}
