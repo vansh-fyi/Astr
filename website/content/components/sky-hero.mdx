@@ -23,6 +23,7 @@ export const meta = {
   <AppSkyHero state="loading" />
   <AppSkyHero state="unavailable" notes={["Weather unavailable"]} />
   <AppSkyHero state="unavailable" notes={["Weather unavailable for this time", "Light-pollution information is unavailable for this place."]} />
+  <AppSkyHero state="unavailable" notes={["Date not supported"]} />
   <AppSkyHero state="no-night" />
 </Gallery>
 
@@ -88,7 +89,7 @@ AstrHeroRegion(
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-hero", ".app-hero-title", ".app-hero-cause", ".app-hero-best", ".app-hero-region"]} />
 </CodeTabs>
 
-<DocNote>The screen turns the sky model's result into words: the state name and the cause (cloud, the moon, light pollution or nothing significant). The hero never computes a verdict itself. When a required input is missing, the screen passes one line per limitation, using the Phase 10 copy, and passes Retry only when retrying can help. While a Retry runs, the button is disabled and announced as in progress. A recovered verdict replaces the lines with no success message. The zone and right-now chips were removed at the owner's request on 2026-10-12 and stay removed. The best window returns as one line of words, Best time, in the observed place's local time, set one type step below the cause (step -1 against the cause's step 0) so the cause stays the main reason line, and the screen leaves it out when no window speaks for the night (the whole-night fallback of the Sky states page). The wording is a proposal for owner review.</DocNote>
+<DocNote>The screen turns the sky model's result into words: the state name and the cause (cloud, the moon, light pollution or nothing significant). The hero never computes a verdict itself. When a required input is missing, the screen passes one line per limitation, using the Phase 10 copy, and passes Retry only when retrying can help. Since Phase 11 the night's astronomy is such an input: the verdict reads the one qualified night and the Sun's and Moon's curves on the shared site, and the Moon's phase. A date outside the supported range reads Date not supported, a site that needs a verified height reads Needs verified height, and neither offers Retry; a failed night reads Night unavailable, and a failed phase Moon phase unavailable, with Retry only when a new attempt can help (the bundled ephemeris could not be read). The other Home facts that do not need the missing input stay. While a Retry runs, the button is disabled and announced as in progress. A recovered verdict replaces the lines with no success message. The zone and right-now chips were removed at the owner's request on 2026-10-12 and stay removed. The best window returns as one line of words, Best time, in the observed place's local time, set one type step below the cause (step -1 against the cause's step 0) so the cause stays the main reason line, and the screen leaves it out when no window speaks for the night (the whole-night fallback of the Sky states page). The wording is a proposal for owner review.</DocNote>
 
 </DocSection>
 

@@ -74,7 +74,17 @@ class ObserverInputKey extends Equatable {
 }
 
 /// An input that observing guidance depends on.
-enum GuidanceInput { weather, lightPollution }
+enum GuidanceInput {
+  weather,
+  lightPollution,
+
+  /// The site's astronomy: the observing night and the Sun's and Moon's
+  /// altitudes over it, on the shared site (Phase 11, D-03, D-10, D-13).
+  astronomy,
+
+  /// The Moon's geocentric phase, which needs no site or height.
+  moonPhase,
+}
 
 /// Why guidance that needs an input is withheld. A projection of the input's
 /// envelope availability and reason, never a replacement for them: the
@@ -95,6 +105,13 @@ enum InputLimitation {
 
   /// The values are not finite or are out of their physical range.
   invalidValues,
+
+  /// The calculation needs a verified observer height for this place.
+  /// Retrying cannot help.
+  heightRequired,
+
+  /// The calculation failed. Retry helps only when the failure is recoverable.
+  calculationFailed,
 }
 
 /// One input that withholds dependent guidance, and whether Retry can help.

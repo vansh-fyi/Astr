@@ -39,6 +39,7 @@
     "lib/features/dashboard/presentation/providers/sky_verdict_provider.dart",
     "lib/features/dashboard/presentation/providers/visibility_provider.dart",
     "lib/features/dashboard/presentation/providers/home_facts_provider.dart",
+    "lib/features/dashboard/presentation/providers/night_window_provider.dart",
     "lib/features/dashboard/presentation/widgets/conditions_graph.dart",
     "lib/core/config/api_config.dart",
     "lib/features/dashboard/presentation/widgets/atmospherics_sheet.dart",

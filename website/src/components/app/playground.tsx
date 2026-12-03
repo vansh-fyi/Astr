@@ -261,11 +261,14 @@ const HERO_CAUSE: Record<string, { title: string; cause: string }> = {
 };
 /** Example Best time line: the observed place's local time, a plain hyphen with a space on each side (owner decision of 2026-11-22). */
 const HERO_BEST_TIME = "Best time: 21:00 - 02:00";
-/** Local limitations for the unavailable hero: copy from the Phase 10 contract. */
+/** Local limitations for the unavailable hero: copy from the Phase 10 contract, and the night's astronomy from Phase 11. */
 const HERO_LIMITS: Record<string, { notes: string[]; retry: boolean }> = {
   time: { notes: ["Weather unavailable for this time"], retry: true },
   place: { notes: ["Weather unavailable"], retry: false },
   both: { notes: ["Weather unavailable for this time", "Light-pollution information is unavailable for this place."], retry: true },
+  date: { notes: ["Date not supported"], retry: false },
+  height: { notes: ["Needs verified height"], retry: false },
+  night: { notes: ["Night unavailable"], retry: true },
 };
 const heroProps = (v: Record<string, unknown>): Record<string, string | number | boolean | string[]> => {
   const state = String(v.state) as AppHeroState;
@@ -536,7 +539,7 @@ const CONFIGS: Record<string, Config> = {
     controls: [
       { kind: "segment", key: "state", label: "State", options: [{ value: "data", label: "Data" }, { value: "loading", label: "Loading" }, { value: "unavailable", label: "Unavailable" }, { value: "no-night", label: "No night" }] },
       { kind: "segment", key: "cause", label: "Cause", options: [{ value: "light", label: "Light" }, { value: "cloud", label: "Cloud" }, { value: "moon", label: "Moon" }, { value: "none", label: "None" }] },
-      { kind: "segment", key: "limits", label: "Limitation", options: [{ value: "time", label: "Weather time" }, { value: "place", label: "Unsupported" }, { value: "both", label: "Two" }] },
+      { kind: "segment", key: "limits", label: "Limitation", options: [{ value: "time", label: "Weather time" }, { value: "place", label: "Unsupported" }, { value: "both", label: "Two" }, { value: "date", label: "Date" }, { value: "height", label: "Height" }, { value: "night", label: "Night" }] },
       { kind: "toggle", key: "bestTime", label: "Best time" },
       { kind: "toggle", key: "busy", label: "Retry in progress" },
       { kind: "toggle", key: "region", label: "In Home's hero region" },
