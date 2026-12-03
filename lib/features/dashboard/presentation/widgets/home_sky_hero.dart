@@ -43,7 +43,7 @@ class HomeSkyHero extends ConsumerStatefulWidget {
   /// The local words for one withholding input (Phase 10 Copywriting Contract).
   static String limitLabel(InputLimit limit) => switch (limit.input) {
         GuidanceInput.weather => limit.limitation == InputLimitation.unsupported
-            ? 'Weather unavailable for this place/time'
+            ? 'Weather unavailable'
             : 'Weather unavailable for this time',
         GuidanceInput.lightPollution => 'Light-pollution information is unavailable for this place.',
       };

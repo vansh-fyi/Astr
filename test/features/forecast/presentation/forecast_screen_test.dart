@@ -277,7 +277,7 @@ void main() {
     }
     expect(bars(), findsNothing);
     expect(find.text('Weather unavailable for this time'), findsNWidgets(4), reason: 'three nights and the Retry status');
-    expect(find.text('Weather unavailable for this place/time'), findsNWidgets(4));
+    expect(find.text('Weather unavailable'), findsNWidgets(4));
     expect(find.text('Retry'), findsOneWidget);
 
     await tester.tap(find.text('Retry'));
@@ -303,7 +303,7 @@ void main() {
     final DateTime far = DateTime.utc(2026, 11, 19, 20);
     await tester.pumpWidget(app(overrides(far)));
     await settle(tester);
-    expect(find.text('Weather unavailable for this place/time'), findsNWidgets(7));
+    expect(find.text('Weather unavailable'), findsNWidgets(7));
     expect(find.textContaining('% lit'), findsNWidgets(7));
     expect(find.text('Retry'), findsNothing);
     expect(bars(), findsNothing);

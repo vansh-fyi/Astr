@@ -592,11 +592,18 @@ class _AstrCardHead extends StatelessWidget {
 /// magnitude four with its edge and accent ink text at step -2, bold. [quiet]
 /// (`.is-quiet`) is for a value that is not known: the track fill, the strong
 /// hairline and muted text, so the words carry the meaning, not the hue.
+/// [info] (`.is-info`) is a plain statement about the content above it, such
+/// as "Moonset unavailable today": the info mark before the words, which wrap
+/// at large text so the pill grows in height.
 class AstrPill extends StatelessWidget {
-  const AstrPill(this.text, {super.key, this.quiet = false, this.compact = false});
+  const AstrPill(this.text, {super.key, this.quiet = false, this.compact = false, this.info = false});
 
   final String text;
   final bool quiet;
+
+  /// The statement form: the info mark ([AstrSpace.f13], the text's colour,
+  /// hidden from semantics) [AstrSpace.f5] before the words, which may wrap.
+  final bool info;
 
   /// A pill for a head row, beside icons: one line of micro text tall, with no
   /// fixed height, so it is as tall as the row's label line and the row and the
@@ -618,12 +625,21 @@ class AstrPill extends StatelessWidget {
         shape: StadiumBorder(side: side),
         color: quiet ? AstrRoles.track : AstrRoles.accent.withValues(alpha: Mag.m4),
       ),
-      child: Text(
-        text,
-        maxLines: 1,
-        softWrap: false,
-        style: style,
-      ),
+      child: info
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: AstrSpace.f5,
+              children: <Widget>[
+                ExcludeSemantics(child: Icon(CupertinoIcons.info_circle, size: AstrSpace.f13, color: style.color)),
+                Flexible(child: Text(text, style: style)),
+              ],
+            )
+          : Text(
+              text,
+              maxLines: 1,
+              softWrap: false,
+              style: style,
+            ),
     );
   }
 }
@@ -833,37 +849,29 @@ class AstrCardPair extends StatelessWidget {
 /// What one rise or set cell says (`AppTimeValue`). A time is the event in
 /// the place's time zone. A note is a confirmed answer that has no time, such
 /// as "No set today" or "Stays above the horizon", and reads like a time. An
-/// unavailable cell says Unavailable, or its own short reason such as "Date
-/// not supported", one type step lower. Loading shows the shared spinner.
+/// unavailable value has neither and shows `--:--`; the card's note says why,
+/// under the cells, never in them.
 class AstrTimeValue {
-  const AstrTimeValue.time(String this.time)
-      : note = null,
-        state = AstrDataState.data;
-  const AstrTimeValue.note(String this.note)
+  const AstrTimeValue.time(String this.time) : note = null;
+  const AstrTimeValue.note(String this.note) : time = null;
+  const AstrTimeValue.unavailable()
       : time = null,
-        state = AstrDataState.data;
-  const AstrTimeValue.loading()
-      : time = null,
-        note = null,
-        state = AstrDataState.loading;
-  const AstrTimeValue.unavailable([this.note])
-      : time = null,
-        state = AstrDataState.unavailable;
+        note = null;
 
   final String? time;
   final String? note;
-  final AstrDataState state;
 }
 
 /// One rise or set cell: a small label over the local time, or over a
-/// confirmed answer without a time ([note], such as "No rise today"). Loading
-/// shows the shared spinner in place of the time and unavailable says so, or
-/// gives its [note] as the reason, so neither reads as "no event" and no
-/// previous time is carried over. The label and what it says are one
-/// semantics node, so a screen reader reads the event with its outcome. At
-/// least 55 tall with 3 of inline padding; it grows rather than clipping when
-/// large text wraps. `--:--` remains only for callers that pass neither a
-/// time nor a note.
+/// confirmed answer without a time ([note], such as "No rise today"). With
+/// neither it shows `--:--`, which a screen reader hears as Unavailable; the
+/// reason belongs to the content around the cell (the conditions card's
+/// note), never inside it. Loading shows the shared spinner in place of the
+/// time, so no previous time is carried over. The unavailable state says
+/// Unavailable, for a screen that has no note yet. The label and what it says
+/// are one semantics node, so a screen reader reads the event with its
+/// outcome. At least 55 tall with 3 of inline padding; it grows rather than
+/// clipping when large text wraps.
 class AstrTimeCell extends StatelessWidget {
   const AstrTimeCell({super.key, required this.label, this.time, this.note, this.state = AstrDataState.data});
 
@@ -871,15 +879,14 @@ class AstrTimeCell extends StatelessWidget {
   AstrTimeCell.value({super.key, required this.label, required AstrTimeValue value})
       : time = value.time,
         note = value.note,
-        state = value.state;
+        state = AstrDataState.data;
 
   final String label;
 
   /// Local time, already formatted. Ignored unless [state] is data.
   final String? time;
 
-  /// A confirmed answer without a time in the data state, or the reason in
-  /// the unavailable state (Unavailable when null).
+  /// A confirmed answer without a time. Ignored unless [state] is data.
   final String? note;
 
   /// Data, loading or unavailable. Times are calculated, so stale reads as data.
@@ -899,9 +906,12 @@ class AstrTimeCell extends StatelessWidget {
             Text(label, textAlign: TextAlign.center, style: AstrText.labelSm),
             switch (state) {
               AstrDataState.loading => const AstrSpinner(),
-              AstrDataState.unavailable =>
-                Text(note ?? 'Unavailable', textAlign: TextAlign.center, style: AstrText.labelSm),
-              _ => Text(time ?? note ?? '--:--', textAlign: TextAlign.center, style: AstrText.labelMd),
+              AstrDataState.unavailable => Text('Unavailable', textAlign: TextAlign.center, style: AstrText.labelSm),
+              _ => switch (time ?? note) {
+                  final String shown => Text(shown, textAlign: TextAlign.center, style: AstrText.labelMd),
+                  null => Text('--:--',
+                      semanticsLabel: 'Unavailable', textAlign: TextAlign.center, style: AstrText.labelMd),
+                },
             },
           ],
         ),
@@ -915,10 +925,12 @@ class AstrTimeCell extends StatelessWidget {
 /// from its content.
 ///
 /// Each cell takes its own [AstrTimeValue], so a known time stays beside an
-/// absent, pending or unavailable sibling. A cell given no value says
-/// Unavailable, never `--:--`. When no cell has anything to say, [timesStatus]
-/// replaces the four cells with one [AstrStatus] of [timesStatusKind] in the
-/// same place, such as "Rise and set unavailable" or "Date not supported".
+/// absent, pending or unavailable sibling. A cell with no time shows `--:--`,
+/// and [timesNote] says which and why in one quiet info [AstrPill] under the
+/// cells, such as "Moonset unavailable today". When no cell has anything to
+/// say, [timesStatus] replaces the four cells with one [AstrStatus] of
+/// [timesStatusKind] in the same place, such as "Rise and set unavailable" or
+/// "Date not supported".
 class AstrConditionsCard extends StatelessWidget {
   const AstrConditionsCard({
     super.key,
@@ -935,6 +947,7 @@ class AstrConditionsCard extends StatelessWidget {
     this.timesState = AstrDataState.data,
     this.timesStatus,
     this.timesStatusKind = AstrStatusKind.unavailable,
+    this.timesNote,
     this.onExplore,
   });
 
@@ -951,22 +964,27 @@ class AstrConditionsCard extends StatelessWidget {
   final AstrTimeValue? moonrise;
   final AstrTimeValue? moonset;
 
-  /// All four cells at once: loading while this day's times are calculated,
-  /// unavailable when the calculation failed. Data shows each cell's value.
+  /// All four cells at once: loading while this day's times are calculated.
+  /// Any other state shows each cell's value.
   final AstrDataState timesState;
 
   /// The one status that stands in for the four cells, or null for the cells.
   final String? timesStatus;
   final AstrStatusKind timesStatusKind;
+
+  /// One plain line under the cells on which have no time and why, such as
+  /// "Sunset and moonset unavailable today"; null for none. Not shown while
+  /// the times load or when [timesStatus] stands in for the cells.
+  final String? timesNote;
   final VoidCallback? onExplore;
 
   @override
   Widget build(BuildContext context) {
-    AstrTimeCell cell(String label, AstrTimeValue? value) => switch (timesState) {
-          AstrDataState.loading => AstrTimeCell(label: label, state: AstrDataState.loading),
-          AstrDataState.unavailable => AstrTimeCell(label: label, state: AstrDataState.unavailable),
-          _ => AstrTimeCell.value(label: label, value: value ?? const AstrTimeValue.unavailable()),
-        };
+    final bool loading = timesState == AstrDataState.loading;
+    AstrTimeCell cell(String label, AstrTimeValue? value) => loading
+        ? AstrTimeCell(label: label, state: AstrDataState.loading)
+        : AstrTimeCell.value(label: label, value: value ?? const AstrTimeValue.unavailable());
+    final String? note = loading ? null : timesNote;
     return _AstrPanel(
       children: <Widget>[
         Row(
@@ -1002,6 +1020,7 @@ class AstrConditionsCard extends StatelessWidget {
               ],
             ),
           ),
+        if (timesStatus == null && note != null) Center(child: AstrPill(note, quiet: true, info: true)),
       ],
     );
   }

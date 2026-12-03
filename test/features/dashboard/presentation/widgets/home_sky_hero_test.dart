@@ -240,7 +240,7 @@ void main() {
 
   testWidgets('unsupported weather keeps the selection and offers no futile Retry', (WidgetTester tester) async {
     await pump(tester, (ObserverInputKey key) => withheld(key, <InputLimit>[weatherPlace]));
-    expect(find.text('Weather unavailable for this place/time'), findsOneWidget);
+    expect(find.text('Weather unavailable'), findsOneWidget);
     expect(find.text('Retry'), findsNothing);
     final ProviderContainer container = ProviderScope.containerOf(tester.element(find.byType(HomeSkyHero)));
     expect(container.read(astrContextProvider).value!.location, tDelhi);

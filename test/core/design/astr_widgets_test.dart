@@ -115,11 +115,11 @@ void main() {
         child: AstrCloudBar(
             value: null,
             state: AstrCloudBarState.error,
-            message: 'Weather unavailable for this place/time'))));
+            message: 'Weather unavailable'))));
     expect(find.textContaining('Retry'), findsNothing);
     expect(find.bySemanticsLabel(RegExp('Retry')), findsNothing);
     expect(find.byType(AstrPressable), findsNothing);
-    expect(find.text('Weather unavailable for this place/time'), findsOneWidget);
+    expect(find.text('Weather unavailable'), findsOneWidget);
     semantics.dispose();
   });
 
@@ -793,6 +793,33 @@ void main() {
     Container pillContainer(WidgetTester tester) => tester.widget<Container>(
         find.descendant(of: find.byType(AstrPill), matching: find.byType(Container)));
 
+    testWidgets('info: the mark before the words, read as the words alone, wrapping at 200%',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_host(const AstrPill('Moonset unavailable today', quiet: true, info: true)));
+      final Finder mark = find.descendant(of: find.byType(AstrPill), matching: find.byType(Icon));
+      expect(tester.widget<Icon>(mark).icon, CupertinoIcons.info_circle);
+      expect(tester.widget<Icon>(mark).size, AstrSpace.f13);
+      expect(tester.widget<Icon>(mark).color, AstrRoles.muted, reason: "the mark takes the text's colour");
+      expect(tester.getTopRight(mark).dx, lessThan(tester.getTopLeft(find.text('Moonset unavailable today')).dx),
+          reason: 'the mark comes first');
+      expect(
+          tester.getTopLeft(find.text('Moonset unavailable today')).dx - tester.getTopRight(mark).dx,
+          closeTo(AstrSpace.f5, 0.01));
+      expect(find.bySemanticsLabel('Moonset unavailable today'), findsOneWidget);
+      expect(pillDecoration(tester, find.byType(AstrPill)).color, AstrRoles.track);
+      final double oneLine = tester.getSize(find.byType(AstrPill)).height;
+      await tester.pumpWidget(_host(
+          const SizedBox(
+              width: AstrSpace.f144,
+              child: Center(child: AstrPill('Sunset and moonset unavailable on this date', quiet: true, info: true))),
+          textScale: 2));
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(AstrPill)).height, greaterThan(oneLine * 2),
+          reason: 'the words wrap and the pill grows rather than clipping');
+      semantics.dispose();
+    });
+
     testWidgets('compact is one micro line tall, the same as the label line, with no fixed height',
         (WidgetTester tester) async {
       await tester.pumpWidget(_host(const AstrPill('Zone 3', compact: true), still: true));
@@ -969,9 +996,9 @@ void main() {
     testWidgets('zero, one or many limitations stay local, one line each, with no Retry unless offered',
         (WidgetTester tester) async {
       await tester.pumpWidget(hero(const AstrSkyHero(state: AstrHeroState.unavailable,
-          note: 'Weather unavailable for this place/time')));
+          note: 'Weather unavailable')));
       expect(find.text('No verdict'), findsOneWidget);
-      expect(find.text('Weather unavailable for this place/time'), findsOneWidget);
+      expect(find.text('Weather unavailable'), findsOneWidget);
       expect(find.text('Retry'), findsNothing);
       await tester.pumpWidget(hero(const AstrSkyHero(state: AstrHeroState.unavailable,
           notes: <String>['Weather unavailable for this time', 'Light-pollution information is unavailable for this place.'])));
@@ -1031,39 +1058,38 @@ void main() {
       expect(find.text('SUNSET'), findsOneWidget);
     });
 
-    testWidgets('unavailable says so instead of reading as no event', (WidgetTester tester) async {
+    testWidgets('the unavailable state says Unavailable, for a screen with no note yet', (WidgetTester tester) async {
       await tester.pumpWidget(_host(const AstrTimeCell(label: 'MOONSET', state: AstrDataState.unavailable)));
       expect(find.text('Unavailable'), findsOneWidget);
       expect(find.text('--:--'), findsNothing);
     });
 
-    testWidgets('a note is a confirmed answer read like a time; an unavailable note is the reason',
-        (WidgetTester tester) async {
+    testWidgets('a note is a confirmed answer read like a time', (WidgetTester tester) async {
       await tester.pumpWidget(_host(const Row(children: <Widget>[
         Expanded(child: AstrTimeCell(label: 'MOONRISE', time: '21:30')),
         Expanded(child: AstrTimeCell(label: 'MOONSET', note: 'No set today')),
-        Expanded(child: AstrTimeCell(label: 'SUNSET', state: AstrDataState.unavailable, note: 'Date not supported')),
       ])));
       expect(tester.widget<Text>(find.text('No set today')).style, AstrText.labelMd);
-      expect(tester.widget<Text>(find.text('Date not supported')).style, AstrText.labelSm);
       expect(find.text('Unavailable'), findsNothing);
       expect(find.text('--:--'), findsNothing);
     });
 
-    testWidgets('the label and its outcome are one semantics node', (WidgetTester tester) async {
+    testWidgets('the label and its outcome are one semantics node; --:-- is heard as Unavailable',
+        (WidgetTester tester) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
       await tester.pumpWidget(_host(Row(children: <Widget>[
         Expanded(child: AstrTimeCell.value(label: 'SUNRISE', value: const AstrTimeValue.time('07:41'))),
         Expanded(child: AstrTimeCell.value(label: 'SUNSET', value: const AstrTimeValue.unavailable())),
-        Expanded(child: AstrTimeCell.value(label: 'MOONSET', value: const AstrTimeValue.loading())),
+        const Expanded(child: AstrTimeCell(label: 'MOONSET', state: AstrDataState.loading)),
       ])));
       expect(find.bySemanticsLabel('SUNRISE\n07:41'), findsOneWidget);
       expect(find.bySemanticsLabel('SUNSET\nUnavailable'), findsOneWidget);
+      expect(find.text('--:--'), findsOneWidget, reason: 'the cell itself shows the dashes');
       expect(find.bySemanticsLabel('MOONSET\nLoading'), findsOneWidget);
       semantics.dispose();
     });
 
-    testWidgets('each card cell keeps its own value; a missing value is Unavailable, never --:--',
+    testWidgets('a cell with no time shows --:--, and the note under the cells says why',
         (WidgetTester tester) async {
       await tester.pumpWidget(_host(const SingleChildScrollView(
         child: AstrConditionsCard(
@@ -1073,12 +1099,39 @@ void main() {
           sunrise: AstrTimeValue.time('07:41'),
           sunset: AstrTimeValue.unavailable(),
           moonrise: AstrTimeValue.time('21:30'),
+          timesNote: 'Sunset and moonset unavailable today',
         ),
       )));
       expect(find.text('07:41'), findsOneWidget);
       expect(find.text('21:30'), findsOneWidget);
-      expect(find.text('Unavailable'), findsNWidgets(2));
-      expect(find.text('--:--'), findsNothing);
+      expect(find.text('--:--'), findsNWidgets(2), reason: 'a cell given no value has no time either');
+      expect(find.text('Unavailable'), findsNothing, reason: 'no reason inside a cell');
+      final Finder note = find.byType(AstrPill);
+      expect(note, findsOneWidget);
+      final AstrPill pill = tester.widget<AstrPill>(note);
+      expect(pill.info && pill.quiet, isTrue);
+      expect(pill.text, 'Sunset and moonset unavailable today');
+      final Rect row = tester.getRect(find.ancestor(of: find.text('SUNRISE'), matching: find.byType(IntrinsicHeight)));
+      expect(tester.getTopLeft(note).dy, greaterThanOrEqualTo(row.bottom + AstrSpace.f13 - 0.01),
+          reason: 'the note sits under the cells, one card gap below');
+      expect(tester.getCenter(note).dx, closeTo(row.center.dx, 0.01), reason: 'centred under the cells');
+    });
+
+    testWidgets('no note while the times load or when a status stands in for the cells',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const SingleChildScrollView(
+        child: AstrConditionsCard(
+            title: 'Tonight', subtitle: 'Reading the sky', cloud: 12,
+            timesState: AstrDataState.loading, timesNote: 'Sunset unavailable today'),
+      )));
+      expect(find.byType(AstrPill), findsNothing);
+      await tester.pumpWidget(_host(const SingleChildScrollView(
+        child: AstrConditionsCard(
+            title: 'Tonight', subtitle: '8 dark hours, moon down', cloud: 12,
+            timesStatus: 'Date not supported', timesNote: 'Sunset unavailable today'),
+      )));
+      expect(find.byType(AstrPill), findsNothing);
+      expect(find.text('Date not supported'), findsOneWidget);
     });
 
     testWidgets('a times status stands in for the four cells and long answers reflow at 200%',
