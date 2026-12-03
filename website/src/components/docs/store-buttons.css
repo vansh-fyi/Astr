@@ -19,6 +19,11 @@
   height: var(--spacing-f34);
   filter: drop-shadow(0 0 var(--spacing-f8) color-mix(in srgb, var(--tone) var(--mag-1), transparent));
 }
+/* The two-line store badges grow to their content plus f13 above and f13 + f8 below; the one-line Ko-fi badge stays 55. */
+.app-ui.app-button.docs-badge:has(small) {
+  height: auto;
+  padding-block: var(--spacing-f13) calc(var(--spacing-f13) + var(--spacing-f8));
+}
 .docs-badge > span {
   display: flex;
   flex-direction: column;
