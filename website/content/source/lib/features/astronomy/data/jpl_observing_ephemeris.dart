@@ -246,8 +246,7 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
             if (preceding.limit != null) return null;
           }
           try {
-            final HorizontalPosition position =
-                _evaluateBody(_frame(kernel, utc, site.latitudeDegrees, site.longitudeDegrees, height.metres), id);
+            final HorizontalPosition position = _evaluateBody(_coverage.topocentricFrame(kernel, utc, site, height), id);
             return position.altitudeDegrees.isFinite && _eventAltitude(id, position).isFinite ? position : null;
           } catch (error) {
             calculationError ??= error;
@@ -277,17 +276,7 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
     );
     return AstronomyComputed<DailyAstronomyEvents>(
       result,
-      AstronomyProvenance(
-        kernelSha256: BundledKernel.sha256,
-        timeSource: LeapSeconds.source,
-        frame: 'DE442s J2000 treated as GCRS; geometric WGS84 topocentric with reception light time and aberration',
-        targetIdentity:
-            id >= 4 && id <= 9 ? AstronomyTargetIdentity.systemBarycentre : AstronomyTargetIdentity.bodyCentre,
-        targetNaifId: id,
-        site: site,
-        height: height,
-        earthRotation: 'UT1 = UTC, IAU 2006/2000B, no polar motion',
-      ),
+      _coverage.topocentricProvenance(site, height, id),
     );
   }
 

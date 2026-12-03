@@ -80,7 +80,7 @@ The expanded position check compares all ten solar-system targets with CSPICE us
 
 The tested position policy uses dates from 1 January 2000 through 26 February 2027 UTC. The NAIF orientation kernel uses measured data through 1 December 2026 and predictions afterwards. Predictions supply a comparison near the coverage boundary. The IERS UT1 forecast reports a formal uncertainty of 0.00875 seconds at that sample, about 0.13″ of rotation, and the NAIF prediction has its own uncertainty. The numerical comparison evaluates the models with a shared ephemeris. Refraction, terrain and the timing of crossings have separate evidence. [NAIF reference coverage](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/earth_000101_270227_261201.cmt)
 
-UTC–TAI data are verified from 1 January 1972 up to 1 July 2027 UTC, an independent limit from Earth rotation. The typed daily event adapter checks both ranges before searching. It also checks the Earth and target segments for reception and earlier emission. [IERS Bulletin C 72](https://hpiers.obspm.fr/iers/bul/bulc/bulletinc.72)
+UTC–TAI data are verified from 1 January 1972 up to 1 July 2027 UTC, an independent limit from Earth rotation. Topocentric positions and daily events check both ranges, along with the Earth reception and earlier target emission segments. The limits exclude the end instant. [IERS Bulletin C 72](https://hpiers.obspm.fr/iers/bul/bulc/bulletinc.72)
 
 For an ordinary ground site with unknown ellipsoidal height, the tested fallback assumes 0 m on WGS84. An actual height up to 10 km away can change even the Moon's direction by about 6.1″, using a conservative 340,000 km distance and the angle $\arcsin(10 / 340{,}000)$. The direction limit for the combined fallback check was 25″. Weather-grid height is measured relative to mean sea level and needs a verified datum conversion to serve as an ellipsoidal height.
 
@@ -100,7 +100,9 @@ Only a complete day can establish that a rise or set is absent, or that the body
 
 <DocSection id="time" title="Time and place">
 
-Times are shown in the observed place's time zone. Home's cards, the Atmospherics sheet, its graph and hourly rows, and the celestial sheet all format through `observerTime`. The time-zone database resolves local midnight and daylight saving shifts. Altitudes are geometric, without refraction. The typed daily event API accepts a verified WGS84 ellipsoidal height or records the qualified 0 m assumption. The older position and curve calls currently use 0 m.
+Times are shown in the observed place's time zone. Home's cards, the Atmospherics sheet, its graph and hourly rows, and the celestial sheet all format through `observerTime`. The time-zone database resolves local midnight and daylight saving shifts. Altitudes are geometric, without refraction.
+
+The site-aware position and daily event APIs use the shared observer's coordinates and a source-verified WGS84 ellipsoidal height when available. They accept verified heights from −600 m to 10,000 m. They can assume 0 m for a qualified ground site and record the assumption in the result. The weather-height and current device data do not supply a verified ellipsoidal height. The observer's coordinates, effective height and source determine whether a previous topocentric result still applies. Existing curves remain on their coordinate-only calls while the screen migration continues.
 
 </DocSection>
 
@@ -112,7 +114,7 @@ The night runs from a sunset to the next sunrise. Each night is framed from loca
 
 <DocSection id="moon" title="Moon phase and the moon curve">
 
-The moon's illuminated fraction comes from the phase function: 0 at new moon, 1 at full. The phase angle used to name the phase is the Moon's elongation from the Sun along the ecliptic of date, 0° to 360°, from the same chain.
+The moon's illuminated fraction comes from the phase function: 0 at new moon, 1 at full. The phase angle used to name the phase is the Moon's elongation from the Sun along the ecliptic of date, 0° to 360°. Both are geocentric. The phase function uses verified UTC–TAI to derive TT and TDB and checks the Earth, Moon and Sun segments. It can return a phase outside the Earth-rotation range used by the position and event calculations.
 
 <Gallery>
   <AppMoonCard angle={0} />
@@ -171,7 +173,7 @@ Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU 
 - **Release builds**: the Android and iOS release artifacts must still be inspected to confirm that no Swiss code or data remains.
 - **Event callers**. The typed daily event API is available on the shared observing provider. Screen migration is in progress.
 - **Planet centres**: Mars to Pluto use their system barycentres, as above. Centres need supplementary satellite kernels.
-- **Observer height and UT1**. Daily events use the ground-height and UTC-as-UT1 limits above.
+- **Observer height and UT1**. The qualified position and daily event paths use the ground-height and UTC-as-UT1 limits above. Other observing paths migrate as their coverage checks are completed.
 - **Small bodies and satellites** (planned): orbital elements from the JPL Small-Body Database and the Minor Planet Center, advanced as two-body orbits; satellites from CelesTrak data with SGP4.
 
 </DocSection>
@@ -183,6 +185,7 @@ Excerpts of the real files, cut out by name, copied into the site and checked ag
 <CodeTabs labels={["Ephemeris service", "Night window"]} second={<SourceExcerpt file="lib/features/astronomy/domain/logic/observing_night_logic.dart" symbols={["observingNightFrom", "observingNightAt"]} />}>
 
 <SourceExcerpt file="lib/features/astronomy/data/jpl_observing_ephemeris.dart" symbols={["naifId", "calculateAltitudeTrajectory", "dailyEvents", "getObservingNight"]} />
+<SourceExcerpt file="lib/core/providers/observer_input_provider.dart" symbols={["ObserverInputKey"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/home_facts_provider.dart" symbols={["NightMoon", "nightMoonResultProvider"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/darkness_provider.dart" symbols={["darknessResultProvider"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/celestial_detail_sheet.dart" symbols={["CelestialDetailSheet"]} />
