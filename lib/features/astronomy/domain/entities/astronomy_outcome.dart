@@ -129,3 +129,22 @@ class DailyAstronomyEvents {
   /// Refined daily maximum of geometric altitude when found inside the day.
   final DateTime? peakAltitudeUtc;
 }
+
+typedef AstronomyAltitudeSample = ({DateTime utc, double altitudeDegrees});
+
+/// Geometric altitude sampled across one fully supported interval. Samples
+/// fall every [step] from [startUtc], and the last one is exactly [endUtc].
+/// The curve is never shortened or partly filled.
+class AstronomyTrajectory {
+  AstronomyTrajectory({
+    required this.startUtc,
+    required this.endUtc,
+    required this.step,
+    required Iterable<AstronomyAltitudeSample> samples,
+  }) : samples = List<AstronomyAltitudeSample>.unmodifiable(samples);
+
+  final DateTime startUtc;
+  final DateTime endUtc;
+  final Duration step;
+  final List<AstronomyAltitudeSample> samples;
+}

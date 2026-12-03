@@ -1,10 +1,12 @@
 // JplObservingEphemeris on the bundled DE442s against independent CSPICE
 // references (events, Moon illumination) and its own validated chain.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
 import 'package:astr/core/engine/ephemeris/ephemeris_time.dart';
+import 'package:astr/core/engine/ephemeris/horizon_events.dart';
 import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/core/engine/ephemeris/topocentric.dart';
@@ -38,6 +40,33 @@ const AstronomyObserverSite _tromso = AstronomyObserverSite(
 );
 
 double _tdbAt(DateTime utc) => EphemerisTime.utcToTdbSeconds(utc, LeapSeconds.at(utc).offset);
+
+/// The bundled kernel with one target segment ending early, so a kernel
+/// endpoint falls inside the Earth-rotation range.
+class _ShortenedKernel implements SpkType2 {
+  _ShortenedKernel(this._inner, this._target, this._endTdbSeconds);
+
+  final SpkType2 _inner;
+  final int _target;
+  final double _endTdbSeconds;
+
+  @override
+  List<Map<String, Object>> get inventory => <Map<String, Object>>[
+        for (final Map<String, Object> segment in _inner.inventory)
+          segment['target'] == _target ? <String, Object>{...segment, 'endTdbSeconds': _endTdbSeconds} : segment,
+      ];
+
+  @override
+  List<double> state(int target, int observer, double tdbSeconds) => _inner.state(target, observer, tdbSeconds);
+}
+
+Matcher _unsupported<T>(AstronomyCoverageLimit limit) =>
+    isA<AstronomyDateUnsupported<T>>().having((AstronomyDateUnsupported<T> outcome) => outcome.limit, 'limit', limit);
+
+TypeMatcher<AstronomyFailure<T>> _failure<T>(AstronomyFailureKind kind, {required bool recoverable}) =>
+    isA<AstronomyFailure<T>>()
+        .having((AstronomyFailure<T> outcome) => outcome.kind, 'kind', kind)
+        .having((AstronomyFailure<T> outcome) => outcome.recoverable, 'recoverable', recoverable);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -456,6 +485,288 @@ void main() {
         AstronomyFailureKind.invalidInput,
       ),
     );
+  });
+
+  test('qualified trajectories sample the exact site and interval, including an off-grid end', () async {
+    final IQualifiedObservingEphemeris service = providerContainer().read(qualifiedObservingEphemerisProvider);
+    const VerifiedEllipsoidalHeight height = VerifiedEllipsoidalHeight(metres: 58, source: 'Survey fixture');
+    const AstronomyObserverSite sydney = AstronomyObserverSite(
+      latitudeDegrees: -33.8568,
+      longitudeDegrees: 151.2153,
+      timeZoneId: 'Australia/Sydney',
+      verifiedHeight: height,
+    );
+    final DateTime start = DateTime.utc(2026, 7, 15, 20);
+    final DateTime end = start.add(const Duration(hours: 1, minutes: 10));
+    final AstronomyComputed<AstronomyTrajectory> jupiter = await service.altitudeTrajectory(
+      body: CelestialBody.jupiter,
+      start: start,
+      end: end,
+      site: sydney,
+    ) as AstronomyComputed<AstronomyTrajectory>;
+    expect(jupiter.value.startUtc, start);
+    expect(jupiter.value.endUtc, end);
+    expect(jupiter.value.step, const Duration(minutes: 15));
+    expect(jupiter.value.samples.map((AstronomyAltitudeSample sample) => sample.utc), <DateTime>[
+      for (int minutes = 0; minutes <= 60; minutes += 15) start.add(Duration(minutes: minutes)),
+      end,
+    ]);
+    expect(jupiter.provenance.site, sydney);
+    expect(jupiter.provenance.height, same(height));
+    expect(jupiter.provenance.targetNaifId, 5);
+    expect(jupiter.provenance.targetIdentity, AstronomyTargetIdentity.systemBarycentre);
+    expect(jupiter.value.samples.last.altitudeDegrees,
+        const JplOperationCoverage().topocentricFrame(kernel, end, sydney, height).body(5).altitudeDegrees);
+
+    final List<GraphPoint> legacy = await sut.calculateAltitudeTrajectory(
+        body: CelestialBody.jupiter, startTime: start, lat: -33.8568, long: 151.2153, duration: end.difference(start));
+    expect(legacy.map((GraphPoint point) => point.time),
+        jupiter.value.samples.take(5).map((AstronomyAltitudeSample s) => s.utc));
+
+    final AstronomyComputed<AstronomyTrajectory> vega = await service.fixedTrajectory(
+      ra: 279.234735,
+      dec: 38.783689,
+      start: DateTime.utc(2026, 7, 15, 22),
+      end: DateTime.utc(2026, 7, 15, 23),
+      site: _greenwich,
+    ) as AstronomyComputed<AstronomyTrajectory>;
+    expect(vega.provenance.targetIdentity, AstronomyTargetIdentity.fixedDirection);
+    expect(vega.provenance.height, isA<AssumedEllipsoidalHeight>());
+    expect(vega.value.samples, hasLength(5));
+    expect(vega.value.samples.every((AstronomyAltitudeSample s) => s.altitudeDegrees > 60), isTrue);
+
+    expect(await service.altitudeTrajectory(body: CelestialBody.sun, start: end, end: start, site: sydney),
+        _failure<AstronomyTrajectory>(AstronomyFailureKind.invalidInput, recoverable: false));
+    expect(await service.fixedTrajectory(ra: 361, dec: 0, start: start, end: end, site: sydney),
+        _failure<AstronomyTrajectory>(AstronomyFailureKind.invalidInput, recoverable: false));
+    expect(
+        await service.altitudeTrajectory(
+          body: CelestialBody.sun,
+          start: start,
+          end: end,
+          site: const AstronomyObserverSite(latitudeDegrees: 91, longitudeDegrees: 0, timeZoneId: 'UTC'),
+        ),
+        _failure<AstronomyTrajectory>(AstronomyFailureKind.invalidInput, recoverable: false));
+  });
+
+  test('a curve needs its whole interval supported, while disjoint daily markers stay', () async {
+    final DateTime cutoff = DateTime.utc(2023, 12, 1, 18);
+    final List<double> evaluations = <double>[];
+    final JplObservingEphemeris adapter = JplObservingEphemeris(
+      loadKernel: () async => kernel,
+      coverage: JplOperationCoverage(rotationEndUtc: cutoff),
+      evaluateBody: (TopocentricFrame frame, int target) {
+        evaluations.add(frame.tdb);
+        return frame.body(target);
+      },
+    );
+    final IQualifiedObservingEphemeris service = providerContainer(adapter).read(qualifiedObservingEphemerisProvider);
+    final DateTime start = DateTime.utc(2023, 12, 1, 12);
+    final DateTime end = start.add(const Duration(hours: 12));
+    expect(await service.altitudeTrajectory(body: CelestialBody.sun, start: start, end: end, site: _greenwich),
+        _unsupported<AstronomyTrajectory>(AstronomyCoverageLimit.earthRotation));
+    expect(await service.altitudeTrajectory(body: CelestialBody.sun, start: start, end: cutoff, site: _greenwich),
+        _unsupported<AstronomyTrajectory>(AstronomyCoverageLimit.earthRotation),
+        reason: 'the coverage end is exclusive');
+    expect(await service.fixedTrajectory(ra: 279.234735, dec: 38.783689, start: start, end: end, site: _greenwich),
+        _unsupported<AstronomyTrajectory>(AstronomyCoverageLimit.earthRotation));
+    expect(evaluations, isEmpty, reason: 'an unsupported curve is rejected before sampling');
+    await expectLater(
+        adapter.calculateAltitudeTrajectory(body: CelestialBody.sun, startTime: start, lat: 51.4779, long: -0.0015),
+        throwsStateError);
+    await expectLater(adapter.calculateMoonTrajectory(startTime: start, lat: 51.4779, long: -0.0015), throwsStateError);
+
+    final DateTime lastSupported = cutoff.subtract(const Duration(minutes: 1));
+    final AstronomyComputed<AstronomyTrajectory> inside = await service.altitudeTrajectory(
+      body: CelestialBody.sun,
+      start: start,
+      end: lastSupported,
+      site: _greenwich,
+    ) as AstronomyComputed<AstronomyTrajectory>;
+    expect(inside.value.samples, hasLength(25));
+    expect(inside.value.samples.last.utc, lastSupported);
+    expect(evaluations.every((double tdb) => tdb < _tdbAt(cutoff)), isTrue);
+
+    final AstronomyComputed<DailyAstronomyEvents> day = await service.dailyEvents(
+      body: CelestialBody.sun,
+      instant: start,
+      site: _greenwich,
+    ) as AstronomyComputed<DailyAstronomyEvents>;
+    expect(day.value.rise, isA<AstronomyEventCrossings>());
+    expect(day.value.set, isA<AstronomyEventCrossings>());
+    expect(day.value.isComplete, isFalse);
+  });
+
+  test('a target kernel endpoint inside the curve is unsupported for that target only', () async {
+    final DateTime segmentEnd = DateTime.utc(2023, 12, 1, 18);
+    final IQualifiedObservingEphemeris service = providerContainer(JplObservingEphemeris(
+      loadKernel: () async => _ShortenedKernel(kernel, 5, _tdbAt(segmentEnd)),
+    )).read(qualifiedObservingEphemerisProvider);
+    final DateTime start = DateTime.utc(2023, 12, 1, 12);
+    expect(
+        await service.altitudeTrajectory(
+            body: CelestialBody.jupiter, start: start, end: start.add(const Duration(hours: 12)), site: _greenwich),
+        _unsupported<AstronomyTrajectory>(AstronomyCoverageLimit.kernel));
+    final AstronomyComputed<AstronomyTrajectory> before = await service.altitudeTrajectory(
+      body: CelestialBody.jupiter,
+      start: start,
+      end: DateTime.utc(2023, 12, 1, 17),
+      site: _greenwich,
+    ) as AstronomyComputed<AstronomyTrajectory>;
+    expect(before.value.samples.last.utc, DateTime.utc(2023, 12, 1, 17));
+    final AstronomyComputed<AstronomyTrajectory> sun = await service.altitudeTrajectory(
+      body: CelestialBody.sun,
+      start: start,
+      end: start.add(const Duration(hours: 12)),
+      site: _greenwich,
+    ) as AstronomyComputed<AstronomyTrajectory>;
+    expect(sun.value.samples, hasLength(49));
+  });
+
+  test('one failed or non-finite sample fails the whole curve with its cause; a sibling body still computes', () async {
+    final double failFrom = _tdbAt(DateTime.utc(2023, 12, 1, 15));
+    final IQualifiedObservingEphemeris service = providerContainer(JplObservingEphemeris(
+      loadKernel: () async => kernel,
+      evaluateBody: (TopocentricFrame frame, int target) {
+        if (frame.tdb >= failFrom && target == 301) throw StateError('Moon geometry unavailable');
+        if (frame.tdb >= failFrom && target == 5) {
+          return const HorizontalPosition(
+              altitudeDegrees: double.nan, azimuthDegrees: 0, distanceKm: 1, lightTimeSeconds: 0);
+        }
+        return frame.body(target);
+      },
+    )).read(qualifiedObservingEphemerisProvider);
+    final DateTime start = DateTime.utc(2023, 12, 1, 12);
+    final DateTime end = start.add(const Duration(hours: 12));
+    Future<AstronomyOutcome<AstronomyTrajectory>> curve(CelestialBody body) =>
+        service.altitudeTrajectory(body: body, start: start, end: end, site: _greenwich);
+    expect(
+        await curve(CelestialBody.moon),
+        _failure<AstronomyTrajectory>(AstronomyFailureKind.calculation, recoverable: false)
+            .having((AstronomyFailure<AstronomyTrajectory> outcome) => outcome.cause, 'cause', isA<StateError>()));
+    expect(
+        await curve(CelestialBody.jupiter),
+        _failure<AstronomyTrajectory>(AstronomyFailureKind.calculation, recoverable: false).having(
+            (AstronomyFailure<AstronomyTrajectory> outcome) => '${outcome.cause}',
+            'cause',
+            contains('Non-finite altitude')));
+    expect(((await curve(CelestialBody.sun)) as AstronomyComputed<AstronomyTrajectory>).value.samples, hasLength(49));
+  });
+
+  test('a supported polar no-night stays computed beside an unsupported curve', () async {
+    final IQualifiedObservingEphemeris service = providerContainer(JplObservingEphemeris(
+      loadKernel: () async => kernel,
+      coverage: JplOperationCoverage(rotationEndUtc: DateTime.utc(2025, 6, 23)),
+    )).read(qualifiedObservingEphemerisProvider);
+    final AstronomyComputed<ObservingNight> night = await service.observingNightForSite(
+      civilDate: DateTime(2025, 6, 21),
+      site: _tromso,
+    ) as AstronomyComputed<ObservingNight>;
+    expect(night.value, isA<NoNight>());
+    expect(
+        await service.altitudeTrajectory(
+          body: CelestialBody.sun,
+          start: DateTime.utc(2025, 6, 22, 12),
+          end: DateTime.utc(2025, 6, 24, 12),
+          site: _tromso,
+        ),
+        _unsupported<AstronomyTrajectory>(AstronomyCoverageLimit.earthRotation));
+    final AstronomyComputed<AstronomyTrajectory> frame = await service.altitudeTrajectory(
+      body: CelestialBody.sun,
+      start: night.value.frameStart,
+      end: night.value.frameEnd,
+      site: _tromso,
+    ) as AstronomyComputed<AstronomyTrajectory>;
+    expect(
+        frame.value.samples.every((AstronomyAltitudeSample s) => s.altitudeDegrees > sunEventAltitudeDegrees), isTrue);
+    expect(
+        ((await service.observingNightForSite(civilDate: DateTime(2025, 6, 21), site: _tromso))
+                as AstronomyComputed<ObservingNight>)
+            .value,
+        isA<NoNight>());
+  });
+
+  test('a recoverable load failure is forgotten for one same-key Retry; concurrent calls share each load', () async {
+    final List<Completer<SpkType2>> loads = <Completer<SpkType2>>[];
+    final IQualifiedObservingEphemeris service = providerContainer(JplObservingEphemeris(loadKernel: () {
+      final Completer<SpkType2> load = Completer<SpkType2>();
+      loads.add(load);
+      return load.future;
+    })).read(qualifiedObservingEphemerisProvider);
+    final DateTime start = DateTime.utc(2023, 12, 1, 12);
+    final DateTime end = start.add(const Duration(hours: 12));
+    Future<AstronomyOutcome<AstronomyTrajectory>> curve() =>
+        service.altitudeTrajectory(body: CelestialBody.moon, start: start, end: end, site: _greenwich);
+    Future<AstronomyOutcome<AstronomyTrajectory>> unsupportedDate() => service.altitudeTrajectory(
+        body: CelestialBody.moon,
+        start: LeapSeconds.verifiedUntil,
+        end: LeapSeconds.verifiedUntil.add(const Duration(hours: 1)),
+        site: _greenwich);
+    Future<AstronomyOutcome<AstronomyTrajectory>> unknownHeight() => service.altitudeTrajectory(
+        body: CelestialBody.moon,
+        start: start,
+        end: end,
+        site: const AstronomyObserverSite(
+          latitudeDegrees: 51.4779,
+          longitudeDegrees: -0.0015,
+          timeZoneId: 'Europe/London',
+          isGroundSite: false,
+        ));
+
+    final List<Future<Object>> failing = <Future<Object>>[
+      curve(),
+      service.fixedTrajectory(ra: 279.234735, dec: 38.783689, start: start, end: end, site: _greenwich),
+      service.observingNightForSite(civilDate: DateTime(2023, 12), site: _greenwich),
+    ];
+    expect(loads, hasLength(1));
+    loads.single.completeError(StateError('Temporary asset read failure'));
+    expect(
+        await Future.wait(failing), everyElement(_failure<Object>(AstronomyFailureKind.kernelLoad, recoverable: true)));
+
+    for (int i = 0; i < 2; i++) {
+      expect(await unsupportedDate(), _unsupported<AstronomyTrajectory>(AstronomyCoverageLimit.utcTai));
+      expect(await unknownHeight(), isA<AstronomyVerifiedHeightRequired<AstronomyTrajectory>>());
+    }
+    expect(loads, hasLength(1), reason: 'ineligible requests never load or retry');
+
+    final List<Future<AstronomyOutcome<AstronomyTrajectory>>> retried = <Future<AstronomyOutcome<AstronomyTrajectory>>>[
+      curve(),
+      curve(),
+      service.altitudeTrajectory(body: CelestialBody.sun, start: start, end: end, site: _greenwich),
+    ];
+    expect(loads, hasLength(2));
+    loads.last.complete(kernel);
+    final List<AstronomyOutcome<AstronomyTrajectory>> results = await Future.wait(retried);
+    expect(results, everyElement(isA<AstronomyComputed<AstronomyTrajectory>>()));
+    List<double> values(AstronomyOutcome<AstronomyTrajectory> outcome) =>
+        (outcome as AstronomyComputed<AstronomyTrajectory>)
+            .value
+            .samples
+            .map((AstronomyAltitudeSample s) => s.altitudeDegrees)
+            .toList();
+    expect(values(results[0]), values(results[1]));
+    expect(await curve(), isA<AstronomyComputed<AstronomyTrajectory>>());
+    expect(await unsupportedDate(), _unsupported<AstronomyTrajectory>(AstronomyCoverageLimit.utcTai));
+    expect(loads, hasLength(2));
+  });
+
+  test('a malformed kernel is not re-read and never offers Retry', () async {
+    int attempts = 0;
+    final IQualifiedObservingEphemeris service = providerContainer(JplObservingEphemeris(loadKernel: () {
+      attempts++;
+      throw const FormatException('Not a DAF/SPK file');
+    })).read(qualifiedObservingEphemerisProvider);
+    for (int i = 0; i < 2; i++) {
+      expect(
+          await service.altitudeTrajectory(
+            body: CelestialBody.sun,
+            start: DateTime.utc(2023, 12, 1, 12),
+            end: DateTime.utc(2023, 12, 1, 13),
+            site: _greenwich,
+          ),
+          _failure<AstronomyTrajectory>(AstronomyFailureKind.kernelLoad, recoverable: false));
+    }
+    expect(attempts, 1);
   });
 
   test('Sun rise and set at Greenwich match the CSPICE event reference', () async {

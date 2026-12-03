@@ -136,6 +136,10 @@ The site-aware JPL observing service qualifies a complete observer-local noon-to
 
 The same daily certification handles a stored fixed J2000 direction at −34′. The Greenwich and Quito comparisons use the reference's adopted mathematical horizon convention and the shared WGS84 height and UTC-as-UT1 policy. The fixed direction requires Earth reception coverage and uses its catalogue coordinates without proper-motion or parallax correction. See the [event qualification ledger](data/astronomy-phase-11-event-qualification.json) for inputs, comparisons and bounds.
 
+### Qualified trajectory boundary
+
+Sampled altitude curves for bodies and stored fixed directions use the same site, height, time and kernel checks as the qualified events. A curve covers its whole requested interval with a final sample exactly at the end. A curve that crosses a time-scale, Earth-rotation or target-segment limit is unsupported, and one failed or non-finite sample fails the curve. The curves add no new reference comparison. Body samples come from the position chain covered by the [position qualification ledger](data/astronomy-phase-11-qualification.json) for the ten solar-system targets. Fixed-direction samples use the direction path whose −34′ crossings the event ledger checks. That ledger does not compare the directions themselves. A recoverable kernel load failure clears only that attempt, and concurrent successful callers share one load. [Runtime contract](runtime-contracts.md#phase-11-trajectories-and-kernel-retry).
+
 ## Required acceptance sequence
 
 1. Freeze input/output conventions: canonical target/centre, UTC input and explicit internal time scales, frame and epoch, observer elevation provenance, geometric/apparent coordinates, refraction policy, event horizon definition and typed unavailable/no-event outcomes. Resolve the catalogue identity and observer contracts rather than introducing parallel ones.

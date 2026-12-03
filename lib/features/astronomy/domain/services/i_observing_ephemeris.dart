@@ -30,6 +30,24 @@ abstract interface class IQualifiedObservingEphemeris {
     required DateTime civilDate,
     required AstronomyObserverSite site,
   });
+
+  /// Geometric altitude from [start] through [end] inclusive. Every sample
+  /// and both kernel endpoints must lie inside the supported interval.
+  Future<AstronomyOutcome<AstronomyTrajectory>> altitudeTrajectory({
+    required CelestialBody body,
+    required DateTime start,
+    required DateTime end,
+    required AstronomyObserverSite site,
+  });
+
+  /// [altitudeTrajectory] for a stored J2000 direction in degrees.
+  Future<AstronomyOutcome<AstronomyTrajectory>> fixedTrajectory({
+    required double ra,
+    required double dec,
+    required DateTime start,
+    required DateTime end,
+    required AstronomyObserverSite site,
+  });
 }
 
 /// Engine-neutral observing operations used by Home and catalogue callers.
