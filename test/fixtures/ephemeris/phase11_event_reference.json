@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "sources": {
+    "kernel": {
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp",
+      "bytes": 32701440,
+      "sha256": "54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c"
+    },
+    "lsk": {
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls",
+      "bytes": 5257,
+      "sha256": "678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b"
+    },
+    "pck": {
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc",
+      "bytes": 131226,
+      "sha256": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1"
+    },
+    "eop": {
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/earth_000101_270227_261201.bpc",
+      "bytes": 5172224,
+      "sha256": "28a5b2360c908a281ede7292c5ae0679c38d65da1d250956cfea3a2ed3bff882",
+      "measuredThroughUtc": "2026-12-01T00:00:00Z",
+      "coverageStartTdb": "2000 JAN 01 00:01:04.183 TDB",
+      "coverageEndTdb": "2027 FEB 27 00:01:09.185 TDB",
+      "commentUrl": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/earth_000101_270227_261201.cmt"
+    },
+    "iersFinals": {
+      "url": "https://maia.usno.navy.mil/ser7/finals2000A.all",
+      "iersUrl": "https://datacenter.iers.org/data/9/finals2000A.all",
+      "revision": "2026-11-26",
+      "retrievedUtc": "2026-12-02",
+      "bytes": 3780492,
+      "sha256": "341b52348ea8ce02ca137744a7072c60504fc27d69a2a57b02d891daaa8ccfe4",
+      "format": "https://maia.usno.navy.mil/ser7/readme.finals2000A"
+    },
+    "iersSamples": {
+      "path": "test/fixtures/ephemeris/phase11_event_iers_ut1.json",
+      "bytes": 698,
+      "sha256": "712c0904909c1cdcb7b4d3564015e3543f3c0b07d190abe871f35e1c465794ec"
+    }
+  },
+  "reference": {
+    "toolkit": "CSPICE_N0067",
+    "spiceypy": "8.2.0",
+    "python": "3.14.6",
+    "numpy": "2.5.4",
+    "model": "CSPICE azlcpo CN+S ITRF93, or stelab and ITRF93 for fixed GCRS direction",
+    "loadOrder": [
+      "kernel",
+      "lsk",
+      "pck",
+      "eop"
+    ],
+    "search": "Central derivative extrema at 120 s and 60 s, then independent guarded secant roots",
+    "units": {
+      "angles": "degrees",
+      "distance": "kilometres",
+      "time": "seconds"
+    },
+    "membership": "[startUtc, endUtc)"
+  },
+  "ellipsoid": {
+    "equatorialRadiusKm": 6378.137,
+    "flattening": 0.0033528106647474805
+  },
+  "limits": {
+    "likeForLikeSeconds": 5.0,
+    "narrowLikeForLikeSeconds": 25.0,
+    "utcPolicySeconds": 30.0,
+    "utcPolicyResidualAllowanceDegrees": 0.006944444444444444,
+    "referenceRefinementSeconds": 0.025,
+    "referenceConvergenceSeconds": 0.05
+  },
+  "windows": [
+    {
+      "name": "Arctic narrow midday Sun",
+      "zone": "UTC",
+      "latitude": 67.392,
+      "longitude": 0.82,
+      "heightMetres": 0,
+      "startLocal": "2024-12-21T11:30:00+00:00",
+      "endLocal": "2024-12-21T12:30:00+00:00",
+      "windowClass": "tracer",
+      "target": 10,
+      "fixedDirection": null,
+      "startUtc": "2024-12-21T11:30:00.000000Z",
+      "endUtc": "2024-12-21T12:30:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60665,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0480413,
+          "formalUncertaintySeconds": 9.8e-06
+        },
+        {
+          "mjd": 60666,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0474784,
+          "formalUncertaintySeconds": 1.1e-05
+        }
+      ],
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T11:53:27.805402Z",
+          "slopeDegreesPerSecond": 9.904864387011436e-06
+        },
+        {
+          "kind": "set",
+          "utc": "2024-12-21T11:56:33.280906Z",
+          "slopeDegreesPerSecond": -9.905398515752672e-06
+        }
+      ],
+      "formerEndpointSignChanges": 0
+    }
+  ]
+}
