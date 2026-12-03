@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { DOCS_GROUPS } from "@/lib/docs-nav";
 import { Glyph } from "@/components/app/app-icons";
+import { AppTextFieldClear, escapeClears } from "@/components/app/app-text-field";
 import { AstrMark, Wordmark } from "./brand";
 import { KofiFab, StoreTiles } from "./store-buttons";
 import "./docs-mobile.css";
@@ -41,8 +42,8 @@ function DocumentationNav({ query, onNavigate }: { query: string; onNavigate?: (
   );
 }
 
-/** The search field on the text field material. Typing filters the list below it; the cross clears the query and
- * brings the whole list back. */
+/** The search field on the text field material. Typing filters the list below it; the Text field's documented clear
+ * tile, named Clear, empties the query, brings the whole list back and keeps focus in the field. */
 function SearchField({
   query,
   onQuery,
@@ -50,7 +51,7 @@ function SearchField({
 }: {
   query: string;
   onQuery: (query: string) => void;
-  inputRef?: RefObject<HTMLInputElement | null>;
+  inputRef: RefObject<HTMLInputElement | null>;
 }) {
   return (
     <div className="app-ui app-field docs-search">
@@ -64,19 +65,12 @@ function SearchField({
           value={query}
           onChange={(event) => onQuery(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key !== "Escape") return;
             // Escape clears the query first; only an empty field gives Escape back to the menu.
-            if (query) {
-              event.stopPropagation();
-              onQuery("");
-            } else event.currentTarget.blur();
+            if (escapeClears(event, query, () => onQuery(""))) return;
+            if (event.key === "Escape") event.currentTarget.blur();
           }}
         />
-        {query && (
-          <button type="button" className="docs-search-clear" aria-label="Clear search" onClick={() => onQuery("")}>
-            <Glyph name="close" />
-          </button>
-        )}
+        {query && <AppTextFieldClear onClear={() => onQuery("")} field={inputRef} />}
       </span>
     </div>
   );

@@ -27,11 +27,6 @@
   fill: var(--tone);
 }
 
-/* The search clear cross follows the button's colour; the field's own rule would paint every glyph muted. */
-.app-field .docs-search-clear svg {
-  fill: currentColor;
-}
-
 .docs-header,
 .docs-header-blur,
 .app-ui.app-button.docs-kofi-fab,

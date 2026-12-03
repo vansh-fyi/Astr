@@ -146,20 +146,6 @@
   .docs-search {
     margin: 0 0 var(--spacing-f21);
   }
-  .docs-search-clear {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: var(--spacing-f21);
-    height: var(--spacing-f21);
-    border-radius: var(--radius-full);
-    color: var(--docs-muted);
-    cursor: pointer;
-    transition: color var(--time-f21) var(--ease-orbit-out);
-  }
-  .docs-search-clear:hover {
-    color: var(--docs-text-strong);
-  }
   .docs-nav-empty {
     padding: 0 var(--spacing-f8);
     font-size: var(--text-s-1);

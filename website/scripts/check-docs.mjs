@@ -168,9 +168,23 @@ function scaleChecks() {
   assert(!/\.viz-(?!flow)/.test(docsCss), "docs.css has rules for the removed first-pass chart components");
   for (const [file, needles] of [["src/components/docs/code-block.tsx", ["app-button"]], ["src/components/docs/code-tabs-client.tsx", ["app-button"]], ["src/components/docs/docs-shell.tsx", ["app-tile", "app-field", "app-sheet"]]])
     for (const needle of needles) assert(readFileSync(join(ROOT, file), "utf8").includes(needle), `${file} must use the ${needle} component classes`);
+  // A text field's clear is the Text field's documented clear button (AppTextFieldClear), never a one-off: no class
+  // ending in -clear in the shell's stylesheets or in a className of the shell.
+  for (const file of ["src/components/docs/docs.css", "src/components/docs/docs-mobile.css"]) {
+    const css = readFileSync(join(ROOT, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const own = [...css.matchAll(/\.([A-Za-z][\w-]*-clear)(?![\w-])/g)].map((m) => m[1]);
+    assert(own.length === 0, `${file} styles a one-off clear (${[...new Set(own)].join(", ")}): use AppTextFieldClear, the Text field's documented clear button`);
+  }
+  const shellTsx = readFileSync(join(ROOT, "src/components/docs/docs-shell.tsx"), "utf8");
+  const shellClears = shellTsx
+    .split("\n")
+    .filter((l) => l.includes("className="))
+    .flatMap((l) => [...l.slice(l.indexOf("className=")).matchAll(/(?<![\w-])([A-Za-z][\w-]*-clear)(?![\w-])/g)].map((m) => m[1]));
+  assert(shellClears.length === 0, `src/components/docs/docs-shell.tsx has a one-off clear class (${[...new Set(shellClears)].join(", ")}): use AppTextFieldClear, the Text field's documented clear button`);
+  assert(shellTsx.includes("AppTextFieldClear"), "src/components/docs/docs-shell.tsx must clear the search with AppTextFieldClear, the Text field's documented clear button");
   for (const gone of ["sky-charts", "night-graphs", "cloud-visuals", "moon-visuals", "zone-visuals"])
     assert(!existsSync(join(ROOT, `src/components/docs/viz/${gone}.tsx`)), `first-pass chart component ${gone}.tsx should be deleted`);
-  ok("docs interface: controls use the button and tile components, cards use the card material, old charts removed");
+  ok("docs interface: controls use the button and tile components, cards use the card material, old charts removed, the search clears with the documented clear button");
 
 
   ok("scale.css: Fibonacci spacing, radii, widths and breakpoints, phi-derived type, no colour; Dart mirrors match");
