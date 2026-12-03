@@ -1,14 +1,21 @@
-// An object's rise, set, transit and visibility graph depend on the observer
-// (place, date and night), unlike its identity facts. They are keyed by the
-// object plus exactly those inputs: a new place or date is pending in the
-// first frame and no earlier result appears under it, a late reply for a
-// superseded key is rejected, a failed or null computation is never a
-// confident "never rises", and a recovered retry clears the error.
+// An object's rise, set and visibility graph depend on the observer (place,
+// zone, effective height, date and night), unlike its identity facts. They
+// are keyed by the object plus exactly those inputs: a new place or date is
+// pending in the first frame and no earlier result appears under it, a late
+// reply for a superseded key is rejected, and a recovered retry clears the
+// error. Since Phase 11 (11-05) the events are the qualified typed day: a
+// planet's from dailyEvents, a stored sky direction's from fixedDailyEvents
+// at the standard altitude, never interpolated from a curve. A certified
+// crossing, a confirmed absence, an indeterminate slot, an unsupported date,
+// a height requirement and a failure stay distinct, and an object with no sky
+// position is unsupported input, not a calculation outcome.
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
@@ -31,19 +38,100 @@ import 'package:timezone/data/latest.dart' as tz_data;
 import '../../../dashboard/presentation/providers/tonight_highlights_provider_test.dart'
     show Observer, dehradun, delhi;
 
-/// A scripted sky. Events fall at 06:00, 12:00 and 18:00 UTC on the date asked
-/// for, with the place's latitude in the minute, so another place or date reads
-/// differently. The night runs 18:00 to 06:00 UTC. A latitude in [hold] waits
-/// for [release]; [fail] throws; [nullEvents] returns the legacy nulls.
-class ObjectSky extends Fake implements IObservingEphemeris {
-  ObjectSky({this.fail = false, this.nullEvents = false, this.noNight = false});
+const AstronomyProvenance _scripted = AstronomyProvenance(
+    kernelSha256: 'scripted', timeSource: 'scripted', frame: 'scripted', targetIdentity: AstronomyTargetIdentity.bodyCentre);
+
+/// A certified crossing of [kind] at [utc] (several with [more]).
+AstronomyEventSlot crossing(AstronomyCrossingKind kind, DateTime utc, [List<DateTime> more = const <DateTime>[]]) =>
+    AstronomyEventCrossings(<AstronomyCrossing>[
+      AstronomyCrossing(kind, utc),
+      for (final DateTime t in more) AstronomyCrossing(kind, t),
+    ]);
+
+/// An indeterminate slot: a span of the day could not be resolved.
+const AstronomyEventSlot unknownSlot = AstronomyEventIndeterminate(AstronomyEventUncertainty.invalidSample);
+
+/// A computed typed day on the UTC date of [on]. [rise] and [set] default to a
+/// confirmed absence; an indeterminate slot makes the day incomplete; [whole]
+/// is a confirmed whole day above or below the horizon; [peak] the day's
+/// highest point.
+AstronomyComputed<DailyAstronomyEvents> computedDay(DateTime on,
+    {AstronomyEventSlot rise = const AstronomyEventAbsent(),
+    AstronomyEventSlot set = const AstronomyEventAbsent(),
+    AstronomyHorizonState? whole,
+    DateTime? peak}) {
+  final DateTime start = DateTime.utc(on.year, on.month, on.day);
+  final bool complete = rise is! AstronomyEventIndeterminate && set is! AstronomyEventIndeterminate;
+  return AstronomyComputed<DailyAstronomyEvents>(
+      DailyAstronomyEvents(
+        startUtc: start,
+        endUtc: start.add(const Duration(days: 1)),
+        crossings: <AstronomyCrossing>[
+          for (final AstronomyEventSlot slot in <AstronomyEventSlot>[rise, set])
+            if (slot is AstronomyEventCrossings) ...slot.crossings,
+        ],
+        rise: rise,
+        set: set,
+        limitation: complete ? null : unknownSlot as AstronomyEventIndeterminate,
+        wholeDayState: whole,
+        peakAltitudeUtc: complete ? peak : null,
+      ),
+      _scripted);
+}
+
+/// A scripted sky. On the qualified seams a body rises at 06:00, peaks at
+/// 12:00 and sets at 18:00 UTC on the date asked for, with the place's
+/// latitude in the minute, so another place or date reads differently; a
+/// stored direction rises at 08:06 and sets at 20:06 UTC. [outcome] replaces
+/// every typed day. The night runs 18:00 to 06:00 UTC. A latitude in [hold]
+/// waits for [release]; [fail] throws.
+class ObjectSky extends Fake implements IObservingEphemeris, IQualifiedObservingEphemeris {
+  ObjectSky({this.fail = false, this.noNight = false});
 
   bool fail;
-  bool nullEvents;
   bool noNight;
+  AstronomyOutcome<DailyAstronomyEvents>? outcome;
   final Map<double, Completer<void>> hold = <double, Completer<void>>{};
   int eventCalls = 0;
   int trajectoryCalls = 0;
+  final List<({double ra, double dec, AstronomyObserverSite site})> fixedCalls =
+      <({double ra, double dec, AstronomyObserverSite site})>[];
+  final List<AstronomyObserverSite> bodySites = <AstronomyObserverSite>[];
+
+  @override
+  Future<AstronomyOutcome<DailyAstronomyEvents>> dailyEvents({
+    required CelestialBody body,
+    required DateTime instant,
+    required AstronomyObserverSite site,
+  }) async {
+    eventCalls++;
+    bodySites.add(site);
+    await _gate(site.latitudeDegrees);
+    if (outcome case final AstronomyOutcome<DailyAstronomyEvents> o) return o;
+    final DateTime d = instant.toUtc();
+    final int minute = site.latitudeDegrees.round() % 60;
+    return computedDay(d,
+        rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(d.year, d.month, d.day, 6, minute)),
+        set: crossing(AstronomyCrossingKind.set, DateTime.utc(d.year, d.month, d.day, 18, minute)),
+        peak: DateTime.utc(d.year, d.month, d.day, 12, minute));
+  }
+
+  @override
+  Future<AstronomyOutcome<DailyAstronomyEvents>> fixedDailyEvents({
+    required double ra,
+    required double dec,
+    required DateTime instant,
+    required AstronomyObserverSite site,
+  }) async {
+    eventCalls++;
+    fixedCalls.add((ra: ra, dec: dec, site: site));
+    await _gate(site.latitudeDegrees);
+    if (outcome case final AstronomyOutcome<DailyAstronomyEvents> o) return o;
+    final DateTime d = instant.toUtc();
+    return computedDay(d,
+        rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(d.year, d.month, d.day, 8, 6)),
+        set: crossing(AstronomyCrossingKind.set, DateTime.utc(d.year, d.month, d.day, 20, 6)));
+  }
 
   void release(double latitude) => hold.remove(latitude)!.complete();
 
@@ -53,6 +141,7 @@ class ObjectSky extends Fake implements IObservingEphemeris {
     if (fail) throw StateError('ephemeris unavailable');
   }
 
+  /// The visibility graph's coordinate-only events (11-12 moves the graph).
   @override
   Future<Map<String, DateTime?>> calculateRiseSetTransit({
     required CelestialBody body,
@@ -61,9 +150,7 @@ class ObjectSky extends Fake implements IObservingEphemeris {
     required double lat,
     required double long,
   }) async {
-    eventCalls++;
     await _gate(lat);
-    if (nullEvents) return <String, DateTime?>{'rise': null, 'set': null, 'transit': null};
     final DateTime d = date.toUtc();
     final int minute = lat.round() % 60;
     return <String, DateTime?>{
@@ -187,6 +274,7 @@ void main() {
     final ProviderContainer container = ProviderContainer(overrides: <Override>[
       astrContextProvider.overrideWith(() => observer),
       observingEphemerisProvider.overrideWithValue(sky),
+      qualifiedObservingEphemerisProvider.overrideWithValue(sky),
       if (objects != null) catalogRepositoryProvider.overrideWithValue(CatalogRepositoryImpl(source: _ObjectsSource(objects))),
     ]);
     addTearDown(container.dispose);
@@ -207,8 +295,8 @@ void main() {
     c.listen<CurrentInput<VisibilityGraphData>>(visibilityGraphStateProvider(o.id), (_, __) {});
   }
 
-  group('rise, set and transit', () {
-    test('a body\'s events are keyed to the object, the place and the local date', () async {
+  group('rise and set: the typed day', () {
+    test('a body\'s day is keyed to the object, the place, its zone and height, and the local date', () async {
       final ProviderContainer c = containerFor();
       keepAlive(c, mars);
       await settle();
@@ -218,12 +306,15 @@ void main() {
       expect(events.value!.transit, DateTime.utc(2026, 10, 12, 12, 30));
       expect(events.value!.set, DateTime.utc(2026, 10, 12, 18, 30));
       expect(events.availability, Availability.available);
+      expect(sky.bodySites.single.timeZoneId, 'Asia/Kolkata', reason: 'the shared site with its IANA zone');
       final ObserverInputKey key = c.read(objectEventsInputKeyProvider(mars))!;
-      expect(key.identity, 'mars');
+      expect(key.identity, 'Asia/Kolkata|mars');
+      expect(key.instant, DateTime.utc(2026, 10, 12), reason: 'the place\'s civil date');
+      expect(key.astronomyHeight, isNotNull, reason: 'the effective height and its source are in the key');
       expect(key, isNot(c.read(objectEventsInputKeyProvider(sirius))));
     });
 
-    test('a pending selection is pending, not an all-null result', () async {
+    test('a pending selection is pending, not an empty day', () async {
       final SlowObserver slow = SlowObserver();
       final ProviderContainer c = containerFor(who: slow);
       keepAlive(c, mars);
@@ -287,63 +378,94 @@ void main() {
       expect(eventsOf(c, mars).value!.rise, DateTime.utc(2026, 10, 13, 6, 30));
     });
 
-    test('a fixed object\'s events come from its trajectory and follow the same key', () async {
+    test('a fixed object\'s day is the qualified point-source boundary, never a curve interpolated at 0 degrees', () async {
       final ProviderContainer c = containerFor();
-      keepAlive(c, sirius);
+      c.listen<CurrentInput<ObjectEvents>>(objectEventsStateProvider(sirius), (_, __) {});
       await settle();
       final ObjectEvents events = eventsOf(c, sirius).value!;
-      expect(events.rise!.isAfter(DateTime.utc(2026, 10, 12, 7, 59)) && events.rise!.isBefore(DateTime.utc(2026, 10, 12, 8, 16)), isTrue,
-          reason: '${events.rise}');
-      expect(events.set!.isAfter(DateTime.utc(2026, 10, 12, 19, 59)) && events.set!.isBefore(DateTime.utc(2026, 10, 12, 20, 16)), isTrue,
-          reason: '${events.set}');
+      expect(events.rise, DateTime.utc(2026, 10, 12, 8, 6));
+      expect(events.set, DateTime.utc(2026, 10, 12, 20, 6));
+      expect(sky.fixedCalls.single.ra, sirius.ra);
+      expect(sky.fixedCalls.single.dec, sirius.dec);
+      expect(sky.trajectoryCalls, 0, reason: 'no trajectory scan for the events');
+      expect(c.read(objectEventsInputKeyProvider(sirius))!.model, 'object-events-fixed-v2');
       observer.select(place: delhi);
       expect(eventsOf(c, sirius).hasValue, isFalse);
     });
 
-    test('a failed calculation is a failure, never "never rises"', () async {
+    test('a certified rise stays beside an indeterminate set, distinct from a confirmed absence', () async {
+      final ProviderContainer c = containerFor(script: ObjectSky()
+        ..outcome = computedDay(DateTime.utc(2026, 10, 12),
+            rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2026, 10, 12, 6, 30)), set: unknownSlot));
+      keepAlive(c, mars);
+      await settle();
+      final CurrentInput<ObjectEvents> partial = eventsOf(c, mars);
+      expect(partial.value!.rise, DateTime.utc(2026, 10, 12, 6, 30));
+      expect(partial.value!.computed!.set, isA<AstronomyEventIndeterminate>());
+      expect(partial.value!.computed!.isComplete, isFalse);
+      expect(partial.value!.transit, isNull, reason: 'a partial day has no daily peak');
+      expect(partial.availability, Availability.partial);
+      expect(partial.value!.recoverable, isFalse);
+
+      sky.outcome = computedDay(DateTime.utc(2026, 10, 12),
+          rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2026, 10, 12, 6, 30)));
+      c.invalidate(objectEventsResultProvider(mars));
+      await settle();
+      final CurrentInput<ObjectEvents> absent = eventsOf(c, mars);
+      expect(absent.value!.computed!.set, isA<AstronomyEventAbsent>());
+      expect(absent.availability, Availability.available);
+    });
+
+    test('an unsupported date, a height requirement and a final failure are each their own outcome', () async {
+      final ProviderContainer c = containerFor();
+      keepAlive(c, mars);
+      final Map<AstronomyOutcome<DailyAstronomyEvents>, Availability> cases = <AstronomyOutcome<DailyAstronomyEvents>, Availability>{
+        const AstronomyDateUnsupported<DailyAstronomyEvents>(AstronomyCoverageLimit.earthRotation): Availability.missingCoverage,
+        const AstronomyVerifiedHeightRequired<DailyAstronomyEvents>(): Availability.unavailable,
+        const AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.calculation, recoverable: false): Availability.unavailable,
+      };
+      for (final MapEntry<AstronomyOutcome<DailyAstronomyEvents>, Availability> e in cases.entries) {
+        sky.outcome = e.key;
+        c.invalidate(objectEventsResultProvider(mars));
+        await settle();
+        final CurrentInput<ObjectEvents> events = eventsOf(c, mars);
+        expect(events.value!.day, same(e.key));
+        expect(events.availability, e.value);
+        expect(events.value!.rise, isNull);
+        expect(events.value!.recoverable, isFalse, reason: '${e.key}');
+      }
+    });
+
+    test('an exception that escapes the boundary is a calculation failure without Retry, never "never rises"', () async {
       final ProviderContainer c = containerFor(script: ObjectSky(fail: true));
       keepAlive(c, mars);
       keepAlive(c, sirius);
       await settle();
       for (final CelestialObject o in <CelestialObject>[mars, sirius]) {
         final CurrentInput<ObjectEvents> events = eventsOf(c, o);
-        expect(events.hasError, isTrue, reason: o.id);
-        expect(events.hasValue, isFalse, reason: o.id);
+        expect(events.value!.day, isA<AstronomyFailure<DailyAstronomyEvents>>(), reason: o.id);
+        expect(events.value!.recoverable, isFalse);
         expect(events.availability, Availability.unavailable);
-        expect(canRetryCalculation(events.error), isTrue);
       }
     });
 
-    test('legacy null events are a value with unknown times, never an error or an absence claim', () async {
-      final ProviderContainer c = containerFor(script: ObjectSky(nullEvents: true));
+    test('a recoverable failure recovers on a same-key retry and keeps its limitation quietly while it runs', () async {
+      final ProviderContainer c = containerFor(script: ObjectSky()
+        ..outcome = const AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.kernelLoad, recoverable: true));
       keepAlive(c, mars);
       await settle();
-      final CurrentInput<ObjectEvents> events = eventsOf(c, mars);
-      expect(events.hasError, isFalse);
-      expect(events.hasValue, isTrue);
-      expect(events.value!.rise, isNull);
-      expect(events.value!.set, isNull);
-      expect(events.value!.transit, isNull);
-      expect(events.value!.hasAnyTime, isFalse);
-    });
-
-    test('a recovered retry clears the error and a failing retry keeps the reason quietly', () async {
-      final ProviderContainer c = containerFor(script: ObjectSky(fail: true));
-      keepAlive(c, mars);
-      await settle();
-      expect(eventsOf(c, mars).hasError, isTrue);
-      sky.fail = false;
+      expect(eventsOf(c, mars).value!.recoverable, isTrue);
+      sky.outcome = null;
       c.invalidate(objectEventsResultProvider(mars));
       // While it runs, the limitation stays for the same key: no flicker.
-      expect(eventsOf(c, mars).hasError, isTrue);
+      expect(eventsOf(c, mars).value!.recoverable, isTrue);
       await settle();
       final CurrentInput<ObjectEvents> recovered = eventsOf(c, mars);
-      expect(recovered.hasError, isFalse);
-      expect(recovered.error, isNull);
+      expect(recovered.value!.recoverable, isFalse);
       expect(recovered.value!.rise, DateTime.utc(2026, 10, 12, 6, 30));
     });
 
-    test('an object with no sky position is unsupported, not support and not retryable', () async {
+    test('an object with no sky position is unsupported input, not a calculation outcome, and not retryable', () async {
       final ProviderContainer c = containerFor(objects: <CelestialObject>[nameless]);
       keepAlive(c, nameless);
       await settle();

@@ -1,9 +1,12 @@
 // A list row states rise and set in words, in the observed place's time zone,
-// and never reads a missing or failed calculation as a time.
+// from the object's typed day (11-05): a certified time, a confirmed answer,
+// an indeterminate event, or why nothing was calculated. It never reads a
+// missing or failed calculation as a time.
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
 import 'package:astr/features/catalog/presentation/providers/rise_set_provider.dart';
@@ -16,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
 import '../../../dashboard/presentation/widgets/conditions_card_test.dart' show FixedObserver;
+import '../providers/object_input_state_test.dart' show computedDay, crossing, unknownSlot;
 
 void main() {
   setUpAll(tz_data.initializeTimeZones);
@@ -30,6 +34,8 @@ void main() {
   Future<int> pump(WidgetTester tester,
       FutureOr<CurrentInput<ObjectEvents>> Function(ObserverInputKey? key) events) async {
     int taps = 0;
+    // A fresh scope for each outcome.
+    await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(ProviderScope(
         overrides: <Override>[
           astrContextProvider.overrideWith(() => FixedObserver(delhi)),
@@ -53,9 +59,9 @@ void main() {
           objectEventsResultProvider(object).overrideWith((Ref ref) async =>
               CurrentInput<ObjectEvents>.ready(
                   ref.watch(objectEventsInputKeyProvider(object)),
-                  ObjectEvents(
-                      rise: DateTime.utc(2025, 1, 1, 13, 10),
-                      set: DateTime.utc(2025, 1, 2, 23, 42)),
+                  ObjectEvents(computedDay(DateTime.utc(2025, 1, 1),
+                      rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2025, 1, 1, 13, 10)),
+                      set: crossing(AstronomyCrossingKind.set, DateTime.utc(2025, 1, 2, 23, 42)))),
                   availability: Availability.available)),
         ],
         child: MaterialApp(
@@ -74,22 +80,51 @@ void main() {
     expect(find.text('Calculating rise and set'), findsOneWidget);
   });
 
+  CurrentInput<ObjectEvents> day(ObserverInputKey? key, AstronomyOutcome<DailyAstronomyEvents> outcome) =>
+      CurrentInput<ObjectEvents>.ready(key, ObjectEvents(outcome), availability: Availability.available);
+
   testWidgets('a failed calculation is unavailable, never --:--', (WidgetTester tester) async {
     await pump(
         tester,
-        (ObserverInputKey? key) => CurrentInput<ObjectEvents>.failed(
-            key, StateError('down'),
-            availability: Availability.unavailable));
+        (ObserverInputKey? key) => day(
+            key, const AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.kernelLoad, recoverable: true)));
     expect(find.text('Rise and set unavailable'), findsOneWidget);
     expect(find.textContaining('--:--'), findsNothing);
   });
 
-  testWidgets('an undetermined time reads unknown, not a placeholder time', (WidgetTester tester) async {
+  testWidgets('an indeterminate set is unavailable beside a certified rise, never an absence', (WidgetTester tester) async {
     await pump(
         tester,
-        (ObserverInputKey? key) => CurrentInput<ObjectEvents>.ready(
-            key, ObjectEvents(rise: DateTime.utc(2025, 1, 1, 13, 10)),
-            availability: Availability.available));
-    expect(find.text('Rises 18:40 · Sets unknown · UTC+5:30'), findsOneWidget);
+        (ObserverInputKey? key) => day(
+            key,
+            computedDay(DateTime.utc(2025, 1, 1),
+                rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2025, 1, 1, 13, 10)), set: unknownSlot)));
+    expect(find.text('Rises 18:40 · Set unavailable · UTC+5:30'), findsOneWidget);
+  });
+
+  testWidgets('a confirmed absence and a whole day are stated as answers for the date', (WidgetTester tester) async {
+    await pump(
+        tester,
+        (ObserverInputKey? key) => day(
+            key,
+            computedDay(DateTime.utc(2025, 1, 1),
+                rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2025, 1, 1, 13, 10)))));
+    expect(find.text('Rises 18:40 · No set on this date · UTC+5:30'), findsOneWidget);
+    await pump(tester,
+        (ObserverInputKey? key) => day(key, computedDay(DateTime.utc(2025, 1, 1), whole: AstronomyHorizonState.alwaysAbove)));
+    expect(find.text('Stays above the horizon'), findsOneWidget);
+  });
+
+  testWidgets('an unsupported date, a height requirement and no sky position each say so', (WidgetTester tester) async {
+    await pump(tester,
+        (ObserverInputKey? key) => day(key, const AstronomyDateUnsupported<DailyAstronomyEvents>(AstronomyCoverageLimit.earthRotation)));
+    expect(find.text('Date not supported'), findsOneWidget);
+    await pump(tester, (ObserverInputKey? key) => day(key, const AstronomyVerifiedHeightRequired<DailyAstronomyEvents>()));
+    expect(find.text('Needs verified height'), findsOneWidget);
+    await pump(
+        tester,
+        (ObserverInputKey? key) => CurrentInput<ObjectEvents>.failed(key, const ObjectInputUnsupported('Star'),
+            availability: Availability.missingCoverage));
+    expect(find.text('No sky position'), findsOneWidget);
   });
 }

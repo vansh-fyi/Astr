@@ -9,6 +9,7 @@ import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_glass.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
 import 'package:astr/features/catalog/presentation/providers/object_detail_notifier.dart';
@@ -62,7 +63,8 @@ void main() {
         objectEventsResultProvider(venus).overrideWith((Ref ref) async =>
             CurrentInput<ObjectEvents>.ready(
                 ref.watch(objectEventsInputKeyProvider(venus)),
-                const ObjectEvents())),
+                const ObjectEvents(AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.calculation,
+                    recoverable: false)))),
         locationOffsetLabelProvider.overrideWithValue('UTC+5:30'),
       ],
       child: const MaterialApp(

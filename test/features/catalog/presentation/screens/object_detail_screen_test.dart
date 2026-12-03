@@ -1,17 +1,29 @@
 // The object detail screen keeps the object's identity facts apart from what
 // depends on the observer. The lookup's outcome (seed miss, confirmed absence,
 // unreadable data, transport failure) is stated truthfully, with Retry only
-// where it can help. Rise and set follow the current place and date: a change
-// replaces them with placeholders in the first frame while the name and
-// magnitude stay, a failure or a legacy null is "unavailable", never a
-// confident "never rises", and times and the UTC offset are the observed
-// place's, not the phone's.
+// where it can help. Rise and set are the object's qualified typed day (11-05:
+// D-01 to D-03, D-05, D-06, D-10) in the shared event cells: each cell shows a
+// time or --:-- and nothing else, one pill under them says why, and Retry sits
+// beside it only for a recoverable failure. A change of place replaces them
+// with loading cells in the first frame while the name and magnitude stay,
+// and times and the UTC offset are the observed place's, not the phone's.
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_widgets.dart';
+import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
+import 'package:astr/core/engine/ephemeris/ephemeris_time.dart';
+import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
+import 'package:astr/core/engine/ephemeris/spk_type2.dart';
+import 'package:astr/core/engine/ephemeris/topocentric.dart';
+import 'package:astr/core/providers/astronomy_observer_site_provider.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
+import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
 import 'package:astr/features/catalog/domain/entities/graph_point.dart';
@@ -24,11 +36,13 @@ import 'package:astr/features/catalog/presentation/screens/object_detail_screen.
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
 import '../../../dashboard/presentation/widgets/conditions_card_test.dart' show FixedObserver;
+import '../providers/object_input_state_test.dart' show computedDay, crossing, unknownSlot;
 
 const GeoLocation delhi = GeoLocation(latitude: 28.6, longitude: 77.2);
 const GeoLocation london = GeoLocation(latitude: 51.5, longitude: -0.1);
@@ -70,45 +84,69 @@ VisibilityGraphData graphData() => VisibilityGraphData(
     moonCurve: const <GraphPoint>[],
     optimalWindows: const <TimeRange>[]);
 
+/// A complete typed day for [ObjectEvents]: certified [rise] and [set] when
+/// given, a confirmed absence otherwise.
+ObjectEvents typedDay({DateTime? rise, DateTime? set}) => ObjectEvents(computedDay(DateTime.utc(2025, 1, 1),
+    rise: rise == null ? const AstronomyEventAbsent() : crossing(AstronomyCrossingKind.rise, rise),
+    set: set == null ? const AstronomyEventAbsent() : crossing(AstronomyCrossingKind.set, set)));
+
 void main() {
-  setUpAll(tz_data.initializeTimeZones);
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late SpkType2 kernel;
+  setUpAll(() async {
+    tz_data.initializeTimeZones();
+    kernel = await BundledKernel.load(rootBundle);
+  });
 
   late FixedDetail detail;
 
   /// [events] answers the object's events for its key; [graph] the graph.
+  /// With [ephemeris] the events run the real typed provider on that
+  /// qualified boundary instead (the production route).
   Future<void> pump(
     WidgetTester tester, {
     ObjectDetailState state = const ObjectDetailState(),
+    CelestialObject object = tObject,
     GeoLocation place = delhi,
+    FixedObserver? selection,
+    DateTime? now,
     FutureOr<CurrentInput<ObjectEvents>> Function(ObserverInputKey? key)? events,
+    IQualifiedObservingEphemeris? ephemeris,
     FutureOr<CurrentInput<VisibilityGraphData>> Function(ObserverInputKey? key)? graph,
     TextScaler scaler = TextScaler.noScaling,
+    Size size = const Size(1200, 2400),
+    List<Override> extra = const <Override>[],
   }) async {
-    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     detail = FixedDetail(state);
     await tester.pumpWidget(ProviderScope(
       overrides: <Override>[
-        astrContextProvider.overrideWith(() => FixedObserver(place)),
-        objectDetailNotifierProvider('mars').overrideWith((Ref ref) => detail),
-        objectEventsResultProvider(tObject).overrideWith((Ref ref) async =>
-            (events ??
-                (ObserverInputKey? key) => CurrentInput<ObjectEvents>.ready(
-                    key, const ObjectEvents(),
-                    availability: Availability.available))(
-                ref.watch(objectEventsInputKeyProvider(tObject)))),
-        visibilityGraphResultProvider('mars').overrideWith((Ref ref) async =>
+        astrContextProvider.overrideWith(() => selection ?? FixedObserver(place)),
+        objectDetailNotifierProvider(object.id).overrideWith((Ref ref) => detail),
+        if (now != null) observerClockProvider.overrideWithValue(() => now),
+        if (ephemeris != null)
+          qualifiedObservingEphemerisProvider.overrideWithValue(ephemeris)
+        else
+          objectEventsResultProvider(object).overrideWith((Ref ref) async =>
+              (events ??
+                  (ObserverInputKey? key) => CurrentInput<ObjectEvents>.ready(
+                      key, typedDay(),
+                      availability: Availability.available))(
+                  ref.watch(objectEventsInputKeyProvider(object)))),
+        visibilityGraphResultProvider(object.id).overrideWith((Ref ref) async =>
             (graph ??
                 (ObserverInputKey? key) => CurrentInput<VisibilityGraphData>.ready(
                     key, graphData(),
                     availability: Availability.available))(
-                ref.watch(visibilityGraphInputKeyProvider('mars')))),
+                ref.watch(visibilityGraphInputKeyProvider(object.id)))),
+        ...extra,
       ],
       child: MaterialApp(
         home: MediaQuery(
             data: MediaQueryData(disableAnimations: true, textScaler: scaler),
-            child: const ObjectDetailScreen(objectId: 'mars')),
+            child: ObjectDetailScreen(objectId: object.id)),
       ),
     ));
     await tester.pump();
@@ -116,13 +154,53 @@ void main() {
   }
 
   CurrentInput<ObjectEvents> times(ObserverInputKey? key,
-          {DateTime? rise, DateTime? set, DateTime? transit}) =>
-      CurrentInput<ObjectEvents>.ready(
-          key, ObjectEvents(rise: rise, set: set, transit: transit),
+          {DateTime? rise, DateTime? set}) =>
+      CurrentInput<ObjectEvents>.ready(key, typedDay(rise: rise, set: set),
           availability: Availability.available);
+
+  CurrentInput<ObjectEvents> outcome(ObserverInputKey? key, AstronomyOutcome<DailyAstronomyEvents> day) =>
+      CurrentInput<ObjectEvents>.ready(key, ObjectEvents(day), availability: Availability.unavailable);
 
   List<AstrTimeCell> cells(WidgetTester tester) =>
       tester.widgetList<AstrTimeCell>(find.byType(AstrTimeCell)).toList();
+
+  /// What the cell under [label] shows: its time, `--:--`, or Loading.
+  String cell(WidgetTester tester, String label) {
+    final AstrTimeCell c = tester.widget<AstrTimeCell>(
+        find.ancestor(of: find.text(label), matching: find.byType(AstrTimeCell)));
+    return c.state == AstrDataState.loading ? 'Loading' : c.time ?? '--:--';
+  }
+
+  /// What a screen reader hears for the cell under [label] when it has no time.
+  String? spoken(WidgetTester tester, String label) => tester
+      .widget<AstrTimeCell>(find.ancestor(of: find.text(label), matching: find.byType(AstrTimeCell)))
+      .spoken;
+
+  /// The one pill under the cells, or null.
+  String? note(WidgetTester tester) {
+    final Finder pill = find.byWidgetPredicate((Widget w) => w is AstrPill && w.info);
+    return pill.evaluate().isEmpty ? null : tester.widget<AstrPill>(pill).text;
+  }
+
+  /// The Retry beside the note, if any.
+  Finder retry() => find.byWidgetPredicate((Widget w) => w is AstrBusyAction && w.label == 'Retry');
+
+  /// The two cells show nothing but a time or `--:--`, never words or a status.
+  void onlyTimesOrDashes(WidgetTester tester) {
+    expect(find.byType(AstrEventTimes), findsOneWidget);
+    expect(cells(tester).map((AstrTimeCell c) => c.label), <String>['RISES', 'SETS']);
+    for (final String label in <String>['RISES', 'SETS']) {
+      expect(cell(tester, label), matches(RegExp(r'^(\d\d:\d\d(, \d\d:\d\d)*|--:--)$')), reason: label);
+    }
+    expect(find.byType(AstrStatus), findsNothing, reason: 'no status block in place of the cells');
+  }
+
+  /// Lets the production adapter finish its search and the screen rebuild.
+  Future<void> settle(WidgetTester tester) async {
+    for (int i = 0; i < 8; i++) {
+      await tester.pump();
+    }
+  }
 
   group('the lookup outcome', () {
     testWidgets('the first load is loading', (WidgetTester tester) async {
@@ -237,7 +315,7 @@ void main() {
     });
   });
 
-  group('rise and set follow the current observer', () {
+  group('rise and set: the object\'s typed day', () {
     testWidgets('times and the offset are the observed place\'s, not the phone\'s',
         (WidgetTester tester) async {
       await pump(tester,
@@ -245,9 +323,10 @@ void main() {
           events: (ObserverInputKey? key) => times(key,
               rise: DateTime.utc(2025, 1, 1, 6, 30),
               set: DateTime.utc(2025, 1, 1, 18, 0)));
-      expect(cells(tester).map((AstrTimeCell c) => c.time), <String?>['12:00', '23:30']);
-      expect(cells(tester).map((AstrTimeCell c) => c.label), <String>['RISES', 'SETS']);
-      expect(cells(tester).every((AstrTimeCell c) => c.state == AstrDataState.data), isTrue);
+      expect(cell(tester, 'RISES'), '12:00');
+      expect(cell(tester, 'SETS'), '23:30');
+      onlyTimesOrDashes(tester);
+      expect(note(tester), isNull, reason: 'both cells have a time');
       expect(find.text('UTC+5:30'), findsOneWidget);
     });
 
@@ -257,62 +336,134 @@ void main() {
           events: (_) => Completer<CurrentInput<ObjectEvents>>().future);
       expect(cells(tester).every((AstrTimeCell c) => c.state == AstrDataState.loading), isTrue);
       expect(find.text('--:--'), findsNothing);
+      expect(note(tester), isNull);
       expect(find.text('Mars'), findsOneWidget, reason: 'identity facts stay');
     });
 
-    testWidgets('a failed calculation is unavailable with a local reason and Retry, never "never rises"',
+    testWidgets('a certified rise stays beside an indeterminate set, which is not an absence',
         (WidgetTester tester) async {
-      bool recovered = false;
       await pump(tester,
           state: const ObjectDetailState(object: tObject),
-          events: (ObserverInputKey? key) => recovered
-              ? times(key, rise: DateTime.utc(2025, 1, 1, 6, 30))
-              : CurrentInput<ObjectEvents>.failed(key, StateError('down'),
-                  availability: Availability.unavailable));
-      expect(cells(tester).every((AstrTimeCell c) => c.state == AstrDataState.unavailable), isTrue);
-      expect(find.text('Rise and set unavailable'), findsOneWidget);
-      expect(find.text('--:--'), findsNothing);
-      expect(find.text('Mars'), findsOneWidget);
+          events: (ObserverInputKey? key) => outcome(
+              key,
+              computedDay(DateTime.utc(2025, 1, 1),
+                  rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2025, 1, 1, 6, 30)), set: unknownSlot)));
+      expect(cell(tester, 'RISES'), '12:00');
+      expect(cell(tester, 'SETS'), '--:--');
+      expect(spoken(tester, 'SETS'), isNull, reason: 'heard as Unavailable, not as an absence');
+      onlyTimesOrDashes(tester);
+      expect(note(tester), 'Set unavailable on this date');
+      expect(find.textContaining("doesn't"), findsNothing);
+      expect(retry(), findsNothing, reason: 'deterministic uncertainty has no Retry');
+    });
+
+    testWidgets('a confirmed absence is --:-- heard as the answer, and the pill says it for the place\'s date',
+        (WidgetTester tester) async {
+      await pump(tester,
+          state: const ObjectDetailState(object: tObject),
+          now: DateTime.utc(2025, 1, 1, 21),
+          events: (ObserverInputKey? key) => times(key, rise: DateTime.utc(2025, 1, 1, 6, 30)));
+      expect(cell(tester, 'RISES'), '12:00');
+      expect(cell(tester, 'SETS'), '--:--');
+      expect(spoken(tester, 'SETS'), 'No set today', reason: 'the selected date is the place\'s own today');
+      onlyTimesOrDashes(tester);
+      expect(note(tester), "Mars doesn't set today");
+      expect(retry(), findsNothing);
+    });
+
+    testWidgets('a confirmed whole day above the horizon reads as such in both cells and the pill',
+        (WidgetTester tester) async {
+      await pump(tester,
+          state: const ObjectDetailState(object: tObject),
+          events: (ObserverInputKey? key) =>
+              outcome(key, computedDay(DateTime.utc(2025, 1, 1), whole: AstronomyHorizonState.alwaysAbove)));
+      expect(cell(tester, 'RISES'), '--:--');
+      expect(spoken(tester, 'RISES'), 'Stays above the horizon');
+      expect(spoken(tester, 'SETS'), 'Stays above the horizon');
+      expect(note(tester), 'Mars stays up all day on this date');
+    });
+
+    testWidgets('an unsupported date and a height requirement have their own words and no Retry; the facts stay',
+        (WidgetTester tester) async {
+      AstronomyOutcome<DailyAstronomyEvents> day =
+          const AstronomyDateUnsupported<DailyAstronomyEvents>(AstronomyCoverageLimit.earthRotation);
+      await pump(tester,
+          state: const ObjectDetailState(object: tObject), events: (ObserverInputKey? key) => outcome(key, day));
+      onlyTimesOrDashes(tester);
+      expect(find.text('--:--'), findsNWidgets(2));
+      expect(note(tester), 'Rise and set times not supported for this date');
+      expect(retry(), findsNothing);
       expect(find.text('Magnitude'), findsOneWidget);
-      recovered = true;
+      expect(find.text('Visibility'), findsOneWidget, reason: 'the graph is its own region');
+
+      day = const AstronomyVerifiedHeightRequired<DailyAstronomyEvents>();
+      final ProviderContainer c = ProviderScope.containerOf(tester.element(find.byType(ObjectDetailScreen)));
+      c.invalidate(objectEventsResultProvider(tObject));
+      await settle(tester);
+      expect(note(tester), 'Rise and set times need a verified observer height');
+      expect(retry(), findsNothing);
+    });
+
+    testWidgets('a recoverable failure offers one Retry beside the pill, busy and single-press, and recovers quietly',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      int calls = 0;
+      bool retried = false;
+      final Completer<CurrentInput<ObjectEvents>> second = Completer<CurrentInput<ObjectEvents>>();
+      ObserverInputKey? current;
+      await pump(tester,
+          state: const ObjectDetailState(object: tObject),
+          events: (ObserverInputKey? key) {
+            current = key;
+            if (key != null) calls++;
+            if (retried) return second.future;
+            return outcome(key,
+                const AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.kernelLoad, recoverable: true));
+          });
+      onlyTimesOrDashes(tester);
+      expect(note(tester), 'Rise and set times unavailable on this date');
+      expect(retry(), findsOneWidget);
+      expect(find.descendant(of: find.byType(AstrTimeCell), matching: find.text('Retry')), findsNothing,
+          reason: 'never inside a cell');
+      retried = true;
       await tester.tap(find.text('Retry'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Rise and set unavailable'), findsNothing);
-      expect(cells(tester).first.time, '12:00');
+      expect(calls, 2, reason: 'Retry reruns the same key once');
+      expect(tester.widget<AstrBusyAction>(retry()).busy, isTrue);
+      expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
+      expect(note(tester), 'Rise and set times unavailable on this date', reason: 'the limitation stays while it runs');
+      await tester.tap(find.text('Retry'), warnIfMissed: false);
+      await tester.pump();
+      expect(calls, 2, reason: 'a second press while busy does nothing');
+      second.complete(times(current, rise: DateTime.utc(2025, 1, 1, 6, 30), set: DateTime.utc(2025, 1, 1, 18)));
+      await tester.pump();
+      await tester.pump();
+      expect(cell(tester, 'RISES'), '12:00');
+      expect(note(tester), isNull, reason: 'the times replace the note quietly');
+      expect(retry(), findsNothing);
+      semantics.dispose();
     });
 
-    testWidgets('legacy null events are unknown, not a confident absence', (WidgetTester tester) async {
+    testWidgets('a failure that would fail again has no Retry', (WidgetTester tester) async {
       await pump(tester,
           state: const ObjectDetailState(object: tObject),
-          events: (ObserverInputKey? key) => times(key, transit: DateTime.utc(2025, 1, 1, 12)));
-      expect(cells(tester).every((AstrTimeCell c) => c.state == AstrDataState.unavailable), isTrue,
-          reason: 'rise and set were not determined');
-      expect(find.text('--:--'), findsNothing);
-      expect(find.text('Rise and set unavailable'), findsNothing,
-          reason: 'a partial answer is not a failure and has no Retry');
-      expect(find.text('Retry'), findsNothing);
+          events: (ObserverInputKey? key) => outcome(
+              key, const AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.calculation, recoverable: false)));
+      expect(note(tester), 'Rise and set times unavailable on this date');
+      expect(retry(), findsNothing);
     });
 
-    testWidgets('no determined time at all says it is unknown and offers no Retry',
+    testWidgets('an object with no sky position says so, distinct from a calculation, and offers no Retry',
         (WidgetTester tester) async {
-      await pump(tester,
-          state: const ObjectDetailState(object: tObject),
-          events: (ObserverInputKey? key) => times(key));
-      expect(find.text('Rise and set unknown'), findsOneWidget);
-      expect(find.text('Retry'), findsNothing);
-      expect(cells(tester).every((AstrTimeCell c) => c.state == AstrDataState.unavailable), isTrue);
-    });
-
-    testWidgets('an object with no sky position says so and offers no Retry', (WidgetTester tester) async {
       await pump(tester,
           state: const ObjectDetailState(object: tObject),
           events: (ObserverInputKey? key) => CurrentInput<ObjectEvents>.failed(
               key, const ObjectInputUnsupported('Mars'),
               availability: Availability.missingCoverage));
-      expect(find.text('Rise and set not calculated'), findsOneWidget);
-      expect(find.text('Retry'), findsNothing);
-      expect(cells(tester).every((AstrTimeCell c) => c.state == AstrDataState.unavailable), isTrue);
+      onlyTimesOrDashes(tester);
+      expect(note(tester), 'Rise and set times need a sky position');
+      expect(retry(), findsNothing);
+      expect(find.text('Mars'), findsOneWidget);
     });
 
     testWidgets('a new place replaces the events in the first frame and keeps the identity facts',
@@ -327,7 +478,7 @@ void main() {
             }
             return Completer<CurrentInput<ObjectEvents>>().future;
           });
-      expect(cells(tester).first.time, '12:00');
+      expect(cell(tester, 'RISES'), '12:00');
       final FixedObserver observer = ProviderScope.containerOf(
               tester.element(find.byType(ObjectDetailScreen)))
           .read(astrContextProvider.notifier) as FixedObserver;
@@ -340,14 +491,113 @@ void main() {
       expect(find.text('Magnitude'), findsOneWidget);
     });
 
-    testWidgets('long object names and 200% text reflow without overflow', (WidgetTester tester) async {
+    testWidgets('at 200% text on a phone-width screen the cells, the pill and Retry reflow without overflow',
+        (WidgetTester tester) async {
       await pump(tester,
           state: const ObjectDetailState(object: tObject),
-          events: (ObserverInputKey? key) => CurrentInput<ObjectEvents>.failed(
-              key, StateError('down'), availability: Availability.unavailable),
+          size: const Size(390, 2400),
+          events: (ObserverInputKey? key) => outcome(
+              key, const AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.kernelLoad, recoverable: true)),
           scaler: const TextScaler.linear(2));
       expect(tester.takeException(), isNull);
-      expect(find.text('Rise and set unavailable'), findsOneWidget);
+      expect(note(tester), 'Rise and set times unavailable on this date');
+      final Rect pill = tester.getRect(find.byWidgetPredicate((Widget w) => w is AstrPill && w.info));
+      expect(tester.getRect(retry()).overlaps(pill), isFalse, reason: 'beside or under the pill, never over it');
+    });
+  });
+
+  group('the production route: the real typed provider on the JPL adapter', () {
+    const GeoLocation tokyo = GeoLocation(latitude: 35.6762, longitude: 139.6503);
+    const GeoLocation greenwich = GeoLocation(latitude: 51.4779, longitude: -0.0015);
+    const CelestialObject moon = CelestialObject(
+        id: 'moon', name: 'Moon', type: CelestialType.satellite, iconPath: '', magnitude: -12.74);
+    const CelestialObject sun = CelestialObject(id: 'sun', name: 'Sun', type: CelestialType.star, iconPath: '', magnitude: -26.74);
+    const CelestialObject sirius = CelestialObject(
+        id: 'sirius', name: 'Sirius', type: CelestialType.star, iconPath: '', magnitude: -1.46, ra: 101.287155, dec: -16.716116);
+
+    JplObservingEphemeris jpl({HorizontalPosition Function(TopocentricFrame, int)? evaluate}) =>
+        JplObservingEphemeris(loadKernel: () async => kernel, evaluateBody: evaluate);
+
+    testWidgets('a certified moonrise with a confirmed absent moonset on the place\'s civil date',
+        (WidgetTester tester) async {
+      // Tokyo, 24 July 2026: the Moon rises and does not set in the civil day
+      // (phase11_event_reference.json, "Tokyo Moon rise only", 05:51:32 UTC).
+      await pump(tester,
+          object: moon,
+          state: const ObjectDetailState(object: moon),
+          selection: FixedObserver(tokyo, date: DateTime.utc(2026, 7, 24, 3), current: false),
+          now: DateTime.utc(2026, 8, 2),
+          ephemeris: jpl());
+      await settle(tester);
+      final CurrentInput<ObjectEvents> events = ProviderScope.containerOf(tester.element(find.byType(ObjectDetailScreen)))
+          .read(objectEventsStateProvider(moon));
+      expect(events.value!.computed!.isComplete, isTrue);
+      expect(events.value!.computed!.set, isA<AstronomyEventAbsent>());
+      expect(cell(tester, 'RISES'), '14:51', reason: '05:51 UTC is 14:51 in Tokyo');
+      expect(cell(tester, 'SETS'), '--:--');
+      expect(spoken(tester, 'SETS'), 'No set on this date');
+      onlyTimesOrDashes(tester);
+      expect(note(tester), "The Moon doesn't set on this date");
+      expect(find.text('UTC+9'), findsOneWidget);
+      expect(find.text('Moon'), findsOneWidget, reason: 'the identity stays');
+    });
+
+    testWidgets('a stored sky direction is resolved at the standard altitude across the civil date',
+        (WidgetTester tester) async {
+      // London, 26 October 2025 (the clocks go back): Sirius rises twice and
+      // sets once in the civil day (phase11_event_reference.json, "London DST
+      // end", fixed direction): 23:52:32 UTC on the 25th (00:52 BST), 09:01:38
+      // UTC and 23:48:36 UTC (GMT). The site carries the reference's 46 m.
+      await pump(tester,
+          object: sirius,
+          state: const ObjectDetailState(object: sirius),
+          selection: FixedObserver(greenwich, date: DateTime.utc(2025, 10, 26, 12), current: false),
+          ephemeris: jpl(),
+          extra: <Override>[
+            verifiedAstronomyHeightProvider.overrideWith((Ref ref, AstronomySiteCoordinates c) =>
+                const VerifiedEllipsoidalHeight(metres: 46, source: 'CSPICE site fixture')),
+          ]);
+      await settle(tester);
+      expect(cell(tester, 'RISES'), '00:52, 23:48');
+      expect(cell(tester, 'SETS'), '09:01');
+      expect(note(tester), isNull);
+      onlyTimesOrDashes(tester);
+    });
+
+    testWidgets('a certified sunrise stays when a disjoint later span cannot be resolved',
+        (WidgetTester tester) async {
+      // Unusable Sun geometry from 13:00 UTC: the morning certifies sunrise,
+      // the afternoon can neither certify nor exclude sunset.
+      final DateTime unusable = DateTime.utc(2023, 12, 1, 13);
+      final double unusableTdb = EphemerisTime.utcToTdbSeconds(unusable, LeapSeconds.at(unusable).offset);
+      await pump(tester,
+          object: sun,
+          state: const ObjectDetailState(object: sun),
+          selection: FixedObserver(greenwich, date: DateTime.utc(2023, 12, 1, 12), current: false),
+          ephemeris: jpl(evaluate: (TopocentricFrame frame, int target) {
+            if (target == 10 && frame.tdb >= unusableTdb) throw StateError('Geometry unavailable');
+            return frame.body(target);
+          }));
+      await settle(tester);
+      expect(cell(tester, 'RISES'), matches(RegExp(r'^0[78]:\d\d$')), reason: 'London is on UTC in December');
+      expect(cell(tester, 'SETS'), '--:--');
+      expect(spoken(tester, 'SETS'), isNull, reason: 'Unavailable, not an absence');
+      expect(note(tester), 'Set unavailable on this date');
+      expect(find.textContaining("doesn't"), findsNothing);
+      expect(retry(), findsNothing);
+    });
+
+    testWidgets('a date past the qualified range is not supported, with no Retry', (WidgetTester tester) async {
+      await pump(tester,
+          object: sirius,
+          state: const ObjectDetailState(object: sirius),
+          selection: FixedObserver(greenwich, date: DateTime.utc(2027, 3, 15, 20), current: false),
+          ephemeris: jpl());
+      await settle(tester);
+      expect(find.text('--:--'), findsNWidgets(2));
+      expect(note(tester), 'Rise and set times not supported for this date');
+      expect(retry(), findsNothing);
+      expect(find.text('Sirius'), findsOneWidget);
     });
   });
 }

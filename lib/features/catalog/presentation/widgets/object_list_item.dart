@@ -4,12 +4,20 @@ import 'package:ionicons/ionicons.dart';
 import '../../../../core/design/astr_list.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../../../core/providers/observer_input_provider.dart';
+import '../../../astronomy/domain/entities/astronomy_outcome.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
+import '../../../dashboard/presentation/providers/home_facts_provider.dart' show observerIsToday;
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/celestial_type.dart';
 import '../providers/rise_set_provider.dart';
 
+/// One object in the Objects list: its name, its rise and set in words, its
+/// magnitude. The rise and set are the object's typed day, the same one the
+/// object detail screen shows, in words because a row has no note under it: a
+/// certified time, a confirmed answer ("No set today", "Stays above the
+/// horizon"), an indeterminate event ("Set unavailable"), or why nothing was
+/// calculated. A missing or failed calculation never reads as a time.
 class ObjectListItem extends ConsumerWidget {
   const ObjectListItem({super.key, required this.object, required this.onTap});
   final CelestialObject object;
@@ -19,13 +27,11 @@ class ObjectListItem extends ConsumerWidget {
     final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
     final CurrentInput<ObjectEvents> events = ref.watch(objectEventsStateProvider(object));
     final String? offset = ref.watch(locationOffsetLabelProvider);
-    // An undetermined time is unknown, never a placeholder that reads as a time.
-    String time(DateTime? t) => t == null || observer == null ? 'unknown' : observerClock(observer.location, t);
-    final String subtitle = events.isLoading
-        ? 'Calculating rise and set'
-        : events.hasError || !events.hasValue
-            ? 'Rise and set unavailable'
-            : 'Rises ${time(events.value!.rise)} · Sets ${time(events.value!.set)}${offset == null ? '' : ' · $offset'}';
+    final bool today = observer != null && observerIsToday(observer, ref.watch(observerClockProvider)());
+    final String subtitle = eventsLine(events,
+        today: today,
+        offset: offset,
+        local: (DateTime t) => observer == null ? null : observerClock(observer.location, t));
     final String fallback = _getDefaultAssetForType();
     return AstrListRow(
         title: object.name,
@@ -40,6 +46,42 @@ class ObjectListItem extends ConsumerWidget {
             : AstrPill('Mag ${object.magnitude!.toStringAsFixed(1)}'),
         trailingIcon: Ionicons.chevron_forward,
         onPressed: onTap);
+  }
+
+  /// The row's rise and set in words, from the object's current [events].
+  static String eventsLine(CurrentInput<ObjectEvents> events,
+      {required bool today, required String? offset, required String? Function(DateTime) local}) {
+    if (events.isLoading) return 'Calculating rise and set';
+    if (events.error is ObjectInputUnsupported) return 'No sky position';
+    final ObjectEvents? value = events.value;
+    if (value == null) return 'Rise and set unavailable';
+    final String when = today ? 'today' : 'on this date';
+    switch (value.day) {
+      case AstronomyDateUnsupported<DailyAstronomyEvents>():
+        return 'Date not supported';
+      case AstronomyVerifiedHeightRequired<DailyAstronomyEvents>():
+        return 'Needs verified height';
+      case AstronomyFailure<DailyAstronomyEvents>():
+        return 'Rise and set unavailable';
+      case AstronomyComputed<DailyAstronomyEvents>(value: final DailyAstronomyEvents day):
+        final AstronomyHorizonState? whole = day.isComplete ? day.wholeDayState : null;
+        if (whole != null) {
+          return whole == AstronomyHorizonState.alwaysAbove ? 'Stays above the horizon' : 'Stays below the horizon';
+        }
+        bool timed = false;
+        String part(AstronomyEventSlot slot, String verb, String event) {
+          if (slot case AstronomyEventCrossings(:final List<AstronomyCrossing> crossings)) {
+            final List<String?> times = <String?>[for (final AstronomyCrossing c in crossings) local(c.utc)];
+            if (times.isNotEmpty && !times.contains(null)) {
+              timed = true;
+              return '$verb ${times.join(', ')}';
+            }
+          }
+          return slot is AstronomyEventAbsent ? 'No ${event.toLowerCase()} $when' : '$event unavailable';
+        }
+        final String line = '${part(day.rise, 'Rises', 'Rise')} · ${part(day.set, 'Sets', 'Set')}';
+        return timed && offset != null ? '$line · $offset' : line;
+    }
   }
 
   String _getDefaultAssetForType() => switch (object.type) {

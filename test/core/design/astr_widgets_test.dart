@@ -1296,6 +1296,33 @@ void main() {
       expect(find.byType(AstrBusyAction), findsNothing);
     });
 
+    testWidgets('events draws other cells in their place, in order, with the same note and Retry (object-graph.mdx)',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(SizedBox(
+        width: AstrLayout.w377,
+        child: AstrEventTimes(
+          events: const <AstrEventTime>[
+            AstrEventTime('RISES', AstrTimeValue.time('21:04')),
+            AstrEventTime('SETS', AstrTimeValue.none('No set today')),
+          ],
+          note: "Sirius doesn't set today",
+          onRetry: () {},
+        ),
+      )));
+      expect(tester.widgetList<AstrTimeCell>(find.byType(AstrTimeCell)).map((AstrTimeCell c) => c.label),
+          <String>['RISES', 'SETS']);
+      expect(find.text('SUNRISE'), findsNothing, reason: 'the four day cells are replaced');
+      expect(find.text('21:04'), findsOneWidget);
+      expect(find.text('--:--'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'SETS\s+No set today')), findsOneWidget);
+      expect(tester.getRect(find.text('RISES')).left, lessThan(tester.getRect(find.text('SETS')).left));
+      expect(tester.getSize(find.byType(AstrTimeCell).first).width,
+          closeTo(tester.getSize(find.byType(AstrTimeCell).last).width, 0.01), reason: 'the cells share the row');
+      expect(find.text("Sirius doesn't set today"), findsOneWidget);
+      expect(find.byType(AstrBusyAction), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('the conditions card draws its times with it', (WidgetTester tester) async {
       await tester.pumpWidget(_host(const SingleChildScrollView(
         child: AstrConditionsCard(title: 'Tonight', subtitle: '8 dark hours, moon down', cloud: 12),

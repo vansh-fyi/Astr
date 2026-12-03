@@ -40,6 +40,7 @@ import 'package:timezone/data/latest.dart' as tz_data;
 
 import '../../../catalog/presentation/screens/object_detail_screen_test.dart'
     show FakeObjectDetailNotifier;
+import '../../../catalog/presentation/providers/object_input_state_test.dart' show computedDay, crossing;
 import 'conditions_card_test.dart' show ControlledSky, FixedObserver;
 
 const GeoLocation delhi = GeoLocation(latitude: 28.6, longitude: 77.2);
@@ -95,8 +96,16 @@ void main() {
               final Map<String, DateTime?> t = await times();
               return CurrentInput<ObjectEvents>.ready(
                   key,
-                  ObjectEvents(
-                      rise: t['rise'], set: t['set'], transit: t['transit']),
+                  // The object's typed day: a listed time is a certified
+                  // crossing or the day's peak; an unlisted one is absent.
+                  ObjectEvents(computedDay(DateTime.utc(2025, 1, 1),
+                      rise: t['rise'] == null
+                          ? const AstronomyEventAbsent()
+                          : crossing(AstronomyCrossingKind.rise, t['rise']!),
+                      set: t['set'] == null
+                          ? const AstronomyEventAbsent()
+                          : crossing(AstronomyCrossingKind.set, t['set']!),
+                      peak: t['transit'])),
                   availability: Availability.available);
             } on Object catch (error) {
               return CurrentInput<ObjectEvents>.failed(key, error,
