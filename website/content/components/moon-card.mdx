@@ -41,7 +41,7 @@ export const meta = {
 
 <CodeTabs labels={["React", "Flutter"]} second={<>
 <CodeBlock lang="dart" filename="Usage" code={`AstrMoonCard(angle: 135, illumination: 0.85)
-// Loading: the spinner, and the waning crescent pulsing in the moon's place.
+// Loading: the spinner, the waning crescent pulsing in the moon's place, and Loading… on the name's line.
 AstrMoonCard(angle: 0, state: AstrDataState.loading)
 // A recoverable failure: the dimmed new moon with a Retry on it, the pill below.
 AstrMoonCard(
@@ -61,7 +61,7 @@ AstrMoonCard(
 
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppMoonCard angle={135} />
-{/* Loading: the spinner, and the waning crescent pulsing in the moon's place. */}
+{/* Loading: the spinner, the waning crescent pulsing in the moon's place, and Loading… on the name's line. */}
 <AppMoonCard angle={0} state="loading" />
 {/* A recoverable failure: the dimmed new moon with a Retry on it, the pill below. */}
 <AppMoonCard
@@ -82,7 +82,7 @@ AstrMoonCard(
 
 The Flutter tab starts with <code>AstrMoonCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own. On Home the phase comes from <code>moonPhaseStateProvider</code>, keyed by the selected UTC hour only because the phase is geocentric: a new place keeps the moon, a new date shows loading in the same frame, and a late reply for the previous date is dropped. A failed ephemeris is unavailable, never a new moon. The phase is its own calculation. It never needs the observer's height, and it never waits for the place's rise and set times: when the Moon's typed day for the place is not supported, needs a verified observer height, is indeterminate or failed, the moon stays, and the reason is the conditions card's and the celestial sheet's, under their time cells. For example, on 15 March 2027 the Moon's rise and set are not supported (Earth rotation is qualified to 27 February 2027) but the phase is (verified time data runs to 1 July 2027), so the card keeps its moon.
 
-**Loading.** The spinner stays at the top right and is what announces loading. In the moon's place, at the moon's size and position, the waning crescent pulses: a stand-in, never the calculated moon, so it is decoration hidden from assistive technology (`alt=""`, `excludeFromSemantics`). Its opacity moves between two steps of the [Opacity ladder](/opacity-ladder), Mag 3 (`--mag-3`, `Mag.m3`, 25.12%) and Mag 1 (`--mag-1`, `Mag.m1`, 63.1%), and back. Each way takes `--time-f144` (`AstrTime.f144`, 1728 ms) on `--ease-orbit-in-out` (`AstrCurves.orbitInOut`), so one breath in and out is `calc(var(--time-f144) * 2)`. The [Time](/time#rules) rules give the choice: f144 is an ambient step (nobody is waiting on the moon itself, the spinner says it is coming), a loop is ambient motion, and orbit in-out is the curve for a change between two resting states. A single pulse has no partner loop, so it needs no 1:2:4 phases. Under reduced motion the crescent stands still at Mag 2 (`--mag-2`, `Mag.m2`, 39.81%), the step halfway between the two ends in magnitudes.
+**Loading.** The spinner stays at the top right and is what announces loading. In the moon's place, at the moon's size and position, the waning crescent pulses: a stand-in, never the calculated moon, so it is decoration hidden from assistive technology (`alt=""`, `excludeFromSemantics`). Its opacity moves between two steps of the [Opacity ladder](/opacity-ladder), Mag 3 (`--mag-3`, `Mag.m3`, 25.12%) and Mag 1 (`--mag-1`, `Mag.m1`, 63.1%), and back. Each way takes `--time-f144` (`AstrTime.f144`, 1728 ms) on `--ease-orbit-in-out` (`AstrCurves.orbitInOut`), so one breath in and out is `calc(var(--time-f144) * 2)`. The [Time](/time#rules) rules give the choice: f144 is an ambient step (nobody is waiting on the moon itself, the spinner says it is coming), a loop is ambient motion, and orbit in-out is the curve for a change between two resting states. A single pulse has no partner loop, so it needs no 1:2:4 phases. Under reduced motion the crescent stands still at Mag 2 (`--mag-2`, `Mag.m2`, 39.81%), the step halfway between the two ends in magnitudes. On the phase name's line, in the name's style and type step (`.app-label-md`, `AstrText.labelMd`, step −1), the card says “Loading…”, with the single ellipsis character the site uses for loading and placeholder copy (“Search…”). The spinner already announces Loading, so the words are hidden from assistive technology (`aria-hidden`, `ExcludeSemantics`) and loading is heard once.
 
 **Unavailable.** When the phase itself is missing the card keeps its frame, its MOON head and `--%` for the lit share (heard as Illumination unavailable). In the moon's place, at the moon's size and position, it draws the new moon dimmed to Mag 2 (`--mag-2`, `Mag.m2`, 39.81%). That is the design system's one rule for a dimmed, disabled visual: every disabled button, tile, toggle, field and list row on this site is drawn at Mag 2 (AGENTS.md, “Disabled is the magnitude-two opacity”; `.app-button[disabled]`, `AstrPressable`). The owner's first guess, 20%, is not used. The new moon is decoration, hidden from assistive technology. In place of the phase name, centred on its line so the dimmed moon does not move, one quiet info [Pill](/components/pill) says why in short words: “Not supported” for a date outside the qualified range, “Not available” for a failure. A screen reader hears the full meaning instead (the pill's `spoken`): “Moon phase not supported for this date”, “Moon phase not available”. There is never the word Unavailable or a status block.
 
@@ -118,7 +118,7 @@ The card is a fixed 144 by 165, like the visibility card: at large text its word
     "state",
     "\"data\" | \"loading\" | \"unavailable\" / AstrDataState",
     "data",
-    "Loading shows the spinner and, in the moon's place, the decorative waning crescent pulsing between Mag 3 and Mag 1 (still at Mag 2 under reduced motion). Unavailable keeps the card and its head, shows --% for the lit share (heard as Illumination unavailable), draws the new moon at Mag 2 in the moon's place and puts one quiet info pill on the name's line. The moon is calculated, so it is never stale."
+    "Loading shows the spinner, the decorative waning crescent pulsing between Mag 3 and Mag 1 in the moon's place (still at Mag 2 under reduced motion) and Loading… on the name's line, hidden from assistive technology because the spinner announces it. Unavailable keeps the card and its head, shows --% for the lit share (heard as Illumination unavailable), draws the new moon at Mag 2 in the moon's place and puts one quiet info pill on the name's line. The moon is calculated, so it is never stale."
   ],
   [
     "note",

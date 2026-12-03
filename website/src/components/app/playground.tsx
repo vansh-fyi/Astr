@@ -179,7 +179,7 @@ const moonAngle = (v: Values): number => {
   return v.side === "waning" ? (360 - a) % 360 : a;
 };
 /**
- * One example Moon card for each state. Loading pulses a decorative waning crescent beside the spinner. Unavailable
+ * One example Moon card for each state. Loading pulses a decorative waning crescent beside the spinner, over Loading…. Unavailable
  * dims the new moon and says why in the pill, in short words with the full meaning spoken: an unsupported date has no
  * Retry, a failure that a new attempt can fix (the kernel could not be read) has one on the dimmed moon, and a failure
  * that would fail again has none. The phase is geocentric, so a missing observer height never withholds it.

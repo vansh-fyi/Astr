@@ -206,7 +206,8 @@ export function moonPhase(angle: number): { asset: string; label: string } {
 /**
  * MoonMiniCard: the painted moon, illumination and phase name. Loading and unavailable never draw the calculated moon.
  * Loading keeps the spinner and draws the waning crescent in the moon's place, decorative, its opacity pulsing between
- * Mag 3 and Mag 1 on the orbit in-out curve over f144 each way (still at Mag 2 under reduced motion). Unavailable shows
+ * Mag 3 and Mag 1 on the orbit in-out curve over f144 each way (still at Mag 2 under reduced motion), with "Loading…"
+ * on the phase name's line in its style; the spinner alone announces loading, so the words are hidden from it. Unavailable shows
  * `--%` for the lit share, the new moon at Mag 2 (the dimmed, disabled role) in the moon's place, and in place of the
  * phase name one quiet info pill with short words ("Not available", "Not supported") whose spoken form keeps the full
  * meaning. A Retry for a recoverable failure (`onRetry`) sits on the dimmed moon, described by the pill; while it runs
@@ -264,8 +265,9 @@ export function AppMoonCard({
         )}
       </div>
       {/* The name's line in every state, so the stand-in moons sit exactly where the moon does: the pill is centred on that line. */}
-      <span className={state === "unavailable" ? "app-label-md app-moon-name is-note" : "app-label-md app-moon-name"}>
-        {state === "data" ? label : "\u00a0"}
+      {/* Loading says Loading… on the name's line; the spinner announces it, so the words are hidden from assistive technology. */}
+      <span className={state === "unavailable" ? "app-label-md app-moon-name is-note" : "app-label-md app-moon-name"} aria-hidden={state === "loading" || undefined}>
+        {state === "data" ? label : state === "loading" ? "Loading…" : "\u00a0"}
         {state === "unavailable" && <AppPill id={noteId} text={note} spoken={spoken} quiet info />}
       </span>
     </div>

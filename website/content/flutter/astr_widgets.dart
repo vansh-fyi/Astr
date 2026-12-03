@@ -759,7 +759,8 @@ class AstrVisibilityCard extends StatelessWidget {
 /// Loading keeps the spinner and draws the waning crescent in the moon's
 /// place, decorative, its opacity pulsing between [Mag.m3] and [Mag.m1] on
 /// [AstrCurves.orbitInOut] over [AstrTime.f144] each way; under reduced
-/// motion it rests at [Mag.m2]. Unavailable shows `--%` for the lit share
+/// motion it rests at [Mag.m2]. "Loading…" sits on the phase name's line in
+/// its style, hidden from semantics, since the spinner announces loading. Unavailable shows `--%` for the lit share
 /// (heard as Illumination unavailable), the new moon at [Mag.m2], the
 /// disabled role, in the moon's place, and centred on the phase name's line
 /// one quiet info [AstrPill] with short words ([note]: "Not available", "Not
@@ -870,7 +871,9 @@ class AstrMoonCard extends StatelessWidget {
         // where the moon does: the pill is centred on that line.
         switch (state) {
           AstrDataState.data => Text(p.label, textAlign: TextAlign.center, style: AstrText.labelMd),
-          AstrDataState.loading => Text('', textAlign: TextAlign.center, style: AstrText.labelMd),
+          // The spinner announces loading once; the words are for the eye.
+          AstrDataState.loading =>
+            ExcludeSemantics(child: Text('Loading…', textAlign: TextAlign.center, style: AstrText.labelMd)),
           _ => Stack(
               alignment: Alignment.center,
               clipBehavior: Clip.none,

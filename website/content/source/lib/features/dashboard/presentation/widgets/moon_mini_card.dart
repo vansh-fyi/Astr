@@ -19,7 +19,7 @@ import '../providers/home_facts_provider.dart';
 /// day of Moon events leaves the phase in place, and the Moon's events are
 /// the conditions card's and the celestial sheet's (D-01 to D-03, D-10). While
 /// the phase is calculated the card pulses a decorative crescent beside its
-/// spinner. When the phase itself is missing the card dims the new moon and
+/// spinner and says Loading… on the name's line. When the phase itself is missing the card dims the new moon and
 /// says why in its pill, in short words heard in full: "Not supported" ("Moon
 /// phase not supported for this date") for a date outside the qualified
 /// range, with no Retry, and "Not available" ("Moon phase not available") for
