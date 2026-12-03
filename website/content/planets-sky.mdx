@@ -39,7 +39,7 @@ The app reads **JPL's DE442s planetary ephemeris** with its own Dart code and tu
 <DocTable
   head={["Step", "What the app does"]}
   rows={[
-    ["Time scales", "UTC to TT through the leap-second table (verified to 2027-07-01; later instants are flagged), then TT to TDB. UT1 is taken equal to UTC, a policy that costs at most 0.9 seconds of Earth rotation"],
+    ["Time scales", "UTC is the civil instant. The leap-second table gives TAI, and TT is TAI plus 32.184 seconds. TT is converted to TDB for the JPL segments. UT1 is the separate Earth rotation input, currently approximated by UTC."],
     ["Body position", "Chebyshev segments from DE442s, solar-system barycentric in the J2000 frame"],
     ["Observer", "the site on the WGS84 ellipsoid at height 0, rotated into the sky frame with IAU 2006 precession and IAU 2000B nutation, ported from ERFA; no polar motion"],
     ["Apparent direction", "light time from the observer to the body, then stellar and diurnal aberration"],
@@ -63,7 +63,26 @@ DE442s holds the Sun, Mercury, Venus, the Moon and Earth themselves, but only th
   ]}
 />
 
-The sites cover sea level to 4,205 m, the tropics, the Arctic and the antimeridian, between 2005 and 2026. Dates outside that span are not yet tested. The refraction convention is not checked against observations.
+The original 180 position cases cover sea level to 4,205 m, the tropics, the Arctic and the antimeridian, between 2005 and 2026. The refraction convention is separate from the position comparison.
+
+### Position qualification
+
+The expanded position check compares all ten solar-system targets with CSPICE using the same bundled DE442s segments. CSPICE supplies independently implemented site geometry, reception light time and aberration in an ITRF93 Earth frame. The 720 cases cover nine sites, including the antimeridian, near-polar geometry and model heights from −600 m to 10,000 m. The reported difference is the angle between the two horizontal directions, so azimuth wrapping at north does not inflate the error.
+
+<DocTable
+  head={["Dart model inputs", "630 measured-orientation cases", "90 predicted-orientation cases"]}
+  rows={[
+    ["IERS UT1, same WGS84 height as the reference", "0.43″ maximum", "0.44″ maximum"],
+    ["UTC for Earth rotation, same height", "8.84″ maximum", "2.62″ maximum"],
+    ["UTC for Earth rotation and assumed 0 m height", "9.99″ maximum", "4.00″ maximum"],
+  ]}
+/>
+
+The tested position policy uses dates from 1 January 2000 through 26 February 2027 UTC. The NAIF orientation kernel uses measured data through 1 December 2026 and predictions afterwards. Predictions supply a comparison near the coverage boundary. The IERS UT1 forecast reports a formal uncertainty of 0.00875 seconds at that sample, about 0.13″ of rotation, and the NAIF prediction has its own uncertainty. The numerical comparison evaluates the models with a shared ephemeris. Refraction, terrain and the timing of crossings have separate evidence. [NAIF reference coverage](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/earth_000101_270227_261201.cmt)
+
+UTC–TAI data are verified from 1 January 1972 up to 1 July 2027 UTC, an independent limit from Earth rotation. Every calculation also needs the Earth and body segments at the applicable reception and earlier emission times. These bounds define the candidate policy for the typed engine boundary. The current adapter still uses its original UTC and height inputs. [IERS Bulletin C 72](https://hpiers.obspm.fr/iers/bul/bulc/bulletinc.72)
+
+For an ordinary ground site with unknown ellipsoidal height, the tested fallback assumes 0 m on WGS84. An actual height up to 10 km away can change even the Moon's direction by about 6.1″, using a conservative 340,000 km distance and the angle $\arcsin(10 / 340{,}000)$. The direction limit for the combined fallback check was 25″. Weather-grid height is measured relative to mean sea level and needs a verified datum conversion to serve as an ellipsoidal height.
 
 </DocSection>
 
