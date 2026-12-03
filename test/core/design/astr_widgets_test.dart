@@ -1064,14 +1064,18 @@ void main() {
       expect(find.text('--:--'), findsNothing);
     });
 
-    testWidgets('a note is a confirmed answer read like a time', (WidgetTester tester) async {
+    testWidgets('a confirmed answer shows --:-- and is heard, never drawn', (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
       await tester.pumpWidget(_host(const Row(children: <Widget>[
         Expanded(child: AstrTimeCell(label: 'MOONRISE', time: '21:30')),
-        Expanded(child: AstrTimeCell(label: 'MOONSET', note: 'No set today')),
+        Expanded(child: AstrTimeCell(label: 'MOONSET', spoken: 'No set today')),
       ])));
-      expect(tester.widget<Text>(find.text('No set today')).style, AstrText.labelMd);
+      expect(find.text('No set today'), findsNothing, reason: 'nothing but a time or --:-- in a cell');
+      expect(find.text('--:--'), findsOneWidget);
+      expect(tester.widget<Text>(find.text('--:--')).style, AstrText.labelMd);
+      expect(find.bySemanticsLabel('MOONSET\nNo set today'), findsOneWidget);
       expect(find.text('Unavailable'), findsNothing);
-      expect(find.text('--:--'), findsNothing);
+      semantics.dispose();
     });
 
     testWidgets('the label and its outcome are one semantics node; --:-- is heard as Unavailable',
@@ -1079,7 +1083,7 @@ void main() {
       final SemanticsHandle semantics = tester.ensureSemantics();
       await tester.pumpWidget(_host(Row(children: <Widget>[
         Expanded(child: AstrTimeCell.value(label: 'SUNRISE', value: const AstrTimeValue.time('07:41'))),
-        Expanded(child: AstrTimeCell.value(label: 'SUNSET', value: const AstrTimeValue.unavailable())),
+        Expanded(child: AstrTimeCell.value(label: 'SUNSET', value: const AstrTimeValue.none())),
         const Expanded(child: AstrTimeCell(label: 'MOONSET', state: AstrDataState.loading)),
       ])));
       expect(find.bySemanticsLabel('SUNRISE\n07:41'), findsOneWidget);
@@ -1097,7 +1101,7 @@ void main() {
           subtitle: '8 dark hours, moon down',
           cloud: 12,
           sunrise: AstrTimeValue.time('07:41'),
-          sunset: AstrTimeValue.unavailable(),
+          sunset: AstrTimeValue.none(),
           moonrise: AstrTimeValue.time('21:30'),
           timesNote: 'Sunset and moonset unavailable today',
         ),
@@ -1117,37 +1121,35 @@ void main() {
       expect(tester.getCenter(note).dx, closeTo(row.center.dx, 0.01), reason: 'centred under the cells');
     });
 
-    testWidgets('no note while the times load or when a status stands in for the cells',
-        (WidgetTester tester) async {
+    testWidgets('no note while the times load', (WidgetTester tester) async {
       await tester.pumpWidget(_host(const SingleChildScrollView(
         child: AstrConditionsCard(
             title: 'Tonight', subtitle: 'Reading the sky', cloud: 12,
             timesState: AstrDataState.loading, timesNote: 'Sunset unavailable today'),
       )));
       expect(find.byType(AstrPill), findsNothing);
-      await tester.pumpWidget(_host(const SingleChildScrollView(
-        child: AstrConditionsCard(
-            title: 'Tonight', subtitle: '8 dark hours, moon down', cloud: 12,
-            timesStatus: 'Date not supported', timesNote: 'Sunset unavailable today'),
-      )));
-      expect(find.byType(AstrPill), findsNothing);
-      expect(find.text('Date not supported'), findsOneWidget);
     });
 
-    testWidgets('a times status stands in for the four cells and long answers reflow at 200%',
+    testWidgets('with no time at all the four cells stay, each --:--, with the one note under them',
         (WidgetTester tester) async {
       await tester.pumpWidget(_host(const SingleChildScrollView(
         child: AstrConditionsCard(
           title: 'Selected night',
           subtitle: '8 dark hours, moon down',
-          cloud: 12,
-          timesStatus: 'Rise and set unavailable',
-          timesStatusKind: AstrStatusKind.error,
+          cloud: null,
+          cloudState: AstrCloudBarState.error,
+          cloudMessage: 'Weather unavailable',
+          timesNote: 'Rise and set times unavailable today',
         ),
       )));
-      expect(find.byType(AstrTimeCell), findsNothing);
-      expect(find.text('Rise and set unavailable'), findsOneWidget);
-      expect(find.bySemanticsLabel('Error'), findsOneWidget);
+      expect(find.byType(AstrTimeCell), findsNWidgets(4), reason: 'never a status block in place of the cells');
+      expect(find.text('--:--'), findsNWidgets(4));
+      expect(find.byType(AstrStatus), findsNothing);
+      expect(tester.widget<AstrPill>(find.byType(AstrPill)).text, 'Rise and set times unavailable today');
+    });
+
+    testWidgets('answers and a long note reflow at 200% without words in the cells',
+        (WidgetTester tester) async {
       await tester.pumpWidget(_host(
           const SizedBox(
             width: AstrLayout.w377,
@@ -1156,21 +1158,27 @@ void main() {
                 title: 'Tonight',
                 subtitle: '8 dark hours, moon down',
                 cloud: 12,
-                sunrise: AstrTimeValue.note('Stays above the horizon'),
-                sunset: AstrTimeValue.note('Stays above the horizon'),
+                sunrise: AstrTimeValue.none('Stays above the horizon'),
+                sunset: AstrTimeValue.none('Stays above the horizon'),
                 moonrise: AstrTimeValue.time('21:30'),
-                moonset: AstrTimeValue.note('No set on this date'),
+                moonset: AstrTimeValue.none('No set on this date'),
+                timesNote: "The Sun stays up all day on this date · The Moon doesn't set on this date",
               ),
             ),
           ),
           textScale: 2));
       expect(tester.takeException(), isNull);
-      expect(find.text('No set on this date'), findsOneWidget);
+      expect(find.text('No set on this date'), findsNothing);
+      expect(find.text('Stays above the horizon'), findsNothing);
+      expect(find.text('--:--'), findsNWidgets(3));
       final List<double> heights = <double>[
         for (final Element e in find.byType(AstrTimeCell).evaluate()) tester.getSize(find.byWidget(e.widget)).height
       ];
       expect(heights.toSet(), hasLength(1), reason: 'the cells share the tallest height');
-      expect(heights.first, greaterThan(AstrSpace.f55), reason: 'cells grow rather than clip');
+      expect(heights.first, greaterThanOrEqualTo(AstrSpace.f55), reason: 'cells keep their height and never clip');
+      final double line = AstrText.micro.fontSize! * 2 * AstrText.micro.height!;
+      expect(tester.getSize(find.byType(AstrPill)).height, greaterThan(line * 1.5),
+          reason: 'the one pill wraps and grows at 200%');
     });
 
     testWidgets('the conditions card passes one times state to all four cells, and they fit at 200% text',

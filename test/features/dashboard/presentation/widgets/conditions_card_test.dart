@@ -345,10 +345,34 @@ void main() {
     return pill.evaluate().isEmpty ? null : tester.widget<AstrPill>(pill).text;
   }
 
-  /// What the cell under [label] says.
+  /// The cell under [label].
+  AstrTimeCell timeCell(WidgetTester tester, String label) =>
+      tester.widget<AstrTimeCell>(find.ancestor(of: find.text(label), matching: find.byType(AstrTimeCell)));
+
+  /// What the cell under [label] shows.
   String cell(WidgetTester tester, String label) {
-    final AstrTimeCell c = tester.widget<AstrTimeCell>(find.ancestor(of: find.text(label), matching: find.byType(AstrTimeCell)));
-    return c.state == AstrDataState.data ? (c.time ?? c.note ?? '--:--') : c.state == AstrDataState.loading ? 'Loading' : (c.note ?? 'Unavailable');
+    final AstrTimeCell c = timeCell(tester, label);
+    return c.state == AstrDataState.data ? (c.time ?? '--:--') : c.state == AstrDataState.loading ? 'Loading' : 'Unavailable';
+  }
+
+  /// The four cells are drawn and show nothing but a time or `--:--`.
+  void onlyTimesOrDashes(WidgetTester tester) {
+    expect(find.byType(AstrTimeCell), findsNWidgets(4), reason: 'the four cells are always there');
+    for (final String label in <String>['SUNRISE', 'SUNSET', 'MOONRISE', 'MOONSET']) {
+      expect(cell(tester, label), matches(RegExp(r'^(\d\d:\d\d(, \d\d:\d\d)*|--:--)$')), reason: label);
+    }
+    expect(find.byType(AstrStatus), findsNothing, reason: 'no status block in place of the cells');
+    for (final String text in <String>[
+      'Unavailable',
+      'No set today',
+      'No rise today',
+      'No set on this date',
+      'No rise on this date',
+      'Stays above the horizon',
+      'Stays below the horizon',
+    ]) {
+      expect(find.text(text), findsNothing, reason: '$text is never drawn in a cell');
+    }
   }
 
   testWidgets(
@@ -456,13 +480,14 @@ void main() {
     expect(find.textContaining('Clear'), findsNothing);
   });
 
-  testWidgets('a whole failed operation has one local status and no time, and the cloud stays',
+  testWidgets('a whole failed operation keeps four --:-- cells with one note, and the cloud stays',
       (WidgetTester tester) async {
     await pump(tester, sky: ControlledSky(fail: true));
-    expect(find.text('Rise and set unavailable'), findsOneWidget);
-    expect(find.byType(AstrTimeCell), findsNothing, reason: 'no fake event times');
-    expect(find.text('--:--'), findsNothing);
-    expect(find.textContaining('No '), findsNothing, reason: 'a failure is never an absence');
+    onlyTimesOrDashes(tester);
+    expect(find.text('--:--'), findsNWidgets(4), reason: 'no fake event times');
+    expect(note(tester), matches(RegExp(r'^Rise and set times unavailable (today|on this date)$')));
+    expect(find.text('Rise and set unavailable'), findsNothing);
+    expect(find.textContaining("doesn't"), findsNothing, reason: 'a failure is never an absence');
     expect(find.text('Retry'), findsNothing, reason: 'a calculation failure is not recoverable');
     expect(find.text('Sky data is missing'), findsOneWidget);
     expect(find.text('10%'), findsOneWidget, reason: 'the weather sibling stays visible');
@@ -489,10 +514,10 @@ void main() {
     final String riseText = '${rise.hour.toString().padLeft(2, '0')}:${rise.minute.toString().padLeft(2, '0')}';
     expect(cell(tester, 'SUNRISE'), riseText, reason: 'London is on UTC in December');
     expect(cell(tester, 'SUNSET'), '--:--');
-    expect(find.text('Unavailable'), findsNothing, reason: 'no reason inside a cell');
+    expect(timeCell(tester, 'SUNSET').spoken, isNull, reason: 'heard as Unavailable, not as an absence');
+    onlyTimesOrDashes(tester);
     expect(note(tester), 'Sunset unavailable on this date', reason: 'the pill under the cells says which and why');
-    expect(find.textContaining('No set'), findsNothing, reason: 'indeterminate is not absence');
-    expect(find.text('Stays above the horizon'), findsNothing);
+    expect(find.textContaining("doesn't"), findsNothing, reason: 'indeterminate is not absence');
     expect(find.text('Retry'), findsNothing, reason: 'deterministic uncertainty has no Retry');
     expect(cell(tester, 'MOONRISE'), matches(RegExp(r'^\d\d:\d\d$')));
   });
@@ -510,9 +535,11 @@ void main() {
     expect(moon.isComplete, isTrue);
     expect(moon.set, isA<AstronomyEventAbsent>());
     expect(cell(tester, 'MOONRISE'), matches(RegExp(r'^\d\d:\d\d$')));
-    expect(cell(tester, 'MOONSET'), 'No set on this date');
-    expect(find.text('Unavailable'), findsNothing);
-    expect(note(tester), isNull, reason: 'a confirmed absence needs no explanation');
+    expect(cell(tester, 'MOONSET'), '--:--', reason: 'nothing but a time or --:-- in a cell');
+    expect(timeCell(tester, 'MOONSET').spoken, 'No set on this date', reason: 'a screen reader still hears the answer');
+    expect(find.bySemanticsLabel(RegExp(r'MOONSET\s+No set on this date')), findsOneWidget);
+    onlyTimesOrDashes(tester);
+    expect(note(tester), "The Moon doesn't set on this date", reason: 'the pill states the fact plainly');
   });
 
   testWidgets("today's absence follows the place's own civil date, not UTC", (WidgetTester tester) async {
@@ -522,7 +549,9 @@ void main() {
         events: jpl(),
         now: DateTime.utc(2026, 7, 23, 16, 30));
     await settle(tester);
-    expect(cell(tester, 'MOONSET'), 'No set today');
+    expect(cell(tester, 'MOONSET'), '--:--');
+    expect(timeCell(tester, 'MOONSET').spoken, 'No set today');
+    expect(note(tester), "The Moon doesn't set today");
   });
 
   testWidgets('an unsupported date keeps the date and every independent fact, with no Retry',
@@ -530,8 +559,10 @@ void main() {
     await pump(tester,
         selection: FixedObserver(london, date: DateTime.utc(2027, 3, 15, 20), current: false), events: jpl());
     await settle(tester);
-    expect(find.text('Date not supported'), findsOneWidget);
-    expect(find.byType(AstrTimeCell), findsNothing);
+    onlyTimesOrDashes(tester);
+    expect(find.text('--:--'), findsNWidgets(4));
+    expect(note(tester), 'Rise and set times not supported for this date');
+    expect(find.text('Date not supported'), findsNothing, reason: 'no status block in place of the cells');
     expect(find.text('Retry'), findsNothing);
     expect(find.text('Selected night'), findsOneWidget, reason: 'the selected date is kept');
     expect(find.text('8 dark hours, moon up for 3'), findsOneWidget);
@@ -548,8 +579,8 @@ void main() {
     expect(cell(tester, 'MOONRISE'), '--:--');
     expect(cell(tester, 'MOONSET'), '--:--');
     expect(find.text('Date not supported'), findsNothing, reason: 'no reason inside a cell');
-    expect(note(tester), 'Moonrise and moonset: date not supported');
-    expect(find.text('Rise and set unavailable'), findsNothing);
+    expect(note(tester), 'Moonrise and moonset not supported for this date');
+    onlyTimesOrDashes(tester);
   });
 
   testWidgets('a failed body keeps its sibling and both missing events share one note', (WidgetTester tester) async {
@@ -562,35 +593,140 @@ void main() {
     expect(find.text('06:00'), findsOneWidget, reason: 'the Moon keeps its times');
     expect(find.byWidgetPredicate((Widget w) => w is AstrPill && w.info), findsOneWidget, reason: 'one pill, not a stack');
     expect(note(tester), matches(RegExp(r'^Sunrise and sunset unavailable (today|on this date)$')));
-    expect(find.text('Rise and set unavailable'), findsNothing);
+    onlyTimesOrDashes(tester);
   });
 
-  group('timesNote words the missing cells in one plain line', () {
+  testWidgets('verified height for both bodies keeps the four cells with one note', (WidgetTester tester) async {
+    final ControlledSky sky = ControlledSky();
+    for (final CelestialBody body in <CelestialBody>[CelestialBody.sun, CelestialBody.moon]) {
+      sky.outcomes[body] = const AstronomyVerifiedHeightRequired<DailyAstronomyEvents>();
+    }
+    await pump(tester, sky: sky);
+    onlyTimesOrDashes(tester);
+    expect(find.text('--:--'), findsNWidgets(4));
+    expect(note(tester), 'Rise and set times need a verified observer height');
+    expect(find.text('Verified observer height required'), findsNothing);
+  });
+
+  testWidgets('a whole day above and a missing set are stated together in one pill',
+      (WidgetTester tester) async {
+    final ControlledSky sky = ControlledSky();
+    final DateTime start = DateTime.utc(2025);
+    final DateTime end = DateTime.utc(2025, 1, 2);
+    sky.outcomes[CelestialBody.sun] = AstronomyComputed<DailyAstronomyEvents>(
+        DailyAstronomyEvents(
+          startUtc: start,
+          endUtc: end,
+          crossings: const <AstronomyCrossing>[],
+          rise: const AstronomyEventAbsent(),
+          set: const AstronomyEventAbsent(),
+          wholeDayState: AstronomyHorizonState.alwaysAbove,
+        ),
+        _scripted);
+    final AstronomyCrossing moonrise = AstronomyCrossing(AstronomyCrossingKind.rise, DateTime.utc(2025, 1, 1, 9));
+    sky.outcomes[CelestialBody.moon] = AstronomyComputed<DailyAstronomyEvents>(
+        DailyAstronomyEvents(
+          startUtc: start,
+          endUtc: end,
+          crossings: <AstronomyCrossing>[moonrise],
+          rise: AstronomyEventCrossings(<AstronomyCrossing>[moonrise]),
+          set: const AstronomyEventAbsent(),
+        ),
+        _scripted);
+    await pump(tester, sky: sky);
+    onlyTimesOrDashes(tester);
+    expect(cell(tester, 'SUNRISE'), '--:--');
+    expect(timeCell(tester, 'SUNRISE').spoken, 'Stays above the horizon');
+    expect(cell(tester, 'MOONRISE'), '09:00');
+    expect(timeCell(tester, 'MOONSET').spoken, matches(RegExp(r'^No set (today|on this date)$')));
+    expect(note(tester), matches(RegExp(r"^The Sun stays up all day( on this date)? · The Moon doesn't set (today|on this date)$")));
+    expect(find.byWidgetPredicate((Widget w) => w is AstrPill && w.info), findsOneWidget, reason: 'one pill, not a stack');
+  });
+
+  group('timesNote says why cells have no time in one plain line', () {
     const EventCell time = EventCell(AstrTimeValue.time('06:00'));
     const EventCell gap = EventCell.missing(EventGap.unavailable);
-    Map<String, EventCell> cells(EventCell rise, EventCell set, EventCell moonrise, EventCell moonset) =>
-        <String, EventCell>{'Sunrise': rise, 'Sunset': set, 'Moonrise': moonrise, 'Moonset': moonset};
+    const EventCell date = EventCell.missing(EventGap.dateUnsupported);
+    const EventCell height = EventCell.missing(EventGap.heightRequired);
+    const EventCell noSet = EventCell(AstrTimeValue.none('No set today'));
+    String? words(BodyEvents sun, BodyEvents moon, {bool today = true}) =>
+        ConditionsCard.timesNote(sun: sun, moon: moon, today: today);
 
-    test('none missing: no note', () {
-      expect(ConditionsCard.timesNote(cells(time, time, time, time), today: true), isNull);
+    test('every time known: no note', () {
+      expect(words(const BodyEvents(time, time), const BodyEvents(time, time)), isNull);
     });
-    test('one missing names the event and the date as the answers do', () {
-      expect(ConditionsCard.timesNote(cells(time, time, time, gap), today: true), 'Moonset unavailable today');
-      expect(ConditionsCard.timesNote(cells(time, time, time, gap), today: false), 'Moonset unavailable on this date');
+    test('one missing names the event and the date', () {
+      expect(words(const BodyEvents(time, time), const BodyEvents(time, gap)), 'Moonset unavailable today');
+      expect(words(const BodyEvents(time, time), const BodyEvents(time, gap), today: false),
+          'Moonset unavailable on this date');
     });
-    test('several missing are one sentence in time-cell order', () {
-      expect(ConditionsCard.timesNote(cells(time, gap, time, gap), today: true), 'Sunset and moonset unavailable today');
-      expect(ConditionsCard.timesNote(cells(time, gap, gap, gap), today: false),
+    test('several missing are one phrase in time-cell order', () {
+      expect(words(const BodyEvents(time, gap), const BodyEvents(time, gap)), 'Sunset and moonset unavailable today');
+      expect(words(const BodyEvents(time, gap), const BodyEvents(gap, gap), today: false),
           'Sunset, moonrise and moonset unavailable on this date');
     });
-    test('a shared date or height limitation is named', () {
-      const EventCell date = EventCell.missing(EventGap.dateUnsupported);
-      const EventCell height = EventCell.missing(EventGap.heightRequired);
-      expect(ConditionsCard.timesNote(cells(time, time, date, date), today: true), 'Moonrise and moonset: date not supported');
-      expect(ConditionsCard.timesNote(cells(time, time, height, height), today: true),
-          'Moonrise and moonset: verified observer height required');
-      expect(ConditionsCard.timesNote(cells(time, gap, date, date), today: true),
+    test('all four with one cause are the rise and set times', () {
+      expect(words(const BodyEvents(gap, gap), const BodyEvents(gap, gap)), 'Rise and set times unavailable today');
+      expect(words(const BodyEvents(gap, gap), const BodyEvents(gap, gap), today: false),
+          'Rise and set times unavailable on this date');
+      expect(words(const BodyEvents(date, date), const BodyEvents(date, date)),
+          'Rise and set times not supported for this date');
+      expect(words(const BodyEvents(height, height), const BodyEvents(height, height)),
+          'Rise and set times need a verified observer height');
+    });
+    test('one body with a date or height limitation is named plainly', () {
+      expect(words(const BodyEvents(time, time), const BodyEvents(date, date)),
+          'Moonrise and moonset not supported for this date');
+      expect(words(const BodyEvents(time, time), const BodyEvents(height, height)),
+          'Moonrise and moonset need a verified observer height');
+      expect(words(const BodyEvents(time, gap), const BodyEvents(date, date)),
           'Sunset, moonrise and moonset unavailable today', reason: 'mixed causes read as plain unavailable');
+    });
+    test('a confirmed answer is stated after the missing events, in the same pill', () {
+      expect(words(const BodyEvents(time, time), const BodyEvents(time, noSet, "The Moon doesn't set today")),
+          "The Moon doesn't set today");
+      expect(words(const BodyEvents(time, gap), const BodyEvents(time, noSet, "The Moon doesn't set today")),
+          "Sunset unavailable today · The Moon doesn't set today");
+      expect(
+          words(const BodyEvents(noSet, noSet, 'The Sun stays up all day'),
+              const BodyEvents(time, noSet, "The Moon doesn't set today")),
+          "The Sun stays up all day · The Moon doesn't set today");
+    });
+  });
+
+  group('eventCells puts no words in a cell', () {
+    String? local(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    AstronomyComputed<DailyAstronomyEvents> day(AstronomyEventSlot rise, AstronomyEventSlot set,
+            {AstronomyHorizonState? whole}) =>
+        AstronomyComputed<DailyAstronomyEvents>(
+            DailyAstronomyEvents(
+              startUtc: DateTime.utc(2025),
+              endUtc: DateTime.utc(2025, 1, 2),
+              crossings: const <AstronomyCrossing>[],
+              rise: rise,
+              set: set,
+              wholeDayState: whole,
+            ),
+            _scripted);
+
+    test('absence of both events', () {
+      final BodyEvents e = ConditionsCard.eventCells(day(const AstronomyEventAbsent(), const AstronomyEventAbsent()),
+          body: 'Moon', today: false, local: local);
+      expect(e.rise.value.time, isNull);
+      expect(e.rise.value.spoken, 'No rise on this date');
+      expect(e.set.value.spoken, 'No set on this date');
+      expect(e.fact, "The Moon doesn't rise or set on this date");
+    });
+    test('a whole day below the horizon', () {
+      final BodyEvents e = ConditionsCard.eventCells(
+          day(const AstronomyEventAbsent(), const AstronomyEventAbsent(), whole: AstronomyHorizonState.alwaysBelow),
+          body: 'Sun',
+          today: true,
+          local: local);
+      expect(e.rise.value.time, isNull);
+      expect(e.rise.value.spoken, 'Stays below the horizon');
+      expect(e.fact, 'The Sun stays below the horizon all day');
+      expect(e.rise.gap, isNull, reason: 'an answer, not a missing value');
     });
   });
 
@@ -607,7 +743,10 @@ void main() {
     final ProviderContainer c = container(tester);
     final AstronomyOutcome<DailyAstronomyEvents> sun = c.read(dayEventSlotsStateProvider).value!.sun;
     expect(sun, isA<AstronomyFailure<DailyAstronomyEvents>>());
-    expect(find.text('Rise and set unavailable'), findsOneWidget);
+    expect(cell(tester, 'SUNRISE'), '--:--');
+    expect(cell(tester, 'SUNSET'), '--:--');
+    expect(note(tester), 'Rise and set times unavailable on this date', reason: 'both topocentric days failed');
+    onlyTimesOrDashes(tester);
     final CurrentInput<MoonPhaseInfo> phase = await c.read(moonPhaseResultProvider.future);
     expect(phase.value?.illumination, inInclusiveRange(0, 1));
     expect(phase.value?.provenance?.earthRotation, isNull);
