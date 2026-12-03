@@ -61,7 +61,7 @@ The planning state (`.planning/STATE.md`) says phase 3 (design system and home s
 - The stored zone data is built from radiance thresholds (the legacy chain), not the ratio ladder.
 - Naming debt: the JSON field and the Dart field called `bortle`/`ratio` do not hold what they say (see "Names to fix" on the zone scale page).
 - The active catalogue repository serves a hard-coded list; the tiny bundled SQLite seed is a separate path. Expanding the seed alone does not expand the screen.
-- An uncached failed zone request becomes Zone 1. Unknown data must not produce a pristine-sky verdict.
+- A cell absent from the zone table is implicit Zone 1 (virtual zero light pollution). A transport failure, timeout or offline request stays unavailable and never produces a pristine-sky verdict. Redeploy the Worker so it answers absent cells with 200 `implicit: true`; until then the app handles the 404 `missing_coverage`.
 - Some forecast paths use a longitude-based timezone approximation; cache date normalisation reconstructs date fields rather than converting instants.
 - The site component overview still lists old tokens and says the app is authoritative. Reconcile this with the website-first rules before migration.
 - The plan promises no tracking, but `lib/main.dart` initialises Clarity. Resolve implementation and policy together.
@@ -76,6 +76,12 @@ The catalogue specification is authoritative for Phase D scope, contracts, stage
 
 ## 2. Principles for this work
 
+### Launch scope update — owner confirmed 2026-10-30
+
+- **Twilight sky-colour prediction is future scope.** The owner deferred it after the model investigation. It does not block this release: no model acquisition/training, specialised CAMS ingestion, twilight component or B7 acceptance is required now. Preserve [the requirements](twilight-and-iss.md) and [research](twilight-model-research.md) for later.
+- **ISS tracking in Objects.** Make the existing artificial-satellite scope concrete with ISS search, observer-relative tracking and upcoming pass predictions. Deliver through D2/D5 and C4, with fresh orbital elements, validated propagation and explicit visibility/freshness states. See [the requirements](twilight-and-iss.md) and the catalogue's ISS acceptance contract. The interactive star map remains deferred.
+- **Air quality in sky state — subsequent owner clarification, plan only.** Alongside ISS, plan Open-Meteo AOD550 integration into observing quality and sky state, an AQI badge in the cloud-cover bar, and air-quality details in Atmospherics. The owner explicitly means sky state, not an Astr index or a change to the baseline light-pollution zone. AQI is displayed separately; physical aerosol inputs affect calculations. Implementation is not authorised yet. See [the air-quality plan](air-quality-sky-state-plan.md). Twilight remains future scope; an expanded dynamic artificial-skyglow correction is not added by this decision.
+
 1. **In place, not a rewrite.** Keep the logic layers that work. Rebuild the presentation layer on the design system. Do not start a new project.
 2. **Tokens first, then widgets, then screens.** Nothing is built on the old tokens again.
 3. **Logic follows the specifications.** The zone scale and sky synthesis implementations already pass the shared vectors. Wire the app to them, do not reimplement.
@@ -83,6 +89,10 @@ The catalogue specification is authoritative for Phase D scope, contracts, stage
 5. **The site is the design authority.** Figma gives layout intent. Values come from the scale. When Figma and the scale disagree, use the nearest step and flag it. **Owner confirmed 2026-10-11: follow the design system strictly for proportions and scale.** Spacing, dimensions, radii and layout proportions use the documented tokens and composition rules; font size, leading and tracking use the documented type steps together. Keep token sizes fixed and layout liquid. Adapt the structure when content does not fit; do not invent intermediate sizes or scale components to the viewport. Mini cards use the documented 144 by 165 dimensions (`f144` by `f144 + f21`), replacing 164 by 154. The owner also confirmed that all website design guidelines are binding, including font roles and documented components. Do not ask for reconfirmation of established design decisions; verify external constraints such as font embedding rights separately.
 6. **Nothing ships on a guess.** Anything unverified stays marked unverified in the app's copy as well.
 7. **Small commits, each verified.** `flutter analyze` and the relevant tests pass before every commit.
+8. **Documentation and implementation move together — owner confirmed 2026-10-31.** Every implementation step names and updates its affected specifications, component/API pages, examples, manifests, source mirrors and app code so they agree before the step is complete. UI continues website → shared Flutter component → screen. Scientific changes keep reference ports and evidence consistent. Record the actual verification results and remaining limits; do not leave a documentation cleanup backlog or claim a proposed feature is implemented. App and website edits remain separate scoped commits within the same completed step. Launch Completion planning lives in `.planning/PROJECT.md` and `.planning/REQUIREMENTS.md`; historical GSD state is not implementation authority.
+9. **Design improvements are implemented directly during verify-work — owner clarified 2026-10-31.** Each phase includes review of its affected experience; apply in-scope design suggestions immediately within that verify-work session through the website-first component pipeline, updating docs/code/mirrors together. Run the necessary change-specific tests, analysis, required website checks and visual inspection in the same session and record real results. Do not introduce separate design fix-planning rounds, execute-phase detours or re-verification/UAT cycles. This instruction overrides generic GSD routing for design fixes. Record actual remaining failures or scope/design-system conflicts rather than silently deferring actionable improvements. Data/engine phases review affected downstream UI; genuinely non-visual work records why visual changes are not applicable.
+
+10. **React documentation is maintained alongside Flutter — owner confirmed 2026-10-31.** Each affected component/variant/state needs working React/TypeScript and Flutter implementations, live previews/playgrounds and source-backed code tabs that match the documented behaviour, design tokens and accessibility semantics. Update the React implementation and docs in the same work step, not just a static snippet; run the required website checks and inspect the result. Keep scientific TypeScript references aligned with Python/Dart where applicable and label platform differences. This prepares reusable components for a far-future React PWA; building, installing, deploying or claiming a complete PWA is outside the present milestone.
 
 ## 3. Keep, replace, rebuild, delete
 
@@ -170,6 +180,8 @@ Goal: the verdict the app shows is the one the specifications define.
 
 **B6. Astronomy replacement.** Deliver D2 from the catalogue specification before release: inventory all `sweph` callers, select JPL data and the implementation, establish supported date ranges and per-family accuracy/validity limits, and test against independent reference fixtures. This is shared infrastructure for home, forecast and catalogue.
 
+**B7. Twilight sky-colour prediction — deferred, not a launch gate.** Preserve [the feature requirements](twilight-and-iss.md) and [model investigation](twilight-model-research.md) for a future release. No twilight implementation or model research is required to finish A–F now.
+
 **Acceptance for phase B:** shared Python/Dart/TypeScript vectors pass; real observer-context integration passes; the rebuilt zone database meets documented validation and adoption criteria, with all 25 reference locations rechecked, the three historical failures investigated, the satellite-to-sky-brightness conversion verified, and integrity, coverage and rollback evidence recorded; model accuracy is reported separately from formula consistency; the reference-tested replacement serves the required launch capabilities. Five manual places alone cannot establish correctness.
 
 ## 6. Phase C: screens, one at a time
@@ -180,7 +192,7 @@ For every screen, in this order: confirm the components it needs exist, build th
 | --- | --- | --- | --- |
 | C1 | Navigation shell | `AstrNavBar` bottom and top | Four working tabs. Proposed launch variant omits the inactive map action; document that variant on the website before implementation. |
 | C2 | Home | Sky state background, hero label with zone, conditions card, visibility card, moon card, highlights feed, hourly list, weather summary | The hero shows the best window state, the chip shows now, the cause line is always present. |
-| C3 | Atmospherics sheet | Conditions graph, cloud graph, tiles, hourly list | Prime view band near the top. Show the best window, not the old three-to-five-hour average. |
+| C3 | Atmospherics sheet | Conditions graph, cloud graph, tiles, hourly list | Prime view band near the top. Show the best window, not the old three-to-five-hour average. Twilight prediction is future scope. |
 | C4 | Objects (catalogue) and object detail sheet | Object list item, object visibility graph (both variants), time cells, stats | Depends on D1 contracts and D2–D5 capabilities. Include global search, aliases, partial/offline results, pack states and real observing windows; a hard-coded list is not acceptance. |
 | C5 | Forecast | Forecast day rows | Each day gets the night state and cause, not just cloud. |
 | C6 | Settings, locations, add location, location sheet | Text field, toggle, button, list rows | Search uses the text field's search type. |
