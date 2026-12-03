@@ -5,7 +5,10 @@
 // control a 55 hit area. Mirrors app-ui.css `.app-tile`, `.app-button` and
 // `.app-toggle`. Timing follows the Time page (`AstrTime`, `AstrCurves`): the
 // lift and the squeeze take f13, the glow and the colour f21, the toggle thumb
-// f21 (f13 compact), on the orbit curves of the signed motion map.
+// f21 (f13 compact), on the orbit curves of the signed motion map. A clearable
+// text field draws the small space grey tile named Clear in its 55 hit target
+// while it holds text: a press or Escape empties it and keeps focus, and Escape
+// on an empty field goes on to the ancestors (text-field.mdx, "Clear button").
 import 'package:astr/core/design/astr_colors.dart';
 import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_layout.dart';
@@ -567,5 +570,151 @@ void main() {
         await tester.pumpAndSettle();
       });
     }
+  });
+
+  group('text field clear', () {
+    Widget field({TextEditingController? controller, ValueChanged<String>? onChanged, bool clearable = true, bool enabled = true}) =>
+        SizedBox(
+          width: AstrLayout.w233,
+          child: AstrGlassTextField(
+            label: 'Search',
+            controller: controller,
+            onChanged: onChanged,
+            clearable: clearable,
+            clearIcon: Icons.close,
+            enabled: enabled,
+          ),
+        );
+
+    /// Hosts [child] under an Actions that counts DismissIntent, as a menu or sheet would.
+    Widget dismissable(Widget child, VoidCallback onDismiss) => _host(Actions(
+          actions: <Type, Action<Intent>>{
+            DismissIntent: CallbackAction<DismissIntent>(onInvoke: (DismissIntent intent) {
+              onDismiss();
+              return null;
+            }),
+          },
+          child: child,
+        ));
+
+    bool focused(WidgetTester tester) => tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus;
+    String text(WidgetTester tester) => tester.widget<EditableText>(find.byType(EditableText)).controller.text;
+
+    testWidgets('the Clear tile shows only with text: small, space grey, in a 55 hit target', (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_host(field()));
+      expect(find.byType(AstrGlassTile), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'M31');
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrGlassTile), findsOneWidget);
+      final AstrGlassTile tile = tester.widget<AstrGlassTile>(find.byType(AstrGlassTile));
+      expect(tile.label, 'Clear');
+      expect(tile.size, AstrTileSize.sm);
+      expect(tile.tone, AstrTone.spaceGrey);
+      expect(tester.getSize(_inside<AnimatedContainer>(find.byType(AstrGlassTile)).first), const Size.square(AstrSpace.f34));
+      final Finder target = find.ancestor(of: find.byType(AstrGlassTile), matching: find.byType(AstrHitTarget));
+      expect(target, findsOneWidget);
+      expect(tester.getSize(target).width, greaterThanOrEqualTo(AstrSize.touchTarget));
+      expect(tester.getSize(target).height, greaterThanOrEqualTo(AstrSize.touchTarget));
+      expect(find.bySemanticsLabel('Clear'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('a tap on the tile clears, reports empty, hides the tile and keeps focus', (WidgetTester tester) async {
+      final List<String> changes = <String>[];
+      await tester.pumpWidget(_host(field(onChanged: changes.add)));
+      await tester.enterText(find.byType(TextField), 'M31');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(AstrGlassTile));
+      await tester.pumpAndSettle();
+      expect(text(tester), isEmpty);
+      expect(changes.last, '');
+      expect(find.byType(AstrGlassTile), findsNothing);
+      expect(focused(tester), isTrue);
+    });
+
+    testWidgets('a tap in the 55 hit area outside the 34 tile clears as well', (WidgetTester tester) async {
+      final List<String> changes = <String>[];
+      await tester.pumpWidget(_host(field(onChanged: changes.add)));
+      await tester.enterText(find.byType(TextField), 'M31');
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(tester.getCenter(find.byType(AstrGlassTile)) + const Offset(0, AstrSpace.f21));
+      await tester.pumpAndSettle();
+      expect(text(tester), isEmpty);
+      expect(changes.last, '');
+      expect(find.byType(AstrGlassTile), findsNothing);
+      expect(focused(tester), isTrue);
+    });
+
+    testWidgets('Escape clears first and stops; on an empty field it goes to the ancestors', (WidgetTester tester) async {
+      int dismissed = 0;
+      await tester.pumpWidget(dismissable(field(), () => dismissed++));
+      await tester.enterText(find.byType(TextField), 'M31');
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(text(tester), isEmpty);
+      expect(focused(tester), isTrue);
+      expect(dismissed, 0);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(dismissed, 1);
+    });
+
+    testWidgets('not clearable: no tile, and Escape keeps the text and reaches the ancestors', (WidgetTester tester) async {
+      int dismissed = 0;
+      await tester.pumpWidget(dismissable(field(clearable: false), () => dismissed++));
+      await tester.enterText(find.byType(TextField), 'M31');
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrGlassTile), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(text(tester), 'M31');
+      expect(dismissed, 1);
+    });
+
+    testWidgets('a disabled field holding text draws no tile', (WidgetTester tester) async {
+      final TextEditingController controller = TextEditingController(text: 'Vega');
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(_host(field(controller: controller, enabled: false)));
+      expect(find.byType(AstrGlassTile), findsNothing);
+    });
+
+    testWidgets('a caller controller set from outside shows and hides the tile', (WidgetTester tester) async {
+      final TextEditingController controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(_host(field(controller: controller)));
+      expect(find.byType(AstrGlassTile), findsNothing);
+
+      controller.text = 'Vega';
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrGlassTile), findsOneWidget);
+
+      controller.clear();
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrGlassTile), findsNothing);
+    });
+
+    testWidgets('the field keeps its height when the tile appears', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(field()));
+      final double empty = tester.getSize(find.byType(TextField)).height;
+      await tester.enterText(find.byType(TextField), 'M31');
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrGlassTile), findsOneWidget);
+      expect(tester.getSize(find.byType(TextField)).height, empty);
+    });
+
+    test('clearable needs a clearIcon, a single line and the default size', () {
+      final bool on = DateTime.now().millisecondsSinceEpoch > 0;
+      expect(() => AstrGlassTextField(label: 'Search', clearable: on), throwsAssertionError);
+      expect(() => AstrGlassTextField(label: 'Search', clearable: on, clearIcon: Icons.close, compact: true), throwsAssertionError);
+      expect(() => AstrGlassTextField(label: 'Search', clearable: on, clearIcon: Icons.close, maxLines: 3), throwsAssertionError);
+    });
   });
 }
