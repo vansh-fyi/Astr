@@ -112,7 +112,7 @@ class DailyAstronomyEvents {
     required Iterable<AstronomyCrossing> crossings,
     required this.rise,
     required this.set,
-    required this.isComplete,
+    this.limitation,
     this.wholeDayState,
     this.peakAltitudeUtc,
   }) : crossings = List<AstronomyCrossing>.unmodifiable(crossings);
@@ -122,7 +122,8 @@ class DailyAstronomyEvents {
   final List<AstronomyCrossing> crossings;
   final AstronomyEventSlot rise;
   final AstronomyEventSlot set;
-  final bool isComplete;
+  final AstronomyEventIndeterminate? limitation;
+  bool get isComplete => limitation == null;
   final AstronomyHorizonState? wholeDayState;
 
   /// Refined daily maximum of geometric altitude when found inside the day.

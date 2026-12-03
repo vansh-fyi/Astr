@@ -120,6 +120,7 @@ void main() {
             (AstronomyEventIndeterminate slot) => slot.cause, 'cause', AstronomyEventUncertainty.invalidSample));
     expect(outcome.value.wholeDayState, isNull);
     expect(outcome.value.isComplete, isFalse);
+    expect(outcome.value.limitation, same(outcome.value.set));
   });
 
   test('a cutoff inside the civil day preserves a rise and prevents out-of-range samples', () async {
@@ -148,6 +149,7 @@ void main() {
             .having((AstronomyEventIndeterminate slot) => slot.coverageLimit, 'limit',
                 AstronomyCoverageLimit.earthRotation));
     expect(outcome.value.wholeDayState, isNull);
+    expect(outcome.value.limitation, same(outcome.value.set));
     expect(outcome.value.peakAltitudeUtc, isNull);
     expect(evaluations, isNotEmpty);
     expect(evaluations.every((double tdb) => tdb < _tdbAt(cutoff)), isTrue);
@@ -169,6 +171,128 @@ void main() {
     expect(first.value.endUtc, next.value.startUtc);
     expect(first.value.crossings.last.utc.isBefore(next.value.startUtc), isTrue);
     expect(next.value.crossings.first.utc.isBefore(next.value.startUtc), isFalse);
+  });
+
+  test('civil-day qualification follows the independent named-target fixture through the provider', () async {
+    final IQualifiedObservingEphemeris service = providerContainer().read(qualifiedObservingEphemerisProvider);
+    final Iterable<Map<String, dynamic>> windows =
+        (_fixture('phase11_event_reference.json')['windows'] as List<dynamic>).cast<Map<String, dynamic>>().where(
+              (Map<String, dynamic> row) =>
+                  row['target'] != null && <String>{'civilDay', 'grazingDay'}.contains(row['windowClass']),
+            );
+    expect(windows.map((Map<String, dynamic> row) => row['target']).toSet(), hasLength(10));
+    for (final Map<String, dynamic> row in windows) {
+      final String name = '${row['name']} NAIF ${row['target']}';
+      final CelestialBody body =
+          CelestialBody.values.singleWhere((CelestialBody body) => JplObservingEphemeris.naifId(body) == row['target']);
+      final DateTime start = DateTime.parse(row['startUtc'] as String);
+      final DateTime end = DateTime.parse(row['endUtc'] as String);
+      final VerifiedEllipsoidalHeight height = VerifiedEllipsoidalHeight(
+        metres: (row['heightMetres'] as num).toDouble(),
+        source: 'Pinned Phase 11 reference fixture',
+      );
+      final AstronomyComputed<DailyAstronomyEvents> outcome = await service.dailyEvents(
+        body: body,
+        instant: start.add(const Duration(hours: 1)),
+        site: AstronomyObserverSite(
+          latitudeDegrees: (row['latitude'] as num).toDouble(),
+          longitudeDegrees: (row['longitude'] as num).toDouble(),
+          timeZoneId: row['zone'] as String,
+          verifiedHeight: height,
+        ),
+      ) as AstronomyComputed<DailyAstronomyEvents>;
+      expect(outcome.provenance.height, same(height), reason: name);
+      expect(outcome.provenance.targetNaifId, row['target'], reason: name);
+      final DailyAstronomyEvents day = outcome.value;
+      expect(day.startUtc, start, reason: name);
+      expect(day.endUtc, end, reason: name);
+      if (row['name'] == 'Arctic grazing civil day') {
+        expect(day.isComplete, isFalse, reason: name);
+        expect(day.rise, isA<AstronomyEventIndeterminate>(), reason: name);
+        expect(day.set, isA<AstronomyEventIndeterminate>(), reason: name);
+        expect(day.wholeDayState, isNull, reason: name);
+        continue;
+      }
+      final List<Map<String, dynamic>> expected = (row['crossings'] as List<dynamic>).cast<Map<String, dynamic>>();
+      expect(day.isComplete, isTrue, reason: name);
+      expect(day.crossings, hasLength(expected.length), reason: name);
+      for (int i = 0; i < expected.length; i++) {
+        expect(day.crossings[i].kind.name, expected[i]['kind'], reason: name);
+        final DateTime reference = DateTime.parse(expected[i]['utc'] as String);
+        expect(day.crossings[i].utc.difference(reference).abs(), lessThan(const Duration(seconds: 30)), reason: name);
+      }
+      switch (row['outcome']) {
+        case 'alwaysAbove':
+          expect(day.wholeDayState, AstronomyHorizonState.alwaysAbove, reason: name);
+        case 'alwaysBelow':
+          expect(day.wholeDayState, AstronomyHorizonState.alwaysBelow, reason: name);
+        default:
+          expect(day.wholeDayState, isNull, reason: name);
+      }
+      if (!expected.any((Map<String, dynamic> crossing) => crossing['kind'] == 'rise')) {
+        expect(day.rise, isA<AstronomyEventAbsent>(), reason: name);
+      }
+      if (!expected.any((Map<String, dynamic> crossing) => crossing['kind'] == 'set')) {
+        expect(day.set, isA<AstronomyEventAbsent>(), reason: name);
+      }
+    }
+  });
+
+  test('input limits are typed before loading and a transient loader failure can be retried', () async {
+    int attempts = 0;
+    final IQualifiedObservingEphemeris service = providerContainer(JplObservingEphemeris(
+      loadKernel: () async {
+        if (++attempts == 1) throw StateError('Temporary asset read failure');
+        return kernel;
+      },
+    )).read(qualifiedObservingEphemerisProvider);
+    Future<AstronomyOutcome<DailyAstronomyEvents>> events(DateTime instant, AstronomyObserverSite site) =>
+        service.dailyEvents(body: CelestialBody.sun, instant: instant, site: site);
+
+    final DateTime supported = DateTime.utc(2023, 12, 1, 12);
+    expect(
+      await events(LeapSeconds.verifiedUntil.add(const Duration(days: 1)), _greenwich),
+        isA<AstronomyDateUnsupported<DailyAstronomyEvents>>().having(
+            (AstronomyDateUnsupported<DailyAstronomyEvents> result) => result.limit,
+            'limit',
+            AstronomyCoverageLimit.utcTai));
+    expect(
+        await events(
+            supported,
+            const AstronomyObserverSite(
+              latitudeDegrees: 51.4779,
+              longitudeDegrees: -0.0015,
+              timeZoneId: 'Europe/London',
+              isGroundSite: false,
+            )),
+        isA<AstronomyVerifiedHeightRequired<DailyAstronomyEvents>>());
+    expect(attempts, 0);
+    expect(
+        await events(supported, _greenwich),
+        isA<AstronomyFailure<DailyAstronomyEvents>>()
+            .having(
+                (AstronomyFailure<DailyAstronomyEvents> result) => result.kind, 'kind', AstronomyFailureKind.kernelLoad)
+            .having((AstronomyFailure<DailyAstronomyEvents> result) => result.recoverable, 'recoverable', true));
+    expect(await events(supported, _greenwich), isA<AstronomyComputed<DailyAstronomyEvents>>());
+    expect(attempts, 2);
+  });
+
+  test('failure of all usable geometry is a whole-operation failure', () async {
+    final IQualifiedObservingEphemeris service = providerContainer(JplObservingEphemeris(
+      loadKernel: () async => kernel,
+      evaluateBody: (_, __) => throw StateError('Calculation failed'),
+    )).read(qualifiedObservingEphemerisProvider);
+    final AstronomyOutcome<DailyAstronomyEvents> outcome = await service.dailyEvents(
+      body: CelestialBody.sun,
+      instant: DateTime.utc(2023, 12, 1, 12),
+      site: _greenwich,
+    );
+    expect(
+        outcome,
+        isA<AstronomyFailure<DailyAstronomyEvents>>()
+            .having((AstronomyFailure<DailyAstronomyEvents> result) => result.kind, 'kind',
+                AstronomyFailureKind.calculation)
+            .having((AstronomyFailure<DailyAstronomyEvents> result) => result.recoverable, 'recoverable', false));
   });
 
   test('Sun rise and set at Greenwich match the CSPICE event reference', () async {

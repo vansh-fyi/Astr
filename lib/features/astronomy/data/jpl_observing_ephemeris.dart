@@ -210,7 +210,14 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
       return AstronomyDateUnsupported<DailyAstronomyEvents>(timeWindow.limit!);
     }
     final AstronomyHeight? height = _coverage.effectiveHeight(site);
-    if (height == null) return const AstronomyVerifiedHeightRequired<DailyAstronomyEvents>();
+    if (height == null) {
+      if (site.verifiedHeight == null) return const AstronomyVerifiedHeightRequired<DailyAstronomyEvents>();
+      return AstronomyFailure<DailyAstronomyEvents>(
+        AstronomyFailureKind.invalidInput,
+        recoverable: false,
+        cause: ArgumentError('The WGS84 height or its source is outside the qualified domain'),
+      );
+    }
     final SpkType2 kernel;
     try {
       kernel = await _ready;
@@ -422,7 +429,7 @@ class _QualifiedDailySearch {
           : leftResidual > _residualAllowance && rightResidual < -_residualAllowance && secant < -derivativeBound;
       if (robust) {
         certified.add(AstronomyCrossing(
-          candidate.kind == HorizonEventKind.rise ? AstronomyCrossingKind.rise : AstronomyCrossingKind.set,
+          _crossingKind(candidate.kind),
           candidate.utc,
         ));
       }
@@ -432,8 +439,16 @@ class _QualifiedDailySearch {
         for (final HorizonUnresolvedSpan span in report.unresolvedSpans) span.cause,
     };
     final bool sameTopology = reports.every(
-      (HorizonSearchReport report) =>
-          report.crossings.length == certified.length && report.wholeWindowSide == nominal.wholeWindowSide,
+      (HorizonSearchReport report) {
+        if (report.crossings.length != certified.length || report.wholeWindowSide != nominal.wholeWindowSide) {
+          return false;
+        }
+        return Iterable<int>.generate(certified.length).every(
+          (int i) =>
+              _crossingKind(report.crossings[i].kind) == certified[i].kind &&
+              report.crossings[i].utc.difference(certified[i].utc).abs() <= _timingAllowance - _rootPrecision,
+        );
+      },
     );
     final AstronomyEventUncertainty? uncertainty = switch (causes) {
       _ when causes.contains(HorizonUnresolvedCause.invalidSample) => AstronomyEventUncertainty.invalidSample,
@@ -458,6 +473,11 @@ class _QualifiedDailySearch {
 
   bool get isComplete => uncertainty == null;
 
+  static AstronomyCrossingKind _crossingKind(HorizonEventKind kind) => switch (kind) {
+        HorizonEventKind.rise => AstronomyCrossingKind.rise,
+        HorizonEventKind.set => AstronomyCrossingKind.set,
+      };
+
   static DateTime? _matchingRoot(HorizonSearchReport report, HorizonEvent nominal) {
     final Iterable<HorizonEvent> matches = report.crossings.where(
       (HorizonEvent event) =>
@@ -472,14 +492,16 @@ class _QualifiedDailySearch {
     required AstronomyCoverageLimit? coverageLimit,
     required DateTime? peakAltitudeUtc,
   }) {
-    final bool complete = isComplete && coverageLimit == null;
+    final AstronomyEventIndeterminate? limitation = coverageLimit != null
+        ? AstronomyEventIndeterminate(AstronomyEventUncertainty.incompleteCoverage, coverageLimit: coverageLimit)
+        : uncertainty == null
+            ? null
+            : AstronomyEventIndeterminate(uncertainty!);
+    final bool complete = limitation == null;
     AstronomyEventSlot slot(AstronomyCrossingKind kind) {
       final List<AstronomyCrossing> found = crossings.where((AstronomyCrossing event) => event.kind == kind).toList();
       if (found.isNotEmpty) return AstronomyEventCrossings(found);
-      if (complete) return const AstronomyEventAbsent();
-      return coverageLimit != null
-          ? AstronomyEventIndeterminate(AstronomyEventUncertainty.incompleteCoverage, coverageLimit: coverageLimit)
-          : AstronomyEventIndeterminate(uncertainty!);
+      return limitation ?? const AstronomyEventAbsent();
     }
 
     return DailyAstronomyEvents(
@@ -488,7 +510,7 @@ class _QualifiedDailySearch {
       crossings: crossings,
       rise: slot(AstronomyCrossingKind.rise),
       set: slot(AstronomyCrossingKind.set),
-      isComplete: complete,
+      limitation: limitation,
       wholeDayState: complete
           ? switch (side) {
               HorizonSide.above => AstronomyHorizonState.alwaysAbove,
