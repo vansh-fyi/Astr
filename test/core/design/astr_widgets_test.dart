@@ -1315,7 +1315,9 @@ void main() {
       final SemanticsHandle semantics = tester.ensureSemantics();
       await tester.pumpWidget(_host(const AstrMoonCard(angle: 0, state: AstrDataState.loading)));
       expect(find.byType(AstrSpinner), findsOneWidget);
-      expect(find.bySemanticsLabel('Loading'), findsOneWidget, reason: 'loading is announced as before');
+      expect(find.bySemanticsLabel(RegExp('Loading')), findsOneWidget, reason: 'loading is announced once, by the spinner');
+      expect(find.text('Loading…'), findsOneWidget, reason: "the words on the name's line");
+      expect(tester.widget<Text>(find.text('Loading…')).style, AstrText.labelMd, reason: "the phase name's style");
       expect(asset(tester), 'assets/img/moon_waning_crescent.webp');
       expect(artwork(tester).excludeFromSemantics, isTrue, reason: 'the crescent is decoration');
       expect(find.byType(AstrPill), findsNothing);
@@ -1380,12 +1382,19 @@ void main() {
         await tester.pumpWidget(_host(AstrMoonCard(angle: 0, illumination: 0, state: state)));
         final Rect card = tester.getRect(find.byType(AstrMoonCard));
         final Rect moon = tester.getRect(find.byType(Image)).shift(-card.topLeft);
-        final Finder below = state == AstrDataState.unavailable ? find.byType(AstrPill) : find.text('New Moon');
+        final Finder below = switch (state) {
+          AstrDataState.unavailable => find.byType(AstrPill),
+          AstrDataState.loading => find.text('Loading…'),
+          _ => find.text('New Moon'),
+        };
         return (moon, below.evaluate().isEmpty ? Rect.zero : tester.getRect(below).shift(-card.topLeft));
       }
 
       final (Rect moon, Rect name) = await slots(AstrDataState.data);
-      expect((await slots(AstrDataState.loading)).$1, moon, reason: 'the crescent in the moon slot');
+      final (Rect crescent, Rect words) = await slots(AstrDataState.loading);
+      expect(crescent, moon, reason: 'the crescent in the moon slot');
+      expect(words.center.dy, closeTo(name.center.dy, 0.01), reason: "Loading… on the name's line");
+      expect(words.center.dx, closeTo(name.center.dx, 0.01));
       final (Rect dim, Rect pill) = await slots(AstrDataState.unavailable);
       expect(dim, moon, reason: 'the new moon in the moon slot');
       expect(pill.center.dx, closeTo(name.center.dx, 0.01), reason: 'the pill in the name slot');

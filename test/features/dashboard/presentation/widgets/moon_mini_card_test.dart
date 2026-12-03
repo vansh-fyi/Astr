@@ -100,6 +100,7 @@ void main() {
     final AstrMoonCard card = await pump(tester, const CurrentInput<MoonPhaseInfo>.pending(null));
     expect(card.state, AstrDataState.loading);
     expect(find.byType(AstrSpinner), findsOneWidget, reason: 'loading is announced as before');
+    expect(find.text('Loading…'), findsOneWidget, reason: "on the name's line");
     final Image crescent = tester.widget<Image>(find.byType(Image));
     expect(crescent.excludeFromSemantics, isTrue, reason: 'the crescent is decoration');
     expect(find.descendant(of: find.byType(AstrMoonPulse), matching: find.byType(Image)), findsOneWidget);
