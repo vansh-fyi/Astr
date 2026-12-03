@@ -897,6 +897,111 @@ void main() {
     });
   });
 
+  group('night outcomes stay distinct through date changes (Task 2: D-03, D-13)', () {
+    Finder retry() => find.byWidgetPredicate((Widget w) => w is AstrBusyAction && w.label == 'Retry');
+
+    testWidgets('supported no-night, an unsupported whole night and a recoverable failure differ on one open sheet; weather and the date stay',
+        (WidgetTester tester) async {
+      final PlotSky sky = PlotSky()
+        ..nightsByDay[1] = polarDay(DateTime.utc(2025))
+        ..nightsByDay[2] = const AstronomyDateUnsupported<ObservingNight>(AstronomyCoverageLimit.earthRotation)
+        ..nightsByDay[3] = AstronomyFailure<ObservingNight>(AstronomyFailureKind.kernelLoad,
+            recoverable: true, cause: StateError('kernel read'));
+      late ControlledWeather weather;
+      await pumpSheet(tester, sky: sky, weather: () => weather = ControlledWeather());
+      weather.requests[london.latitude]!.complete(goodWeather);
+      forecasts.reply(london);
+      await settle(tester);
+
+      final Map<int, (String, bool)> expected = <int, (String, bool)>{
+        1: ('No night on this date', false),
+        2: ('Not supported', false),
+        3: ('Not available', true),
+        4: ('', false),
+      };
+      for (final MapEntry<int, (String, bool)> day in expected.entries) {
+        if (day.key > 1) {
+          observer.selectDate(DateTime.utc(2025, 1, day.key, 20));
+          await settle(tester);
+        }
+        final String reason = 'January ${day.key}';
+        if (day.value.$1.isEmpty) {
+          // A supported night: the graph, no night pill, no Retry.
+          expect(find.byType(ConditionsGraph), findsOneWidget, reason: reason);
+          expect(find.byType(AstrGraphEmpty), findsNothing, reason: reason);
+        } else {
+          expect(find.byType(AstrGraphEmpty), findsOneWidget, reason: reason);
+          expect(find.widgetWithText(AstrPill, day.value.$1), findsOneWidget, reason: reason);
+          for (final (String, bool) other in expected.values) {
+            if (other.$1.isNotEmpty && other.$1 != day.value.$1) {
+              expect(find.widgetWithText(AstrPill, other.$1), findsNothing, reason: '$reason: ${other.$1}');
+            }
+          }
+        }
+        expect(retry(), day.value.$2 ? findsOneWidget : findsNothing, reason: reason);
+        // The weather, the zone and the hourly rows are their own inputs.
+        expect(readout(tester, 'TEMP').value, '15°C', reason: reason);
+        expect(readout(tester, 'VISIBILITY').state, AstrDataState.data, reason: reason);
+        expect(find.byType(AstrHourlyList), findsOneWidget, reason: reason);
+        // The selected date is the one chosen, and its cells are that date's.
+        expect(observer.state.requireValue.selectedDate, DateTime.utc(2025, 1, day.key, 20), reason: reason);
+        expect(timeCells(tester).first.time, '06:0${day.key - 1}', reason: reason);
+      }
+    });
+
+    testWidgets("a late night for the previous date is dropped and the new date's own outcome is shown",
+        (WidgetTester tester) async {
+      final PlotSky sky = PlotSky()
+        ..nightsByDay[2] = const AstronomyDateUnsupported<ObservingNight>(AstronomyCoverageLimit.earthRotation)
+        ..nightHolds[1] = Completer<void>();
+      await pumpSheet(tester, sky: sky, now: DateTime.utc(2025, 1, 1, 20));
+      forecasts.reply(london);
+      await settle(tester);
+      expect(find.text('Loading…'), findsOneWidget);
+
+      observer.selectDate(DateTime.utc(2025, 1, 2, 20));
+      await settle(tester);
+      expect(find.widgetWithText(AstrPill, 'Not supported'), findsOneWidget);
+
+      // The first date's night answers late: nothing of it is drawn.
+      sky.nightHolds.remove(1)!.complete();
+      await settle(tester);
+      expect(find.byType(ConditionsGraph), findsNothing);
+      expect(find.widgetWithText(AstrPill, 'Not supported'), findsOneWidget);
+      expect(find.text('Loading…'), findsNothing);
+    });
+
+    testWidgets('at 200% text in a narrow sheet the pill and its Retry wrap under the fixed frame without overflow',
+        (WidgetTester tester) async {
+      final PlotSky sky = PlotSky()
+        ..curve = AstronomyFailure<AstronomyTrajectory>(AstronomyFailureKind.kernelLoad,
+            recoverable: true, cause: StateError('kernel read'));
+      sky.moonDays[2] = const AstronomyDateUnsupported<DailyAstronomyEvents>(AstronomyCoverageLimit.earthRotation);
+      await pumpSheet(tester, sky: sky, now: DateTime.utc(2025, 1, 1, 20), textScale: 2);
+      tester.view.physicalSize = const Size(320, 3200);
+      forecasts.reply(london);
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(AstrGraphFrame)).height, AstrGraph.height);
+      final Finder pill = find.widgetWithText(AstrPill, 'Moon altitude unavailable · Moonrise unavailable after midnight');
+      expect(pill, findsOneWidget);
+      // The Retry wraps under the pill and both sit under the frame, in reading order.
+      expect(tester.getTopLeft(retry()).dy, greaterThan(tester.getBottomLeft(pill).dy - 1));
+      expect(tester.getTopLeft(pill).dy, greaterThan(tester.getBottomLeft(find.byType(AstrGraphFrame)).dy));
+
+      // The empty frame with its pill wraps the same way.
+      sky.night = AstronomyFailure<ObservingNight>(AstronomyFailureKind.kernelLoad,
+          recoverable: true, cause: StateError('kernel read'));
+      observer.selectDate(DateTime.utc(2025, 1, 3, 20));
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(AstrGraphEmpty), findsOneWidget);
+      expect(tester.getSize(find.byType(AstrGraphFrame)).height, AstrGraph.height);
+      expect(find.widgetWithText(AstrPill, 'Not available'), findsOneWidget);
+      expect(retry(), findsOneWidget);
+    });
+  });
+
   group('the hourly list is given the night', () {
     // The scripted night runs 18:00 to 06:00 UTC; the forecast holds 18:00 to
     // 08:00 (fifteen hours), so only twelve of them are in the night.
