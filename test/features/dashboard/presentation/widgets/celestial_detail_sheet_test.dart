@@ -14,8 +14,10 @@ import 'package:astr/core/design/astr_theme.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
+import 'package:astr/core/providers/astronomy_observer_site_provider.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
@@ -310,6 +312,145 @@ void main() {
           reason: "01:30 on 24 July in Tokyo: the place's own today");
       expect(note(tester), "The Moon doesn't set today");
       onlyTimesOrDashes(tester);
+    });
+  });
+
+  // Task 2 (D-03, D-10): the local cause of each missing time, a whole failed
+  // day, a same-key Retry and a new place or date, at the sheet itself.
+  group('local causes, Retry and current input', () {
+    testWidgets('an unsupported Moon day keeps the certified Sun with one note and no Retry',
+        (WidgetTester tester) async {
+      final ControlledSky sky = ControlledSky();
+      sky.outcomes[CelestialBody.moon] =
+          const AstronomyDateUnsupported<DailyAstronomyEvents>(AstronomyCoverageLimit.kernel);
+      await host(tester, () async => <String, DateTime?>{}, sky: sky);
+      expect(cell(tester, 'SUNRISE'), '11:30');
+      expect(cell(tester, 'SUNSET'), '23:30');
+      expect(cell(tester, 'MOONRISE'), '--:--');
+      expect(cell(tester, 'MOONSET'), '--:--');
+      expect(note(tester), 'Moonrise and moonset not supported for this date');
+      expect(retry(), findsNothing);
+      onlyTimesOrDashes(tester);
+    });
+
+    testWidgets('a date past the qualified range on the production adapter keeps the sheet, with no Retry',
+        (WidgetTester tester) async {
+      await host(tester, () async => <String, DateTime?>{'transit': DateTime.utc(2027, 3, 15, 12)},
+          selection: FixedObserver(greenwich, date: DateTime.utc(2027, 3, 15, 20), current: false),
+          events: JplObservingEphemeris(loadKernel: () async => kernel));
+      await settle(tester);
+      expect(find.text('--:--'), findsNWidgets(4));
+      expect(note(tester), 'Rise and set times not supported for this date');
+      expect(retry(), findsNothing);
+      expect(find.text('12:00'), findsOneWidget, reason: 'the object transit stays');
+    });
+
+    testWidgets('a verified height requirement is local and keeps the object readouts',
+        (WidgetTester tester) async {
+      await host(tester, () async => <String, DateTime?>{'transit': DateTime.utc(2023, 12, 1, 12)},
+          selection: FixedObserver(greenwich, date: DateTime.utc(2023, 12, 1, 12), current: false),
+          events: JplObservingEphemeris(loadKernel: () async => kernel),
+          extra: <Override>[
+            astronomyObserverSiteProvider.overrideWithValue(const AstronomyObserverSite(
+                latitudeDegrees: 51.4779,
+                longitudeDegrees: -0.0015,
+                timeZoneId: 'Europe/London',
+                isGroundSite: false)),
+          ]);
+      await settle(tester);
+      expect(find.text('--:--'), findsNWidgets(4));
+      expect(note(tester), 'Rise and set times need a verified observer height');
+      expect(retry(), findsNothing);
+      expect(find.text('12:00'), findsOneWidget, reason: 'the transit does not wait for the height');
+    });
+
+    testWidgets('a whole failed day keeps four --:-- cells and one note, never a status block',
+        (WidgetTester tester) async {
+      await host(tester, () async => <String, DateTime?>{'transit': DateTime.utc(2025, 1, 1, 16, 10)},
+          extra: <Override>[
+            dayEventSlotsResultProvider.overrideWith((Ref ref) async => throw StateError('boundary down')),
+          ]);
+      await settle(tester);
+      expect(find.text('--:--'), findsNWidgets(4));
+      expect(note(tester), matches(RegExp(r'^Rise and set times unavailable (today|on this date)$')));
+      expect(inTimes(find.byType(AstrStatus)), findsNothing);
+      expect(retry(), findsNothing, reason: 'an escaped exception is not recoverable');
+      expect(find.text('21:40'), findsOneWidget, reason: 'the transit stays');
+      onlyTimesOrDashes(tester);
+    });
+
+    testWidgets('a recoverable Moon failure keeps the Sun and readouts through one busy Retry',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      final ControlledSky sky = ControlledSky();
+      sky.outcomes[CelestialBody.moon] = const AstronomyFailure<DailyAstronomyEvents>(
+          AstronomyFailureKind.kernelLoad, recoverable: true);
+      await host(tester, () async => <String, DateTime?>{'transit': DateTime.utc(2025, 1, 1, 16, 10)}, sky: sky);
+      expect(cell(tester, 'SUNRISE'), '11:30');
+      expect(note(tester), matches(RegExp(r'^Moonrise and moonset unavailable (today|on this date)$')));
+      expect(retry(), findsOneWidget);
+      expect(find.descendant(of: find.byType(AstrTimeCell), matching: find.text('Retry')), findsNothing);
+      final Finder label = inTimes(find.text('Retry'));
+
+      sky.outcomes.clear();
+      sky.gate = Completer<void>();
+      final int calls = sky.eventCalls;
+      await tester.tap(label);
+      await tester.pump();
+      expect(tester.widget<AstrBusyAction>(retry()).busy, isTrue);
+      expect(tester.getSemantics(label).value, 'In progress');
+      expect(cell(tester, 'SUNRISE'), '11:30', reason: 'the valid sibling stays while Retry runs');
+      expect(cell(tester, 'MOONRISE'), '--:--', reason: 'no spinner swap, no invented time');
+      expect(note(tester), matches(RegExp('^Moonrise and moonset unavailable')), reason: 'the cause stays');
+      expect(find.text('21:40'), findsOneWidget, reason: 'the transit readout stays');
+      await tester.tap(label, warnIfMissed: false);
+      await tester.pump();
+      expect(sky.eventCalls, calls + 2, reason: 'one rerun of the same key, two bodies; a busy press does nothing');
+
+      sky.gate!.complete();
+      await settle(tester);
+      expect(cell(tester, 'MOONRISE'), '11:30');
+      expect(note(tester), isNull, reason: 'the times replace the note quietly');
+      expect(retry(), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('a new date clears the previous times in its first frame and drops the late reply',
+        (WidgetTester tester) async {
+      final FixedObserver selection = FixedObserver(delhi);
+      final ControlledSky sky = ControlledSky();
+      await host(tester, () async => <String, DateTime?>{}, sky: sky, selection: selection);
+      expect(cell(tester, 'MOONRISE'), '11:30');
+
+      sky.gate = Completer<void>();
+      selection.selectDate(DateTime.utc(2025, 1, 8, 20));
+      await tester.pump();
+      expect(find.text('11:30'), findsNothing, reason: "the old date's times never show under the new date");
+      expect(cell(tester, 'MOONRISE'), 'Loading');
+      expect(note(tester), isNull);
+      sky.gate!.complete();
+      await settle(tester);
+      expect(cell(tester, 'MOONRISE'), '11:37', reason: '06:07 UTC on 8 January, in Delhi');
+    });
+
+    testWidgets('a new place clears the times at once and a superseded place never paints',
+        (WidgetTester tester) async {
+      final FixedObserver selection = FixedObserver(delhi);
+      final ControlledSky sky = ControlledSky();
+      await host(tester, () async => <String, DateTime?>{}, sky: sky, selection: selection);
+      expect(cell(tester, 'SUNRISE'), '11:30');
+
+      sky.hold[tokyo.latitude] = Completer<void>();
+      selection.select(tokyo);
+      await tester.pump();
+      expect(find.text('11:30'), findsNothing);
+      expect(cell(tester, 'SUNRISE'), 'Loading');
+      selection.select(delhi);
+      await tester.pump();
+      sky.release(tokyo.latitude);
+      await settle(tester);
+      expect(find.text('15:00'), findsNothing, reason: "Tokyo's late reply is never shown under Delhi");
+      expect(cell(tester, 'SUNRISE'), '11:30');
     });
   });
 }

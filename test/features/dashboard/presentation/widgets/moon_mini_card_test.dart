@@ -10,24 +10,33 @@ import 'dart:async';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_opacity.dart';
 import 'package:astr/core/design/astr_widgets.dart';
+import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
+import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/features/astronomy/data/jpl_astro_engine.dart';
+import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
 import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
 import 'package:astr/features/astronomy/domain/repositories/i_astro_engine.dart';
+import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/presentation/providers/astro_engine_provider.dart';
+import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/home_facts_provider.dart';
 import 'package:astr/features/dashboard/presentation/widgets/moon_mini_card.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
+
+import 'conditions_card_test.dart' show ControlledSky;
 
 const GeoLocation london = GeoLocation(latitude: 51.5, longitude: 0);
 const GeoLocation delhi = GeoLocation(latitude: 28.6, longitude: 77.2);
@@ -70,7 +79,12 @@ class ControlledMoon extends Fake implements IAstroEngine {
 }
 
 void main() {
-  setUpAll(tz_data.initializeTimeZones);
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late SpkType2 kernel;
+  setUpAll(() async {
+    tz_data.initializeTimeZones();
+    kernel = await BundledKernel.load(rootBundle);
+  });
 
   Future<AstrMoonCard> pump(WidgetTester tester, CurrentInput<MoonPhaseInfo> value) async {
     await tester.pumpWidget(
@@ -227,6 +241,141 @@ void main() {
       await tester.pump();
       expect(find.text('85%'), findsOneWidget);
       expect(find.bySemanticsLabel('Loading'), findsNothing);
+    });
+  });
+
+  // Task 2 (D-01, D-03, D-10, T-11-15): the phase at Home's real route on the
+  // production engine. Its local cause, its own Retry, and its independence
+  // from the place's typed Moon events and observer height.
+  group('the phase beside the typed Moon day', () {
+    late Observer observer;
+
+    Future<ProviderContainer> pumpRoute(WidgetTester tester, IAstroEngine engine,
+        {ControlledSky? sky, IQualifiedObservingEphemeris? events}) async {
+      observer = Observer();
+      final ControlledSky scripted = sky ?? ControlledSky();
+      await tester.pumpWidget(ProviderScope(
+        overrides: <Override>[
+          astrContextProvider.overrideWith(() => observer),
+          astroEngineProvider.overrideWithValue(engine),
+          observingEphemerisProvider.overrideWithValue(scripted),
+          qualifiedObservingEphemerisProvider.overrideWithValue(events ?? scripted),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: Consumer(builder: (BuildContext context, WidgetRef ref, _) {
+                // The day is watched as Home's conditions card watches it.
+                ref.watch(dayEventSlotsStateProvider);
+                return MoonMiniCard(moon: ref.watch(moonPhaseStateProvider));
+              }),
+            ),
+          ),
+        ),
+      ));
+      for (int i = 0; i < 6; i++) {
+        await tester.pump();
+      }
+      return ProviderScope.containerOf(tester.element(find.byType(MoonMiniCard)));
+    }
+
+    testWidgets('the phase stays when the Moon day is unsupported, needs a height or failed',
+        (WidgetTester tester) async {
+      for (final AstronomyOutcome<DailyAstronomyEvents> day in <AstronomyOutcome<DailyAstronomyEvents>>[
+        const AstronomyDateUnsupported<DailyAstronomyEvents>(AstronomyCoverageLimit.earthRotation),
+        const AstronomyVerifiedHeightRequired<DailyAstronomyEvents>(),
+        const AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.kernelLoad, recoverable: true),
+      ]) {
+        final ControlledSky sky = ControlledSky();
+        sky.outcomes[CelestialBody.moon] = day;
+        final ControlledMoon engine = ControlledMoon();
+        await tester.pumpWidget(const SizedBox.shrink());
+        final ProviderContainer c = await pumpRoute(tester, engine, sky: sky);
+        engine.reply(DateTime.utc(2025, 1, 1, 20), const MoonPhaseInfo(illumination: 0.85, phaseAngle: 135));
+        for (int i = 0; i < 4; i++) {
+          await tester.pump();
+        }
+        expect(c.read(dayEventSlotsStateProvider).value!.moon, same(day));
+        expect(find.text('85%'), findsOneWidget, reason: 'the phase never waits for the Moon day: $day');
+        expect(find.text('Waxing Gibbous'), findsOneWidget);
+        expect(pill(tester), isNull);
+        expect(retry(), findsNothing, reason: "the day's Retry is the times', not the phase's");
+      }
+    });
+
+    testWidgets('past the Earth-rotation range the qualified phase stays while the Moon events are unsupported',
+        (WidgetTester tester) async {
+      // 15 March 2027: UTC-TAI is verified (to 2027-07-01), Earth rotation is
+      // not (to 2027-02-27). The geocentric phase is supported; the
+      // topocentric Moon day is not.
+      final ProviderContainer c = await pumpRoute(tester, JplAstroEngine(loadKernel: () async => kernel),
+          events: JplObservingEphemeris(loadKernel: () async => kernel));
+      observer.select(date: DateTime.utc(2027, 3, 15, 20));
+      for (int i = 0; i < 8; i++) {
+        await tester.pump();
+      }
+      expect(c.read(dayEventSlotsStateProvider).value!.moon, isA<AstronomyDateUnsupported<DailyAstronomyEvents>>());
+      final AstrMoonCard card = tester.widget<AstrMoonCard>(find.byType(AstrMoonCard));
+      expect(card.state, AstrDataState.data, reason: 'the qualified phase stays');
+      expect(find.textContaining('%'), findsOneWidget);
+      expect(pill(tester), isNull);
+    });
+
+    testWidgets('a date past verified time data is not supported, with no Retry, on the production engine',
+        (WidgetTester tester) async {
+      final ProviderContainer c = await pumpRoute(tester, JplAstroEngine(loadKernel: () async => kernel));
+      observer.select(date: DateTime.utc(2027, 8, 1, 20));
+      for (int i = 0; i < 6; i++) {
+        await tester.pump();
+      }
+      expect(c.read(moonPhaseStateProvider).availability, Availability.missingCoverage);
+      expect(pill(tester), 'Not supported');
+      expect(retry(), findsNothing);
+      expect(find.bySemanticsLabel('Moon phase not supported for this date'), findsOneWidget);
+      expect(tester.widget<Image>(find.byType(Image)).excludeFromSemantics, isTrue, reason: 'the dimmed moon is silent');
+    });
+
+    testWidgets('a kernel that could not be read offers one Retry that reruns the hour and recovers quietly',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      int loads = 0;
+      final Completer<SpkType2> second = Completer<SpkType2>();
+      final JplAstroEngine engine = JplAstroEngine(loadKernel: () async {
+        loads++;
+        if (loads == 1) throw StateError('Kernel could not be read');
+        return second.future;
+      });
+      final ProviderContainer c = await pumpRoute(tester, engine);
+      expect(tester.takeException(), isNull, reason: 'the dimmed moon, the Retry and the pill fit the fixed card');
+      expect(pill(tester), 'Not available');
+      expect(retry(), findsOneWidget);
+      final Rect note = tester.getRect(find.byWidgetPredicate((Widget w) => w is AstrPill && w.info));
+      final Rect action = tester.getRect(retry());
+      final Rect moon = tester.getRect(find.byType(Image));
+      expect(action.overlaps(note), isFalse, reason: 'never over the pill');
+      expect(action.center.dx, closeTo(moon.center.dx, 1), reason: 'on the dimmed moon');
+      expect(action.center.dy, closeTo(moon.center.dy, 1));
+      expect(action.bottom, lessThanOrEqualTo(note.top), reason: 'above the pill');
+
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      expect(loads, 2, reason: 'Retry reads the kernel again for the same hour');
+      expect(tester.widget<AstrBusyAction>(retry()).busy, isTrue);
+      expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
+      expect(pill(tester), 'Not available', reason: 'the cause stays while Retry runs');
+      await tester.tap(find.text('Retry'), warnIfMissed: false);
+      await tester.pump();
+      expect(loads, 2, reason: 'a second press while busy does nothing');
+
+      second.complete(kernel);
+      for (int i = 0; i < 6; i++) {
+        await tester.pump();
+      }
+      expect(c.read(moonPhaseStateProvider).value, isNotNull);
+      expect(tester.widget<AstrMoonCard>(find.byType(AstrMoonCard)).state, AstrDataState.data);
+      expect(pill(tester), isNull, reason: 'the moon replaces the pill quietly');
+      expect(retry(), findsNothing);
+      semantics.dispose();
     });
   });
 }
