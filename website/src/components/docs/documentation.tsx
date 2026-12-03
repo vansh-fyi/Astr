@@ -2,6 +2,7 @@ import katex from "katex";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { durationMs } from "@/lib/time";
+import { StoreButtons } from "./store-buttons";
 
 export interface DocMeta {
   title: string;
@@ -38,6 +39,7 @@ export function DocPage({
               </a>
             ))}
           </nav>
+          <StoreButtons />
         </div>
       </aside>
     </div>

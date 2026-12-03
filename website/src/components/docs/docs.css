@@ -2,17 +2,17 @@
 @layer base {
   html {
     color-scheme: dark;
-    background: var(--color-deep-space-950);
+    background: var(--color-space-grey-950);
   }
   body {
     margin: 0;
-    background: var(--color-deep-space-950);
+    background: var(--color-space-grey-950);
   }
 }
 
 @layer components {
   .docs-root {
-    --docs-surface: var(--color-deep-space-950);
+    --docs-surface: var(--color-space-grey-950);
     --docs-raised: var(--color-deep-space-900);
     --docs-line: var(--color-space-grey-800);
     --docs-line-strong: var(--color-space-grey-700);
@@ -21,7 +21,7 @@
     --docs-text-secondary: var(--color-space-grey-300);
     --docs-muted: var(--color-space-grey-400);
     --docs-subtle: var(--color-space-grey-600);
-    --docs-canvas: var(--color-deep-space-950);
+    --docs-canvas: var(--color-space-grey-950);
     --docs-block: var(--color-space-grey-950);
     --docs-accent: var(--color-deep-space-300);
     --docs-string: var(--color-space-grey-300);
@@ -84,8 +84,7 @@
     bottom: calc(-1 * var(--container-f610));
     opacity: var(--mag-3);
   }
-  .docs-workspace,
-  .docs-mobile-trigger {
+  .docs-workspace {
     z-index: 1;
   }
   .docs-root :focus-visible {
@@ -94,8 +93,8 @@
   }
   .docs-workspace {
     display: grid;
-    /* Sidebar : (article + outline) = 233 : 754, shared out as fr. */
-    grid-template-columns: minmax(0, 233fr) minmax(0, 754fr);
+    /* Sidebar : (article + outline) = 144 : 843, shared out as fr. */
+    grid-template-columns: minmax(0, 144fr) minmax(0, 843fr);
     width: 100%;
     flex: 1;
     min-height: 0;
@@ -121,7 +120,10 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-bottom: var(--spacing-f34);
-    scrollbar-width: thin;
+    scrollbar-width: none;
+  }
+  .docs-sidebar-scroll::-webkit-scrollbar {
+    display: none;
   }
   .docs-logo {
     display: inline-flex;
@@ -140,19 +142,28 @@
     border-radius: var(--spacing-f8);
     object-fit: cover;
   }
-  .docs-search-trigger {
+  /* The search field filters the page list below it in place; no popup. */
+  .docs-search {
     margin: 0 0 var(--spacing-f21);
   }
-  .docs-search-trigger kbd {
-    margin-left: auto;
-    font: var(--text-s-2) / var(--text-s-2--line-height) var(--docs-font);
+  .docs-search-clear {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: var(--spacing-f21);
+    height: var(--spacing-f21);
+    border-radius: var(--radius-full);
+    color: var(--docs-muted);
+    cursor: pointer;
+    transition: color var(--time-f21) var(--ease-orbit-out);
   }
-  .docs-mobile-trigger {
-    display: none;
-    position: fixed;
-    top: var(--spacing-f13);
-    left: var(--spacing-f13);
-    z-index: 40;
+  .docs-search-clear:hover {
+    color: var(--docs-text-strong);
+  }
+  .docs-nav-empty {
+    padding: 0 var(--spacing-f8);
+    font-size: var(--text-s-1);
+    color: var(--docs-muted);
   }
   .docs-nav-group {
     margin-bottom: var(--spacing-f21);
@@ -197,8 +208,8 @@
   }
   .docs-page {
     display: grid;
-    /* Article : outline = 610 : 144, Fibonacci proportions of the free width. */
-    grid-template-columns: minmax(0, 610fr) minmax(0, 144fr);
+    /* Article : outline = 610 : 233, Fibonacci proportions of the free width. */
+    grid-template-columns: minmax(0, 610fr) minmax(0, 233fr);
     gap: var(--spacing-f34);
     height: 100%;
     min-height: 0;
@@ -248,7 +259,7 @@
   .docs-outline > div {
     padding-bottom: var(--spacing-f34);
   }
-  .docs-outline p {
+  .docs-outline > div > p {
     font-weight: 600;
     color: var(--docs-text);
     margin-bottom: var(--spacing-f13);
@@ -260,10 +271,17 @@
     padding-left: var(--spacing-f13);
     border-left: var(--spacing-f1) solid var(--docs-ring);
   }
-  .docs-outline a {
+  .docs-outline-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--spacing-f13);
+    margin-top: var(--spacing-f34);
+  }
+  .docs-outline a:not(.app-button) {
     transition: color var(--time-f21) var(--ease-orbit-out);
   }
-  .docs-outline a:hover {
+  .docs-outline a:not(.app-button):hover {
     color: var(--docs-text-strong);
   }
   .docs-section {
@@ -919,72 +937,6 @@
   .docs-bad {
     color: var(--docs-muted);
   }
-  .docs-dialog {
-    position: fixed;
-    top: var(--spacing-f89);
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(var(--container-f610), calc(100% - var(--spacing-f34)));
-    max-height: var(--container-f610);
-    border: 0;
-    border-radius: var(--spacing-f21);
-    padding: 0;
-    color: var(--docs-text);
-    background: var(--docs-glass-deep);
-    -webkit-backdrop-filter: blur(var(--spacing-f34)) saturate(1.4);
-    backdrop-filter: blur(var(--spacing-f34)) saturate(1.4);
-    box-shadow: inset 0 0 0 var(--spacing-f1) var(--docs-ring-hover), var(--docs-sheen),
-      0 var(--spacing-f21) var(--spacing-f55)
-        color-mix(in srgb, var(--color-space-grey-950) var(--mag-2), transparent);
-  }
-  .docs-dialog::backdrop {
-    background: color-mix(
-      in srgb,
-      var(--color-space-grey-950) var(--mag-2),
-      transparent
-    );
-    -webkit-backdrop-filter: blur(var(--spacing-f5));
-    backdrop-filter: blur(var(--spacing-f5));
-  }
-  .docs-search-field {
-    display: flex;
-    padding: var(--spacing-f13);
-    gap: var(--spacing-f8);
-    align-items: center;
-    border-bottom: var(--spacing-f1) solid var(--docs-ring);
-  }
-  .docs-search-field input {
-    flex: 1;
-    min-width: 0;
-    outline: none;
-    font-size: var(--text-s-1);
-  }
-  .docs-search-results {
-    padding: var(--spacing-f8);
-    max-height: var(--container-f377);
-    overflow-y: auto;
-  }
-  .docs-search-results a {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: var(--spacing-f13) var(--spacing-f13);
-    border-radius: var(--spacing-f13);
-    font-size: var(--text-s-1);
-    transition: background-color var(--time-f21) var(--ease-orbit-out);
-  }
-  .docs-search-results a:hover,
-  .docs-search-results a:focus {
-    background: var(--docs-glass-hover);
-  }
-  .docs-search-results small {
-    font-size: var(--text-s-2);
-    color: var(--docs-muted);
-  }
-  .docs-search-results > p {
-    padding: var(--spacing-f21) var(--spacing-f13);
-    color: var(--docs-muted);
-  }
   .docs-skip {
     position: fixed;
     left: var(--spacing-f13);
@@ -1022,22 +974,6 @@
     }
     .docs-article {
       padding-top: var(--spacing-f89);
-    }
-    .docs-mobile-trigger {
-      display: block;
-    }
-    .docs-mobile-dialog {
-      top: 0;
-      left: 0;
-      transform: none;
-      width: min(var(--container-f377), calc(100% - var(--spacing-f34)));
-      height: 100dvh;
-      max-height: none;
-      border-radius: 0;
-      padding: var(--spacing-f21);
-    }
-    .docs-mobile-dialog .docs-dialog-close {
-      margin: 0 0 var(--spacing-f21) auto;
     }
   }
   /* 610 is the Fibonacci breakpoint f610. */

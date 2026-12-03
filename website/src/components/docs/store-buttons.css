@@ -1,0 +1,57 @@
+/*
+ * One-off store and Ko-fi badges under the docs outline. They are Astr glass buttons (app-button is-glass is-rounded:
+ * the sheen, the tone edge, the glow, hover lift, pressed squeeze and focus all come from app-ui.css), laid out like
+ * the official badges. Unlayered, like app-ui.css, so these sizes win over the button's own.
+ */
+.app-ui.app-button.docs-badge {
+  display: flex;
+  justify-content: flex-start;
+  gap: var(--spacing-f13);
+  width: 100%;
+  height: var(--spacing-f55);
+  padding: 0 var(--spacing-f21);
+  border-radius: var(--radius-f21);
+  white-space: nowrap;
+}
+.app-ui.app-button.docs-badge > svg {
+  flex: none;
+  width: var(--spacing-f34);
+  height: var(--spacing-f34);
+  filter: drop-shadow(0 0 var(--spacing-f8) color-mix(in srgb, var(--tone) var(--mag-1), transparent));
+}
+.docs-badge > span {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-f3);
+  min-width: 0;
+}
+/* The two lines sit tight together as on the official badges: solid leading, f3 apart. */
+.docs-badge small {
+  font-size: var(--text-s-2);
+  line-height: 1;
+  letter-spacing: var(--text-s-2--letter-spacing);
+  font-weight: 500;
+  color: var(--c-muted);
+}
+.docs-badge strong {
+  font-size: var(--text-s1);
+  line-height: 1;
+  letter-spacing: var(--text-s1--letter-spacing);
+  font-weight: 700;
+  color: var(--c-text);
+}
+.docs-brand-logo .is-ink { fill: var(--color-space-grey-50); }
+.docs-brand-logo .is-deep-space { fill: var(--color-deep-space-200); }
+.docs-brand-logo .is-aurora-green { fill: var(--color-aurora-green-400); }
+.docs-brand-logo .is-sodium-airglow { fill: var(--color-sodium-airglow-400); }
+.docs-brand-logo .is-oxygen-airglow { fill: var(--color-oxygen-airglow-400); }
+/* The outline narrows with the window. Container queries cannot read variables, so the width is a literal (233, the f233
+   container step, is about where "Buy me a coffee" at step one stops fitting beside the logo). Below it, a smaller logo
+   and large line. */
+.docs-outline-actions { container-type: inline-size; }
+@container (max-width: 233px) {
+  .app-ui.app-button.docs-badge { padding: 0 var(--spacing-f13); }
+  .app-ui.app-button.docs-badge > svg { width: var(--spacing-f21); height: var(--spacing-f21); }
+  .docs-badge strong { font-size: var(--text-s0); letter-spacing: var(--text-s0--letter-spacing); }
+}

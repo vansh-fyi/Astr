@@ -1,0 +1,201 @@
+/*
+ * Phone layout of the docs shell (below f987, where the sidebar goes): a header with the logo on the left and the
+ * store tiles and the menu tile on the right; the menu is a bottom sheet under the header, so the same tile closes
+ * it; and a floating Support me button bottom right. Unlayered, like app-ui.css, so these rules win over the glass
+ * button, tile and sheet they are built from. Container queries cannot read variables: 986 is f987 less one, as in
+ * docs.css.
+ */
+/* The search fills its column like the list under it; the field's own width stops at f377. */
+.app-ui.app-field.docs-search {
+  width: 100%;
+  /* The input's built-in width would otherwise push the column past a narrow sidebar. */
+  grid-template-columns: minmax(0, 1fr);
+}
+.app-ui.app-field.docs-search input {
+  width: 0;
+}
+/* Tinted like the glass button the search used to be: the field's deep space tone over ink, with a tone edge. Focus
+   keeps the field's own ring. */
+.app-ui.app-field.docs-search .app-field-control {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tone) var(--mag-3), var(--c-ink)), color-mix(in srgb, var(--tone) var(--mag-5), var(--c-ink)));
+  border-color: color-mix(in srgb, var(--tone) var(--mag-2), transparent);
+}
+.app-ui.app-field.docs-search .app-field-control:focus-within {
+  border-color: var(--tone);
+}
+.app-ui.app-field.docs-search .app-field-control > svg {
+  fill: var(--tone);
+}
+
+/* The search clear cross follows the button's colour; the field's own rule would paint every glyph muted. */
+.app-field .docs-search-clear svg {
+  fill: currentColor;
+}
+
+.docs-header,
+.docs-header-blur,
+.app-ui.app-button.docs-kofi-fab,
+.app-ui.app-modal.docs-menu[hidden] {
+  display: none;
+}
+
+@container (max-width: 986px) {
+  .docs-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-f13);
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 40;
+    padding: var(--spacing-f13) var(--spacing-f21);
+  }
+  /*
+   * A progressive blur behind the header, after the alignmentzones homepage: eight stacked layers, each blurring
+   * twice-ish as hard as the last (Fibonacci steps f1 to f34) and masked to a band that overlaps its neighbours, so the
+   * blur builds smoothly toward the top edge with no visible line where it ends. A light ink wash keeps the header
+   * legible. Masks only read alpha, so the stop in them sets nothing but opacity.
+   */
+  .docs-header-blur {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 39;
+    height: var(--spacing-f89);
+    pointer-events: none;
+    background: linear-gradient(to bottom, var(--fill), transparent);
+  }
+  .docs-header-blur > div,
+  .docs-header-blur::before,
+  .docs-header-blur::after {
+    --on: var(--color-space-grey-950);
+    position: absolute;
+    inset: 0;
+  }
+  .docs-header-blur::before {
+    content: "";
+    -webkit-backdrop-filter: blur(var(--spacing-f1));
+    backdrop-filter: blur(var(--spacing-f1));
+    mask: linear-gradient(to top, transparent 0%, var(--on) 12.5%, var(--on) 25%, transparent 37.5%);
+  }
+  .docs-header-blur > div:nth-of-type(1) {
+    -webkit-backdrop-filter: blur(var(--spacing-f2));
+    backdrop-filter: blur(var(--spacing-f2));
+    mask: linear-gradient(to top, transparent 12.5%, var(--on) 25%, var(--on) 37.5%, transparent 50%);
+  }
+  .docs-header-blur > div:nth-of-type(2) {
+    -webkit-backdrop-filter: blur(var(--spacing-f3));
+    backdrop-filter: blur(var(--spacing-f3));
+    mask: linear-gradient(to top, transparent 25%, var(--on) 37.5%, var(--on) 50%, transparent 62.5%);
+  }
+  .docs-header-blur > div:nth-of-type(3) {
+    -webkit-backdrop-filter: blur(var(--spacing-f5));
+    backdrop-filter: blur(var(--spacing-f5));
+    mask: linear-gradient(to top, transparent 37.5%, var(--on) 50%, var(--on) 62.5%, transparent 75%);
+  }
+  .docs-header-blur > div:nth-of-type(4) {
+    -webkit-backdrop-filter: blur(var(--spacing-f8));
+    backdrop-filter: blur(var(--spacing-f8));
+    mask: linear-gradient(to top, transparent 50%, var(--on) 62.5%, var(--on) 75%, transparent 87.5%);
+  }
+  .docs-header-blur > div:nth-of-type(5) {
+    -webkit-backdrop-filter: blur(var(--spacing-f13));
+    backdrop-filter: blur(var(--spacing-f13));
+    mask: linear-gradient(to top, transparent 62.5%, var(--on) 75%, var(--on) 87.5%, transparent 100%);
+  }
+  .docs-header-blur > div:nth-of-type(6) {
+    -webkit-backdrop-filter: blur(var(--spacing-f21));
+    backdrop-filter: blur(var(--spacing-f21));
+    mask: linear-gradient(to top, transparent 75%, var(--on) 87.5%, var(--on) 100%);
+  }
+  .docs-header-blur::after {
+    content: "";
+    -webkit-backdrop-filter: blur(var(--spacing-f34));
+    backdrop-filter: blur(var(--spacing-f34));
+    mask: linear-gradient(to top, transparent 87.5%, var(--on) 100%);
+  }
+  .docs-header .docs-logo {
+    margin: 0;
+    padding: 0;
+  }
+  .docs-header-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-f8);
+  }
+  .app-ui.app-button.docs-kofi-fab {
+    display: inline-flex;
+    position: fixed;
+    right: var(--spacing-f21);
+    bottom: var(--spacing-f21);
+    z-index: 20;
+  }
+  .docs-menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 29;
+    background: var(--fill);
+  }
+  /* The sheet runs from just under the header to the bottom edge, full width. */
+  .app-ui.app-modal.app-sheet.docs-menu:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-f13);
+    position: fixed;
+    top: calc(var(--spacing-f13) * 2 + var(--spacing-f55) + var(--spacing-f8));
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    width: 100%;
+    max-height: none;
+    margin: 0;
+  }
+  /* The sheet slides up when it opens and follows the finger while dragged; let go and it springs back or closes. */
+  .app-ui.app-modal.app-sheet.docs-menu:not([hidden]) {
+    animation: docs-menu-in var(--time-f34) var(--ease-orbit-out);
+    transition: transform var(--time-f21) var(--ease-orbit-out);
+  }
+  .app-ui.app-modal.app-sheet.docs-menu.is-dragging {
+    transition: none;
+  }
+  /* The grab area is the full width above the search, taller than the handle, and owns the vertical gesture. */
+  .docs-menu-grab {
+    display: grid;
+    place-items: center;
+    margin: calc(var(--spacing-f13) * -1) calc(var(--spacing-f21) * -1) 0;
+    padding: var(--spacing-f13) 0;
+    touch-action: none;
+    cursor: grab;
+  }
+  .docs-menu.is-dragging .docs-menu-grab {
+    cursor: grabbing;
+  }
+  .docs-menu .app-sheet-handle {
+    margin: 0;
+  }
+  .docs-menu .docs-search {
+    margin: 0;
+  }
+  .docs-menu-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .docs-menu-scroll::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes docs-menu-in {
+  from { transform: translateY(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-ui.app-modal.app-sheet.docs-menu:not([hidden]) { animation: none; transition: none; }
+}
