@@ -747,7 +747,14 @@ class AstrVisibilityCard extends StatelessWidget {
 }
 
 /// The painted moon for a phase angle, its illuminated percentage and the
-/// phase name. Loading and unavailable never draw a moon.
+/// phase name. Loading and unavailable never draw a moon. Unavailable keeps
+/// the card and its head, shows `--%` for the lit share (heard as
+/// Illumination unavailable) and says why in one quiet info [AstrPill] in the
+/// body, such as "Moon phase unavailable" or "Moon phase not supported for
+/// this date", never a status block. A Retry for a recoverable failure
+/// ([onRetry]) goes beside that pill and wraps under it in the narrow card;
+/// while it runs ([retryBusy]) it keeps its place, its label and the pill, is
+/// disabled and announces In progress ([AstrBusyAction]).
 class AstrMoonCard extends StatelessWidget {
   const AstrMoonCard({
     super.key,
@@ -755,6 +762,8 @@ class AstrMoonCard extends StatelessWidget {
     this.illumination,
     this.state = AstrDataState.data,
     this.note,
+    this.onRetry,
+    this.retryBusy = false,
     this.assetDirectory = 'assets/img/',
   }) : assert(state != AstrDataState.stale, 'The moon is calculated, never stale');
 
@@ -767,8 +776,16 @@ class AstrMoonCard extends StatelessWidget {
   /// Data, loading or unavailable.
   final AstrDataState state;
 
-  /// Unavailable: the reason.
+  /// Unavailable: why, in plain words, such as "Moon phase not supported for
+  /// this date". "Moon phase unavailable" when null.
   final String? note;
+
+  /// Retry beside the note, only for a recoverable failure: never for an
+  /// unsupported date. Shown only when unavailable.
+  final VoidCallback? onRetry;
+
+  /// The Retry is running: disabled, announced as in progress.
+  final bool retryBusy;
 
   /// Folder holding the `moon_*.webp` artwork.
   final String assetDirectory;
@@ -791,14 +808,15 @@ class AstrMoonCard extends StatelessWidget {
     final ({String asset, String label}) p = phase(angle);
     final int lit = ((illumination ?? (1 - math.cos(angle * math.pi / 180)) / 2) * 100).round();
     final bool data = state == AstrDataState.data;
+    final TextStyle value = AstrText.labelSm.copyWith(color: AstrRoles.text);
     return _AstrMiniCard(
       children: <Widget>[
         _AstrCardHead(
           label: 'MOON',
           trailing: switch (state) {
             AstrDataState.loading => const AstrSpinner(),
-            AstrDataState.data => Text('$lit%', style: AstrText.labelSm.copyWith(color: AstrRoles.text)),
-            _ => const SizedBox.shrink(),
+            AstrDataState.data => Text('$lit%', style: value),
+            _ => Text('--%', semanticsLabel: 'Illumination unavailable', style: value),
           },
         ),
         Expanded(
@@ -811,16 +829,30 @@ class AstrMoonCard extends StatelessWidget {
                   fit: BoxFit.contain,
                   semanticLabel: p.label,
                 ),
-              AstrDataState.unavailable => Text('Unavailable', style: AstrText.labelMd),
+              // The note, and a Retry beside it, centred in the body; the
+              // narrow card wraps the Retry under the pill.
+              AstrDataState.unavailable => Wrap(
+                  alignment: WrapAlignment.center,
+                  runAlignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AstrSpace.f13,
+                  runSpacing: AstrSpace.f13,
+                  children: <Widget>[
+                    AstrPill(note ?? 'Moon phase unavailable', quiet: true, info: true),
+                    if (onRetry case final VoidCallback retry)
+                      AstrBusyAction(label: 'Retry', busy: retryBusy, onPressed: retry),
+                  ],
+                ),
               _ => const SizedBox.shrink(),
             },
           ),
         ),
-        Text(
-          data ? p.label : state == AstrDataState.unavailable ? (note ?? 'Moon data unavailable') : '',
-          textAlign: TextAlign.center,
-          style: data ? AstrText.labelMd : AstrText.labelSm,
-        ),
+        if (state != AstrDataState.unavailable)
+          Text(
+            data ? p.label : '',
+            textAlign: TextAlign.center,
+            style: data ? AstrText.labelMd : AstrText.labelSm,
+          ),
       ],
     );
   }
@@ -920,6 +952,100 @@ class AstrTimeCell extends StatelessWidget {
   }
 }
 
+/// The four rise and set cells and, when a cell has no time, one note under
+/// them (`AppEventTimes`). The conditions card draws its times with it, and a
+/// sheet that lists the day's rise and set times (the celestial detail sheet)
+/// uses it alone under its section header.
+///
+/// The four cells are always there. Each takes its own [AstrTimeValue], so a
+/// known time stays beside an absent, pending or unavailable sibling. A cell
+/// with no time shows `--:--`, and [note] says which and why in one quiet
+/// info [AstrPill] under the cells, 13 below them. A Retry for a recoverable
+/// failure ([onRetry]) goes beside that pill, never in a cell, and wraps
+/// under it, still centred, when the two do not fit on one line. While it
+/// runs ([retryBusy]) it keeps its place, its label and the note, is disabled
+/// and announces In progress ([AstrBusyAction]). Loading shows the shared
+/// spinner in every cell and no note.
+class AstrEventTimes extends StatelessWidget {
+  const AstrEventTimes({
+    super.key,
+    this.sunrise,
+    this.sunset,
+    this.moonrise,
+    this.moonset,
+    this.state = AstrDataState.data,
+    this.note,
+    this.onRetry,
+    this.retryBusy = false,
+  });
+
+  final AstrTimeValue? sunrise;
+  final AstrTimeValue? sunset;
+  final AstrTimeValue? moonrise;
+  final AstrTimeValue? moonset;
+
+  /// All four cells at once: loading while this day's times are calculated.
+  /// Any other state shows each cell's value.
+  final AstrDataState state;
+
+  /// One plain line under the cells on why cells have no time, such as
+  /// "Sunset unavailable today · The Moon doesn't set today"; null for none.
+  /// Not shown while the times load.
+  final String? note;
+
+  /// Retry beside the note, only for a recoverable failure: never for an
+  /// unsupported date, a height requirement or a deterministic indeterminate
+  /// slot. Shown only with the note.
+  final VoidCallback? onRetry;
+
+  /// The Retry is running: disabled, announced as in progress.
+  final bool retryBusy;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool loading = state == AstrDataState.loading;
+    AstrTimeCell cell(String label, AstrTimeValue? value) => loading
+        ? AstrTimeCell(label: label, state: AstrDataState.loading)
+        : AstrTimeCell.value(label: label, value: value ?? const AstrTimeValue.none());
+    final String? shown = loading ? null : note;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AstrSpace.f13,
+      children: <Widget>[
+        // The cells share the tallest one's height, as the web row's
+        // stretched flex items do, when a long answer wraps.
+        IntrinsicHeight(
+          child: Row(
+            spacing: AstrSpace.f8,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(child: cell('SUNRISE', sunrise)),
+              Expanded(child: cell('SUNSET', sunset)),
+              Expanded(child: cell('MOONRISE', moonrise)),
+              Expanded(child: cell('MOONSET', moonset)),
+            ],
+          ),
+        ),
+        // The note, and a Retry beside it, centred under the cells; at large
+        // text or in a narrow card the Retry wraps under the pill.
+        if (shown != null)
+          Wrap(
+            alignment: WrapAlignment.center,
+            runAlignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AstrSpace.f13,
+            runSpacing: AstrSpace.f13,
+            children: <Widget>[
+              AstrPill(shown, quiet: true, info: true),
+              if (onRetry case final VoidCallback retry)
+                AstrBusyAction(label: 'Retry', busy: retryBusy, onPressed: retry),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
 /// The headline card: title and subtitle with the compact Explore button, the
 /// cloud bar and the four rise and set cells. Up to 377 wide; its height comes
 /// from its content.
@@ -933,7 +1059,8 @@ class AstrTimeCell extends StatelessWidget {
 /// a cell, and wraps under it, still centred, when the two do not fit on one
 /// line. While it runs ([timesRetryBusy]) it keeps its place, its label and
 /// the note, is disabled and announces In progress ([AstrBusyAction]); the
-/// times replace the note and the Retry quietly when they arrive.
+/// times replace the note and the Retry quietly when they arrive. The cells,
+/// the note and the Retry are [AstrEventTimes].
 class AstrConditionsCard extends StatelessWidget {
   const AstrConditionsCard({
     super.key,
@@ -987,11 +1114,6 @@ class AstrConditionsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool loading = timesState == AstrDataState.loading;
-    AstrTimeCell cell(String label, AstrTimeValue? value) => loading
-        ? AstrTimeCell(label: label, state: AstrDataState.loading)
-        : AstrTimeCell.value(label: label, value: value ?? const AstrTimeValue.none());
-    final String? note = loading ? null : timesNote;
     return _AstrPanel(
       children: <Widget>[
         Row(
@@ -1010,35 +1132,16 @@ class AstrConditionsCard extends StatelessWidget {
           ],
         ),
         AstrCloudBar(value: cloud, state: cloudState, message: cloudMessage, onRetry: onCloudRetry),
-        // The cells share the tallest one's height, as the web row's
-        // stretched flex items do, when a long answer wraps.
-        IntrinsicHeight(
-          child: Row(
-            spacing: AstrSpace.f8,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Expanded(child: cell('SUNRISE', sunrise)),
-              Expanded(child: cell('SUNSET', sunset)),
-              Expanded(child: cell('MOONRISE', moonrise)),
-              Expanded(child: cell('MOONSET', moonset)),
-            ],
-          ),
+        AstrEventTimes(
+          sunrise: sunrise,
+          sunset: sunset,
+          moonrise: moonrise,
+          moonset: moonset,
+          state: timesState,
+          note: timesNote,
+          onRetry: onTimesRetry,
+          retryBusy: timesRetryBusy,
         ),
-        // The note, and a Retry beside it, centred under the cells; at large
-        // text or in a narrow card the Retry wraps under the pill.
-        if (note != null)
-          Wrap(
-            alignment: WrapAlignment.center,
-            runAlignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AstrSpace.f13,
-            runSpacing: AstrSpace.f13,
-            children: <Widget>[
-              AstrPill(note, quiet: true, info: true),
-              if (onTimesRetry case final VoidCallback retry)
-                AstrBusyAction(label: 'Retry', busy: timesRetryBusy, onPressed: retry),
-            ],
-          ),
       ],
     );
   }

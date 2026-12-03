@@ -1,12 +1,17 @@
 // MoonMiniCard maps the keyed moon phase onto the documented card, and never
 // draws a moon it has not calculated for the selected time. The phase is
 // geocentric: a new place keeps it, a new date replaces it in the same frame,
-// and a late reply for the previous date is rejected.
+// and a late reply for the previous date is rejected. A missing phase says why
+// in the card's own pill (D-03): a date outside the qualified range has no
+// Retry; a failure a new attempt can fix has one. The place's typed Moon
+// events never withhold the phase (D-01, D-10).
 import 'dart:async';
 
+import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
 import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
@@ -67,9 +72,18 @@ void main() {
   setUpAll(tz_data.initializeTimeZones);
 
   Future<AstrMoonCard> pump(WidgetTester tester, CurrentInput<MoonPhaseInfo> value) async {
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(child: MoonMiniCard(moon: value)))));
+    await tester.pumpWidget(
+        ProviderScope(child: MaterialApp(home: Scaffold(body: Center(child: MoonMiniCard(moon: value))))));
     return tester.widget<AstrMoonCard>(find.byType(AstrMoonCard));
   }
+
+  /// The card's pill, or null when there is none.
+  String? pill(WidgetTester tester) {
+    final Finder found = find.byWidgetPredicate((Widget w) => w is AstrPill && w.info);
+    return found.evaluate().isEmpty ? null : tester.widget<AstrPill>(found).text;
+  }
+
+  Finder retry() => find.byWidgetPredicate((Widget w) => w is AstrBusyAction && w.label == 'Retry');
 
   testWidgets('a calculated phase shows the moon, percentage and name', (WidgetTester tester) async {
     final AstrMoonCard card = await pump(
@@ -87,12 +101,35 @@ void main() {
     expect(find.text('New Moon'), findsNothing);
   });
 
-  testWidgets('a failed ephemeris is unavailable, not a new moon', (WidgetTester tester) async {
+  testWidgets('a failed ephemeris is unavailable, not a new moon, and says so in one pill',
+      (WidgetTester tester) async {
     final AstrMoonCard card = await pump(tester, CurrentInput<MoonPhaseInfo>.failed(null, Exception('x')));
     expect(card.state, AstrDataState.unavailable);
-    expect(find.text('Unavailable'), findsOneWidget);
-    expect(find.text('Moon position unavailable'), findsOneWidget);
+    expect(pill(tester), 'Moon phase unavailable');
+    expect(find.text('--%'), findsOneWidget, reason: 'the lit share is a placeholder, not a value');
+    expect(find.bySemanticsLabel('Illumination unavailable'), findsOneWidget);
+    expect(find.text('Unavailable'), findsNothing, reason: 'no status word in place of the moon');
+    expect(find.byType(Image), findsNothing);
     expect(find.text('New Moon'), findsNothing);
+    expect(retry(), findsNothing, reason: 'an escaped exception is not recoverable');
+  });
+
+  testWidgets('an unsupported date says so in the pill, with no Retry', (WidgetTester tester) async {
+    await pump(tester,
+        const CurrentInput<MoonPhaseInfo>.failed(null, AstroDateUnsupportedFailure(AstronomyCoverageLimit.utcTai),
+            availability: Availability.missingCoverage));
+    expect(pill(tester), 'Moon phase not supported for this date');
+    expect(find.text('Date not supported'), findsNothing);
+    expect(retry(), findsNothing, reason: 'a coverage limit is not a transient outage');
+  });
+
+  testWidgets('a calculation that would fail again offers no Retry', (WidgetTester tester) async {
+    await pump(
+        tester,
+        const CurrentInput<MoonPhaseInfo>.failed(
+            null, AstroCalculationFailure('x', AstronomyFailureKind.calculation, recoverable: false)));
+    expect(pill(tester), 'Moon phase unavailable');
+    expect(retry(), findsNothing);
   });
 
   group('keyed phase on Home', () {

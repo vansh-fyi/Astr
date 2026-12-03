@@ -1257,6 +1257,100 @@ void main() {
     });
   });
 
+  group('AstrEventTimes (conditions-card.mdx, alone in a sheet)', () {
+    testWidgets('the four cells keep a known time beside --:--, with one note and a Retry beside it',
+        (WidgetTester tester) async {
+      int presses = 0;
+      Widget times({bool busy = false, AstrDataState state = AstrDataState.data}) => SizedBox(
+            width: AstrLayout.w377,
+            child: AstrEventTimes(
+              state: state,
+              sunrise: const AstrTimeValue.time('06:12'),
+              sunset: const AstrTimeValue.time('18:47'),
+              moonrise: const AstrTimeValue.time('21:30'),
+              moonset: const AstrTimeValue.none('No set today'),
+              note: "The Moon doesn't set today",
+              onRetry: () => presses++,
+              retryBusy: busy,
+            ),
+          );
+      await tester.pumpWidget(_host(times()));
+      expect(find.byType(AstrTimeCell), findsNWidgets(4));
+      expect(find.text('21:30'), findsOneWidget);
+      expect(find.text('--:--'), findsOneWidget);
+      expect(find.text('No set today'), findsNothing, reason: 'the answer is heard, not drawn');
+      expect(tester.widget<AstrPill>(find.byType(AstrPill)).info, isTrue);
+      final Rect cells = tester.getRect(find.byType(IntrinsicHeight));
+      final Rect pill = tester.getRect(find.byType(AstrPill));
+      expect(pill.top - cells.bottom, closeTo(AstrSpace.f13, 0.01), reason: 'one card gap under the cells');
+      await tester.tap(find.text('Retry'));
+      expect(presses, 1);
+
+      await tester.pumpWidget(_host(times(busy: true)));
+      await tester.tap(find.text('Retry'), warnIfMissed: false);
+      expect(presses, 1, reason: 'busy: a second press does nothing');
+
+      await tester.pumpWidget(_host(times(state: AstrDataState.loading)));
+      expect(find.byType(AstrSpinner), findsNWidgets(4));
+      expect(find.byType(AstrPill), findsNothing, reason: 'no note while the times load');
+      expect(find.byType(AstrBusyAction), findsNothing);
+    });
+
+    testWidgets('the conditions card draws its times with it', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const SingleChildScrollView(
+        child: AstrConditionsCard(title: 'Tonight', subtitle: '8 dark hours, moon down', cloud: 12),
+      )));
+      expect(find.descendant(of: find.byType(AstrConditionsCard), matching: find.byType(AstrEventTimes)),
+          findsOneWidget);
+    });
+  });
+
+  group('AstrMoonCard unavailable (moon-card.mdx)', () {
+    testWidgets('keeps the card, shows --%, says why in one pill and draws no moon', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrMoonCard(
+          angle: 0, state: AstrDataState.unavailable, note: 'Moon phase not supported for this date')));
+      expect(find.text('MOON'), findsOneWidget);
+      expect(find.text('--%'), findsOneWidget);
+      expect(find.bySemanticsLabel('Illumination unavailable'), findsOneWidget);
+      final AstrPill pill = tester.widget<AstrPill>(find.byType(AstrPill));
+      expect((pill.text, pill.quiet, pill.info), ('Moon phase not supported for this date', true, true));
+      expect(find.text('Unavailable'), findsNothing, reason: 'no status word');
+      expect(find.byType(Image), findsNothing);
+      expect(find.byType(AstrBusyAction), findsNothing, reason: 'no Retry without a callback');
+      await tester.pumpWidget(_host(const AstrMoonCard(angle: 0, state: AstrDataState.unavailable)));
+      expect(tester.widget<AstrPill>(find.byType(AstrPill)).text, 'Moon phase unavailable');
+    });
+
+    testWidgets('a Retry wraps under the pill, centred, and is single-shot while busy', (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      int presses = 0;
+      Widget card({bool busy = false}) => AstrMoonCard(
+          angle: 0, state: AstrDataState.unavailable, note: 'Failed', onRetry: () => presses++, retryBusy: busy);
+      await tester.pumpWidget(_host(card()));
+      final Rect pill = tester.getRect(find.byType(AstrPill));
+      final Rect action = tester.getRect(find.byType(AstrBusyAction));
+      final Rect frame = tester.getRect(find.byType(AstrMoonCard));
+      expect(action.top - pill.bottom, closeTo(AstrSpace.f13, 0.01), reason: 'under the pill in the narrow card');
+      expect(action.center.dx, closeTo(frame.center.dx, 0.01));
+      expect(action.bottom, lessThanOrEqualTo(frame.bottom));
+      await tester.tap(find.text('Retry'));
+      expect(presses, 1);
+      await tester.pumpWidget(_host(card(busy: true)));
+      await tester.tap(find.text('Retry'), warnIfMissed: false);
+      expect(presses, 1);
+      expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
+      expect(tester.widget<AstrPill>(find.byType(AstrPill)).text, 'Failed', reason: 'the pill stays while it runs');
+      semantics.dispose();
+    });
+
+    testWidgets('loading draws no pill and data draws no placeholder', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrMoonCard(angle: 0, state: AstrDataState.loading)));
+      expect(find.byType(AstrSpinner), findsOneWidget);
+      expect(find.byType(AstrPill), findsNothing);
+      expect(find.text('--%'), findsNothing);
+    });
+  });
+
   group('AstrBusyAction', () {
     testWidgets('draws at least AstrSpace.f89 wide, centred, and still grows at 200% text',
         (WidgetTester tester) async {

@@ -1,3 +1,10 @@
+// CelestialDetailSheet: the object's graph and readouts, and the day's rise
+// and set times from the typed daily events (D-01 to D-03, D-10) through the
+// real provider (`dayEventSlotsStateProvider`) into the shared
+// AstrEventTimes. Each cell is a time or `--:--`; one note under the cells
+// says why; a known time stays beside an absent, indeterminate or failed
+// sibling. Times read in the observed place's zone (Delhi, UTC+5:30, against
+// UTC instants).
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
@@ -5,53 +12,80 @@ import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_theme.dart';
 import 'package:astr/core/design/astr_widgets.dart';
-import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
+import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
+import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
-import 'package:astr/features/catalog/domain/entities/visibility_graph_data.dart';
-import 'package:astr/features/context/domain/entities/geo_location.dart';
-import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
+import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
+import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
+import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
+import 'package:astr/features/catalog/domain/entities/visibility_graph_data.dart';
 import 'package:astr/features/catalog/presentation/providers/object_detail_notifier.dart';
 import 'package:astr/features/catalog/presentation/providers/rise_set_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/visibility_graph_notifier.dart';
+import 'package:astr/features/context/domain/entities/geo_location.dart';
+import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
+import 'package:astr/features/dashboard/presentation/providers/home_facts_provider.dart';
 import 'package:astr/features/dashboard/presentation/widgets/celestial_detail_sheet.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
 import '../../../catalog/presentation/screens/object_detail_screen_test.dart'
     show FakeObjectDetailNotifier;
-import 'conditions_card_test.dart' show FixedObserver;
+import 'conditions_card_test.dart' show ControlledSky, FixedObserver;
 
-// The sheet reads its times in the observed place's time zone (Delhi,
-// UTC+5:30, against UTC instants), and a pending sky is loading cells.
 const GeoLocation delhi = GeoLocation(latitude: 28.6, longitude: 77.2);
+const GeoLocation tokyo = GeoLocation(latitude: 35.6762, longitude: 139.6503);
+const GeoLocation greenwich = GeoLocation(latitude: 51.4779, longitude: -0.0015);
 
 void main() {
-  setUpAll(tz_data.initializeTimeZones);
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late SpkType2 kernel;
+  setUpAll(() async {
+    tz_data.initializeTimeZones();
+    kernel = await BundledKernel.load(rootBundle);
+  });
   const CelestialObject object = CelestialObject(
       id: 'jupiter',
       name: 'Jupiter',
       type: CelestialType.planet,
       iconPath: 'assets/icons/planets/jupiter.png');
+
   /// [times] answers the object's events and [graph] its graph, each for the
-  /// key it is asked for; the default graph failed, so the sky cells read
-  /// unavailable.
+  /// key it is asked for; the default graph failed. [sky] is the qualified
+  /// observing boundary the typed day is read from, unless [events] replaces
+  /// it (the production adapter).
   Future<void> host(
       WidgetTester tester, Future<Map<String, DateTime?>> Function() times,
-      {VisibilityGraphData? graph, bool skyPending = false}) async {
+      {VisibilityGraphData? graph,
+      bool skyPending = false,
+      ControlledSky? sky,
+      IQualifiedObservingEphemeris? events,
+      FixedObserver? selection,
+      DateTime? now,
+      List<Override> extra = const <Override>[]}) async {
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final ControlledSky scripted = sky ?? ControlledSky();
     await tester.pumpWidget(ProviderScope(
         overrides: <Override>[
           objectDetailNotifierProvider('jupiter').overrideWith(
               (StateNotifierProviderRef<ObjectDetailNotifier, ObjectDetailState>
                       ref) =>
                   FakeObjectDetailNotifier(object)),
-          astrContextProvider.overrideWith(() => FixedObserver(delhi)),
+          astrContextProvider.overrideWith(() => selection ?? FixedObserver(delhi)),
           locationOffsetLabelProvider.overrideWithValue('UTC+0'),
+          observingEphemerisProvider.overrideWithValue(scripted),
+          qualifiedObservingEphemerisProvider.overrideWithValue(events ?? scripted),
+          if (now != null) observerClockProvider.overrideWithValue(() => now),
+          ...extra,
           objectEventsResultProvider(object).overrideWith((Ref ref) async {
             final ObserverInputKey? key =
                 ref.watch(objectEventsInputKeyProvider(object));
@@ -94,8 +128,51 @@ void main() {
     });
   }
 
+  ProviderContainer container(WidgetTester tester) =>
+      ProviderScope.containerOf(tester.element(find.byType(CelestialDetailSheet)));
+
+  /// Lets the production adapter finish its search and the sheet rebuild.
+  Future<void> settle(WidgetTester tester) async {
+    for (int i = 0; i < 6; i++) {
+      await tester.pump();
+    }
+  }
+
+  /// The cell under [label].
+  AstrTimeCell timeCell(WidgetTester tester, String label) =>
+      tester.widget<AstrTimeCell>(find.ancestor(of: find.text(label), matching: find.byType(AstrTimeCell)));
+
+  /// What the cell under [label] shows.
+  String cell(WidgetTester tester, String label) {
+    final AstrTimeCell c = timeCell(tester, label);
+    return c.state == AstrDataState.data ? (c.time ?? '--:--') : c.state == AstrDataState.loading ? 'Loading' : 'Unavailable';
+  }
+
+  /// The note under the cells, or null when there is none.
+  String? note(WidgetTester tester) {
+    final Finder pill = find.byWidgetPredicate((Widget w) => w is AstrPill && w.info);
+    return pill.evaluate().isEmpty ? null : tester.widget<AstrPill>(pill).text;
+  }
+
+  /// Inside the sheet's RISE AND SET times; the graph has its own status.
+  Finder inTimes(Finder finder) => find.descendant(of: find.byType(AstrEventTimes), matching: finder);
+
+  /// The times Retry beside the note, if any.
+  Finder retry() => inTimes(find.byWidgetPredicate((Widget w) => w is AstrBusyAction && w.label == 'Retry'));
+
+  /// The four cells show nothing but a time or `--:--`, never words.
+  void onlyTimesOrDashes(WidgetTester tester) {
+    expect(find.byType(AstrTimeCell), findsNWidgets(4), reason: 'the four cells are always there');
+    for (final String label in <String>['SUNRISE', 'SUNSET', 'MOONRISE', 'MOONSET']) {
+      expect(cell(tester, label), matches(RegExp(r'^(\d\d:\d\d(, \d\d:\d\d)*|--:--)$')), reason: label);
+    }
+    for (final String text in <String>['Unavailable', 'No set today', 'No set on this date', 'Date not supported']) {
+      expect(inTimes(find.text(text)), findsNothing, reason: '$text is never drawn in a cell');
+    }
+  }
+
   testWidgets(
-      'uses the sheet, four time cells and three readouts without a fabricated verdict',
+      'uses the sheet, the shared event times and three readouts without a fabricated verdict',
       (WidgetTester tester) async {
     await host(
         tester,
@@ -106,6 +183,8 @@ void main() {
     expect(find.byType(AstrSheet), findsOneWidget);
     expect(find.text('Jupiter'), findsOneWidget);
     expect(find.text('Highest at 21:40'), findsOneWidget);
+    expect(find.text('RISE AND SET'), findsOneWidget);
+    expect(find.byType(AstrEventTimes), findsOneWidget);
     expect(find.byType(AstrTimeCell), findsNWidgets(4));
     expect(find.byType(AstrReadout), findsNWidgets(3));
     expect(find.text('TRANSIT'), findsOneWidget);
@@ -133,35 +212,7 @@ void main() {
     await host(tester, () async => throw StateError('offline'));
     expect(find.text('Times unavailable'), findsNWidgets(2));
   });
-  testWidgets('the sky events read in the observed place time zone',
-      (WidgetTester tester) async {
-    await host(tester, () async => <String, DateTime?>{},
-        graph: VisibilityGraphData(
-            objectCurve: const [],
-            moonCurve: const [],
-            optimalWindows: const [],
-            sunRise: DateTime.utc(2026, 10, 12, 1),
-            sunSet: DateTime.utc(2026, 10, 12, 12, 15),
-            moonRise: DateTime.utc(2026, 10, 12, 20),
-            moonSet: DateTime.utc(2026, 10, 12, 9, 45)));
-    expect(
-        tester
-            .widgetList<AstrTimeCell>(find.byType(AstrTimeCell))
-            .map((AstrTimeCell c) => c.time),
-        <String>['06:30', '17:45', '01:30', '15:15']);
-  });
-  testWidgets('a pending sky is four loading cells, never --:--',
-      (WidgetTester tester) async {
-    await host(tester, () => Completer<Map<String, DateTime?>>().future,
-        skyPending: true);
-    expect(
-        tester
-            .widgetList<AstrTimeCell>(find.byType(AstrTimeCell))
-            .every((AstrTimeCell c) => c.state == AstrDataState.loading),
-        isTrue);
-    expect(find.text('--:--'), findsNothing);
-  });
-  testWidgets('events that were not determined are unavailable, not --:--',
+  testWidgets('events that were not determined are unavailable readouts',
       (WidgetTester tester) async {
     await host(tester, () async => <String, DateTime?>{
           'transit': DateTime.utc(2026, 10, 12, 16, 10),
@@ -174,15 +225,91 @@ void main() {
         readouts.firstWhere((AstrReadout r) => r.label == 'SET');
     expect(transit.state, AstrDataState.data);
     expect(set.state, AstrDataState.unavailable);
-    expect(find.text('--:--'), findsNothing);
   });
-  testWidgets('the sky cells read unavailable when the graph failed',
-      (WidgetTester tester) async {
-    await host(tester, () async => <String, DateTime?>{});
-    expect(
-        tester
-            .widgetList<AstrTimeCell>(find.byType(AstrTimeCell))
-            .every((AstrTimeCell c) => c.state == AstrDataState.unavailable),
-        isTrue);
+
+  group('rise and set from the typed day', () {
+    testWidgets('certified times read in the observed place time zone, with no note',
+        (WidgetTester tester) async {
+      // ControlledSky: rise 06:00 and set 18:00 UTC on 1 January, for both
+      // bodies; Delhi is UTC+5:30.
+      await host(tester, () async => <String, DateTime?>{});
+      expect(cell(tester, 'SUNRISE'), '11:30');
+      expect(cell(tester, 'SUNSET'), '23:30');
+      expect(cell(tester, 'MOONRISE'), '11:30');
+      expect(cell(tester, 'MOONSET'), '23:30');
+      expect(note(tester), isNull);
+      expect(retry(), findsNothing);
+    });
+
+    testWidgets('the times do not depend on the graph: a failed or pending graph keeps them',
+        (WidgetTester tester) async {
+      await host(tester, () async => <String, DateTime?>{}, skyPending: true);
+      expect(cell(tester, 'MOONRISE'), '11:30', reason: 'the graph never withholds the typed day');
+      expect(note(tester), isNull);
+    });
+
+    testWidgets('a pending day is four loading cells, never --:-- and no note', (WidgetTester tester) async {
+      final ControlledSky sky = ControlledSky()..gate = Completer<void>();
+      await host(tester, () async => <String, DateTime?>{}, sky: sky);
+      for (final String label in <String>['SUNRISE', 'SUNSET', 'MOONRISE', 'MOONSET']) {
+        expect(cell(tester, label), 'Loading', reason: label);
+      }
+      expect(find.text('--:--'), findsNothing);
+      expect(note(tester), isNull);
+      sky.gate!.complete();
+      await settle(tester);
+      expect(cell(tester, 'MOONSET'), '23:30');
+    });
+
+    testWidgets('a certified moonrise stays beside an indeterminate moonset', (WidgetTester tester) async {
+      final ControlledSky sky = ControlledSky();
+      final AstronomyCrossing rise = AstronomyCrossing(AstronomyCrossingKind.rise, DateTime.utc(2025, 1, 1, 8));
+      sky.outcomes[CelestialBody.moon] = AstronomyComputed<DailyAstronomyEvents>(
+          DailyAstronomyEvents(
+            startUtc: DateTime.utc(2024, 12, 31, 18, 30),
+            endUtc: DateTime.utc(2025, 1, 1, 18, 30),
+            crossings: <AstronomyCrossing>[rise],
+            rise: AstronomyEventCrossings(<AstronomyCrossing>[rise]),
+            set: const AstronomyEventIndeterminate(AstronomyEventUncertainty.insufficientExclusion),
+          ),
+          const AstronomyProvenance(
+              kernelSha256: 'scripted',
+              timeSource: 'scripted',
+              frame: 'scripted',
+              targetIdentity: AstronomyTargetIdentity.bodyCentre));
+      await host(tester, () async => <String, DateTime?>{}, sky: sky);
+      expect(cell(tester, 'MOONRISE'), '13:30', reason: 'the certified rise, in Delhi time');
+      expect(cell(tester, 'MOONSET'), '--:--');
+      expect(timeCell(tester, 'MOONSET').spoken, isNull, reason: 'heard as Unavailable, never as an absence');
+      expect(cell(tester, 'SUNRISE'), '11:30', reason: 'the Sun is its own operation');
+      expect(note(tester), matches(RegExp(r'^Moonset unavailable (today|on this date)$')));
+      expect(find.textContaining("doesn't"), findsNothing, reason: 'indeterminate is not absence');
+      expect(retry(), findsNothing, reason: 'deterministic uncertainty has no Retry');
+      onlyTimesOrDashes(tester);
+    });
+
+    testWidgets('the production adapter: Tokyo moonrise with a confirmed absent moonset',
+        (WidgetTester tester) async {
+      // Tokyo, 24 July 2026: the Moon rises and does not set in the civil day
+      // (phase11_event_reference.json, "Tokyo Moon rise only").
+      await host(tester, () async => <String, DateTime?>{},
+          selection: FixedObserver(tokyo, date: DateTime.utc(2026, 7, 24, 3), current: false),
+          events: JplObservingEphemeris(loadKernel: () async => kernel),
+          now: DateTime.utc(2026, 7, 23, 16, 30));
+      await settle(tester);
+      final DailyAstronomyEvents moon =
+          (container(tester).read(dayEventSlotsStateProvider).value!.moon as AstronomyComputed<DailyAstronomyEvents>)
+              .value;
+      expect(moon.set, isA<AstronomyEventAbsent>());
+      final DateTime rise = (moon.rise as AstronomyEventCrossings).crossings.single.utc.add(const Duration(hours: 9));
+      expect(cell(tester, 'MOONRISE'),
+          '${rise.hour.toString().padLeft(2, '0')}:${rise.minute.toString().padLeft(2, '0')}',
+          reason: 'the certified rise in Tokyo time (UTC+9)');
+      expect(cell(tester, 'MOONSET'), '--:--');
+      expect(timeCell(tester, 'MOONSET').spoken, 'No set today',
+          reason: "01:30 on 24 July in Tokyo: the place's own today");
+      expect(note(tester), "The Moon doesn't set today");
+      onlyTimesOrDashes(tester);
+    });
   });
 }
