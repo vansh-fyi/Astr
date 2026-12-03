@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'astr_colors.dart';
 import 'astr_layout.dart';
@@ -748,7 +749,19 @@ class AstrGlassToggle extends StatelessWidget {
 /// optional leading icon, and a line of help or error text below. The control
 /// is [AstrSize.control] tall (55), or [AstrSize.controlCompact] (34); focus
 /// draws [tone] on the border. Its text is a type step: 0, or -1 when compact.
-class AstrGlassTextField extends StatelessWidget {
+///
+/// [clearable] adds the clear button (text-field.mdx, "Clear button"): the
+/// small [AstrGlassTile] in [AstrTone.spaceGrey] named Clear, inside an
+/// [AstrHitTarget], so a tap anywhere in its 55 square clears. It is drawn only
+/// while the field is enabled and holds text, and the field keeps its height.
+/// A press empties the field, reports '' through [onChanged] and puts focus
+/// back in the field. Escape does the same; on an empty field Escape goes on to
+/// the ancestors ([DismissIntent]), so a sheet or menu closes. The glyph comes
+/// from the caller as [clearIcon], keeping icon packages out of the design
+/// layer, as AstrSheet takes its closeIcon. The clear is offered on a
+/// single-line field at the default size only: the constructor asserts a
+/// [clearIcon], `compact` false and `maxLines` 1.
+class AstrGlassTextField extends StatefulWidget {
   const AstrGlassTextField({
     super.key,
     required this.label,
@@ -763,7 +776,10 @@ class AstrGlassTextField extends StatelessWidget {
     this.enabled = true,
     this.onChanged,
     this.keyboardType,
-  });
+    this.clearable = false,
+    this.clearIcon,
+  })  : assert(!clearable || clearIcon != null, 'A clear action needs a clearIcon'),
+        assert(!clearable || (!compact && maxLines == 1), 'The clear tile needs a single-line field at the default size');
 
   final String label;
   final TextEditingController? controller;
@@ -780,13 +796,85 @@ class AstrGlassTextField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final TextInputType? keyboardType;
 
+  /// Offers the Clear tile while the field is enabled and holds text.
+  final bool clearable;
+
+  /// The close glyph of the Clear tile, supplied by the caller.
+  final IconData? clearIcon;
+
+  @override
+  State<AstrGlassTextField> createState() => _AstrGlassTextFieldState();
+}
+
+class _AstrGlassTextFieldState extends State<AstrGlassTextField> {
+  TextEditingController? _owned;
+  late final FocusNode _focus = FocusNode(onKeyEvent: _onKey);
+  late bool _hasText;
+
+  TextEditingController get _controller => widget.controller ?? _owned!;
+
+  bool get _offersClear => widget.clearable && widget.enabled;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.controller == null) _owned = TextEditingController();
+    _controller.addListener(_onText);
+    _hasText = _controller.text.isNotEmpty;
+  }
+
+  @override
+  void didUpdateWidget(AstrGlassTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller == widget.controller) return;
+    (oldWidget.controller ?? _owned)?.removeListener(_onText);
+    if (widget.controller == null) {
+      _owned = TextEditingController(text: oldWidget.controller?.text);
+    } else {
+      _owned?.dispose();
+      _owned = null;
+    }
+    _controller.addListener(_onText);
+    _hasText = _controller.text.isNotEmpty;
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onText);
+    _owned?.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  /// Rebuilds only when the text turns empty or not empty: the tile comes and goes.
+  void _onText() {
+    final bool hasText = _controller.text.isNotEmpty;
+    if (hasText != _hasText) setState(() => _hasText = hasText);
+  }
+
+  /// Escape clears a field holding text and stops there; otherwise it goes on to the ancestors.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.escape) return KeyEventResult.ignored;
+    if (!_offersClear || _controller.text.isEmpty) return KeyEventResult.ignored;
+    _clear();
+    return KeyEventResult.handled;
+  }
+
+  void _clear() {
+    _controller.clear();
+    widget.onChanged?.call('');
+    _focus.requestFocus();
+  }
+
   @override
   Widget build(BuildContext context) {
     final Color text = AstrRoles.text;
     final Color muted = AstrRoles.muted;
     final Color error = AstrRoles.error;
+    final bool compact = widget.compact;
     final double radius = compact ? AstrRadius.f8 : AstrRadius.f13;
     final int step = compact ? -1 : 0;
+    final bool showClear = _offersClear && _hasText;
 
     OutlineInputBorder border(Color color) => OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
@@ -794,34 +882,48 @@ class AstrGlassTextField extends StatelessWidget {
         );
 
     return Opacity(
-      opacity: enabled ? 1 : Mag.m2,
+      opacity: widget.enabled ? 1 : Mag.m2,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(label, style: AstrText.labelMd),
+          Text(widget.label, style: AstrText.labelMd),
           const SizedBox(height: AstrSpace.f5),
           TextField(
-            controller: controller,
-            enabled: enabled,
-            onChanged: onChanged,
-            keyboardType: keyboardType,
-            maxLines: maxLines,
+            controller: _controller,
+            focusNode: _focus,
+            enabled: widget.enabled,
+            onChanged: widget.onChanged,
+            keyboardType: widget.keyboardType,
+            maxLines: widget.maxLines,
             style: AstrType.style(step).copyWith(color: text),
-            cursorColor: tone.color,
+            cursorColor: widget.tone.color,
             decoration: InputDecoration(
-              hintText: hintText,
+              hintText: widget.hintText,
               hintStyle: AstrType.style(step).copyWith(color: muted.withValues(alpha: Mag.m1)),
-              helperText: helperText,
+              helperText: widget.helperText,
               helperStyle: AstrText.labelSm,
-              errorText: errorText,
+              errorText: widget.errorText,
               errorStyle: AstrText.labelSm.copyWith(color: error),
-              prefixIcon: icon == null ? null : Icon(icon, size: compact ? AstrSpace.f13 : AstrSize.icon, color: muted),
+              prefixIcon: widget.icon == null ? null : Icon(widget.icon, size: compact ? AstrSpace.f13 : AstrSize.icon, color: muted),
+              suffixIcon: showClear
+                  ? AstrHitTarget(
+                      onPressed: _clear,
+                      child: AstrGlassTile(
+                        icon: widget.clearIcon!,
+                        label: 'Clear',
+                        size: AstrTileSize.sm,
+                        tone: AstrTone.spaceGrey,
+                        onPressed: _clear,
+                      ),
+                    )
+                  : null,
+              suffixIconConstraints: const BoxConstraints(minWidth: AstrSize.touchTarget, minHeight: AstrSize.touchTarget),
               filled: true,
               fillColor: text.withValues(alpha: Mag.m7),
               constraints: BoxConstraints(minHeight: compact ? AstrSize.controlCompact : AstrSize.control),
               contentPadding: EdgeInsets.symmetric(horizontal: compact ? AstrSpace.f8 : AstrSpace.f13, vertical: AstrSpace.f13),
               enabledBorder: border(text.withValues(alpha: Mag.m5)),
-              focusedBorder: border(tone.color),
+              focusedBorder: border(widget.tone.color),
               errorBorder: border(error),
               focusedErrorBorder: border(error),
               disabledBorder: border(text.withValues(alpha: Mag.m5)),

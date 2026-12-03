@@ -525,8 +525,21 @@
 .app-field textarea { min-height: var(--spacing-f89); padding: var(--spacing-f13) 0; resize: vertical; align-self: stretch; }
 .app-field input::placeholder,
 .app-field textarea::placeholder { color: color-mix(in srgb, var(--c-muted) var(--mag-1), transparent); }
-.app-field svg { flex: none; width: var(--spacing-f21); height: var(--spacing-f21); fill: var(--c-muted); }
-.app-field.is-sm svg { width: var(--spacing-f13); height: var(--spacing-f13); }
+.app-field-control > svg { flex: none; width: var(--spacing-f21); height: var(--spacing-f21); fill: var(--c-muted); }
+.app-field.is-sm .app-field-control > svg { width: var(--spacing-f13); height: var(--spacing-f13); }
+/*
+ * The clear button: the small icon tile in its 55 hit target, last in the control. The negative margins set the 55 hit
+ * area into the 55 control without growing it (the block margin takes back the border), and the tile lands where a 34
+ * item would, after the f8 gap and inside the f13 padding. No transition here: the tile carries its own.
+ */
+.app-field-clear {
+  flex: none;
+  display: flex;
+  margin-block: calc(var(--spacing-f1) * -1);
+  margin-inline: calc((var(--spacing-f34) - var(--spacing-f55)) / 2);
+}
+/* A clearable search field never shows the browser's own cross beside the tile. */
+.app-field.is-clearable input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 .app-field-help { margin: 0; }
 .app-field.is-error .app-field-control { border-color: var(--c-error); }
 .app-field.is-error .app-field-control:focus-within { box-shadow: var(--highlight), 0 0 0 var(--spacing-f3) color-mix(in srgb, var(--c-error) var(--mag-3), transparent); }

@@ -2,7 +2,7 @@ export const meta = {
   title: "Text field",
   group: "Components",
   description:
-    "A text field on the glass material: a label above, the control with an optional glyph, and a line of help or error text below. Focus draws its tone on the border.",
+    "A text field on the glass material: a label above, the control with an optional glyph, and a line of help or error text below. Focus draws its tone on the border. An optional clear tile empties the field.",
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
@@ -17,7 +17,7 @@ export const meta = {
 
 <Gallery column>
   <AppTextField label="Location" placeholder="Where are you observing from?" glyph="pin" help="Shown under the field" />
-  <AppTextField label="Search objects" type="search" placeholder="Jupiter, M31, Orion" glyph="search" />
+  <AppTextField label="Search objects" type="search" placeholder="Jupiter, M31, Orion" glyph="search" clearable defaultValue="Jupiter" />
   <AppTextField label="Email" type="email" placeholder="you@example.com" error="This value is not valid" />
   <AppTextField label="Notes" multiline placeholder="What did you see tonight?" />
 </Gallery>
@@ -27,6 +27,8 @@ export const meta = {
 <DocSection id="variants" title="Variants" description="Pick a variant with the controls. The preview and both code blocks follow.">
 
 <Playground name="text-field" />
+
+**Clear button.** A clearable field draws the small [icon tile](/components/icon-tile) in space grey with the close glyph, inside the 55 [hit target](/components/focus-and-hit-targets), at the end of the control. The tile is the system's icon-only control; a button needs a visible label, which would crowd the field. It shows only while the field has text and is enabled, and its accessible name is Clear. Pressing it, on the tile or anywhere in its 55 square, empties the field, reports the empty value and puts focus back in the field. Escape does the same; on an empty field Escape is left to the container, so a menu or sheet closes. It is offered on a single-line field at the default size only: a small field is 34 tall and cannot hold the 55 hit area without growing, and a multiline note should not be discarded by one press. The search in this site's sidebar and menu uses it.
 
 </DocSection>
 
@@ -39,21 +41,30 @@ export const meta = {
   icon: Icons.place,
   helperText: 'Shown under the field',
   onChanged: (String text) {},
+)
+AstrGlassTextField(
+  label: 'Search objects',
+  hintText: 'Jupiter, M31, Orion',
+  icon: Icons.search,
+  clearable: true,
+  clearIcon: Icons.close,
+  onChanged: (String text) {},
 )`} />
 
-<DartExcerpt file="content/flutter/astr_glass.dart" symbols={["AstrGlassTextField"]} />
+<DartExcerpt file="content/flutter/astr_glass.dart" symbols={["AstrGlassTextField", "_AstrGlassTextFieldState"]} />
 
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppTextField label="Location" placeholder="Where are you observing from?" glyph="pin" />
 <AppTextField label="Email" type="email" error="This value is not valid" />
-<AppTextField label="Notes" multiline />`} />
+<AppTextField label="Notes" multiline />
+<AppTextField label="Search objects" type="search" glyph="search" clearable onChange={setQuery} />`} />
 
-<ReactExcerpt file="src/components/app/app-text-field.tsx" symbols={["AppTextField"]} />
+<ReactExcerpt file="src/components/app/app-text-field.tsx" symbols={["AppTextField", "AppTextFieldClear", "escapeClears"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-field", ".app-field-control", ".app-field.is-sm .app-field-control", ".app-field-control:focus-within", ".app-field.is-error .app-field-control", ".app-field svg", ".app-field-help"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-field", ".app-field-control", ".app-field.is-sm .app-field-control", ".app-field-control:focus-within", ".app-field.is-error .app-field-control", ".app-field-control > svg", ".app-field-clear", ".app-field.is-clearable input::-webkit-search-cancel-button", ".app-field-help"]} />
 </CodeTabs>
 
-<DocNote>AstrGlassTextField is used by the add and edit location screen, for its place search and manual entry. The Objects screen has no text field yet. Text takes a complete type step, including leading and tracking; the label, helper and error use AstrText roles. Compact web inputs may trigger iOS focus zoom; use the default size for mobile forms.</DocNote>
+<DocNote>AstrGlassTextField is used by the add and edit location screen, for its place search and manual entry. The Objects screen has no text field yet. Text takes a complete type step, including leading and tracking; the label, helper and error use AstrText roles. Compact web inputs may trigger iOS focus zoom; use the default size for mobile forms. No app screen turns clearable on yet; the docs search on this site uses the clear button.</DocNote>
 
 </DocSection>
 
@@ -138,6 +149,13 @@ export const meta = {
     "boolean",
     "false",
     "Not editable."
+  ],
+  [
+    "clearable",
+    "clearable, clearIcon",
+    "boolean / IconData",
+    "false",
+    "Draws the Clear tile while the field is enabled and holds text; a press or Escape empties it and keeps focus, and Escape on an empty field goes to the container. Single-line fields at the default size only. Flutter takes the close glyph from the caller, as AstrSheet takes closeIcon, and asserts on a missing clearIcon, a compact field or more than one line."
   ]
 ]}
 />
@@ -202,6 +220,18 @@ export const meta = {
     "opacity --mag-2",
     "Mag.m2",
     "AstrGlassTextField: Mag.m2"
+  ],
+  [
+    "Clear tile",
+    "the icon tile small (--spacing-f34), space grey (--color-space-grey-300), close glyph",
+    "AstrGlassTile, AstrTileSize.sm, AstrTone.spaceGrey",
+    "AstrGlassTextField(clearable): AstrGlassTile sm in spaceGrey; no app screen sets clearable yet"
+  ],
+  [
+    "Clear hit area",
+    "--spacing-f55 through .app-hit-target, set into the control by .app-field-clear's margins so the control stays --spacing-f55",
+    "AstrHitTarget, AstrSize.touchTarget",
+    "AstrGlassTextField(clearable): AstrHitTarget; no app screen sets clearable yet"
   ]
 ]}
 />
@@ -211,11 +241,13 @@ export const meta = {
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
 
 <DocTiming
-  note="Nothing in the field moves: focus changes colour and glow only. The Flutter field does not animate, its border and ring change at once (a decision recorded for the Time rules); the Dart column names the token the web row would map to, which the field does not use."
+  note="The field itself does not move: focus changes colour and glow only. The clear tile appears with the first character and leaves with the last, at once, and moves as an icon tile. The Flutter field does not animate, its border and ring change at once (a decision recorded for the Time rules); the Dart column names the token the web row would map to, which the field does not use."
   rows={[
     { moves: "Border colour and the focus glow", step: "f21", curve: "orbit-out" },
+    { moves: "Clear tile hover lift and press squeeze", step: "f13", curve: "orbit-out" },
+    { moves: "Clear tile glow", step: "f21", curve: "orbit-out" },
   ]}
-  reduced="Reduced motion keeps the colour and the glow."
+  reduced="Reduced motion keeps the colour and the glow; the clear tile drops its lift and squeeze."
 />
 
 </DocSection>

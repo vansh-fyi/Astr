@@ -261,10 +261,14 @@ const textFieldProps = (v: Values) => ({
   size: v.size === "sm" ? ("sm" as const) : undefined,
   tone: v.tone as Tone,
   disabled: v.state === "disabled",
+  ...(textFieldClears(v) ? { clearable: true, defaultValue: textFieldSample(v) } : {}),
 });
+/** The clear button is offered on a single-line field at the default size only. */
+const textFieldClears = (v: Values): boolean => Boolean(v.clearable) && v.kind !== "multiline" && v.size !== "sm";
+const textFieldSample = (v: Values): string => (v.kind === "search" ? "Jupiter" : v.kind === "email" ? "observer@example.com" : "Kielder Forest");
 const textFieldAttrs = (v: Values): string => {
   const p = textFieldProps(v);
-  return `${attrs([["label", p.label, ""], ["type", p.type, "text"], ["placeholder", p.placeholder, ""], ["glyph", p.glyph ?? "", ""], ["help", p.help ?? "", ""], ["error", p.error ?? "", ""], ["size", p.size ?? "", ""], ["tone", p.tone, "deep-space"]])}${p.multiline ? " multiline" : ""}${p.disabled ? " disabled" : ""}`;
+  return `${attrs([["label", p.label, ""], ["type", p.type, "text"], ["placeholder", p.placeholder, ""], ["glyph", p.glyph ?? "", ""], ["help", p.help ?? "", ""], ["error", p.error ?? "", ""], ["size", p.size ?? "", ""], ["tone", p.tone, "deep-space"]])}${p.multiline ? " multiline" : ""}${p.disabled ? " disabled" : ""}${textFieldClears(v) ? ` clearable defaultValue="${textFieldSample(v)}"` : ""}`;
 };
 
 function CloudBarPreview({ value, state, retryOffered, narrow }: { value: number; state: "data" | "loading" | "error"; retryOffered: boolean; narrow: boolean }) {
@@ -326,12 +330,13 @@ const CONFIGS: Record<string, Config> = {
       { kind: "segment", key: "tone", label: "Focus tone", options: TONES },
       { kind: "toggle", key: "icon", label: "Icon" },
       { kind: "toggle", key: "help", label: "Help text" },
+      { kind: "toggle", key: "clearable", label: "Clear button" },
     ],
-    initial: { kind: "text", size: "md", state: "default", tone: "deep-space", icon: true, help: true },
-    preview: (v) => <AppTextField key={`${v.kind}`} {...textFieldProps(v)} />,
+    initial: { kind: "text", size: "md", state: "default", tone: "deep-space", icon: true, help: true, clearable: true },
+    preview: (v) => <AppTextField key={`${v.kind}-${textFieldClears(v)}`} {...textFieldProps(v)} />,
     react: (v) => `<AppTextField${textFieldAttrs(v)} />`,
     flutter: (v) =>
-      `AstrGlassTextField(\n  label: '${textFieldLabel(v)}',\n  hintText: '${textFieldHint(v)}',\n${v.help && v.state !== "error" ? "  helperText: 'Shown under the field',\n" : ""}${v.state === "error" ? "  errorText: 'This value is not valid',\n" : ""}${v.icon && v.kind !== "multiline" ? `  icon: ${v.kind === "search" ? "Icons.search" : "Icons.place"},\n` : ""}${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""}${v.size === "sm" ? "  compact: true,\n" : ""}${v.kind === "multiline" ? "  maxLines: 3,\n" : ""}${v.state === "disabled" ? "  enabled: false,\n" : ""})`,
+      `AstrGlassTextField(\n  label: '${textFieldLabel(v)}',\n${textFieldClears(v) ? `  controller: TextEditingController(text: '${textFieldSample(v)}'),\n` : ""}  hintText: '${textFieldHint(v)}',\n${v.help && v.state !== "error" ? "  helperText: 'Shown under the field',\n" : ""}${v.state === "error" ? "  errorText: 'This value is not valid',\n" : ""}${v.icon && v.kind !== "multiline" ? `  icon: ${v.kind === "search" ? "Icons.search" : "Icons.place"},\n` : ""}${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""}${v.size === "sm" ? "  compact: true,\n" : ""}${v.kind === "multiline" ? "  maxLines: 3,\n" : ""}${v.state === "disabled" ? "  enabled: false,\n" : ""}${textFieldClears(v) ? "  clearable: true,\n  clearIcon: Icons.close,\n" : ""})`,
   },
   "nav-bar": {
     controls: [
