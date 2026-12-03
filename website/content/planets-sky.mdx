@@ -24,7 +24,7 @@ Everything about where things are, and when, is computed on the device. Nothing 
   head={["Quantity", "Computed for", "How often"]}
   rows={[
     ["Position (altitude and azimuth)", "Sun, Moon, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune, Pluto, and fixed objects by right ascension and declination", "every 15 minutes across a window"],
-    ["Rise, set and transit", "the same bodies", "per date and place"],
+    ["Rise, set and altitude peak", "Sun, Moon and planets in the daily events API", "per date and place"],
     ["Moon illuminated fraction", "the Moon", "per instant"],
     ["Night window", "Sun", "per date and place"],
   ]}
@@ -92,7 +92,7 @@ In the separate UTC and 0 m comparison, the candidate policy allowed 30 seconds 
 
 ### Daily event results
 
-`dailyEvents` checks the observer's day from midnight up to the next midnight. It returns every crossing it can confirm under the 25″ altitude and 30-second timing policy. If a calculation fails in one part of the day, a confirmed rise can still come back with an indeterminate set. If coverage ends inside the day, the adapter keeps the crossings it found on eligible times and leaves the rest indeterminate.
+`dailyEvents` checks the observer's day from midnight up to the next midnight. It returns every crossing it can confirm under the 25″ altitude and 30-second timing policy. If a calculation fails in one part of the day, a confirmed rise can still come back with an indeterminate set. If coverage ends inside the day, the adapter keeps the crossings it found on eligible times and records the limitation for the day.
 
 Only a complete day can establish that a rise or set is absent, or that the body stays above or below the standard event horizon all day. A wholly unsupported date, a height requirement and a calculation failure have distinct results. The optional altitude peak is the time of greatest geometric elevation within the day. It uses the same site as rise and set.
 
