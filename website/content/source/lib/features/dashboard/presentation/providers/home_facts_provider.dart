@@ -131,8 +131,9 @@ final Provider<CurrentInput<DayEventSlots>> dayEventSlotsStateProvider = Provide
 /// Sunrise, sunset, moonrise and moonset on the observer's civil date, in the
 /// place's time zone, from the coordinate-only compatibility call. A null
 /// time means the calculated day has no such event; an incomplete day fails.
-/// The Atmospherics and celestial detail sheets still read this projection
-/// until their own Phase 11 plans move them to [DayEventSlots].
+/// The Atmospherics sheet still reads this projection until its own Phase 11
+/// plan moves it to [DayEventSlots]; the conditions card and the celestial
+/// detail sheet read [DayEventSlots].
 class DayEvents extends Equatable {
   const DayEvents({this.sunrise, this.sunset, this.moonrise, this.moonset});
 
@@ -298,7 +299,10 @@ final Provider<ObserverInputKey?> moonPhaseInputKeyProvider = Provider<ObserverI
 });
 
 /// The Moon's phase for the current key. A failed ephemeris is a failure,
-/// never a new moon.
+/// never a new moon. The typed engine failure is kept, so the card can tell a
+/// date outside the qualified range (missing coverage, no Retry) from a
+/// failure that a new attempt can fix. The phase is geocentric: it never needs
+/// the observer's height, and the place's typed Moon events never withhold it.
 final FutureProvider<CurrentInput<MoonPhaseInfo>> moonPhaseResultProvider =
     FutureProvider<CurrentInput<MoonPhaseInfo>>((Ref ref) async {
   final ObserverInputKey? key = ref.watch(moonPhaseInputKeyProvider);
@@ -308,7 +312,9 @@ final FutureProvider<CurrentInput<MoonPhaseInfo>> moonPhaseResultProvider =
   try {
     final Either<Failure, MoonPhaseInfo> result = await engine.getMoonPhaseInfo(time: observer.selectedDate);
     return result.fold(
-      (Failure failure) => CurrentInput<MoonPhaseInfo>.failed(key, failure, availability: Availability.unavailable),
+      (Failure failure) => CurrentInput<MoonPhaseInfo>.failed(key, failure,
+          availability:
+              failure is AstroDateUnsupportedFailure ? Availability.missingCoverage : Availability.unavailable),
       (MoonPhaseInfo info) => CurrentInput<MoonPhaseInfo>.ready(key, info, availability: Availability.available),
     );
   } on Object catch (error) {

@@ -2,7 +2,7 @@ export const meta = {
   title: "Moon card",
   group: "Components",
   description:
-    "The painted moon for the phase angle, the lit percentage and the phase name. Eight artworks are chosen by angle band.",
+    "The painted moon for the phase angle, the lit percentage and the phase name. Eight artworks are chosen by angle band. When the phase is missing, one quiet note says why, with a Retry beside it only for a recoverable failure.",
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
@@ -25,12 +25,13 @@ export const meta = {
   <AppMoonCard angle={270} />
   <AppMoonCard angle={315} />
   <AppMoonCard angle={0} state="loading" />
-  <AppMoonCard angle={0} state="unavailable" note="Ephemeris not loaded" />
+  <AppMoonCard angle={0} state="unavailable" note="Moon phase not supported for this date" />
+  <AppMoonCard angle={0} state="unavailable" note="Moon phase unavailable" />
 </Gallery>
 
 </DocSection>
 
-<DocSection id="variants" title="Variants" description="Pick a state, the cycle and the lit share with the controls. The preview and both code blocks follow. A card never draws a moon it has not calculated.">
+<DocSection id="variants" title="Variants" description="Pick a state, the cycle and the lit share with the controls. The preview and both code blocks follow. A card never draws a moon it has not calculated. Every state here is a controlled example; the recoverable failure answers its Retry with an example phase.">
 
 <Playground name="moon-card" />
 
@@ -39,7 +40,15 @@ export const meta = {
 <DocSection id="implementation" title="Implementation" description="The React tab is this site's own component, the same source that draws the preview, styled by the CSS below it. The Flutter tab is the Dart a screen builds it with, from the app's tokens.">
 
 <CodeTabs labels={["React", "Flutter"]} second={<>
-<CodeBlock lang="dart" filename="Usage" code={`AstrMoonCard(angle: 135, illumination: 0.85)`} />
+<CodeBlock lang="dart" filename="Usage" code={`AstrMoonCard(angle: 135, illumination: 0.85)
+// A recoverable failure: the reason in the pill, one Retry beside it.
+AstrMoonCard(
+  angle: 0,
+  state: AstrDataState.unavailable,
+  note: 'Moon phase unavailable',
+  onRetry: retry,
+  retryBusy: retrying,
+)`} />
 
 <DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrMoonCard"]} />
 
@@ -48,14 +57,22 @@ export const meta = {
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/home_facts_provider.dart" symbols={["moonPhaseInputKeyProvider", "moonPhaseResultProvider"]} />
 
 </>}>
-<CodeBlock lang="javascript" filename="Usage" code={`<AppMoonCard angle={135} />`} />
+<CodeBlock lang="javascript" filename="Usage" code={`<AppMoonCard angle={135} />
+{/* A recoverable failure: the reason in the pill, one Retry beside it. */}
+<AppMoonCard
+  angle={0}
+  state="unavailable"
+  note="Moon phase unavailable"
+  onRetry={retry}
+  retryBusy={retrying}
+/>`} />
 
 <ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["moonPhase", "AppMoonCard"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card", ".app-card.is-mini", ".app-card-head", ".app-moon-body", ".app-moon-img"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card", ".app-card.is-mini", ".app-card-head", ".app-moon-body", ".app-moon-img", ".app-times-note"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab starts with <code>AstrMoonCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own. On Home the phase comes from <code>moonPhaseStateProvider</code>, keyed by the selected UTC hour only because the phase is geocentric: a new place keeps the moon, a new date shows loading in the same frame, and a late reply for the previous date is dropped. A failed ephemeris is unavailable, never a new moon.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrMoonCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own. On Home the phase comes from <code>moonPhaseStateProvider</code>, keyed by the selected UTC hour only because the phase is geocentric: a new place keeps the moon, a new date shows loading in the same frame, and a late reply for the previous date is dropped. A failed ephemeris is unavailable, never a new moon. The phase is its own calculation. It never needs the observer's height, and it never waits for the place's rise and set times: when the Moon's typed day for the place is not supported, needs a verified observer height, is indeterminate or failed, the moon stays, and the reason is the conditions card's and the celestial sheet's, under their time cells. For example, on 15 March 2027 the Moon's rise and set are not supported (Earth rotation is qualified to 27 February 2027) but the phase is (verified time data runs to 1 July 2027), so the card keeps its moon. When the phase itself is missing the card keeps its frame and its MOON head, shows `--%` for the lit share (heard as Illumination unavailable) and says why in one quiet info [Pill](/components/pill) in the body, in plain words, never the word Unavailable or a status block: “Moon phase not supported for this date” for a date outside the qualified range, and “Moon phase unavailable” for a failure. Only a failure that a new attempt can fix, such as an ephemeris kernel that could not be read, offers a Retry: the shared [busy action](/components/status) (`AppBusyAction`, `AstrBusyAction`), beside the pill and described by it on the web, which in this narrow card wraps under the pill, centred and 13 below it. Retry runs the same hour's phase again, and only it; the boundary drops the failed kernel attempt so the new run reads the kernel again. While it runs it keeps its place and label, is disabled so a second press does nothing, and announces In progress, and the pill keeps its words. The moon replaces the pill and the Retry quietly. An unsupported date and a calculation that would fail the same way again have no Retry. The card is a fixed 144 by 165, like the visibility card: at large text its words are not given more room, an open question for the owner. The app's widget tests drive the unsupported date, the recoverable failure with Retry and the phase kept beside an unsupported, height-limited or failed Moon day through Home's real providers and the production JPL engine.</DocNote>
 
 </DocSection>
 
@@ -83,14 +100,28 @@ export const meta = {
     "state",
     "\"data\" | \"loading\" | \"unavailable\" / AstrDataState",
     "data",
-    "Loading shows the spinner and no moon. Unavailable shows the word and the reason. The moon is calculated, so it is never stale."
+    "Loading shows the spinner and no moon. Unavailable keeps the card and its head, shows --% for the lit share (heard as Illumination unavailable), draws no moon and says why in one quiet info pill in the body. The moon is calculated, so it is never stale."
   ],
   [
     "note",
     "note",
     "string / String?",
-    "Moon data unavailable",
-    "Unavailable: the reason."
+    "Moon phase unavailable",
+    "Unavailable: why, in the pill, in plain words. The app passes Moon phase not supported for this date for a date outside the qualified range (MoonMiniCard.phaseNote) and Moon phase unavailable otherwise."
+  ],
+  [
+    "onRetry",
+    "onRetry",
+    "callback / VoidCallback?",
+    "none",
+    "Retry beside the pill, only for a recoverable failure; it wraps under the pill in the narrow card. Without it nothing Retry-shaped is drawn. Shown only when unavailable. The app passes it when MoonMiniCard.phaseRetryable finds a recoverable engine failure, and MoonMiniCard.retryPhase reruns only moonPhaseResultProvider for the same hour."
+  ],
+  [
+    "retryBusy",
+    "retryBusy",
+    "boolean / bool",
+    "false",
+    "The Retry is running: it stays in place with its label, disabled, announced as In progress. The app sets it while the same hour's phase reloads."
   ]
 ]}
 />
@@ -131,6 +162,24 @@ export const meta = {
     "glass card",
     "AstrGlassCard",
     "AstrMoonCard on astrGlassSurface"
+  ],
+  [
+    "Unavailable lit share",
+    "--text-s-2 (.app-label-sm) in --c-text, --% with aria-label",
+    "AstrType.sNeg2 (AstrText.labelSm) in AstrRoles.text, semanticsLabel",
+    "AstrMoonCard(state: unavailable) from MoonMiniCard"
+  ],
+  [
+    "Note",
+    "AppPill quiet info: --spacing-f8 by --spacing-f3 padding, --radius-full, --text-s-2 at 700, --track, --hair-strong, --c-muted; mark --spacing-f13, gap --spacing-f5; centred in the body",
+    "AstrPill(quiet: true, info: true) in Center; AstrSpace.f8, f3, f13, f5; AstrText.micro w700; AstrRoles.track, hairStrong, muted",
+    "AstrMoonCard(note:) from MoonMiniCard.phaseNote"
+  ],
+  [
+    "Retry",
+    ".app-times-note: wrapping flex row, centred, --spacing-f13 gap; AppBusyAction (glass, sm, at least --spacing-f89 wide, --spacing-f55 hit area) described by the pill",
+    "Wrap(alignment: center, spacing: AstrSpace.f13, runSpacing: AstrSpace.f13); AstrBusyAction(label: 'Retry')",
+    "AstrMoonCard(onRetry:, retryBusy:) from MoonMiniCard.phaseRetryable and retryPhase"
   ]
 ]}
 />
@@ -139,6 +188,6 @@ export const meta = {
 
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">
 
-<DocTiming none="The Moon card does not move. It is plain glass and carries no glow and no motion of its own, and the painted moon is a still artwork." />
+<DocTiming none="The Moon card does not move. It is plain glass and carries no glow and no motion of its own, and the painted moon is a still artwork. The note and the Retry appear and go without motion; the Retry's press follows the [Button](/components/button) page." />
 
 </DocSection>

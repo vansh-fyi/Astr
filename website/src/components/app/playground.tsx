@@ -178,6 +178,64 @@ const moonAngle = (v: Values): number => {
   const a = Math.round((Math.acos(1 - 2 * (Number(v.lit) / 100)) * 180) / Math.PI);
   return v.side === "waning" ? (360 - a) % 360 : a;
 };
+/**
+ * One example Moon card for each state. Unavailable says why in the pill: an unsupported date has no Retry, a failure
+ * that a new attempt can fix (the kernel could not be read) has one, and a failure that would fail again has none.
+ * The phase is geocentric, so a missing observer height never withholds it.
+ */
+type MoonExample = { state: "data" | "loading" | "unavailable"; note?: string; retry?: boolean };
+const moonExample = (v: Values): MoonExample => {
+  switch (v.state) {
+    case "loading": return { state: "loading" };
+    case "unsupported": return { state: "unavailable", note: "Moon phase not supported for this date" };
+    case "failed": return { state: "unavailable", note: "Moon phase unavailable", retry: true };
+    case "failed-final": return { state: "unavailable", note: "Moon phase unavailable" };
+    default: return { state: "data" };
+  }
+};
+const moonReact = (v: Values): string => {
+  const m = moonExample(v);
+  const state = m.state === "data" ? "" : `\n  state="${m.state}"`;
+  const note = m.note ? `\n  note="${m.note}"` : "";
+  const retry = m.retry ? `\n  onRetry={retry}${v.busy ? "\n  retryBusy" : ""}` : "";
+  return `<AppMoonCard\n  angle={${moonAngle(v)}}\n  illumination={${Number(v.lit) / 100}}${state}${note}${retry}\n/>`;
+};
+const moonFlutter = (v: Values): string => {
+  const m = moonExample(v);
+  const state = m.state === "data" ? "" : `\n  state: AstrDataState.${m.state},`;
+  const note = m.note ? `\n  note: '${m.note}',` : "";
+  const retry = m.retry ? `\n  onRetry: retry,${v.busy ? "\n  retryBusy: true," : ""}` : "";
+  return `AstrMoonCard(\n  angle: ${moonAngle(v)},\n  illumination: ${Number(v.lit) / 100},${state}${note}${retry}\n)${m.state === "data" ? ` // ${moonPhase(moonAngle(v)).label}` : ""}`;
+};
+
+/**
+ * The Moon card preview. A recoverable failure's Retry works: pressed, it stays in place with its label and the pill,
+ * disabled and announced as in progress, until an example phase arrives after TIME.f144 (a stand-in for the
+ * calculation, not a motion step). The moon then replaces the pill and the Retry quietly. With Retry in progress on,
+ * the busy state is held for inspection.
+ */
+function MoonCardPreview({ v }: { v: Values }) {
+  const m = moonExample(v);
+  const [retrying, setRetrying] = useState(false);
+  const [recovered, setRecovered] = useState(false);
+  useEffect(() => {
+    if (!retrying) return;
+    const reply = window.setTimeout(() => { setRetrying(false); setRecovered(true); }, TIME.f144);
+    return () => window.clearTimeout(reply);
+  }, [retrying]);
+  const shown: MoonExample = recovered ? { state: "data" } : m;
+  return (
+    <AppMoonCard
+      angle={moonAngle(v)}
+      illumination={Number(v.lit) / 100}
+      state={shown.state}
+      note={shown.note}
+      onRetry={shown.retry ? () => setRetrying(true) : undefined}
+      retryBusy={Boolean(v.busy) || retrying}
+    />
+  );
+}
+
 const pascal = (s: string) => s[0].toUpperCase() + s.slice(1);
 const ICONS: Record<string, string> = { moon: "Icons.nightlight_round", cloud: "Icons.cloud", graph: "Icons.bar_chart", compass: "Icons.explore", search: "Icons.search" };
 
@@ -325,14 +383,16 @@ const CONFIGS: Record<string, Config> = {
   },
   "moon-card": {
     controls: [
-      { kind: "segment", key: "state", label: "State", options: [{ value: "data", label: "Data" }, { value: "loading", label: "Loading" }, { value: "unavailable", label: "Unavailable" }] },
+      { kind: "segment", key: "state", label: "State", options: [{ value: "data", label: "Data" }, { value: "loading", label: "Loading" }, { value: "unsupported", label: "Date not supported" }, { value: "failed", label: "Failed, recoverable" }, { value: "failed-final", label: "Failed, not recoverable" }] },
       { kind: "segment", key: "side", label: "Cycle", options: [{ value: "waxing", label: "Waxing" }, { value: "waning", label: "Waning" }] },
       { kind: "range", key: "lit", label: "Illuminated", min: 0, max: 100, unit: "%" },
+      { kind: "toggle", key: "busy", label: "Retry in progress" },
     ],
-    initial: { state: "data", side: "waxing", lit: 85 },
-    preview: (v) => <AppMoonCard angle={moonAngle(v)} illumination={Number(v.lit) / 100} state={v.state as "data" | "loading" | "unavailable"} />,
-    react: (v) => `<AppMoonCard angle={${moonAngle(v)}} illumination={${Number(v.lit) / 100}}${v.state === "data" ? "" : ` state="${v.state}"`} />`,
-    flutter: (v) => `AstrMoonCard(angle: ${moonAngle(v)}, illumination: ${Number(v.lit) / 100}${v.state === "data" ? "" : `, state: AstrDataState.${v.state}`})${v.state === "data" ? ` // ${moonPhase(moonAngle(v)).label}` : ""}`,
+    initial: { state: "data", side: "waxing", lit: 85, busy: false },
+    // A new choice starts a fresh example, so a recovered Retry does not carry over.
+    preview: (v) => <MoonCardPreview key={`${v.state}-${v.busy}`} v={v} />,
+    react: moonReact,
+    flutter: moonFlutter,
   },
   "conditions-card": {
     controls: [

@@ -8,19 +8,33 @@ import '../../../../core/design/astr_screen.dart';
 import '../../../../core/design/astr_spacing.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../../../core/providers/observer_input_provider.dart';
+import '../../../astronomy/domain/entities/astronomy_outcome.dart';
 import '../../../catalog/domain/entities/celestial_object.dart';
-import '../../../catalog/domain/entities/visibility_graph_data.dart';
 import '../../../catalog/presentation/providers/object_detail_notifier.dart';
 import '../../../catalog/presentation/providers/rise_set_provider.dart';
-import '../../../catalog/presentation/providers/visibility_graph_notifier.dart';
 import '../../../catalog/presentation/widgets/visibility_graph_widget.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
+import '../providers/home_facts_provider.dart';
+import 'conditions_card.dart';
 
 /// An object's sheet from Home's highlights: its visibility graph, the day's
-/// sky events and its own transit and set, read in the observed place's time
-/// zone, never the phone's. A pending sky is loading cells and a failed one
-/// is unavailable; neither reads as "no event".
+/// rise and set times of the Sun and the Moon, and its own transit and set,
+/// read in the observed place's time zone, never the phone's.
+///
+/// RISE AND SET are the typed daily events of the place's civil date
+/// (`dayEventSlotsStateProvider`, D-01 to D-03, D-10), the same key and the
+/// same words as Home's conditions card, in the shared [AstrEventTimes]: four
+/// cells that show a certified time or `--:--`, so a known moonrise stays
+/// beside an absent, indeterminate or unavailable moonset, and one note under
+/// them that says why ("The Moon doesn't set today", "Moonrise and moonset
+/// not supported for this date", "Rise and set times need a verified observer
+/// height"). A pending day is four loading cells; a new place, height or date
+/// is pending in its first frame, and a late reply for the previous one is
+/// dropped. Only a recoverable failure offers a Retry beside the note; it
+/// runs the same key's day again, and the graph and readouts stay as they are.
+/// The events never wait for the graph, and the graph's markers never decide
+/// them.
 
 class CelestialDetailSheet extends ConsumerWidget {
   const CelestialDetailSheet(
@@ -51,17 +65,19 @@ class CelestialDetailSheet extends ConsumerWidget {
                 ? AstrDataState.unavailable
                 : AstrDataState.data;
 
-    final CurrentInput<VisibilityGraphData> sky =
-        ref.watch(visibilityGraphStateProvider(objectId));
-    final VisibilityGraphData? graph = sky.value;
-    AstrDataState skyState(DateTime? instant) =>
-        observer == null || sky.isLoading
-            ? AstrDataState.loading
-            : graph == null || instant == null
-                ? AstrDataState.unavailable
-                : AstrDataState.data;
-    AstrTimeCell cell(String label, DateTime? instant) => AstrTimeCell(
-        label: label, state: skyState(instant), time: time(instant));
+    // The day's rise and set times: the conditions card's typed events,
+    // cells and note, so the two never disagree.
+    final CurrentInput<DayEventSlots> day = ref.watch(dayEventSlotsStateProvider);
+    final DayEventSlots? slots = day.value;
+    final bool today = observer != null && observerIsToday(observer, ref.watch(observerClockProvider)());
+    final bool retryable = ConditionsCard.timesRetryable(slots);
+    const BodyEvents failed =
+        BodyEvents(EventCell.missing(EventGap.unavailable), EventCell.missing(EventGap.unavailable));
+    BodyEvents? body(AstronomyOutcome<DailyAstronomyEvents>? outcome, String name) => outcome == null
+        ? (day.isLoading ? null : failed)
+        : ConditionsCard.eventCells(outcome, body: name, today: today, local: time);
+    final BodyEvents? sun = body(slots?.sun, 'Sun');
+    final BodyEvents? moon = body(slots?.moon, 'Moon');
     final String? offset = ref.watch(locationOffsetLabelProvider);
     return AstrSheet(
       title: title,
@@ -72,12 +88,16 @@ class CelestialDetailSheet extends ConsumerWidget {
         VisibilityGraphWidget(objectId: objectId),
         Column(spacing: AstrSpace.f8, children: <Widget>[
           const AstrSectionHeader('RISE AND SET'),
-          Row(spacing: AstrSpace.f8, children: <Widget>[
-            Expanded(child: cell('SUNRISE', graph?.sunRise)),
-            Expanded(child: cell('SUNSET', graph?.sunSet)),
-            Expanded(child: cell('MOONRISE', graph?.moonRise)),
-            Expanded(child: cell('MOONSET', graph?.moonSet)),
-          ]),
+          AstrEventTimes(
+            state: sun == null || moon == null ? AstrDataState.loading : AstrDataState.data,
+            sunrise: sun?.rise.value,
+            sunset: sun?.set.value,
+            moonrise: moon?.rise.value,
+            moonset: moon?.set.value,
+            note: sun == null || moon == null ? null : ConditionsCard.timesNote(sun: sun, moon: moon, today: today),
+            onRetry: retryable ? () => ConditionsCard.retryTimes(ref) : null,
+            retryBusy: retryable && ref.watch(dayEventSlotsResultProvider).isLoading,
+          ),
         ]),
         AstrReadoutGrid(children: <AstrReadout>[
           AstrReadout(
@@ -98,9 +118,10 @@ class CelestialDetailSheet extends ConsumerWidget {
                   : null),
           // The place's offset; before the place resolves it is loading,
           // never the phone's offset.
-          offset == null
-              ? const AstrReadout(label: 'TIMEZONE', state: AstrDataState.loading)
-              : AstrReadout(label: 'TIMEZONE', value: offset),
+          if (offset == null)
+            const AstrReadout(label: 'TIMEZONE', state: AstrDataState.loading)
+          else
+            AstrReadout(label: 'TIMEZONE', value: offset),
         ]),
       ],
     );

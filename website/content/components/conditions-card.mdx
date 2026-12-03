@@ -59,7 +59,7 @@ AstrConditionsCard(
   timesRetryBusy: retrying,
 )`} />
 
-<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrTimeValue", "AstrTimeCell", "AstrConditionsCard"]} />
+<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrTimeValue", "AstrTimeCell", "AstrEventTimes", "AstrConditionsCard"]} />
 
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/conditions_card.dart" symbols={["ConditionsCard", "EventGap", "EventCell", "BodyEvents"]} />
 
@@ -86,12 +86,12 @@ AstrConditionsCard(
   timesRetryBusy={retrying}
 />`} />
 
-<ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AppTimeCell", "AppConditionsCard"]} />
+<ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AppTimeCell", "AppEventTimes", "AppConditionsCard"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card", ".app-card.is-conditions", ".app-times-note", ".app-card-head", ".app-cells", ".app-cell"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card", ".app-card.is-conditions", ".app-event-times", ".app-times-note", ".app-card-head", ".app-cells", ".app-cell"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab starts with <code>AstrConditionsCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own. Each region follows its own keyed input. The times are the typed daily events of the Sun and the Moon, keyed by place, its time zone, the effective WGS84 height and its source, and the place's local date. The facts are keyed by place and observing night. Both are astronomy, so they never wait for weather or the zone. The cloud cell is the selected hour's weather. A new place, height or date replaces only the regions that depend on it, in the same frame, and a late reply for the previous selection is dropped. Each body is its own calculation, so one body's outcome never hides the other's times. The four cells are always there: the card never swaps them for a status block, even when no time could be calculated. A cell shows its time or `--:--`, and nothing else: no Unavailable, no reason and no confirmed answer such as No set today inside the cell. The why is one quiet info [Pill](/components/pill) under the four cells, in plain words: the missing events in cell order (“Sunset unavailable today”), then each body's confirmed answer (“The Moon doesn't set today”, “The Sun stays up all day”), joined with a middle dot in that one pill, never a stack of pills. When all four cells share one cause it names the times together: “Rise and set times unavailable today”, “Rise and set times not supported for this date”, “Rise and set times need a verified observer height”. The cells point at it with aria-describedby. A screen reader hears an unavailable `--:--` as Unavailable and a confirmed answer's `--:--` as the answer, so the moonset cell reads as Moonset, No set today. Only a recoverable failure offers Retry: a body whose calculation failed in a way a new attempt can fix, such as an ephemeris kernel that could not be read. The Retry is the shared [busy action](/components/status) (`AppBusyAction`, `AstrBusyAction`), one for the times, beside the pill and never inside a cell or the pill. Pill and Retry are centred together, 13 apart (the card gap); when they do not fit on one line, at large text or in a narrow card, the Retry wraps under the pill, still centred and 13 below it. On the web the Retry is described by the pill (aria-describedby). Retry runs the same place's and date's typed day again, and only it: the facts, the cloud and the selected date stay as they are, and the boundary drops the failed kernel attempt so the new run reads the kernel again. While it runs the Retry keeps its place and label, is disabled so a second press does nothing, and announces In progress; the cells keep `--:--` and the pill keeps its words. When the times arrive they replace the note and the Retry quietly, with no success message; if the attempt fails again the note and the Retry return. An unsupported date, a verified-height requirement, an indeterminate slot and a calculation that would fail the same way again have no Retry. Every preview and playground state on this page is a controlled example (the playground's recoverable failure answers its Retry with an example day); the app's widget tests drive the certified-rise-with-indeterminate-set, confirmed-absence, unsupported-date, verified-height, recoverable-failure and calculation-failure states through the production Home route and JPL adapter.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrConditionsCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own. Each region follows its own keyed input. The times are the typed daily events of the Sun and the Moon, keyed by place, its time zone, the effective WGS84 height and its source, and the place's local date. The facts are keyed by place and observing night. Both are astronomy, so they never wait for weather or the zone. The cloud cell is the selected hour's weather. A new place, height or date replaces only the regions that depend on it, in the same frame, and a late reply for the previous selection is dropped. Each body is its own calculation, so one body's outcome never hides the other's times. The four cells are always there: the card never swaps them for a status block, even when no time could be calculated. A cell shows its time or `--:--`, and nothing else: no Unavailable, no reason and no confirmed answer such as No set today inside the cell. The why is one quiet info [Pill](/components/pill) under the four cells, in plain words: the missing events in cell order (“Sunset unavailable today”), then each body's confirmed answer (“The Moon doesn't set today”, “The Sun stays up all day”), joined with a middle dot in that one pill, never a stack of pills. When all four cells share one cause it names the times together: “Rise and set times unavailable today”, “Rise and set times not supported for this date”, “Rise and set times need a verified observer height”. The cells point at it with aria-describedby. A screen reader hears an unavailable `--:--` as Unavailable and a confirmed answer's `--:--` as the answer, so the moonset cell reads as Moonset, No set today. Only a recoverable failure offers Retry: a body whose calculation failed in a way a new attempt can fix, such as an ephemeris kernel that could not be read. The Retry is the shared [busy action](/components/status) (`AppBusyAction`, `AstrBusyAction`), one for the times, beside the pill and never inside a cell or the pill. Pill and Retry are centred together, 13 apart (the card gap); when they do not fit on one line, at large text or in a narrow card, the Retry wraps under the pill, still centred and 13 below it. On the web the Retry is described by the pill (aria-describedby). Retry runs the same place's and date's typed day again, and only it: the facts, the cloud and the selected date stay as they are, and the boundary drops the failed kernel attempt so the new run reads the kernel again. While it runs the Retry keeps its place and label, is disabled so a second press does nothing, and announces In progress; the cells keep `--:--` and the pill keeps its words. When the times arrive they replace the note and the Retry quietly, with no success message; if the attempt fails again the note and the Retry return. An unsupported date, a verified-height requirement, an indeterminate slot and a calculation that would fail the same way again have no Retry. The four cells, the note and the Retry are one shared part, `AppEventTimes` (`AstrEventTimes`), which the card draws its times with and which a sheet that lists the day's rise and set times uses alone under its section header: the celestial detail sheet that opens from Home's highlights shows RISE AND SET with it, from the same typed day, key, words and Retry as this card, so the two never disagree; it never waits for the object's graph. Every preview and playground state on this page is a controlled example (the playground's recoverable failure answers its Retry with an example day); the app's widget tests drive the certified-rise-with-indeterminate-set, confirmed-absence, unsupported-date, verified-height, recoverable-failure and calculation-failure states through the production Home route and JPL adapter.</DocNote>
 
 </DocSection>
 
@@ -155,6 +155,13 @@ AstrConditionsCard(
     "boolean / bool",
     "false",
     "The Retry is running: it stays in place with its label, disabled, announced as In progress. The app sets it while the same key's day reloads."
+  ],
+  [
+    "AppEventTimes times, state, note, onRetry, retryBusy",
+    "AstrEventTimes sunrise, sunset, moonrise, moonset, state, note, onRetry, retryBusy",
+    "as times, timesState, timesNote, onTimesRetry, timesRetryBusy",
+    "sample, data, none, none, false",
+    "The four cells, the note under them and the Retry beside it, alone: the card passes its times props straight through, and the celestial detail sheet uses it under RISE AND SET with the same typed day (CelestialDetailSheet reads dayEventSlotsStateProvider and ConditionsCard.eventCells, timesNote, timesRetryable and retryTimes). The cells and the note are 13 apart; its parent places it."
   ],
   [
     "AppTimeCell label, time, spoken, state",
@@ -280,6 +287,12 @@ AstrConditionsCard(
     "AppPill quiet info: --spacing-f8 by --spacing-f3 padding, --radius-full, --text-s-2 at 700, --track, --hair-strong, --c-muted; mark --spacing-f13, gap --spacing-f5; centred under the cells, --spacing-f13 below them (the card gap)",
     "AstrPill(quiet: true, info: true) in Center; AstrSpace.f8, f3, f13, f5; AstrText.micro w700; AstrRoles.track, hairStrong, muted",
     "AstrConditionsCard(timesNote:) from ConditionsCard.timesNote"
+  ],
+  [
+    "Event times",
+    ".app-event-times: grid, --spacing-f13 gap",
+    "AstrEventTimes: Column(spacing: AstrSpace.f13)",
+    "AstrConditionsCard on Home; CelestialDetailSheet under RISE AND SET"
   ],
   [
     "Times Retry",

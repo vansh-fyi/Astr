@@ -203,19 +203,32 @@ export function moonPhase(angle: number): { asset: string; label: string } {
   return { asset: "moon_waning_crescent", label: "Waning Crescent" };
 }
 
-/** MoonMiniCard: the painted moon, illumination and phase name. Loading and unavailable never draw a moon. */
+/**
+ * MoonMiniCard: the painted moon, illumination and phase name. Loading and unavailable never draw a moon. Unavailable
+ * keeps the card and its head, shows `--%` for the lit share (heard as Illumination unavailable) and says why in one
+ * quiet info pill in the body, such as "Moon phase unavailable" or "Moon phase not supported for this date", never a
+ * status block. A Retry for a recoverable failure (`onRetry`) goes beside that pill and wraps under it in the narrow
+ * card; while it runs (`retryBusy`) it keeps its place, its label and the pill, is disabled and announces In progress.
+ */
 export function AppMoonCard({
   angle,
   illumination,
   state = "data",
   note,
+  onRetry,
+  retryBusy = false,
 }: {
   angle: number;
   illumination?: number;
   state?: Exclude<AppDataState, "stale">;
-  /** Unavailable: the reason. */
+  /** Unavailable: why, in plain words, such as "Moon phase not supported for this date". */
   note?: string;
+  /** Retry beside the note, only for a recoverable failure: never for an unsupported date. Shown only when unavailable. */
+  onRetry?: () => void;
+  /** The Retry is running: disabled, announced as in progress. */
+  retryBusy?: boolean;
 }) {
+  const noteId = useId();
   const { asset, label } = moonPhase(angle);
   const lit = Math.round((illumination ?? (1 - Math.cos((angle * Math.PI) / 180)) / 2) * 100);
   return (
@@ -226,19 +239,26 @@ export function AppMoonCard({
           <AppSpinner />
         ) : state === "data" ? (
           <span className="app-label-sm" style={{ color: "var(--c-text)" }}>{lit}%</span>
-        ) : null}
+        ) : (
+          <span className="app-label-sm" style={{ color: "var(--c-text)" }} role="img" aria-label="Illumination unavailable">--%</span>
+        )}
       </div>
       <div className="app-moon-body">
         {state === "data" ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img className="app-moon-img" src={`/app/${asset}.webp`} alt={label} />
         ) : state === "unavailable" ? (
-          <span className="app-label-md">Unavailable</span>
+          <div className="app-times-note">
+            <AppPill id={noteId} text={note ?? "Moon phase unavailable"} quiet info />
+            {onRetry && <AppBusyAction label="Retry" busy={retryBusy} onClick={onRetry} describedBy={noteId} />}
+          </div>
         ) : null}
       </div>
-      <span className={state === "data" ? "app-label-md app-moon-name" : "app-label-sm app-moon-name"}>
-        {state === "data" ? label : state === "unavailable" ? (note ?? "Moon data unavailable") : "\u00a0"}
-      </span>
+      {state !== "unavailable" && (
+        <span className={state === "data" ? "app-label-md app-moon-name" : "app-label-sm app-moon-name"}>
+          {state === "data" ? label : "\u00a0"}
+        </span>
+      )}
     </div>
   );
 }
@@ -288,6 +308,59 @@ export function AppTimeCell({ label, time, spoken, state = "data" }: { label: st
 /** The sample day the preview shows: four certified times. */
 const SAMPLE_TIMES = { sunrise: { time: "06:12" }, sunset: { time: "18:47" }, moonrise: { time: "21:30" }, moonset: { time: "08:02" } };
 
+/** The four rise and set cells' values, by event. */
+export type AppEventTimesValues = { sunrise?: AppTimeValue; sunset?: AppTimeValue; moonrise?: AppTimeValue; moonset?: AppTimeValue };
+
+/**
+ * EventTimes (`AstrEventTimes`): the four rise and set cells, always there, and under them, when a cell has no time,
+ * one quiet info pill that says which and why, with a Retry beside it only for a recoverable failure. The conditions
+ * card draws its times with it, and a sheet that lists the day's rise and set times (the celestial detail sheet) uses
+ * it alone under its section header. Each cell takes its own value, so a known time stays beside an absent, pending or
+ * unavailable sibling. Loading shows the shared spinner in every cell and no note. The cells are described by the
+ * pill, and so is the Retry. The pill and the Retry are centred together, 13 apart, and the Retry wraps under the
+ * pill when the two do not fit on one line.
+ */
+export function AppEventTimes({
+  times = SAMPLE_TIMES,
+  state = "data",
+  note,
+  onRetry,
+  retryBusy = false,
+}: {
+  times?: AppEventTimesValues;
+  /** All four cells at once: loading while the day's times are calculated. Data shows each cell's value. */
+  state?: "data" | "loading";
+  /** One plain line under the cells on why cells have no time, such as "Sunset unavailable today · The Moon doesn't set today". */
+  note?: string;
+  /** Retry beside the note, only for a recoverable failure: never for an unsupported date, a height requirement or a deterministic indeterminate slot. */
+  onRetry?: () => void;
+  /** The Retry is running: disabled, announced as in progress. */
+  retryBusy?: boolean;
+}) {
+  const noteId = useId();
+  const shown = state === "data" && note ? note : undefined;
+  const cell = (label: string, value?: AppTimeValue) =>
+    state === "data"
+      ? <AppTimeCell label={label} {...value} />
+      : <AppTimeCell label={label} state={state} />;
+  return (
+    <div className="app-event-times">
+      <div className="app-cells" aria-describedby={shown ? noteId : undefined}>
+        {cell("SUNRISE", times.sunrise)}
+        {cell("SUNSET", times.sunset)}
+        {cell("MOONRISE", times.moonrise)}
+        {cell("MOONSET", times.moonset)}
+      </div>
+      {shown && (
+        <div className="app-times-note">
+          <AppPill id={noteId} text={shown} quiet info />
+          {onRetry && <AppBusyAction label="Retry" busy={retryBusy} onClick={onRetry} describedBy={noteId} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * ConditionsCard: headline, the Explore button, the cloud bar and the four time cells. The four cells are always
  * there. Each takes its own value, so a known time stays beside an absent, pending or unavailable sibling; a cell with
@@ -295,7 +368,8 @@ const SAMPLE_TIMES = { sunrise: { time: "06:12" }, sunset: { time: "18:47" }, mo
  * unavailable today · The Moon doesn't set today" or "Rise and set times unavailable today". A Retry for a recoverable
  * failure (`onTimesRetry`) goes beside that pill, never in a cell, and wraps under it when the two do not fit on one
  * line. While it runs (`timesRetryBusy`) it keeps its place, its label and the note, is disabled and announces In
- * progress; the times replace the note and the Retry quietly when they arrive.
+ * progress; the times replace the note and the Retry quietly when they arrive. The cells, note and Retry are
+ * `AppEventTimes`.
  */
 export function AppConditionsCard({
   title = "Tonight",
@@ -316,7 +390,7 @@ export function AppConditionsCard({
   cloudState?: "data" | "loading" | "error";
   cloudMessage?: string;
   onCloudRetry?: () => void;
-  times?: { sunrise?: AppTimeValue; sunset?: AppTimeValue; moonrise?: AppTimeValue; moonset?: AppTimeValue };
+  times?: AppEventTimesValues;
   /** All four cells at once: loading while the day's times are calculated. Data shows each cell's value. */
   timesState?: "data" | "loading";
   /** One plain line under the cells on why cells have no time, such as "Sunset unavailable today · The Moon doesn't set today". */
@@ -326,12 +400,6 @@ export function AppConditionsCard({
   /** The Retry is running: disabled, announced as in progress. */
   timesRetryBusy?: boolean;
 }) {
-  const noteId = useId();
-  const note = timesState === "data" && timesNote ? timesNote : undefined;
-  const cell = (label: string, value?: AppTimeValue) =>
-    timesState === "data"
-      ? <AppTimeCell label={label} {...value} />
-      : <AppTimeCell label={label} state={timesState} />;
   return (
     <div className="app-ui app-card is-conditions">
       <div className="app-card-head">
@@ -342,18 +410,7 @@ export function AppConditionsCard({
         <AppButton size="sm">Explore</AppButton>
       </div>
       <AppCloudBar value={cloud} state={cloudState} message={cloudMessage} onRetry={onCloudRetry} />
-      <div className="app-cells" aria-describedby={note ? noteId : undefined}>
-        {cell("SUNRISE", times.sunrise)}
-        {cell("SUNSET", times.sunset)}
-        {cell("MOONRISE", times.moonrise)}
-        {cell("MOONSET", times.moonset)}
-      </div>
-      {note && (
-        <div className="app-times-note">
-          <AppPill id={noteId} text={note} quiet info />
-          {onTimesRetry && <AppBusyAction label="Retry" busy={timesRetryBusy} onClick={onTimesRetry} describedBy={noteId} />}
-        </div>
-      )}
+      <AppEventTimes times={times} state={timesState} note={timesNote} onRetry={onTimesRetry} retryBusy={timesRetryBusy} />
     </div>
   );
 }

@@ -62,8 +62,10 @@
 .app-card-pair { display: flex; gap: var(--spacing-f13); width: min(100%, var(--container-f377)); }
 .app-card-pair > .app-card.is-mini { flex: 1 1 0; width: auto; min-width: 0; }
 .app-card.is-conditions { width: min(100%, var(--container-f377)); gap: var(--spacing-f13); }
-/* The times note sits under the four cells, centred like them. A Retry for a recoverable failure sits beside the pill, one card gap (f13) away, and wraps under it, still centred, when the two do not fit on one line (large text, a narrow card). */
-.app-times-note { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--spacing-f13); }
+/* The event times (AppEventTimes): the four cells and, under them, the note, one card gap (f13) apart, in the conditions card or alone in a sheet. */
+.app-event-times { display: grid; gap: var(--spacing-f13); }
+/* The note row: a quiet info pill, centred, under the four cells or in the moon card's body. A Retry for a recoverable failure sits beside the pill, one card gap (f13) away, and wraps under it, still centred, when the two do not fit on one line (large text, a narrow card, the moon card). */
+.app-times-note { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--spacing-f13); min-width: 0; }
 .app-card-head { display: flex; justify-content: space-between; align-items: center; gap: var(--spacing-f8); }
 
 /* Highlights feed: tonight's brightest objects on the plain card. Each row's
@@ -239,7 +241,7 @@
 .app-vis-label { white-space: nowrap; }
 
 /* Moon card */
-.app-moon-body { flex: 1; display: grid; place-items: center; }
+.app-moon-body { flex: 1; display: grid; place-items: center; min-height: 0; }
 .app-moon-img { width: var(--spacing-f89); height: var(--spacing-f89); object-fit: contain; }
 .app-moon-name { text-align: center; }
 
