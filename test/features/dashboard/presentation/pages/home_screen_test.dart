@@ -214,7 +214,7 @@ void main() {
     // The ground is the ink role (space grey nine hundred fifty), per Appendix A.
     final Scaffold scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
     expect(find.byType(AstrScreen), findsOneWidget);
-    expect(scaffold.backgroundColor, equals(AstrColors.deepSpace[950]));
+    expect(scaffold.backgroundColor, equals(AstrColors.spaceGrey[950]));
 
     // Drain any remaining timers (banner timer is 3s total)
     await tester.pump(const Duration(seconds: 2));

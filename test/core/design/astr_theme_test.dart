@@ -12,11 +12,11 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final ThemeData theme = AstrTheme.dark;
 
-  test('dark ground is deep space 950; surface and text come from the roles',
+  test('dark ground is space grey 950; surface and text come from the roles',
       () {
     expect(theme.brightness, Brightness.dark);
-    expect(theme.scaffoldBackgroundColor, AstrColors.deepSpace[950]);
-    expect(theme.canvasColor, AstrColors.deepSpace[950]);
+    expect(theme.scaffoldBackgroundColor, AstrColors.spaceGrey[950]);
+    expect(theme.canvasColor, AstrColors.spaceGrey[950]);
     expect(theme.colorScheme.surface, AstrRoles.ink);
     expect(theme.colorScheme.onSurface, AstrRoles.text);
     expect(theme.colorScheme.primary, AstrRoles.accent);
@@ -49,7 +49,7 @@ void main() {
     expect(overlay.statusBarColor!.a, 0);
     expect(overlay.statusBarIconBrightness, Brightness.light);
     expect(overlay.statusBarBrightness, Brightness.dark);
-    expect(overlay.systemNavigationBarColor, AstrColors.deepSpace[950]);
+    expect(overlay.systemNavigationBarColor, AstrColors.spaceGrey[950]);
     expect(overlay.systemNavigationBarIconBrightness, Brightness.light);
   });
 }

@@ -11,10 +11,10 @@ import 'astr_type.dart';
 /// The minimal Material theme for what Material still draws (text selection,
 /// the refresh indicator, route barriers). Screens never read it: no Theme.of.
 ///
-/// Dark only. The page ground is deep space nine hundred fifty; ink and
-/// filled surfaces are space grey nine hundred fifty ([AstrRoles.ink]).
+/// Dark only. The page ground, ink and filled surfaces are space grey nine
+/// hundred fifty ([AstrRoles.ink]).
 abstract final class AstrTheme {
-  /// The page ground, deep space nine hundred fifty.
+  /// The page ground, space grey nine hundred fifty.
   static final Color _ground = AstrColors.spaceGrey[950]!;
 
   /// The app theme, built only from the roles, type steps and radii.

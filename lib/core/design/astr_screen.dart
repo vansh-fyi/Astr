@@ -20,7 +20,7 @@ import 'astr_widgets.dart';
 /// behind everything, a fixed [header], and the [body] under it, with
 /// pull-to-refresh drawn by the system when [onRefresh] is set.
 ///
-/// The page ground is deep space nine hundred fifty (website/AGENTS.md, Colour
+/// The page ground is space grey nine hundred fifty (website/AGENTS.md, Colour
 /// roles). The system bars follow [AstrTheme.overlay]. The header sits below
 /// the top inset of the view; pages under the shell already get the top bar's
 /// extent in their MediaQuery top padding, so the header clears it too. The

@@ -1,5 +1,5 @@
 // The screen frame (website/AGENTS.md, Colour roles and Proportion): the page
-// ground is deep space 950, the system bars follow AstrTheme.overlay, content
+// ground is space grey 950, the system bars follow AstrTheme.overlay, content
 // stays clear of the top bar and the nav bar, pull-to-refresh is drawn in the
 // text role on ink, and a pushed screen's header has a 34 back tile with a 55
 // hit area, a step-3 title and a muted subtitle. Section headers are small
@@ -111,7 +111,7 @@ class _Clock {
 
 void main() {
   group('AstrScreen', () {
-    testWidgets('paints the deep space 950 ground with the background behind everything', (WidgetTester tester) async {
+    testWidgets('paints the space grey 950 ground with the background behind everything', (WidgetTester tester) async {
       const Key sky = Key('sky');
       const Key content = Key('content');
       await tester.pumpWidget(_host(const AstrScreen(
@@ -119,7 +119,7 @@ void main() {
         body: SizedBox.expand(key: content),
       )));
 
-      expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor, AstrColors.deepSpace[950]);
+      expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor, AstrColors.spaceGrey[950]);
 
       final Stack stack = tester.widget<Stack>(find.descendant(of: find.byType(Scaffold), matching: find.byType(Stack)).first);
       expect(stack.children.first, isA<Positioned>());
