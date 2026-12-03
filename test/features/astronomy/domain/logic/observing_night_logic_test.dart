@@ -52,6 +52,18 @@ void main() {
       expect(night.civilDate, DateTime(2023, 10, 26));
     });
 
+    test('pre-dawn does not evaluate the coming noon frame', () {
+      final double Function(DateTime) ordinary = scripted(ordinaryDays());
+      final DateTime priorFrameEnd = london(2023, 10, 27, 12);
+      final ObservingNight night = nightAt((DateTime utc) {
+        if (utc.isAfter(priorFrameEnd)) throw StateError('Future frame is unavailable');
+        return ordinary(utc);
+      }, london(2023, 10, 27, 4));
+
+      expect(night.civilDate, DateTime(2023, 10, 26));
+      expectAt((night as NightInterval).end, london(2023, 10, 27, 6));
+    });
+
     test('morning after sunrise shows the coming night', () {
       final double Function(DateTime) sut = scripted(ordinaryDays());
       final ObservingNight night = nightAt(sut, london(2023, 10, 27, 9));

@@ -130,6 +130,12 @@ The active JPL daily-event adapter uses the qualified time and ground-site limit
 
 The event adapter searches the nominal residual and both edges of the 25″ uncertainty envelope. It accepts a crossing when the envelope brackets the same direction within 30 seconds, the bracket stays inside eligible coverage, and the derivative remains clear of the residual-rate allowance of 0.00002°/s. Each certified crossing can survive a disjoint unresolved span. A whole-day horizon state or certified absence requires full coverage and matching topology. The ordinary Greenwich case, a disjoint geometry fault, and a cutoff after sunrise are tested through the existing JPL provider. [Runtime contract](runtime-contracts.md#phase-11-daily-events).
 
+### Qualified observing-night boundary
+
+The site-aware JPL observing service qualifies a complete observer-local noon-to-noon frame before reporting a night or polar day. It applies the daily crossing uncertainty screen to the Sun's −0.8333° altitude and preserves a separately qualified preceding night before sunrise if the coming frame cannot be calculated. The London autumn transition matches both independent solar crossings in a 25-hour frame. A clipped frame remains unsupported and an unresolved search cannot establish polar day.
+
+The same daily certification handles a stored fixed J2000 direction at −34′. The Greenwich and Quito comparisons use the reference's adopted mathematical horizon convention and the shared WGS84 height and UTC-as-UT1 policy. The fixed direction requires Earth reception coverage and uses its catalogue coordinates without proper-motion or parallax correction. See the [event qualification ledger](data/astronomy-phase-11-event-qualification.json) for inputs, comparisons and bounds.
+
 ## Required acceptance sequence
 
 1. Freeze input/output conventions: canonical target/centre, UTC input and explicit internal time scales, frame and epoch, observer elevation provenance, geometric/apparent coordinates, refraction policy, event horizon definition and typed unavailable/no-event outcomes. Resolve the catalogue identity and observer contracts rather than introducing parallel ones.

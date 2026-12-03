@@ -5,13 +5,29 @@ import '../entities/celestial_body.dart';
 import '../entities/observing_night.dart';
 
 /// Qualified observing operations on an explicitly identified observer site.
-// Trajectory, night and phase operations join this interface in later migration plans.
-// ignore: one_member_abstracts
 abstract interface class IQualifiedObservingEphemeris {
   /// The observer-local civil day that contains [instant].
   Future<AstronomyOutcome<DailyAstronomyEvents>> dailyEvents({
     required CelestialBody body,
     required DateTime instant,
+    required AstronomyObserverSite site,
+  });
+
+  /// Standard events for stored J2000 right ascension and declination in degrees.
+  Future<AstronomyOutcome<DailyAstronomyEvents>> fixedDailyEvents({
+    required double ra,
+    required double dec,
+    required DateTime instant,
+    required AstronomyObserverSite site,
+  });
+
+  Future<AstronomyOutcome<ObservingNight>> observingNightAtSite({
+    required DateTime instant,
+    required AstronomyObserverSite site,
+  });
+
+  Future<AstronomyOutcome<ObservingNight>> observingNightForSite({
+    required DateTime civilDate,
     required AstronomyObserverSite site,
   });
 }

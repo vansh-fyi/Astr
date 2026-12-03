@@ -21,13 +21,28 @@ ObservingNight observingNightFrom({
     end: frameEnd.toUtc(),
   );
   final List<HorizonEvent> found = events is EventsFound ? events.events : const <HorizonEvent>[];
-  final HorizonEvent? sunset = found.where((HorizonEvent e) => e.kind == HorizonEventKind.set).firstOrNull;
-  final DateTime? start = sunset != null
-      ? tz.TZDateTime.from(sunset.utc, zone)
-      : (sunAltitude(frameStart.toUtc()) > sunEventAltitudeDegrees ? null : frameStart);
+  return observingNightFromCrossings(
+    zone: zone,
+    civilDate: date,
+    crossings: found,
+    startsBelow: sunAltitude(frameStart.toUtc()) <= sunEventAltitudeDegrees,
+  );
+}
+
+/// Builds the night only from crossings of a fully qualified noon frame.
+ObservingNight observingNightFromCrossings({
+  required tz.Location zone,
+  required DateTime civilDate,
+  required Iterable<HorizonEvent> crossings,
+  required bool startsBelow,
+}) {
+  final DateTime date = DateTime(civilDate.year, civilDate.month, civilDate.day);
+  final (DateTime frameStart, DateTime frameEnd) = ObservingNight.frame(zone, date);
+  final HorizonEvent? sunset = crossings.where((HorizonEvent e) => e.kind == HorizonEventKind.set).firstOrNull;
+  final DateTime? start = sunset != null ? tz.TZDateTime.from(sunset.utc, zone) : (startsBelow ? frameStart : null);
   if (start == null) return NoNight(civilDate: date, frameStart: frameStart, frameEnd: frameEnd);
   final HorizonEvent? sunrise =
-      found.where((HorizonEvent e) => e.kind == HorizonEventKind.rise && e.utc.isAfter(start.toUtc())).firstOrNull;
+      crossings.where((HorizonEvent e) => e.kind == HorizonEventKind.rise && e.utc.isAfter(start.toUtc())).firstOrNull;
   return NightInterval(
     civilDate: date,
     frameStart: frameStart,
@@ -39,6 +54,14 @@ ObservingNight observingNightFrom({
   );
 }
 
+/// Before local noon, the preceding frame owns any night yet to end.
+({DateTime today, DateTime? preceding}) observingNightDates(tz.Location zone, DateTime instant) {
+  final tz.TZDateTime local = tz.TZDateTime.from(instant, zone);
+  final DateTime today = DateTime(local.year, local.month, local.day);
+  final DateTime? preceding = local.hour < 12 ? DateTime(local.year, local.month, local.day - 1) : null;
+  return (today: today, preceding: preceding);
+}
+
 /// The night containing [instant], or the coming night when [instant] is in
 /// daylight: before local noon, last night if it has not ended yet.
 ObservingNight observingNightAt({
@@ -46,12 +69,10 @@ ObservingNight observingNightAt({
   required DateTime instant,
   required double Function(DateTime utc) sunAltitude,
 }) {
-  final tz.TZDateTime local = tz.TZDateTime.from(instant, zone);
-  final DateTime today = DateTime(local.year, local.month, local.day);
-  final ObservingNight tonight = observingNightFrom(zone: zone, civilDate: today, sunAltitude: sunAltitude);
-  if (!instant.isBefore(tonight.frameStart)) return tonight;
-  final ObservingNight lastNight = observingNightFrom(
-      zone: zone, civilDate: DateTime(today.year, today.month, today.day - 1), sunAltitude: sunAltitude);
-  if (lastNight case final NightInterval night when instant.isBefore(night.end)) return night;
-  return tonight;
+  final (:DateTime today, :DateTime? preceding) = observingNightDates(zone, instant);
+  if (preceding != null) {
+    final ObservingNight lastNight = observingNightFrom(zone: zone, civilDate: preceding, sunAltitude: sunAltitude);
+    if (lastNight case final NightInterval night when instant.isBefore(night.end)) return night;
+  }
+  return observingNightFrom(zone: zone, civilDate: today, sunAltitude: sunAltitude);
 }
