@@ -8,7 +8,11 @@ import { AppToggle } from "./app-toggle";
 import { AppTextField } from "./app-text-field";
 import { AppNavBar, type NavTab } from "./app-nav-bar";
 import { TIME, TONE_LABEL, dartTone, type Tone } from "./tokens";
-import { AppCloudCoverGraph, AppConditionsGraph } from "./app-graphs";
+import { AppCloudCoverGraph, AppConditionsGraph, AppLegend } from "./app-graphs";
+import { AppGraphFrame } from "./app-graph-chrome";
+import { AppBusyAction, AppStatus, type StatusKind } from "./app-feedback";
+import { AppPill } from "./app-foundations";
+import { MOON_RISE_MINUTES } from "@/lib/viz-data";
 import { AppObjectGraph } from "./app-object-graph";
 import { AppStage, AppCloudBar, AppConditionsCard, AppFrame, AppHeroRegion, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type AppTimeValue, type SkyStateKey, moonPhase } from "./app-widgets";
 
@@ -123,6 +127,105 @@ function ConditionsCardPreview({ v }: { v: Values }) {
       onTimesRetry={shown.retry ? () => setRetrying(true) : undefined}
       timesRetryBusy={Boolean(v.busy) || retrying}
     />
+  );
+}
+
+/**
+ * The Atmospherics sheet's graph region for one example night: the legend, then the plot frame holding the graph or
+ * the night's one local status, then a pill under the frame when the Moon's curve alone is missing. The night is the
+ * required plot, so its outcomes replace the plot inside the frame; the Moon's curve and its rises are separate
+ * layers, so they never do. Each status is the app's words (`AtmosphericsSheet.nightStatus`). Only a recoverable
+ * failure offers Retry. The fixtures are controlled inputs on the example night, not a calculation.
+ */
+type GraphStatus = { kind: StatusKind; title: string; detail?: string; retry?: boolean };
+const NIGHT_DETAIL = "The graph could not be calculated for this place and night.";
+const GRAPH_STATUS: Record<string, GraphStatus> = {
+  loading: { kind: "loading", title: "Reading the night" },
+  polar: { kind: "empty", title: "No night on this date", detail: "The Sun does not set here on this date, so there is no night to plot." },
+  unsupported: { kind: "unavailable", title: "Date not supported" },
+  height: { kind: "unavailable", title: "Verified observer height required" },
+  failed: { kind: "error", title: "Night unavailable", detail: NIGHT_DETAIL, retry: true },
+  "failed-final": { kind: "error", title: "Night unavailable", detail: NIGHT_DETAIL },
+};
+const CURVE_NOTE: Record<string, string> = { unsupported: "Moon altitude not supported for this date", failed: "Moon altitude unavailable" };
+const GRAPH_LEGEND = [{ label: "CLOUD COVER", kind: "cloud" }, { label: "MOON", kind: "moon" }, { label: "PRIME VIEW", kind: "prime" }, { label: "NOW", kind: "now" }] as const;
+const dartString = (t: string): string => (t.includes("'") ? `"${t}"` : `'${t}'`);
+const graphReact = (v: Values): string => {
+  const status = GRAPH_STATUS[String(v.state)];
+  if (status) {
+    const detail = status.detail ? ` detail="${status.detail}"` : "";
+    const retry = status.retry ? ` actionLabel="Retry" onAction={retry}${v.busy ? " actionBusy" : ""}` : "";
+    return `<AppGraphFrame>\n  <AppStatus kind="${status.kind}" title="${status.title}"${detail}${retry} />\n</AppGraphFrame>`;
+  }
+  const off = ["cloud", "prime", "now"].filter((k) => !v[k]);
+  if (v.curve !== "drawn") off.push("moon");
+  const layers = off.length ? ` layers={{ ${off.map((k) => `${k}: false`).join(", ")} }}` : "";
+  const rises = v.rise === "certified" ? "" : " moonRises={[]}";
+  const graph = `<AppGraphFrame>\n  <AppConditionsGraph${layers}${rises} />\n</AppGraphFrame>`;
+  const note = CURVE_NOTE[String(v.curve)];
+  if (!note) return graph;
+  const retry = v.curve === "failed" ? `\n  <AppBusyAction label="Retry" describedBy="moon-note" onClick={retry}${v.busy ? " busy" : ""} />` : "";
+  return `${graph}\n<div className="app-times-note">\n  <AppPill info quiet id="moon-note" text="${note}" />${retry}\n</div>`;
+};
+const graphFlutter = (v: Values): string => {
+  const status = GRAPH_STATUS[String(v.state)];
+  if (status) {
+    const detail = status.detail ? `\n    detail: ${dartString(status.detail)},` : "";
+    const retry = status.retry ? `\n    actionLabel: 'Retry',\n    onAction: retry,${v.busy ? "\n    actionBusy: true," : ""}` : "";
+    return `// The frame grows with the text scale so the words stay readable at 200%.\nAstrGraphFrame(\n  height: math.max(AstrGraph.height, textScaler.scale(AstrGraph.height)),\n  child: AstrStatus(\n    kind: AstrStatusKind.${status.kind},\n    title: ${dartString(status.title)},${detail}${retry}\n  ),\n)`;
+  }
+  const args = [
+    v.cloud && "cloudCoverData: hourly",
+    v.curve === "drawn" && "moonCurve: curve",
+    v.rise === "certified" && "moonRises: rises, // certified rises only",
+    v.prime && "primeViewWindow: window",
+  ].filter(Boolean) as string[];
+  const graph = `AstrGraphFrame(\n  child: ConditionsGraph(\n${args.map((a) => `    ${a}`).join("\n")}${args.length ? "\n" : ""}    startTime: start,\n    endTime: end,\n    location: place,\n  ),\n)${v.now ? "" : "\n// the NOW marker draws only when now is inside [start, end]"}`;
+  const note = CURVE_NOTE[String(v.curve)];
+  if (!note) return graph;
+  const retry = v.curve === "failed" ? `\n    AstrBusyAction(label: 'Retry', busy: ${v.busy ? "true" : "retrying"}, onPressed: retry),` : "";
+  return `${graph}\nWrap(\n  alignment: WrapAlignment.center,\n  crossAxisAlignment: WrapCrossAlignment.center,\n  spacing: AstrSpace.f13,\n  runSpacing: AstrSpace.f13,\n  children: <Widget>[\n    AstrPill(${dartString(note)}, quiet: true, info: true),${retry}\n  ],\n)`;
+};
+
+/**
+ * The graph region preview. A recoverable failure's Retry works, for the night and for the Moon's curve: pressed, it
+ * stays in place with its label and the words, disabled and announced as in progress, until an example reply after
+ * TIME.f144 (a stand-in for the calculation, not a motion step). The plot then replaces the status, or the curve
+ * replaces the pill, quietly. With Retry in progress on, the busy state is held for inspection.
+ */
+function ConditionsGraphPreview({ v }: { v: Values }) {
+  const noteId = useId();
+  const [retrying, setRetrying] = useState(false);
+  const [recovered, setRecovered] = useState(false);
+  useEffect(() => {
+    if (!retrying) return;
+    const reply = window.setTimeout(() => { setRetrying(false); setRecovered(true); }, TIME.f144);
+    return () => window.clearTimeout(reply);
+  }, [retrying]);
+  const status = recovered ? undefined : GRAPH_STATUS[String(v.state)];
+  const curve = recovered && v.curve === "failed" ? "drawn" : String(v.curve);
+  const busy = Boolean(v.busy) || retrying;
+  const note = status ? undefined : CURVE_NOTE[curve];
+  return (
+    <div className="app-ui app-graph-region">
+      <AppLegend items={[...GRAPH_LEGEND]} />
+      <AppGraphFrame>
+        {status ? (
+          <AppStatus kind={status.kind} title={status.title} detail={status.detail} actionLabel={status.retry ? "Retry" : undefined} onAction={status.retry ? () => setRetrying(true) : undefined} actionBusy={busy} />
+        ) : (
+          <AppConditionsGraph
+            layers={{ cloud: Boolean(v.cloud), moon: curve === "drawn", prime: Boolean(v.prime), now: Boolean(v.now) }}
+            moonRises={v.rise === "certified" ? [MOON_RISE_MINUTES] : []}
+          />
+        )}
+      </AppGraphFrame>
+      {note && (
+        <div className="app-times-note">
+          <AppPill info quiet id={noteId} text={note} />
+          {curve === "failed" && <AppBusyAction label="Retry" describedBy={noteId} busy={busy} onClick={() => setRetrying(true)} />}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -457,23 +560,20 @@ const CONFIGS: Record<string, Config> = {
   },
   "conditions-graph": {
     controls: [
+      { kind: "segment", key: "state", label: "Night", options: [{ value: "data", label: "Night" }, { value: "loading", label: "Loading" }, { value: "polar", label: "No night" }, { value: "unsupported", label: "Date not supported" }, { value: "height", label: "Height required" }, { value: "failed", label: "Failed, recoverable" }, { value: "failed-final", label: "Failed, not recoverable" }] },
+      { kind: "segment", key: "rise", label: "Moon rise", options: [{ value: "certified", label: "Certified" }, { value: "uncertified", label: "Not certified" }] },
+      { kind: "segment", key: "curve", label: "Moon altitude", options: [{ value: "drawn", label: "Drawn" }, { value: "unsupported", label: "Not supported" }, { value: "failed", label: "Failed, recoverable" }] },
       { kind: "toggle", key: "cloud", label: "Cloud cover" },
-      { kind: "toggle", key: "moon", label: "Moon altitude" },
-      { kind: "toggle", key: "moonRise", label: "Moon rise" },
       { kind: "toggle", key: "prime", label: "Prime view" },
       { kind: "toggle", key: "now", label: "Now" },
+      { kind: "toggle", key: "busy", label: "Retry in progress" },
     ],
-    initial: { cloud: true, moon: true, moonRise: true, prime: true, now: true },
+    initial: { state: "data", rise: "certified", curve: "drawn", cloud: true, prime: true, now: true, busy: false },
     column: true,
-    preview: (v) => <AppConditionsGraph layers={{ cloud: Boolean(v.cloud), moon: Boolean(v.moon), moonRise: Boolean(v.moonRise), prime: Boolean(v.prime), now: Boolean(v.now) }} />,
-    react: (v) => {
-      const off = ["cloud", "moon", "moonRise", "prime", "now"].filter((k) => !v[k]);
-      return off.length ? `<AppConditionsGraph layers={{ ${off.map((k) => `${k}: false`).join(", ")} }} />` : "<AppConditionsGraph />";
-    },
-    flutter: (v) => {
-      const args = [v.cloud && "cloudCoverData: hourly", v.moon && "moonCurve: curve", v.moonRise && v.moon && "moonRiseTime: rise", v.prime && "primeViewWindow: window"].filter(Boolean) as string[];
-      return `ConditionsGraph(\n${args.map((a) => `  ${a},`).join("\n")}\n  startTime: start,\n  endTime: end,\n)${v.now ? "" : "\n// the NOW marker draws only when now is inside [start, end]"}`;
-    },
+    // A new choice starts a fresh example, so a recovered Retry does not carry over.
+    preview: (v) => <ConditionsGraphPreview key={`${v.state}-${v.curve}-${v.busy}`} v={v} />,
+    react: graphReact,
+    flutter: graphFlutter,
   },
   "object-graph": {
     controls: [

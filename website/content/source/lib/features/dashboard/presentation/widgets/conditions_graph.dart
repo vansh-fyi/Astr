@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/design/astr_graph.dart';
@@ -11,14 +12,18 @@ import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/domain/entities/observer_timezone.dart';
 import '../../domain/entities/hourly_forecast.dart';
 
-/// The night's cloud cover, Moon curve, moonrise, Prime View and Now marker
-/// on the shared graph chrome. The time axis reads in the observed place's
-/// time zone when [location] is given, never the phone's.
+/// The night's cloud cover, Moon curve, moonrise markers, Prime View and Now
+/// marker on the shared graph chrome. The time axis reads in the observed
+/// place's time zone when [location] is given, never the phone's.
+///
+/// The axes span [startTime] to [endTime] and the altitude scale is fixed at
+/// 0° to 90°, so every layer is optional: a missing layer or marker leaves the
+/// axes, the time labels and the other layers where they are (D-04, D-07).
 class ConditionsGraph extends StatelessWidget {
   const ConditionsGraph(
       {super.key,
       this.themeColor,
-      this.moonRiseTime,
+      this.moonRises = const <DateTime>[],
       this.moonCurve,
       this.cloudCoverData,
       required this.startTime,
@@ -36,6 +41,13 @@ class ConditionsGraph extends StatelessWidget {
               '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}')
           .toList();
 
+  /// The rises drawn: those strictly inside the night, in time order.
+  static List<DateTime> risesInside(List<DateTime> rises, DateTime startTime, DateTime endTime) =>
+      <DateTime>[
+        for (final DateTime t in rises)
+          if (t.isAfter(startTime) && t.isBefore(endTime)) t
+      ]..sort();
+
   static List<DateTime> _axisTimes(
           DateTime startTime, DateTime endTime, GeoLocation? location) =>
       List<DateTime>.generate(_labelIntervals + 1, (int i) {
@@ -47,7 +59,15 @@ class ConditionsGraph extends StatelessWidget {
       });
 
   final Color? themeColor;
-  final DateTime? moonRiseTime;
+
+  /// Certified moonrises, each drawn at its own time when it falls inside the
+  /// night. A standard rise is the Moon's centre crossing its event altitude,
+  /// which is below 0° geometric (planets-sky.mdx, D-05), so a marker can sit
+  /// where the curve is still on the baseline; it never moves the curve or the
+  /// scale. An uncertified rise is left out, never estimated.
+  final List<DateTime> moonRises;
+
+  /// Geometric altitude in degrees, drawn floored at 0°.
   final List<GraphPoint>? moonCurve;
   final List<HourlyForecast>? cloudCoverData;
   final DateTime startTime;
@@ -66,7 +86,7 @@ class ConditionsGraph extends StatelessWidget {
                   // constraints (the sheet's centred Column), painting nothing.
                   size: Size.infinite,
                   painter: _ConditionsGraphPainter(
-                      moonRiseTime: moonRiseTime,
+                      moonRises: moonRises,
                       moonCurve: moonCurve,
                       cloudCoverData: cloudCoverData,
                       startTime: startTime,
@@ -80,7 +100,7 @@ class ConditionsGraph extends StatelessWidget {
 
 class _ConditionsGraphPainter extends CustomPainter {
   _ConditionsGraphPainter(
-      {this.moonRiseTime,
+      {required this.moonRises,
       this.moonCurve,
       this.cloudCoverData,
       required this.startTime,
@@ -90,7 +110,7 @@ class _ConditionsGraphPainter extends CustomPainter {
       required this.pulse});
   static const double _zenith = 90;
   static const double _percent = 100;
-  final DateTime? moonRiseTime;
+  final List<DateTime> moonRises;
   final List<GraphPoint>? moonCurve;
   final List<HourlyForecast>? cloudCoverData;
   final DateTime startTime;
@@ -115,11 +135,9 @@ class _ConditionsGraphPainter extends CustomPainter {
         ..clipRect(Offset.zero & plot);
       _drawCloudCover(canvas, plot.width, plot.height);
       _drawMoonCurve(canvas, plot.width, plot.height);
-      if (moonRiseTime != null &&
-          moonRiseTime!.isAfter(startTime) &&
-          moonRiseTime!.isBefore(endTime)) {
+      for (final DateTime rise in ConditionsGraph.risesInside(moonRises, startTime, endTime)) {
         AstrGraph.paintMoonRise(canvas,
-            x: _x(moonRiseTime!, plot.width),
+            x: _x(rise, plot.width),
             labelY: plot.height * AstrGraph.cloudLabelRow,
             bottom: plot.height);
       }
@@ -211,7 +229,7 @@ class _ConditionsGraphPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ConditionsGraphPainter old) =>
       pulse != old.pulse ||
-      moonRiseTime != old.moonRiseTime ||
+      !listEquals(moonRises, old.moonRises) ||
       moonCurve != old.moonCurve ||
       cloudCoverData != old.cloudCoverData ||
       startTime != old.startTime ||

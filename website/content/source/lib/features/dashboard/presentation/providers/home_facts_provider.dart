@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/error/failure.dart';
@@ -127,61 +128,6 @@ final FutureProvider<CurrentInput<DayEventSlots>> dayEventSlotsResultProvider =
 /// is never shown under the new one.
 final Provider<CurrentInput<DayEventSlots>> dayEventSlotsStateProvider = Provider<CurrentInput<DayEventSlots>>(
     (Ref ref) => settledForKey(ref.watch(dayEventSlotsResultProvider), ref.watch(dayEventSlotsInputKeyProvider)));
-
-/// Sunrise, sunset, moonrise and moonset on the observer's civil date, in the
-/// place's time zone, from the coordinate-only compatibility call. A null
-/// time means the calculated day has no such event; an incomplete day fails.
-/// The Atmospherics sheet still reads this projection until its own Phase 11
-/// plan moves it to [DayEventSlots]; the conditions card and the celestial
-/// detail sheet read [DayEventSlots].
-class DayEvents extends Equatable {
-  const DayEvents({this.sunrise, this.sunset, this.moonrise, this.moonset});
-
-  final DateTime? sunrise;
-  final DateTime? sunset;
-  final DateTime? moonrise;
-  final DateTime? moonset;
-
-  @override
-  List<Object?> get props => <Object?>[sunrise, sunset, moonrise, moonset];
-}
-
-/// The horizon events' identity: the place and its local calendar date,
-/// which is all `calculateRiseSetTransit` searches.
-final Provider<ObserverInputKey?> dayEventsInputKeyProvider = Provider<ObserverInputKey?>((Ref ref) {
-  final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
-  if (observer == null) return null;
-  return ObserverInputKey.fromContext(observer, model: 'day-events-v1', instant: observerCivilDate(observer));
-});
-
-/// The Sun's and Moon's events for the current key. A failed calculation is a
-/// failure, never "no rise or set".
-final FutureProvider<CurrentInput<DayEvents>> dayEventsResultProvider =
-    FutureProvider<CurrentInput<DayEvents>>((Ref ref) async {
-  final ObserverInputKey? key = ref.watch(dayEventsInputKeyProvider);
-  final AstrContext? observer = ref.read(astrContextProvider).asData?.value;
-  if (key == null || observer == null) return const CurrentInput<DayEvents>.pending(null);
-  final IObservingEphemeris ephemeris = ref.watch(observingEphemerisProvider);
-  try {
-    Future<Map<String, DateTime?>> events(CelestialBody body) => ephemeris.calculateRiseSetTransit(
-        body: body,
-        date: observer.selectedDate,
-        lat: observer.location.latitude,
-        long: observer.location.longitude);
-    final Map<String, DateTime?> sun = await events(CelestialBody.sun);
-    final Map<String, DateTime?> moon = await events(CelestialBody.moon);
-    return CurrentInput<DayEvents>.ready(
-      key,
-      DayEvents(sunrise: sun['rise'], sunset: sun['set'], moonrise: moon['rise'], moonset: moon['set']),
-      availability: Availability.available,
-    );
-  } on Object catch (error) {
-    return CurrentInput<DayEvents>.failed(key, error, availability: Availability.unavailable);
-  }
-});
-
-final Provider<CurrentInput<DayEvents>> dayEventsStateProvider = Provider<CurrentInput<DayEvents>>((Ref ref) =>
-    settledForKey(ref.watch(dayEventsResultProvider), ref.watch(dayEventsInputKeyProvider)));
 
 /// The observing night's identity: the place and the observing frame.
 final Provider<ObserverInputKey?> observingNightInputKeyProvider = Provider<ObserverInputKey?>((Ref ref) {
@@ -326,25 +272,22 @@ final Provider<CurrentInput<MoonPhaseInfo>> moonPhaseStateProvider = Provider<Cu
     (Ref ref) => settledForKey(ref.watch(moonPhaseResultProvider), ref.watch(moonPhaseInputKeyProvider)));
 
 /// The Moon over the observing night: its altitude curve from sunset to
-/// sunrise and its rise inside the night, if any. The same ephemeris calls
-/// as the visibility graph; it never waits for weather or the zone.
+/// sunrise, for the Prime View. The same ephemeris calls as the visibility
+/// graph; it never waits for weather or the zone. The Conditions graph draws
+/// its own typed curve and rise markers ([nightPlotMoonResultProvider],
+/// [nightPlotMoonRisesResultProvider]), so a rise that cannot be certified
+/// never removes this curve.
 class NightMoon {
-  const NightMoon({required this.curve, this.rise});
+  const NightMoon({required this.curve});
 
   /// No night: nothing to plot.
-  const NightMoon.noNight()
-      : curve = const <GraphPoint>[],
-        rise = null;
+  const NightMoon.noNight() : curve = const <GraphPoint>[];
 
   final List<GraphPoint> curve;
-
-  /// The moonrise between sunset and sunrise; null when the Moon does not
-  /// rise during the night.
-  final DateTime? rise;
 }
 
-/// The night's Moon for the observing-night key. A failed calculation is a
-/// failure, never a Moon below the horizon.
+/// The night's Moon curve for the observing-night key. A failed calculation is
+/// a failure, never a Moon below the horizon.
 final FutureProvider<CurrentInput<NightMoon>> nightMoonResultProvider =
     FutureProvider<CurrentInput<NightMoon>>((Ref ref) async {
   final ObserverInputKey? key = ref.watch(observingNightInputKeyProvider);
@@ -363,17 +306,7 @@ final FutureProvider<CurrentInput<NightMoon>> nightMoonResultProvider =
         lat: key.latitude,
         long: key.longitude,
         duration: value.end.difference(value.start));
-    DateTime? rise;
-    // The night spans two civil dates; the rise can fall on either.
-    for (final DateTime date in <DateTime>[value.start, value.end]) {
-      final DateTime? t = (await ephemeris.calculateRiseSetTransit(
-          body: CelestialBody.moon, date: date, lat: key.latitude, long: key.longitude))['rise'];
-      if (t != null && !t.isBefore(value.start) && !t.isAfter(value.end)) {
-        rise = t;
-        break;
-      }
-    }
-    return CurrentInput<NightMoon>.ready(key, NightMoon(curve: curve, rise: rise), availability: Availability.available);
+    return CurrentInput<NightMoon>.ready(key, NightMoon(curve: curve), availability: Availability.available);
   } on Object catch (error) {
     return CurrentInput<NightMoon>.failed(key, error, availability: Availability.unavailable);
   }
@@ -381,3 +314,149 @@ final FutureProvider<CurrentInput<NightMoon>> nightMoonResultProvider =
 
 final Provider<CurrentInput<NightMoon>> nightMoonStateProvider = Provider<CurrentInput<NightMoon>>(
     (Ref ref) => settledForKey(ref.watch(nightMoonResultProvider), ref.watch(observingNightInputKeyProvider)));
+
+/// The Conditions graph's identity: the place, its IANA zone, the effective
+/// WGS84 height and its source, and the observing frame. A minute tick is not
+/// a new key; another night, place, zone or height is, and is pending in the
+/// same frame.
+final Provider<ObserverInputKey?> nightPlotInputKeyProvider = Provider<ObserverInputKey?>((Ref ref) {
+  final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
+  final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
+  if (observer == null || site == null) return null;
+  return ObserverInputKey.fromAstronomySite(site,
+      model: 'night-plot-v1',
+      effectiveHeight: const JplOperationCoverage().effectiveHeight(site),
+      instant: observingFrameDate(observer),
+      identity: site.timeZoneId);
+});
+
+/// How available a typed outcome is: computed, outside the supported dates,
+/// or not available (a height requirement or a failure).
+Availability _availabilityOf<T>(AstronomyOutcome<T> outcome) => switch (outcome) {
+      AstronomyComputed<T>() => Availability.available,
+      AstronomyDateUnsupported<T>() => Availability.missingCoverage,
+      _ => Availability.unavailable,
+    };
+
+/// The Conditions graph's required plot (D-03, D-10, D-13): the typed observing
+/// night on the shared site, from the qualified observing boundary. Its axes
+/// span this night, so a night that does not occur (polar day), a date outside
+/// the supported range, a verified-height requirement and a failure each keep
+/// their own outcome for the graph's local status. An exception that escapes
+/// the boundary is a calculation failure without Retry.
+final FutureProvider<CurrentInput<AstronomyOutcome<ObservingNight>>> nightPlotResultProvider =
+    FutureProvider<CurrentInput<AstronomyOutcome<ObservingNight>>>((Ref ref) async {
+  final ObserverInputKey? key = ref.watch(nightPlotInputKeyProvider);
+  final AstrContext? observer = ref.read(astrContextProvider).asData?.value;
+  final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
+  if (key == null || observer == null || site == null) {
+    return const CurrentInput<AstronomyOutcome<ObservingNight>>.pending(null);
+  }
+  final IQualifiedObservingEphemeris ephemeris = ref.watch(qualifiedObservingEphemerisProvider);
+  AstronomyOutcome<ObservingNight> night;
+  try {
+    night = await ephemeris.observingNightAtSite(instant: observer.selectedDate, site: site);
+  } on Object catch (error) {
+    night = AstronomyFailure<ObservingNight>(AstronomyFailureKind.calculation, recoverable: false, cause: error);
+  }
+  return CurrentInput<AstronomyOutcome<ObservingNight>>.ready(key, night, availability: _availabilityOf(night));
+});
+
+/// The settled night for the current key; a late reply for a superseded key
+/// is never shown under the new one.
+final Provider<CurrentInput<AstronomyOutcome<ObservingNight>>> nightPlotStateProvider =
+    Provider<CurrentInput<AstronomyOutcome<ObservingNight>>>(
+        (Ref ref) => settledForKey(ref.watch(nightPlotResultProvider), ref.watch(nightPlotInputKeyProvider)));
+
+/// The night interval of a settled night outcome, or null for no night, a
+/// pending night or a night that was not calculated.
+NightInterval? nightPlotInterval(CurrentInput<AstronomyOutcome<ObservingNight>> night) => switch (night.value) {
+      AstronomyComputed<ObservingNight>(:final NightInterval value) => value,
+      _ => null,
+    };
+
+/// The Moon's geometric altitude over the night (D-07), a whole-night claim on
+/// the same site: computed, or why not (D-13). It is a layer of the night plot,
+/// keyed like it, so it never waits for the rise markers or the weather, and
+/// its absence leaves the axes, the cloud and the certified markers in place.
+/// Null for a night that has no interval to plot.
+final FutureProvider<CurrentInput<AstronomyOutcome<AstronomyTrajectory>>> nightPlotMoonResultProvider =
+    FutureProvider<CurrentInput<AstronomyOutcome<AstronomyTrajectory>>>((Ref ref) async {
+  final ObserverInputKey? key = ref.watch(nightPlotInputKeyProvider);
+  final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
+  final CurrentInput<AstronomyOutcome<ObservingNight>> night = await ref.watch(nightPlotResultProvider.future);
+  if (key == null || site == null || night.key != key) {
+    return CurrentInput<AstronomyOutcome<AstronomyTrajectory>>.pending(key);
+  }
+  final NightInterval? interval = nightPlotInterval(night);
+  if (interval == null) return CurrentInput<AstronomyOutcome<AstronomyTrajectory>>.ready(key, null);
+  final IQualifiedObservingEphemeris ephemeris = ref.watch(qualifiedObservingEphemerisProvider);
+  AstronomyOutcome<AstronomyTrajectory> curve;
+  try {
+    curve = await ephemeris.altitudeTrajectory(
+        body: CelestialBody.moon, start: interval.start, end: interval.end, site: site);
+  } on Object catch (error) {
+    curve = AstronomyFailure<AstronomyTrajectory>(AstronomyFailureKind.calculation, recoverable: false, cause: error);
+  }
+  return CurrentInput<AstronomyOutcome<AstronomyTrajectory>>.ready(key, curve, availability: _availabilityOf(curve));
+});
+
+final Provider<CurrentInput<AstronomyOutcome<AstronomyTrajectory>>> nightPlotMoonStateProvider =
+    Provider<CurrentInput<AstronomyOutcome<AstronomyTrajectory>>>(
+        (Ref ref) => settledForKey(ref.watch(nightPlotMoonResultProvider), ref.watch(nightPlotInputKeyProvider)));
+
+/// The Moon's certified rises inside the night, in time order (D-04, D-07).
+/// The night spans the place's local civil dates of its start and end, so
+/// each date's typed Moon day is asked for, and only the certified rise
+/// crossings that fall inside the night are kept. A date that is unsupported,
+/// needs a verified height, failed or left the rise indeterminate adds no
+/// marker and removes none that another date certified. A standard rise is a
+/// crossing of the Moon's event altitude, below 0° geometric, so a marker can
+/// sit where the geometric curve is still on the baseline. Availability is
+/// partial when any date could not settle its rise.
+final FutureProvider<CurrentInput<List<DateTime>>> nightPlotMoonRisesResultProvider =
+    FutureProvider<CurrentInput<List<DateTime>>>((Ref ref) async {
+  final ObserverInputKey? key = ref.watch(nightPlotInputKeyProvider);
+  final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
+  final CurrentInput<AstronomyOutcome<ObservingNight>> night = await ref.watch(nightPlotResultProvider.future);
+  if (key == null || site == null || night.key != key) return CurrentInput<List<DateTime>>.pending(key);
+  final NightInterval? interval = nightPlotInterval(night);
+  if (interval == null) return CurrentInput<List<DateTime>>.ready(key, const <DateTime>[]);
+  final IQualifiedObservingEphemeris ephemeris = ref.watch(qualifiedObservingEphemerisProvider);
+  final List<DateTime> instants = <DateTime>[interval.start];
+  try {
+    final tz.Location zone = tz.getLocation(site.timeZoneId);
+    final tz.TZDateTime first = tz.TZDateTime.from(interval.start, zone);
+    final tz.TZDateTime last = tz.TZDateTime.from(interval.end, zone);
+    if (first.year != last.year || first.month != last.month || first.day != last.day) instants.add(interval.end);
+  } on Object {
+    // An unresolved zone: the boundary reports it on the first date.
+  }
+  Future<AstronomyOutcome<DailyAstronomyEvents>> day(DateTime instant) async {
+    try {
+      return await ephemeris.dailyEvents(body: CelestialBody.moon, instant: instant, site: site);
+    } on Object catch (error) {
+      return AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.calculation, recoverable: false, cause: error);
+    }
+  }
+
+  final List<AstronomyOutcome<DailyAstronomyEvents>> days =
+      await Future.wait(<Future<AstronomyOutcome<DailyAstronomyEvents>>>[for (final DateTime t in instants) day(t)]);
+  bool inside(DateTime t) => !t.isBefore(interval.start) && !t.isAfter(interval.end);
+  final List<DateTime> rises = <DateTime>[
+    for (final AstronomyOutcome<DailyAstronomyEvents> o in days)
+      if (o
+          case AstronomyComputed<DailyAstronomyEvents>(
+            value: DailyAstronomyEvents(rise: final AstronomyEventCrossings slot)
+          ))
+        for (final AstronomyCrossing c in slot.crossings)
+          if (inside(c.utc)) c.utc,
+  ]..sort();
+  final bool settled = days.every((AstronomyOutcome<DailyAstronomyEvents> o) =>
+      o is AstronomyComputed<DailyAstronomyEvents> && o.value.rise is! AstronomyEventIndeterminate);
+  return CurrentInput<List<DateTime>>.ready(key, List<DateTime>.unmodifiable(rises),
+      availability: settled ? Availability.available : Availability.partial);
+});
+
+final Provider<CurrentInput<List<DateTime>>> nightPlotMoonRisesStateProvider = Provider<CurrentInput<List<DateTime>>>(
+    (Ref ref) => settledForKey(ref.watch(nightPlotMoonRisesResultProvider), ref.watch(nightPlotInputKeyProvider)));

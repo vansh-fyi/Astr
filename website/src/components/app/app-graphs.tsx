@@ -70,17 +70,22 @@ function GraphDefs() {
 export interface GraphLayers {
   cloud?: boolean;
   moon?: boolean;
-  moonRise?: boolean;
   prime?: boolean;
   now?: boolean;
 }
 
 /**
- * ConditionsGraph: grid, a smoothed cloud area, the moon's altitude area, the moon rise marker, the prime view
+ * ConditionsGraph: grid, a smoothed cloud area, the moon's altitude area, the moon rise markers, the prime view
  * window and the NOW marker. Colours are stops at Pogson opacity steps; sizes are Fibonacci numbers.
+ *
+ * The axes span the night and the altitude scale is fixed at 0° to 90°, so every layer is optional and a missing one
+ * leaves the rest where it is. `moonRises` are the certified moonrises, in minutes on the example night: each one
+ * strictly inside the night draws its own marker at its own time, in time order. An uncertified rise is not passed,
+ * never estimated. A standard rise is below 0° geometric, so a marker can sit where the floored curve is still on
+ * the baseline; it never moves the curve or the scale.
  */
-export function AppConditionsGraph({ layers = {}, height = 233, cloudData = CLOUD_HOURLY }: { layers?: GraphLayers; height?: number; cloudData?: readonly number[] }) {
-  const { cloud = true, moon = true, moonRise = true, prime = true, now = true } = layers;
+export function AppConditionsGraph({ layers = {}, moonRises = [MOON_RISE_MINUTES], height = 233, cloudData = CLOUD_HOURLY }: { layers?: GraphLayers; moonRises?: readonly number[]; height?: number; cloudData?: readonly number[] }) {
+  const { cloud = true, moon = true, prime = true, now = true } = layers;
   const [ref, w] = useElementWidth<HTMLDivElement>(560);
   const h = height - LABEL_H;
   const span = NIGHT_END - NIGHT_START;
@@ -92,7 +97,7 @@ export function AppConditionsGraph({ layers = {}, height = 233, cloudData = CLOU
   for (let m = NIGHT_START; m <= NIGHT_END; m += 15) moonPts.push([x(m), h - (Math.max(0, moonAltitude(m)) / 90) * h]);
   const moonLine = "M" + moonPts.map(([px, py]) => `${px} ${py}`).join(" L");
   const win = prime ? primeView() : null;
-  const riseX = x(MOON_RISE_MINUTES);
+  const rises = moonRises.filter((m) => m > NIGHT_START && m < NIGHT_END).sort((a, b) => a - b);
   const labelY = h * 0.75;
   const nowX = x(NOW);
   const nowTop = h * 0.35;
@@ -118,14 +123,14 @@ export function AppConditionsGraph({ layers = {}, height = 233, cloudData = CLOU
             <path d={moonLine} fill="none" stroke={stop(GRAPH.moonLine, 2)} strokeWidth={F.f2} />
           </g>
         )}
-        {moonRise && (
-          <g>
-            <line x1={riseX} x2={riseX} y1={h} y2={labelY + F.f8} stroke={stop(GRAPH.moonLine, 2)} />
-            <circle cx={riseX} cy={labelY + F.f5} r={F.f8} fill={stop(GRAPH.rise, 3)} />
-            <circle cx={riseX} cy={labelY + F.f5} r={F.f3} fill={stop(GRAPH.rise)} />
-            <GraphPill x={riseX + F.f13} y={labelY + F.f5} text="MOON RISE" color={stop("deep-space-50")} fill={stop(GRAPH.moon, 4)} stroke={stop(GRAPH.moonLine, 3)} />
+        {rises.map((m) => (
+          <g key={m}>
+            <line x1={x(m)} x2={x(m)} y1={h} y2={labelY + F.f8} stroke={stop(GRAPH.moonLine, 2)} />
+            <circle cx={x(m)} cy={labelY + F.f5} r={F.f8} fill={stop(GRAPH.rise, 3)} />
+            <circle cx={x(m)} cy={labelY + F.f5} r={F.f3} fill={stop(GRAPH.rise)} />
+            <GraphPill x={x(m) + F.f13} y={labelY + F.f5} text="MOON RISE" color={stop("deep-space-50")} fill={stop(GRAPH.moon, 4)} stroke={stop(GRAPH.moonLine, 3)} />
           </g>
-        )}
+        ))}
         {win && (
           <g>
             <rect x={winStart} y={0} width={winEnd - winStart} height={h} fill="url(#g-prime)" />
@@ -152,7 +157,7 @@ export function AppConditionsGraph({ layers = {}, height = 233, cloudData = CLOU
  * with only the cloud layer. Data is a percentage at evenly spaced hours across the night.
  */
 export function AppCloudCoverGraph({ data = CLOUD_HOURLY, height = 144 + F.f34 }: { data?: readonly number[]; height?: number }) {
-  return <AppConditionsGraph cloudData={data} height={height} layers={{ moon: false, moonRise: false, prime: false }} />;
+  return <AppConditionsGraph cloudData={data} height={height} layers={{ moon: false, prime: false }} moonRises={[]} />;
 }
 
 export type LegendKind = "cloud" | "moon" | "prime" | "now" | "rise" | "object";

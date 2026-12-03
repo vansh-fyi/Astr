@@ -2,10 +2,11 @@ export const meta = {
   title: "Conditions graph",
   group: "Components",
   description:
-    "Cloud cover, the moon's altitude, the moon rise marker, the prime view window and the current time on one night.",
+    "Cloud cover, the moon's altitude, its certified rise markers, the prime view window and the current time on one night, with the night's own local status.",
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
+    { id: "states", title: "States" },
     { id: "implementation", title: "Implementation" },
     { id: "api", title: "API reference" },
     { id: "tokens", title: "Design tokens" },
@@ -26,22 +27,54 @@ export const meta = {
 
 <Playground name="conditions-graph" />
 
-In the app the Atmospherics sheet owns the graph's states, with the shared status. A new place or date shows **Reading the night** in the same frame, so no layer of the previous selection is drawn under the new label. A failed night reads **Night unavailable**, and a night without a sunset keeps its explanation (**The Sun does not set on this date.**). Each layer comes from its own keyed input: the Moon's curve and rise from the observing night, the cloud from the place's weather hours, and the Prime View from both. A weather outage therefore removes only the cloud layer and the Prime View; the Moon's curve and rise stay. The time labels read in the observed place's time zone, never the phone's.
+The preview is the Atmospherics sheet's graph region: the legend, the plot frame and, when the Moon's curve alone is missing, one pill under the frame. Every example uses controlled inputs on one example night, not a calculation. A Retry in the preview works: it stays in place, disabled and announced as in progress, until an example reply, and then the plot or the curve returns quietly.
+
+</DocSection>
+
+<DocSection id="states" title="States" description="What the graph region shows for each outcome, and when Retry is offered.">
+
+The night is the graph's required plot: the axes span it, from sunset to sunrise in the observed place's time zone. Its outcome comes from the qualified observing boundary, keyed by the place, its time zone, the effective WGS84 height and its source, and the observing night. A new place or date shows **Reading the night** in the same frame, so no layer of the previous selection is drawn under the new label, and a late reply for the previous selection is never shown. When there is no plot, one shared [Status](/components/status) sits inside the plot frame, and the frame grows with the text scale so the words stay readable at 200%.
+
+<DocTable
+  head={["Night outcome", "Status kind", "Words", "Retry"]}
+  rows={[
+    ["Being calculated", "loading", "**Reading the night**", "no"],
+    ["Calculated: the Sun does not set (polar day)", "empty", "**No night on this date**, with “The Sun does not set here on this date, so there is no night to plot.”", "no: it is an answer, not a failure"],
+    ["The date is outside the supported range", "unavailable", "**Date not supported**", "no: another attempt gives the same answer"],
+    ["The result needs a verified observer height", "unavailable", "**Verified observer height required**", "no"],
+    ["Failed, recoverable (a kernel that could not be read)", "error", "**Night unavailable**, with “The graph could not be calculated for this place and night.”", "yes, one Retry: busy and single-press until the reply"],
+    ["Failed, not recoverable", "error", "**Night unavailable**, with the same detail", "no"],
+  ]}
+/>
+
+On a night, each layer is its own input and none of them is the plot:
+
+- **Moon altitude.** The Moon's geometric altitude over the whole night, on the same site. It is a claim about the whole night, so it is drawn whole or not at all. When it is missing, the axes, the cloud and the rise markers stay, and one quiet info [Pill](/components/pill) under the frame says why: **Moon altitude not supported for this date**, or **Moon altitude unavailable** with one Retry beside it when a new attempt can help. While it loads, nothing is drawn in its place.
+- **Moon rise markers.** Only certified moonrises are drawn, each at its own time and strictly inside the night, in time order. The night crosses midnight, so the rises of both local dates are collected; a near-grazing night can hold two. A rise that is still loading, unsupported, needs a height or is indeterminate is left out, with no status in the graph and no Retry: the rise and set cells under the graph say why for the selected date. Leaving a marker out never removes the curve, the axes, another date's certified rise or the cloud.
+- **Cloud cover and Prime View.** The cloud comes from the place's weather hours, and the Prime View from the night, the weather and the Moon. A weather outage removes only these two; it is explained beside the readouts.
+
+**Why a marker can sit below the curve's baseline.** The curve is the Moon's geometric altitude, the angle of its centre above the true horizon, drawn floored at 0°. A standard moonrise is the moment the centre crosses −34′ minus the Moon's topocentric semidiameter: 34′ for refraction and the semidiameter so that the upper limb touches the horizon ([the rise and set convention](/planets-sky)). That is about −0.8° geometric, a few minutes before the curve leaves the baseline. The marker is placed by its time alone, on its label row, so it never moves the curve or the 0° to 90° scale.
 
 </DocSection>
 
 <DocSection id="implementation" title="Implementation" description="The React tab is this site's own component, the same source that draws the preview, styled by the CSS below it. The Flutter tab is the Dart a screen builds it with, from the app's tokens.">
 
 <CodeTabs labels={["React", "Flutter"]} second={<>
-<CodeBlock lang="dart" filename="Usage" code={`ConditionsGraph(
-  cloudCoverData: hourly,
-  moonCurve: curve,
-  moonRiseTime: rise,
-  primeViewWindow: window,
-  startTime: start,
-  endTime: end,
-  location: place,
+<CodeBlock lang="dart" filename="Usage" code={`AstrGraphFrame(
+  child: ConditionsGraph(
+    cloudCoverData: hourly,
+    moonCurve: curve,
+    moonRises: rises, // certified rises only
+    primeViewWindow: window,
+    startTime: start,
+    endTime: end,
+    location: place,
+  ),
 )`} />
+
+<SourceExcerpt file="lib/features/dashboard/presentation/providers/home_facts_provider.dart" symbols={["nightPlotResultProvider", "nightPlotMoonResultProvider", "nightPlotMoonRisesResultProvider"]} />
+
+<SourceExcerpt file="lib/features/dashboard/presentation/widgets/atmospherics_sheet.dart" symbols={["nightStatus", "moonCurveNote"]} />
 
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/prime_view_provider.dart" symbols={["primeViewResultProvider"]} />
 
@@ -51,11 +84,11 @@ In the app the Atmospherics sheet owns the graph's states, with the shared statu
 
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppConditionsGraph />
-<AppConditionsGraph layers={{ cloud: true, moon: false, prime: false }} />`} />
+<AppConditionsGraph layers={{ cloud: true, moon: false, prime: false }} moonRises={[]} />`} />
 
 <ReactExcerpt file="src/components/app/app-graphs.tsx" symbols={["smooth", "AppConditionsGraph"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-graph", ".app-graph svg", ".app-legend"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-graph", ".app-graph svg", ".app-legend", ".app-graph-region", ".app-times-note"]} />
 </CodeTabs>
 
 </DocSection>
@@ -76,10 +109,17 @@ The Flutter chart fills the width offered by the Atmospherics sheet. Its height 
   ],
   [
     "layers",
-    "which of cloudCoverData, moonCurve, moonRiseTime, primeViewWindow are passed",
+    "which of cloudCoverData, moonCurve, primeViewWindow are passed",
     "object",
     "all on",
-    "Each layer draws only when its data is present."
+    "Each layer draws only when its data is present. A missing layer leaves the axes and the other layers in place."
+  ],
+  [
+    "moonRises",
+    "moonRises",
+    "number[] (minutes on the example night) / List<DateTime>",
+    "the example rise / none",
+    "Certified moonrises only. Each one strictly inside the night draws its own marker at its own time, in time order. Pass none for an uncertified rise; the graph never estimates one."
   ],
   [
     "height",

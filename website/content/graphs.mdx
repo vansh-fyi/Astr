@@ -56,8 +56,8 @@ This is the graph at the top of the atmospherics sheet. It answers one question:
   head={["Layer", "What it plots", "Vertical scale", "Meaning"]}
   rows={[
     ["Cloud cover (legend CLOUD COVER, space grey fifty at low opacity)", "the hourly cloud forecast as a filled area", "0% at the bottom, 100% at the top of the plot", "the higher the area, the cloudier; a flat low line is a clear night"],
-    ["Moon (legend MOON, deep space: area at stop 300, line at stop 200)", "the **moon's altitude** above the horizon, from the same trajectory the moon's own page uses, floored at 0", "0° at the bottom, 90° at the top", "the area is where the moon is up; a tall area means a high moon"],
-    ["Moonrise marker (aurora pink)", "a short line, a dot and the words MOON RISE at the time the moon rises, if that is inside the window", "low in the plot", "after this the moon starts to wash out faint objects"],
+    ["Moon (legend MOON, deep space: area at stop 300, line at stop 200)", "the **moon's geometric altitude** above the horizon over the whole night, every 15 minutes on the observer's site, floored at 0", "0° at the bottom, 90° at the top", "the area is where the moon is up; a tall area means a high moon"],
+    ["Moonrise markers (aurora pink)", "a short line, a dot and the words MOON RISE at each certified moonrise inside the night, from the typed daily events of both local dates the night spans", "low in the plot, on a fixed label row", "after this the moon starts to wash out faint objects"],
     ["Prime view (aurora green)", "a highlighted band with a badge over the best window", "full height", "the stretch the app recommends (next section)"],
     ["Now (sodium airglow)", "a line labelled NOW", "full height", "the current time"],
   ]}
@@ -71,6 +71,10 @@ This is the graph at the top of the atmospherics sheet. It answers one question:
 The sample night above is drawn by the site's React graph, a parallel implementation of the app's Flutter graph that shares its geometry, markers and colours. See [App components](/components/conditions-graph) for the layer variants.
 
 **Reading it.** You want a low cloud area and the moon area either absent or low. A tall moon area under low cloud means a bright, high moon. A prime-view band that sits where the moon area is zero is the best case.
+
+**A marker below the baseline.** The curve is geometric: the angle of the Moon's centre above the true horizon, with no refraction. A rise or set uses the standard event altitude instead, −34′ minus the Moon's topocentric semidiameter (see [Planets and the sky](/planets-sky)), which is about −0.8° geometric. So the moonrise marker comes a few minutes before the curve leaves the 0° baseline. The marker is placed by its time on its own label row; it never changes the curve or the scale. Only a certified rise is drawn: a rise the search could not settle, or a date outside the supported range, leaves no marker and keeps the curve.
+
+**The night itself.** The axes span the night, sunset to sunrise. When there is no night (the Sun does not set), when the date is outside the supported range, when a verified observer height is needed or when the night could not be calculated, the plot frame holds one local status instead, with Retry only for a failure that a new attempt can fix. The rise and set cells, the readouts and the weather stay. The [Conditions graph](/components/conditions-graph) page lists the words.
 
 **Not on the graph.** The graph does not show the moon's phase. A full moon and a thin crescent draw the same area, because only altitude is plotted. The phase enters the prime-view calculation, not the picture.
 
@@ -107,7 +111,7 @@ The weights 0.7 and 0.3 and the cut-off 0.8 are fixed numbers with no stated bas
 
 <DocSection id="sheet" title="The rest of the atmospherics sheet">
 
-**Rise and set times.** Four cells in a row, with no section header over them: SUNRISE, SUNSET, MOONRISE and MOONSET, from the ephemeris for the selected date, in the observed place's time zone. They are loading until the day's events are known and read unavailable if they cannot be determined, never an empty time.
+**Rise and set times.** Four cells in a row, with no section header over them: SUNRISE, SUNSET, MOONRISE and MOONSET, the typed daily events of the selected place's civil date, in the observed place's time zone. They are the same cells and the same note as the [Conditions card](/components/conditions-card): each cell shows a certified time or `--:--`, one pill under them says why a cell has no time, and Retry sits beside it only for a recoverable failure. They are loading until the day's events are known.
 
 **Readouts.** Four readouts in a responsive grid, each following its own input (the Readout component page describes the states). Humidity and temperature are the selected hour's weather; visibility and darkness need this place's zone (darkness also the Moon), so they stay through a weather outage. Seeing is no longer a readout: it is tinted in the hourly rows below.
 
