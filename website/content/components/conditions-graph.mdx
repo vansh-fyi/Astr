@@ -27,30 +27,32 @@ export const meta = {
 
 <Playground name="conditions-graph" />
 
-The preview is the Atmospherics sheet's graph region: the legend, the plot frame and, when the Moon's curve alone is missing, one pill under the frame. Every example uses controlled inputs on one example night, not a calculation. A Retry in the preview works: it stays in place, disabled and announced as in progress, until an example reply, and then the plot or the curve returns quietly.
+The preview is the Atmospherics sheet's graph region: the legend, the plot frame, and at most one info pill under it when something is missing. Every example uses controlled inputs on one example night, not a calculation. A Retry in the preview works: it stays in place beside the pill, disabled and announced as in progress, until an example reply, and then the plot or the curve returns and the pill goes, quietly.
 
 </DocSection>
 
 <DocSection id="states" title="States" description="What the graph region shows for each outcome, and when Retry is offered.">
 
-The night is the graph's required plot: the axes span it, from sunset to sunrise in the observed place's time zone. Its outcome comes from the qualified observing boundary, keyed by the place, its time zone, the effective WGS84 height and its source, and the observing night. A new place or date shows **Reading the night** in the same frame, so no layer of the previous selection is drawn under the new label, and a late reply for the previous selection is never shown. When there is no plot, one shared [Status](/components/status) sits inside the plot frame, and the frame grows with the text scale so the words stay readable at 200%.
+The night is the graph's required plot: the axes span it, from sunset to sunrise in the observed place's time zone. Its outcome comes from the qualified observing boundary, keyed by the place, its time zone, the effective WGS84 height and its source, and the observing night. A new place or date is loading in the same frame, so no layer of the previous selection is drawn, and a late reply for the previous selection is never shown.
+
+**The frame always holds a plot.** When the night cannot be plotted, the frame keeps the empty plot ([Graph chrome](/components/graph-chrome), `AppGraphEmpty` / `AstrGraphEmpty`): the grid and the five time label slots, each `--:--` because there is no time to read. Nothing replaces the graph with a status block or a title. Why the plot is empty is said once, in the one quiet info [Pill](/components/pill) under the graph, in short words; a screen reader hears the full meaning. Retry sits beside the pill, only for a failure that a new attempt can fix, busy and single-press until the reply. (Owner decision, 3 December 2026: an empty frame with a pill, never a status in the frame.)
 
 <DocTable
-  head={["Night outcome", "Status kind", "Words", "Retry"]}
+  head={["Night outcome", "Frame", "Pill (shown)", "Heard", "Retry"]}
   rows={[
-    ["Being calculated", "loading", "**Reading the night**", "no"],
-    ["Calculated: the Sun does not set (polar day)", "empty", "**No night on this date**, with “The Sun does not set here on this date, so there is no night to plot.”", "no: it is an answer, not a failure"],
-    ["The date is outside the supported range", "unavailable", "**Date not supported**", "no: another attempt gives the same answer"],
-    ["The result needs a verified observer height", "unavailable", "**Verified observer height required**", "no"],
-    ["Failed, recoverable (a kernel that could not be read)", "error", "**Night unavailable**, with “The graph could not be calculated for this place and night.”", "yes, one Retry: busy and single-press until the reply"],
-    ["Failed, not recoverable", "error", "**Night unavailable**, with the same detail", "no"],
+    ["Being calculated", "empty plot with the shared spinner, which announces loading once", "**Loading…**", "nothing: the pill is hidden, the spinner speaks", "no"],
+    ["Calculated: the Sun does not set (polar day)", "empty plot", "**No night on this date**", "“No night on this date. The Sun does not set here on this date, so there is no night”", "no: it is an answer, not a failure"],
+    ["The date is outside the supported range", "empty plot", "**Not supported**", "“Night not supported for this date”", "no: another attempt gives the same answer"],
+    ["The result needs a verified observer height", "empty plot", "**Needs verified height**", "“The night needs a verified observer height”", "no"],
+    ["Failed, recoverable (a kernel that could not be read)", "empty plot", "**Not available**", "“Night not available”", "yes, one Retry beside the pill"],
+    ["Failed, not recoverable", "empty plot", "**Not available**", "“Night not available”", "no"],
   ]}
 />
 
-On a night, each layer is its own input and none of them is the plot:
+On a night, each layer is its own input and none of them is the plot. There is never more than one pill under the graph: when several things are missing, their words share it, joined with a middle dot, as on the [Conditions card](/components/conditions-card).
 
-- **Moon altitude.** The Moon's geometric altitude over the whole night, on the same site. It is a claim about the whole night, so it is drawn whole or not at all. When it is missing, the axes, the cloud and the rise markers stay, and one quiet info [Pill](/components/pill) under the frame says why: **Moon altitude not supported for this date**, or **Moon altitude unavailable** with one Retry beside it when a new attempt can help. While it loads, nothing is drawn in its place.
-- **Moon rise markers.** Only certified moonrises are drawn, each at its own time and strictly inside the night, in time order. The night crosses midnight, so the rises of both local dates are collected; a near-grazing night can hold two. A rise that is still loading, unsupported, needs a height or is indeterminate is left out, with no status in the graph and no Retry: the rise and set cells under the graph say why for the selected date. Leaving a marker out never removes the curve, the axes, another date's certified rise or the cloud.
+- **Moon altitude.** The Moon's geometric altitude over the whole night, on the same site. It is a claim about the whole night, so it is drawn whole or not at all. When it is missing, the axes, the cloud and the rise markers stay, and the pill says **Moon altitude not supported for this date**, or **Moon altitude unavailable** with one Retry beside it when a new attempt can help. While it loads, nothing is drawn in its place.
+- **Moon rise markers.** Only certified moonrises are drawn, each at its own time and strictly inside the night, in time order. The night crosses midnight, so the rises of both local dates are collected; a near-grazing night can hold two. A rise that is still loading, unsupported, needs a height or is indeterminate is left out and never estimated. On the selected date the rise and set cells under the graph already say why, so the pill does not repeat it. On the night's other date the cells cannot say it, so the pill does: **Moonrise unavailable after midnight** (or **before midnight** when the selected date is the night's second). There is no Retry for a marker. Leaving a marker out never removes the curve, the axes, another date's certified rise or the cloud.
 - **Cloud cover and Prime View.** The cloud comes from the place's weather hours, and the Prime View from the night, the weather and the Moon. A weather outage removes only these two; it is explained beside the readouts.
 
 **Why a marker can sit below the curve's baseline.** The curve is the Moon's geometric altitude, the angle of its centre above the true horizon, drawn floored at 0°. A standard moonrise is the moment the centre crosses −34′ minus the Moon's topocentric semidiameter: 34′ for refraction and the semidiameter so that the upper limb touches the horizon ([the rise and set convention](/planets-sky)). That is about −0.8° geometric, a few minutes before the curve leaves the baseline. The marker is placed by its time alone, on its label row, so it never moves the curve or the 0° to 90° scale.
@@ -74,21 +76,21 @@ On a night, each layer is its own input and none of them is the plot:
 
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/home_facts_provider.dart" symbols={["nightPlotResultProvider", "nightPlotMoonResultProvider", "nightPlotMoonRisesResultProvider"]} />
 
-<SourceExcerpt file="lib/features/dashboard/presentation/widgets/atmospherics_sheet.dart" symbols={["nightStatus", "moonCurveNote"]} />
+<SourceExcerpt file="lib/features/dashboard/presentation/widgets/atmospherics_sheet.dart" symbols={["graphNote"]} />
 
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/prime_view_provider.dart" symbols={["primeViewResultProvider"]} />
 
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/conditions_graph.dart" symbols={["ConditionsGraph"]} />
 
-<DartExcerpt file="content/flutter/astr_graph.dart" symbols={["AstrGraphColors", "AstrGraph"]} />
+<DartExcerpt file="content/flutter/astr_graph.dart" symbols={["AstrGraphColors", "AstrGraph", "AstrGraphEmpty"]} />
 
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppConditionsGraph />
 <AppConditionsGraph layers={{ cloud: true, moon: false, prime: false }} moonRises={[]} />`} />
 
-<ReactExcerpt file="src/components/app/app-graphs.tsx" symbols={["smooth", "AppConditionsGraph"]} />
+<ReactExcerpt file="src/components/app/app-graphs.tsx" symbols={["smooth", "AppConditionsGraph", "AppGraphEmpty"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-graph", ".app-graph svg", ".app-legend", ".app-graph-region", ".app-times-note"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-graph", ".app-graph svg", ".app-legend", ".app-graph-region", ".app-graph-wait", ".app-times-note"]} />
 </CodeTabs>
 
 </DocSection>

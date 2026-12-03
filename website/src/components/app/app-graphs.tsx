@@ -7,6 +7,7 @@ import { CLOUD_HOURLY, MOON_RISE_MINUTES, NIGHT_END, NIGHT_START, moonAltitude, 
 import { clock } from "@/lib/viz";
 import { F, GRAPH, T, stop, TONE_STOP, type Tone } from "./tokens";
 import { GraphPill, pillWidth } from "./graph-pill";
+import { AppSpinner } from "./app-foundations";
 
 const LABEL_H = F.f34;
 const NOW = 20 * 60 + 15;
@@ -148,6 +149,31 @@ export function AppConditionsGraph({ layers = {}, moonRises = [MOON_RISE_MINUTES
           );
         })}
       </svg>
+    </div>
+  );
+}
+
+/**
+ * GraphEmpty: the plot of a graph whose required data is missing, so the graph keeps its place and its shape. The grid
+ * of the conditions graph and its five time label slots, each `--:--` because there is no time to read; nothing in it
+ * is a value. While the data loads, the shared spinner sits in the middle of the plot and announces loading once. Why
+ * the plot is empty is said once, in the info pill under the graph, never inside the frame.
+ */
+export function AppGraphEmpty({ loading = false, height = 233 }: { loading?: boolean; height?: number }) {
+  const [ref, w] = useElementWidth<HTMLDivElement>(560);
+  const h = height - LABEL_H;
+  return (
+    <div ref={ref} className="app-ui app-graph" style={{ height }}>
+      <svg viewBox={`0 0 ${w} ${height}`} height={height} aria-hidden="true">
+        {[1, 2, 3].map((i) => <line key={`h${i}`} x1={0} x2={w} y1={(h * i) / 4} y2={(h * i) / 4} stroke={stop(GRAPH.ink, 6)} />)}
+        {[1, 2, 3, 4].map((i) => <line key={`v${i}`} y1={0} y2={h} x1={(w * i) / 4} x2={(w * i) / 4} stroke={stop(GRAPH.ink, 6)} />)}
+        {[0, 1, 2, 3, 4].map((i) => (
+          <text key={i} x={(w * i) / 4} y={h + F.f21} fontSize={T.s2n} fontWeight={500} fill={stop("space-grey-300")} textAnchor={i === 0 ? "start" : i === 4 ? "end" : "middle"}>
+            --:--
+          </text>
+        ))}
+      </svg>
+      {loading && <span className="app-graph-wait"><AppSpinner /></span>}
     </div>
   );
 }

@@ -7,23 +7,28 @@ export const meta = {
 <DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="graph-chrome" /></Gallery></DocSection>
 <DocSection id="variants" title="Variants"><Playground name="graph-chrome" /></DocSection>
 <DocSection id="implementation" title="Implementation">
-<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_graph.dart" symbols={["AstrGraphHead", "AstrGraphFrame", "AstrGraphAxis", "AstrGraphTooltip"]} />}>
+<CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_graph.dart" symbols={["AstrGraphHead", "AstrGraphFrame", "AstrGraphAxis", "AstrGraphTooltip", "AstrGraphEmpty"]} />}>
 <ReactExcerpt file="src/components/app/app-graph-chrome.tsx" symbols={["AppGraphHead", "AppGraphFrame", "AppGraphAxis", "AppGraphTooltip"]} />
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-og-head", ".app-og-plot", ".app-og-axis", ".app-og-tip"]} />
+<ReactExcerpt file="src/components/app/app-graphs.tsx" symbols={["AppGraphEmpty"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-og-head", ".app-og-plot", ".app-og-axis", ".app-og-tip", ".app-graph-wait"]} />
 </CodeTabs>
 The preview shows chrome with labelled sample content, not an astronomy calculation. The head shares its row between title and legend; the legend wraps its own items. The Flutter head does not stack the entire legend below the title. The plot has no glow. Scrub position and tooltip values belong to the caller.
+
+**Empty plot.** When a graph's required data is missing (the [Conditions graph](/components/conditions-graph) without a night, for example), the frame keeps the empty plot instead of a status: the shared grid and the time label slots, each `--:--`, at the graph's height, so the graph keeps its place and shape. While the data loads, the shared spinner sits in the middle of the plot and announces loading once. The plot itself is decoration and says nothing to assistive technology; why it is empty is said once, in the info pill under the graph, with Retry beside the pill only when a new attempt can help.
 </DocSection>
 <DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
   ["AppGraphHead(title, legend)", "AstrGraphHead(title, legend)", "Section title and flexible legend."],
   ["AppGraphFrame(children, height, wash, ref)", "AstrGraphFrame(child, height, wash)", "Clipped frame; optional system-tone gradient wash. Browser ref measures the available plot width."],
   ["AppGraphAxis(labels)", "AstrGraphAxis(labels)", "Caller-formatted time labels; narrow Flutter labels ellipsise."],
   ["AppGraphTooltip(title, value, tone, style)", "AstrGraphTooltip(title, value, tone)", "Named time and value, with tone as secondary information. The web style prop positions the scrub tooltip; Flutter places it in the caller's stack."],
+  ["AppGraphEmpty(loading, height)", "AstrGraphEmpty(loading, height)", "The empty plot for missing required data: grid and --:-- time slots at the graph height (233); loading adds the centred spinner. Goes inside the frame."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
   ["Head padding / gap", "f8 × f13 / f8", "AstrSpace.f8, f13", "Object graph"],
   ["Plot corners / fill", "--radius-f21; text at --mag-6", "AstrRadius.f21; AstrRoles.text at Mag.m6", "VisibilityGraphWidget"],
   ["Axis", "f13 sides; f8 top; label-md", "AstrSpace.f13, f8; AstrText.labelMd", "Object graph time axis"],
   ["Tooltip", "f8 padding/radius; f2 gap", "AstrSpace.f8, f2; AstrRadius.f8", "Object scrubber"],
+  ["Empty plot", "grid space grey fifty at --mag-6; --:-- in space grey three hundred at --text-s-2; spinner over the plot, above the f34 label band", "AstrGraph.paintGrid, paintTimeLabels; AstrSpinner", "Atmospherics sheet without a night"],
 ]} /></DocSection>
 
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">

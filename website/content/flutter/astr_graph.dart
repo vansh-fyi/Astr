@@ -10,6 +10,7 @@ import 'astr_roles.dart';
 import 'astr_spacing.dart';
 import 'astr_time.dart';
 import 'astr_type.dart';
+import 'astr_widgets.dart' show AstrSpinner;
 
 /// Value-for-value GRAPH mapping in website/src/components/app/tokens.ts.
 abstract final class AstrGraphColors {
@@ -425,6 +426,47 @@ class AstrGraphFrame extends StatelessWidget {
                               wash!.color.withValues(alpha: 0)
                             ])),
               child: child)));
+}
+
+/// AppGraphEmpty in app-graphs.tsx: the plot of a graph whose required data
+/// is missing, so the graph keeps its place and shape. The shared grid and the
+/// time label slots, each `--:--`, at [height] with the [AstrGraph.labelBand]
+/// reserved; nothing in it is a value, so it says nothing to assistive
+/// technology. While [loading], the shared spinner sits in the middle of the
+/// plot and announces loading once (.app-graph-wait). Why the plot is empty is
+/// said once, in the info pill under the graph.
+class AstrGraphEmpty extends StatelessWidget {
+  const AstrGraphEmpty(
+      {super.key, this.loading = false, this.height = AstrGraph.height});
+  final bool loading;
+  final double height;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+      height: height,
+      child: Stack(children: <Widget>[
+        const Positioned.fill(
+            child: ExcludeSemantics(
+                child: CustomPaint(painter: _AstrGraphEmptyPainter()))),
+        if (loading)
+          const Positioned.fill(
+              bottom: AstrGraph.labelBand,
+              child: Center(child: AstrSpinner())),
+      ]));
+}
+
+class _AstrGraphEmptyPainter extends CustomPainter {
+  const _AstrGraphEmptyPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Size plot =
+        Size(size.width, math.max(0, size.height - AstrGraph.labelBand));
+    AstrGraph.paintGrid(canvas, plot);
+    AstrGraph.paintTimeLabels(canvas, plot,
+        List<String>.filled(AstrGraph.gridColumns + 1, '--:--'));
+  }
+
+  @override
+  bool shouldRepaint(covariant _AstrGraphEmptyPainter old) => false;
 }
 
 /// .app-og-axis in app-ui.css.

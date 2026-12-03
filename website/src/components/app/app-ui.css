@@ -278,11 +278,12 @@
 .app-legend { display: flex; flex-wrap: wrap; gap: var(--spacing-f8) var(--spacing-f21); margin-top: var(--spacing-f13); }
 .app-legend span { display: inline-flex; align-items: center; gap: var(--spacing-f8); font-size: var(--text-s-2); line-height: var(--text-s-2--line-height); letter-spacing: var(--text-s-2--letter-spacing); color: var(--c-muted); }
 .app-legend i { width: var(--spacing-f8); height: var(--spacing-f8); border-radius: var(--radius-full); display: block; }
-/* The Atmospherics sheet's graph region: the legend, the plot frame and the note under it, f13 apart as in the
-   sheet's column. A status that replaces the plot is centred in the frame, as the Flutter Status centres itself. */
+/* The Atmospherics sheet's graph region: the legend, the plot frame and the one note under it, f13 apart as in the
+   sheet's column. The frame always holds a plot: the graph, or the empty plot while the night is missing. */
 .app-graph-region { display: grid; gap: var(--spacing-f13); width: 100%; min-width: 0; }
 .app-graph-region > .app-legend { margin: 0; }
-.app-graph-region .app-og-plot:has(> .app-status) { display: grid; place-items: center; }
+/* GraphEmpty's spinner, centred over the plot above the 34 label band. */
+.app-graph-wait { position: absolute; inset: 0 0 var(--spacing-f34) 0; display: grid; place-items: center; }
 
 .app-pulse { transform-box: fill-box; transform-origin: center; animation: app-pulse var(--time-f144) var(--ease-orbit-in-out) infinite; }
 @keyframes app-pulse { 0%, 100% { transform: scale(0.7); opacity: 1; } 55% { transform: scale(1.9); opacity: 0; } }
