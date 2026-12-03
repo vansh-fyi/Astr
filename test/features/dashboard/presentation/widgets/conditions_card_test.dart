@@ -2,11 +2,24 @@ import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
+import 'package:astr/core/design/astr_widgets.dart';
+import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
+import 'package:astr/core/engine/ephemeris/ephemeris_time.dart';
+import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
+import 'package:astr/core/engine/ephemeris/spk_type2.dart';
+import 'package:astr/core/engine/ephemeris/topocentric.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/features/astronomy/data/jpl_astro_engine.dart';
+import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/data/jpl_operation_coverage.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
+import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/presentation/providers/astro_engine_provider.dart';
 import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
@@ -21,12 +34,14 @@ import 'package:astr/features/dashboard/domain/entities/weather.dart';
 import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
 import 'package:astr/features/dashboard/domain/repositories/i_light_pollution_service.dart';
 import 'package:astr/features/dashboard/domain/repositories/i_weather_repository.dart';
+import 'package:astr/features/dashboard/presentation/providers/home_facts_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/night_window_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
 import 'package:astr/features/dashboard/presentation/widgets/conditions_card.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -89,11 +104,13 @@ class _FakeRef implements Ref {
 }
 
 class FixedObserver extends AstrContextNotifier {
-  FixedObserver(this.location);
+  FixedObserver(this.location, {DateTime? date, this.current = true}) : date = date ?? DateTime.utc(2025, 1, 1, 20);
   final GeoLocation location;
+  final DateTime date;
+  final bool current;
   @override
-  Future<AstrContext> build() async => AstrContext(
-      selectedDate: DateTime.utc(2025, 1, 1, 20), location: location);
+  Future<AstrContext> build() async =>
+      AstrContext(selectedDate: date, location: location, isCurrentTime: current);
 
   void select(GeoLocation next) => state = AsyncData<AstrContext>(
       AstrContext(selectedDate: state.requireValue.selectedDate, location: next));
@@ -102,17 +119,52 @@ class FixedObserver extends AstrContextNotifier {
       selectedDate: date, location: state.requireValue.location, isCurrentTime: false));
 }
 
+const AstronomyProvenance _scripted = AstronomyProvenance(
+    kernelSha256: 'scripted', timeSource: 'scripted', frame: 'scripted', targetIdentity: AstronomyTargetIdentity.bodyCentre);
+
 /// A scripted sky. Rise and set fall at 06:00 and 18:00 UTC plus one minute
 /// per day of the month, so another date gives other times. The night runs
 /// 18:00 to 06:00 UTC with eight dark hours, the Moon up for three of them.
-/// A place listed in [hold] waits for [release]; [fail] throws.
-class ControlledSky extends Fake implements IObservingEphemeris {
+/// A place listed in [hold] waits for [release]; [fail] makes every typed day
+/// a calculation failure and every compatibility call throw. [outcomes]
+/// replaces one body's typed day.
+class ControlledSky extends Fake implements IObservingEphemeris, IQualifiedObservingEphemeris {
   ControlledSky({this.fail = false});
   bool fail;
   final Map<double, Completer<void>> hold = <double, Completer<void>>{};
+  final Map<CelestialBody, AstronomyOutcome<DailyAstronomyEvents>> outcomes =
+      <CelestialBody, AstronomyOutcome<DailyAstronomyEvents>>{};
   int eventCalls = 0;
 
   void release(double latitude) => hold.remove(latitude)!.complete();
+
+  @override
+  Future<AstronomyOutcome<DailyAstronomyEvents>> dailyEvents({
+    required CelestialBody body,
+    required DateTime instant,
+    required AstronomyObserverSite site,
+  }) async {
+    eventCalls++;
+    final Completer<void>? gate = hold[site.latitudeDegrees];
+    if (gate != null) await gate.future;
+    if (fail) {
+      return const AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.calculation, recoverable: false);
+    }
+    final AstronomyOutcome<DailyAstronomyEvents>? scripted = outcomes[body];
+    if (scripted != null) return scripted;
+    final DateTime d = instant.toUtc();
+    final AstronomyCrossing rise = AstronomyCrossing(AstronomyCrossingKind.rise, DateTime.utc(d.year, d.month, d.day, 6, d.day - 1));
+    final AstronomyCrossing set = AstronomyCrossing(AstronomyCrossingKind.set, DateTime.utc(d.year, d.month, d.day, 18, d.day - 1));
+    return AstronomyComputed<DailyAstronomyEvents>(
+        DailyAstronomyEvents(
+          startUtc: DateTime.utc(d.year, d.month, d.day),
+          endUtc: DateTime.utc(d.year, d.month, d.day + 1),
+          crossings: <AstronomyCrossing>[rise, set],
+          rise: AstronomyEventCrossings(<AstronomyCrossing>[rise]),
+          set: AstronomyEventCrossings(<AstronomyCrossing>[set]),
+        ),
+        _scripted);
+  }
 
   @override
   Future<Map<String, DateTime?>> calculateRiseSetTransit({
@@ -188,7 +240,18 @@ class FailingWeather extends AsyncNotifier<Weather> implements WeatherNotifier {
 class RetryWeatherRepository extends Mock implements IWeatherRepository {}
 
 void main() {
-  setUpAll(tz_data.initializeTimeZones);
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late SpkType2 kernel;
+  setUpAll(() async {
+    tz_data.initializeTimeZones();
+    kernel = await BundledKernel.load(rootBundle);
+  });
+
+  /// The production adapter on the bundled kernel. [evaluate] can make one
+  /// body's geometry unusable after an instant, as a disjoint failed span.
+  JplObservingEphemeris jpl({JplOperationCoverage coverage = const JplOperationCoverage(),
+          HorizontalPosition Function(TopocentricFrame, int)? evaluate}) =>
+      JplObservingEphemeris(loadKernel: () async => kernel, coverage: coverage, evaluateBody: evaluate);
 
   const CelestialObject sunObject = CelestialObject(
       id: 'sun',
@@ -204,6 +267,8 @@ void main() {
       magnitude: -12.74);
   const GeoLocation london = GeoLocation(latitude: 51.5, longitude: 0);
   const GeoLocation delhi = GeoLocation(latitude: 28.6, longitude: 77.2);
+  const GeoLocation greenwich = GeoLocation(latitude: 51.4779, longitude: -0.0015);
+  const GeoLocation tokyo = GeoLocation(latitude: 35.6762, longitude: 139.6503);
 
   Future<void> pump(
     WidgetTester tester, {
@@ -214,8 +279,11 @@ void main() {
     IWeatherRepository? repository,
     bool useRealWeather = false,
     ControlledSky? sky,
+    IQualifiedObservingEphemeris? events,
+    DateTime? now,
     List<Override> extra = const <Override>[],
   }) async {
+    final ControlledSky scripted = sky ?? ControlledSky();
     await tester.pumpWidget(
       ProviderScope(
         overrides: <Override>[
@@ -228,7 +296,9 @@ void main() {
                 .overrideWith((Ref ref) async => <HourlyForecast>[]),
           if (repository != null)
             weatherRepositoryProvider.overrideWithValue(repository),
-          observingEphemerisProvider.overrideWithValue(sky ?? ControlledSky()),
+          observingEphemerisProvider.overrideWithValue(scripted),
+          qualifiedObservingEphemerisProvider.overrideWithValue(events ?? scripted),
+          if (now != null) observerClockProvider.overrideWithValue(() => now),
           astrContextProvider
               .overrideWith(() => selection ?? FixedObserver(observer)),
           weatherProvider.overrideWith(weather as WeatherNotifier Function()? ??
@@ -257,6 +327,22 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
+  }
+
+  ProviderContainer container(WidgetTester tester) =>
+      ProviderScope.containerOf(tester.element(find.byType(ConditionsCard)));
+
+  /// Lets the production adapter finish its synchronous search and the card rebuild.
+  Future<void> settle(WidgetTester tester) async {
+    for (int i = 0; i < 6; i++) {
+      await tester.pump();
+    }
+  }
+
+  /// What the cell under [label] says.
+  String cell(WidgetTester tester, String label) {
+    final AstrTimeCell c = tester.widget<AstrTimeCell>(find.ancestor(of: find.text(label), matching: find.byType(AstrTimeCell)));
+    return c.state == AstrDataState.data ? (c.time ?? c.note ?? '--:--') : c.state == AstrDataState.loading ? 'Loading' : (c.note ?? 'Unavailable');
   }
 
   testWidgets(
@@ -364,13 +450,113 @@ void main() {
     expect(find.textContaining('Clear'), findsNothing);
   });
 
-  testWidgets('a failed calculation says the times are unavailable, never no event',
+  testWidgets('a whole failed operation has one local status and no time, and the cloud stays',
       (WidgetTester tester) async {
     await pump(tester, sky: ControlledSky(fail: true));
-    expect(find.text('Unavailable'), findsNWidgets(4));
+    expect(find.text('Rise and set unavailable'), findsOneWidget);
+    expect(find.byType(AstrTimeCell), findsNothing, reason: 'no fake event times');
     expect(find.text('--:--'), findsNothing);
+    expect(find.textContaining('No '), findsNothing, reason: 'a failure is never an absence');
+    expect(find.text('Retry'), findsNothing, reason: 'a calculation failure is not recoverable');
     expect(find.text('Sky data is missing'), findsOneWidget);
-    expect(find.text('8 dark hours, moon up for 3'), findsNothing);
+    expect(find.text('10%'), findsOneWidget, reason: 'the weather sibling stays visible');
+  });
+
+  testWidgets('an independently certified rise stays beside an indeterminate set from the production adapter',
+      (WidgetTester tester) async {
+    // A disjoint span of unusable Sun geometry from 13:00 UTC: the morning
+    // search certifies sunrise, the afternoon cannot certify or exclude sunset.
+    final DateTime unusable = DateTime.utc(2023, 12, 1, 13);
+    final double unusableTdb = EphemerisTime.utcToTdbSeconds(unusable, LeapSeconds.at(unusable).offset);
+    final JplObservingEphemeris adapter = jpl(evaluate: (TopocentricFrame frame, int target) {
+      if (target == 10 && frame.tdb >= unusableTdb) throw StateError('Geometry unavailable');
+      return frame.body(target);
+    });
+    await pump(tester,
+        selection: FixedObserver(greenwich, date: DateTime.utc(2023, 12, 1, 12), current: false), events: adapter);
+    await settle(tester);
+    final CurrentInput<DayEventSlots> state = container(tester).read(dayEventSlotsStateProvider);
+    final DailyAstronomyEvents sun = (state.value!.sun as AstronomyComputed<DailyAstronomyEvents>).value;
+    expect(sun.rise, isA<AstronomyEventCrossings>());
+    expect(sun.set, isA<AstronomyEventIndeterminate>());
+    final DateTime rise = (sun.rise as AstronomyEventCrossings).crossings.single.utc;
+    final String riseText = '${rise.hour.toString().padLeft(2, '0')}:${rise.minute.toString().padLeft(2, '0')}';
+    expect(cell(tester, 'SUNRISE'), riseText, reason: 'London is on UTC in December');
+    expect(cell(tester, 'SUNSET'), 'Unavailable');
+    expect(find.textContaining('No set'), findsNothing, reason: 'indeterminate is not absence');
+    expect(find.text('Stays above the horizon'), findsNothing);
+    expect(find.text('Retry'), findsNothing, reason: 'deterministic uncertainty has no Retry');
+    expect(cell(tester, 'MOONRISE'), matches(RegExp(r'^\d\d:\d\d$')));
+  });
+
+  testWidgets('a fully certified missing set reads as a confirmed absence for that date',
+      (WidgetTester tester) async {
+    // Tokyo, 24 July 2026: the Moon rises and does not set in the civil day
+    // (pinned in phase11_event_reference.json, "Tokyo Moon rise only").
+    final DateTime noon = DateTime.utc(2026, 7, 24, 3);
+    await pump(tester,
+        selection: FixedObserver(tokyo, date: noon, current: false), events: jpl(), now: DateTime.utc(2026, 8, 2));
+    await settle(tester);
+    final DailyAstronomyEvents moon =
+        (container(tester).read(dayEventSlotsStateProvider).value!.moon as AstronomyComputed<DailyAstronomyEvents>).value;
+    expect(moon.isComplete, isTrue);
+    expect(moon.set, isA<AstronomyEventAbsent>());
+    expect(cell(tester, 'MOONRISE'), matches(RegExp(r'^\d\d:\d\d$')));
+    expect(cell(tester, 'MOONSET'), 'No set on this date');
+    expect(find.text('Unavailable'), findsNothing);
+  });
+
+  testWidgets("today's absence follows the place's own civil date, not UTC", (WidgetTester tester) async {
+    // 16:30 UTC on 23 July is already 01:30 on 24 July in Tokyo.
+    await pump(tester,
+        selection: FixedObserver(tokyo, date: DateTime.utc(2026, 7, 24, 3), current: false),
+        events: jpl(),
+        now: DateTime.utc(2026, 7, 23, 16, 30));
+    await settle(tester);
+    expect(cell(tester, 'MOONSET'), 'No set today');
+  });
+
+  testWidgets('an unsupported date keeps the date and every independent fact, with no Retry',
+      (WidgetTester tester) async {
+    await pump(tester,
+        selection: FixedObserver(london, date: DateTime.utc(2027, 3, 15, 20), current: false), events: jpl());
+    await settle(tester);
+    expect(find.text('Date not supported'), findsOneWidget);
+    expect(find.byType(AstrTimeCell), findsNothing);
+    expect(find.text('Retry'), findsNothing);
+    expect(find.text('Selected night'), findsOneWidget, reason: 'the selected date is kept');
+    expect(find.text('8 dark hours, moon up for 3'), findsOneWidget);
+    expect(find.text('10%'), findsOneWidget);
+  });
+
+  testWidgets('one unsupported body keeps its certified sibling', (WidgetTester tester) async {
+    final ControlledSky sky = ControlledSky();
+    sky.outcomes[CelestialBody.moon] =
+        const AstronomyDateUnsupported<DailyAstronomyEvents>(AstronomyCoverageLimit.kernel);
+    await pump(tester, sky: sky);
+    expect(find.text('06:00'), findsOneWidget);
+    expect(find.text('18:00'), findsOneWidget);
+    expect(find.text('Date not supported'), findsNWidgets(2));
+    expect(find.text('Rise and set unavailable'), findsNothing);
+  });
+
+  testWidgets('the geocentric Moon phase survives a failed topocentric day', (WidgetTester tester) async {
+    final JplObservingEphemeris adapter =
+        jpl(evaluate: (TopocentricFrame frame, int target) => throw StateError('Geometry unavailable'));
+    await pump(tester,
+        selection: FixedObserver(greenwich, date: DateTime.utc(2023, 12, 1, 20), current: false),
+        events: adapter,
+        extra: <Override>[
+          astroEngineProvider.overrideWithValue(JplAstroEngine(loadKernel: () async => kernel)),
+        ]);
+    await settle(tester);
+    final ProviderContainer c = container(tester);
+    final AstronomyOutcome<DailyAstronomyEvents> sun = c.read(dayEventSlotsStateProvider).value!.sun;
+    expect(sun, isA<AstronomyFailure<DailyAstronomyEvents>>());
+    expect(find.text('Rise and set unavailable'), findsOneWidget);
+    final CurrentInput<MoonPhaseInfo> phase = await c.read(moonPhaseResultProvider.future);
+    expect(phase.value?.illumination, inInclusiveRange(0, 1));
+    expect(phase.value?.provenance?.earthRotation, isNull);
   });
 
   testWidgets(
@@ -381,7 +567,7 @@ void main() {
     sky.hold[london.latitude] = Completer<void>();
     await pump(tester, selection: selection, sky: sky);
     expect(find.text('06:00'), findsNothing);
-    expect(find.bySemanticsLabel('Loading'), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp('Loading')), findsWidgets);
     sky.release(london.latitude);
     await tester.pump();
     await tester.pump();
@@ -419,7 +605,7 @@ void main() {
     selection.selectDate(DateTime.utc(2025, 1, 1, 20, 1));
     await tester.pump();
     expect(find.text('06:00'), findsNWidgets(2), reason: 'same day: quiet');
-    expect(find.bySemanticsLabel('Loading'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('Loading')), findsNothing);
     expect(sky.eventCalls, calls, reason: "a minute does not change the day's events");
 
     selection.selectDate(DateTime.utc(2025, 1, 3, 20));
