@@ -25,9 +25,10 @@ import 'atmospherics_sheet.dart';
 /// only what depends on it, in the same frame: the facts and times are
 /// astronomy and never wait for weather; the cloud cell is the hour's weather.
 /// The times are the typed daily events (D-01 to D-03, D-10): each cell is a
-/// certified time, a confirmed answer, or `--:--`, and a known time stays
-/// beside an absent, pending or unavailable sibling. Why a cell has no time
-/// is one plain line under the cells, never inside them.
+/// certified time or `--:--`, and a known time stays beside an absent,
+/// pending or unavailable sibling. The four cells are always there. Why a
+/// cell has no time, a confirmed answer included, is one plain line under the
+/// cells, never inside them.
 class ConditionsCard extends ConsumerWidget {
   const ConditionsCard({super.key});
 
@@ -52,13 +53,15 @@ class ConditionsCard extends ConsumerWidget {
 
     final DayEventSlots? slots = events.value;
     final bool today = observer != null && observerIsToday(observer, clock());
-    final (EventCell, EventCell)? sun = slots == null ? null : eventCells(slots.sun, today: today, local: local);
-    final (EventCell, EventCell)? moon = slots == null ? null : eventCells(slots.moon, today: today, local: local);
-    final (String, AstrStatusKind)? status = events.isLoading
-        ? null
-        : slots == null
-            ? ('Rise and set unavailable', AstrStatusKind.error)
-            : timesStatus(slots);
+    // With no typed day and nothing loading the times failed as a whole: four
+    // `--:--` cells and the note, never a status in place of the cells.
+    const BodyEvents failed = BodyEvents(EventCell.missing(EventGap.unavailable), EventCell.missing(EventGap.unavailable));
+    final BodyEvents? sun = slots == null
+        ? (events.isLoading ? null : failed)
+        : eventCells(slots.sun, body: 'Sun', today: today, local: local);
+    final BodyEvents? moon = slots == null
+        ? (events.isLoading ? null : failed)
+        : eventCells(slots.moon, body: 'Moon', today: today, local: local);
 
     return AstrConditionsCard(
       title: title,
@@ -75,41 +78,38 @@ class ConditionsCard extends ConsumerWidget {
           ? () => unawaited(ref.read(weatherProvider.notifier).refresh())
           : null,
       timesState: events.isLoading ? AstrDataState.loading : AstrDataState.data,
-      sunrise: sun?.$1.value,
-      sunset: sun?.$2.value,
-      moonrise: moon?.$1.value,
-      moonset: moon?.$2.value,
-      timesStatus: status?.$1,
-      timesStatusKind: status?.$2 ?? AstrStatusKind.unavailable,
-      timesNote: sun == null || moon == null
-          ? null
-          : timesNote(<String, EventCell>{
-              'Sunrise': sun.$1,
-              'Sunset': sun.$2,
-              'Moonrise': moon.$1,
-              'Moonset': moon.$2,
-            }, today: today),
+      sunrise: sun?.rise.value,
+      sunset: sun?.set.value,
+      moonrise: moon?.rise.value,
+      moonset: moon?.set.value,
+      timesNote: sun == null || moon == null ? null : timesNote(sun: sun, moon: moon, today: today),
       onExplore: () => showAstrSheet<void>(
           context: context, builder: (_) => const AtmosphericsSheet()),
     );
   }
 
-  /// The rise and set cells for one body's typed day, in the Copywriting
-  /// Contract's words. A certified crossing is its local time (two crossings
-  /// of one kind are both listed). Confirmed absence names the date: today
-  /// only when the place's own civil date is today. A confirmed whole civil
-  /// day above or below the standard horizon fills both cells. Anything else
-  /// has no time: the cell shows `--:--` and keeps its [EventGap] for the
-  /// note under the cells. An indeterminate slot is never an absence.
-  static (EventCell, EventCell) eventCells(AstronomyOutcome<DailyAstronomyEvents> outcome,
-      {required bool today, required String? Function(DateTime) local}) {
+  /// The rise and set cells for one [body]'s typed day ("Sun" or "Moon") and
+  /// its confirmed answer in words. A certified crossing is its local time
+  /// (two crossings of one kind are both listed). Every other cell is `--:--`.
+  /// A confirmed answer keeps its words for a screen reader ("No set today")
+  /// and states them in the note as a [BodyEvents.fact]: "The Moon doesn't set
+  /// today", with today only when the place's own civil date is today and on
+  /// this date otherwise. A confirmed whole civil day above or below the
+  /// standard horizon is "The Sun stays up all day" or "The Sun stays below
+  /// the horizon all day". Anything else keeps its [EventGap] for the note. An
+  /// indeterminate slot is never an absence.
+  static BodyEvents eventCells(AstronomyOutcome<DailyAstronomyEvents> outcome,
+      {required String body, required bool today, required String? Function(DateTime) local}) {
+    final String when = today ? 'today' : 'on this date';
     switch (outcome) {
       case AstronomyComputed<DailyAstronomyEvents>(:final DailyAstronomyEvents value):
         final AstronomyHorizonState? whole = value.isComplete ? value.wholeDayState : null;
         if (whole != null) {
-          final EventCell note = EventCell(AstrTimeValue.note(
-              whole == AstronomyHorizonState.alwaysAbove ? 'Stays above the horizon' : 'Stays below the horizon'));
-          return (note, note);
+          final bool above = whole == AstronomyHorizonState.alwaysAbove;
+          final EventCell cell =
+              EventCell(AstrTimeValue.none(above ? 'Stays above the horizon' : 'Stays below the horizon'));
+          final String day = today ? 'all day' : 'all day on this date';
+          return BodyEvents(cell, cell, above ? 'The $body stays up $day' : 'The $body stays below the horizon $day');
         }
         EventCell times(List<AstronomyCrossing> crossings) {
           final List<String?> text = <String?>[for (final AstronomyCrossing c in crossings) local(c.utc)];
@@ -119,66 +119,75 @@ class ConditionsCard extends ConsumerWidget {
         }
         EventCell slot(AstronomyEventSlot slot, String event) => switch (slot) {
               AstronomyEventCrossings(:final List<AstronomyCrossing> crossings) => times(crossings),
-              AstronomyEventAbsent() =>
-                EventCell(AstrTimeValue.note(today ? 'No $event today' : 'No $event on this date')),
+              AstronomyEventAbsent() => EventCell(AstrTimeValue.none('No $event $when')),
               AstronomyEventIndeterminate() => const EventCell.missing(EventGap.unavailable),
             };
-        return (slot(value.rise, 'rise'), slot(value.set, 'set'));
+        final bool noRise = value.rise is AstronomyEventAbsent;
+        final bool noSet = value.set is AstronomyEventAbsent;
+        final String? fact = noRise && noSet
+            ? "The $body doesn't rise or set $when"
+            : noRise
+                ? "The $body doesn't rise $when"
+                : noSet
+                    ? "The $body doesn't set $when"
+                    : null;
+        return BodyEvents(slot(value.rise, 'rise'), slot(value.set, 'set'), fact);
       case AstronomyDateUnsupported<DailyAstronomyEvents>():
-        return (const EventCell.missing(EventGap.dateUnsupported), const EventCell.missing(EventGap.dateUnsupported));
+        return const BodyEvents(EventCell.missing(EventGap.dateUnsupported), EventCell.missing(EventGap.dateUnsupported));
       case AstronomyVerifiedHeightRequired<DailyAstronomyEvents>():
-        return (const EventCell.missing(EventGap.heightRequired), const EventCell.missing(EventGap.heightRequired));
+        return const BodyEvents(EventCell.missing(EventGap.heightRequired), EventCell.missing(EventGap.heightRequired));
       case AstronomyFailure<DailyAstronomyEvents>():
-        return (const EventCell.missing(EventGap.unavailable), const EventCell.missing(EventGap.unavailable));
+        return const BodyEvents(EventCell.missing(EventGap.unavailable), EventCell.missing(EventGap.unavailable));
     }
   }
 
-  /// The one plain line under the cells on which have no time and why, or
-  /// null when every cell has a time or an answer. The events keep their
-  /// order and are named in one sentence: "Moonset unavailable today",
-  /// "Sunset and moonset unavailable on this date". Today follows the
-  /// confirmed answers. A date or height limitation shared by every missing
-  /// cell is named instead: "Moonrise and moonset: date not supported".
-  static String? timesNote(Map<String, EventCell> cells, {required bool today}) {
+  /// The one plain line under the cells, or null when every cell has a time.
+  /// First the cells with no time, named in order in one phrase: "Moonset
+  /// unavailable today", "Sunset and moonset unavailable on this date",
+  /// "Moonrise and moonset not supported for this date". When all four share
+  /// one cause they are the rise and set times: "Rise and set times
+  /// unavailable today", "Rise and set times not supported for this date",
+  /// "Rise and set times need a verified observer height". Then each body's
+  /// confirmed answer. The parts share one pill, joined with a middle dot:
+  /// "Sunset unavailable today · The Moon doesn't set today".
+  static String? timesNote({required BodyEvents sun, required BodyEvents moon, required bool today}) {
+    final Map<String, EventCell> cells = <String, EventCell>{
+      'Sunrise': sun.rise,
+      'Sunset': sun.set,
+      'Moonrise': moon.rise,
+      'Moonset': moon.set,
+    };
     final List<String> names = <String>[
       for (final MapEntry<String, EventCell> c in cells.entries)
         if (c.value.gap != null) c.key,
     ];
-    if (names.isEmpty) return null;
     final Set<EventGap> gaps = <EventGap>{
       for (final EventCell c in cells.values)
         if (c.gap != null) c.gap!,
     };
-    final List<String> words = <String>[names.first, for (final String n in names.skip(1)) n.toLowerCase()];
-    final String events = words.length == 1
-        ? words.single
-        : '${words.sublist(0, words.length - 1).join(', ')} and ${words.last}';
-    return switch (gaps.length == 1 ? gaps.single : EventGap.unavailable) {
-      EventGap.dateUnsupported => '$events: date not supported',
-      EventGap.heightRequired => '$events: verified observer height required',
-      EventGap.unavailable => '$events unavailable ${today ? 'today' : 'on this date'}',
-    };
-  }
+    String? missing() {
+      if (names.isEmpty) return null;
+      final EventGap gap = gaps.length == 1 ? gaps.single : EventGap.unavailable;
+      final bool all = names.length == cells.length;
+      final List<String> words = <String>[names.first, for (final String n in names.skip(1)) n.toLowerCase()];
+      final String events = all
+          ? 'Rise and set times'
+          : words.length == 1
+              ? words.single
+              : '${words.sublist(0, words.length - 1).join(', ')} and ${words.last}';
+      return switch (gap) {
+        EventGap.dateUnsupported => '$events not supported for this date',
+        EventGap.heightRequired => '$events ${names.length == 1 ? 'needs' : 'need'} a verified observer height',
+        EventGap.unavailable => '$events unavailable ${today ? 'today' : 'on this date'}',
+      };
+    }
 
-  /// One status for the whole times region when neither body has anything
-  /// to show and both share the same cause; otherwise null, and each cell
-  /// says its own outcome.
-  static (String, AstrStatusKind)? timesStatus(DayEventSlots slots) {
-    final List<AstronomyOutcome<DailyAstronomyEvents>> both = <AstronomyOutcome<DailyAstronomyEvents>>[
-      slots.sun,
-      slots.moon,
+    final List<String> parts = <String>[
+      if (missing() case final String m) m,
+      if (sun.fact case final String f) f,
+      if (moon.fact case final String f) f,
     ];
-    if (both.every((AstronomyOutcome<DailyAstronomyEvents> o) => o is AstronomyFailure<DailyAstronomyEvents>)) {
-      return ('Rise and set unavailable', AstrStatusKind.error);
-    }
-    if (both.every((AstronomyOutcome<DailyAstronomyEvents> o) => o is AstronomyDateUnsupported<DailyAstronomyEvents>)) {
-      return ('Date not supported', AstrStatusKind.unavailable);
-    }
-    if (both.every(
-        (AstronomyOutcome<DailyAstronomyEvents> o) => o is AstronomyVerifiedHeightRequired<DailyAstronomyEvents>)) {
-      return ('Verified observer height required', AstrStatusKind.unavailable);
-    }
-    return null;
+    return parts.isEmpty ? null : parts.join(' · ');
   }
 
   /// The weather limitation in the cloud cell's words, from the eligibility
@@ -218,13 +227,26 @@ enum EventGap {
   heightRequired,
 }
 
-/// One rise or set cell's value and, when it has no time, why.
+/// One rise or set cell's value and, when it has no time and no confirmed
+/// answer, why.
 class EventCell {
   const EventCell(this.value) : gap = null;
 
   /// A cell with no time: `--:--`, explained by the note under the cells.
-  const EventCell.missing(EventGap this.gap) : value = const AstrTimeValue.unavailable();
+  const EventCell.missing(EventGap this.gap) : value = const AstrTimeValue.none();
 
   final AstrTimeValue value;
   final EventGap? gap;
+}
+
+/// One body's rise and set cells and its confirmed answer in words.
+class BodyEvents {
+  const BodyEvents(this.rise, this.set, [this.fact]);
+
+  final EventCell rise;
+  final EventCell set;
+
+  /// The confirmed answer that has no time, for the note under the cells:
+  /// "The Moon doesn't set today", "The Sun stays up all day"; null for none.
+  final String? fact;
 }

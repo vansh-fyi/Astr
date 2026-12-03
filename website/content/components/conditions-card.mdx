@@ -2,7 +2,7 @@ export const meta = {
   title: "Conditions card",
   group: "Components",
   description:
-    "The night's facts card: the dark hours and moon time, the Explore button, the cloud bar, four rise and set cells and, when a cell has no time, one note under them. The verdict itself is the sky hero's.",
+    "The night's facts card: the dark hours and moon time, the Explore button, the cloud bar, four rise and set cells that are always there and, when a cell has no time, one note under them. The verdict itself is the sky hero's.",
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
@@ -18,9 +18,9 @@ export const meta = {
 <Gallery>
   <AppConditionsCard />
   <AppConditionsCard subtitle="Reading the sky" cloud={null} cloudState="loading" timesState="loading" />
-  <AppConditionsCard times={{ sunrise: { time: "07:41" }, sunset: {}, moonrise: { time: "21:30" }, moonset: { note: "No set today" } }} timesNote="Sunset unavailable today" />
-  <AppConditionsCard times={{ sunrise: { time: "07:41" }, sunset: {}, moonrise: { time: "21:30" }, moonset: {} }} timesNote="Sunset and moonset unavailable on this date" />
-  <AppConditionsCard cloud={null} cloudState="error" cloudMessage="Weather unavailable" timesStatus="Rise and set unavailable" timesStatusKind="error" />
+  <AppConditionsCard times={{ sunrise: { time: "07:41" }, sunset: {}, moonrise: { time: "21:30" }, moonset: { spoken: "No set today" } }} timesNote="Sunset unavailable today · The Moon doesn't set today" />
+  <AppConditionsCard subtitle="No astronomical night" times={{ sunrise: { spoken: "Stays above the horizon" }, sunset: { spoken: "Stays above the horizon" }, moonrise: { time: "21:30" }, moonset: { time: "04:10" } }} timesNote="The Sun stays up all day" />
+  <AppConditionsCard cloud={null} cloudState="error" cloudMessage="Weather unavailable" times={{ sunrise: {}, sunset: {}, moonrise: {}, moonset: {} }} timesNote="Rise and set times unavailable today" />
 </Gallery>
 
 </DocSection>
@@ -39,16 +39,16 @@ export const meta = {
   subtitle: '8 dark hours, moon down',
   cloud: 12,
   sunrise: AstrTimeValue.time('07:41'),
-  sunset: AstrTimeValue.unavailable(),
+  sunset: AstrTimeValue.none(),
   moonrise: AstrTimeValue.time('21:30'),
-  moonset: AstrTimeValue.note('No set today'),
-  timesNote: 'Sunset unavailable today',
+  moonset: AstrTimeValue.none('No set today'),
+  timesNote: "Sunset unavailable today · The Moon doesn't set today",
   onExplore: () {},
 )`} />
 
 <DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrTimeValue", "AstrTimeCell", "AstrConditionsCard"]} />
 
-<SourceExcerpt file="lib/features/dashboard/presentation/widgets/conditions_card.dart" symbols={["ConditionsCard", "EventGap", "EventCell"]} />
+<SourceExcerpt file="lib/features/dashboard/presentation/widgets/conditions_card.dart" symbols={["ConditionsCard", "EventGap", "EventCell", "BodyEvents"]} />
 
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/home_facts_provider.dart" symbols={["observerIsToday", "DayEventSlots", "dayEventSlotsInputKeyProvider", "dayEventSlotsResultProvider", "NightFacts", "nightFactsResultProvider"]} />
 
@@ -61,9 +61,9 @@ export const meta = {
     sunrise: { time: "07:41" },
     sunset: {},
     moonrise: { time: "21:30" },
-    moonset: { note: "No set today" },
+    moonset: { spoken: "No set today" },
   }}
-  timesNote="Sunset unavailable today"
+  timesNote="Sunset unavailable today · The Moon doesn't set today"
 />`} />
 
 <ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AppTimeCell", "AppConditionsCard"]} />
@@ -71,7 +71,7 @@ export const meta = {
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card", ".app-card.is-conditions", ".app-card.is-conditions > .app-zone-pill.is-info", ".app-card-head", ".app-cells", ".app-cell"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab starts with <code>AstrConditionsCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own. Each region follows its own keyed input. The times are the typed daily events of the Sun and the Moon, keyed by place, its time zone, the effective WGS84 height and its source, and the place's local date. The facts are keyed by place and observing night. Both are astronomy, so they never wait for weather or the zone. The cloud cell is the selected hour's weather. A new place, height or date replaces only the regions that depend on it, in the same frame, and a late reply for the previous selection is dropped. Each body is its own calculation, so one body's outcome never hides the other's times. A cell with no time shows `--:--` and nothing else: no Unavailable and no reason inside the cell. The reason is one quiet info [Pill](/components/pill) under the four cells, in one plain sentence that names every missing event in cell order, such as “Moonset unavailable today” or “Sunset and moonset unavailable on this date”, never a stack of pills. The cells point at it with aria-describedby, and a screen reader hears `--:--` as Unavailable. Every preview and playground state on this page is a controlled example; the app's widget tests drive the certified-rise-with-indeterminate-set, confirmed-absence, unsupported-date and failure states through the production JPL adapter.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrConditionsCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own. Each region follows its own keyed input. The times are the typed daily events of the Sun and the Moon, keyed by place, its time zone, the effective WGS84 height and its source, and the place's local date. The facts are keyed by place and observing night. Both are astronomy, so they never wait for weather or the zone. The cloud cell is the selected hour's weather. A new place, height or date replaces only the regions that depend on it, in the same frame, and a late reply for the previous selection is dropped. Each body is its own calculation, so one body's outcome never hides the other's times. The four cells are always there: the card never swaps them for a status block, even when no time could be calculated. A cell shows its time or `--:--`, and nothing else: no Unavailable, no reason and no confirmed answer such as No set today inside the cell. The why is one quiet info [Pill](/components/pill) under the four cells, in plain words: the missing events in cell order (“Sunset unavailable today”), then each body's confirmed answer (“The Moon doesn't set today”, “The Sun stays up all day”), joined with a middle dot in that one pill, never a stack of pills. When all four cells share one cause it names the times together: “Rise and set times unavailable today”, “Rise and set times not supported for this date”, “Rise and set times need a verified observer height”. The cells point at it with aria-describedby. A screen reader hears an unavailable `--:--` as Unavailable and a confirmed answer's `--:--` as the answer, so the moonset cell reads as Moonset, No set today. A Retry for a recoverable failure goes beside the pill, never inside a cell. Every preview and playground state on this page is a controlled example; the app's widget tests drive the certified-rise-with-indeterminate-set, confirmed-absence, unsupported-date and failure states through the production JPL adapter.</DocNote>
 
 </DocSection>
 
@@ -106,7 +106,7 @@ export const meta = {
     "sunrise, sunset, moonrise, moonset",
     "AppTimeValue per cell / AstrTimeValue?",
     "sample",
-    "Each cell's own value: a time, or a confirmed answer without a time (note). A value with neither (AstrTimeValue.unavailable(), {} on the web), or no value, shows --:--; the reason goes in timesNote, never in the cell. The app reads dayEventSlotsStateProvider."
+    "Each cell's own value: a time, or none. A value without a time (AstrTimeValue.none(), {} on the web), or no value, shows --:--. Its optional spoken words (AstrTimeValue.none('No set today'), { spoken } on the web) are what a screen reader hears for --:--, Unavailable when absent; they are never drawn. The words on screen go in timesNote, never in the cell. The app reads dayEventSlotsStateProvider."
   ],
   [
     "timesState",
@@ -116,66 +116,72 @@ export const meta = {
     "All four cells at once. Loading shows the shared spinner in each cell, never a previous time, and no note. Data shows each cell's value. Times are calculated, so there is no stale state."
   ],
   [
-    "timesStatus, timesStatusKind",
-    "timesStatus, timesStatusKind",
-    "string, StatusKind / String?, AstrStatusKind",
-    "none, unavailable",
-    "One Status that stands in for the four cells when neither body has anything to show for the same cause: Rise and set unavailable (error), Date not supported or Verified observer height required (unavailable). No note is shown with it."
-  ],
-  [
     "timesNote",
     "timesNote",
     "string / String?",
     "none",
-    "One plain sentence under the cells, in a quiet info pill, on which cells have no time and why: Moonset unavailable today; Sunset and moonset unavailable on this date; Moonrise and moonset: date not supported. Shown only with the cells in data."
+    "One plain line under the cells, in a quiet info pill, on why cells have no time: Sunset unavailable today; The Moon doesn't set on this date; Sunset unavailable today · The Moon doesn't set today; Rise and set times unavailable today. Shown only with the cells in data. A later recoverable Retry sits beside it."
   ],
   [
-    "AppTimeCell label, time, note, state",
-    "AstrTimeCell label, time, note, state; AstrTimeCell.value",
+    "AppTimeCell label, time, spoken, state",
+    "AstrTimeCell label, time, spoken, state; AstrTimeCell.value",
     "string / String?, AppTimeCellState / AstrDataState",
     "data",
-    "One cell. In data a time shows at step −1, else the note at step −1, else --:-- (heard as Unavailable). The unavailable state says Unavailable at step −2, for a screen that has no note yet; this card does not use it. The cell is one group, named by its label, for assistive technology."
+    "One cell. In data a time shows at step −1, else --:-- at step −1, heard as spoken or Unavailable. The unavailable state says Unavailable at step −2, for a screen that has no note under its cells; this card does not use it. The cell is one group, named by its label, for assistive technology."
   ]
 ]}
 />
 
 <DocTable
-  head={["Typed outcome for one body", "Rise cell, set cell", "Retry"]}
+  head={["Typed outcome for one body", "Rise cell, set cell", "Note under the cells", "Retry"]}
   rows={[
   [
     "Certified crossing",
     "The local time in the place's time zone (observerTime), under its existing label. Two crossings of one kind are both listed.",
+    "Nothing for that event",
     "No"
   ],
   [
     "Confirmed absence of one event",
-    "No rise today, No set today when the selected date is the place's own current civil date (read in its IANA zone, never UTC); No rise on this date, No set on this date otherwise. The certified sibling keeps its time.",
+    "--:-- in that cell, heard as No rise today or No set today; the certified sibling keeps its time.",
+    "The Moon doesn't set today when the selected date is the place's own current civil date (read in its IANA zone, never UTC); The Moon doesn't set on this date otherwise. Both absent: The Moon doesn't rise or set today.",
     "No"
   ],
   [
     "Confirmed whole civil day above or below the standard horizon",
-    "Stays above the horizon or Stays below the horizon in both cells. Only a complete day can supply it.",
+    "--:-- in both cells, heard as Stays above the horizon or Stays below the horizon. Only a complete day can supply it.",
+    "The Sun stays up all day, or The Sun stays below the horizon all day; on another date, on this date follows.",
     "No"
   ],
   [
     "Indeterminate slot",
-    "--:-- in that cell, and the note: Sunset unavailable today, or on this date. Never an absence, never a whole-day state.",
+    "--:-- in that cell, heard as Unavailable. Never an absence, never a whole-day state.",
+    "Sunset unavailable today, or on this date",
     "No: the uncertainty is deterministic"
   ],
   [
     "Unsupported date",
-    "One status, Date not supported, when both bodies share it. For one body: --:-- in its cells and the note Moonrise and moonset: date not supported. The selected date, the facts and the weather stay.",
+    "--:-- in its cells. The selected date, the facts and the weather stay.",
+    "Rise and set times not supported for this date when both bodies share it; for one body, Moonrise and moonset not supported for this date",
     "No"
   ],
   [
     "Verified height required",
-    "One status, Verified observer height required, when both bodies share it. For one body: --:-- in its cells and the note Moonrise and moonset: verified observer height required.",
+    "--:-- in its cells.",
+    "Rise and set times need a verified observer height when both bodies share it; for one body, Moonrise and moonset need a verified observer height",
     "No"
   ],
   [
     "Calculation failure",
-    "Rise and set unavailable as one error status when both bodies failed. For one body: --:-- in its cells and the note Sunrise and sunset unavailable today, or on this date. No event time is shown. Missing cells with different causes share one note: their names, then unavailable.",
-    "No"
+    "--:-- in its cells. No event time is shown.",
+    "Rise and set times unavailable today, or on this date, when both bodies failed; for one body, Sunrise and sunset unavailable today. Missing cells with different causes share one phrase: their names, then unavailable.",
+    "Beside the note, not in a cell"
+  ],
+  [
+    "Mixed",
+    "Each cell as above.",
+    "The missing events first, then each body's answer, in one pill joined with a middle dot: Sunset unavailable today · The Moon doesn't set today",
+    "As its parts"
   ]
 ]}
 />
@@ -218,28 +224,22 @@ export const meta = {
     "same, through AstrConditionsCard"
   ],
   [
-    "Time cell value, confirmed answer",
+    "Time cell value",
     "--text-s-1 (.app-label-md)",
     "AstrType.sNeg1 (AstrText.labelMd)",
-    "AstrTimeCell(time:, note:) from each body's typed day"
+    "AstrTimeCell(time:) from each body's typed day"
   ],
   [
     "Time cell loading, no time",
     ".app-spinner (f13, accent); --:-- at --text-s-1",
-    "AstrSpinner; --:-- at AstrType.sNeg1 (AstrText.labelMd), semanticsLabel Unavailable",
-    "AstrConditionsCard(timesState:) loading on a new key; AstrTimeValue.unavailable() for a slot with no time"
+    "AstrSpinner; --:-- at AstrType.sNeg1 (AstrText.labelMd), semanticsLabel the spoken words or Unavailable",
+    "AstrConditionsCard(timesState:) loading on a new key; AstrTimeValue.none() for a slot with no time, AstrTimeValue.none('No set today') for a confirmed answer"
   ],
   [
     "Times note",
     "AppPill quiet info: --spacing-f8 by --spacing-f3 padding, --radius-full, --text-s-2 at 700, --track, --hair-strong, --c-muted; mark --spacing-f13, gap --spacing-f5; centred under the cells, --spacing-f13 below them (the card gap)",
     "AstrPill(quiet: true, info: true) in Center; AstrSpace.f8, f3, f13, f5; AstrText.micro w700; AstrRoles.track, hairStrong, muted",
     "AstrConditionsCard(timesNote:) from ConditionsCard.timesNote"
-  ],
-  [
-    "Times status",
-    ".app-status: --spacing-f21 padding, --spacing-f8 gap, up to --container-f377; .app-error-mark",
-    "AstrStatus (AstrSpace.f21, AstrSpace.f8, AstrLayout.w377)",
-    "AstrConditionsCard(timesStatus:) when neither body has anything to show for one cause"
   ]
 ]}
 />
