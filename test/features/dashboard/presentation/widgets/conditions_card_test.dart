@@ -224,6 +224,49 @@ class ControlledSky extends Fake implements IObservingEphemeris, IQualifiedObser
           GraphPoint(time: startTime.add(Duration(minutes: m)), value: _altitude(body, m ~/ 60)),
       ];
 
+  /// The scripted night on the qualified boundary: the same 18:00 to 06:00
+  /// UTC night as [getObservingNight], on the shared site. A place in [hold]
+  /// waits for its release; [fail] is a calculation failure.
+  @override
+  Future<AstronomyOutcome<ObservingNight>> observingNightAtSite(
+      {required DateTime instant, required AstronomyObserverSite site}) async {
+    nightCalls++;
+    final Completer<void>? held = hold[site.latitudeDegrees];
+    if (held != null) await held.future;
+    if (fail) return const AstronomyFailure<ObservingNight>(AstronomyFailureKind.calculation, recoverable: false);
+    final DateTime d = instant.toUtc();
+    final DateTime start = DateTime.utc(d.year, d.month, d.day, 18);
+    return AstronomyComputed<ObservingNight>(
+        NightInterval(
+            civilDate: DateTime(d.year, d.month, d.day),
+            frameStart: DateTime.utc(d.year, d.month, d.day, 12),
+            frameEnd: DateTime.utc(d.year, d.month, d.day + 1, 12),
+            start: start,
+            end: start.add(const Duration(hours: 12)),
+            hasSunset: true,
+            hasSunrise: true),
+        _scripted);
+  }
+
+  /// The scripted altitudes on the qualified boundary: whole-interval curves
+  /// every 15 minutes from [start], with the last sample at [end].
+  @override
+  Future<AstronomyOutcome<AstronomyTrajectory>> altitudeTrajectory(
+      {required CelestialBody body,
+      required DateTime start,
+      required DateTime end,
+      required AstronomyObserverSite site}) async {
+    if (fail) return const AstronomyFailure<AstronomyTrajectory>(AstronomyFailureKind.calculation, recoverable: false);
+    final List<AstronomyAltitudeSample> samples = <AstronomyAltitudeSample>[];
+    for (DateTime t = start;; t = t.add(const Duration(minutes: 15))) {
+      final DateTime at = t.isBefore(end) ? t : end;
+      samples.add((utc: at, altitudeDegrees: _altitude(body, at.difference(start).inMinutes ~/ 60)));
+      if (at == end) break;
+    }
+    return AstronomyComputed<AstronomyTrajectory>(
+        AstronomyTrajectory(startUtc: start, endUtc: end, step: const Duration(minutes: 15), samples: samples), _scripted);
+  }
+
   static double _altitude(CelestialBody body, int hour) => body == CelestialBody.sun
       ? (hour >= 2 && hour < 10 ? -30 : -10)
       : (hour >= 2 && hour < 5 ? 20 : -20);
@@ -578,7 +621,7 @@ void main() {
     expect(find.text('Date not supported'), findsNothing, reason: 'no status block in place of the cells');
     expect(find.text('Retry'), findsNothing);
     expect(find.text('Selected night'), findsOneWidget, reason: 'the selected date is kept');
-    expect(find.text('8 dark hours, moon up for 3'), findsOneWidget);
+    expect(find.text('Sky data is missing'), findsOneWidget, reason: 'the night facts need the same supported night (D-13)');
     expect(find.text('10%'), findsOneWidget);
   });
 
@@ -663,7 +706,7 @@ void main() {
     // line and the Retry wraps under it; astr_widgets_test checks beside.
     expect(retry.overlaps(pill), isFalse, reason: 'beside or under the pill, never over it');
     expect(retry.left >= pill.right || retry.top >= pill.bottom, isTrue);
-    expect(find.text('8 dark hours, moon up for 3'), findsOneWidget, reason: 'independent facts stay');
+    expect(find.text('Sky data is missing'), findsOneWidget, reason: 'the night facts read the same failed kernel');
     expect(find.text('10%'), findsOneWidget, reason: 'the weather sibling stays');
     final int nights = sky.nightCalls;
 
@@ -759,7 +802,7 @@ void main() {
     onlyTimesOrDashes(tester);
     expect(note(tester), 'Rise and set times need a verified observer height');
     expect(timesRetry(), findsNothing);
-    expect(find.text('8 dark hours, moon up for 3'), findsOneWidget);
+    expect(find.text('Sky data is missing'), findsOneWidget, reason: 'the night facts need the same verified height (D-10)');
     expect(find.text('10%'), findsOneWidget);
   });
 

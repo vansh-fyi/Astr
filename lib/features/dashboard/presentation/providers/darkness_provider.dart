@@ -3,8 +3,11 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/providers/astronomy_observer_site_provider.dart';
 import '../../../../core/providers/observer_input_provider.dart';
 import '../../../../core/services/darkness_calculator.dart';
+import '../../../astronomy/data/jpl_operation_coverage.dart';
+import '../../../astronomy/domain/entities/astronomy_observer_site.dart';
 import '../../../astronomy/domain/entities/celestial_body.dart';
 import '../../../astronomy/domain/entities/celestial_position.dart';
 import '../../../astronomy/domain/entities/moon_phase_info.dart';
@@ -28,27 +31,37 @@ class DarknessState {
 final Provider<DarknessCalculator> darknessCalculatorProvider =
     Provider<DarknessCalculator>((Ref ref) => DarknessCalculator());
 
-/// Darkness's identity: the place and the selected UTC hour. The zone belongs
-/// to the place, and the Moon's altitude and phase to the place and time.
-/// Within the hour it is refreshed quietly.
+/// Darkness's identity: the shared site (the place, its IANA zone, the
+/// effective WGS84 height and its source) and the selected UTC hour. The zone
+/// belongs to the place, and the Moon's altitude to the site and time, so a
+/// new height or height source is a new key (D-08). Within the hour it is
+/// refreshed quietly.
 final Provider<ObserverInputKey?> darknessInputKeyProvider = Provider<ObserverInputKey?>((Ref ref) {
   final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
-  if (observer == null) return null;
+  final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
+  if (observer == null || site == null) return null;
   final DateTime t = observer.selectedDate.toUtc();
-  return ObserverInputKey.fromContext(observer,
-      model: 'darkness-v1', instant: DateTime.utc(t.year, t.month, t.day, t.hour));
+  return ObserverInputKey.fromAstronomySite(site,
+      model: 'darkness-v2',
+      effectiveHeight: const JplOperationCoverage().effectiveHeight(site),
+      instant: DateTime.utc(t.year, t.month, t.day, t.hour),
+      identity: site.timeZoneId);
 });
 
 /// The sky's darkness at the selected time: the place's measured zone dimmed
 /// by the Moon (docs/calculations.md). It runs only with this place's usable
-/// zone, the Moon's phase and the Moon's position: a missing zone is one
-/// local limit, and a missing Moon position is a failure, never a Moon
-/// below the horizon.
+/// zone, the Moon's geocentric phase for the same hour and the Moon's
+/// position on the shared site ([IQualifiedAstroEngine.getPositionForSite]):
+/// a missing zone is one local limit, and a missing Moon phase or position
+/// (an unsupported date, a verified-height requirement or a failure) is a
+/// failure with its typed reason, never a new Moon or a Moon below the
+/// horizon. The phase stays visible on its own when the position is withheld.
 final FutureProvider<CurrentInput<DarknessState>> darknessResultProvider =
     FutureProvider<CurrentInput<DarknessState>>((Ref ref) async {
   final ObserverInputKey? key = ref.watch(darknessInputKeyProvider);
   final AstrContext? observer = ref.read(astrContextProvider).asData?.value;
-  if (key == null || observer == null) return const CurrentInput<DarknessState>.pending(null);
+  final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
+  if (key == null || observer == null || site == null) return CurrentInput<DarknessState>.pending(key);
   final VisibilityState zone = ref.watch(visibilityProvider);
   final ZoneGuidance guidance = zone.guidanceFor(GeoLocation(latitude: key.latitude, longitude: key.longitude));
   if (guidance.pending) return CurrentInput<DarknessState>.pending(key);
@@ -57,21 +70,24 @@ final FutureProvider<CurrentInput<DarknessState>> darknessResultProvider =
         availability: zone.availability, reason: zone.reason, limits: <InputLimit>[guidance.limit!]);
   }
   final CurrentInput<MoonPhaseInfo> phase = await ref.watch(moonPhaseResultProvider.future);
+  if (phase.key?.instant != key.instant) return CurrentInput<DarknessState>.pending(key);
   final MoonPhaseInfo? illumination = phase.value;
   if (illumination == null) {
-    return CurrentInput<DarknessState>.failed(key, phase.error, availability: Availability.unavailable);
+    return CurrentInput<DarknessState>.failed(key, phase.error,
+        availability: phase.availability ?? Availability.unavailable);
   }
-  final IAstroEngine engine = ref.watch(astroEngineProvider);
+  final IQualifiedAstroEngine engine = ref.watch(qualifiedAstroEngineProvider);
   try {
-    final Either<Failure, CelestialPosition> moon = await engine.getPosition(
-        body: CelestialBody.moon,
-        time: observer.selectedDate,
-        latitude: key.latitude,
-        longitude: key.longitude);
+    final Either<Failure, CelestialPosition> moon =
+        await engine.getPositionForSite(body: CelestialBody.moon, time: observer.selectedDate, site: site);
     return moon.fold(
-      (Failure failure) =>
-          CurrentInput<DarknessState>.failed(key, failure, availability: Availability.unavailable),
+      (Failure failure) => CurrentInput<DarknessState>.failed(key, failure,
+          availability: failure is AstroDateUnsupportedFailure ? Availability.missingCoverage : Availability.unavailable),
       (CelestialPosition position) {
+        if (!position.altitude.isFinite) {
+          return CurrentInput<DarknessState>.failed(key, const CalculationFailure('Moon position unavailable'),
+              availability: Availability.unavailable);
+        }
         final DarknessCalculator calculator = ref.read(darknessCalculatorProvider);
         final double mpsas = calculator.calculateDarkness(
           baseMPSAS: zone.lightPollution.mpsas,

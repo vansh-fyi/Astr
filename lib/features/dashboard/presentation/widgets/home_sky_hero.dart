@@ -11,6 +11,7 @@ import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/domain/entities/observer_timezone.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../domain/logic/sky_verdict.dart';
+import '../providers/home_facts_provider.dart';
 import '../providers/sky_verdict_provider.dart';
 import '../providers/visibility_provider.dart';
 import '../providers/weather_provider.dart';
@@ -46,6 +47,15 @@ class HomeSkyHero extends ConsumerStatefulWidget {
             ? 'Weather unavailable'
             : 'Weather unavailable for this time',
         GuidanceInput.lightPollution => 'Light-pollution information is unavailable for this place.',
+        // Phase 11 (D-03, D-10): the night's astronomy in the copy contract's
+        // short words. An unsupported date and a height requirement have no Retry.
+        GuidanceInput.astronomy => switch (limit.limitation) {
+            InputLimitation.unsupported => 'Date not supported',
+            InputLimitation.heightRequired => 'Needs verified height',
+            _ => 'Night unavailable',
+          },
+        GuidanceInput.moonPhase =>
+          limit.limitation == InputLimitation.unsupported ? 'Date not supported' : 'Moon phase unavailable',
       };
 
   /// The Best time line: the verdict's window in the observed place's local
@@ -96,6 +106,10 @@ class _HomeSkyHeroState extends ConsumerState<HomeSkyHero> {
         if (inputs.contains(GuidanceInput.weather)) ref.read(weatherProvider.notifier).refresh(),
         if (inputs.contains(GuidanceInput.lightPollution)) ref.read(visibilityProvider.notifier).retry(),
       ]);
+      // A recoverable astronomy failure (the kernel could not be read) is
+      // asked again for the same key; the verdict's own curves rerun below.
+      if (inputs.contains(GuidanceInput.astronomy)) ref.invalidate(nightPlotResultProvider);
+      if (inputs.contains(GuidanceInput.moonPhase)) ref.invalidate(moonPhaseResultProvider);
     } finally {
       if (mounted) {
         ref.invalidate(skyVerdictResultProvider);

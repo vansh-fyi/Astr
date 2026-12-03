@@ -64,8 +64,9 @@ import 'conditions_card_test.dart' show ControlledSky, ControlledWeather, Failin
 const GeoLocation london = GeoLocation(latitude: 51.5, longitude: 0);
 const GeoLocation delhi = GeoLocation(latitude: 28.6, longitude: 77.2);
 
-/// The Moon's phase and position. [moonMissing] withholds the Moon's position.
-class SheetEngine extends Fake implements IAstroEngine {
+/// The Moon's phase and position, on the coordinate-only and the shared-site
+/// seams. [moonMissing] withholds the Moon's position.
+class SheetEngine extends Fake implements IAstroEngine, IQualifiedAstroEngine {
   SheetEngine({this.moonMissing = false});
   final bool moonMissing;
 
@@ -92,6 +93,14 @@ class SheetEngine extends Fake implements IAstroEngine {
         distance: 1,
         magnitude: 0));
   }
+
+  @override
+  Future<Either<Failure, CelestialPosition>> getPositionForSite({
+    required CelestialBody body,
+    required DateTime time,
+    required AstronomyObserverSite site,
+  }) =>
+      getPosition(body: body, time: time, latitude: site.latitudeDegrees, longitude: site.longitudeDegrees);
 }
 
 class _NoService extends Mock implements ILightPollutionService {}
@@ -278,7 +287,7 @@ void main() {
     WidgetTester tester, {
     ControlledSky? sky,
     AsyncNotifier<Weather> Function()? weather,
-    IAstroEngine? engine,
+    SheetEngine? engine,
     VisibilityNotifier Function()? zone,
     DateTime? now,
     DateTime? date,
@@ -291,6 +300,7 @@ void main() {
     observer = date == null ? FixedObserver(london) : FixedObserver(london, date: date, current: false);
     forecasts = Forecasts();
     final ControlledSky typed = sky ?? PlotSky();
+    final SheetEngine positions = engine ?? SheetEngine();
     await tester.pumpWidget(ProviderScope(
       overrides: <Override>[
         astrContextProvider.overrideWith(() => observer),
@@ -302,7 +312,8 @@ void main() {
           qualifiedObservingEphemerisProvider.overrideWithValue(adapter),
         ],
         if (now != null) observerClockProvider.overrideWithValue(() => now),
-        astroEngineProvider.overrideWithValue(engine ?? SheetEngine()),
+        astroEngineProvider.overrideWithValue(positions),
+        qualifiedAstroEngineProvider.overrideWithValue(positions),
         visibilityProvider.overrideWith((Ref ref) => zone?.call() ?? ZoneFor(london)),
         weatherProvider.overrideWith(weather as WeatherNotifier Function()? ?? ControlledWeather.new),
         weatherForecastProvider.overrideWith((Ref ref) async {

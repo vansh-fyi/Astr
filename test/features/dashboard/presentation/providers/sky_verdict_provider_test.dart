@@ -2,67 +2,124 @@
 // only when every required input is usable for this place and night; each
 // withholding input is reported as a local limit (docs/next-steps.md B1;
 // docs/runtime-contracts.md, "Guidance eligibility"; D-16 to D-20).
+//
+// Phase 11 (11-11; D-03, D-08 to D-11, D-13): the verdict reads Home's one
+// qualified night on the shared site, the Moon's geocentric phase and the
+// Sun's and Moon's whole-interval curves on the same site. An unsupported
+// date, a verified-height requirement and a failure withhold only the verdict
+// (and the darkness that needs the site), never the independent phase; no
+// missing input becomes a new Moon, a Moon below the horizon or a clipped
+// night; a new place, date or height is a new key, and a late reply for a
+// superseded key is never shown under the current one.
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/engine/models/sky_state.dart';
+import 'package:astr/core/error/failure.dart';
+import 'package:astr/core/providers/astronomy_observer_site_provider.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
-import 'package:astr/core/providers/observer_selection_provider.dart';
-import 'package:astr/features/astronomy/domain/entities/astronomy_state.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
 import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
+import 'package:astr/features/astronomy/domain/repositories/i_astro_engine.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
-import 'package:astr/features/astronomy/presentation/providers/astronomy_provider.dart';
+import 'package:astr/features/astronomy/presentation/providers/astro_engine_provider.dart';
 import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
-import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/domain/entities/observer_elevation.dart';
-import 'package:astr/features/context/domain/entities/observer_selection.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
 import 'package:astr/features/dashboard/domain/entities/light_pollution.dart';
 import 'package:astr/features/dashboard/domain/entities/weather_forecast.dart';
 import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
 import 'package:astr/features/dashboard/domain/repositories/i_light_pollution_service.dart';
+import 'package:astr/features/dashboard/presentation/providers/darkness_provider.dart';
+import 'package:astr/features/dashboard/presentation/providers/home_facts_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
-class FakeEphemeris extends Fake implements IObservingEphemeris {
+const AstronomyProvenance tProvenance = AstronomyProvenance(
+    kernelSha256: 'scripted', timeSource: 'scripted', frame: 'scripted', targetIdentity: AstronomyTargetIdentity.bodyCentre);
 
-  /// Dark from 20:00 to 04:00 UTC; the moon stays down.
-  @override
-  Future<List<GraphPoint>> calculateAltitudeTrajectory({
-    required CelestialBody body,
-    required DateTime startTime,
-    required double lat,
-    required double long,
-    Duration duration = const Duration(hours: 12),
-  }) async =>
-      <GraphPoint>[
-        for (int m = 0; m <= duration.inMinutes; m += 15)
-          GraphPoint(
-            time: startTime.add(Duration(minutes: m)),
-            value: body == CelestialBody.moon
-                ? -30
-                : (() {
-                    final int h = startTime.add(Duration(minutes: m)).hour;
-                    return h >= 20 || h < 4 ? -30.0 : -10.0;
-                  })(),
-          ),
-      ];
+/// The night 18:00 to 06:00 UTC from the selected UTC date.
+NightInterval scriptedNight(DateTime instant) {
+  final DateTime d = instant.toUtc();
+  return NightInterval(
+      civilDate: DateTime(d.year, d.month, d.day),
+      frameStart: DateTime.utc(d.year, d.month, d.day, 11),
+      frameEnd: DateTime.utc(d.year, d.month, d.day + 1, 11),
+      start: DateTime.utc(d.year, d.month, d.day, 18),
+      end: DateTime.utc(d.year, d.month, d.day + 1, 6),
+      hasSunset: true,
+      hasSunrise: true);
 }
 
-class FixedAstronomy extends AstronomyNotifier {
+/// The qualified boundary, scripted. Dark from 20:00 to 04:00 UTC; the Moon
+/// stays down. [night] and [curves] replace the scripted outcomes; a key in
+/// [hold] (latitude and UTC day of the selected instant) waits for release.
+class TypedSky extends Fake implements IQualifiedObservingEphemeris {
+  AstronomyOutcome<ObservingNight>? night;
+  final Map<CelestialBody, AstronomyOutcome<AstronomyTrajectory>> curves =
+      <CelestialBody, AstronomyOutcome<AstronomyTrajectory>>{};
+  final Map<(double, int), Completer<void>> hold = <(double, int), Completer<void>>{};
+  final List<AstronomyObserverSite> sites = <AstronomyObserverSite>[];
+  int nightCalls = 0;
+
+  void release(double latitude, int day) => hold.remove((latitude, day))!.complete();
+
   @override
-  Future<AstronomyState> build() async =>
-      const AstronomyState(moonPhaseInfo: MoonPhaseInfo(illumination: 0, phaseAngle: 0));
+  Future<AstronomyOutcome<ObservingNight>> observingNightAtSite(
+      {required DateTime instant, required AstronomyObserverSite site}) async {
+    nightCalls++;
+    sites.add(site);
+    final Completer<void>? held = hold[(site.latitudeDegrees, instant.toUtc().day)];
+    if (held != null) await held.future;
+    return night ?? AstronomyComputed<ObservingNight>(scriptedNight(instant), tProvenance);
+  }
+
+  @override
+  Future<AstronomyOutcome<AstronomyTrajectory>> altitudeTrajectory(
+      {required CelestialBody body,
+      required DateTime start,
+      required DateTime end,
+      required AstronomyObserverSite site}) async {
+    final AstronomyOutcome<AstronomyTrajectory>? scripted = curves[body];
+    if (scripted != null) return scripted;
+    return AstronomyComputed<AstronomyTrajectory>(
+        AstronomyTrajectory(startUtc: start, endUtc: end, step: const Duration(minutes: 15), samples: <AstronomyAltitudeSample>[
+          for (DateTime t = start; !t.isAfter(end); t = t.add(const Duration(minutes: 15)))
+            (utc: t, altitudeDegrees: body == CelestialBody.moon ? -30 : (t.hour >= 20 || t.hour < 4 ? -30 : -10)),
+        ]),
+        tProvenance);
+  }
+}
+
+/// The Moon's geocentric phase ([phase]) and its position on the shared site
+/// ([position]): each can fail on its own.
+class PhaseEngine extends Fake implements IAstroEngine, IQualifiedAstroEngine {
+  Either<Failure, MoonPhaseInfo> phase =
+      const Right<Failure, MoonPhaseInfo>(MoonPhaseInfo(illumination: 0, phaseAngle: 0));
+  Either<Failure, CelestialPosition>? position;
+
+  @override
+  Future<Either<Failure, MoonPhaseInfo>> getMoonPhaseInfo({required DateTime time}) async => phase;
+
+  @override
+  Future<Either<Failure, CelestialPosition>> getPositionForSite(
+          {required CelestialBody body, required DateTime time, required AstronomyObserverSite site}) async =>
+      position ??
+      Right<Failure, CelestialPosition>(CelestialPosition(
+          body: body, name: body.name, time: time, altitude: -30, azimuth: 0, distance: 1, magnitude: -12));
 }
 
 class FixedVisibility extends VisibilityNotifier {
@@ -86,9 +143,6 @@ void main() {
 
   const GeoLocation tPlace = GeoLocation(latitude: 51.5, longitude: 0);
   const GeoLocation tOther = GeoLocation(latitude: 40, longitude: -3);
-  final NightInterval tNight = NightInterval(
-      civilDate: DateTime(2026, 10, 11), frameStart: DateTime.utc(2026, 10, 11, 11), frameEnd: DateTime.utc(2026, 10, 12, 11),
-      start: DateTime.utc(2026, 10, 11, 18), end: DateTime.utc(2026, 10, 12, 6), hasSunset: true, hasSunrise: true);
   const LightPollution tDark = LightPollution(
       visibilityIndex: 1, brightnessRatio: 0.05, mpsas: 21.9, source: LightPollutionSource.precise, zone: '1');
   const Provenance tProv = Provenance(provider: 'open-meteo', schemaVersion: 1);
@@ -125,34 +179,70 @@ void main() {
           FailureReason? reason}) =>
       VisibilityState(lightPollution: value ?? tDark, availability: availability, reason: reason, location: place);
 
-  Future<CurrentInput<SkyVerdict>> verdict({
-    ObservingNight? night,
+  /// Lets every pending future in a container settle.
+  Future<void> pump() async {
+    for (int i = 0; i < 30; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
+
+  /// A container over the typed seams, with the verdict and the darkness
+  /// listened to. [sky] and [engine] can be scripted before reading.
+  ProviderContainer containerFor({
+    required TypedSky sky,
+    required PhaseEngine engine,
+    FixedContext? context,
     VisibilityState? zone,
     DataEnvelope<WeatherForecast>? forecast,
     bool elevationKnown = true,
     (DateTime, DateTime)? supported,
     DateTime? clock,
-  }) async {
+    List<Override> extra = const <Override>[],
+  }) {
     final ProviderContainer container = ProviderContainer(overrides: <Override>[
-      astrContextProvider.overrideWith(() => FixedContext(tObserver)),
-      observerSelectionProvider.overrideWith((Ref ref) async => ObserverSelection(
-            context: tObserver,
-            night: night ?? tNight,
-            elevation: elevationKnown
-                ? const DataEnvelope<ObserverElevation>(
-                    availability: Availability.available,
-                    payload: ObserverElevation(metres: 30, source: ElevationSource.weatherGrid, provenance: tProv))
-                : null,
-          )),
+      astrContextProvider.overrideWith(() => context ?? FixedContext(tObserver)),
+      observerElevationProvider.overrideWith((Ref ref) async => elevationKnown
+          ? const DataEnvelope<ObserverElevation>(
+              availability: Availability.available,
+              payload: ObserverElevation(metres: 30, source: ElevationSource.weatherGrid, provenance: tProv))
+          : const DataEnvelope<ObserverElevation>.failed(FailureReason.providerUnavailable)),
       visibilityProvider.overrideWith((Ref ref) => FixedVisibility(zone ?? zoneAt(tPlace))),
       weatherForecastProvider.overrideWith((Ref ref) async => forecast ?? weather()),
       weatherSupportedWindowProvider.overrideWithValue((GeoLocation _) => supported ?? tWindow),
       observerClockProvider.overrideWithValue(() => clock ?? DateTime.utc(2026, 10, 11, 21)),
-      astronomyProvider.overrideWith(FixedAstronomy.new),
-      observingEphemerisProvider.overrideWithValue(FakeEphemeris()),
+      qualifiedObservingEphemerisProvider.overrideWithValue(sky),
+      astroEngineProvider.overrideWithValue(engine),
+      qualifiedAstroEngineProvider.overrideWithValue(engine),
+      ...extra,
     ]);
     addTearDown(container.dispose);
+    container.listen(skyVerdictStateProvider, (_, __) {});
+    return container;
+  }
+
+  Future<CurrentInput<SkyVerdict>> verdict({
+    AstronomyOutcome<ObservingNight>? night,
+    VisibilityState? zone,
+    DataEnvelope<WeatherForecast>? forecast,
+    bool elevationKnown = true,
+    (DateTime, DateTime)? supported,
+    DateTime? clock,
+    TypedSky? sky,
+    PhaseEngine? engine,
+  }) async {
+    final TypedSky typed = (sky ?? TypedSky())..night = night ?? sky?.night;
+    final ProviderContainer container = containerFor(
+        sky: typed,
+        engine: engine ?? PhaseEngine(),
+        zone: zone,
+        forecast: forecast,
+        elevationKnown: elevationKnown,
+        supported: supported,
+        clock: clock);
     await container.read(astrContextProvider.future);
+    // The shared selection carries the elevation once it resolves.
+    await container.read(observerElevationProvider.future);
+    await pump();
     return container.read(skyVerdictResultProvider.future);
   }
 
@@ -299,7 +389,7 @@ void main() {
     expect(result.reason, FailureReason.persistenceFailure);
   });
 
-  test('a zone settled for another place is pending, never this place\'s guidance', () async {
+  test("a zone settled for another place is pending, never this place's guidance", () async {
     final CurrentInput<SkyVerdict> result = await verdict(zone: zoneAt(tOther));
     expect(result.isLoading, isTrue);
     expect(result.value, isNull);
@@ -307,7 +397,9 @@ void main() {
 
   test('polar day has no night and no verdict', () async {
     final CurrentInput<SkyVerdict> result = await verdict(
-        night: NoNight(civilDate: DateTime(2026, 6, 21), frameStart: DateTime.utc(2026, 6, 21, 11), frameEnd: DateTime.utc(2026, 6, 22, 11)));
+        night: AstronomyComputed<ObservingNight>(
+            NoNight(civilDate: DateTime(2026, 6, 21), frameStart: DateTime.utc(2026, 6, 21, 11), frameEnd: DateTime.utc(2026, 6, 22, 11)),
+            tProvenance));
     expect(result.value!.hasAstronomicalNight, isFalse);
     expect(result.value!.state, isNull);
   });
@@ -348,5 +440,176 @@ void main() {
     final ObserverInputKey? before = container.read(skyVerdictInputKeyProvider);
     context.select(AstrContext(selectedDate: tObserver.selectedDate.add(const Duration(minutes: 1)), location: tPlace));
     expect(container.read(skyVerdictInputKeyProvider), before);
+  });
+
+  group('one qualified night on the shared site (11-11: D-03, D-08 to D-11, D-13)', () {
+    const InputLimit unsupportedNight = InputLimit(GuidanceInput.astronomy, InputLimitation.unsupported, retryable: false);
+
+    test('the verdict reads the qualified night and curves on the selected site, never the coordinate-only route', () async {
+      final TypedSky sky = TypedSky();
+      final CurrentInput<SkyVerdict> result = await verdict(sky: sky);
+      expect(result.value!.state, SkyState.milkyWayVisible);
+      expect(sky.sites.single,
+          AstronomyObserverSite(latitudeDegrees: tPlace.latitude, longitudeDegrees: tPlace.longitude, timeZoneId: 'Europe/London'));
+      expect(result.key!.identity, 'Europe/London');
+      expect(result.key!.astronomyHeight, isA<AssumedEllipsoidalHeight>(),
+          reason: 'the effective height and its source belong to the key');
+    });
+
+    test('an unsupported date withholds the verdict without Retry; the geocentric phase stays visible', () async {
+      final TypedSky sky = TypedSky()..night = const AstronomyDateUnsupported<ObservingNight>(AstronomyCoverageLimit.earthRotation);
+      final PhaseEngine engine = PhaseEngine()
+        ..phase = const Right<Failure, MoonPhaseInfo>(MoonPhaseInfo(illumination: 0.62, phaseAngle: 110));
+      final ProviderContainer container = containerFor(sky: sky, engine: engine)
+        ..listen(moonPhaseStateProvider, (_, __) {});
+      await container.read(astrContextProvider.future);
+      final CurrentInput<SkyVerdict> result = await container.read(skyVerdictResultProvider.future);
+      expect(result.value, isNull);
+      expect(result.limits, const <InputLimit>[unsupportedNight]);
+      expect(result.availability, Availability.missingCoverage);
+      expect(result.retryable, isFalse);
+      expect(result.error, isA<AstroDateUnsupportedFailure>());
+      await pump();
+      expect(container.read(moonPhaseStateProvider).value!.illumination, 0.62,
+          reason: 'the phase needs no site, so a withheld night never hides it');
+    });
+
+    test('a verified-height requirement withholds the verdict and the darkness only; the phase stays', () async {
+      final TypedSky sky = TypedSky()..night = const AstronomyVerifiedHeightRequired<ObservingNight>();
+      final PhaseEngine engine = PhaseEngine()
+        ..phase = const Right<Failure, MoonPhaseInfo>(MoonPhaseInfo(illumination: 0.4, phaseAngle: 80))
+        ..position = const Left<Failure, CelestialPosition>(AstroVerifiedHeightRequiredFailure());
+      final ProviderContainer container = containerFor(sky: sky, engine: engine)
+        ..listen(moonPhaseStateProvider, (_, __) {})
+        ..listen(darknessStateProvider, (_, __) {});
+      await container.read(astrContextProvider.future);
+      final CurrentInput<SkyVerdict> result = await container.read(skyVerdictResultProvider.future);
+      expect(result.limits,
+          const <InputLimit>[InputLimit(GuidanceInput.astronomy, InputLimitation.heightRequired, retryable: false)]);
+      expect(result.retryable, isFalse);
+      await pump();
+      final CurrentInput<dynamic> darkness = container.read(darknessStateProvider);
+      expect(darkness.value, isNull);
+      expect(darkness.error, isA<AstroVerifiedHeightRequiredFailure>());
+      expect(container.read(moonPhaseStateProvider).value!.illumination, 0.4);
+    });
+
+    test('a recoverable night failure offers Retry; a final one does not', () async {
+      final CurrentInput<SkyVerdict> recoverable = await verdict(
+          night: const AstronomyFailure<ObservingNight>(AstronomyFailureKind.kernelLoad, recoverable: true));
+      expect(recoverable.limits,
+          const <InputLimit>[InputLimit(GuidanceInput.astronomy, InputLimitation.calculationFailed, retryable: true)]);
+      expect(recoverable.retryable, isTrue);
+      final CurrentInput<SkyVerdict> fatal = await verdict(
+          night: const AstronomyFailure<ObservingNight>(AstronomyFailureKind.calculation, recoverable: false));
+      expect(fatal.retryable, isFalse);
+      expect(fatal.value, isNull);
+    });
+
+    test('a Moon curve outside coverage withholds the whole-night verdict; it is never a Moon below the horizon', () async {
+      final TypedSky sky = TypedSky()
+        ..curves[CelestialBody.moon] = const AstronomyDateUnsupported<AstronomyTrajectory>(AstronomyCoverageLimit.utcTai);
+      final CurrentInput<SkyVerdict> result = await verdict(sky: sky);
+      expect(result.value, isNull);
+      expect(result.limits, const <InputLimit>[unsupportedNight]);
+    });
+
+    test('a curve missing an hour is not clamped to its last point: the verdict is withheld', () async {
+      // A curve that stops at 23:30 UTC, as a clipped window would.
+      final DateTime start = DateTime.utc(2026, 10, 11, 18, 30);
+      final TypedSky sky = TypedSky()
+        ..curves[CelestialBody.sun] = AstronomyComputed<AstronomyTrajectory>(
+            AstronomyTrajectory(
+                startUtc: start,
+                endUtc: DateTime.utc(2026, 10, 11, 23, 30),
+                step: const Duration(minutes: 15),
+                samples: <AstronomyAltitudeSample>[
+                  for (DateTime t = start; !t.isAfter(DateTime.utc(2026, 10, 11, 23, 30)); t = t.add(const Duration(minutes: 15)))
+                    (utc: t, altitudeDegrees: -30),
+                ]),
+            tProvenance);
+      final CurrentInput<SkyVerdict> result = await verdict(sky: sky);
+      expect(result.value, isNull);
+      expect(result.limits.single.input, GuidanceInput.astronomy);
+      expect(result.limits.single.limitation, InputLimitation.calculationFailed);
+    });
+
+    test('a failed Moon phase withholds the verdict; it is never a new Moon', () async {
+      final PhaseEngine engine = PhaseEngine()
+        ..phase = const Left<Failure, MoonPhaseInfo>(AstroDateUnsupportedFailure(AstronomyCoverageLimit.utcTai));
+      final CurrentInput<SkyVerdict> result = await verdict(engine: engine);
+      expect(result.value, isNull);
+      expect(result.limits,
+          const <InputLimit>[InputLimit(GuidanceInput.moonPhase, InputLimitation.unsupported, retryable: false)]);
+    });
+
+    test('a new verified height is a new key: the verdict for the assumed height never shows under it', () async {
+      final StateProvider<VerifiedEllipsoidalHeight?> height = StateProvider<VerifiedEllipsoidalHeight?>((Ref ref) => null);
+      final TypedSky sky = TypedSky();
+      final ProviderContainer container = containerFor(sky: sky, engine: PhaseEngine(), extra: <Override>[
+        verifiedAstronomyHeightProvider.overrideWith((Ref ref, AstronomySiteCoordinates _) => ref.watch(height)),
+      ]);
+      await container.read(astrContextProvider.future);
+      await container.read(skyVerdictResultProvider.future);
+      await pump();
+      final CurrentInput<SkyVerdict> assumed = container.read(skyVerdictStateProvider);
+      expect(assumed.value, isNotNull);
+
+      sky.hold[(tPlace.latitude, 11)] = Completer<void>();
+      container.read(height.notifier).state = const VerifiedEllipsoidalHeight(metres: 120, source: 'survey');
+      final CurrentInput<SkyVerdict> measured = container.read(skyVerdictStateProvider);
+      expect(measured.isLoading, isTrue);
+      expect(measured.value, isNull);
+      expect(measured.key, isNot(assumed.key));
+      sky.release(tPlace.latitude, 11);
+      await pump();
+      expect(container.read(skyVerdictStateProvider).value, isNotNull);
+      expect(sky.sites.last.verifiedHeight, const VerifiedEllipsoidalHeight(metres: 120, source: 'survey'));
+    });
+
+    test('date and site race: a late night for a superseded date or place never becomes the current verdict', () async {
+      final FixedContext context = FixedContext(tObserver);
+      final TypedSky sky = TypedSky()..hold[(tPlace.latitude, 11)] = Completer<void>();
+      final ProviderContainer container = containerFor(
+          sky: sky,
+          engine: PhaseEngine(),
+          context: context,
+          // Both places have their zone and weather; only the night is late.
+          extra: <Override>[
+            visibilityProvider.overrideWith((Ref ref) {
+              final GeoLocation? place = ref.watch(astrContextProvider).valueOrNull?.location;
+              return FixedVisibility(zoneAt(place ?? tPlace));
+            }),
+          ]);
+      await container.read(astrContextProvider.future);
+      await pump();
+      expect(container.read(skyVerdictStateProvider).isLoading, isTrue);
+
+      // The date moves on while the 11 October night is still on its way.
+      context.select(AstrContext(selectedDate: DateTime.utc(2026, 10, 12, 21), location: tPlace));
+      await pump();
+      final CurrentInput<SkyVerdict> nextNight = container.read(skyVerdictStateProvider);
+      expect(nextNight.key!.instant, DateTime.utc(2026, 10, 12));
+      sky.release(tPlace.latitude, 11);
+      await pump();
+      final CurrentInput<SkyVerdict> afterLate = container.read(skyVerdictStateProvider);
+      expect(afterLate.key!.instant, DateTime.utc(2026, 10, 12),
+          reason: 'the superseded night never replaces the selected one');
+      // 12 October's own answer: the scripted weather stops before its night,
+      // so it is withheld; 11 October's late night would have given a verdict.
+      expect(afterLate.value, isNull);
+      expect(afterLate.limits.single.input, GuidanceInput.weather);
+
+      // Another place is selected while its night is held: pending in the same frame.
+      sky.hold[(tOther.latitude, 12)] = Completer<void>();
+      context.select(AstrContext(selectedDate: DateTime.utc(2026, 10, 12, 21), location: tOther));
+      final CurrentInput<SkyVerdict> other = container.read(skyVerdictStateProvider);
+      expect(other.isLoading, isTrue);
+      expect(other.value, isNull);
+      expect(other.key!.latitude, tOther.latitude);
+      sky.release(tOther.latitude, 12);
+      await pump();
+      expect(container.read(skyVerdictStateProvider).key!.latitude, tOther.latitude);
+    });
   });
 }

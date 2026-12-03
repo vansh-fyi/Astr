@@ -21,6 +21,7 @@ import 'package:astr/features/dashboard/domain/entities/light_pollution.dart';
 import 'package:astr/features/dashboard/domain/entities/weather.dart';
 import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
 import 'package:astr/features/dashboard/domain/repositories/i_light_pollution_service.dart';
+import 'package:astr/features/dashboard/presentation/providers/home_facts_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
@@ -285,6 +286,42 @@ void main() {
     expect(find.text('Starry skies'), findsOneWidget);
     expect(find.text('Weather unavailable for this time'), findsNothing);
     expect(find.byType(AstrToast), findsNothing);
+  });
+
+  // Phase 11 (11-11; D-03, D-10, D-13): the night's astronomy withholds the
+  // verdict in the copy contract's short words; an unsupported date and a
+  // height requirement offer no Retry, and a recoverable failure asks the
+  // shared night again for the same key.
+  for (final (InputLimit limit, String words) in const <(InputLimit, String)>[
+    (InputLimit(GuidanceInput.astronomy, InputLimitation.unsupported, retryable: false), 'Date not supported'),
+    (InputLimit(GuidanceInput.astronomy, InputLimitation.heightRequired, retryable: false), 'Needs verified height'),
+    (InputLimit(GuidanceInput.astronomy, InputLimitation.calculationFailed, retryable: false), 'Night unavailable'),
+    (InputLimit(GuidanceInput.moonPhase, InputLimitation.unsupported, retryable: false), 'Date not supported'),
+    (InputLimit(GuidanceInput.moonPhase, InputLimitation.calculationFailed, retryable: false), 'Moon phase unavailable'),
+  ]) {
+    testWidgets('${limit.input.name} ${limit.limitation.name} withholds the verdict as "$words" without Retry',
+        (WidgetTester tester) async {
+      await pump(tester, (ObserverInputKey key) => withheld(key, <InputLimit>[limit]));
+      expect(find.text('No verdict'), findsOneWidget);
+      expect(find.text(words), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
+    });
+  }
+
+  testWidgets('a recoverable night failure offers Retry, which asks the shared night again', (WidgetTester tester) async {
+    await pump(
+        tester,
+        (ObserverInputKey key) => withheld(key, const <InputLimit>[
+              InputLimit(GuidanceInput.astronomy, InputLimitation.calculationFailed, retryable: true),
+            ]));
+    expect(find.text('Night unavailable'), findsOneWidget);
+    final ProviderContainer container = ProviderScope.containerOf(tester.element(find.byType(HomeSkyHero)));
+    int nights = 0;
+    container.listen(nightPlotResultProvider, (_, __) => nights++);
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    await tester.pump();
+    expect(nights, greaterThan(0), reason: 'the night is invalidated for the same key');
   });
 
   testWidgets('a thrown failure is a local recoverable error, not a verdict', (WidgetTester tester) async {

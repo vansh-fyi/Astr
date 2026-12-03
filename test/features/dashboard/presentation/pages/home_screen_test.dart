@@ -13,12 +13,16 @@ import 'package:astr/core/engine/models/sky_state.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/core/providers/observer_selection_provider.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_state.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
 import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
+import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/presentation/providers/astronomy_provider.dart';
+import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/domain/entities/observer_selection.dart';
@@ -346,6 +350,7 @@ void main() {
               location: GeoLocation(latitude: 0, longitude: 0, name: 'Test'), h3Index: 'test', zoneData: null)),
           observerSelectionProvider.overrideWith((Ref ref) async =>
               ObserverSelection(context: tObserver, night: tNight)),
+          qualifiedObservingEphemerisProvider.overrideWithValue(HomeSky(tNight)),
           weatherForecastProvider.overrideWith((Ref ref) async =>
               forecast ?? const DataEnvelope<WeatherForecast>.failed(FailureReason.offline)),
           weatherSupportedWindowProvider.overrideWithValue(
@@ -551,6 +556,26 @@ class FakeAstronomyNotifier extends AstronomyNotifier {
       ],
     );
   }
+}
+
+/// Home's qualified night on the shared site: [night] for every request. The
+/// day's events never answer, so the cells stay loading as before.
+class HomeSky extends Fake implements IQualifiedObservingEphemeris {
+  HomeSky(this.night);
+  final ObservingNight night;
+
+  static const AstronomyProvenance _provenance = AstronomyProvenance(
+      kernelSha256: 'scripted', timeSource: 'scripted', frame: 'scripted', targetIdentity: AstronomyTargetIdentity.bodyCentre);
+
+  @override
+  Future<AstronomyOutcome<ObservingNight>> observingNightAtSite(
+          {required DateTime instant, required AstronomyObserverSite site}) async =>
+      AstronomyComputed<ObservingNight>(night, _provenance);
+
+  @override
+  Future<AstronomyOutcome<DailyAstronomyEvents>> dailyEvents(
+          {required CelestialBody body, required DateTime instant, required AstronomyObserverSite site}) =>
+      Completer<AstronomyOutcome<DailyAstronomyEvents>>().future;
 }
 
 class FakeVisibilityNotifier extends VisibilityNotifier {

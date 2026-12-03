@@ -8,6 +8,8 @@ import 'dart:async';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
@@ -35,7 +37,7 @@ const GeoLocation delhi = GeoLocation(latitude: 28.6, longitude: 77.2);
 /// below -6 degrees from 19:00 to 05:00. Venus peaks early, Jupiter late,
 /// Mars stays low, the Moon is down. [noNight] is polar day; [low] keeps
 /// every body low; a latitude in [hold] waits for [release].
-class ScriptedSky extends Fake implements IObservingEphemeris {
+class ScriptedSky extends Fake implements IObservingEphemeris, IQualifiedObservingEphemeris {
   ScriptedSky({this.noNight = false, this.low = false});
   final bool noNight;
   final bool low;
@@ -62,6 +64,16 @@ class ScriptedSky extends Fake implements IObservingEphemeris {
         hasSunset: true,
         hasSunrise: true);
   }
+
+  /// The same night on the qualified boundary, for the shared site.
+  @override
+  Future<AstronomyOutcome<ObservingNight>> observingNightAtSite(
+          {required DateTime instant, required AstronomyObserverSite site}) async =>
+      AstronomyComputed<ObservingNight>(
+          await getObservingNight(instant: instant, lat: site.latitudeDegrees, long: site.longitudeDegrees), provenance);
+
+  static const AstronomyProvenance provenance = AstronomyProvenance(
+      kernelSha256: 'scripted', timeSource: 'scripted', frame: 'scripted', targetIdentity: AstronomyTargetIdentity.bodyCentre);
 
   @override
   Future<List<GraphPoint>> calculateAltitudeTrajectory({
@@ -140,6 +152,7 @@ List<Override> highlightOverrides({
     <Override>[
       astrContextProvider.overrideWith(() => observer),
       observingEphemerisProvider.overrideWithValue(sky),
+      qualifiedObservingEphemerisProvider.overrideWithValue(sky),
       astroEngineProvider.overrideWithValue(FixedMagnitudes(fail: fail)),
       weatherForecastProvider.overrideWith(
           (Ref ref) => (weather ?? Completer<DataEnvelope<WeatherForecast>>()).future),
