@@ -6,12 +6,14 @@
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/engine/prime_view_calculator.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
+import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/features/astronomy/domain/repositories/i_astro_engine.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
@@ -21,8 +23,11 @@ import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
+import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
 import 'package:astr/features/dashboard/domain/entities/tonight_highlights.dart';
 import 'package:astr/features/dashboard/domain/entities/weather_forecast.dart';
+import 'package:astr/features/dashboard/presentation/providers/home_facts_provider.dart';
+import 'package:astr/features/dashboard/presentation/providers/prime_view_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/tonight_highlights_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,12 +41,18 @@ const GeoLocation delhi = GeoLocation(latitude: 28.6, longitude: 77.2);
 /// The night runs 18:00 to 06:00 UTC on the selected UTC date. The Sun is
 /// below -6 degrees from 19:00 to 05:00. Venus peaks early, Jupiter late,
 /// Mars stays low, the Moon is down. [noNight] is polar day; [low] keeps
-/// every body low; a latitude in [hold] waits for [release].
+/// every body low; a latitude in [hold] waits for [release]. On the
+/// qualified seams (11-11), [night] replaces the scripted night and [curves]
+/// replaces one body's whole-night curve; [sites] records each curve's site.
 class ScriptedSky extends Fake implements IObservingEphemeris, IQualifiedObservingEphemeris {
   ScriptedSky({this.noNight = false, this.low = false});
   final bool noNight;
   final bool low;
   final Map<double, Completer<void>> hold = <double, Completer<void>>{};
+  AstronomyOutcome<ObservingNight>? night;
+  final Map<CelestialBody, AstronomyOutcome<AstronomyTrajectory>> curves =
+      <CelestialBody, AstronomyOutcome<AstronomyTrajectory>>{};
+  final List<AstronomyObserverSite> sites = <AstronomyObserverSite>[];
 
   void release(double latitude) => hold.remove(latitude)!.complete();
 
@@ -69,8 +80,32 @@ class ScriptedSky extends Fake implements IObservingEphemeris, IQualifiedObservi
   @override
   Future<AstronomyOutcome<ObservingNight>> observingNightAtSite(
           {required DateTime instant, required AstronomyObserverSite site}) async =>
+      night ??
       AstronomyComputed<ObservingNight>(
           await getObservingNight(instant: instant, lat: site.latitudeDegrees, long: site.longitudeDegrees), provenance);
+
+  /// The scripted altitudes as one whole-interval curve on the site, every 15
+  /// minutes from [start] with the last sample at [end].
+  @override
+  Future<AstronomyOutcome<AstronomyTrajectory>> altitudeTrajectory(
+      {required CelestialBody body,
+      required DateTime start,
+      required DateTime end,
+      required AstronomyObserverSite site}) async {
+    sites.add(site);
+    final Completer<void>? gate = hold[site.latitudeDegrees];
+    if (gate != null) await gate.future;
+    final AstronomyOutcome<AstronomyTrajectory>? scripted = curves[body];
+    if (scripted != null) return scripted;
+    final List<AstronomyAltitudeSample> samples = <AstronomyAltitudeSample>[];
+    for (DateTime t = start;; t = t.add(const Duration(minutes: 15))) {
+      final DateTime at = t.isBefore(end) ? t : end;
+      samples.add((utc: at, altitudeDegrees: _altitude(body, at.difference(start).inMinutes / 60)));
+      if (at == end) break;
+    }
+    return AstronomyComputed<AstronomyTrajectory>(
+        AstronomyTrajectory(startUtc: start, endUtc: end, step: const Duration(minutes: 15), samples: samples), provenance);
+  }
 
   static const AstronomyProvenance provenance = AstronomyProvenance(
       kernelSha256: 'scripted', timeSource: 'scripted', frame: 'scripted', targetIdentity: AstronomyTargetIdentity.bodyCentre);
@@ -101,9 +136,28 @@ class ScriptedSky extends Fake implements IObservingEphemeris, IQualifiedObservi
       };
 }
 
-class FixedMagnitudes extends Fake implements IAstroEngine {
+class FixedMagnitudes extends Fake implements IAstroEngine, IQualifiedAstroEngine {
   FixedMagnitudes({this.fail = false});
   final bool fail;
+
+  /// The typed failure a position gives instead of a magnitude, if any.
+  Failure? failure;
+
+  /// The Moon's geocentric phase: independent of the site.
+  @override
+  Future<Either<Failure, MoonPhaseInfo>> getMoonPhaseInfo({required DateTime time}) async =>
+      const Right<Failure, MoonPhaseInfo>(MoonPhaseInfo(illumination: 0.3, phaseAngle: 70));
+
+  @override
+  Future<Either<Failure, CelestialPosition>> getPositionForSite({
+    required CelestialBody body,
+    required DateTime time,
+    required AstronomyObserverSite site,
+  }) async {
+    final Failure? withheld = failure;
+    if (withheld != null) return Left<Failure, CelestialPosition>(withheld);
+    return getPosition(body: body, time: time, latitude: site.latitudeDegrees, longitude: site.longitudeDegrees);
+  }
 
   @override
   Future<Either<Failure, CelestialPosition>> getPosition({
@@ -147,13 +201,15 @@ List<Override> highlightOverrides({
   required Observer observer,
   required ScriptedSky sky,
   bool fail = false,
+  FixedMagnitudes? magnitudes,
   Completer<DataEnvelope<WeatherForecast>>? weather,
 }) =>
     <Override>[
       astrContextProvider.overrideWith(() => observer),
       observingEphemerisProvider.overrideWithValue(sky),
       qualifiedObservingEphemerisProvider.overrideWithValue(sky),
-      astroEngineProvider.overrideWithValue(FixedMagnitudes(fail: fail)),
+      astroEngineProvider.overrideWithValue(magnitudes ?? FixedMagnitudes(fail: fail)),
+      qualifiedAstroEngineProvider.overrideWithValue(magnitudes ?? FixedMagnitudes(fail: fail)),
       weatherForecastProvider.overrideWith(
           (Ref ref) => (weather ?? Completer<DataEnvelope<WeatherForecast>>()).future),
     ];
@@ -163,10 +219,10 @@ void main() {
 
   late Observer observer;
 
-  ProviderContainer containerFor({ScriptedSky? sky, bool fail = false}) {
+  ProviderContainer containerFor({ScriptedSky? sky, bool fail = false, FixedMagnitudes? magnitudes}) {
     observer = Observer();
     final ProviderContainer container = ProviderContainer(
-        overrides: highlightOverrides(observer: observer, sky: sky ?? ScriptedSky(), fail: fail));
+        overrides: highlightOverrides(observer: observer, sky: sky ?? ScriptedSky(), fail: fail, magnitudes: magnitudes));
     addTearDown(container.dispose);
     container.listen<CurrentInput<TonightHighlights>>(tonightHighlightsStateProvider, (_, __) {});
     return container;
@@ -229,5 +285,141 @@ void main() {
     observer.select(place: dehradun);
     expect(container.read(tonightHighlightsStateProvider).isLoading, isTrue);
     expect(container.read(tonightHighlightsStateProvider).value, isNull);
+  });
+
+  group('qualified inputs on the shared site (11-11: D-03, D-08 to D-11, D-13)', () {
+    test('the curves are whole-night claims on the selected site, keyed with its zone and effective height', () async {
+      final ScriptedSky sky = ScriptedSky();
+      final ProviderContainer container = containerFor(sky: sky);
+      final CurrentInput<TonightHighlights> result = await settled(container);
+      expect(result.value!.items, isNotEmpty);
+      expect(sky.sites.map((AstronomyObserverSite s) => s.latitudeDegrees).toSet(), <double>{dehradun.latitude});
+      expect(sky.sites.first.timeZoneId, 'Asia/Kolkata');
+      expect(result.key!.identity, 'Asia/Kolkata');
+      expect(result.key!.astronomyHeight, isA<AssumedEllipsoidalHeight>());
+    });
+
+    test('an unsupported night is "Date not supported", never an empty feed', () async {
+      final ScriptedSky sky = ScriptedSky()
+        ..night = const AstronomyDateUnsupported<ObservingNight>(AstronomyCoverageLimit.earthRotation);
+      final CurrentInput<TonightHighlights> result = await settled(containerFor(sky: sky));
+      expect(result.value, isNull);
+      expect(result.availability, Availability.missingCoverage);
+      expect((result.error! as Failure).message, 'Date not supported');
+    });
+
+    test('one body outside coverage withholds the feed; the geocentric phase stays', () async {
+      final ScriptedSky sky = ScriptedSky()
+        ..curves[CelestialBody.jupiter] = const AstronomyDateUnsupported<AstronomyTrajectory>(AstronomyCoverageLimit.kernel);
+      final ProviderContainer container = containerFor(sky: sky)..listen(moonPhaseStateProvider, (_, __) {});
+      final CurrentInput<TonightHighlights> result = await settled(container);
+      expect(result.value, isNull, reason: 'a partial sky is never ranked as the whole night');
+      expect((result.error! as Failure).message, 'Date not supported');
+      expect(container.read(moonPhaseStateProvider).value!.illumination, 0.3);
+    });
+
+    test('a position that needs a verified height says so', () async {
+      final FixedMagnitudes magnitudes = FixedMagnitudes()..failure = const AstroVerifiedHeightRequiredFailure();
+      final CurrentInput<TonightHighlights> result = await settled(containerFor(magnitudes: magnitudes));
+      expect(result.value, isNull);
+      expect((result.error! as Failure).message, 'Needs verified height');
+    });
+
+    test('a curve shorter than the night is not padded: the feed is unavailable', () async {
+      final DateTime start = DateTime.utc(2026, 10, 12, 18);
+      final ScriptedSky sky = ScriptedSky()
+        ..curves[CelestialBody.venus] = AstronomyComputed<AstronomyTrajectory>(
+            AstronomyTrajectory(
+                startUtc: start,
+                endUtc: start.add(const Duration(hours: 2)),
+                step: const Duration(minutes: 15),
+                samples: <AstronomyAltitudeSample>[
+                  for (int m = 0; m <= 120; m += 15) (utc: start.add(Duration(minutes: m)), altitudeDegrees: 40),
+                ]),
+            ScriptedSky.provenance);
+      final CurrentInput<TonightHighlights> result = await settled(containerFor(sky: sky));
+      expect(result.value, isNull);
+      expect((result.error! as Failure).message, 'Positions unavailable');
+    });
+  });
+
+  group('Prime View on the shared night and Moon curve (11-11)', () {
+    DataEnvelope<WeatherForecast> clearNight() => DataEnvelope<WeatherForecast>(
+          availability: Availability.available,
+          payload: WeatherForecast(grid: const WeatherGrid(latitude: 30.33, longitude: 78.04, elevationM: 600), hours: <HourlyForecast>[
+            for (int h = 0; h <= 14; h++)
+              HourlyForecast(
+                  time: DateTime.utc(2026, 10, 12, 17).add(Duration(hours: h)),
+                  cloudCover: 5,
+                  temperatureC: 15,
+                  humidity: 50,
+                  windSpeedKph: 5,
+                  seeingScore: 5,
+                  seeingLabel: 'Good'),
+          ]),
+          provenance: const Provenance(provider: 'open-meteo', schemaVersion: 1),
+        );
+
+    ProviderContainer primeContainer(ScriptedSky sky) {
+      observer = Observer();
+      final Completer<DataEnvelope<WeatherForecast>> weather = Completer<DataEnvelope<WeatherForecast>>()
+        ..complete(clearNight());
+      final ProviderContainer container = ProviderContainer(
+          overrides: highlightOverrides(observer: observer, sky: sky, weather: weather));
+      addTearDown(container.dispose);
+      container.listen<CurrentInput<PrimeViewWindow>>(primeViewStateProvider, (_, __) {});
+      return container;
+    }
+
+    Future<CurrentInput<PrimeViewWindow>> prime(ProviderContainer container) async {
+      for (int i = 0; i < 30; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      return container.read(primeViewStateProvider);
+    }
+
+    test('a supported night gives a window inside the night from the whole-night Moon curve', () async {
+      final CurrentInput<PrimeViewWindow> result = await prime(primeContainer(ScriptedSky()));
+      final PrimeViewWindow window = result.value!;
+      expect(window.start.isBefore(DateTime.utc(2026, 10, 12, 18)), isFalse);
+      expect(window.end.isAfter(DateTime.utc(2026, 10, 13, 6)), isFalse);
+      expect(result.key, isNotNull);
+      expect(result.key!.identity, 'Asia/Kolkata');
+    });
+
+    test('an unsupported Moon curve withholds the window; it is never a moonless window', () async {
+      final ScriptedSky sky = ScriptedSky()
+        ..curves[CelestialBody.moon] = const AstronomyDateUnsupported<AstronomyTrajectory>(AstronomyCoverageLimit.kernel);
+      final CurrentInput<PrimeViewWindow> result = await prime(primeContainer(sky));
+      expect(result.value, isNull);
+      expect(result.hasError, isTrue);
+      expect(result.availability, Availability.missingCoverage);
+      expect(result.error, isA<AstroDateUnsupportedFailure>());
+    });
+
+    test('a night that needs a verified height withholds the window without a Moon or cloud guess', () async {
+      final ScriptedSky sky = ScriptedSky()..night = const AstronomyVerifiedHeightRequired<ObservingNight>();
+      final CurrentInput<PrimeViewWindow> result = await prime(primeContainer(sky));
+      expect(result.value, isNull);
+      expect(result.error, isA<AstroVerifiedHeightRequiredFailure>());
+    });
+
+    test('a new place while its Moon curve is pending: pending at once, and the late reply is dropped', () async {
+      final ScriptedSky sky = ScriptedSky();
+      final ProviderContainer container = primeContainer(sky);
+      final CurrentInput<PrimeViewWindow> first = await prime(container);
+      expect(first.value, isNotNull);
+
+      sky.hold[delhi.latitude] = Completer<void>();
+      observer.select(place: delhi);
+      final CurrentInput<PrimeViewWindow> pending = container.read(primeViewStateProvider);
+      expect(pending.isLoading, isTrue);
+      expect(pending.value, isNull, reason: 'the previous place window never shows under the new one');
+      expect(pending.key!.latitude, delhi.latitude);
+      sky.release(delhi.latitude);
+      final CurrentInput<PrimeViewWindow> delhiWindow = await prime(container);
+      expect(delhiWindow.key!.latitude, delhi.latitude);
+      expect(delhiWindow.value, isNotNull);
+    });
   });
 }

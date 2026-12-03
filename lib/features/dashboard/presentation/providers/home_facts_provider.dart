@@ -18,7 +18,6 @@ import '../../../astronomy/domain/repositories/i_astro_engine.dart';
 import '../../../astronomy/domain/services/i_observing_ephemeris.dart';
 import '../../../astronomy/presentation/providers/astro_engine_provider.dart';
 import '../../../astronomy/presentation/providers/observing_ephemeris_provider.dart';
-import '../../../catalog/domain/entities/graph_point.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/domain/entities/observer_timezone.dart';
@@ -131,36 +130,6 @@ final FutureProvider<CurrentInput<DayEventSlots>> dayEventSlotsResultProvider =
 /// is never shown under the new one.
 final Provider<CurrentInput<DayEventSlots>> dayEventSlotsStateProvider = Provider<CurrentInput<DayEventSlots>>(
     (Ref ref) => settledForKey(ref.watch(dayEventSlotsResultProvider), ref.watch(dayEventSlotsInputKeyProvider)));
-
-/// The observing night's identity: the shared site night's key, so the
-/// facts that still read [observingNightResultProvider] follow the same place,
-/// zone, effective height and frame as the night itself.
-final Provider<ObserverInputKey?> observingNightInputKeyProvider =
-    Provider<ObserverInputKey?>((Ref ref) => ref.watch(nightPlotInputKeyProvider));
-
-/// The observing night (sunset to sunrise, or no night) for the current key,
-/// projected from the shared qualified night ([nightPlotResultProvider]):
-/// only a computed night is a value. An unsupported date, a verified-height
-/// requirement and a failure are failures with their typed reason, never a
-/// night from another route.
-final FutureProvider<CurrentInput<ObservingNight>> observingNightResultProvider =
-    FutureProvider<CurrentInput<ObservingNight>>((Ref ref) async {
-  final ObserverInputKey? key = ref.watch(observingNightInputKeyProvider);
-  final CurrentInput<AstronomyOutcome<ObservingNight>> night = await ref.watch(nightPlotResultProvider.future);
-  if (key == null || night.key != key) return CurrentInput<ObservingNight>.pending(key);
-  final AstronomyOutcome<ObservingNight>? outcome = night.value;
-  return switch (outcome) {
-    AstronomyComputed<ObservingNight>(:final ObservingNight value) =>
-      CurrentInput<ObservingNight>.ready(key, value, availability: Availability.available),
-    null => CurrentInput<ObservingNight>.pending(key),
-    final AstronomyOutcome<ObservingNight> other => CurrentInput<ObservingNight>.failed(
-        key, astronomyFailureOf(other, message: 'Night unavailable'),
-        availability: availabilityOf(other)),
-  };
-});
-
-final Provider<CurrentInput<ObservingNight>> observingNightStateProvider = Provider<CurrentInput<ObservingNight>>(
-    (Ref ref) => settledForKey(ref.watch(observingNightResultProvider), ref.watch(observingNightInputKeyProvider)));
 
 /// The night's dark hours and the dark hours with the Moon up, from the Sun's
 /// and Moon's altitudes alone: the same hourly samples and thresholds as the
@@ -298,55 +267,12 @@ final FutureProvider<CurrentInput<MoonPhaseInfo>> moonPhaseResultProvider =
 final Provider<CurrentInput<MoonPhaseInfo>> moonPhaseStateProvider = Provider<CurrentInput<MoonPhaseInfo>>(
     (Ref ref) => settledForKey(ref.watch(moonPhaseResultProvider), ref.watch(moonPhaseInputKeyProvider)));
 
-/// The Moon over the observing night: its altitude curve from sunset to
-/// sunrise, for the Prime View. The same ephemeris calls as the visibility
-/// graph; it never waits for weather or the zone. The Conditions graph draws
-/// its own typed curve and rise markers ([nightPlotMoonResultProvider],
-/// [nightPlotMoonRisesResultProvider]), so a rise that cannot be certified
-/// never removes this curve.
-class NightMoon {
-  const NightMoon({required this.curve});
-
-  /// No night: nothing to plot.
-  const NightMoon.noNight() : curve = const <GraphPoint>[];
-
-  final List<GraphPoint> curve;
-}
-
-/// The night's Moon curve for the observing-night key. A failed calculation is
-/// a failure, never a Moon below the horizon.
-final FutureProvider<CurrentInput<NightMoon>> nightMoonResultProvider =
-    FutureProvider<CurrentInput<NightMoon>>((Ref ref) async {
-  final ObserverInputKey? key = ref.watch(observingNightInputKeyProvider);
-  final CurrentInput<ObservingNight> night = await ref.watch(observingNightResultProvider.future);
-  if (key == null || night.key != key) return CurrentInput<NightMoon>.pending(key);
-  final ObservingNight? value = night.value;
-  if (value == null) return CurrentInput<NightMoon>.failed(key, night.error, availability: Availability.unavailable);
-  if (value is! NightInterval) {
-    return CurrentInput<NightMoon>.ready(key, const NightMoon.noNight(), availability: Availability.available);
-  }
-  final IObservingEphemeris ephemeris = ref.watch(observingEphemerisProvider);
-  try {
-    final List<GraphPoint> curve = await ephemeris.calculateAltitudeTrajectory(
-        body: CelestialBody.moon,
-        startTime: value.start,
-        lat: key.latitude,
-        long: key.longitude,
-        duration: value.end.difference(value.start));
-    return CurrentInput<NightMoon>.ready(key, NightMoon(curve: curve), availability: Availability.available);
-  } on Object catch (error) {
-    return CurrentInput<NightMoon>.failed(key, error, availability: Availability.unavailable);
-  }
-});
-
-final Provider<CurrentInput<NightMoon>> nightMoonStateProvider = Provider<CurrentInput<NightMoon>>(
-    (Ref ref) => settledForKey(ref.watch(nightMoonResultProvider), ref.watch(observingNightInputKeyProvider)));
-
 /// The Moon's geometric altitude over the night (D-07), a whole-night claim on
 /// the same site: computed, or why not (D-13). It is a layer of the night plot,
 /// keyed like it, so it never waits for the rise markers or the weather, and
 /// its absence leaves the axes, the cloud and the certified markers in place.
-/// Null for a night that has no interval to plot.
+/// The Prime View reads the same curve (11-11), so a rise that cannot be
+/// certified never removes it. Null for a night that has no interval to plot.
 final FutureProvider<CurrentInput<AstronomyOutcome<AstronomyTrajectory>>> nightPlotMoonResultProvider =
     FutureProvider<CurrentInput<AstronomyOutcome<AstronomyTrajectory>>>((Ref ref) async {
   final ObserverInputKey? key = ref.watch(nightPlotInputKeyProvider);

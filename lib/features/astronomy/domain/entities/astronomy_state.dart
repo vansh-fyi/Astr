@@ -8,11 +8,6 @@ class AstronomyState {
     this.positions = const <CelestialPosition>[],
   });
 
-  factory AstronomyState.initial() {
-    return const AstronomyState(
-      moonPhaseInfo: MoonPhaseInfo(illumination: 0, phaseAngle: 0),
-    );
-  }
   final MoonPhaseInfo moonPhaseInfo;
   final List<CelestialPosition> positions;
 
