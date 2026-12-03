@@ -1,38 +1,45 @@
 import 'dart:math' as math;
 
 import 'package:fpdart/fpdart.dart';
+import 'package:lat_lng_to_timezone/lat_lng_to_timezone.dart' as tzmap;
 
 import '../../../core/engine/ephemeris/bundled_kernel.dart';
 import '../../../core/engine/ephemeris/earth_orientation.dart';
+import '../../../core/engine/ephemeris/ephemeris_time.dart';
 import '../../../core/engine/ephemeris/leap_seconds.dart';
 import '../../../core/engine/ephemeris/light_time.dart';
 import '../../../core/engine/ephemeris/spk_type2.dart';
 import '../../../core/engine/ephemeris/topocentric.dart';
 import '../../../core/engine/ephemeris/visual_magnitude.dart';
 import '../../../core/error/failure.dart';
+import '../domain/entities/astronomy_observer_site.dart';
+import '../domain/entities/astronomy_outcome.dart';
 import '../domain/entities/celestial_body.dart';
 import '../domain/entities/celestial_position.dart';
 import '../domain/entities/moon_phase_info.dart';
 import '../domain/repositories/i_astro_engine.dart';
 import 'jpl_observing_ephemeris.dart';
+import 'jpl_operation_coverage.dart';
 
 /// Positions, magnitudes and the Moon's phase on the bundled DE442s kernel
 /// and Astr's validated chain. Same policies as [JplObservingEphemeris].
 /// Altitude is geometric (no refraction); distance is geocentric, in AU.
-class JplAstroEngine implements IAstroEngine {
-  JplAstroEngine({Future<SpkType2> Function()? loadKernel}) : _loadKernel = loadKernel ?? BundledKernel.shared;
+class JplAstroEngine implements IAstroEngine, IQualifiedAstroEngine {
+  JplAstroEngine({
+    Future<SpkType2> Function()? loadKernel,
+    JplOperationCoverage coverage = const JplOperationCoverage(),
+  })  : _loadKernel = loadKernel ?? BundledKernel.shared,
+        _coverage = coverage;
 
   final Future<SpkType2> Function() _loadKernel;
+  final JplOperationCoverage _coverage;
 
-  static ObservingSite _site(double lat, double long) => ObservingSite(
-      latitudeDegrees: lat, longitudeDegrees: long, ellipsoidHeightMetres: 0,
-      equatorialRadiusKm: 6378.137, flattening: 1 / 298.257223563);
-
-  static TopocentricFrame _frame(SpkType2 kernel, DateTime time, double lat, double long) {
-    final DateTime utc = time.toUtc();
-    return TopocentricFrame(
-        kernel: kernel, utc: utc, utcTaiOffset: LeapSeconds.at(utc).offset, ut1MinusUtcSeconds: 0, site: _site(lat, long));
-  }
+  static AstronomyObserverSite _coordinateSite(double latitude, double longitude) => AstronomyObserverSite(
+        latitudeDegrees: latitude,
+        longitudeDegrees: longitude,
+        timeZoneId:
+            latitude.abs() <= 90 && longitude.abs() <= 180 ? tzmap.latLngToTimezoneString(latitude, longitude) : 'UTC',
+      );
 
   @override
   Future<Either<Failure, CelestialPosition>> getPosition({
@@ -40,20 +47,27 @@ class JplAstroEngine implements IAstroEngine {
     required DateTime time,
     required double latitude,
     required double longitude,
-  }) async {
-    try {
-      final SpkType2 kernel = await _loadKernel();
-      final TopocentricFrame frame = _frame(kernel, time, latitude, longitude);
-      final int id = JplObservingEphemeris.naifId(body);
+  }) =>
+      getPositionForSite(body: body, time: time, site: _coordinateSite(latitude, longitude));
+
+  @override
+  Future<Either<Failure, CelestialPosition>> getPositionForSite({
+    required CelestialBody body,
+    required DateTime time,
+    required AstronomyObserverSite site,
+  }) {
+    final int id = JplObservingEphemeris.naifId(body);
+    return _atQualifiedSite(time, site, id, (SpkType2 kernel, TopocentricFrame frame, AstronomyProvenance provenance) {
       final HorizontalPosition seen = frame.body(id);
-      final _Geometry g = _geometry(kernel, frame.tdb, id, time);
-      return Right<Failure, CelestialPosition>(CelestialPosition(
+      final _Geometry g = _geometry(kernel, frame.tdb, id, _ttDays(time.toUtc()));
+      return CelestialPosition(
         body: body,
         name: body.displayName,
         time: time,
         altitude: seen.altitudeDegrees,
         azimuth: seen.azimuthDegrees,
         distance: g.geocentricAu,
+        provenance: provenance,
         magnitude: visualMagnitude(
           target: id,
           phaseDegrees: g.phaseDegrees,
@@ -66,10 +80,8 @@ class JplAstroEngine implements IAstroEngine {
                   ttDaysSinceJ2000: g.ttDays)
               : null,
         ),
-      ));
-    } on Object catch (e) {
-      return Left<Failure, CelestialPosition>(CalculationFailure(e.toString()));
-    }
+      );
+    });
   }
 
   @override
@@ -80,20 +92,76 @@ class JplAstroEngine implements IAstroEngine {
     required DateTime time,
     required double latitude,
     required double longitude,
+  }) =>
+      getDeepSkyPositionForSite(
+        ra: ra,
+        dec: dec,
+        name: name,
+        time: time,
+        site: _coordinateSite(latitude, longitude),
+      );
+
+  @override
+  Future<Either<Failure, CelestialPosition>> getDeepSkyPositionForSite({
+    required double ra,
+    required double dec,
+    required String name,
+    required DateTime time,
+    required AstronomyObserverSite site,
   }) async {
-    try {
-      final SpkType2 kernel = await _loadKernel();
-      final (double altitude, double azimuth) = _frame(kernel, time, latitude, longitude).direction(ra, dec);
-      return Right<Failure, CelestialPosition>(CelestialPosition(
+    if (!ra.isFinite || ra < 0 || ra > 360 || !dec.isFinite || dec.abs() > 90) {
+      return Left<Failure, CelestialPosition>(_invalidInput('Invalid J2000 coordinates.'));
+    }
+    return _atQualifiedSite(time, site, null, (_, TopocentricFrame frame, AstronomyProvenance provenance) {
+      final (double altitude, double azimuth) = frame.direction(ra, dec);
+      return CelestialPosition(
         name: name,
         time: time,
         altitude: altitude,
         azimuth: azimuth,
         distance: 0,
         magnitude: 0,
+        provenance: provenance,
+      );
+    });
+  }
+
+  Future<Either<Failure, CelestialPosition>> _atQualifiedSite(
+    DateTime time,
+    AstronomyObserverSite site,
+    int? target,
+    CelestialPosition Function(SpkType2, TopocentricFrame, AstronomyProvenance) calculate,
+  ) async {
+    if (!site.hasValidCoordinates) {
+      return Left<Failure, CelestialPosition>(_invalidInput('Invalid observer coordinates.'));
+    }
+    final DateTime utc = time.toUtc();
+    final AstronomyCoverageLimit? timeLimit = _coverage.topocentricTimeLimit(utc);
+    if (timeLimit != null) return Left<Failure, CelestialPosition>(AstroDateUnsupportedFailure(timeLimit));
+    final AstronomyHeight? height = _coverage.effectiveHeight(site);
+    if (height == null) {
+      return Left<Failure, CelestialPosition>(site.verifiedHeight == null
+          ? const AstroVerifiedHeightRequiredFailure()
+          : _invalidInput('The WGS84 height or its source is outside the qualified domain.'));
+    }
+    final SpkType2 kernel;
+    try {
+      kernel = await _loadKernel();
+    } on Object catch (error) {
+      return Left<Failure, CelestialPosition>(_kernelFailure(error));
+    }
+    final AstronomyCoverageLimit? kernelLimit = _coverage.kernelInstantLimit(kernel, utc, target) ??
+        (target == null || target == 10 ? null : _coverage.kernelInstantLimit(kernel, utc, 10));
+    if (kernelLimit != null) return Left<Failure, CelestialPosition>(AstroDateUnsupportedFailure(kernelLimit));
+    try {
+      final TopocentricFrame frame = _coverage.topocentricFrame(kernel, utc, site, height);
+      return Right<Failure, CelestialPosition>(calculate(
+        kernel,
+        frame,
+        _coverage.topocentricProvenance(site, height, target),
       ));
-    } on Object catch (e) {
-      return Left<Failure, CelestialPosition>(CalculationFailure(e.toString()));
+    } on Object catch (error) {
+      return Left<Failure, CelestialPosition>(_calculationFailure(error));
     }
   }
 
@@ -102,24 +170,66 @@ class JplAstroEngine implements IAstroEngine {
   /// angle, both geocentric and light-time corrected.
   @override
   Future<Either<Failure, MoonPhaseInfo>> getMoonPhaseInfo({required DateTime time}) async {
+    final DateTime utc = time.toUtc();
+    final AstronomyCoverageLimit? timeLimit = _coverage.geocentricTimeLimit(utc);
+    if (timeLimit != null) return Left<Failure, MoonPhaseInfo>(AstroDateUnsupportedFailure(timeLimit));
+    final SpkType2 kernel;
     try {
-      final SpkType2 kernel = await _loadKernel();
-      final double tdb = _frame(kernel, time, 0, 0).tdb;
-      final _Geometry moon = _geometry(kernel, tdb, 301, time);
-      final _Geometry sun = _geometry(kernel, tdb, 10, time);
+      kernel = await _loadKernel();
+    } on Object catch (error) {
+      return Left<Failure, MoonPhaseInfo>(_kernelFailure(error));
+    }
+    final AstronomyCoverageLimit? kernelLimit =
+        _coverage.kernelInstantLimit(kernel, utc, 301) ?? _coverage.kernelInstantLimit(kernel, utc, 10);
+    if (kernelLimit != null) return Left<Failure, MoonPhaseInfo>(AstroDateUnsupportedFailure(kernelLimit));
+    try {
+      final double tdb = EphemerisTime.utcToTdbSeconds(utc, LeapSeconds.at(utc).offset);
+      final double ttDays = _ttDays(utc);
+      final _Geometry moon = _geometry(kernel, tdb, 301, ttDays);
+      final _Geometry sun = _geometry(kernel, tdb, 10, ttDays);
       double elongation = (moon.eclipticLongitude - sun.eclipticLongitude) % 360;
       if (elongation < 0) elongation += 360;
       return Right<Failure, MoonPhaseInfo>(MoonPhaseInfo(
         phaseAngle: elongation,
         illumination: (1 + math.cos(moon.phaseDegrees * math.pi / 180)) / 2,
+        provenance: const AstronomyProvenance(
+          kernelSha256: BundledKernel.sha256,
+          timeSource: LeapSeconds.source,
+          frame: 'Geocentric ecliptic of date with reception light time',
+          targetIdentity: AstronomyTargetIdentity.bodyCentre,
+          targetNaifId: 301,
+        ),
       ));
-    } on Object catch (e) {
-      return Left<Failure, MoonPhaseInfo>(CalculationFailure(e.toString()));
+    } on Object catch (error) {
+      return Left<Failure, MoonPhaseInfo>(_calculationFailure(error));
     }
   }
 
+  static AstroCalculationFailure _invalidInput(String message) =>
+      AstroCalculationFailure(message, AstronomyFailureKind.invalidInput, recoverable: false);
+
+  static AstroCalculationFailure _kernelFailure(Object error) => AstroCalculationFailure(
+        'Could not load the astronomy kernel.',
+        AstronomyFailureKind.kernelLoad,
+        recoverable: error is! FormatException && error is! UnsupportedError,
+        cause: error,
+      );
+
+  static AstroCalculationFailure _calculationFailure(Object error) => AstroCalculationFailure(
+        'Could not calculate the astronomy result.',
+        AstronomyFailureKind.calculation,
+        recoverable: false,
+        cause: error,
+      );
+
+  static double _ttDays(DateTime utc) =>
+      (utc.difference(DateTime.utc(2000, 1, 1, 12)).inMicroseconds / 1e6 +
+          LeapSeconds.at(utc).offset.seconds +
+          32.184) /
+      86400;
+
   /// Geocentric, light-time corrected geometry of [target] at reception [tdb].
-  static _Geometry _geometry(SpkType2 kernel, double tdb, int target, DateTime time) {
+  static _Geometry _geometry(SpkType2 kernel, double tdb, int target, double ttDays) {
     final ReceptionPosition geo =
         lightTimeCorrectedPosition(kernel: kernel, target: target, observer: 399, receptionTdbSeconds: tdb);
     final double emission = tdb - geo.lightTimeSeconds;
@@ -133,16 +243,12 @@ class JplAstroEngine implements IAstroEngine {
     // Phase angle: between the Earth-to-body and Sun-to-body directions.
     final double phase = target == 10
         ? 0
-        : math.acos(((g[0] * fromSun[0] + g[1] * fromSun[1] + g[2] * fromSun[2]) / (geoKm * helioKm)).clamp(-1.0, 1.0)) *
+        : math.acos(
+                ((g[0] * fromSun[0] + g[1] * fromSun[1] + g[2] * fromSun[2]) / (geoKm * helioKm)).clamp(-1.0, 1.0)) *
             180 /
             math.pi;
 
     // Ecliptic of date: true equator and equinox, rotated by the true obliquity.
-    final DateTime utc = time.toUtc();
-    final double ttSeconds = utc.difference(DateTime.utc(2000, 1, 1, 12)).inMicroseconds / 1e6 +
-        LeapSeconds.at(utc).offset.seconds +
-        32.184;
-    final double ttDays = ttSeconds / 86400;
     final Matrix3 pn = precessionNutationMatrix(2451545, ttDays);
     final List<double> t = <double>[
       for (int i = 0; i < 3; i++) pn[i][0] * g[0] + pn[i][1] * g[1] + pn[i][2] * g[2],

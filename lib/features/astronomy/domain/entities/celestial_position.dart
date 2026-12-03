@@ -1,6 +1,8 @@
+import 'astronomy_outcome.dart';
 import 'celestial_body.dart';
 
-class CelestialPosition { // Apparent magnitude
+class CelestialPosition {
+  // Apparent magnitude
 
   const CelestialPosition({
     this.body,
@@ -10,6 +12,7 @@ class CelestialPosition { // Apparent magnitude
     required this.azimuth,
     required this.distance,
     required this.magnitude,
+    this.provenance,
   });
   final CelestialBody? body;
   final String name;
@@ -18,6 +21,7 @@ class CelestialPosition { // Apparent magnitude
   final double azimuth; // Degrees
   final double distance; // AU (Astronomical Units)
   final double magnitude;
+  final AstronomyProvenance? provenance;
 
   @override
   String toString() {

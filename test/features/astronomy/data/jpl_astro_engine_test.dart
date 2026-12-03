@@ -4,25 +4,47 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/core/error/failure.dart';
+import 'package:astr/core/providers/astronomy_observer_site_provider.dart';
 import 'package:astr/features/astronomy/data/jpl_astro_engine.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
 import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
+import 'package:astr/features/astronomy/domain/repositories/i_astro_engine.dart';
+import 'package:astr/features/context/domain/entities/astr_context.dart';
+import 'package:astr/features/context/domain/entities/geo_location.dart';
+import 'package:astr/features/context/domain/entities/observer_elevation.dart';
+import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
+import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:timezone/data/latest_all.dart' as tzdata;
 
-import '../../../../scripts/ephemeris/validate_phase11_topocentric.dart'
-    show positionErrorArcsec;
+import '../../../../scripts/ephemeris/validate_phase11_topocentric.dart' show positionErrorArcsec;
 
 Map<String, dynamic> _fixture(String name) =>
     jsonDecode(File('test/fixtures/ephemeris/$name').readAsStringSync()) as Map<String, dynamic>;
 
 T _right<T>(Either<Failure, T> result) => result.fold((Failure f) => throw StateError(f.message), (T v) => v);
+
+Failure _left<T>(Either<Failure, T> result) =>
+    result.fold((Failure f) => f, (_) => throw StateError('Expected failure'));
+
+class _TestObserver extends AstrContextNotifier {
+  @override
+  Future<AstrContext> build() async => AstrContext(
+        selectedDate: DateTime.utc(2026, 7, 15, 20),
+        location: const GeoLocation(latitude: 51.48, longitude: 0),
+      );
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -30,6 +52,7 @@ void main() {
   late JplAstroEngine sut;
 
   setUpAll(() async {
+    tzdata.initializeTimeZones();
     kernel = await BundledKernel.load(rootBundle);
     sut = JplAstroEngine(loadKernel: () async => kernel);
   });
@@ -54,11 +77,151 @@ void main() {
       ));
       expect(actual.body, byId[naifId]);
       final Map<String, dynamic> epoch = rotation[reference['utc']] as Map<String, dynamic>;
-      final num limit = tolerance[epoch['quality'] == 'measured' ? 'utcFallbackArcsec' : 'predictedComparisonArcsec'] as num;
-      expect(positionErrorArcsec(reference, actual.altitude, actual.azimuth),
-          lessThanOrEqualTo(limit), reason: '${reference['utc']} ${reference['site']} $naifId');
+      final num limit =
+          tolerance[epoch['quality'] == 'measured' ? 'utcFallbackArcsec' : 'predictedComparisonArcsec'] as num;
+      expect(positionErrorArcsec(reference, actual.altitude, actual.azimuth), lessThanOrEqualTo(limit),
+          reason: '${reference['utc']} ${reference['site']} $naifId');
+      expect(actual.provenance?.height, isA<AssumedEllipsoidalHeight>());
+      final VerifiedEllipsoidalHeight verified = VerifiedEllipsoidalHeight(
+        metres: (reference['heightMetres'] as num).toDouble(),
+        source: 'Pinned CSPICE reference site',
+      );
+      final CelestialPosition atHeight = _right(await bundled.getPositionForSite(
+        body: byId[naifId]!,
+        time: actual.time,
+        site: AstronomyObserverSite(
+          latitudeDegrees: (reference['latitude'] as num).toDouble(),
+          longitudeDegrees: (reference['longitude'] as num).toDouble(),
+          timeZoneId: 'UTC',
+          verifiedHeight: verified,
+        ),
+      ));
+      final num verifiedLimit =
+          tolerance[epoch['quality'] == 'measured' ? 'utcVerifiedHeightArcsec' : 'predictedComparisonArcsec'] as num;
+      expect(positionErrorArcsec(reference, atHeight.altitude, atHeight.azimuth), lessThanOrEqualTo(verifiedLimit),
+          reason: '${reference['utc']} ${reference['site']} $naifId at verified height');
+      expect(atHeight.provenance?.height, verified);
     }
     expect(covered, byId.keys.toSet());
+  });
+
+  test('position and daily events use the same site, target, and frame provenance', () async {
+    const VerifiedEllipsoidalHeight height = VerifiedEllipsoidalHeight(metres: 65, source: 'WGS84 survey');
+    const AstronomyObserverSite site = AstronomyObserverSite(
+      latitudeDegrees: 51.48,
+      longitudeDegrees: 0,
+      timeZoneId: 'Europe/London',
+      verifiedHeight: height,
+    );
+    final DateTime utc = DateTime.utc(2026, 7, 15, 20);
+    const CelestialBody body = CelestialBody.jupiter;
+    final CelestialPosition position = _right(await sut.getPositionForSite(body: body, time: utc, site: site));
+    final AstronomyOutcome<DailyAstronomyEvents> events =
+        await JplObservingEphemeris(loadKernel: () async => kernel).dailyEvents(body: body, instant: utc, site: site);
+    final AstronomyProvenance topocentric = position.provenance!;
+    final AstronomyProvenance observing = (events as AstronomyComputed<DailyAstronomyEvents>).provenance;
+    expect(topocentric.site, site);
+    expect(topocentric.height, height);
+    expect(topocentric.height?.datum, AstronomyHeightDatum.wgs84Ellipsoid);
+    expect(topocentric.targetIdentity, AstronomyTargetIdentity.systemBarycentre);
+    expect(topocentric.targetNaifId, 5);
+    expect(topocentric.kernelSha256, BundledKernel.sha256);
+    expect(observing.site, topocentric.site);
+    expect(observing.height, topocentric.height);
+    expect(observing.frame, topocentric.frame);
+    expect(observing.timeSource, topocentric.timeSource);
+    expect(observing.earthRotation, topocentric.earthRotation);
+  });
+
+  test('distinct eligibility for a qualified site, unsupported height, and invalid input', () async {
+    final DateTime utc = DateTime.utc(2026, 7, 15);
+    Future<Either<Failure, CelestialPosition>> position(AstronomyObserverSite site) =>
+        sut.getPositionForSite(body: CelestialBody.moon, time: utc, site: site);
+
+    const AstronomyObserverSite ground =
+        AstronomyObserverSite(latitudeDegrees: 51.48, longitudeDegrees: 0, timeZoneId: 'Europe/London');
+    final CelestialPosition fallback = _right(await position(ground));
+    expect(fallback.provenance?.height, isA<AssumedEllipsoidalHeight>());
+    expect(fallback.provenance?.height?.metres, 0);
+    expect(fallback.provenance?.site?.verifiedHeight, isNull);
+    expect(
+        _left(await position(const AstronomyObserverSite(
+          latitudeDegrees: 51.48,
+          longitudeDegrees: 0,
+          timeZoneId: 'Europe/London',
+          isGroundSite: false,
+        ))),
+        isA<AstroVerifiedHeightRequiredFailure>());
+    expect(
+        _left(await position(const AstronomyObserverSite(
+          latitudeDegrees: 51.48,
+          longitudeDegrees: 0,
+          timeZoneId: 'Europe/London',
+          verifiedHeight: VerifiedEllipsoidalHeight(metres: 12000, source: 'WGS84 survey'),
+        ))),
+        isA<AstroCalculationFailure>()
+            .having((AstroCalculationFailure failure) => failure.kind, 'kind', AstronomyFailureKind.invalidInput)
+            .having((AstroCalculationFailure failure) => failure.recoverable, 'recoverable', isFalse));
+    expect(
+        _left(await position(
+            const AstronomyObserverSite(latitudeDegrees: double.nan, longitudeDegrees: 0, timeZoneId: 'UTC'))),
+        isA<AstroCalculationFailure>()
+            .having((AstroCalculationFailure failure) => failure.kind, 'kind', AstronomyFailureKind.invalidInput));
+  });
+
+  test('geocentric phase remains supported beyond the Earth-rotation limit', () async {
+    final DateTime cutoff = DateTime.utc(2027, 2, 27);
+    final Failure topocentric = _left(await sut.getPosition(
+      body: CelestialBody.moon,
+      time: cutoff,
+      latitude: 51.48,
+      longitude: 0,
+    ));
+    expect(
+        topocentric,
+        isA<AstroDateUnsupportedFailure>().having(
+          (AstroDateUnsupportedFailure failure) => failure.limit,
+          'limit',
+          AstronomyCoverageLimit.earthRotation,
+        ));
+    final MoonPhaseInfo supported = _right(await sut.getMoonPhaseInfo(time: cutoff));
+    expect(supported.illumination, inInclusiveRange(0, 1));
+    expect(supported.provenance?.targetNaifId, 301);
+    expect(supported.provenance?.site, isNull);
+    expect(supported.provenance?.height, isNull);
+    expect(supported.provenance?.earthRotation, isNull);
+    for (final DateTime utc in <DateTime>[DateTime.utc(1971, 12, 31), DateTime.utc(2027, 7)]) {
+      expect(
+          _left(await sut.getMoonPhaseInfo(time: utc)),
+          isA<AstroDateUnsupportedFailure>().having(
+            (AstroDateUnsupportedFailure failure) => failure.limit,
+            'limit',
+            AstronomyCoverageLimit.utcTai,
+          ));
+    }
+  });
+
+  test('weather-grid MSL does not enter the astronomy height source', () async {
+    final ProviderContainer container = ProviderContainer(overrides: <Override>[
+      astrContextProvider.overrideWith(_TestObserver.new),
+      observerElevationProvider.overrideWith((Ref ref) async => const DataEnvelope<ObserverElevation>(
+            availability: Availability.available,
+            payload: ObserverElevation(
+              metres: 4205,
+              source: ElevationSource.weatherGrid,
+              provenance: Provenance(provider: 'Open-Meteo grid', schemaVersion: 1),
+            ),
+          )),
+    ]);
+    addTearDown(container.dispose);
+    final AstrContext context = await container.read(astrContextProvider.future);
+    final ObserverElevation elevation = (await container.read(observerElevationProvider.future)).payload!;
+    expect(elevation.metres, 4205);
+    final AstronomyObserverSite site = container.read(astronomyObserverSiteProvider)!;
+    expect(site.verifiedHeight, isNull);
+    final CelestialPosition position =
+        _right(await sut.getPositionForSite(body: CelestialBody.moon, time: context.selectedDate, site: site));
+    expect(position.provenance?.height, isA<AssumedEllipsoidalHeight>());
   });
 
   test('magnitudes and the Moon phase angle match Astronomy Engine', () async {
@@ -71,12 +234,13 @@ void main() {
       final Map<String, dynamic> row = c as Map<String, dynamic>;
       final DateTime time = DateTime.parse(row['utc'] as String);
       final MoonPhaseInfo moon = _right(await sut.getMoonPhaseInfo(time: time));
-      expect(moon.phaseAngle, closeTo((row['moonPhaseAngle'] as num).toDouble(),
-          (tolerance['moonPhaseAngleDegrees'] as num).toDouble()), reason: '${row['utc']} phase');
+      expect(moon.phaseAngle,
+          closeTo((row['moonPhaseAngle'] as num).toDouble(), (tolerance['moonPhaseAngleDegrees'] as num).toDouble()),
+          reason: '${row['utc']} phase');
       for (final dynamic b in row['bodies'] as List<dynamic>) {
         final Map<String, dynamic> body = b as Map<String, dynamic>;
-        final CelestialPosition p = _right(await sut.getPosition(
-            body: byId[body['target']]!, time: time, latitude: 51.48, longitude: 0));
+        final CelestialPosition p =
+            _right(await sut.getPosition(body: byId[body['target']]!, time: time, latitude: 51.48, longitude: 0));
         expect(p.magnitude, closeTo((body['magnitude'] as num).toDouble(), (tolerance['magnitude'] as num).toDouble()),
             reason: '${row['utc']} ${body['target']}');
       }
@@ -96,21 +260,29 @@ void main() {
     final DateTime time = DateTime.utc(2026, 7, 15, 20);
     final CelestialPosition jupiter =
         _right(await sut.getPosition(body: CelestialBody.jupiter, time: time, latitude: -33.86, longitude: 151.21));
-    final double curve = (await JplObservingEphemeris(loadKernel: () async => kernel)
-            .calculateAltitudeTrajectory(body: CelestialBody.jupiter, startTime: time, lat: -33.86, long: 151.21,
-                duration: Duration.zero))
+    final double curve = (await JplObservingEphemeris(loadKernel: () async => kernel).calculateAltitudeTrajectory(
+            body: CelestialBody.jupiter, startTime: time, lat: -33.86, long: 151.21, duration: Duration.zero))
         .single
         .value;
     expect(jupiter.altitude, curve);
     final CelestialPosition vega = _right(await sut.getDeepSkyPosition(
-        ra: 279.234735, dec: 38.783689, name: 'Vega', time: DateTime.utc(2026, 7, 15, 22), latitude: 51.48, longitude: 0));
+        ra: 279.234735,
+        dec: 38.783689,
+        name: 'Vega',
+        time: DateTime.utc(2026, 7, 15, 22),
+        latitude: 51.48,
+        longitude: 0));
     expect(vega.altitude, greaterThan(60));
   });
 
   test('a calculation failure is a typed failure, never a default value', () async {
     final JplAstroEngine broken = JplAstroEngine(loadKernel: () async => throw StateError('no kernel'));
-    expect((await broken.getMoonPhaseInfo(time: DateTime.utc(2026))).isLeft(), isTrue);
-    expect((await broken.getPosition(body: CelestialBody.moon, time: DateTime.utc(2026), latitude: 0, longitude: 0)).isLeft(),
-        isTrue);
+    final Matcher loadFailure = isA<AstroCalculationFailure>()
+        .having((AstroCalculationFailure failure) => failure.kind, 'kind', AstronomyFailureKind.kernelLoad)
+        .having((AstroCalculationFailure failure) => failure.recoverable, 'recoverable', isTrue);
+    expect(_left(await broken.getMoonPhaseInfo(time: DateTime.utc(2026))), loadFailure);
+    expect(
+        _left(await broken.getPosition(body: CelestialBody.moon, time: DateTime.utc(2026), latitude: 0, longitude: 0)),
+        loadFailure);
   });
 }

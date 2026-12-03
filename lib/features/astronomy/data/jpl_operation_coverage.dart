@@ -1,6 +1,8 @@
+import '../../../core/engine/ephemeris/bundled_kernel.dart';
 import '../../../core/engine/ephemeris/ephemeris_time.dart';
 import '../../../core/engine/ephemeris/leap_seconds.dart';
 import '../../../core/engine/ephemeris/spk_type2.dart';
+import '../../../core/engine/ephemeris/topocentric.dart';
 import '../domain/entities/astronomy_observer_site.dart';
 import '../domain/entities/astronomy_outcome.dart';
 
@@ -47,10 +49,12 @@ class JplOperationCoverage {
         : null;
   }
 
+  AstronomyCoverageLimit? geocentricTimeLimit(DateTime utc) =>
+      utc.isBefore(_utcTaiStart) || !LeapSeconds.at(utc).verified ? AstronomyCoverageLimit.utcTai : null;
+
   AstronomyCoverageLimit? topocentricTimeLimit(DateTime utc) {
-    if (utc.isBefore(_utcTaiStart) || !utc.isBefore(LeapSeconds.verifiedUntil)) {
-      return AstronomyCoverageLimit.utcTai;
-    }
+    final AstronomyCoverageLimit? timeScale = geocentricTimeLimit(utc);
+    if (timeScale != null) return timeScale;
     if (utc.isBefore(rotationStartUtc) || !utc.isBefore(_effectiveRotationEnd)) {
       return AstronomyCoverageLimit.earthRotation;
     }
@@ -71,12 +75,12 @@ class JplOperationCoverage {
   /// member. A missing or ambiguous chain fails closed.
   JplEventWindow qualifiedKernelWindow(
     SpkType2 kernel,
-    int targetNaifId,
+    int? targetNaifId,
     JplEventWindow window,
   ) {
     final List<Map<String, Object>> inventory = kernel.inventory;
     final (double, double)? earth = _chainBounds(inventory, 399);
-    final (double, double)? target = _chainBounds(inventory, targetNaifId);
+    final (double, double)? target = targetNaifId == null ? earth : _chainBounds(inventory, targetNaifId);
     if (earth == null || target == null) {
       return (
         startUtc: window.startUtc,
@@ -84,7 +88,7 @@ class JplOperationCoverage {
         limit: AstronomyCoverageLimit.kernel,
       );
     }
-    final double emissionSafeStart = target.$1 + _maximumLightTimeSeconds;
+    final double emissionSafeStart = targetNaifId == null ? target.$1 : target.$1 + _maximumLightTimeSeconds;
     final double startTdb = earth.$1 > emissionSafeStart ? earth.$1 : emissionSafeStart;
     final double endTdb = earth.$2 < target.$2 ? earth.$2 : target.$2;
     final DateTime start = window.startUtc;
@@ -104,6 +108,51 @@ class JplOperationCoverage {
       limit: qualifiedStart == start && qualifiedEnd == end ? window.limit : AstronomyCoverageLimit.kernel,
     );
   }
+
+  AstronomyCoverageLimit? kernelInstantLimit(SpkType2 kernel, DateTime utc, int? targetNaifId) =>
+      qualifiedKernelWindow(kernel, targetNaifId, (startUtc: utc, endUtc: utc, limit: null)).limit;
+
+  TopocentricFrame topocentricFrame(
+    SpkType2 kernel,
+    DateTime utc,
+    AstronomyObserverSite site,
+    AstronomyHeight height,
+  ) =>
+      TopocentricFrame(
+        kernel: kernel,
+        utc: utc,
+        utcTaiOffset: LeapSeconds.at(utc).offset,
+        ut1MinusUtcSeconds: 0,
+        site: ObservingSite(
+          latitudeDegrees: site.latitudeDegrees,
+          longitudeDegrees: site.longitudeDegrees,
+          ellipsoidHeightMetres: height.metres,
+          equatorialRadiusKm: 6378.137,
+          flattening: 1 / 298.257223563,
+        ),
+      );
+
+  AstronomyProvenance topocentricProvenance(
+    AstronomyObserverSite site,
+    AstronomyHeight height,
+    int? targetNaifId,
+  ) =>
+      AstronomyProvenance(
+        kernelSha256: BundledKernel.sha256,
+        timeSource: LeapSeconds.source,
+        frame: targetNaifId == null
+            ? 'Fixed J2000 direction in geometric WGS84 topocentric coordinates with aberration'
+            : 'DE442s J2000 treated as GCRS; geometric WGS84 topocentric with reception light time and aberration',
+        targetIdentity: switch (targetNaifId) {
+          null => AstronomyTargetIdentity.fixedDirection,
+          >= 4 && <= 9 => AstronomyTargetIdentity.systemBarycentre,
+          _ => AstronomyTargetIdentity.bodyCentre,
+        },
+        targetNaifId: targetNaifId,
+        site: site,
+        height: height,
+        earthRotation: 'UT1 = UTC, IAU 2006/2000B, no polar motion',
+      );
 
   static (double, double)? _chainBounds(List<Map<String, Object>> inventory, int naifId) {
     double start = double.negativeInfinity;

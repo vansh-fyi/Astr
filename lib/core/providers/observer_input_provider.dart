@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/astronomy/domain/entities/astronomy_observer_site.dart';
 import '../../features/context/domain/entities/astr_context.dart';
 import '../data/data_envelope.dart';
 
@@ -14,6 +15,7 @@ class ObserverInputKey extends Equatable {
     this.instant,
     this.intervalEnd,
     this.identity,
+    this.astronomyHeight,
   });
 
   factory ObserverInputKey.fromContext(
@@ -32,12 +34,32 @@ class ObserverInputKey extends Equatable {
         identity: identity,
       );
 
+  /// Topocentric inputs carry the effective height and its source.
+  factory ObserverInputKey.fromAstronomySite(
+    AstronomyObserverSite site, {
+    required String model,
+    required AstronomyHeight? effectiveHeight,
+    DateTime? instant,
+    DateTime? intervalEnd,
+    String? identity,
+  }) =>
+      ObserverInputKey(
+        latitude: site.latitudeDegrees,
+        longitude: site.longitudeDegrees,
+        model: model,
+        instant: instant?.toUtc(),
+        intervalEnd: intervalEnd?.toUtc(),
+        identity: identity,
+        astronomyHeight: effectiveHeight ?? site.verifiedHeight,
+      );
+
   final double latitude;
   final double longitude;
   final String model;
   final DateTime? instant;
   final DateTime? intervalEnd;
   final String? identity;
+  final AstronomyHeight? astronomyHeight;
 
   @override
   List<Object?> get props => <Object?>[
@@ -47,6 +69,7 @@ class ObserverInputKey extends Equatable {
         instant,
         intervalEnd,
         identity,
+        astronomyHeight,
       ];
 }
 
