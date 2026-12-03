@@ -96,10 +96,13 @@ function scaleChecks() {
   // The shell shares its panes by Fibonacci proportions and is the size container.
   const css = readFileSync(join(ROOT, "src/components/docs/docs.css"), "utf8");
   assert(/container-type:\s*inline-size/.test(css), "docs.css: .docs-root must be a size container");
-  assert(css.includes("minmax(0, 233fr) minmax(0, 754fr)"), "docs.css: workspace must split 233 : 754 (sidebar : article + outline)");
-  assert(css.includes("minmax(0, 610fr) minmax(0, 144fr)"), "docs.css: page must split 610 : 144 (article : outline)");
-  assert(233 + 610 + 144 === 987 && 610 + 144 === 754, "pane proportions are not 233 / 610 / 144");
+  assert(css.includes("minmax(0, 144fr) minmax(0, 843fr)"), "docs.css: workspace must split 144 : 843 (sidebar : article + outline)");
+  assert(css.includes("minmax(0, 610fr) minmax(0, 233fr)"), "docs.css: page must split 610 : 233 (article : outline)");
+  assert(144 + 610 + 233 === 987 && 610 + 233 === 843, "pane proportions are not 144 / 610 / 233");
   assert(!/max-width:\s*var\(--(breakpoint|container)-f1597\)/.test(css), "docs.css: the layout must not be capped in pixels");
+  const mobileCss = readFileSync(join(ROOT, "src/components/docs/docs-mobile.css"), "utf8");
+  assert(/\.docs-header,[\s\S]*?\{\s*display:\s*none;/.test(mobileCss), "docs-mobile.css: the phone header must be hidden by default");
+  assert(/@container \(max-width: 986px\)\s*\{\s*\.docs-header \{\s*display:\s*flex;/.test(mobileCss), "docs-mobile.css: the phone header must show only below the 987 container");
   // 233 + 377 = 610 keeps the panes golden.
   assert(px("--container-f233") + px("--container-f377") === px("--container-f610"), "panes are not consecutive Fibonacci widths");
 
@@ -163,7 +166,7 @@ function scaleChecks() {
     assert(!docsCss.includes(dead), `docs.css still styles ${dead.trim()} itself: use the app-button classes`);
   assert(docsCss.includes("--docs-glass-block: var(--sheen), var(--fill)"), "docs.css cards must use the card material (--sheen over --fill)");
   assert(!/\.viz-(?!flow)/.test(docsCss), "docs.css has rules for the removed first-pass chart components");
-  for (const [file, needles] of [["src/components/docs/code-block.tsx", ["app-button"]], ["src/components/docs/code-tabs-client.tsx", ["app-button"]], ["src/components/docs/docs-shell.tsx", ["app-button", "app-tile"]]])
+  for (const [file, needles] of [["src/components/docs/code-block.tsx", ["app-button"]], ["src/components/docs/code-tabs-client.tsx", ["app-button"]], ["src/components/docs/docs-shell.tsx", ["app-tile", "app-field", "app-sheet"]]])
     for (const needle of needles) assert(readFileSync(join(ROOT, file), "utf8").includes(needle), `${file} must use the ${needle} component classes`);
   for (const gone of ["sky-charts", "night-graphs", "cloud-visuals", "moon-visuals", "zone-visuals"])
     assert(!existsSync(join(ROOT, `src/components/docs/viz/${gone}.tsx`)), `first-pass chart component ${gone}.tsx should be deleted`);
@@ -853,7 +856,8 @@ function checkPage(path, html) {
   const sidebar = /<aside class="docs-sidebar">([\s\S]*?)<\/aside>/.exec(html)?.[1] ?? "";
   assert(sidebar, `${where}: no sidebar`);
   assert(count(sidebar, "<a ") === 1 + LABELS.length, `${where}: sidebar must have the brand link plus ${LABELS.length} page links`);
-  assert(!html.includes('class="docs-header'), `${where}: top bar (docs-header) must not exist`);
+  // The top bar is the phone header only: hidden by default, shown inside the narrow container (docs-mobile.css).
+  assert(html.includes('class="docs-header"'), `${where}: phone header (docs-header) missing`);
   assert(html.includes("astr-icon"), `${where}: Astr app icon missing`);
   for (const label of LABELS) assert(sidebar.includes(label), `${where}: sidebar lacks ${label}`);
   for (const old of ["Foundations", "Getting started", "Examples"])
