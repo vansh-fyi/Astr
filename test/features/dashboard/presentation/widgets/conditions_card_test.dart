@@ -9,6 +9,7 @@ import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/core/engine/ephemeris/topocentric.dart';
 import 'package:astr/core/error/failure.dart';
+import 'package:astr/core/providers/astronomy_observer_site_provider.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/astronomy/data/jpl_astro_engine.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
@@ -127,14 +128,18 @@ const AstronomyProvenance _scripted = AstronomyProvenance(
 /// 18:00 to 06:00 UTC with eight dark hours, the Moon up for three of them.
 /// A place listed in [hold] waits for [release]; [fail] makes every typed day
 /// a calculation failure and every compatibility call throw. [outcomes]
-/// replaces one body's typed day.
+/// replaces one body's typed day. A site with a verified height gives times
+/// an hour later, so a superseded site's reply is told apart; [gate] holds
+/// every typed day until it completes.
 class ControlledSky extends Fake implements IObservingEphemeris, IQualifiedObservingEphemeris {
   ControlledSky({this.fail = false});
   bool fail;
   final Map<double, Completer<void>> hold = <double, Completer<void>>{};
   final Map<CelestialBody, AstronomyOutcome<DailyAstronomyEvents>> outcomes =
       <CelestialBody, AstronomyOutcome<DailyAstronomyEvents>>{};
+  Completer<void>? gate;
   int eventCalls = 0;
+  int nightCalls = 0;
 
   void release(double latitude) => hold.remove(latitude)!.complete();
 
@@ -145,16 +150,21 @@ class ControlledSky extends Fake implements IObservingEphemeris, IQualifiedObser
     required AstronomyObserverSite site,
   }) async {
     eventCalls++;
-    final Completer<void>? gate = hold[site.latitudeDegrees];
-    if (gate != null) await gate.future;
+    final Completer<void>? held = hold[site.latitudeDegrees];
+    if (held != null) await held.future;
+    final Completer<void>? all = gate;
+    if (all != null) await all.future;
     if (fail) {
       return const AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.calculation, recoverable: false);
     }
     final AstronomyOutcome<DailyAstronomyEvents>? scripted = outcomes[body];
     if (scripted != null) return scripted;
     final DateTime d = instant.toUtc();
-    final AstronomyCrossing rise = AstronomyCrossing(AstronomyCrossingKind.rise, DateTime.utc(d.year, d.month, d.day, 6, d.day - 1));
-    final AstronomyCrossing set = AstronomyCrossing(AstronomyCrossingKind.set, DateTime.utc(d.year, d.month, d.day, 18, d.day - 1));
+    final int later = site.verifiedHeight == null ? 0 : 1;
+    final AstronomyCrossing rise =
+        AstronomyCrossing(AstronomyCrossingKind.rise, DateTime.utc(d.year, d.month, d.day, 6 + later, d.day - 1));
+    final AstronomyCrossing set =
+        AstronomyCrossing(AstronomyCrossingKind.set, DateTime.utc(d.year, d.month, d.day, 18 + later, d.day - 1));
     return AstronomyComputed<DailyAstronomyEvents>(
         DailyAstronomyEvents(
           startUtc: DateTime.utc(d.year, d.month, d.day),
@@ -187,6 +197,7 @@ class ControlledSky extends Fake implements IObservingEphemeris, IQualifiedObser
 
   @override
   Future<ObservingNight> getObservingNight({required DateTime instant, required double lat, required double long}) async {
+    nightCalls++;
     if (fail) throw StateError('ephemeris unavailable');
     final DateTime d = instant.toUtc();
     final DateTime start = DateTime.utc(d.year, d.month, d.day, 18);
@@ -281,6 +292,7 @@ void main() {
     ControlledSky? sky,
     IQualifiedObservingEphemeris? events,
     DateTime? now,
+    double textScale = 1,
     List<Override> extra = const <Override>[],
   }) async {
     final ControlledSky scripted = sky ?? ControlledSky();
@@ -320,9 +332,10 @@ void main() {
           objectDetailNotifierProvider.overrideWith((Ref ref, String id) =>
               FakeObjectDetailNotifier(id == 'sun' ? sunObject : moonObject)),
         ],
-        child: const MaterialApp(
-            home:
-                Scaffold(body: SingleChildScrollView(child: ConditionsCard()))),
+        child: MaterialApp(
+            builder: (BuildContext context, Widget? child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)), child: child!),
+            home: const Scaffold(body: SingleChildScrollView(child: ConditionsCard()))),
       ),
     );
     await tester.pump();
@@ -606,6 +619,181 @@ void main() {
     expect(find.text('--:--'), findsNWidgets(4));
     expect(note(tester), 'Rise and set times need a verified observer height');
     expect(find.text('Verified observer height required'), findsNothing);
+  });
+
+  // Task 2 (D-01 to D-03, D-10, T-11-09): local recovery on the real Home
+  // route. Only a recoverable failure offers Retry, beside the pill; it runs
+  // the same key's day once, stays busy and in place, and recovers quietly.
+
+  /// The Retry beside the times note, if any.
+  Finder timesRetry() => find.byWidgetPredicate((Widget w) => w is AstrBusyAction && w.label == 'Retry');
+
+  testWidgets('a recoverable failure offers one Retry beside the pill that reloads the kernel and recovers quietly',
+      (WidgetTester tester) async {
+    final SemanticsHandle semantics = tester.ensureSemantics();
+    int loads = 0;
+    final Completer<SpkType2> second = Completer<SpkType2>();
+    // The production adapter: the first kernel read fails in a way a new
+    // attempt can fix; the second waits, so the busy state can be seen.
+    final JplObservingEphemeris adapter = JplObservingEphemeris(loadKernel: () async {
+      loads++;
+      if (loads == 1) throw StateError('Kernel could not be read');
+      return second.future;
+    });
+    final ControlledSky sky = ControlledSky();
+    await pump(tester,
+        sky: sky,
+        selection: FixedObserver(greenwich, date: DateTime.utc(2023, 12, 1, 12), current: false),
+        events: adapter);
+    await settle(tester);
+    final DayEventSlots slots = container(tester).read(dayEventSlotsStateProvider).value!;
+    expect(slots.sun, isA<AstronomyFailure<DailyAstronomyEvents>>());
+    expect((slots.sun as AstronomyFailure<DailyAstronomyEvents>).recoverable, isTrue);
+    onlyTimesOrDashes(tester);
+    expect(find.text('--:--'), findsNWidgets(4), reason: 'no fake event times');
+    expect(note(tester), 'Rise and set times unavailable on this date');
+    expect(timesRetry(), findsOneWidget, reason: 'one local Retry for the times');
+    expect(find.descendant(of: find.byType(AstrTimeCell), matching: find.text('Retry')), findsNothing,
+        reason: 'never inside a cell');
+    final Rect pill = tester.getRect(find.byWidgetPredicate((Widget w) => w is AstrPill && w.info));
+    final Rect retry = tester.getRect(timesRetry());
+    final Rect cells = tester.getRect(find.ancestor(of: find.text('SUNRISE'), matching: find.byType(IntrinsicHeight)));
+    expect(retry.top, greaterThanOrEqualTo(cells.bottom), reason: 'with the pill, below the cells');
+    // The test font is wider than Satoshi, so here the long note fills the
+    // line and the Retry wraps under it; astr_widgets_test checks beside.
+    expect(retry.overlaps(pill), isFalse, reason: 'beside or under the pill, never over it');
+    expect(retry.left >= pill.right || retry.top >= pill.bottom, isTrue);
+    expect(find.text('8 dark hours, moon up for 3'), findsOneWidget, reason: 'independent facts stay');
+    expect(find.text('10%'), findsOneWidget, reason: 'the weather sibling stays');
+    final int nights = sky.nightCalls;
+
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    expect(loads, 2, reason: 'Retry reads the kernel again for the same key');
+    expect(tester.widget<AstrBusyAction>(timesRetry()).busy, isTrue);
+    expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
+    expect(find.text('Retry'), findsOneWidget, reason: 'the label stays in place');
+    expect(note(tester), 'Rise and set times unavailable on this date', reason: 'the affected status stays');
+    expect(find.text('--:--'), findsNWidgets(4), reason: 'no spinner swap, no previous time');
+    await tester.tap(find.text('Retry'), warnIfMissed: false);
+    await tester.pump();
+    expect(loads, 2, reason: 'a second press while busy does nothing');
+
+    second.complete(kernel);
+    await settle(tester);
+    expect(cell(tester, 'SUNRISE'), matches(RegExp(r'^\d\d:\d\d$')));
+    expect(cell(tester, 'MOONRISE'), matches(RegExp(r'^\d\d:\d\d$')));
+    expect(note(tester), isNull, reason: 'the times replace the note quietly');
+    expect(timesRetry(), findsNothing);
+    expect(find.textContaining('Updated'), findsNothing, reason: 'no success message');
+    expect(sky.nightCalls, nights, reason: 'Retry does not rerun the night or other regions');
+    expect(find.text('Selected night'), findsOneWidget, reason: 'the selected date is kept');
+    semantics.dispose();
+  });
+
+  testWidgets('one body with a recoverable failure keeps its sibling during Retry, and they reflow at 200% text',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final ControlledSky sky = ControlledSky();
+    sky.outcomes[CelestialBody.sun] = const AstronomyFailure<DailyAstronomyEvents>(
+        AstronomyFailureKind.kernelLoad, recoverable: true);
+    await pump(tester, sky: sky, textScale: 2);
+    expect(tester.takeException(), isNull, reason: 'nothing overflows at 200%');
+    expect(cell(tester, 'SUNRISE'), '--:--');
+    expect(cell(tester, 'MOONRISE'), '06:00', reason: 'the Moon keeps its times');
+    expect(note(tester), matches(RegExp(r'^Sunrise and sunset unavailable (today|on this date)$')));
+    expect(timesRetry(), findsOneWidget);
+    final Rect pill = tester.getRect(find.byWidgetPredicate((Widget w) => w is AstrPill && w.info));
+    final Rect retry = tester.getRect(timesRetry());
+    final Rect card = tester.getRect(find.byType(AstrConditionsCard));
+    expect(retry.top, greaterThanOrEqualTo(pill.bottom), reason: 'at 200% the Retry wraps under the pill');
+    expect(retry.center.dx, closeTo(card.center.dx, 1), reason: 'still centred');
+    expect(retry.right, lessThanOrEqualTo(card.right));
+    expect(pill.right, lessThanOrEqualTo(card.right));
+
+    sky.outcomes.clear();
+    sky.gate = Completer<void>();
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    expect(tester.widget<AstrBusyAction>(timesRetry()).busy, isTrue);
+    expect(cell(tester, 'MOONRISE'), '06:00', reason: 'independently valid times stay while Retry runs');
+    expect(find.text('8 dark hours, moon up for 3'), findsOneWidget);
+    sky.gate!.complete();
+    await settle(tester);
+    expect(cell(tester, 'SUNRISE'), '06:00');
+    expect(note(tester), isNull);
+    expect(timesRetry(), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('deterministic outcomes offer no Retry', (WidgetTester tester) async {
+    final ControlledSky sky = ControlledSky();
+    sky.outcomes[CelestialBody.sun] = const AstronomyDateUnsupported<DailyAstronomyEvents>(AstronomyCoverageLimit.kernel);
+    sky.outcomes[CelestialBody.moon] = const AstronomyVerifiedHeightRequired<DailyAstronomyEvents>();
+    await pump(tester, sky: sky);
+    expect(note(tester), matches(RegExp(r'^Rise and set times unavailable (today|on this date)$')));
+    expect(timesRetry(), findsNothing, reason: 'an unsupported date and a height requirement are not retried');
+    sky.outcomes[CelestialBody.sun] = const AstronomyFailure<DailyAstronomyEvents>(
+        AstronomyFailureKind.kernelLoad, recoverable: false);
+    container(tester).invalidate(dayEventSlotsResultProvider);
+    await settle(tester);
+    expect(timesRetry(), findsNothing, reason: 'a malformed kernel would fail again');
+  });
+
+  testWidgets('a site without a verified height needs one on the real route, with no Retry',
+      (WidgetTester tester) async {
+    // Production sites are ground sites with an assumed 0 m height; a site
+    // that is not on the ground needs a verified WGS84 height (D-10).
+    await pump(tester,
+        selection: FixedObserver(greenwich, date: DateTime.utc(2023, 12, 1, 12), current: false),
+        events: jpl(),
+        extra: <Override>[
+          astronomyObserverSiteProvider.overrideWithValue(const AstronomyObserverSite(
+              latitudeDegrees: 51.4779, longitudeDegrees: -0.0015, timeZoneId: 'Europe/London', isGroundSite: false)),
+        ]);
+    await settle(tester);
+    final DayEventSlots slots = container(tester).read(dayEventSlotsStateProvider).value!;
+    expect(slots.sun, isA<AstronomyVerifiedHeightRequired<DailyAstronomyEvents>>());
+    expect(slots.moon, isA<AstronomyVerifiedHeightRequired<DailyAstronomyEvents>>());
+    onlyTimesOrDashes(tester);
+    expect(note(tester), 'Rise and set times need a verified observer height');
+    expect(timesRetry(), findsNothing);
+    expect(find.text('8 dark hours, moon up for 3'), findsOneWidget);
+    expect(find.text('10%'), findsOneWidget);
+  });
+
+  testWidgets('a new effective height is a new key: pending at once, and the superseded reply is dropped',
+      (WidgetTester tester) async {
+    const AstronomyObserverSite ground =
+        AstronomyObserverSite(latitudeDegrees: 51.5, longitudeDegrees: 0, timeZoneId: 'Europe/London');
+    const AstronomyObserverSite surveyed = AstronomyObserverSite(
+        latitudeDegrees: 51.5,
+        longitudeDegrees: 0,
+        timeZoneId: 'Europe/London',
+        verifiedHeight: VerifiedEllipsoidalHeight(metres: 120, source: 'survey'));
+    final StateProvider<AstronomyObserverSite> site = StateProvider<AstronomyObserverSite>((Ref ref) => ground);
+    final ControlledSky sky = ControlledSky();
+    await pump(tester, sky: sky, extra: <Override>[
+      astronomyObserverSiteProvider.overrideWith((Ref ref) => ref.watch(site)),
+    ]);
+    expect(find.text('06:00'), findsNWidgets(2));
+    final ProviderContainer c = container(tester);
+
+    sky.gate = Completer<void>();
+    c.read(site.notifier).state = surveyed;
+    await tester.pump();
+    expect(c.read(dayEventSlotsInputKeyProvider)!.astronomyHeight, isA<VerifiedEllipsoidalHeight>());
+    expect(find.text('06:00'), findsNothing, reason: "the old height's times are not shown under the new key");
+    expect(find.text('Retry'), findsNothing);
+
+    // Back to the ground site before the surveyed reply arrives.
+    c.read(site.notifier).state = ground;
+    await tester.pump();
+    sky.gate!.complete();
+    await settle(tester);
+    expect(find.text('07:00'), findsNothing, reason: "the superseded site's late reply is never shown");
+    expect(find.text('06:00'), findsNWidgets(2));
   });
 
   testWidgets('a whole day above and a missing set are stated together in one pill',

@@ -1181,6 +1181,67 @@ void main() {
           reason: 'the one pill wraps and grows at 200%');
     });
 
+    testWidgets('a Retry sits beside the note, centred with it, and wraps under it at 200% text',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      int presses = 0;
+      Widget card({bool busy = false, String note = 'Failed'}) => SizedBox(
+            width: AstrLayout.w377,
+            child: SingleChildScrollView(
+              child: AstrConditionsCard(
+                title: 'Tonight',
+                subtitle: '8 dark hours, moon down',
+                cloud: 12,
+                timesNote: note,
+                onTimesRetry: () => presses++,
+                timesRetryBusy: busy,
+              ),
+            ),
+          );
+      await tester.pumpWidget(_host(card()));
+      final Finder retry = find.byType(AstrBusyAction);
+      expect(retry, findsOneWidget);
+      expect(find.descendant(of: find.byType(AstrTimeCell), matching: find.text('Retry')), findsNothing);
+      Rect pill = tester.getRect(find.byType(AstrPill));
+      Rect action = tester.getRect(retry);
+      expect(action.left - pill.right, closeTo(AstrSpace.f13, 0.01), reason: 'beside the pill, one card gap away');
+      expect(action.center.dy, closeTo(pill.center.dy, 0.01), reason: 'on the same line, centred');
+      final Rect row = tester.getRect(find.ancestor(of: find.text('SUNRISE'), matching: find.byType(IntrinsicHeight)));
+      expect((pill.left + action.right) / 2, closeTo(row.center.dx, 0.01), reason: 'the pair is centred under the cells');
+      await tester.tap(find.text('Retry'));
+      expect(presses, 1);
+
+      await tester.pumpWidget(_host(card(busy: true)));
+      await tester.tap(find.text('Retry'), warnIfMissed: false);
+      expect(presses, 1, reason: 'busy: a second press does nothing');
+      expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
+      expect(tester.widget<AstrPill>(find.byType(AstrPill)).text, 'Failed', reason: 'the note stays while it runs');
+
+      await tester.pumpWidget(_host(card(note: 'Rise and set times unavailable today'), textScale: 2));
+      expect(tester.takeException(), isNull);
+      pill = tester.getRect(find.byType(AstrPill));
+      action = tester.getRect(retry);
+      expect(action.top - pill.bottom, closeTo(AstrSpace.f13, 0.01), reason: 'wraps under the pill, one card gap below');
+      expect(action.center.dx, closeTo(pill.center.dx, 0.01), reason: 'still centred');
+      semantics.dispose();
+    });
+
+    testWidgets('no Retry without a callback, and none while the times load', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const SingleChildScrollView(
+        child: AstrConditionsCard(
+            title: 'Tonight', subtitle: '8 dark hours, moon down', cloud: 12,
+            timesNote: 'Rise and set times not supported for this date'),
+      )));
+      expect(find.byType(AstrBusyAction), findsNothing);
+      expect(find.textContaining('Retry'), findsNothing);
+      await tester.pumpWidget(_host(SingleChildScrollView(
+        child: AstrConditionsCard(
+            title: 'Tonight', subtitle: 'Reading the sky', cloud: 12,
+            timesState: AstrDataState.loading, timesNote: 'Failed', onTimesRetry: () {}),
+      )));
+      expect(find.byType(AstrBusyAction), findsNothing, reason: 'the Retry goes with the note');
+    });
+
     testWidgets('the conditions card passes one times state to all four cells, and they fit at 200% text',
         (WidgetTester tester) async {
       await tester.pumpWidget(_host(

@@ -929,7 +929,11 @@ class AstrTimeCell extends StatelessWidget {
 /// with no time shows `--:--`, and [timesNote] says which and why in one quiet
 /// info [AstrPill] under the cells, such as "Sunset unavailable today · The
 /// Moon doesn't set today" or "Rise and set times unavailable today". A Retry
-/// for a recoverable failure goes beside that pill, never in a cell.
+/// for a recoverable failure ([onTimesRetry]) goes beside that pill, never in
+/// a cell, and wraps under it, still centred, when the two do not fit on one
+/// line. While it runs ([timesRetryBusy]) it keeps its place, its label and
+/// the note, is disabled and announces In progress ([AstrBusyAction]); the
+/// times replace the note and the Retry quietly when they arrive.
 class AstrConditionsCard extends StatelessWidget {
   const AstrConditionsCard({
     super.key,
@@ -945,6 +949,8 @@ class AstrConditionsCard extends StatelessWidget {
     this.moonset,
     this.timesState = AstrDataState.data,
     this.timesNote,
+    this.onTimesRetry,
+    this.timesRetryBusy = false,
     this.onExplore,
   });
 
@@ -969,6 +975,14 @@ class AstrConditionsCard extends StatelessWidget {
   /// "Sunset unavailable today · The Moon doesn't set today"; null for none.
   /// Not shown while the times load.
   final String? timesNote;
+
+  /// Retry beside the note, only for a recoverable failure: never for an
+  /// unsupported date, a height requirement or a deterministic indeterminate
+  /// slot. Shown only with the note.
+  final VoidCallback? onTimesRetry;
+
+  /// The Retry is running: disabled, announced as in progress.
+  final bool timesRetryBusy;
   final VoidCallback? onExplore;
 
   @override
@@ -1010,7 +1024,21 @@ class AstrConditionsCard extends StatelessWidget {
             ],
           ),
         ),
-        if (note != null) Center(child: AstrPill(note, quiet: true, info: true)),
+        // The note, and a Retry beside it, centred under the cells; at large
+        // text or in a narrow card the Retry wraps under the pill.
+        if (note != null)
+          Wrap(
+            alignment: WrapAlignment.center,
+            runAlignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AstrSpace.f13,
+            runSpacing: AstrSpace.f13,
+            children: <Widget>[
+              AstrPill(note, quiet: true, info: true),
+              if (onTimesRetry case final VoidCallback retry)
+                AstrBusyAction(label: 'Retry', busy: timesRetryBusy, onPressed: retry),
+            ],
+          ),
       ],
     );
   }

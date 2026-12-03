@@ -28,7 +28,11 @@ import 'atmospherics_sheet.dart';
 /// certified time or `--:--`, and a known time stays beside an absent,
 /// pending or unavailable sibling. The four cells are always there. Why a
 /// cell has no time, a confirmed answer included, is one plain line under the
-/// cells, never inside them.
+/// cells, never inside them. A recoverable failure offers one local Retry
+/// beside that line: it runs the same key's day again, busy and disabled until
+/// the reply, and the times replace the line quietly. An unsupported date, a
+/// verified-height requirement, an indeterminate slot and a calculation that
+/// would fail again offer none.
 class ConditionsCard extends ConsumerWidget {
   const ConditionsCard({super.key});
 
@@ -52,6 +56,10 @@ class ConditionsCard extends ConsumerWidget {
     }
 
     final DayEventSlots? slots = events.value;
+    // A same-key Retry keeps the settled day and its note; the reload is the
+    // busy state, so the Retry stays in place, disabled, until the reply.
+    final bool retryable = timesRetryable(slots);
+    final bool retrying = retryable && ref.watch(dayEventSlotsResultProvider).isLoading;
     final bool today = observer != null && observerIsToday(observer, clock());
     // With no typed day and nothing loading the times failed as a whole: four
     // `--:--` cells and the note, never a status in place of the cells.
@@ -83,9 +91,31 @@ class ConditionsCard extends ConsumerWidget {
       moonrise: moon?.rise.value,
       moonset: moon?.set.value,
       timesNote: sun == null || moon == null ? null : timesNote(sun: sun, moon: moon, today: today),
+      onTimesRetry: retryable ? () => retryTimes(ref) : null,
+      timesRetryBusy: retrying,
       onExplore: () => showAstrSheet<void>(
           context: context, builder: (_) => const AtmosphericsSheet()),
     );
+  }
+
+  /// Whether the day's times can be retried: a body's calculation failed in a
+  /// way that a new attempt can fix, such as a kernel that could not be read
+  /// (T-11-09). Deterministic outcomes (an unsupported date, a height
+  /// requirement, an indeterminate slot, a calculation that fails the same way
+  /// again) and an exception that escaped the boundary are never retried.
+  static bool timesRetryable(DayEventSlots? slots) {
+    bool recoverable(AstronomyOutcome<DailyAstronomyEvents> o) =>
+        o is AstronomyFailure<DailyAstronomyEvents> && o.recoverable;
+    return slots != null && (recoverable(slots.sun) || recoverable(slots.moon));
+  }
+
+  /// One local Retry: the same key's typed day runs again, and only it. The
+  /// qualified boundary drops a failed kernel attempt, so the new run reads the
+  /// kernel again; the place, date and every other region stay as they are. A
+  /// press while the day reloads does nothing.
+  static void retryTimes(WidgetRef ref) {
+    if (ref.read(dayEventSlotsResultProvider).isLoading) return;
+    ref.invalidate(dayEventSlotsResultProvider);
   }
 
   /// The rise and set cells for one [body]'s typed day ("Sun" or "Moon") and
