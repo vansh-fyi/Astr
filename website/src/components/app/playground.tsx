@@ -1,13 +1,13 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { CodeBlock } from "../docs/code-block";
 import { COMPONENT_CONFIGS } from "./component-playgrounds";
 import { AppButton, AppIconTile, type GlyphName } from "./app-icons";
 import { AppToggle } from "./app-toggle";
 import { AppTextField } from "./app-text-field";
 import { AppNavBar, type NavTab } from "./app-nav-bar";
-import { TONE_LABEL, dartTone, type Tone } from "./tokens";
+import { TIME, TONE_LABEL, dartTone, type Tone } from "./tokens";
 import { AppCloudCoverGraph, AppConditionsGraph } from "./app-graphs";
 import { AppObjectGraph } from "./app-object-graph";
 import { AppStage, AppCloudBar, AppConditionsCard, AppFrame, AppHeroRegion, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type AppTimeValue, type SkyStateKey, moonPhase } from "./app-widgets";
@@ -48,9 +48,10 @@ const conditionsSubtitle = (v: Values): string =>
  * One example day of events for each times state: the four cells and the note under them. The four cells are always
  * there. A cell with no time shows `--:--`: `{}` when it is unavailable, `{ spoken }` for a confirmed answer, which a
  * screen reader hears instead. The note says why in plain words, with today when the selected date is the place's own
- * today and on this date otherwise.
+ * today and on this date otherwise. Only a recoverable failure offers Retry beside the note: an unsupported date, a
+ * height requirement, an indeterminate slot and a calculation failure that would fail again have none.
  */
-type ConditionsTimes = { cells?: [AppTimeValue, AppTimeValue, AppTimeValue, AppTimeValue]; state?: "loading"; note?: string };
+type ConditionsTimes = { cells?: [AppTimeValue, AppTimeValue, AppTimeValue, AppTimeValue]; state?: "loading"; note?: string; retry?: boolean };
 const conditionsTimes = (v: Values): ConditionsTimes => {
   const sun: [AppTimeValue, AppTimeValue] = v.night === "polar" ? [{ time: "03:40" }, { time: "22:18" }] : [{ time: "06:12" }, { time: "18:47" }];
   const when = v.date === "other" ? "on this date" : "today";
@@ -65,7 +66,8 @@ const conditionsTimes = (v: Values): ConditionsTimes => {
     };
     case "unsupported": return { cells: none, note: "Rise and set times not supported for this date" };
     case "height": return { cells: none, note: "Rise and set times need a verified observer height" };
-    case "failed": return { cells: none, note: `Rise and set times unavailable ${when}` };
+    case "failed": return { cells: none, note: `Rise and set times unavailable ${when}`, retry: true };
+    case "failed-final": return { cells: none, note: `Rise and set times unavailable ${when}` };
     case "loading": return { state: "loading" };
     default: return { cells: [...sun, { time: "21:30" }, { time: "08:02" }] };
   }
@@ -80,7 +82,8 @@ const conditionsReact = (v: Values): string => {
   const times = t.cells ? `\n  times={{\n${t.cells.map((c, i) => `    ${CELL_KEYS[i]}: ${reactTimeValue(c)},`).join("\n")}\n  }}` : "";
   const state = t.state ? `\n  timesState="${t.state}"` : "";
   const note = t.note ? `\n  timesNote="${t.note}"` : "";
-  return `<AppConditionsCard\n  title="Tonight"\n  subtitle="${conditionsSubtitle(v)}"\n  cloud={${v.cloud}}${times}${note}${state}\n/>`;
+  const retry = t.retry ? `\n  onTimesRetry={retry}${v.busy ? "\n  timesRetryBusy" : ""}` : "";
+  return `<AppConditionsCard\n  title="Tonight"\n  subtitle="${conditionsSubtitle(v)}"\n  cloud={${v.cloud}}${times}${note}${retry}${state}\n/>`;
 };
 const conditionsFlutter = (v: Values): string => {
   const t = conditionsTimes(v);
@@ -88,8 +91,40 @@ const conditionsFlutter = (v: Values): string => {
   const state = t.state ? `\n  timesState: AstrDataState.${t.state},` : "";
   // Dart quotes a string with an apostrophe in double quotes rather than escaping it.
   const note = t.note ? `\n  timesNote: ${t.note.includes("'") ? `"${t.note}"` : `'${t.note}'`},` : "";
-  return `AstrConditionsCard(\n  title: 'Tonight',\n  subtitle: '${conditionsSubtitle(v)}',\n  cloud: ${v.cloud},${cells}${note}${state}\n)`;
+  const retry = t.retry ? `\n  onTimesRetry: retry,${v.busy ? "\n  timesRetryBusy: true," : ""}` : "";
+  return `AstrConditionsCard(\n  title: 'Tonight',\n  subtitle: '${conditionsSubtitle(v)}',\n  cloud: ${v.cloud},${cells}${note}${retry}${state}\n)`;
 };
+
+/**
+ * The conditions card preview. A recoverable failure's Retry works: pressed, it stays in place with its label and the
+ * note, disabled and announced as in progress, until an example reply arrives after TIME.f144 (a stand-in for the
+ * calculation, not a motion step). The times then replace the note and the Retry quietly, with no success message.
+ * With Retry in progress on, the busy state is held for inspection.
+ */
+function ConditionsCardPreview({ v }: { v: Values }) {
+  const t = conditionsTimes(v);
+  const [retrying, setRetrying] = useState(false);
+  const [recovered, setRecovered] = useState(false);
+  useEffect(() => {
+    if (!retrying) return;
+    const reply = window.setTimeout(() => { setRetrying(false); setRecovered(true); }, TIME.f144);
+    return () => window.clearTimeout(reply);
+  }, [retrying]);
+  const shown = recovered ? conditionsTimes({ ...v, times: "data" }) : t;
+  const times = shown.cells ? Object.fromEntries(shown.cells.map((c, i) => [CELL_KEYS[i], c])) : undefined;
+  return (
+    <AppConditionsCard
+      title="Tonight"
+      subtitle={conditionsSubtitle(v)}
+      cloud={Number(v.cloud)}
+      times={times}
+      timesState={shown.state}
+      timesNote={shown.note}
+      onTimesRetry={shown.retry ? () => setRetrying(true) : undefined}
+      timesRetryBusy={Boolean(v.busy) || retrying}
+    />
+  );
+}
 
 /** Example highlights, brightest first, and tonight's dark span. */
 const HIGHLIGHT_WINDOW = "18:40 – 05:30";
@@ -303,15 +338,13 @@ const CONFIGS: Record<string, Config> = {
     controls: [
       { kind: "segment", key: "night", label: "Night", options: [{ value: "clear", label: "Clear" }, { value: "cloudy", label: "Cloudy" }, { value: "polar", label: "Polar summer" }] },
       { kind: "range", key: "cloud", label: "Cloud cover", min: 0, max: 100, unit: "%" },
-      { kind: "segment", key: "times", label: "Times", options: [{ value: "data", label: "Both events" }, { value: "absent", label: "One crossing" }, { value: "whole-day", label: "Stays above" }, { value: "partial", label: "Indeterminate" }, { value: "two", label: "Two missing" }, { value: "unsupported", label: "Date not supported" }, { value: "height", label: "Height required" }, { value: "failed", label: "Failed" }, { value: "loading", label: "Loading" }] },
+      { kind: "segment", key: "times", label: "Times", options: [{ value: "data", label: "Both events" }, { value: "absent", label: "One crossing" }, { value: "whole-day", label: "Stays above" }, { value: "partial", label: "Indeterminate" }, { value: "two", label: "Two missing" }, { value: "unsupported", label: "Date not supported" }, { value: "height", label: "Height required" }, { value: "failed", label: "Failed, recoverable" }, { value: "failed-final", label: "Failed, not recoverable" }, { value: "loading", label: "Loading" }] },
       { kind: "segment", key: "date", label: "Date", options: [{ value: "today", label: "The place's today" }, { value: "other", label: "Another date" }] },
+      { kind: "toggle", key: "busy", label: "Retry in progress" },
     ],
-    initial: { night: "clear", cloud: 12, times: "data", date: "today" },
-    preview: (v) => {
-      const t = conditionsTimes(v);
-      const times = t.cells ? Object.fromEntries(t.cells.map((c, i) => [CELL_KEYS[i], c])) : undefined;
-      return <AppConditionsCard title="Tonight" subtitle={conditionsSubtitle(v)} cloud={Number(v.cloud)} times={times} timesState={t.state} timesNote={t.note} />;
-    },
+    initial: { night: "clear", cloud: 12, times: "data", date: "today", busy: false },
+    // A new choice starts a fresh example, so a recovered Retry does not carry over.
+    preview: (v) => <ConditionsCardPreview key={`${v.night}-${v.times}-${v.date}-${v.busy}`} v={v} />,
     react: conditionsReact,
     flutter: conditionsFlutter,
   },

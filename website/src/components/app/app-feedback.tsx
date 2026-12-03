@@ -11,10 +11,12 @@ export type StatusKind = "loading" | "empty" | "offline" | "unavailable" | "erro
 /** A compact glass action for a local retry or recovery, at least one scale
  * wider than the compact button (see .app-busy-action). While busy it keeps
  * its place and label but is disabled, so a second press cannot submit again,
- * and it announces that it is in progress; it never promises a result. */
-export function AppBusyAction({ label, busy = false, onClick }: { label: string; busy?: boolean; onClick: () => void }) {
+ * and it announces that it is in progress; it never promises a result.
+ * `describedBy` points the button at the words it recovers, such as the info
+ * pill it sits beside. */
+export function AppBusyAction({ label, busy = false, onClick, describedBy }: { label: string; busy?: boolean; onClick: () => void; describedBy?: string }) {
   return <span className="app-busy-action" aria-busy={busy || undefined}>
-    <AppHitTarget><AppButton variant="glass" size="sm" wrapLabel disabled={busy} onClick={busy ? undefined : onClick}>{label}</AppButton></AppHitTarget>
+    <AppHitTarget><AppButton variant="glass" size="sm" wrapLabel describedBy={describedBy} disabled={busy} onClick={busy ? undefined : onClick}>{label}</AppButton></AppHitTarget>
     {busy && <span className="app-busy-note" role="status">In progress</span>}
   </span>;
 }

@@ -28,13 +28,14 @@ belong in the wrapping detail; unknown age is not replaced by a fresh timestamp.
   ["title, detail", "title, detail", "Required short title and optional reason."],
   ["actionLabel, onAction", "actionLabel, onAction", "Both supplied for a retry or recovery action."],
   ["actionBusy", "actionBusy", "The action is running: disabled, announced as in progress. Default false."],
+  ["AppBusyAction describedBy", "none", "React only: the id of the words the action recovers, such as the info pill a Retry sits beside (aria-describedby). Flutter reads the words just before the action."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
   ["Measure / padding / gap", "--container-f377 / --spacing-f21 / --spacing-f8", "AstrLayout.w377 / AstrSpace.f21 / f8", "Loading and missing-data states throughout the app"],
   ["Title / detail", ".app-heading / .app-label-sm", "AstrText.heading / labelSm", "Every status body"],
   ["Error", "--c-error plus named mark", "AstrRoles.error", "Failures, without hue-only meaning"],
-  ["Busy action", ".app-busy-action / .app-busy-note (--spacing-f1 box and clip)", "AstrBusyAction (Semantics value)", "Retry in the sky hero, above the Forecast nights it affects, and in status bodies"],
-  ["Busy action minimum width", "--spacing-f89", "AstrSpace.f89", "Retry in the sky hero and status bodies (proposal)"],
+  ["Busy action", ".app-busy-action / .app-busy-note (--spacing-f1 box and clip)", "AstrBusyAction (Semantics value)", "Retry in the sky hero, above the Forecast nights it affects, beside the Conditions card's times note, and in status bodies"],
+  ["Busy action minimum width", "--spacing-f89", "AstrSpace.f89", "Retry in the sky hero, the Conditions card and status bodies (proposal)"],
 ]} /></DocSection>
 
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">

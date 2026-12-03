@@ -2,7 +2,7 @@ export const meta = {
   title: "Conditions card",
   group: "Components",
   description:
-    "The night's facts card: the dark hours and moon time, the Explore button, the cloud bar, four rise and set cells that are always there and, when a cell has no time, one note under them. The verdict itself is the sky hero's.",
+    "The night's facts card: the dark hours and moon time, the Explore button, the cloud bar, four rise and set cells that are always there and, when a cell has no time, one note under them, with a Retry beside it only for a recoverable failure. The verdict itself is the sky hero's.",
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
@@ -44,6 +44,19 @@ export const meta = {
   moonset: AstrTimeValue.none('No set today'),
   timesNote: "Sunset unavailable today · The Moon doesn't set today",
   onExplore: () {},
+)
+// A recoverable failure: one Retry beside the note, busy while it runs.
+AstrConditionsCard(
+  title: 'Tonight',
+  subtitle: '8 dark hours, moon down',
+  cloud: 12,
+  sunrise: AstrTimeValue.none(),
+  sunset: AstrTimeValue.none(),
+  moonrise: AstrTimeValue.none(),
+  moonset: AstrTimeValue.none(),
+  timesNote: 'Rise and set times unavailable today',
+  onTimesRetry: retry,
+  timesRetryBusy: retrying,
 )`} />
 
 <DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrTimeValue", "AstrTimeCell", "AstrConditionsCard"]} />
@@ -64,14 +77,21 @@ export const meta = {
     moonset: { spoken: "No set today" },
   }}
   timesNote="Sunset unavailable today · The Moon doesn't set today"
+/>
+{/* A recoverable failure: one Retry beside the note, busy while it runs. */}
+<AppConditionsCard
+  times={{ sunrise: {}, sunset: {}, moonrise: {}, moonset: {} }}
+  timesNote="Rise and set times unavailable today"
+  onTimesRetry={retry}
+  timesRetryBusy={retrying}
 />`} />
 
 <ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AppTimeCell", "AppConditionsCard"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card", ".app-card.is-conditions", ".app-card.is-conditions > .app-zone-pill.is-info", ".app-card-head", ".app-cells", ".app-cell"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-card", ".app-card.is-conditions", ".app-times-note", ".app-card-head", ".app-cells", ".app-cell"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab starts with <code>AstrConditionsCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own. Each region follows its own keyed input. The times are the typed daily events of the Sun and the Moon, keyed by place, its time zone, the effective WGS84 height and its source, and the place's local date. The facts are keyed by place and observing night. Both are astronomy, so they never wait for weather or the zone. The cloud cell is the selected hour's weather. A new place, height or date replaces only the regions that depend on it, in the same frame, and a late reply for the previous selection is dropped. Each body is its own calculation, so one body's outcome never hides the other's times. The four cells are always there: the card never swaps them for a status block, even when no time could be calculated. A cell shows its time or `--:--`, and nothing else: no Unavailable, no reason and no confirmed answer such as No set today inside the cell. The why is one quiet info [Pill](/components/pill) under the four cells, in plain words: the missing events in cell order (“Sunset unavailable today”), then each body's confirmed answer (“The Moon doesn't set today”, “The Sun stays up all day”), joined with a middle dot in that one pill, never a stack of pills. When all four cells share one cause it names the times together: “Rise and set times unavailable today”, “Rise and set times not supported for this date”, “Rise and set times need a verified observer height”. The cells point at it with aria-describedby. A screen reader hears an unavailable `--:--` as Unavailable and a confirmed answer's `--:--` as the answer, so the moonset cell reads as Moonset, No set today. A Retry for a recoverable failure goes beside the pill, never inside a cell. Every preview and playground state on this page is a controlled example; the app's widget tests drive the certified-rise-with-indeterminate-set, confirmed-absence, unsupported-date and failure states through the production JPL adapter.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrConditionsCard</code> from <code>astr_widgets.dart</code>, on the shared glass surface. The app widget below it only maps the app state onto that component and its states; it draws nothing of its own. Each region follows its own keyed input. The times are the typed daily events of the Sun and the Moon, keyed by place, its time zone, the effective WGS84 height and its source, and the place's local date. The facts are keyed by place and observing night. Both are astronomy, so they never wait for weather or the zone. The cloud cell is the selected hour's weather. A new place, height or date replaces only the regions that depend on it, in the same frame, and a late reply for the previous selection is dropped. Each body is its own calculation, so one body's outcome never hides the other's times. The four cells are always there: the card never swaps them for a status block, even when no time could be calculated. A cell shows its time or `--:--`, and nothing else: no Unavailable, no reason and no confirmed answer such as No set today inside the cell. The why is one quiet info [Pill](/components/pill) under the four cells, in plain words: the missing events in cell order (“Sunset unavailable today”), then each body's confirmed answer (“The Moon doesn't set today”, “The Sun stays up all day”), joined with a middle dot in that one pill, never a stack of pills. When all four cells share one cause it names the times together: “Rise and set times unavailable today”, “Rise and set times not supported for this date”, “Rise and set times need a verified observer height”. The cells point at it with aria-describedby. A screen reader hears an unavailable `--:--` as Unavailable and a confirmed answer's `--:--` as the answer, so the moonset cell reads as Moonset, No set today. Only a recoverable failure offers Retry: a body whose calculation failed in a way a new attempt can fix, such as an ephemeris kernel that could not be read. The Retry is the shared [busy action](/components/status) (`AppBusyAction`, `AstrBusyAction`), one for the times, beside the pill and never inside a cell or the pill. Pill and Retry are centred together, 13 apart (the card gap); when they do not fit on one line, at large text or in a narrow card, the Retry wraps under the pill, still centred and 13 below it. On the web the Retry is described by the pill (aria-describedby). Retry runs the same place's and date's typed day again, and only it: the facts, the cloud and the selected date stay as they are, and the boundary drops the failed kernel attempt so the new run reads the kernel again. While it runs the Retry keeps its place and label, is disabled so a second press does nothing, and announces In progress; the cells keep `--:--` and the pill keeps its words. When the times arrive they replace the note and the Retry quietly, with no success message; if the attempt fails again the note and the Retry return. An unsupported date, a verified-height requirement, an indeterminate slot and a calculation that would fail the same way again have no Retry. Every preview and playground state on this page is a controlled example (the playground's recoverable failure answers its Retry with an example day); the app's widget tests drive the certified-rise-with-indeterminate-set, confirmed-absence, unsupported-date, verified-height, recoverable-failure and calculation-failure states through the production Home route and JPL adapter.</DocNote>
 
 </DocSection>
 
@@ -120,7 +140,21 @@ export const meta = {
     "timesNote",
     "string / String?",
     "none",
-    "One plain line under the cells, in a quiet info pill, on why cells have no time: Sunset unavailable today; The Moon doesn't set on this date; Sunset unavailable today · The Moon doesn't set today; Rise and set times unavailable today. Shown only with the cells in data. A later recoverable Retry sits beside it."
+    "One plain line under the cells, in a quiet info pill, on why cells have no time: Sunset unavailable today; The Moon doesn't set on this date; Sunset unavailable today · The Moon doesn't set today; Rise and set times unavailable today. Shown only with the cells in data. The Retry, when there is one, sits beside it."
+  ],
+  [
+    "onTimesRetry",
+    "onTimesRetry",
+    "callback / VoidCallback?",
+    "none",
+    "Retry beside the note, only for a recoverable failure. Without it nothing Retry-shaped is drawn. Shown only with the note, so never while the times load. The app passes it when ConditionsCard.timesRetryable finds a recoverable body failure, and ConditionsCard.retryTimes reruns only dayEventSlotsResultProvider for the same key."
+  ],
+  [
+    "timesRetryBusy",
+    "timesRetryBusy",
+    "boolean / bool",
+    "false",
+    "The Retry is running: it stays in place with its label, disabled, announced as In progress. The app sets it while the same key's day reloads."
   ],
   [
     "AppTimeCell label, time, spoken, state",
@@ -172,10 +206,16 @@ export const meta = {
     "No"
   ],
   [
-    "Calculation failure",
-    "--:-- in its cells. No event time is shown.",
+    "Recoverable failure (for example the kernel could not be read)",
+    "--:-- in its cells. No event time is shown. While Retry runs they stay --:--.",
     "Rise and set times unavailable today, or on this date, when both bodies failed; for one body, Sunrise and sunset unavailable today. Missing cells with different causes share one phrase: their names, then unavailable.",
-    "Beside the note, not in a cell"
+    "Yes: one, beside the note, never in a cell; busy while it runs, gone when the times arrive"
+  ],
+  [
+    "Calculation failure that would fail again",
+    "--:-- in its cells. No event time is shown.",
+    "As a recoverable failure",
+    "No"
   ],
   [
     "Mixed",
@@ -240,6 +280,12 @@ export const meta = {
     "AppPill quiet info: --spacing-f8 by --spacing-f3 padding, --radius-full, --text-s-2 at 700, --track, --hair-strong, --c-muted; mark --spacing-f13, gap --spacing-f5; centred under the cells, --spacing-f13 below them (the card gap)",
     "AstrPill(quiet: true, info: true) in Center; AstrSpace.f8, f3, f13, f5; AstrText.micro w700; AstrRoles.track, hairStrong, muted",
     "AstrConditionsCard(timesNote:) from ConditionsCard.timesNote"
+  ],
+  [
+    "Times Retry",
+    ".app-times-note: wrapping flex row, centred, --spacing-f13 gap; AppBusyAction (glass, sm, at least --spacing-f89 wide, --spacing-f55 hit area) described by the pill",
+    "Wrap(alignment: center, spacing: AstrSpace.f13, runSpacing: AstrSpace.f13); AstrBusyAction(label: 'Retry')",
+    "AstrConditionsCard(onTimesRetry:, timesRetryBusy:) from ConditionsCard.timesRetryable and retryTimes"
   ]
 ]}
 />
@@ -249,7 +295,7 @@ export const meta = {
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
 
 <DocTiming
-  note="The card itself does not move: it is plain glass and carries no glow and no motion of its own. What moves inside it keeps the timing of its own component: the cloud bar, and its compact form, grow as on the [Cloud bar](/components/cloud-bar) page, and the Explore button follows the [Button](/components/button) page."
+  note="The card itself does not move: it is plain glass and carries no glow and no motion of its own. What moves inside it keeps the timing of its own component: the cloud bar, and its compact form, grow as on the [Cloud bar](/components/cloud-bar) page, and the Explore button and the times Retry follow the [Button](/components/button) page. The note and the Retry appear and go without motion."
   rows={[
     { moves: "The cloud bar fill inside the card grows or shrinks to a new value", step: "f55", curve: "orbit-out" },
   ]}

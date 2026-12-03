@@ -80,6 +80,7 @@ export type ButtonVariant = "filled" | "glass" | "outline";
 export function AppButton({
   glyph,
   ariaLabel,
+  describedBy,
   tone = "deep-space",
   variant = "filled",
   size,
@@ -93,6 +94,8 @@ export function AppButton({
 }: {
   glyph?: GlyphName;
   ariaLabel?: string;
+  /** The id of the words this button acts on, such as the info pill beside a Retry (aria-describedby). */
+  describedBy?: string;
   tone?: TileTone;
   variant?: ButtonVariant;
   size?: "sm";
@@ -108,7 +111,7 @@ export function AppButton({
 }) {
   const cls = ["app-ui app-button", variant !== "filled" && `is-${variant}`, size && `is-${size}`, wrapLabel && "is-wrap", snug && "is-snug", rounded && "is-rounded"].filter(Boolean).join(" ");
   return (
-    <button type="button" className={cls} style={{ ["--tone" as string]: toneVar(tone) }} disabled={disabled} aria-label={ariaLabel} aria-pressed={variant === "glass" ? selected : undefined} onClick={onClick}>
+    <button type="button" className={cls} style={{ ["--tone" as string]: toneVar(tone) }} disabled={disabled} aria-label={ariaLabel} aria-describedby={describedBy} aria-pressed={variant === "glass" ? selected : undefined} onClick={onClick}>
       {glyph && <Glyph name={glyph} />}
       {children}
     </button>

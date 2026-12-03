@@ -62,8 +62,8 @@
 .app-card-pair { display: flex; gap: var(--spacing-f13); width: min(100%, var(--container-f377)); }
 .app-card-pair > .app-card.is-mini { flex: 1 1 0; width: auto; min-width: 0; }
 .app-card.is-conditions { width: min(100%, var(--container-f377)); gap: var(--spacing-f13); }
-/* The times note sits under the four cells, centred like them. */
-.app-card.is-conditions > .app-zone-pill.is-info { align-self: center; }
+/* The times note sits under the four cells, centred like them. A Retry for a recoverable failure sits beside the pill, one card gap (f13) away, and wraps under it, still centred, when the two do not fit on one line (large text, a narrow card). */
+.app-times-note { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--spacing-f13); }
 .app-card-head { display: flex; justify-content: space-between; align-items: center; gap: var(--spacing-f8); }
 
 /* Highlights feed: tonight's brightest objects on the plain card. Each row's
@@ -524,7 +524,7 @@
 .app-micro { font-size: var(--text-s-2); line-height: var(--text-s-2--line-height); letter-spacing: var(--text-s-2--letter-spacing); font-weight: 500; color: inherit; }
 
 /* Shared foundations: the same sizes, glass and state language as Flutter. */
-.app-ground { background: var(--color-deep-space-950); color: var(--c-text); width: 100%; border-radius: var(--radius-f21); }
+.app-ground { background: var(--color-space-grey-950); color: var(--c-text); width: 100%; border-radius: var(--radius-f21); }
 .app-body { font-family: var(--font-inter), sans-serif; font-size: var(--text-s0); line-height: var(--text-s0--line-height); letter-spacing: var(--text-s0--letter-spacing); margin: 0; }
 .app-screen { display: flex; flex-direction: column; min-width: 0; width: 100%; }
 .app-screen-body { padding: var(--spacing-f21); display: grid; gap: var(--spacing-f21); }

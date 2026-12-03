@@ -293,7 +293,9 @@ const SAMPLE_TIMES = { sunrise: { time: "06:12" }, sunset: { time: "18:47" }, mo
  * there. Each takes its own value, so a known time stays beside an absent, pending or unavailable sibling; a cell with
  * no time shows `--:--`, and `timesNote` says which and why in one quiet info pill under the cells, such as "Sunset
  * unavailable today · The Moon doesn't set today" or "Rise and set times unavailable today". A Retry for a recoverable
- * failure goes beside that pill, never in a cell.
+ * failure (`onTimesRetry`) goes beside that pill, never in a cell, and wraps under it when the two do not fit on one
+ * line. While it runs (`timesRetryBusy`) it keeps its place, its label and the note, is disabled and announces In
+ * progress; the times replace the note and the Retry quietly when they arrive.
  */
 export function AppConditionsCard({
   title = "Tonight",
@@ -305,6 +307,8 @@ export function AppConditionsCard({
   times = SAMPLE_TIMES,
   timesState = "data",
   timesNote,
+  onTimesRetry,
+  timesRetryBusy = false,
 }: {
   title?: string;
   subtitle?: string;
@@ -317,6 +321,10 @@ export function AppConditionsCard({
   timesState?: "data" | "loading";
   /** One plain line under the cells on why cells have no time, such as "Sunset unavailable today · The Moon doesn't set today". */
   timesNote?: string;
+  /** Retry beside the note, only for a recoverable failure: never for an unsupported date, a height requirement or a deterministic indeterminate slot. */
+  onTimesRetry?: () => void;
+  /** The Retry is running: disabled, announced as in progress. */
+  timesRetryBusy?: boolean;
 }) {
   const noteId = useId();
   const note = timesState === "data" && timesNote ? timesNote : undefined;
@@ -340,7 +348,12 @@ export function AppConditionsCard({
         {cell("MOONRISE", times.moonrise)}
         {cell("MOONSET", times.moonset)}
       </div>
-      {note && <AppPill id={noteId} text={note} quiet info />}
+      {note && (
+        <div className="app-times-note">
+          <AppPill id={noteId} text={note} quiet info />
+          {onTimesRetry && <AppBusyAction label="Retry" busy={timesRetryBusy} onClick={onTimesRetry} describedBy={noteId} />}
+        </div>
+      )}
     </div>
   );
 }
