@@ -14,7 +14,7 @@ import { AppBusyAction } from "./app-feedback";
 import { AppPill } from "./app-foundations";
 import { MOON_RISE_MINUTES } from "@/lib/viz-data";
 import { AppObjectGraph } from "./app-object-graph";
-import { AppStage, AppCloudBar, AppConditionsCard, AppFrame, AppHeroRegion, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type AppTimeValue, type SkyStateKey, moonPhase } from "./app-widgets";
+import { AppStage, AppCloudBar, AppConditionsCard, AppEventTimes, AppFrame, AppHeroRegion, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type AppTimeValue, type SkyStateKey, moonPhase } from "./app-widgets";
 
 type Opt = { value: string; label?: string };
 type Control =
@@ -127,6 +127,82 @@ function ConditionsCardPreview({ v }: { v: Values }) {
       onTimesRetry={shown.retry ? () => setRetrying(true) : undefined}
       timesRetryBusy={Boolean(v.busy) || retrying}
     />
+  );
+}
+
+/**
+ * The object detail screen's rise and set for one example object (Sirius) on its typed day: the RISES and SETS cells
+ * of the shared event times, and under them at most one info pill that says why a cell has no time, with Retry beside
+ * it only for a recoverable failure. The words are the conditions card's, with the object's name for a confirmed
+ * answer. A missing sky position is the catalogue's input, not a calculation. The fixtures are controlled inputs, not
+ * a calculation; the app's widget tests drive the same states through the real provider and the JPL adapter.
+ */
+type ObjectTimes = { cells?: [AppTimeValue, AppTimeValue]; state?: "loading"; note?: string; retry?: boolean };
+const objectTimes = (v: Values): ObjectTimes => {
+  const none: [AppTimeValue, AppTimeValue] = [{}, {}];
+  switch (v.times) {
+    case "absent": return { cells: [{ time: "21:04" }, { spoken: "No set today" }], note: "Sirius doesn't set today" };
+    case "indeterminate": return { cells: [{ time: "21:04" }, {}], note: "Set unavailable today" };
+    case "whole-day": return { cells: [{ spoken: "Stays above the horizon" }, { spoken: "Stays above the horizon" }], note: "Sirius stays up all day" };
+    case "unsupported": return { cells: none, note: "Rise and set times not supported for this date" };
+    case "height": return { cells: none, note: "Rise and set times need a verified observer height" };
+    case "failed": return { cells: none, note: "Rise and set times unavailable today", retry: true };
+    case "failed-final": return { cells: none, note: "Rise and set times unavailable today" };
+    case "no-position": return { cells: none, note: "Rise and set times need a sky position" };
+    case "loading": return { state: "loading" };
+    default: return { cells: [{ time: "21:04" }, { time: "09:31" }] };
+  }
+};
+const OBJECT_LABELS = ["RISES", "SETS"] as const;
+const objectTimesReact = (v: Values): string => {
+  const t = objectTimes(v);
+  const events = t.cells
+    ? `\n  events={[\n${t.cells.map((c, i) => `    { label: "${OBJECT_LABELS[i]}", value: ${reactTimeValue(c)} },`).join("\n")}\n  ]}`
+    : `\n  events={[{ label: "RISES" }, { label: "SETS" }]}`;
+  const state = t.state ? `\n  state="${t.state}"` : "";
+  const note = t.note ? `\n  note="${t.note}"` : "";
+  const retry = t.retry ? `\n  onRetry={retry}${v.busy ? "\n  retryBusy" : ""}` : "";
+  return `<AppEventTimes${events}${state}${note}${retry}\n/>\n<AppPill text="UTC+5:30" quiet />`;
+};
+const objectTimesFlutter = (v: Values): string => {
+  const t = objectTimes(v);
+  const cells = (t.cells ?? [undefined, undefined]).map((c, i) => `\n    AstrEventTime('${OBJECT_LABELS[i]}', ${c ? dartTimeValue(c) : "null"}),`).join("");
+  const state = t.state ? `\n  state: AstrDataState.${t.state},` : "";
+  // Dart quotes a string with an apostrophe in double quotes rather than escaping it.
+  const note = t.note ? `\n  note: ${dartString(t.note)},` : "";
+  const retry = t.retry ? `\n  onRetry: retry,${v.busy ? "\n  retryBusy: true," : ""}` : "";
+  return `AstrEventTimes(\n  events: <AstrEventTime>[${cells}\n  ],${state}${note}${retry}\n),\nAstrPill('UTC+5:30', quiet: true),`;
+};
+
+/**
+ * The object detail's rise and set above its graph, as the screen stacks them. A recoverable failure's Retry works:
+ * pressed, it stays in place with its label and the note, disabled and announced as in progress, until an example
+ * reply arrives after TIME.f144 (a stand-in for the calculation, not a motion step); the times then replace the note
+ * and the Retry quietly. With Retry in progress on, the busy state is held for inspection.
+ */
+function ObjectGraphPreview({ v }: { v: Values }) {
+  const [retrying, setRetrying] = useState(false);
+  const [recovered, setRecovered] = useState(false);
+  useEffect(() => {
+    if (!retrying) return;
+    const reply = window.setTimeout(() => { setRetrying(false); setRecovered(true); }, TIME.f144);
+    return () => window.clearTimeout(reply);
+  }, [retrying]);
+  const t = recovered ? objectTimes({ ...v, times: "data" }) : objectTimes(v);
+  return (
+    <>
+      <div className="app-object-times">
+        <AppEventTimes
+          events={OBJECT_LABELS.map((label, i) => ({ label, value: t.cells?.[i] }))}
+          state={t.state ?? "data"}
+          note={t.note}
+          onRetry={t.retry ? () => setRetrying(true) : undefined}
+          retryBusy={Boolean(v.busy) || retrying}
+        />
+        <AppPill text="UTC+5:30" quiet />
+      </div>
+      <AppObjectGraph variant={v.variant as "visibility"} objectId={String(v.object)} tone={tone(v)} horizon={Boolean(v.horizon)} />
+    </>
   );
 }
 
@@ -598,15 +674,19 @@ const CONFIGS: Record<string, Config> = {
       { kind: "segment", key: "object", label: "Object", options: [{ value: "high", label: "High object" }, { value: "low", label: "Low object" }, { value: "late", label: "Late riser" }] },
       { kind: "segment", key: "tone", label: "Highlight", options: TONES },
       { kind: "toggle", key: "horizon", label: "Horizon view" },
+      { kind: "segment", key: "times", label: "Rise and set", options: [{ value: "data", label: "Both times" }, { value: "absent", label: "No set" }, { value: "indeterminate", label: "Set unavailable" }, { value: "whole-day", label: "Stays up" }, { value: "loading", label: "Loading" }, { value: "unsupported", label: "Date not supported" }, { value: "height", label: "Height required" }, { value: "failed", label: "Failed, recoverable" }, { value: "failed-final", label: "Failed, not recoverable" }, { value: "no-position", label: "No sky position" }] },
+      { kind: "toggle", key: "busy", label: "Retry in progress" },
     ],
-    initial: { variant: "visibility", object: "high", tone: "deep-space", horizon: false },
+    initial: { variant: "visibility", object: "high", tone: "deep-space", horizon: false, times: "data", busy: false },
     column: true,
-    preview: (v) => <AppObjectGraph variant={v.variant as "visibility"} objectId={String(v.object)} tone={tone(v)} horizon={Boolean(v.horizon)} />,
-    react: (v) => `<AppObjectGraph${attrs([["variant", v.variant, "visibility"], ["objectId", v.object, "high"], ["tone", v.tone, "deep-space"], ["horizon", v.horizon]])} />`,
+    // A new choice starts a fresh example, so a recovered Retry does not carry over.
+    preview: (v) => <ObjectGraphPreview key={`${v.times}-${v.busy}`} v={v} />,
+    react: (v) => `${objectTimesReact(v)}\n<AppObjectGraph${attrs([["variant", v.variant, "visibility"], ["objectId", v.object, "high"], ["tone", v.tone, "deep-space"], ["horizon", v.horizon]])} />`,
     flutter: (v) =>
-      v.variant === "visibility"
+      `${objectTimesFlutter(v)}\n` +
+      (v.variant === "visibility"
         ? `VisibilityGraphWidget(\n  objectId: '${v.object}',\n${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""})${v.horizon ? "\n// Horizon view: proposed, not in the app yet." : ""}`
-        : "// Altitude-only view is proposed; the app uses VisibilityGraphWidget.\nVisibilityGraphWidget(objectId: 'jupiter')",
+        : "// Altitude-only view is proposed; the app uses VisibilityGraphWidget.\nVisibilityGraphWidget(objectId: 'jupiter')"),
   },
   "cloud-cover-graph": {
     controls: [{ kind: "segment", key: "night", label: "Forecast", options: [{ value: "night", label: "Night" }, { value: "overcast", label: "Overcast" }, { value: "clear", label: "Clear" }] }],

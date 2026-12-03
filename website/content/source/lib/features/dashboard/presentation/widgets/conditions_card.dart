@@ -127,10 +127,13 @@ class ConditionsCard extends ConsumerWidget {
   /// this date otherwise. A confirmed whole civil day above or below the
   /// standard horizon is "The Sun stays up all day" or "The Sun stays below
   /// the horizon all day". Anything else keeps its [EventGap] for the note. An
-  /// indeterminate slot is never an absence.
+  /// indeterminate slot is never an absence. [subject] names the body in the
+  /// facts when "The [body]" does not fit, such as an object's own name
+  /// ("Sirius stays up all day").
   static BodyEvents eventCells(AstronomyOutcome<DailyAstronomyEvents> outcome,
-      {required String body, required bool today, required String? Function(DateTime) local}) {
+      {required String body, String? subject, required bool today, required String? Function(DateTime) local}) {
     final String when = today ? 'today' : 'on this date';
+    final String who = subject ?? 'The $body';
     switch (outcome) {
       case AstronomyComputed<DailyAstronomyEvents>(:final DailyAstronomyEvents value):
         final AstronomyHorizonState? whole = value.isComplete ? value.wholeDayState : null;
@@ -139,7 +142,7 @@ class ConditionsCard extends ConsumerWidget {
           final EventCell cell =
               EventCell(AstrTimeValue.none(above ? 'Stays above the horizon' : 'Stays below the horizon'));
           final String day = today ? 'all day' : 'all day on this date';
-          return BodyEvents(cell, cell, above ? 'The $body stays up $day' : 'The $body stays below the horizon $day');
+          return BodyEvents(cell, cell, above ? '$who stays up $day' : '$who stays below the horizon $day');
         }
         EventCell times(List<AstronomyCrossing> crossings) {
           final List<String?> text = <String?>[for (final AstronomyCrossing c in crossings) local(c.utc)];
@@ -155,11 +158,11 @@ class ConditionsCard extends ConsumerWidget {
         final bool noRise = value.rise is AstronomyEventAbsent;
         final bool noSet = value.set is AstronomyEventAbsent;
         final String? fact = noRise && noSet
-            ? "The $body doesn't rise or set $when"
+            ? "$who doesn't rise or set $when"
             : noRise
-                ? "The $body doesn't rise $when"
+                ? "$who doesn't rise $when"
                 : noSet
-                    ? "The $body doesn't set $when"
+                    ? "$who doesn't set $when"
                     : null;
         return BodyEvents(slot(value.rise, 'rise'), slot(value.set, 'set'), fact);
       case AstronomyDateUnsupported<DailyAstronomyEvents>():
@@ -180,13 +183,17 @@ class ConditionsCard extends ConsumerWidget {
   /// "Rise and set times need a verified observer height". Then each body's
   /// confirmed answer. The parts share one pill, joined with a middle dot:
   /// "Sunset unavailable today · The Moon doesn't set today".
-  static String? timesNote({required BodyEvents sun, required BodyEvents moon, required bool today}) {
-    final Map<String, EventCell> cells = <String, EventCell>{
-      'Sunrise': sun.rise,
-      'Sunset': sun.set,
-      'Moonrise': moon.rise,
-      'Moonset': moon.set,
-    };
+  static String? timesNote({required BodyEvents sun, required BodyEvents moon, required bool today}) =>
+      eventsNote(<String, EventCell>{
+        'Sunrise': sun.rise,
+        'Sunset': sun.set,
+        'Moonrise': moon.rise,
+        'Moonset': moon.set,
+      }, facts: <String?>[sun.fact, moon.fact], today: today);
+
+  /// [timesNote] for any row of event [cells], named in order (an object's
+  /// "Rise" and "Set"), then each confirmed [facts] answer, in one pill.
+  static String? eventsNote(Map<String, EventCell> cells, {List<String?> facts = const <String?>[], required bool today}) {
     final List<String> names = <String>[
       for (final MapEntry<String, EventCell> c in cells.entries)
         if (c.value.gap != null) c.key,
@@ -214,8 +221,8 @@ class ConditionsCard extends ConsumerWidget {
 
     final List<String> parts = <String>[
       if (missing() case final String m) m,
-      if (sun.fact case final String f) f,
-      if (moon.fact case final String f) f,
+      for (final String? f in facts)
+        if (f != null) f,
     ];
     return parts.isEmpty ? null : parts.join(' · ');
   }

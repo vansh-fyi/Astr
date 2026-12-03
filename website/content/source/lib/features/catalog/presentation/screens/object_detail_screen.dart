@@ -11,6 +11,8 @@ import '../../../../core/design/astr_widgets.dart';
 import '../../../../core/providers/observer_input_provider.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
+import '../../../dashboard/presentation/providers/home_facts_provider.dart' show observerIsToday;
+import '../../../dashboard/presentation/widgets/conditions_card.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/celestial_type.dart';
 import '../providers/object_detail_notifier.dart';
@@ -19,8 +21,10 @@ import '../widgets/visibility_graph_widget.dart';
 
 /// An object's identity facts, then the rise and set that depend on the
 /// current observer. Identity facts stay while the place or date changes; the
-/// events are placeholders for the new selection in the same frame, and a
-/// failure or an undetermined time reads as unavailable, never as "never rises".
+/// events are loading for the new selection in the same frame. A confirmed
+/// absence comes only from a complete typed day; an indeterminate slot, an
+/// unsupported date, a height requirement and a failure are `--:--` with
+/// their own words under the cells, never "never rises".
 class ObjectDetailScreen extends ConsumerWidget {
   const ObjectDetailScreen({super.key, required this.objectId});
   final String objectId;
@@ -122,56 +126,84 @@ class ObjectDetailScreen extends ConsumerWidget {
             ]));
   }
 
-  /// Rise and set for the current observer, in the observed place's time zone.
+  /// Rise and set for the current observer, in the observed place's time
+  /// zone: the object's typed day in the shared [AstrEventTimes], with the
+  /// conditions card's cells and words, so the two never disagree (D-01 to
+  /// D-03, D-10). Each cell is a certified time or `--:--`; one pill under the
+  /// cells says why, and Retry sits beside it only for a recoverable failure.
   Widget _events(WidgetRef ref, CelestialObject object) {
     final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
     final CurrentInput<ObjectEvents> events =
         ref.watch(objectEventsStateProvider(object));
     final String? offset = ref.watch(locationOffsetLabelProvider);
-    // Retry is running: the same key reloads while its limitation stays.
-    final bool retrying = events.hasError &&
-        ref.watch(objectEventsResultProvider(object)).isLoading;
-    AstrDataState stateOf(DateTime? t) => events.isLoading
-        ? AstrDataState.loading
-        : events.hasError || !events.hasValue || t == null
-            ? AstrDataState.unavailable
-            : AstrDataState.data;
-    String? clock(DateTime? t) =>
-        t == null || observer == null ? null : observerClock(observer.location, t);
-    final DateTime? rise = events.value?.rise;
-    final DateTime? set = events.value?.set;
+    final bool today = observer != null &&
+        observerIsToday(observer, ref.watch(observerClockProvider)());
+    final BodyEvents? cells = eventCells(events,
+        object: object,
+        today: today,
+        local: (DateTime t) =>
+            observer == null ? null : observerClock(observer.location, t));
+    final bool retryable = events.value?.recoverable ?? false;
     return Column(spacing: AstrSpace.f8, children: <Widget>[
-      Row(spacing: AstrSpace.f8, children: <Widget>[
-        Expanded(
-            child: AstrTimeCell(
-                label: 'RISES', time: clock(rise), state: stateOf(rise))),
-        Expanded(
-            child: AstrTimeCell(
-                label: 'SETS', time: clock(set), state: stateOf(set))),
-      ]),
+      AstrEventTimes(
+        events: <AstrEventTime>[
+          AstrEventTime('RISES', cells?.rise.value),
+          AstrEventTime('SETS', cells?.set.value),
+        ],
+        state: cells == null ? AstrDataState.loading : AstrDataState.data,
+        note: cells == null ? null : eventsNote(events, cells, today: today),
+        onRetry: retryable ? () => retryEvents(ref, object) : null,
+        retryBusy: retryable &&
+            ref.watch(objectEventsResultProvider(object)).isLoading,
+      ),
       // Before the place resolves there is no honest offset to show.
       if (offset != null) AstrPill(offset, quiet: true),
-      if (events.error is ObjectInputUnsupported)
-        const AstrStatus(
-            kind: AstrStatusKind.unavailable,
-            title: 'Rise and set not calculated',
-            detail:
-                'This catalogue entry has no sky position, so it cannot be placed in the sky.')
-      else if (events.hasError)
-        AstrStatus(
-            kind: AstrStatusKind.error,
-            title: 'Rise and set unavailable',
-            detail: 'The times could not be calculated for this place and date.',
-            actionLabel: 'Retry',
-            actionBusy: retrying,
-            onAction: () => ref.invalidate(objectEventsResultProvider(object)))
-      else if (events.hasValue && !events.value!.hasAnyTime)
-        const AstrStatus(
-            kind: AstrStatusKind.unavailable,
-            title: 'Rise and set unknown',
-            detail:
-                'No times were determined, so Astr cannot tell whether this object rises or sets here on this date.'),
     ]);
+  }
+
+  /// The RISES and SETS cells for [object]'s current [events], or null while
+  /// they load. A certified crossing is its local time; a confirmed answer is
+  /// `--:--` heard as the answer ("No set today"); anything else is `--:--`
+  /// with its gap for the note. An object with no sky position is two
+  /// unavailable cells: it is not a calculation outcome.
+  static BodyEvents? eventCells(CurrentInput<ObjectEvents> events,
+      {required CelestialObject object,
+      required bool today,
+      required String? Function(DateTime) local}) {
+    if (events.isLoading) return null;
+    final ObjectEvents? value = events.value;
+    if (value == null) {
+      return const BodyEvents(EventCell.missing(EventGap.unavailable),
+          EventCell.missing(EventGap.unavailable));
+    }
+    final bool sunOrMoon =
+        <String>{'sun', 'moon'}.contains(object.name.toLowerCase());
+    return ConditionsCard.eventCells(value.day,
+        body: object.name,
+        subject: sunOrMoon ? null : object.name,
+        today: today,
+        local: local);
+  }
+
+  /// The one pill under the cells: the cells with no time and why, then the
+  /// object's confirmed answer ("Sirius doesn't set today"), or why nothing
+  /// could be calculated. Null when both cells have a time.
+  static String? eventsNote(CurrentInput<ObjectEvents> events, BodyEvents cells,
+      {required bool today}) {
+    if (events.error is ObjectInputUnsupported) {
+      return 'Rise and set times need a sky position';
+    }
+    return ConditionsCard.eventsNote(
+        <String, EventCell>{'Rise': cells.rise, 'Set': cells.set},
+        facts: <String?>[cells.fact],
+        today: today);
+  }
+
+  /// One local Retry: the same key's typed day runs again, and only it. A
+  /// press while it reloads does nothing.
+  static void retryEvents(WidgetRef ref, CelestialObject object) {
+    if (ref.read(objectEventsResultProvider(object)).isLoading) return;
+    ref.invalidate(objectEventsResultProvider(object));
   }
 
   String _getDefaultIconForType(CelestialType type) => switch (type) {

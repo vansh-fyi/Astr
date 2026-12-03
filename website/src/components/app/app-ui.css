@@ -66,6 +66,9 @@
 .app-event-times { display: grid; gap: var(--spacing-f13); }
 /* The note row: a quiet info pill, centred, under the four cells. A Retry for a recoverable failure sits beside the pill, one card gap (f13) away, and wraps under it, still centred, when the two do not fit on one line (large text, a narrow card). */
 .app-times-note { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--spacing-f13); min-width: 0; }
+/* The object detail's rise and set: its two event-time cells with their note, then the place's UTC offset as a quiet pill, centred, one f8 under them (the screen's Column spacing). */
+.app-object-times { display: grid; gap: var(--spacing-f8); width: 100%; }
+.app-object-times > .app-zone-pill { justify-self: center; }
 .app-card-head { display: flex; justify-content: space-between; align-items: center; gap: var(--spacing-f8); }
 
 /* Highlights feed: tonight's brightest objects on the plain card. Each row's

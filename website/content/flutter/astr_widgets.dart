@@ -1035,10 +1035,21 @@ class AstrTimeCell extends StatelessWidget {
   }
 }
 
+/// One labelled cell for [AstrEventTimes.events] (`AppEventTime`): the label
+/// drawn over the cell and its value, a time or `--:--`.
+class AstrEventTime {
+  const AstrEventTime(this.label, this.value);
+
+  final String label;
+  final AstrTimeValue? value;
+}
+
 /// The four rise and set cells and, when a cell has no time, one note under
 /// them (`AppEventTimes`). The conditions card draws its times with it, and a
 /// sheet that lists the day's rise and set times (the celestial detail sheet)
-/// uses it alone under its section header.
+/// uses it alone under its section header. [events] draws other cells in
+/// their place, in order, with the same rules: the object detail screen shows
+/// an object's RISES and SETS this way.
 ///
 /// The four cells are always there. Each takes its own [AstrTimeValue], so a
 /// known time stays beside an absent, pending or unavailable sibling. A cell
@@ -1056,6 +1067,7 @@ class AstrEventTimes extends StatelessWidget {
     this.sunset,
     this.moonrise,
     this.moonset,
+    this.events,
     this.state = AstrDataState.data,
     this.note,
     this.onRetry,
@@ -1066,6 +1078,10 @@ class AstrEventTimes extends StatelessWidget {
   final AstrTimeValue? sunset;
   final AstrTimeValue? moonrise;
   final AstrTimeValue? moonset;
+
+  /// Other cells in place of the day's four, in order, such as an object's
+  /// RISES and SETS; null for the four. Each is still a time or `--:--`.
+  final List<AstrEventTime>? events;
 
   /// All four cells at once: loading while this day's times are calculated.
   /// Any other state shows each cell's value.
@@ -1102,10 +1118,14 @@ class AstrEventTimes extends StatelessWidget {
             spacing: AstrSpace.f8,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Expanded(child: cell('SUNRISE', sunrise)),
-              Expanded(child: cell('SUNSET', sunset)),
-              Expanded(child: cell('MOONRISE', moonrise)),
-              Expanded(child: cell('MOONSET', moonset)),
+              for (final AstrEventTime e in events ??
+                  <AstrEventTime>[
+                    AstrEventTime('SUNRISE', sunrise),
+                    AstrEventTime('SUNSET', sunset),
+                    AstrEventTime('MOONRISE', moonrise),
+                    AstrEventTime('MOONSET', moonset),
+                  ])
+                Expanded(child: cell(e.label, e.value)),
             ],
           ),
         ),

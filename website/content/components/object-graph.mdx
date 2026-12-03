@@ -2,11 +2,12 @@ export const meta = {
   title: "Object visibility graph",
   group: "Components",
   description:
-    "An object's altitude or visibility through the night, with measured cloud and moon inputs. The website also demonstrates a proposed altitude-only view and horizon strip; those variants are not app components.",
+    "An object's altitude or visibility through the night, with measured cloud and moon inputs, and the object detail's rise and set above it. The website also demonstrates a proposed altitude-only view and horizon strip; those variants are not app components.",
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
     { id: "implementation", title: "Implementation" },
+    { id: "rise-and-set", title: "Rise and set" },
     { id: "api", title: "API reference" },
     { id: "tokens", title: "Design tokens" },
     { id: "timing", title: "Timing" },
@@ -21,7 +22,7 @@ export const meta = {
 
 </DocSection>
 
-<DocSection id="variants" title="Variants" description="Pick a variant with the controls. The preview and both code blocks follow.">
+<DocSection id="variants" title="Variants" description="Pick a variant with the controls. The preview and both code blocks follow. Rise and set shows the object detail's RISES and SETS above the graph, as the screen stacks them.">
 
 <Playground name="object-graph" />
 
@@ -45,6 +46,12 @@ export const meta = {
 
 <DartExcerpt file="content/flutter/astr_graph.dart" symbols={["AstrGraphFrame", "AstrGraphAxis", "AstrGraphTooltip"]} />
 
+<SourceExcerpt file="lib/features/catalog/presentation/providers/rise_set_provider.dart" symbols={["ObjectEvents", "objectEventsInputKeyProvider", "objectEventsResultProvider"]} />
+
+<SourceExcerpt file="lib/features/catalog/presentation/screens/object_detail_screen.dart" symbols={["eventCells", "eventsNote", "retryEvents"]} />
+
+<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrEventTime", "AstrEventTimes"]} />
+
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppObjectGraph />
 <AppObjectGraph variant="altitude" tone="sodium-airglow" />
@@ -52,7 +59,9 @@ export const meta = {
 
 <ReactExcerpt file="src/components/app/app-object-graph.tsx" symbols={["AppObjectGraph", "HorizonView", "azimuth"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-og", ".app-og-head", ".app-og-plot", ".app-og-axis", ".app-og-tip", ".app-og-horizon", ".app-pulse"]} />
+<ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AppEventTimes"]} />
+
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-og", ".app-og-head", ".app-og-plot", ".app-og-axis", ".app-og-tip", ".app-og-horizon", ".app-pulse", ".app-object-times", ".app-event-times", ".app-times-note"]} />
 </CodeTabs>
 
 <DocNote>The horizon strip is proposed. It uses the same altitude and a standard azimuth from latitude, declination and hour angle.</DocNote>
@@ -68,6 +77,29 @@ export const meta = {
 ]} />
 
 The plotted graph keeps its fixed height. A status grows with the text scale, so it stays readable at 200%. The preview on this page shows the data state; the status states themselves are shown live on the Status page, and no new variant was needed.
+
+</DocSection>
+
+<DocSection id="rise-and-set" title="Rise and set" description="The object detail screen shows the object's rise and set above its graph, in the shared event times with two cells.">
+
+The object detail's RISES and SETS are the object's typed day on the place's own calendar date, calculated on the qualified ephemeris boundary: a planet, the Sun and the Moon at their own standard event altitudes, and a star or deep-sky object from its stored right ascension and declination as a point source at −34′ (see [Planets and sky](/planets-sky#method)). They are no longer read off a curve. The cells are the shared event times, `AppEventTimes` (`AstrEventTimes`) with `events`, which the conditions card and the celestial sheet also use, with the same words. Each cell shows a time in the place's time zone or `--:--`, nothing else. One quiet info [Pill](/components/pill) under the cells says why a cell has no time, and a Retry sits beside it only for a recoverable failure. The place's UTC offset stays as its own quiet pill under them. A new place or date shows the spinner in both cells in the same frame while the name, type and magnitude stay, and a late reply for the previous selection is dropped.
+
+<DocTable head={["The object's day", "RISES and SETS", "The pill (today; on this date otherwise)", "Retry"]} rows={[
+  ["both crossings certified", "the two times", "none", "no"],
+  ["one crossing, a confirmed absence of the other", "the time and `--:--`, heard as No set today", "Sirius doesn't set today", "no"],
+  ["one crossing, the other indeterminate (part of the day could not be resolved)", "the time and `--:--`, heard as Unavailable", "Set unavailable today", "no"],
+  ["a confirmed whole day above (or below) the horizon", "`--:--` twice, heard as Stays above the horizon", "Sirius stays up all day", "no"],
+  ["calculating", "the spinner in both cells", "none", "no"],
+  ["the date is outside the supported range", "`--:--` twice", "Rise and set times not supported for this date", "no"],
+  ["a verified observer height is required", "`--:--` twice", "Rise and set times need a verified observer height", "no"],
+  ["the calculation failed and a new attempt can help", "`--:--` twice", "Rise and set times unavailable today", "yes, busy while it runs"],
+  ["the calculation failed and would fail again", "`--:--` twice", "Rise and set times unavailable today", "no"],
+  ["the catalogue entry has no sky position", "`--:--` twice", "Rise and set times need a sky position", "no"],
+]} />
+
+Two crossings of one kind in a day are both listed in their cell, such as a star that rises just after midnight and again before the next. An absence or a whole day comes only from a complete day: an indeterminate slot never reads as "doesn't set". The Sun and the Moon keep "The Sun" and "The Moon" in the pill. A missing sky position is the catalogue's input, not a calculation outcome, so it keeps its own words. The Objects list says the same day in words in each row's subtitle, since a row has no pill: Rises 21:04 · No set today · UTC+5:30, Rises 21:04 · Set unavailable, Stays above the horizon, Date not supported, Needs verified height, Rise and set unavailable, No sky position, or Calculating rise and set.
+
+The playground's states are controlled examples (its recoverable failure answers Retry with an example day). The app's widget tests drive the moonrise with a confirmed absent moonset (Tokyo, 24 July 2026), Sirius rising twice in London's civil day when the clocks go back (26 October 2025), a certified sunrise beside an unresolved afternoon and a date past the supported range through the real provider and the JPL adapter.
 
 </DocSection>
 

@@ -164,6 +164,13 @@ AstrConditionsCard(
     "The four cells, the note under them and the Retry beside it, alone: the card passes its times props straight through, and the celestial detail sheet uses it under RISE AND SET with the same typed day (CelestialDetailSheet reads dayEventSlotsStateProvider and ConditionsCard.eventCells, timesNote, timesRetryable and retryTimes). The cells and the note are 13 apart; its parent places it."
   ],
   [
+    "AppEventTimes events",
+    "AstrEventTimes events (AstrEventTime label, value)",
+    "{ label, value? }[] / List<AstrEventTime>?",
+    "none (the four day cells)",
+    "Other cells in place of the four, in order, with the same rules: each a time or --:--, one note, Retry only when recoverable. The object detail screen shows an object's RISES and SETS this way from its own typed day, with ConditionsCard.eventCells (the object's name in its confirmed answer, through subject) and ConditionsCard.eventsNote, the note for any row of cells; see the object visibility graph page's Rise and set."
+  ],
+  [
     "AppTimeCell label, time, spoken, state",
     "AstrTimeCell label, time, spoken, state; AstrTimeCell.value",
     "string / String?, AppTimeCellState / AstrDataState",

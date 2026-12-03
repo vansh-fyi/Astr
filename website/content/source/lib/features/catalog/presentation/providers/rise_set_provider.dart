@@ -1,9 +1,12 @@
-import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/data/data_envelope.dart';
+import '../../../../core/providers/astronomy_observer_site_provider.dart';
 import '../../../../core/providers/observer_input_provider.dart';
 import '../../../../core/utils/timezone_helper.dart';
+import '../../../astronomy/data/jpl_operation_coverage.dart';
+import '../../../astronomy/domain/entities/astronomy_observer_site.dart';
+import '../../../astronomy/domain/entities/astronomy_outcome.dart';
 import '../../../astronomy/domain/entities/celestial_body.dart';
 import '../../../astronomy/domain/entities/observing_night.dart';
 import '../../../astronomy/domain/services/i_observing_ephemeris.dart';
@@ -13,33 +16,53 @@ import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/domain/entities/observer_timezone.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../../dashboard/presentation/providers/home_facts_provider.dart';
-import '../../../dashboard/presentation/providers/sky_verdict_provider.dart';
+import '../../../dashboard/presentation/providers/night_window_provider.dart' show availabilityOf;
 import '../../domain/entities/celestial_object.dart';
-import '../../domain/entities/graph_point.dart';
 
-// An object's rise, set and transit depend on the observer, unlike its
-// identity facts. Each is keyed by the object plus exactly the inputs its
-// calculation reads (docs/runtime-contracts.md, "Current input"): a new place
-// or date is pending in the same frame, a same-key reload is quiet, and a late
-// reply for a superseded key is rejected. The engine interface still reports a
-// missing event as null, so a null time means "not determined" here, never
-// "does not occur"; typed events are Phase 11.
+// An object's rise and set depend on the observer, unlike its identity facts.
+// They are the qualified typed day (D-01, D-02, D-05, D-06): standard events
+// on the observer's local civil date, keyed by the object plus exactly the
+// inputs the calculation reads (docs/runtime-contracts.md, "Current input"): a
+// new place, zone, effective height or date is pending in the same frame, a
+// same-key reload is quiet, and a late reply for a superseded key is
+// rejected. A certified crossing, a confirmed absence, a confirmed whole day
+// above or below the horizon and an indeterminate slot stay distinct, and so
+// do an unsupported date, a verified-height requirement and a failure.
 
-/// Rise, set and transit as the legacy interface reports them. A null time is
-/// unknown: the interface cannot tell an event that does not occur from one it
-/// did not determine, so nothing here may present it as "never rises" or
-/// "never sets".
-class ObjectEvents extends Equatable {
-  const ObjectEvents({this.rise, this.set, this.transit});
+/// An object's typed day of events: the planet, Sun or Moon from
+/// `dailyEvents`, a stored right ascension and declination from
+/// `fixedDailyEvents`, both at the standard event altitude (D-05: −34′ for a
+/// point source). A slot is a certified crossing, a confirmed absence or
+/// indeterminate; a slot never reads as an absence unless the day says so.
+class ObjectEvents {
+  const ObjectEvents(this.day);
 
-  final DateTime? rise;
-  final DateTime? set;
-  final DateTime? transit;
+  final AstronomyOutcome<DailyAstronomyEvents> day;
 
-  bool get hasAnyTime => rise != null || set != null || transit != null;
+  /// The computed day, or null when it was not calculated.
+  DailyAstronomyEvents? get computed => switch (day) {
+        AstronomyComputed<DailyAstronomyEvents>(:final DailyAstronomyEvents value) => value,
+        _ => null,
+      };
 
-  @override
-  List<Object?> get props => <Object?>[rise, set, transit];
+  /// The first certified rise, or null. Null is not an absence: read [day].
+  DateTime? get rise => _first(computed?.rise);
+
+  /// The first certified set, or null. Null is not an absence: read [day].
+  DateTime? get set => _first(computed?.set);
+
+  /// The day's highest geometric altitude, only from a complete day; null when
+  /// it was not found inside the day.
+  DateTime? get transit => computed != null && computed!.isComplete ? computed!.peakAltitudeUtc : null;
+
+  /// Whether a new attempt can help: the day failed in a way that can recover,
+  /// such as a kernel that could not be read (T-11-09). An unsupported date, a
+  /// height requirement, an indeterminate slot and a calculation that would
+  /// fail the same way again cannot.
+  bool get recoverable => day is AstronomyFailure<DailyAstronomyEvents> && (day as AstronomyFailure<DailyAstronomyEvents>).recoverable;
+
+  static DateTime? _first(AstronomyEventSlot? slot) =>
+      slot is AstronomyEventCrossings && slot.crossings.isNotEmpty ? slot.crossings.first.utc : null;
 }
 
 /// The object carries nothing the engine can place on the sky (no ephemeris
@@ -92,44 +115,54 @@ String observerClock(GeoLocation location, DateTime instant) {
 
 bool _hasFixedPosition(CelestialObject object) => object.ra != null && object.dec != null;
 
-/// An object's events' identity: the object, the place and the date the
-/// calculation reads. A solar-system body's events follow the place's local
-/// calendar date; a fixed object's follow the observing night's frame.
+/// An object's events' identity: the object, the place, its IANA zone, the
+/// effective WGS84 height and its source, and the place's local calendar
+/// date. A minute tick is not a new key; any of these is.
 final ProviderFamily<ObserverInputKey?, CelestialObject> objectEventsInputKeyProvider =
     Provider.family<ObserverInputKey?, CelestialObject>((Ref ref, CelestialObject object) {
   final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
-  if (observer == null) return null;
+  final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
+  if (observer == null || site == null) return null;
   final bool body = _celestialBodyOf(object) != null;
-  return ObserverInputKey.fromContext(
-    observer,
-    model: body ? 'object-events-body-v1' : 'object-events-fixed-v1',
-    instant: body ? observerCivilDate(observer) : observingFrameDate(observer),
-    identity: object.id,
-  );
+  return ObserverInputKey.fromAstronomySite(site,
+      model: body ? 'object-events-body-v2' : 'object-events-fixed-v2',
+      effectiveHeight: const JplOperationCoverage().effectiveHeight(site),
+      instant: observerCivilDate(observer),
+      identity: '${site.timeZoneId}|${object.id}');
 });
 
-/// The object's events for the current key. A thrown failure is a failure, an
-/// object without a sky position is unsupported, and a null time inside a
-/// result is unknown.
+/// The object's typed day for the current key, from the qualified observing
+/// boundary. A planet, the Sun and the Moon use their own event altitudes; a
+/// stored right ascension and declination is a point source. An object with
+/// neither is unsupported (missing catalogue coordinates, never a calculation
+/// outcome). An exception that escapes the boundary is a calculation failure
+/// without Retry.
 final FutureProviderFamily<CurrentInput<ObjectEvents>, CelestialObject> objectEventsResultProvider =
     FutureProvider.family<CurrentInput<ObjectEvents>, CelestialObject>((Ref ref, CelestialObject object) async {
   final ObserverInputKey? key = ref.watch(objectEventsInputKeyProvider(object));
   final AstrContext? observer = ref.read(astrContextProvider).asData?.value;
+  final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
   // The shared selection is awaited, not answered with empty events.
-  if (key == null || observer == null) return const CurrentInput<ObjectEvents>.pending(null);
+  if (key == null || observer == null || site == null) return const CurrentInput<ObjectEvents>.pending(null);
   final CelestialBody? body = _celestialBodyOf(object);
   if (body == null && !_hasFixedPosition(object)) {
     return CurrentInput<ObjectEvents>.failed(key, ObjectInputUnsupported(object.name), availability: Availability.missingCoverage);
   }
-  final IObservingEphemeris ephemeris = ref.watch(observingEphemerisProvider);
+  final IQualifiedObservingEphemeris ephemeris = ref.watch(qualifiedObservingEphemerisProvider);
+  AstronomyOutcome<DailyAstronomyEvents> day;
   try {
-    final ObjectEvents events = body != null
-        ? await _bodyEvents(ephemeris, body, observer)
-        : await _fixedObjectEvents(ephemeris, object, observer);
-    return CurrentInput<ObjectEvents>.ready(key, events, availability: Availability.available);
+    day = body != null
+        ? await ephemeris.dailyEvents(body: body, instant: observer.selectedDate, site: site)
+        : await ephemeris.fixedDailyEvents(ra: object.ra!, dec: object.dec!, instant: observer.selectedDate, site: site);
   } on Object catch (error) {
-    return CurrentInput<ObjectEvents>.failed(key, error, availability: Availability.unavailable);
+    day = AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.calculation, recoverable: false, cause: error);
   }
+  final Availability availability = switch (day) {
+    AstronomyComputed<DailyAstronomyEvents>(:final DailyAstronomyEvents value) =>
+      value.isComplete ? Availability.available : Availability.partial,
+    _ => availabilityOf(day),
+  };
+  return CurrentInput<ObjectEvents>.ready(key, ObjectEvents(day), availability: availability);
 });
 
 /// The keyed projection screens read: pending for any key but the current one.
@@ -137,130 +170,8 @@ final ProviderFamily<CurrentInput<ObjectEvents>, CelestialObject> objectEventsSt
     Provider.family<CurrentInput<ObjectEvents>, CelestialObject>((Ref ref, CelestialObject object) =>
         settledForKey(ref.watch(objectEventsResultProvider(object)), ref.watch(objectEventsInputKeyProvider(object))));
 
-/// Planets, the Sun and the Moon come from the observing engine.
-Future<ObjectEvents> _bodyEvents(IObservingEphemeris ephemeris, CelestialBody body, AstrContext observer) async {
-  final Map<String, DateTime?> events = await ephemeris.calculateRiseSetTransit(
-    body: body,
-    date: observer.selectedDate,
-    lat: observer.location.latitude,
-    long: observer.location.longitude,
-  );
-  return ObjectEvents(rise: events['rise'], set: events['set'], transit: events['transit']);
-}
-
-/// Stars, deep-sky objects and constellations use the trajectory-based path,
-/// consistent with the visibility graph. Circumpolar and never-rising objects
-/// keep the legacy nulls: they are unknown here, not a claim.
-Future<ObjectEvents> _fixedObjectEvents(IObservingEphemeris ephemeris, CelestialObject object, AstrContext observer) async {
-  // The night window (sunset to sunrise).
-  final ObservingNight night = await ephemeris.getObservingNight(
-    instant: observer.selectedDate,
-    lat: observer.location.latitude,
-    long: observer.location.longitude,
-  );
-  // Without a night (polar day), events are reported for the civil frame.
-  final (DateTime nightStart, DateTime nightEnd) = switch (night) {
-    NightInterval(:final DateTime start, :final DateTime end) => (start, end),
-    NoNight(:final DateTime frameStart, :final DateTime frameEnd) => (frameStart, frameEnd),
-  };
-
-  // Scan from 12 hours before sunset, so rise and set events of objects that
-  // are already up are captured (about 24 hours in all).
-  final DateTime scanStart = nightStart.subtract(const Duration(hours: 12));
-  final List<GraphPoint> trajectory = await ephemeris.calculateFixedObjectTrajectory(
-    ra: object.ra!,
-    dec: object.dec!,
-    startTime: scanStart,
-    lat: observer.location.latitude,
-    long: observer.location.longitude,
-    duration: const Duration(hours: 24),
-  );
-  // No points is a calculation that did not happen, not an object that never rises.
-  if (trajectory.isEmpty) throw StateError('The trajectory for ${object.name} has no points.');
-
-  final double minAlt = trajectory.map((GraphPoint p) => p.value).reduce((double a, double b) => a < b ? a : b);
-  final double maxAlt = trajectory.map((GraphPoint p) => p.value).reduce((double a, double b) => a > b ? a : b);
-
-  // Highest point inside the night window only.
-  DateTime? nightTransit() {
-    DateTime? transit;
-    double maxNightAlt = -90;
-    for (final GraphPoint point in trajectory) {
-      if (point.time.isAfter(nightStart) && point.time.isBefore(nightEnd) && point.value > maxNightAlt) {
-        maxNightAlt = point.value;
-        transit = point.time;
-      }
-    }
-    return transit;
-  }
-
-  // Circumpolar: never sets, transit only. Never rises: no events at all.
-  if (minAlt > 0) return ObjectEvents(transit: nightTransit());
-  if (maxAlt < 0) return const ObjectEvents();
-
-  final List<DateTime> riseEvents = <DateTime>[];
-  final List<DateTime> setEvents = <DateTime>[];
-  for (int i = 1; i < trajectory.length; i++) {
-    final GraphPoint prev = trajectory[i - 1];
-    final GraphPoint curr = trajectory[i];
-    // Rise: altitude crosses from at-or-below 0 to above 0.
-    if (prev.value <= 0 && curr.value > 0) {
-      final double fraction = -prev.value / (curr.value - prev.value);
-      riseEvents.add(prev.time.add(Duration(
-        milliseconds: (fraction * curr.time.difference(prev.time).inMilliseconds).round(),
-      )));
-    }
-    // Set: altitude crosses from above 0 to at-or-below 0.
-    if (prev.value > 0 && curr.value <= 0) {
-      final double fraction = prev.value / (prev.value - curr.value);
-      setEvents.add(prev.time.add(Duration(
-        milliseconds: (fraction * curr.time.difference(prev.time).inMilliseconds).round(),
-      )));
-    }
-  }
-
-  // Is the object up at sunset (the start of the night window)?
-  bool visibleAtSunset = false;
-  for (final GraphPoint point in trajectory) {
-    if (point.time.difference(nightStart).inMinutes.abs() < 20) {
-      visibleAtSunset = point.value > 0;
-      break;
-    }
-  }
-
-  // Not up at sunset: the first rise after it. Already up: the most recent
-  // rise before it.
-  DateTime? riseTime;
-  if (!visibleAtSunset) {
-    for (final DateTime rise in riseEvents) {
-      if (rise.isAfter(nightStart) || rise.isAtSameMomentAs(nightStart)) {
-        riseTime = rise;
-        break;
-      }
-    }
-  } else {
-    for (final DateTime rise in riseEvents.reversed) {
-      if (rise.isBefore(nightStart)) {
-        riseTime = rise;
-        break;
-      }
-    }
-  }
-
-  // The first set after sunset.
-  DateTime? setTime;
-  for (final DateTime set in setEvents) {
-    if (set.isAfter(nightStart)) {
-      setTime = set;
-      break;
-    }
-  }
-
-  return ObjectEvents(rise: riseTime, set: setTime, transit: nightTransit());
-}
-
 /// Maps only planets, the Sun and the Moon to a [CelestialBody]. Stars, deep-sky
-/// objects and constellations use the trajectory-based calculation instead.
+/// objects and constellations use their stored right ascension and declination.
 CelestialBody? _celestialBodyOf(CelestialObject object) {
   switch (object.name.toLowerCase()) {
     case 'sun':

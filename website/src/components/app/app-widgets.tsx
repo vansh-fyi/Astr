@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import "./app-ui.css";
 import { AppButton, AppIconTile, Glyph, type GlyphName } from "./app-icons";
 import { AppSpinner, AppPill, AppRatingBars } from "./app-foundations";
@@ -322,23 +322,30 @@ const SAMPLE_TIMES = { sunrise: { time: "06:12" }, sunset: { time: "18:47" }, mo
 /** The four rise and set cells' values, by event. */
 export type AppEventTimesValues = { sunrise?: AppTimeValue; sunset?: AppTimeValue; moonrise?: AppTimeValue; moonset?: AppTimeValue };
 
+/** One labelled cell (`AstrEventTime`) for a row of other events, such as an object's RISES and SETS. */
+export type AppEventTime = { label: string; value?: AppTimeValue };
+
 /**
  * EventTimes (`AstrEventTimes`): the four rise and set cells, always there, and under them, when a cell has no time,
  * one quiet info pill that says which and why, with a Retry beside it only for a recoverable failure. The conditions
  * card draws its times with it, and a sheet that lists the day's rise and set times (the celestial detail sheet) uses
- * it alone under its section header. Each cell takes its own value, so a known time stays beside an absent, pending or
- * unavailable sibling. Loading shows the shared spinner in every cell and no note. The cells are described by the
- * pill, and so is the Retry. The pill and the Retry are centred together, 13 apart, and the Retry wraps under the
- * pill when the two do not fit on one line.
+ * it alone under its section header. `events` draws other cells in their place, in order, with the same rules: the
+ * object detail screen shows an object's RISES and SETS this way. Each cell takes its own value, so a known time stays
+ * beside an absent, pending or unavailable sibling. Loading shows the shared spinner in every cell and no note. The
+ * cells are described by the pill, and so is the Retry. The pill and the Retry are centred together, 13 apart, and the
+ * Retry wraps under the pill when the two do not fit on one line.
  */
 export function AppEventTimes({
   times = SAMPLE_TIMES,
+  events,
   state = "data",
   note,
   onRetry,
   retryBusy = false,
 }: {
   times?: AppEventTimesValues;
+  /** Other cells in place of the day's four, in order, such as an object's RISES and SETS. Each is still a time or `--:--`. */
+  events?: AppEventTime[];
   /** All four cells at once: loading while the day's times are calculated. Data shows each cell's value. */
   state?: "data" | "loading";
   /** One plain line under the cells on why cells have no time, such as "Sunset unavailable today · The Moon doesn't set today". */
@@ -357,10 +364,14 @@ export function AppEventTimes({
   return (
     <div className="app-event-times">
       <div className="app-cells" aria-describedby={shown ? noteId : undefined}>
-        {cell("SUNRISE", times.sunrise)}
-        {cell("SUNSET", times.sunset)}
-        {cell("MOONRISE", times.moonrise)}
-        {cell("MOONSET", times.moonset)}
+        {events
+          ? events.map((e) => <Fragment key={e.label}>{cell(e.label, e.value)}</Fragment>)
+          : <>
+              {cell("SUNRISE", times.sunrise)}
+              {cell("SUNSET", times.sunset)}
+              {cell("MOONRISE", times.moonrise)}
+              {cell("MOONSET", times.moonset)}
+            </>}
       </div>
       {shown && (
         <div className="app-times-note">
