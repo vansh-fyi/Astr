@@ -54,8 +54,11 @@ ObservingNight observingNightFromCrossings({
   );
 }
 
+/// The civil date of the coming frame and, before local noon, the frame before.
+typedef ObservingNightDates = ({DateTime today, DateTime? preceding});
+
 /// Before local noon, the preceding frame owns any night yet to end.
-({DateTime today, DateTime? preceding}) observingNightDates(tz.Location zone, DateTime instant) {
+ObservingNightDates observingNightDates(tz.Location zone, DateTime instant) {
   final tz.TZDateTime local = tz.TZDateTime.from(instant, zone);
   final DateTime today = DateTime(local.year, local.month, local.day);
   final DateTime? preceding = local.hour < 12 ? DateTime(local.year, local.month, local.day - 1) : null;

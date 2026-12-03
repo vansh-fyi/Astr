@@ -467,22 +467,6 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
   }
 
   @override
-  Future<ObservingNight> getObservingNight({
-    required DateTime instant,
-    required double lat,
-    required double long,
-  }) async =>
-      _legacyValue(await observingNightAtSite(instant: instant, site: _coordinateSite(lat, long)));
-
-  @override
-  Future<ObservingNight> observingNightFor({
-    required DateTime civilDate,
-    required double lat,
-    required double long,
-  }) async =>
-      _legacyValue(await observingNightForSite(civilDate: civilDate, site: _coordinateSite(lat, long)));
-
-  @override
   Future<AstronomyOutcome<ObservingNight>> observingNightAtSite({
     required DateTime instant,
     required AstronomyObserverSite site,
@@ -514,6 +498,22 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
       return _invalidInput<ObservingNight>(error);
     }
   }
+
+  @override
+  Future<ObservingNight> getObservingNight({
+    required DateTime instant,
+    required double lat,
+    required double long,
+  }) async =>
+      _legacyValue(await observingNightAtSite(instant: instant, site: _coordinateSite(lat, long)));
+
+  @override
+  Future<ObservingNight> observingNightFor({
+    required DateTime civilDate,
+    required double lat,
+    required double long,
+  }) async =>
+      _legacyValue(await observingNightForSite(civilDate: civilDate, site: _coordinateSite(lat, long)));
 
   Future<AstronomyOutcome<ObservingNight>> _qualifiedNight(
     DateTime civilDate,
