@@ -148,10 +148,10 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     flutter: (v) => `const AstrSpinner(${v.shape === "logo" ? "\n  shape: AstrSpinnerShape.logo,\n  logo: AssetImage('assets/icons/astr/astr-mark.png'),\n" : ""})\n// Reduced motion follows MediaQuery.disableAnimations: the mark stands still.`,
   },
   pill: {
-    controls: [{ kind: "toggle", key: "quiet", label: "Quiet" }, { kind: "toggle", key: "compact", label: "Compact (readout head)" }, { kind: "segment", key: "text", label: "Label", options: options("zone", "pinned") }], initial: { quiet: false, compact: false, text: "zone" },
-    preview: (v) => <AppPill text={v.text === "zone" ? "Zone 3" : "Pinned"} quiet={Boolean(v.quiet)} compact={Boolean(v.compact)} />,
-    react: (v) => `<AppPill text="${v.text === "zone" ? "Zone 3" : "Pinned"}" quiet={${v.quiet}}${v.compact ? " compact" : ""} />`,
-    flutter: (v) => `AstrPill('${v.text === "zone" ? "Zone 3" : "Pinned"}', quiet: ${v.quiet}${v.compact ? ", compact: true" : ""})`,
+    controls: [{ kind: "toggle", key: "quiet", label: "Quiet" }, { kind: "toggle", key: "compact", label: "Compact (readout head)" }, { kind: "toggle", key: "info", label: "Info" }, { kind: "segment", key: "text", label: "Label", options: [{ value: "zone", label: "Zone" }, { value: "pinned", label: "Pinned" }, { value: "note", label: "Statement" }] }], initial: { quiet: false, compact: false, info: false, text: "zone" },
+    preview: (v) => <AppPill text={pillText(v)} quiet={Boolean(v.quiet)} compact={Boolean(v.compact)} info={Boolean(v.info)} />,
+    react: (v) => `<AppPill text="${pillText(v)}" quiet={${v.quiet}}${v.compact ? " compact" : ""}${v.info ? " info" : ""} />`,
+    flutter: (v) => `AstrPill('${pillText(v)}', quiet: ${v.quiet}${v.compact ? ", compact: true" : ""}${v.info ? ", info: true" : ""})`,
   },
   "rating-bars": {
     controls: [{ kind: "range", key: "lit", label: "Lit bars", min: 0, max: 5 }], initial: { lit: 3 }, column: true,
@@ -253,6 +253,11 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     flutter: (v) => `AstrHourlyList(title: 'Hourly forecast', hours: ${v.empty ? "const []" : "hours"}${v.note ? ", note: 'Example values'" : ""})\n// AstrHour(time: '21:00', cloud: '12%', temperature: '8°', wind: '4 km/h', seeing: 'Good'${v.tints ? ",\\n//   cloudColor: AstrTone.auroraGreen.color, seeingColor: AstrTone.auroraGreen.color" : ""}, now: ${v.now})`,
   },
 };
+
+/** The pill playground's words: a zone, a pinned place, or the statement an info pill carries under the time cells. */
+function pillText(v: Values): string {
+  return v.text === "note" ? "Moonset unavailable today" : v.text === "pinned" ? "Pinned" : "Zone 3";
+}
 
 /** The static preview of a component: its initial values, with any `values` of a variant laid over them. */
 export function ComponentPreview({ name, values }: { name: string; values?: Values }) {

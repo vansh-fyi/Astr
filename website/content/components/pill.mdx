@@ -1,22 +1,26 @@
 export const meta = {
   title: "Pill", group: "Components",
-  description: "A short tag whose words carry its meaning: a zone or a pinned place. It has no selected or current-hour form any more.",
+  description: "A short tag whose words carry its meaning: a zone or a pinned place, or, with the info mark, one plain statement about the content above it. It has no selected or current-hour form any more.",
   sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
-<DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="pill" /></Gallery></DocSection>
+<DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="pill" /><ComponentPreview name="pill" values={{ quiet: true, info: true, text: "note" }} /></Gallery></DocSection>
 <DocSection id="variants" title="Variants"><Playground name="pill" /></DocSection>
 <DocSection id="implementation" title="Implementation">
 <CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrPill"]} />}>
 <ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppPill"]} />
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-zone-pill", ".app-zone-pill.is-quiet", ".app-zone-pill.is-compact", ".app-zone-pill.is-compact.is-quiet"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-zone-pill", ".app-zone-pill.is-quiet", ".app-zone-pill.is-compact", ".app-zone-pill.is-compact.is-quiet", ".app-zone-pill.is-info", ".app-zone-pill.is-info > svg", ".app-zone-pill.is-info > span"]} />
 </CodeTabs>
 A pill is a label, not a button. The compact form is the badge at the end of a readout's head: it keeps the type step -2 at its own leading (10 times 2, 20, the same as the head row's label line), so the card keeps its height; it has no vertical padding and its hairline is drawn outside its box, so the border adds nothing to the height. Quiet means the value is not known; use words such as “No data” rather than an invented value.
+
+The info form is one plain statement about the content above it, never inside it: the [Conditions card](/components/conditions-card) puts “Moonset unavailable today” under its time cells, so a cell with no time stays `--:--` and the reason sits once below the row. The info mark comes first, 13 across in the text's own colour, 5 before the words. It is decoration, hidden from assistive technology, so a screen reader reads the words alone; the screen associates the statement with what it explains. Use it quiet: it explains a missing value, it does not tag a known one. Keep it to one short sentence. When several things are missing, write one sentence that names them all (“Sunset and moonset unavailable today”), never a stack of pills. The words wrap at large text and the pill grows in height rather than clipping. A failure that has a Retry belongs to a [Status](/components/status), not to a pill.
 </DocSection>
 <DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
   ["text", "text (positional)", "Required short label."],
   ["quiet = false", "quiet = false", "Muted unknown-value treatment."],
   ["compact = false", "compact = false", "The readout-head form: no vertical padding, --spacing-f5 across, stroke outside."],
+  ["info = false", "info = false", "The statement form: the info mark before the words, which may wrap. Used quiet, under the content it explains."],
+  ["id", "none", "React only: lets the content it explains point at it with aria-describedby."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
   ["Padding and shape", "--spacing-f8, --spacing-f3, --radius-full", "AstrSpace.f8, f3; StadiumBorder", "Visibility card, readout badges, pinned places and object details"],
@@ -24,6 +28,7 @@ A pill is a label, not a button. The compact form is the badge at the end of a r
   ["Known", "--c-accent at --mag-4; --c-accent-ink", "AstrRoles.accent, accentInk, Mag.m4", "Value tags"],
   ["Compact", "step -2 at its own leading; padding 0 --spacing-f5; stroke outside (shadow --spacing-f1)", "AstrText.micro at its natural height; zero vertical padding; AstrSpace.f5; outside stroke", "Visibility readout badge"],
   ["Quiet", "--track, --hair-strong, --c-muted", "AstrRoles.track, hairStrong, muted", "Unknown zone"],
+  ["Info", "the info-circle glyph at --spacing-f13 in currentColor, --spacing-f5 gap; white-space normal, up to 100% wide", "CupertinoIcons.info_circle at AstrSpace.f13 in the text colour, excluded from semantics; Row spacing AstrSpace.f5; the text wraps", "The conditions card's times note"],
 ]} /></DocSection>
 
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">

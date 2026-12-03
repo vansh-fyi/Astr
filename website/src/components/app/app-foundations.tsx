@@ -37,9 +37,16 @@ export function AppSpinner({ still = false, shape = "ring", logo = "/astr-mark.p
   </span>;
 }
 
-/** Pill. `compact` is the form at the end of a readout head: its own line height, no vertical padding, the stroke outside. */
-export function AppPill({ text, quiet = false, compact = false }: { text: string; quiet?: boolean; compact?: boolean }) {
-  return <span className={`app-ui app-zone-pill${quiet ? " is-quiet" : ""}${compact ? " is-compact" : ""}`}>{text}</span>;
+/**
+ * Pill. `compact` is the form at the end of a readout head: its own line height, no vertical padding, the stroke outside.
+ * `info` is a plain statement about the content above it, such as "Moonset unavailable today": the info mark before the
+ * words, which may wrap. The mark is hidden from assistive technology, so the words are read alone.
+ */
+export function AppPill({ text, quiet = false, compact = false, info = false, id }: { text: string; quiet?: boolean; compact?: boolean; info?: boolean; id?: string }) {
+  const classes = `app-ui app-zone-pill${quiet ? " is-quiet" : ""}${compact ? " is-compact" : ""}${info ? " is-info" : ""}`;
+  return info
+    ? <span id={id} className={classes}><Glyph name="info-circle" /><span>{text}</span></span>
+    : <span id={id} className={classes}>{text}</span>;
 }
 
 export function AppRatingBars({ lit, count = 5 }: { lit: number; count?: number }) {
