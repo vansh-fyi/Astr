@@ -15,7 +15,7 @@ import 'astr_type.dart';
 /// filled surfaces are space grey nine hundred fifty ([AstrRoles.ink]).
 abstract final class AstrTheme {
   /// The page ground, deep space nine hundred fifty.
-  static final Color _ground = AstrColors.deepSpace[950]!;
+  static final Color _ground = AstrColors.spaceGrey[950]!;
 
   /// The app theme, built only from the roles, type steps and radii.
   static ThemeData get dark {

@@ -76,7 +76,7 @@ class AstrScreen extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AstrTheme.overlay,
       child: Scaffold(
-        backgroundColor: AstrColors.deepSpace[950],
+        backgroundColor: AstrColors.spaceGrey[950],
         extendBody: true,
         resizeToAvoidBottomInset: true,
         body: Stack(
