@@ -64,17 +64,22 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
     await _ready;
   }
 
-  Future<SpkType2> get _ready => _kernel ??= _load();
-
-  Future<SpkType2> _load() async {
+  /// Every concurrent caller shares one load attempt. Only a recoverable
+  /// failure of that same attempt is forgotten, so a same-key Retry loads
+  /// again while a malformed or unsupported kernel is not re-read per request.
+  Future<SpkType2> get _ready {
+    final Future<SpkType2>? memoized = _kernel;
+    if (memoized != null) return memoized;
     // Future.sync also makes synchronously thrown loader failures retryable.
-    try {
-      return await Future<SpkType2>.sync(_loadKernel);
-    } catch (_) {
-      _kernel = null;
-      rethrow;
-    }
+    final Future<SpkType2> attempt = Future<SpkType2>.sync(_loadKernel);
+    _kernel = attempt;
+    attempt.then<void>((_) {}, onError: (Object error) {
+      if (identical(_kernel, attempt) && _recoverableKernelError(error)) _kernel = null;
+    });
+    return attempt;
   }
+
+  static bool _recoverableKernelError(Object error) => error is! FormatException && error is! UnsupportedError;
 
   static ObservingSite _site(double lat, double long, [double height = 0]) => ObservingSite(
         latitudeDegrees: lat,
@@ -83,17 +88,6 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
         equatorialRadiusKm: _wgs84Radius,
         flattening: _wgs84Flattening,
       );
-
-  static TopocentricFrame _frame(SpkType2 kernel, DateTime instant, double lat, double long, [double height = 0]) {
-    final DateTime utc = instant.toUtc();
-    return TopocentricFrame(
-      kernel: kernel,
-      utc: utc,
-      utcTaiOffset: LeapSeconds.at(utc).offset,
-      ut1MinusUtcSeconds: 0,
-      site: _site(lat, long, height),
-    );
-  }
 
   static double _eventAltitude(int target, HorizontalPosition p) => switch (target) {
         10 => sunEventAltitudeDegrees,
@@ -112,7 +106,7 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
 
   static AstronomyFailure<T> _kernelFailure<T>(Object cause) => AstronomyFailure<T>(
         AstronomyFailureKind.kernelLoad,
-        recoverable: cause is! FormatException && cause is! UnsupportedError,
+        recoverable: _recoverableKernelError(cause),
         cause: cause,
       );
 
@@ -125,13 +119,84 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
         timeZoneId: lat.abs() <= 90 && long.abs() <= 180 ? _zone(lat, long).name : 'UTC',
       );
 
-  List<GraphPoint> _samples(DateTime start, Duration duration, double Function(DateTime) value) {
-    final List<GraphPoint> points = <GraphPoint>[];
-    for (Duration t = Duration.zero; t <= duration; t += _sample) {
-      final DateTime at = start.add(t);
-      points.add(GraphPoint(time: at, value: value(at)));
-    }
-    return points;
+  /// Geometric altitude on the qualified site every 15 minutes from [start],
+  /// with the last sample exactly at [end]. The whole plot interval must be
+  /// supported, unlike daily rise and set markers, which keep partial results.
+  @override
+  Future<AstronomyOutcome<AstronomyTrajectory>> altitudeTrajectory({
+    required CelestialBody body,
+    required DateTime start,
+    required DateTime end,
+    required AstronomyObserverSite site,
+  }) {
+    final int id = naifId(body);
+    return _trajectory(site, start, end, id, (TopocentricFrame frame) => _evaluateBody(frame, id).altitudeDegrees);
+  }
+
+  @override
+  Future<AstronomyOutcome<AstronomyTrajectory>> fixedTrajectory({
+    required double ra,
+    required double dec,
+    required DateTime start,
+    required DateTime end,
+    required AstronomyObserverSite site,
+  }) async {
+    if (!_validDirection(ra, dec)) return _invalidInput<AstronomyTrajectory>();
+    return _trajectory(site, start, end, null, (TopocentricFrame frame) => frame.direction(ra, dec).$1);
+  }
+
+  /// One unusable sample fails the whole curve with its cause. A curve is
+  /// never cut short at a coverage limit or filled with assumed values.
+  Future<AstronomyOutcome<AstronomyTrajectory>> _trajectory(
+    AstronomyObserverSite site,
+    DateTime start,
+    DateTime end,
+    int? targetId,
+    double Function(TopocentricFrame) altitude,
+  ) =>
+      _withQualifiedWindow<AstronomyTrajectory>(
+        site: site,
+        start: start,
+        end: end,
+        targetId: targetId,
+        compute: (SpkType2 kernel, AstronomyHeight height, JplEventWindow window) {
+          final List<AstronomyAltitudeSample> samples = <AstronomyAltitudeSample>[];
+          for (DateTime utc = window.startUtc;; utc = utc.add(_sample)) {
+            final DateTime at = utc.isBefore(window.endUtc) ? utc : window.endUtc;
+            final double value = altitude(_coverage.topocentricFrame(kernel, at, site, height));
+            if (!value.isFinite) {
+              return AstronomyFailure<AstronomyTrajectory>(
+                AstronomyFailureKind.calculation,
+                recoverable: false,
+                cause: StateError('Non-finite altitude at ${at.toIso8601String()}'),
+              );
+            }
+            samples.add((utc: at, altitudeDegrees: value));
+            if (at == window.endUtc) break;
+          }
+          return AstronomyComputed<AstronomyTrajectory>(
+            AstronomyTrajectory(startUtc: window.startUtc, endUtc: window.endUtc, step: _sample, samples: samples),
+            _coverage.topocentricProvenance(site, height, targetId),
+          );
+        },
+      );
+
+  /// Compatibility projection on the 15-minute grid from [startTime]; an
+  /// off-grid final sample is left out, as before. Unavailable curves throw.
+  static List<GraphPoint> _legacyCurve(
+    DateTime startTime,
+    AstronomyOutcome<AstronomyTrajectory> outcome, [
+    double Function(AstronomyAltitudeSample)? value,
+  ]) {
+    final AstronomyTrajectory trajectory = _legacyValue(outcome);
+    return <GraphPoint>[
+      for (final AstronomyAltitudeSample sample in trajectory.samples)
+        if (sample.utc.difference(trajectory.startUtc).inMicroseconds % _sample.inMicroseconds == 0)
+          GraphPoint(
+            time: startTime.add(sample.utc.difference(trajectory.startUtc)),
+            value: value == null ? sample.altitudeDegrees : value(sample),
+          ),
+    ];
   }
 
   @override
@@ -141,11 +206,16 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
     required double lat,
     required double long,
     Duration duration = const Duration(hours: 12),
-  }) async {
-    final SpkType2 kernel = await _ready;
-    final int id = naifId(body);
-    return _samples(startTime, duration, (DateTime t) => _frame(kernel, t, lat, long).body(id).altitudeDegrees);
-  }
+  }) async =>
+      _legacyCurve(
+        startTime,
+        await altitudeTrajectory(
+          body: body,
+          start: startTime,
+          end: startTime.add(duration),
+          site: _coordinateSite(lat, long),
+        ),
+      );
 
   @override
   Future<List<GraphPoint>> calculateFixedObjectTrajectory({
@@ -155,11 +225,20 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
     required double lat,
     required double long,
     Duration duration = const Duration(hours: 12),
-  }) async {
-    final SpkType2 kernel = await _ready;
-    return _samples(startTime, duration, (DateTime t) => _frame(kernel, t, lat, long).direction(ra, dec).$1);
-  }
+  }) async =>
+      _legacyCurve(
+        startTime,
+        await fixedTrajectory(
+          ra: ra,
+          dec: dec,
+          start: startTime,
+          end: startTime.add(duration),
+          site: _coordinateSite(lat, long),
+        ),
+      );
 
+  /// The object graph's moon value: altitude times illuminated fraction while
+  /// up, else 0. A stand-in kept off the typed contract until its replacement.
   @override
   Future<List<GraphPoint>> calculateMoonTrajectory({
     required DateTime startTime,
@@ -167,11 +246,26 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
     required double long,
     Duration duration = const Duration(hours: 12),
   }) async {
+    final AstronomyOutcome<AstronomyTrajectory> moon = await altitudeTrajectory(
+      body: CelestialBody.moon,
+      start: startTime,
+      end: startTime.add(duration),
+      site: _coordinateSite(lat, long),
+    );
+    final AstronomyTrajectory curve = _legacyValue(moon);
+    // Already loaded for the curve. The geocentric phase also needs the Sun's
+    // emission chain over the same interval.
     final SpkType2 kernel = await _ready;
-    return _samples(startTime, duration, (DateTime t) {
-      final double altitude = _frame(kernel, t, lat, long).body(301).altitudeDegrees;
-      return altitude > 0 ? altitude * _illumination(kernel, t) : 0;
-    });
+    final JplEventWindow interval = (startUtc: curve.startUtc, endUtc: curve.endUtc, limit: null);
+    if (_coverage.qualifiedKernelWindow(kernel, 10, interval).limit case final AstronomyCoverageLimit limit) {
+      return _legacyCurve(startTime, AstronomyDateUnsupported<AstronomyTrajectory>(limit));
+    }
+    return _legacyCurve(
+      startTime,
+      moon,
+      (AstronomyAltitudeSample sample) =>
+          sample.altitudeDegrees > 0 ? sample.altitudeDegrees * _illumination(kernel, sample.utc) : 0,
+    );
   }
 
   @override
@@ -373,22 +467,6 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
   }
 
   @override
-  Future<ObservingNight> getObservingNight({
-    required DateTime instant,
-    required double lat,
-    required double long,
-  }) async =>
-      _legacyValue(await observingNightAtSite(instant: instant, site: _coordinateSite(lat, long)));
-
-  @override
-  Future<ObservingNight> observingNightFor({
-    required DateTime civilDate,
-    required double lat,
-    required double long,
-  }) async =>
-      _legacyValue(await observingNightForSite(civilDate: civilDate, site: _coordinateSite(lat, long)));
-
-  @override
   Future<AstronomyOutcome<ObservingNight>> observingNightAtSite({
     required DateTime instant,
     required AstronomyObserverSite site,
@@ -420,6 +498,22 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
       return _invalidInput<ObservingNight>(error);
     }
   }
+
+  @override
+  Future<ObservingNight> getObservingNight({
+    required DateTime instant,
+    required double lat,
+    required double long,
+  }) async =>
+      _legacyValue(await observingNightAtSite(instant: instant, site: _coordinateSite(lat, long)));
+
+  @override
+  Future<ObservingNight> observingNightFor({
+    required DateTime civilDate,
+    required double lat,
+    required double long,
+  }) async =>
+      _legacyValue(await observingNightForSite(civilDate: civilDate, site: _coordinateSite(lat, long)));
 
   Future<AstronomyOutcome<ObservingNight>> _qualifiedNight(
     DateTime civilDate,

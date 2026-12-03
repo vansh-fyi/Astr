@@ -23,7 +23,7 @@ Everything about where things are, and when, is computed on the device. Nothing 
 <DocTable
   head={["Quantity", "Computed for", "How often"]}
   rows={[
-    ["Position (altitude and azimuth)", "Sun, Moon, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune, Pluto, and fixed objects by right ascension and declination", "every 15 minutes across a window"],
+    ["Position (altitude and azimuth)", "Sun, Moon, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune, Pluto, and fixed objects by right ascension and declination", "every 15 minutes across a fully supported window, with a final sample at its end"],
     ["Rise, set and altitude peak", "Sun, Moon, planets and fixed catalogue directions in the daily events API", "per date and place"],
     ["Moon illuminated fraction", "the Moon", "per instant"],
     ["Night window", "Sun", "per date and place"],
@@ -98,13 +98,21 @@ Only a complete day can establish that a rise or set is absent, or that the body
 
 `fixedDailyEvents` uses the same civil-day search at −34′ for a finite stored J2000 right ascension and declination. The calculation needs the Earth reception segments to account for the observer's motion. It uses the stored direction for the whole day and applies no proper motion or parallax.
 
+### Altitude curves
+
+`altitudeTrajectory` and `fixedTrajectory` sample geometric altitude every 15 minutes from the requested start, with the last sample exactly at the requested end. They use the same site, height and time policy as the daily events. A curve is a claim about its whole interval: both ends must lie inside the UTC–TAI and Earth-rotation ranges and inside the target's ephemeris segments. Otherwise the result is an unsupported date with its limit, and nothing is sampled. A curve is never shortened or partly filled. If one sample fails or is not a finite number, the whole curve fails with that cause. The rise and set markers are separate: a curve that crosses a limit does not remove a rise or set that `dailyEvents` confirmed on the supported part of the day.
+
+The curves add no new reference comparison. Body samples come from the position chain checked above, and fixed directions use the path whose crossings the event check covers. The coordinate-only curve calls the screens still use are compatibility projections of these. They keep the old 15-minute grid and fail when the typed curve is unavailable.
+
+The app loads the ephemeris once and shares it between concurrent requests. If a load fails for a reason that may pass, such as a read error, only that attempt is forgotten, and the next request loads it again. A malformed file is not read again, and Retry is not offered. An unsupported date, invalid input or a required height is answered before any load, so retrying cannot change it.
+
 </DocSection>
 
 <DocSection id="time" title="Time and place">
 
 Times are shown in the observed place's time zone. Home's cards, the Atmospherics sheet, its graph and hourly rows, and the celestial sheet all format through `observerTime`. The time-zone database resolves local midnight and daylight saving shifts. Altitudes are geometric, without refraction.
 
-The site-aware position and daily event APIs use the shared observer's coordinates and a source-verified WGS84 ellipsoidal height when available. They accept verified heights from −600 m to 10,000 m. They can assume 0 m for a qualified ground site and record the assumption in the result. The weather-height and current device data do not supply a verified ellipsoidal height. The observer's coordinates, effective height and source determine whether a previous topocentric result still applies. Existing curves remain on their coordinate-only calls while the screen migration continues.
+The site-aware position and daily event APIs use the shared observer's coordinates and a source-verified WGS84 ellipsoidal height when available. They accept verified heights from −600 m to 10,000 m. They can assume 0 m for a qualified ground site and record the assumption in the result. The weather-height and current device data do not supply a verified ellipsoidal height. The observer's coordinates, effective height and source determine whether a previous topocentric result still applies. The typed curves take the same site. The screens' curves still use the coordinate-only calls, with the ground-site policy, until they migrate.
 
 </DocSection>
 
@@ -177,7 +185,7 @@ Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU 
 - **Release builds**: the Android and iOS release artifacts must still be inspected to confirm that no Swiss code or data remains.
 - **Event callers**. The shared observing provider offers typed daily events and observing nights. Screen migration is in progress.
 - **Planet centres**: Mars to Pluto use their system barycentres, as above. Centres need supplementary satellite kernels.
-- **Observer height and UT1**. Qualified position, event and observing-night paths use the ground-height and UTC-as-UT1 limits above. Trajectory migration is in progress.
+- **Observer height and UT1**. Qualified position, event, observing-night and curve paths use the ground-height and UTC-as-UT1 limits above. The screens' curves still use the coordinate-only compatibility calls.
 - **Small bodies and satellites** (planned): orbital elements from the JPL Small-Body Database and the Minor Planet Center, advanced as two-body orbits; satellites from CelesTrak data with SGP4.
 
 </DocSection>
@@ -188,7 +196,7 @@ Excerpts of the real files, cut out by name, copied into the site and checked ag
 
 <CodeTabs labels={["Ephemeris service", "Night window"]} second={<SourceExcerpt file="lib/features/astronomy/domain/logic/observing_night_logic.dart" symbols={["observingNightFromCrossings", "observingNightDates"]} />}>
 
-<SourceExcerpt file="lib/features/astronomy/data/jpl_observing_ephemeris.dart" symbols={["naifId", "calculateAltitudeTrajectory", "dailyEvents", "fixedDailyEvents", "observingNightAtSite", "observingNightForSite"]} />
+<SourceExcerpt file="lib/features/astronomy/data/jpl_observing_ephemeris.dart" symbols={["naifId", "_ready", "altitudeTrajectory", "fixedTrajectory", "dailyEvents", "fixedDailyEvents", "observingNightAtSite", "observingNightForSite"]} />
 <SourceExcerpt file="lib/core/providers/observer_input_provider.dart" symbols={["ObserverInputKey"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/home_facts_provider.dart" symbols={["NightMoon", "nightMoonResultProvider"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/darkness_provider.dart" symbols={["darknessResultProvider"]} />
