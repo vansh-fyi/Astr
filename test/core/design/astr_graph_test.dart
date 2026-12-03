@@ -7,6 +7,7 @@ import 'package:astr/core/design/astr_opacity.dart';
 import 'package:astr/core/design/astr_roles.dart';
 import 'package:astr/core/design/astr_spacing.dart';
 import 'package:astr/core/design/astr_time.dart';
+import 'package:astr/core/design/astr_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -163,5 +164,29 @@ void main() {
     expect(path.contains(const Offset(10, 30)), isTrue);
     expect(path.contains(const Offset(10, 40)), isFalse);
     expect(AstrGraph.smooth(const <Offset>[]).computeMetrics(), isEmpty);
+  });
+
+  testWidgets('the empty plot keeps the graph height, the grid and --:-- time slots, with the spinner only while loading',
+      (WidgetTester tester) async {
+    Future<void> pumpEmpty({required bool loading}) => tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: Center(child: SizedBox(width: 400, child: AstrGraphFrame(child: AstrGraphEmpty(loading: loading)))))));
+    await pumpEmpty(loading: false);
+    expect(tester.getSize(find.byType(AstrGraphEmpty)), const Size(400, AstrGraph.height));
+    expect(find.byType(AstrSpinner), findsNothing);
+    final Finder plot = find.descendant(of: find.byType(AstrGraphEmpty), matching: find.byType(CustomPaint));
+    // Three rows and four columns of grid lines, nothing else drawn as data.
+    expect(plot, paints..line()..line()..line()..line()..line()..line()..line());
+    expect(plot, isNot(paints..path()));
+    // No words reach assistive technology from the plot.
+    expect(tester.getSemantics(find.byType(AstrGraphEmpty)).label, isEmpty);
+
+    await pumpEmpty(loading: true);
+    expect(find.byType(AstrSpinner), findsOneWidget);
+    expect(tester.getSize(find.byType(AstrGraphEmpty)).height, AstrGraph.height);
+    // The spinner sits in the middle of the plot, above the label band.
+    expect(tester.getCenter(find.byType(AstrSpinner)).dy,
+        moreOrLessEquals(tester.getTopLeft(find.byType(AstrGraphEmpty)).dy + (AstrGraph.height - AstrGraph.labelBand) / 2));
   });
 }

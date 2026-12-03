@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,15 +40,18 @@ import 'hourly_forecast_list.dart';
 /// Moon curve and the darkness, and explains itself beside the readouts with
 /// Retry when Retry can help.
 ///
-/// The graph's required plot is the typed observing night: while it loads,
-/// when there is no night (polar day), for a date outside the supported range,
-/// for a verified-height requirement and for a failure, its frame holds one
-/// local status, with Retry only for a recoverable failure. On a night, the
-/// Moon's geometric curve and its certified rises are separate layers: a
-/// pending, unsupported or indeterminate rise is left out and the curve, the
-/// axes, the cloud and the times stay (D-04, D-07). A missing curve is named
-/// in one pill under the graph. The four rise and set cells are the typed day
-/// in the shared [AstrEventTimes], with Home's conditions card's words.
+/// The graph's required plot is the typed observing night. The frame always
+/// holds a plot: the graph on a night, or the empty plot (the grid and
+/// `--:--` time slots, with the spinner while loading) when the night is
+/// missing. Nothing replaces the graph with a status. Why something is
+/// missing is said in one short info pill under the graph, with the full
+/// meaning spoken, and one Retry beside it only for a recoverable failure. On
+/// a night, the Moon's geometric curve and its certified rises are separate
+/// layers: a pending, unsupported or indeterminate rise is left out and the
+/// curve, the axes, the cloud and the times stay (D-04, D-07). The pill names
+/// a missing curve, and an uncertified rise on the night's other date, which
+/// the cells do not show. The four rise and set cells are the typed day in the
+/// shared [AstrEventTimes], with Home's conditions card's words.
 class AtmosphericsSheet extends ConsumerWidget {
   const AtmosphericsSheet({super.key});
   // graphs.mdx: the darkness bar maps 17 to 22 mag/arcsec².
@@ -61,7 +63,7 @@ class AtmosphericsSheet extends ConsumerWidget {
     final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
     final CurrentInput<AstronomyOutcome<ObservingNight>> night = ref.watch(nightPlotStateProvider);
     final CurrentInput<AstronomyOutcome<AstronomyTrajectory>> moon = ref.watch(nightPlotMoonStateProvider);
-    final CurrentInput<List<DateTime>> rises = ref.watch(nightPlotMoonRisesStateProvider);
+    final CurrentInput<NightRises> rises = ref.watch(nightPlotMoonRisesStateProvider);
     final CurrentInput<PrimeViewWindow> prime = ref.watch(primeViewStateProvider);
     final CurrentInput<DayEventSlots> events = ref.watch(dayEventSlotsStateProvider);
     final CurrentInput<Weather> weather = ref.watch(weatherInputStateProvider);
@@ -89,23 +91,17 @@ class AtmosphericsSheet extends ConsumerWidget {
     final BodyEvents? sun = body(slots?.sun, 'Sun');
     final BodyEvents? moonDay = body(slots?.moon, 'Moon');
 
-    // The graph's frame keeps the plot's height; a status in it grows with
-    // the text scale so its words stay readable at 200%.
+    // The frame always holds a plot: the graph on a night, else the empty plot.
     final NightInterval? interval = nightPlotInterval(night);
-    final AstrStatus? status = nightStatus(night,
-        onRetry: () => retryNight(ref), retrying: ref.watch(nightPlotResultProvider).isLoading);
     final AstronomyOutcome<AstronomyTrajectory>? curve = moon.value;
-    // A night without an interval always has a status.
-    final Widget graph = interval == null
-        ? AstrGraphFrame(
-            height: math.max(AstrGraph.height, MediaQuery.textScalerOf(context).scale(AstrGraph.height)),
-            child: status!)
-        : AstrGraphFrame(
-            child: ConditionsGraph(
+    final Widget graph = AstrGraphFrame(
+        child: interval == null
+            ? AstrGraphEmpty(loading: night.isLoading)
+            : ConditionsGraph(
                 location: observer?.location,
                 startTime: interval.start,
                 endTime: interval.end,
-                moonRises: rises.value ?? const <DateTime>[],
+                moonRises: rises.value?.times ?? const <DateTime>[],
                 moonCurve: switch (curve) {
                   AstronomyComputed<AstronomyTrajectory>(:final AstronomyTrajectory value) => <GraphPoint>[
                       for (final AstronomyAltitudeSample p in value.samples)
@@ -115,8 +111,16 @@ class AtmosphericsSheet extends ConsumerWidget {
                 },
                 cloudCoverData: hours.value,
                 primeViewWindow: prime.value));
-    final String? curveNote = interval == null ? null : moonCurveNote(moon);
-    final bool curveRetryable = curve is AstronomyFailure<AstronomyTrajectory> && curve.recoverable;
+    final GraphNote? note = graphNote(
+        night: night,
+        curve: moon,
+        rises: rises,
+        selectedDate: observer == null ? null : observerCivilDate(observer));
+    final bool noteBusy = switch (note?.retry) {
+      GraphRetry.night => ref.watch(nightPlotResultProvider).isLoading,
+      GraphRetry.curve => ref.watch(nightPlotMoonResultProvider).isLoading,
+      null => false,
+    };
 
     // The hour's weather readouts: loading for a new key, unavailable when
     // the weather cannot support the hour. Darkness is its own input.
@@ -187,9 +191,9 @@ class AtmosphericsSheet extends ConsumerWidget {
             AstrLegendItem(label: 'NOW', kind: AstrLegendKind.now)
           ]),
           graph,
-          // A missing Moon curve on a valid night: one plain pill under the
-          // graph, with Retry beside it only when a new attempt can help.
-          if (curveNote != null)
+          // One plain pill under the graph for everything it is missing, with
+          // Retry beside it only when a new attempt can help.
+          if (note != null)
             Wrap(
                 alignment: WrapAlignment.center,
                 runAlignment: WrapAlignment.center,
@@ -197,12 +201,16 @@ class AtmosphericsSheet extends ConsumerWidget {
                 spacing: AstrSpace.f13,
                 runSpacing: AstrSpace.f13,
                 children: <Widget>[
-                  AstrPill(curveNote, quiet: true, info: true),
-                  if (curveRetryable)
+                  if (note.hidden)
+                    // The spinner announces loading once; the words are for the eye.
+                    ExcludeSemantics(child: AstrPill(note.text, quiet: true, info: true))
+                  else
+                    AstrPill(note.text, quiet: true, info: true, spoken: note.spoken),
+                  if (note.retry case final GraphRetry retry)
                     AstrBusyAction(
                         label: 'Retry',
-                        busy: ref.watch(nightPlotMoonResultProvider).isLoading,
-                        onPressed: () => retryMoonCurve(ref)),
+                        busy: noteBusy,
+                        onPressed: () => retry == GraphRetry.night ? retryNight(ref) : retryMoonCurve(ref)),
                 ]),
         ]),
         AstrEventTimes(
@@ -243,39 +251,62 @@ class AtmosphericsSheet extends ConsumerWidget {
     );
   }
 
-  /// The graph's local status for its required plot, or null when the night
-  /// has an interval to plot. Loading while this key's night is calculated;
-  /// no night (polar day) as an empty state with its reason; a date outside
-  /// the supported range and a verified-height requirement as unavailable,
-  /// with no Retry; a failure as an error, with Retry only when a new attempt
-  /// can help (a kernel that could not be read). While a Retry runs the status
-  /// and its words stay, and the action is disabled and in progress.
-  static AstrStatus? nightStatus(CurrentInput<AstronomyOutcome<ObservingNight>> night,
-      {VoidCallback? onRetry, bool retrying = false}) {
-    if (night.isLoading) return const AstrStatus(kind: AstrStatusKind.loading, title: 'Reading the night');
-    final AstronomyOutcome<ObservingNight>? outcome = night.value;
-    return switch (outcome) {
-      AstronomyComputed<ObservingNight>(value: NightInterval()) => null,
-      AstronomyComputed<ObservingNight>() => const AstrStatus(
-          kind: AstrStatusKind.empty,
-          title: 'No night on this date',
-          detail: 'The Sun does not set here on this date, so there is no night to plot.'),
-      AstronomyDateUnsupported<ObservingNight>() =>
-        const AstrStatus(kind: AstrStatusKind.unavailable, title: 'Date not supported'),
-      AstronomyVerifiedHeightRequired<ObservingNight>() =>
-        const AstrStatus(kind: AstrStatusKind.unavailable, title: 'Verified observer height required'),
-      AstronomyFailure<ObservingNight>(:final bool recoverable) => AstrStatus(
-          kind: AstrStatusKind.error,
-          title: 'Night unavailable',
-          detail: 'The graph could not be calculated for this place and night.',
-          actionLabel: recoverable && onRetry != null ? 'Retry' : null,
-          onAction: recoverable ? onRetry : null,
-          actionBusy: retrying),
-      null => const AstrStatus(
-          kind: AstrStatusKind.error,
-          title: 'Night unavailable',
-          detail: 'The graph could not be calculated for this place and night.'),
-    };
+  /// The one note under the graph, or null when nothing is missing. Without
+  /// a night to plot it is the night's own words alone: "Loading…" while it is
+  /// calculated (hidden, as the spinner announces it), "No night on this date"
+  /// for polar day, "Not supported" for a date outside the supported range,
+  /// "Needs verified height", or "Not available" for a failure, which offers
+  /// Retry when a new attempt can help. On a night it names a missing Moon
+  /// curve and an uncertified moonrise on the night's other date, which the
+  /// cells for [selectedDate] cannot show; a missing rise on [selectedDate] is
+  /// left to the cells. Several parts share the one pill, joined with a middle
+  /// dot, and their full meanings are spoken in order.
+  static GraphNote? graphNote({
+    required CurrentInput<AstronomyOutcome<ObservingNight>> night,
+    required CurrentInput<AstronomyOutcome<AstronomyTrajectory>> curve,
+    required CurrentInput<NightRises> rises,
+    required DateTime? selectedDate,
+  }) {
+    if (night.isLoading) return const GraphNote('Loading…', hidden: true);
+    const GraphNote failed = GraphNote('Not available', spoken: 'Night not available');
+    switch (night.value) {
+      case AstronomyComputed<ObservingNight>(value: NoNight()):
+        return const GraphNote('No night on this date',
+            spoken: 'No night on this date. The Sun does not set here on this date, so there is no night');
+      case AstronomyDateUnsupported<ObservingNight>():
+        return const GraphNote('Not supported', spoken: 'Night not supported for this date');
+      case AstronomyVerifiedHeightRequired<ObservingNight>():
+        return const GraphNote('Needs verified height', spoken: 'The night needs a verified observer height');
+      case AstronomyFailure<ObservingNight>(:final bool recoverable):
+        return GraphNote(failed.text, spoken: failed.spoken, retry: recoverable ? GraphRetry.night : null);
+      case null:
+        return failed;
+      case AstronomyComputed<ObservingNight>(:final ObservingNight value):
+        final List<(String, String?)> parts = <(String, String?)>[];
+        GraphRetry? retry;
+        if (!curve.isLoading) {
+          switch (curve.value) {
+            case AstronomyComputed<AstronomyTrajectory>():
+              break;
+            case AstronomyDateUnsupported<AstronomyTrajectory>():
+              parts.add(('Moon altitude not supported for this date', null));
+            case AstronomyVerifiedHeightRequired<AstronomyTrajectory>():
+              parts.add(('Moon altitude needs a verified observer height', null));
+            case AstronomyFailure<AstronomyTrajectory>(:final bool recoverable):
+              parts.add(('Moon altitude unavailable', null));
+              if (recoverable) retry = GraphRetry.curve;
+            case null:
+              parts.add(('Moon altitude unavailable', null));
+          }
+        }
+        final DateTime first = DateTime.utc(value.civilDate.year, value.civilDate.month, value.civilDate.day);
+        for (final DateTime date in rises.value?.unsettled ?? const <DateTime>[]) {
+          if (date == selectedDate) continue;
+          parts.add((date == first ? 'Moonrise unavailable before midnight' : 'Moonrise unavailable after midnight', null));
+        }
+        if (parts.isEmpty) return null;
+        return GraphNote(parts.map(((String, String?) p) => p.$1).join(' · '), retry: retry);
+    }
   }
 
   /// One local Retry for the night: the same key's night runs again, and the
@@ -285,21 +316,24 @@ class AtmosphericsSheet extends ConsumerWidget {
     ref.invalidate(nightPlotResultProvider);
   }
 
-  /// The words under the graph when the night has an interval but the Moon's
-  /// curve is missing; null while it loads or when it is drawn.
-  static String? moonCurveNote(CurrentInput<AstronomyOutcome<AstronomyTrajectory>> curve) =>
-      curve.isLoading
-          ? null
-          : switch (curve.value) {
-              AstronomyComputed<AstronomyTrajectory>() => null,
-              AstronomyDateUnsupported<AstronomyTrajectory>() => 'Moon altitude not supported for this date',
-              AstronomyVerifiedHeightRequired<AstronomyTrajectory>() => 'Moon altitude needs a verified observer height',
-              _ => 'Moon altitude unavailable',
-            };
-
   /// One local Retry for the Moon's curve alone, for a recoverable failure.
   static void retryMoonCurve(WidgetRef ref) {
     if (ref.read(nightPlotMoonResultProvider).isLoading) return;
     ref.invalidate(nightPlotMoonResultProvider);
   }
+}
+
+/// Which operation the Retry beside the graph's note runs again.
+enum GraphRetry { night, curve }
+
+/// The one info pill under the Conditions graph: the short [text] shown, the
+/// full meaning [spoken] when it is longer, [hidden] from assistive technology
+/// when a spinner already announces it, and the [retry] it offers, if any.
+class GraphNote {
+  const GraphNote(this.text, {this.spoken, this.hidden = false, this.retry});
+
+  final String text;
+  final String? spoken;
+  final bool hidden;
+  final GraphRetry? retry;
 }

@@ -405,33 +405,52 @@ final Provider<CurrentInput<AstronomyOutcome<AstronomyTrajectory>>> nightPlotMoo
     Provider<CurrentInput<AstronomyOutcome<AstronomyTrajectory>>>(
         (Ref ref) => settledForKey(ref.watch(nightPlotMoonResultProvider), ref.watch(nightPlotInputKeyProvider)));
 
+/// The Moon's certified rises inside the night, and the night's local dates
+/// whose rise could not be settled.
+class NightRises {
+  const NightRises(this.times, {this.unsettled = const <DateTime>[]});
+
+  /// Certified rises inside the night, in time order.
+  final List<DateTime> times;
+
+  /// The night's local civil dates (UTC midnight of each date) whose typed
+  /// Moon day left the rise unknown: unsupported, height-limited, failed or
+  /// indeterminate. A confirmed absence is settled.
+  final List<DateTime> unsettled;
+}
+
 /// The Moon's certified rises inside the night, in time order (D-04, D-07).
 /// The night spans the place's local civil dates of its start and end, so
 /// each date's typed Moon day is asked for, and only the certified rise
 /// crossings that fall inside the night are kept. A date that is unsupported,
 /// needs a verified height, failed or left the rise indeterminate adds no
-/// marker and removes none that another date certified. A standard rise is a
-/// crossing of the Moon's event altitude, below 0° geometric, so a marker can
-/// sit where the geometric curve is still on the baseline. Availability is
-/// partial when any date could not settle its rise.
-final FutureProvider<CurrentInput<List<DateTime>>> nightPlotMoonRisesResultProvider =
-    FutureProvider<CurrentInput<List<DateTime>>>((Ref ref) async {
+/// marker and removes none that another date certified; it is listed in
+/// [NightRises.unsettled], so the graph can say so for a date the rise and set
+/// cells do not show. A standard rise is a crossing of the Moon's event
+/// altitude, below 0° geometric, so a marker can sit where the geometric curve
+/// is still on the baseline.
+final FutureProvider<CurrentInput<NightRises>> nightPlotMoonRisesResultProvider =
+    FutureProvider<CurrentInput<NightRises>>((Ref ref) async {
   final ObserverInputKey? key = ref.watch(nightPlotInputKeyProvider);
   final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
   final CurrentInput<AstronomyOutcome<ObservingNight>> night = await ref.watch(nightPlotResultProvider.future);
-  if (key == null || site == null || night.key != key) return CurrentInput<List<DateTime>>.pending(key);
+  if (key == null || site == null || night.key != key) return CurrentInput<NightRises>.pending(key);
   final NightInterval? interval = nightPlotInterval(night);
-  if (interval == null) return CurrentInput<List<DateTime>>.ready(key, const <DateTime>[]);
+  if (interval == null) return CurrentInput<NightRises>.ready(key, const NightRises(<DateTime>[]));
   final IQualifiedObservingEphemeris ephemeris = ref.watch(qualifiedObservingEphemerisProvider);
-  final List<DateTime> instants = <DateTime>[interval.start];
-  try {
-    final tz.Location zone = tz.getLocation(site.timeZoneId);
-    final tz.TZDateTime first = tz.TZDateTime.from(interval.start, zone);
-    final tz.TZDateTime last = tz.TZDateTime.from(interval.end, zone);
-    if (first.year != last.year || first.month != last.month || first.day != last.day) instants.add(interval.end);
-  } on Object {
-    // An unresolved zone: the boundary reports it on the first date.
+  DateTime localDate(DateTime instant) {
+    try {
+      final tz.TZDateTime t = tz.TZDateTime.from(instant, tz.getLocation(site.timeZoneId));
+      return DateTime.utc(t.year, t.month, t.day);
+    } on Object {
+      // An unresolved zone: the boundary reports it on the first date.
+      final DateTime t = instant.toUtc();
+      return DateTime.utc(t.year, t.month, t.day);
+    }
   }
+
+  final List<(DateTime, DateTime)> dates = <(DateTime, DateTime)>[(interval.start, localDate(interval.start))];
+  if (localDate(interval.end) != dates.first.$2) dates.add((interval.end, localDate(interval.end)));
   Future<AstronomyOutcome<DailyAstronomyEvents>> day(DateTime instant) async {
     try {
       return await ephemeris.dailyEvents(body: CelestialBody.moon, instant: instant, site: site);
@@ -440,8 +459,8 @@ final FutureProvider<CurrentInput<List<DateTime>>> nightPlotMoonRisesResultProvi
     }
   }
 
-  final List<AstronomyOutcome<DailyAstronomyEvents>> days =
-      await Future.wait(<Future<AstronomyOutcome<DailyAstronomyEvents>>>[for (final DateTime t in instants) day(t)]);
+  final List<AstronomyOutcome<DailyAstronomyEvents>> days = await Future.wait(
+      <Future<AstronomyOutcome<DailyAstronomyEvents>>>[for (final (DateTime, DateTime) d in dates) day(d.$1)]);
   bool inside(DateTime t) => !t.isBefore(interval.start) && !t.isAfter(interval.end);
   final List<DateTime> rises = <DateTime>[
     for (final AstronomyOutcome<DailyAstronomyEvents> o in days)
@@ -452,11 +471,16 @@ final FutureProvider<CurrentInput<List<DateTime>>> nightPlotMoonRisesResultProvi
         for (final AstronomyCrossing c in slot.crossings)
           if (inside(c.utc)) c.utc,
   ]..sort();
-  final bool settled = days.every((AstronomyOutcome<DailyAstronomyEvents> o) =>
-      o is AstronomyComputed<DailyAstronomyEvents> && o.value.rise is! AstronomyEventIndeterminate);
-  return CurrentInput<List<DateTime>>.ready(key, List<DateTime>.unmodifiable(rises),
-      availability: settled ? Availability.available : Availability.partial);
+  bool settled(AstronomyOutcome<DailyAstronomyEvents> o) =>
+      o is AstronomyComputed<DailyAstronomyEvents> && o.value.rise is! AstronomyEventIndeterminate;
+  final List<DateTime> unsettled = <DateTime>[
+    for (int i = 0; i < days.length; i++)
+      if (!settled(days[i])) dates[i].$2,
+  ];
+  return CurrentInput<NightRises>.ready(
+      key, NightRises(List<DateTime>.unmodifiable(rises), unsettled: List<DateTime>.unmodifiable(unsettled)),
+      availability: unsettled.isEmpty ? Availability.available : Availability.partial);
 });
 
-final Provider<CurrentInput<List<DateTime>>> nightPlotMoonRisesStateProvider = Provider<CurrentInput<List<DateTime>>>(
+final Provider<CurrentInput<NightRises>> nightPlotMoonRisesStateProvider = Provider<CurrentInput<NightRises>>(
     (Ref ref) => settledForKey(ref.watch(nightPlotMoonRisesResultProvider), ref.watch(nightPlotInputKeyProvider)));

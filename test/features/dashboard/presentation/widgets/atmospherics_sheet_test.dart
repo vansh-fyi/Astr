@@ -174,6 +174,12 @@ class PlotSky extends ControlledSky {
   final Map<int, AstronomyOutcome<DailyAstronomyEvents>> moonDays = <int, AstronomyOutcome<DailyAstronomyEvents>>{};
   Completer<void>? nightGate;
   Completer<void>? moonGate;
+
+  /// A night outcome for one selected UTC day of the month, before [night].
+  final Map<int, AstronomyOutcome<ObservingNight>> nightsByDay = <int, AstronomyOutcome<ObservingNight>>{};
+
+  /// Holds the typed night of one selected UTC day of the month until completed.
+  final Map<int, Completer<void>> nightHolds = <int, Completer<void>>{};
   bool nightNeverAnswers = false;
   int plotNightCalls = 0;
   int curveCalls = 0;
@@ -187,7 +193,11 @@ class PlotSky extends ControlledSky {
     final Completer<void>? gate = nightGate;
     if (gate != null) await gate.future;
     if (nightNeverAnswers) await Completer<void>().future;
-    return night ?? AstronomyComputed<ObservingNight>(scriptedNight(instant), scriptedProvenance);
+    final Completer<void>? dayHold = nightHolds[instant.toUtc().day];
+    if (dayHold != null) await dayHold.future;
+    return nightsByDay[instant.toUtc().day] ??
+        night ??
+        AstronomyComputed<ObservingNight>(scriptedNight(instant), scriptedProvenance);
   }
 
   @override
@@ -348,7 +358,8 @@ void main() {
     // First frame for Delhi: nothing of London's remains.
     expect(timeCells(tester).every((AstrTimeCell c) => c.state == AstrDataState.loading), isTrue);
     expect(find.byType(ConditionsGraph), findsNothing);
-    expect(find.text('Reading the night'), findsOneWidget);
+    expect(find.byType(AstrGraphEmpty), findsOneWidget);
+    expect(find.text('Loading…'), findsOneWidget);
     expect(find.byType(AstrHourlyList), findsNothing);
     // The zone in hand is London's, so Delhi's Visibility waits like the rest.
     for (final String label in <String>['VISIBILITY', 'DARKNESS', 'HUMIDITY', 'TEMP']) {
@@ -401,8 +412,8 @@ void main() {
     const String noNight = 'No night on this date';
     final Map<String, String> expected = <String, String>{
       'none': noNight,
-      'failed': 'Night unavailable',
-      'pending': 'Reading the night',
+      'failed': 'Not available',
+      'pending': 'Loading…',
     };
     for (final MapEntry<String, String> mode in expected.entries) {
       final PlotSky sky = PlotSky(
@@ -418,6 +429,10 @@ void main() {
         expect(find.text(text), text == mode.value ? findsOneWidget : findsNothing, reason: '${mode.key}: $text');
       }
       expect(find.byType(ConditionsGraph), findsNothing);
+      // The frame keeps its empty plot; the spinner only while loading.
+      expect(find.byType(AstrGraphEmpty), findsOneWidget);
+      expect(tester.widget<AstrGraphEmpty>(find.byType(AstrGraphEmpty)).loading, mode.key == 'pending');
+      expect(find.descendant(of: find.byType(AstrGraphFrame), matching: find.byType(AstrStatus)), findsNothing);
       // The day's events do not depend on the night.
       expect(timeCells(tester).first.time, '06:00', reason: mode.key);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -551,6 +566,9 @@ void main() {
       // The sibling event keeps its time; the cells say why moonrise has none.
       expect(timeCells(tester).map((AstrTimeCell c) => c.time), <String?>['06:00', '18:00', null, '08:02']);
       expect(find.text('Moonrise unavailable today'), findsOneWidget);
+      // The cells cannot show the night's second date, so the graph's pill
+      // names it; the selected date is not repeated there.
+      expect(find.widgetWithText(AstrPill, 'Moonrise unavailable after midnight'), findsOneWidget);
       // The weather is its own input.
       expect(readout(tester, 'TEMP').value, '15°C');
       // An optional marker is never a reason for a Retry.
@@ -589,14 +607,14 @@ void main() {
       expect(find.byType(ConditionsGraph), findsOneWidget);
       expect(graph(tester).moonCurve, hasLength(49));
       expect(graph(tester).moonRises, isEmpty);
-      expect(find.text('Reading the night'), findsNothing);
+      expect(find.text('Loading…'), findsNothing);
 
       // A new place while London's markers are still on their way.
       sky.hold[delhi.latitude] = Completer<void>();
       observer.select(delhi);
       await tester.pump();
       expect(find.byType(ConditionsGraph), findsNothing);
-      expect(find.text('Reading the night'), findsOneWidget);
+      expect(find.text('Loading…'), findsOneWidget);
       // London's late markers arrive: nothing of London is drawn.
       sky.moonGate!.complete();
       await settle(tester);
@@ -713,60 +731,131 @@ void main() {
     });
   });
 
-  group('the night is a local status (D-03, D-10, D-13)', () {
+  group('one pill under the graph says what the cells cannot', () {
+    final DateTime jan1 = DateTime.utc(2025);
+    final AstronomyOutcome<DailyAstronomyEvents> unsettled =
+        moonDay(jan1, rise: const AstronomyEventIndeterminate(AstronomyEventUncertainty.modelSensitivity), set: sets(<DateTime>[DateTime.utc(2025, 1, 1, 8, 2)]));
+    Finder graphPill() => find.byWidgetPredicate((Widget w) => w is AstrPill && w.text.contains('Moon'));
+
+    testWidgets('an uncertified rise on the selected date is left to the cells', (WidgetTester tester) async {
+      final PlotSky sky = PlotSky();
+      sky.moonDays[1] = unsettled;
+      await pumpSheet(tester, sky: sky, now: DateTime.utc(2025, 1, 1, 20));
+      forecasts.reply(london);
+      await settle(tester);
+      expect(find.text('Moonrise unavailable today'), findsOneWidget);
+      expect(find.textContaining('midnight'), findsNothing);
+      expect(graphPill(), findsOneWidget, reason: 'only the cells pill names the Moon');
+    });
+
+    testWidgets('after midnight the night began on the previous date: its uncertified rise is before midnight',
+        (WidgetTester tester) async {
+      // 02:00 on 2 January is still the night of 1 January; the cells show 2 January.
+      final PlotSky sky = PlotSky(night: AstronomyComputed<ObservingNight>(scriptedNight(jan1), scriptedProvenance));
+      sky.moonDays[1] = unsettled;
+      await pumpSheet(tester, sky: sky, date: DateTime.utc(2025, 1, 2, 2), now: DateTime.utc(2025, 1, 2, 2));
+      forecasts.reply(london);
+      await settle(tester);
+      expect(find.widgetWithText(AstrPill, 'Moonrise unavailable before midnight'), findsOneWidget);
+      // The cells' own date, 2 January, certified its rise at 06:01.
+      expect(timeCells(tester)[2].time, '06:01');
+    });
+
+    testWidgets('a missing curve and a late uncertified rise share the one pill, joined with a middle dot',
+        (WidgetTester tester) async {
+      final PlotSky sky = PlotSky()
+        ..curve = AstronomyFailure<AstronomyTrajectory>(AstronomyFailureKind.kernelLoad,
+            recoverable: true, cause: StateError('kernel read'));
+      sky.moonDays[2] = const AstronomyDateUnsupported<DailyAstronomyEvents>(AstronomyCoverageLimit.earthRotation);
+      await pumpSheet(tester, sky: sky, now: DateTime.utc(2025, 1, 1, 20));
+      forecasts.reply(london);
+      await settle(tester);
+      expect(find.widgetWithText(AstrPill, 'Moon altitude unavailable · Moonrise unavailable after midnight'), findsOneWidget);
+      // One pill under the graph and one Retry, for the curve.
+      expect(find.byWidgetPredicate((Widget w) => w is AstrBusyAction && w.label == 'Retry'), findsOneWidget);
+    });
+  });
+
+  group('a missing night keeps the empty frame and one pill (D-03, D-10, D-13)', () {
     final DateTime now = DateTime.utc(2025, 1, 1, 20);
     Finder retry() => find.byWidgetPredicate((Widget w) => w is AstrBusyAction && w.label == 'Retry');
-    final Map<String, (AstronomyOutcome<ObservingNight>, String, String?, bool)> outcomes =
-        <String, (AstronomyOutcome<ObservingNight>, String, String?, bool)>{
+    final Map<String, (AstronomyOutcome<ObservingNight>, String, String, bool)> outcomes =
+        <String, (AstronomyOutcome<ObservingNight>, String, String, bool)>{
       'polar day': (
         polarDay(DateTime.utc(2025)),
         'No night on this date',
-        'The Sun does not set here on this date, so there is no night to plot.',
+        'No night on this date. The Sun does not set here on this date, so there is no night',
         false
       ),
       'unsupported date': (
         const AstronomyDateUnsupported<ObservingNight>(AstronomyCoverageLimit.earthRotation),
-        'Date not supported',
-        null,
+        'Not supported',
+        'Night not supported for this date',
         false
       ),
-      'height required': (const AstronomyVerifiedHeightRequired<ObservingNight>(), 'Verified observer height required', null, false),
+      'height required': (
+        const AstronomyVerifiedHeightRequired<ObservingNight>(),
+        'Needs verified height',
+        'The night needs a verified observer height',
+        false
+      ),
       'failure': (
         const AstronomyFailure<ObservingNight>(AstronomyFailureKind.calculation, recoverable: false),
-        'Night unavailable',
-        'The graph could not be calculated for this place and night.',
+        'Not available',
+        'Night not available',
         false
       ),
       'recoverable failure': (
         AstronomyFailure<ObservingNight>(AstronomyFailureKind.kernelLoad, recoverable: true, cause: StateError('kernel read')),
-        'Night unavailable',
-        'The graph could not be calculated for this place and night.',
+        'Not available',
+        'Night not available',
         true
       ),
     };
-    for (final MapEntry<String, (AstronomyOutcome<ObservingNight>, String, String?, bool)> o in outcomes.entries) {
-      testWidgets('${o.key}: its own words in the graph frame, ${o.value.$4 ? 'with' : 'without'} Retry, and the rest stays',
+    for (final MapEntry<String, (AstronomyOutcome<ObservingNight>, String, String, bool)> o in outcomes.entries) {
+      testWidgets('${o.key}: the empty plot, "${o.value.$2}" in the pill, ${o.value.$4 ? 'with' : 'without'} Retry, and the rest stays',
           (WidgetTester tester) async {
+        final SemanticsHandle semantics = tester.ensureSemantics();
         late ControlledWeather weather;
         await pumpSheet(tester, sky: PlotSky(night: o.value.$1), now: now, weather: () => weather = ControlledWeather());
         weather.requests[london.latitude]!.complete(goodWeather);
         forecasts.reply(london);
         await settle(tester);
 
+        // The frame keeps its plot: the grid and --:-- slots, no spinner, no status.
         expect(find.byType(ConditionsGraph), findsNothing);
-        expect(find.ancestor(of: find.text(o.value.$2), matching: find.byType(AstrGraphFrame)), findsOneWidget);
-        if (o.value.$3 case final String detail) expect(find.text(detail), findsOneWidget);
-        for (final (AstronomyOutcome<ObservingNight>, String, String?, bool) other in outcomes.values) {
-          if (other.$2 != o.value.$2) expect(find.text(other.$2), findsNothing, reason: other.$2);
-        }
+        expect(find.descendant(of: find.byType(AstrGraphFrame), matching: find.byType(AstrGraphEmpty)), findsOneWidget);
+        expect(tester.widget<AstrGraphEmpty>(find.byType(AstrGraphEmpty)).loading, isFalse);
+        expect(tester.getSize(find.byType(AstrGraphFrame)).height, AstrGraph.height);
+        expect(find.byType(AstrStatus), findsNothing);
+        // One pill under the graph: short words shown, the full meaning heard.
+        final Finder pill = find.widgetWithText(AstrPill, o.value.$2);
+        expect(pill, findsOneWidget);
+        expect(tester.widget<AstrPill>(pill).spoken, o.value.$3);
+        expect(find.descendant(of: find.byType(AstrGraphFrame), matching: find.byType(AstrPill)), findsNothing);
+        expect(find.bySemanticsLabel(RegExp(RegExp.escape(o.value.$3))), findsOneWidget);
         expect(retry(), o.value.$4 ? findsOneWidget : findsNothing);
         // The day's times, the weather and the zone do not depend on the night.
         expect(timeCells(tester).map((AstrTimeCell c) => c.time), <String>['06:00', '18:00', '06:00', '18:00']);
         expect(readout(tester, 'TEMP').value, '15°C');
         expect(readout(tester, 'VISIBILITY').state, AstrDataState.data);
         expect(observer.state.requireValue.selectedDate, DateTime.utc(2025, 1, 1, 20));
+        semantics.dispose();
       });
     }
+
+    testWidgets('loading: the empty plot with the spinner, and Loading… seen but announced once, by the spinner',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await pumpSheet(tester, sky: PlotSky()..nightNeverAnswers = true, now: now);
+      await settle(tester);
+      expect(tester.widget<AstrGraphEmpty>(find.byType(AstrGraphEmpty)).loading, isTrue);
+      expect(find.descendant(of: find.byType(AstrGraphEmpty), matching: find.byType(AstrSpinner)), findsOneWidget);
+      expect(find.text('Loading…'), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading…'), findsNothing);
+      expect(retry(), findsNothing);
+      semantics.dispose();
+    });
 
     testWidgets('a recoverable failure: one busy Retry runs the night again and recovers quietly',
         (WidgetTester tester) async {
@@ -785,19 +874,21 @@ void main() {
         ..nightGate = Completer<void>();
       await tester.tap(retry());
       await tester.pump();
-      // Busy: the words and the Retry stay in place, disabled, in progress.
+      // Busy: the pill and the Retry stay in place, disabled, in progress.
       expect(tester.widget<AstrBusyAction>(retry()).busy, isTrue);
       expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
-      expect(find.text('Night unavailable'), findsOneWidget);
+      expect(find.widgetWithText(AstrPill, 'Not available'), findsOneWidget);
+      expect(find.byType(AstrGraphEmpty), findsOneWidget);
       await tester.tap(retry(), warnIfMissed: false);
       await tester.pump();
       expect(sky.plotNightCalls, nights + 1);
 
       sky.nightGate!.complete();
       await settle(tester);
-      // The plot replaces the status; nothing announces success.
+      // The plot fills the frame and the pill goes; nothing announces success.
       expect(find.byType(ConditionsGraph), findsOneWidget);
-      expect(find.text('Night unavailable'), findsNothing);
+      expect(find.byType(AstrGraphEmpty), findsNothing);
+      expect(find.text('Not available'), findsNothing);
       expect(retry(), findsNothing);
       expect(sky.plotNightCalls, nights + 1);
       // Only the night's own operations ran again: the markers' two Moon
