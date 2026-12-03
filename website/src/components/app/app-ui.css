@@ -217,8 +217,10 @@
   align-content: center;
   justify-items: center;
   text-align: center;
+  min-width: 0;
   min-height: var(--spacing-f55);
-  padding-block: var(--spacing-f5);
+  padding: var(--spacing-f5) var(--spacing-f3);
+  overflow-wrap: anywhere;
   border-radius: var(--radius-f13);
   border: var(--spacing-f1) solid var(--hair);
   background: var(--sheen), var(--fill);

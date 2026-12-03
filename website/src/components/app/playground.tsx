@@ -10,7 +10,8 @@ import { AppNavBar, type NavTab } from "./app-nav-bar";
 import { TONE_LABEL, dartTone, type Tone } from "./tokens";
 import { AppCloudCoverGraph, AppConditionsGraph } from "./app-graphs";
 import { AppObjectGraph } from "./app-object-graph";
-import { AppStage, AppCloudBar, AppConditionsCard, AppFrame, AppHeroRegion, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type AppTimeCellState, type SkyStateKey, moonPhase } from "./app-widgets";
+import { AppStage, AppCloudBar, AppConditionsCard, AppFrame, AppHeroRegion, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type AppTimeCellState, type AppTimeValue, type SkyStateKey, moonPhase } from "./app-widgets";
+import type { StatusKind } from "./app-feedback";
 
 type Opt = { value: string; label?: string };
 type Control =
@@ -39,9 +40,44 @@ const SKY_IMAGE: Record<string, string> = {
   fewStars: "few_stars", cloudy: "cloudy", tooMuchLight: "excessive_light_pollution",
 };
 
-/** The conditions card's facts line: Reading the sky while the times load, else the night's dark hours. */
+/** The conditions card's facts line: Reading the sky while a new selection loads, else the night's dark hours. The
+ * facts are their own input, so a failed or unsupported day of events leaves them in place. */
 const conditionsSubtitle = (v: Values): string =>
-  v.times === "loading" ? "Reading the sky" : v.times === "unavailable" ? "Sky data is missing" : v.night === "polar" ? "No astronomical night" : v.night === "cloudy" ? "7 dark hours, moon up for 2" : "8 dark hours, moon down";
+  v.times === "loading" ? "Reading the sky" : v.night === "polar" ? "No astronomical night" : v.night === "cloudy" ? "7 dark hours, moon up for 2" : "8 dark hours, moon down";
+
+/** One example day of events for each times state: the four cells, or the one status that stands in for them. */
+type ConditionsTimes = { cells?: [AppTimeValue, AppTimeValue, AppTimeValue, AppTimeValue]; state?: AppTimeCellState; status?: string; statusKind?: StatusKind };
+const conditionsTimes = (v: Values): ConditionsTimes => {
+  const sun: [AppTimeValue, AppTimeValue] = v.night === "polar" ? [{ time: "03:40" }, { time: "22:18" }] : [{ time: "06:12" }, { time: "18:47" }];
+  switch (v.times) {
+    case "partial": return { cells: [sun[0], { state: "unavailable" }, { time: "21:30" }, { time: "08:02" }] };
+    case "absent": return { cells: [...sun, { time: "21:30" }, { note: "No set today" }] };
+    case "whole-day": return { cells: [{ note: "Stays above the horizon" }, { note: "Stays above the horizon" }, { time: "21:30" }, { note: "No set today" }] };
+    case "unsupported": return { status: "Date not supported", statusKind: "unavailable" };
+    case "failed": return { status: "Rise and set unavailable", statusKind: "error" };
+    case "loading": return { state: "loading" };
+    default: return { cells: [...sun, { time: "21:30" }, { time: "08:02" }] };
+  }
+};
+const CELL_KEYS = ["sunrise", "sunset", "moonrise", "moonset"] as const;
+const reactTimeValue = (t: AppTimeValue): string =>
+  t.time ? `{ time: "${t.time}" }` : t.state === "unavailable" ? (t.note ? `{ state: "unavailable", note: "${t.note}" }` : `{ state: "unavailable" }`) : `{ note: "${t.note}" }`;
+const dartTimeValue = (t: AppTimeValue): string =>
+  t.time ? `AstrTimeValue.time('${t.time}')` : t.state === "unavailable" ? `AstrTimeValue.unavailable(${t.note ? `'${t.note}'` : ""})` : `AstrTimeValue.note('${t.note}')`;
+const conditionsReact = (v: Values): string => {
+  const t = conditionsTimes(v);
+  const times = t.cells ? `\n  times={{\n${t.cells.map((c, i) => `    ${CELL_KEYS[i]}: ${reactTimeValue(c)},`).join("\n")}\n  }}` : "";
+  const state = t.state ? `\n  timesState="${t.state}"` : "";
+  const status = t.status ? `\n  timesStatus="${t.status}"${t.statusKind === "unavailable" ? "" : `\n  timesStatusKind="${t.statusKind}"`}` : "";
+  return `<AppConditionsCard\n  title="Tonight"\n  subtitle="${conditionsSubtitle(v)}"\n  cloud={${v.cloud}}${times}${state}${status}\n/>`;
+};
+const conditionsFlutter = (v: Values): string => {
+  const t = conditionsTimes(v);
+  const cells = t.cells ? t.cells.map((c, i) => `\n  ${CELL_KEYS[i]}: ${dartTimeValue(c)},`).join("") : "";
+  const state = t.state ? `\n  timesState: AstrDataState.${t.state},` : "";
+  const status = t.status ? `\n  timesStatus: '${t.status}',${t.statusKind === "unavailable" ? "" : `\n  timesStatusKind: AstrStatusKind.${t.statusKind},`}` : "";
+  return `AstrConditionsCard(\n  title: 'Tonight',\n  subtitle: '${conditionsSubtitle(v)}',\n  cloud: ${v.cloud},${cells}${state}${status}\n)`;
+};
 
 /** Example highlights, brightest first, and tonight's dark span. */
 const HIGHLIGHT_WINDOW = "18:40 – 05:30";
@@ -255,12 +291,16 @@ const CONFIGS: Record<string, Config> = {
     controls: [
       { kind: "segment", key: "night", label: "Night", options: [{ value: "clear", label: "Clear" }, { value: "cloudy", label: "Cloudy" }, { value: "polar", label: "Polar summer" }] },
       { kind: "range", key: "cloud", label: "Cloud cover", min: 0, max: 100, unit: "%" },
-      { kind: "segment", key: "times", label: "Times", options: [{ value: "data", label: "Data" }, { value: "loading", label: "Loading" }, { value: "unavailable", label: "Unavailable" }] },
+      { kind: "segment", key: "times", label: "Times", options: [{ value: "data", label: "Both events" }, { value: "absent", label: "One crossing" }, { value: "whole-day", label: "Stays above" }, { value: "partial", label: "Indeterminate" }, { value: "unsupported", label: "Date not supported" }, { value: "failed", label: "Failed" }, { value: "loading", label: "Loading" }] },
     ],
     initial: { night: "clear", cloud: 12, times: "data" },
-    preview: (v) => <AppConditionsCard title="Tonight" subtitle={conditionsSubtitle(v)} cloud={Number(v.cloud)} times={v.night === "polar" ? { sunrise: "03:40", sunset: "22:18" } : undefined} timesState={v.times as AppTimeCellState} />,
-    react: (v) => `<AppConditionsCard\n  title="Tonight"\n  subtitle="${conditionsSubtitle(v)}"\n  cloud={${v.cloud}}${v.night === "polar" ? '\n  times={{ sunrise: "03:40", sunset: "22:18" }}' : ""}${v.times === "data" ? "" : `\n  timesState="${v.times}"`}\n/>`,
-    flutter: (v) => `AstrConditionsCard(\n  title: 'Tonight',\n  subtitle: '${conditionsSubtitle(v)}',\n  cloud: ${v.cloud},${v.times !== "data" ? `\n  timesState: AstrDataState.${v.times},` : v.night === "polar" ? "\n  sunrise: '03:40', sunset: '22:18', // no moon times: those cells show --:--" : "\n  sunrise: '06:12', sunset: '18:47', moonrise: '21:30', moonset: '08:02',"}\n)`,
+    preview: (v) => {
+      const t = conditionsTimes(v);
+      const times = t.cells ? Object.fromEntries(t.cells.map((c, i) => [CELL_KEYS[i], c])) : undefined;
+      return <AppConditionsCard title="Tonight" subtitle={conditionsSubtitle(v)} cloud={Number(v.cloud)} times={times} timesState={t.state} timesStatus={t.status} timesStatusKind={t.statusKind} />;
+    },
+    react: conditionsReact,
+    flutter: conditionsFlutter,
   },
   "sky-hero": {
     controls: [

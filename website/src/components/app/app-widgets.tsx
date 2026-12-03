@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import "./app-ui.css";
 import { AppButton, AppIconTile, Glyph, type GlyphName } from "./app-icons";
 import { AppSpinner, AppPill, AppRatingBars } from "./app-foundations";
-import { AppBusyAction, AppStatus } from "./app-feedback";
+import { AppBusyAction, AppStatus, type StatusKind } from "./app-feedback";
 import { TIME } from "./tokens";
 
 /** The dark app surface that every widget sits on. */
@@ -252,25 +252,43 @@ export function AppCardPair({ children }: { children: ReactNode }) {
 export type AppTimeCellState = "data" | "loading" | "unavailable";
 
 /**
- * One of the four rise and set cells of the conditions card. A missing time in data is `--:--`: the day has no such
- * event. Loading shows the shared spinner and unavailable says so, so neither reads as "no event".
+ * What one rise or set cell says (`AstrTimeValue`). A time is the event in the place's time zone. A note is a confirmed
+ * answer that has no time, such as "No set today" or "Stays above the horizon", and reads like a time. An unavailable
+ * cell says Unavailable, or its own short reason such as "Date not supported", one type step lower.
  */
-export function AppTimeCell({ label, time, state = "data" }: { label: string; time?: string; state?: AppTimeCellState }) {
+export type AppTimeValue = { time?: string; note?: string; state?: AppTimeCellState };
+
+/**
+ * One rise or set cell: a small label over the local time, or over a confirmed answer without a time (`note`, such as
+ * "No rise today"). Loading shows the shared spinner and unavailable says so, or gives its `note` as the reason, so
+ * neither reads as "no event". The cell is a group named by its label, so a screen reader reads the event with its
+ * outcome. `--:--` remains only for a caller that passes neither a time nor a note.
+ */
+export function AppTimeCell({ label, time, note, state = "data" }: { label: string; time?: string; note?: string; state?: AppTimeCellState }) {
+  const id = useId();
   return (
-    <div className="app-cell">
-      <span className="app-label-sm">{label}</span>
+    <div className="app-cell" role="group" aria-labelledby={id}>
+      <span id={id} className="app-label-sm">{label}</span>
       {state === "loading" ? (
         <AppSpinner />
       ) : state === "unavailable" ? (
-        <span className="app-label-sm">Unavailable</span>
+        <span className="app-label-sm">{note ?? "Unavailable"}</span>
       ) : (
-        <span className="app-label-md">{time ?? "--:--"}</span>
+        <span className="app-label-md">{time ?? note ?? "--:--"}</span>
       )}
     </div>
   );
 }
 
-/** ConditionsCard: headline, the Explore button, the cloud bar and the four time cells. */
+/** The sample day the preview shows: four certified times. */
+const SAMPLE_TIMES = { sunrise: { time: "06:12" }, sunset: { time: "18:47" }, moonrise: { time: "21:30" }, moonset: { time: "08:02" } };
+
+/**
+ * ConditionsCard: headline, the Explore button, the cloud bar and the four time cells. Each cell takes its own value,
+ * so a known time stays beside an absent, pending or unavailable sibling; a cell given no value says Unavailable,
+ * never `--:--`. When no cell has anything to say, `timesStatus` replaces the four cells with one status of
+ * `timesStatusKind` in the same place.
+ */
 export function AppConditionsCard({
   title = "Tonight",
   subtitle = "8 dark hours, moon down",
@@ -278,8 +296,10 @@ export function AppConditionsCard({
   cloudState = "data",
   cloudMessage,
   onCloudRetry,
-  times = { sunrise: "06:12", sunset: "18:47", moonrise: "21:30", moonset: "08:02" },
+  times = SAMPLE_TIMES,
   timesState = "data",
+  timesStatus,
+  timesStatusKind = "unavailable",
 }: {
   title?: string;
   subtitle?: string;
@@ -287,10 +307,17 @@ export function AppConditionsCard({
   cloudState?: "data" | "loading" | "error";
   cloudMessage?: string;
   onCloudRetry?: () => void;
-  times?: { sunrise?: string; sunset?: string; moonrise?: string; moonset?: string };
-  /** The four cells' state: loading while the day's times are calculated, unavailable when that failed. */
+  times?: { sunrise?: AppTimeValue; sunset?: AppTimeValue; moonrise?: AppTimeValue; moonset?: AppTimeValue };
+  /** All four cells at once: loading while the day's times are calculated, unavailable when that failed. Data shows each cell's value. */
   timesState?: AppTimeCellState;
+  /** The one status that stands in for the four cells, such as "Rise and set unavailable" or "Date not supported". */
+  timesStatus?: string;
+  timesStatusKind?: StatusKind;
 }) {
+  const cell = (label: string, value?: AppTimeValue) =>
+    timesState === "data"
+      ? <AppTimeCell label={label} {...(value ?? { state: "unavailable" })} />
+      : <AppTimeCell label={label} state={timesState} />;
   return (
     <div className="app-ui app-card is-conditions">
       <div className="app-card-head">
@@ -301,12 +328,16 @@ export function AppConditionsCard({
         <AppButton size="sm">Explore</AppButton>
       </div>
       <AppCloudBar value={cloud} state={cloudState} message={cloudMessage} onRetry={onCloudRetry} />
-      <div className="app-cells">
-        <AppTimeCell label="SUNRISE" time={times.sunrise} state={timesState} />
-        <AppTimeCell label="SUNSET" time={times.sunset} state={timesState} />
-        <AppTimeCell label="MOONRISE" time={times.moonrise} state={timesState} />
-        <AppTimeCell label="MOONSET" time={times.moonset} state={timesState} />
-      </div>
+      {timesStatus ? (
+        <AppStatus kind={timesStatusKind} title={timesStatus} />
+      ) : (
+        <div className="app-cells">
+          {cell("SUNRISE", times.sunrise)}
+          {cell("SUNSET", times.sunset)}
+          {cell("MOONRISE", times.moonrise)}
+          {cell("MOONSET", times.moonset)}
+        </div>
+      )}
     </div>
   );
 }

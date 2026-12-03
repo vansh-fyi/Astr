@@ -4,8 +4,12 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/providers/astronomy_observer_site_provider.dart';
 import '../../../../core/providers/observer_input_provider.dart';
 import '../../../../core/utils/astr_sky_model.dart';
+import '../../../astronomy/data/jpl_operation_coverage.dart';
+import '../../../astronomy/domain/entities/astronomy_observer_site.dart';
+import '../../../astronomy/domain/entities/astronomy_outcome.dart';
 import '../../../astronomy/domain/entities/celestial_body.dart';
 import '../../../astronomy/domain/entities/moon_phase_info.dart';
 import '../../../astronomy/domain/entities/observing_night.dart';
@@ -40,8 +44,95 @@ DateTime observerCivilDate(AstrContext observer) {
   return DateTime.utc(local.year, local.month, local.day);
 }
 
+/// Whether [observer]'s selected instant falls on the place's own current
+/// civil date at [now]. Both dates are read in the place's IANA zone, never
+/// UTC or the phone's zone. An unresolved zone is not today.
+bool observerIsToday(AstrContext observer, DateTime now) {
+  try {
+    final DateTime selected = observer.localTime;
+    final DateTime current = observerTime(observer.location, now);
+    return selected.year == current.year && selected.month == current.month && selected.day == current.day;
+  } on Object {
+    return false;
+  }
+}
+
+/// The Sun's and the Moon's typed daily events on the observer's civil date
+/// (D-01 to D-03, D-10). Each body is its own operation: a certified crossing,
+/// a confirmed absence, a confirmed whole-day state or an indeterminate slot,
+/// or why the day was not calculated (an unsupported date, a verified height
+/// requirement or a failure). One body never hides the other.
+class DayEventSlots {
+  const DayEventSlots({required this.sun, required this.moon});
+
+  final AstronomyOutcome<DailyAstronomyEvents> sun;
+  final AstronomyOutcome<DailyAstronomyEvents> moon;
+}
+
+/// The typed events' identity: the place, its IANA zone, the effective
+/// WGS84 height and its source, and the place's local calendar date. A change
+/// of any of them is a new key (docs/runtime-contracts.md, Phase 11 position
+/// and Moon phase); a minute tick is not.
+final Provider<ObserverInputKey?> dayEventSlotsInputKeyProvider = Provider<ObserverInputKey?>((Ref ref) {
+  final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
+  final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
+  if (observer == null || site == null) return null;
+  return ObserverInputKey.fromAstronomySite(site,
+      model: 'day-events-v2',
+      effectiveHeight: const JplOperationCoverage().effectiveHeight(site),
+      instant: observerCivilDate(observer),
+      identity: site.timeZoneId);
+});
+
+/// The Sun's and Moon's typed events for the current key, from the qualified
+/// observing boundary. The two bodies are calculated independently, so an
+/// unsupported, indeterminate or failed body keeps its sibling. An exception
+/// that escapes the boundary is a calculation failure without Retry.
+final FutureProvider<CurrentInput<DayEventSlots>> dayEventSlotsResultProvider =
+    FutureProvider<CurrentInput<DayEventSlots>>((Ref ref) async {
+  final ObserverInputKey? key = ref.watch(dayEventSlotsInputKeyProvider);
+  final AstrContext? observer = ref.read(astrContextProvider).asData?.value;
+  final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
+  if (key == null || observer == null || site == null) return const CurrentInput<DayEventSlots>.pending(null);
+  final IQualifiedObservingEphemeris ephemeris = ref.watch(qualifiedObservingEphemerisProvider);
+  Future<AstronomyOutcome<DailyAstronomyEvents>> events(CelestialBody body) async {
+    try {
+      return await ephemeris.dailyEvents(body: body, instant: observer.selectedDate, site: site);
+    } on Object catch (error) {
+      return AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.calculation,
+          recoverable: false, cause: error);
+    }
+  }
+
+  final List<AstronomyOutcome<DailyAstronomyEvents>> bodies =
+      await Future.wait(<Future<AstronomyOutcome<DailyAstronomyEvents>>>[
+    events(CelestialBody.sun),
+    events(CelestialBody.moon),
+  ]);
+  bool complete(AstronomyOutcome<DailyAstronomyEvents> o) =>
+      o is AstronomyComputed<DailyAstronomyEvents> && o.value.isComplete;
+  final Availability availability = bodies.every(complete)
+      ? Availability.available
+      : bodies.any((AstronomyOutcome<DailyAstronomyEvents> o) => o is AstronomyComputed<DailyAstronomyEvents>)
+          ? Availability.partial
+          : bodies.every((AstronomyOutcome<DailyAstronomyEvents> o) => o is AstronomyDateUnsupported<DailyAstronomyEvents>)
+              ? Availability.missingCoverage
+              : Availability.unavailable;
+  return CurrentInput<DayEventSlots>.ready(key, DayEventSlots(sun: bodies[0], moon: bodies[1]),
+      availability: availability);
+});
+
+/// The settled typed events for the current key: a new place, zone, height or
+/// date is pending in the same frame, and a late reply for a superseded key
+/// is never shown under the new one.
+final Provider<CurrentInput<DayEventSlots>> dayEventSlotsStateProvider = Provider<CurrentInput<DayEventSlots>>(
+    (Ref ref) => settledForKey(ref.watch(dayEventSlotsResultProvider), ref.watch(dayEventSlotsInputKeyProvider)));
+
 /// Sunrise, sunset, moonrise and moonset on the observer's civil date, in the
-/// place's time zone. A null time means the calculated day has no such event.
+/// place's time zone, from the coordinate-only compatibility call. A null
+/// time means the calculated day has no such event; an incomplete day fails.
+/// The Atmospherics and celestial detail sheets still read this projection
+/// until their own Phase 11 plans move them to [DayEventSlots].
 class DayEvents extends Equatable {
   const DayEvents({this.sunrise, this.sunset, this.moonrise, this.moonset});
 
