@@ -6,15 +6,31 @@
 // explains itself locally with Retry. No night, a failed night and a pending
 // night stay distinct. The readouts are VISIBILITY (the zone), DARKNESS,
 // HUMIDITY and TEMP; the hourly rows list the night only.
+//
+// Phase 11 (D-03, D-04, D-07, D-10, D-13): the graph's night, the Moon's
+// geometric curve and its certified rise markers are typed outcomes of the
+// qualified boundary, each its own layer. A pending, unsupported or
+// indeterminate rise leaves the curve, the axes, the sibling event and the
+// weather; the night's own outcomes are local statuses with Retry only for a
+// recoverable failure. The four cells are the typed day (AstrEventTimes).
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_glass.dart';
+import 'package:astr/core/design/astr_graph.dart';
 import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_spacing.dart';
 import 'package:astr/core/design/astr_widgets.dart';
+import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
+import 'package:astr/core/engine/ephemeris/ephemeris_time.dart';
+import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
+import 'package:astr/core/engine/ephemeris/spk_type2.dart';
+import 'package:astr/core/engine/ephemeris/topocentric.dart';
 import 'package:astr/core/error/failure.dart';
+import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
 import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
@@ -22,6 +38,7 @@ import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/features/astronomy/domain/repositories/i_astro_engine.dart';
 import 'package:astr/features/astronomy/presentation/providers/astro_engine_provider.dart';
 import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
+import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
@@ -35,6 +52,7 @@ import 'package:astr/features/dashboard/presentation/widgets/atmospherics_sheet.
 import 'package:astr/features/dashboard/presentation/widgets/conditions_graph.dart';
 import 'package:astr/features/dashboard/presentation/widgets/hourly_forecast_list.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -89,22 +107,114 @@ class ZoneFor extends VisibilityNotifier {
   }
 }
 
-/// A night that is missing, failing or never answered; events still work.
-class NightSky extends ControlledSky {
-  NightSky(this.mode);
-  final String mode;
+const AstronomyProvenance scriptedProvenance = AstronomyProvenance(
+    kernelSha256: 'scripted', timeSource: 'scripted', frame: 'scripted', targetIdentity: AstronomyTargetIdentity.bodyCentre);
+
+/// The scripted night of [ControlledSky]: 18:00 to 06:00 UTC from the selected date.
+NightInterval scriptedNight(DateTime instant) {
+  final DateTime d = instant.toUtc();
+  final DateTime start = DateTime.utc(d.year, d.month, d.day, 18);
+  return NightInterval(
+      civilDate: DateTime(d.year, d.month, d.day),
+      frameStart: DateTime.utc(d.year, d.month, d.day, 12),
+      frameEnd: DateTime.utc(d.year, d.month, d.day + 1, 12),
+      start: start,
+      end: start.add(const Duration(hours: 12)),
+      hasSunset: true,
+      hasSunrise: true);
+}
+
+/// A polar-day frame: the Sun does not set.
+AstronomyOutcome<ObservingNight> polarDay(DateTime d) => AstronomyComputed<ObservingNight>(
+    NoNight(
+        civilDate: DateTime(d.year, d.month, d.day),
+        frameStart: DateTime.utc(d.year, d.month, d.day, 12),
+        frameEnd: DateTime.utc(d.year, d.month, d.day + 1, 12)),
+    scriptedProvenance);
+
+/// One typed Moon day starting at [day] (UTC midnight, London in January).
+AstronomyOutcome<DailyAstronomyEvents> moonDay(DateTime day, {required AstronomyEventSlot rise, required AstronomyEventSlot set}) {
+  List<AstronomyCrossing> of(AstronomyEventSlot slot) =>
+      slot is AstronomyEventCrossings ? slot.crossings : const <AstronomyCrossing>[];
+  return AstronomyComputed<DailyAstronomyEvents>(
+      DailyAstronomyEvents(
+          startUtc: day,
+          endUtc: day.add(const Duration(days: 1)),
+          crossings: <AstronomyCrossing>[...of(rise), ...of(set)]
+            ..sort((AstronomyCrossing a, AstronomyCrossing b) => a.utc.compareTo(b.utc)),
+          rise: rise,
+          set: set),
+      scriptedProvenance);
+}
+
+AstronomyEventCrossings rises(List<DateTime> times) => AstronomyEventCrossings(
+    <AstronomyCrossing>[for (final DateTime t in times) AstronomyCrossing(AstronomyCrossingKind.rise, t)]);
+AstronomyEventCrossings sets(List<DateTime> times) => AstronomyEventCrossings(
+    <AstronomyCrossing>[for (final DateTime t in times) AstronomyCrossing(AstronomyCrossingKind.set, t)]);
+
+/// The Moon's scripted geometric altitude over the night: below the horizon
+/// until 21:30 UTC, where it is -0.8°, its standard rise, then climbing.
+double scriptedMoonAltitude(DateTime t) {
+  final int m = t.toUtc().hour * 60 + t.toUtc().minute;
+  final int since = (m - 21 * 60 - 30 + 1440) % 1440;
+  if (since > 9 * 60) return -20;
+  return since == 0 ? -0.8 : since / 6;
+}
+
+/// The sheet's typed sky over [ControlledSky]: the graph's night ([night]
+/// replaces the scripted one), the Moon's geometric curve ([curve] replaces
+/// it) and the Moon's typed days by UTC day of the month ([moonDays], which
+/// also feed the time cells). [nightGate] holds the next typed nights and
+/// [moonGate] the scripted Moon days, so a pending layer can be shown. A place
+/// in [hold] waits for its release, as in [ControlledSky].
+class PlotSky extends ControlledSky {
+  PlotSky({this.night});
+  AstronomyOutcome<ObservingNight>? night;
+  AstronomyOutcome<AstronomyTrajectory>? curve;
+  final Map<int, AstronomyOutcome<DailyAstronomyEvents>> moonDays = <int, AstronomyOutcome<DailyAstronomyEvents>>{};
+  Completer<void>? nightGate;
+  Completer<void>? moonGate;
+  bool nightNeverAnswers = false;
+  int plotNightCalls = 0;
+  int curveCalls = 0;
 
   @override
-  Future<ObservingNight> getObservingNight({required DateTime instant, required double lat, required double long}) {
-    final DateTime d = instant.toUtc();
-    return switch (mode) {
-      'none' => Future<ObservingNight>.value(NoNight(
-          civilDate: DateTime(d.year, d.month, d.day),
-          frameStart: DateTime.utc(d.year, d.month, d.day, 12),
-          frameEnd: DateTime.utc(d.year, d.month, d.day + 1, 12))),
-      'failed' => Future<ObservingNight>.error(StateError('night unavailable')),
-      _ => Completer<ObservingNight>().future,
-    };
+  Future<AstronomyOutcome<ObservingNight>> observingNightAtSite(
+      {required DateTime instant, required AstronomyObserverSite site}) async {
+    plotNightCalls++;
+    final Completer<void>? held = hold[site.latitudeDegrees];
+    if (held != null) await held.future;
+    final Completer<void>? gate = nightGate;
+    if (gate != null) await gate.future;
+    if (nightNeverAnswers) await Completer<void>().future;
+    return night ?? AstronomyComputed<ObservingNight>(scriptedNight(instant), scriptedProvenance);
+  }
+
+  @override
+  Future<AstronomyOutcome<AstronomyTrajectory>> altitudeTrajectory(
+      {required CelestialBody body,
+      required DateTime start,
+      required DateTime end,
+      required AstronomyObserverSite site}) async {
+    curveCalls++;
+    return curve ??
+        AstronomyComputed<AstronomyTrajectory>(
+            AstronomyTrajectory(startUtc: start, endUtc: end, step: const Duration(minutes: 15), samples: <AstronomyAltitudeSample>[
+              for (DateTime t = start; !t.isAfter(end); t = t.add(const Duration(minutes: 15)))
+                (utc: t, altitudeDegrees: scriptedMoonAltitude(t)),
+            ]),
+            scriptedProvenance);
+  }
+
+  @override
+  Future<AstronomyOutcome<DailyAstronomyEvents>> dailyEvents(
+      {required CelestialBody body, required DateTime instant, required AstronomyObserverSite site}) async {
+    final AstronomyOutcome<DailyAstronomyEvents>? scripted =
+        body == CelestialBody.moon ? moonDays[instant.toUtc().day] : null;
+    if (scripted == null) return super.dailyEvents(body: body, instant: instant, site: site);
+    final Completer<void>? gate = moonGate;
+    if (gate != null) await gate.future;
+    return scripted;
   }
 }
 
@@ -144,7 +254,12 @@ const Weather goodWeather =
     Weather(cloudCover: 10, temperatureC: 15, humidity: 60, windSpeedKph: 5, seeingScore: 8, seeingLabel: 'Good');
 
 void main() {
-  setUpAll(tz_data.initializeTimeZones);
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late SpkType2 kernel;
+  setUpAll(() async {
+    tz_data.initializeTimeZones();
+    kernel = await BundledKernel.load(rootBundle);
+  });
 
   late FixedObserver observer;
   late Forecasts forecasts;
@@ -155,16 +270,28 @@ void main() {
     AsyncNotifier<Weather> Function()? weather,
     IAstroEngine? engine,
     VisibilityNotifier Function()? zone,
+    DateTime? now,
+    DateTime? date,
+    double textScale = 1,
+    JplObservingEphemeris? adapter,
   }) async {
     tester.view.physicalSize = const Size(1200, 2600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    observer = FixedObserver(london);
+    observer = date == null ? FixedObserver(london) : FixedObserver(london, date: date, current: false);
     forecasts = Forecasts();
+    final ControlledSky typed = sky ?? PlotSky();
     await tester.pumpWidget(ProviderScope(
       overrides: <Override>[
         astrContextProvider.overrideWith(() => observer),
-        observingEphemerisProvider.overrideWithValue(sky ?? ControlledSky()),
+        if (adapter == null) ...<Override>[
+          observingEphemerisProvider.overrideWithValue(typed),
+          qualifiedObservingEphemerisProvider.overrideWithValue(typed),
+        ] else ...<Override>[
+          observingEphemerisProvider.overrideWithValue(adapter),
+          qualifiedObservingEphemerisProvider.overrideWithValue(adapter),
+        ],
+        if (now != null) observerClockProvider.overrideWithValue(() => now),
         astroEngineProvider.overrideWithValue(engine ?? SheetEngine()),
         visibilityProvider.overrideWith((Ref ref) => zone?.call() ?? ZoneFor(london)),
         weatherProvider.overrideWith(weather as WeatherNotifier Function()? ?? ControlledWeather.new),
@@ -173,9 +300,10 @@ void main() {
           return forecasts.forPlace(place.latitude);
         }),
       ],
-      child: const MaterialApp(
+      child: MaterialApp(
         home: MediaQuery(
-            data: MediaQueryData(disableAnimations: true), child: Scaffold(body: AtmosphericsSheet())),
+            data: MediaQueryData(disableAnimations: true, textScaler: TextScaler.linear(textScale)),
+            child: const Scaffold(body: AtmosphericsSheet())),
       ),
     ));
     await tester.pump();
@@ -197,7 +325,7 @@ void main() {
 
   testWidgets('an open sheet drops the previous place in its first frame and rejects the late reply',
       (WidgetTester tester) async {
-    final ControlledSky sky = ControlledSky();
+    final PlotSky sky = PlotSky();
     late ControlledWeather weather;
     await pumpSheet(tester, sky: sky, weather: () => weather = ControlledWeather());
     forecasts.reply(london);
@@ -270,14 +398,21 @@ void main() {
   });
 
   testWidgets('no night, a failed night and a pending night stay distinct', (WidgetTester tester) async {
-    const String noNight = 'The Sun does not set on this date.';
+    const String noNight = 'No night on this date';
     final Map<String, String> expected = <String, String>{
       'none': noNight,
       'failed': 'Night unavailable',
       'pending': 'Reading the night',
     };
     for (final MapEntry<String, String> mode in expected.entries) {
-      await pumpSheet(tester, sky: NightSky(mode.key), weather: ControlledWeather.new);
+      final PlotSky sky = PlotSky(
+          night: switch (mode.key) {
+        'none' => polarDay(DateTime.utc(2025)),
+        'failed' => const AstronomyFailure<ObservingNight>(AstronomyFailureKind.calculation, recoverable: false),
+        _ => null,
+      })
+        ..nightNeverAnswers = mode.key == 'pending';
+      await pumpSheet(tester, sky: sky, weather: ControlledWeather.new);
       await settle(tester);
       for (final String text in expected.values) {
         expect(find.text(text), text == mode.value ? findsOneWidget : findsNothing, reason: '${mode.key}: $text');
@@ -381,6 +516,296 @@ void main() {
     expect(tester.getTopLeft(close).dx - tester.getTopRight(refresh).dx, AstrSpace.f3);
   });
 
+  group('the graph keeps a valid curve apart from its markers (D-04, D-07)', () {
+    final DateTime jan1 = DateTime.utc(2025);
+    final DateTime jan2 = DateTime.utc(2025, 1, 2);
+    final DateTime now = DateTime.utc(2025, 1, 1, 20);
+    ConditionsGraph graph(WidgetTester tester) => tester.widget<ConditionsGraph>(find.byType(ConditionsGraph));
+    Future<ControlledWeather> withWeather(WidgetTester tester, PlotSky sky) async {
+      late ControlledWeather weather;
+      await pumpSheet(tester, sky: sky, now: now, weather: () => weather = ControlledWeather());
+      weather.requests[london.latitude]!.complete(goodWeather);
+      forecasts.reply(london);
+      await settle(tester);
+      return weather;
+    }
+
+    testWidgets('a valid curve, the sibling moonset and the weather survive an unsupported and an indeterminate moonrise',
+        (WidgetTester tester) async {
+      final PlotSky sky = PlotSky();
+      sky.moonDays[1] = moonDay(jan1,
+          rise: const AstronomyEventIndeterminate(AstronomyEventUncertainty.insufficientExclusion),
+          set: sets(<DateTime>[DateTime.utc(2025, 1, 1, 8, 2)]));
+      sky.moonDays[2] = const AstronomyDateUnsupported<DailyAstronomyEvents>(AstronomyCoverageLimit.earthRotation);
+      await withWeather(tester, sky);
+
+      // The plot: the night's axes, the whole geometric curve, the cloud and
+      // no marker, because neither date certified a rise.
+      expect(find.byType(ConditionsGraph), findsOneWidget);
+      expect(graph(tester).startTime, DateTime.utc(2025, 1, 1, 18));
+      expect(graph(tester).endTime, DateTime.utc(2025, 1, 2, 6));
+      expect(graph(tester).moonCurve, hasLength(49));
+      expect(graph(tester).moonRises, isEmpty);
+      expect(graph(tester).cloudCoverData, isNotEmpty);
+      expect(find.byType(AstrStatus), findsNothing);
+      // The sibling event keeps its time; the cells say why moonrise has none.
+      expect(timeCells(tester).map((AstrTimeCell c) => c.time), <String?>['06:00', '18:00', null, '08:02']);
+      expect(find.text('Moonrise unavailable today'), findsOneWidget);
+      // The weather is its own input.
+      expect(readout(tester, 'TEMP').value, '15°C');
+      // An optional marker is never a reason for a Retry.
+      expect(find.text('Retry'), findsNothing);
+    });
+
+    testWidgets('certified rises on both local dates are kept in order and only inside the night, and a rise below 0° keeps its time',
+        (WidgetTester tester) async {
+      final PlotSky sky = PlotSky();
+      // A near-grazing pair: the Moon rises, sets and rises again in one night.
+      sky.moonDays[1] = moonDay(jan1,
+          rise: rises(<DateTime>[DateTime.utc(2025, 1, 1, 21, 30)]), set: sets(<DateTime>[DateTime.utc(2025, 1, 1, 8, 2)]));
+      sky.moonDays[2] = moonDay(jan2,
+          rise: rises(<DateTime>[DateTime.utc(2025, 1, 2, 4, 50), DateTime.utc(2025, 1, 2, 6, 40)]),
+          set: sets(<DateTime>[DateTime.utc(2025, 1, 2, 2, 10)]));
+      await withWeather(tester, sky);
+
+      expect(graph(tester).moonRises, <DateTime>[DateTime.utc(2025, 1, 1, 21, 30), DateTime.utc(2025, 1, 2, 4, 50)]);
+      // The standard rise at 21:30 is -0.8° geometric: the curve keeps that
+      // value (drawn on the baseline) and the marker keeps its own time.
+      final GraphPoint atRise =
+          graph(tester).moonCurve!.firstWhere((GraphPoint p) => p.time == DateTime.utc(2025, 1, 1, 21, 30));
+      expect(atRise.value, -0.8);
+      expect(graph(tester).moonCurve, hasLength(49));
+      expect(timeCells(tester)[2].time, '21:30');
+    });
+
+    testWidgets('a pending marker leaves the plot drawn, and a late marker for a superseded place is dropped',
+        (WidgetTester tester) async {
+      final PlotSky sky = PlotSky()..moonGate = Completer<void>();
+      sky.moonDays[1] = moonDay(jan1,
+          rise: rises(<DateTime>[DateTime.utc(2025, 1, 1, 21, 30)]), set: sets(<DateTime>[DateTime.utc(2025, 1, 1, 8, 2)]));
+      await withWeather(tester, sky);
+
+      // The night and the curve are in; the Moon days are not.
+      expect(find.byType(ConditionsGraph), findsOneWidget);
+      expect(graph(tester).moonCurve, hasLength(49));
+      expect(graph(tester).moonRises, isEmpty);
+      expect(find.text('Reading the night'), findsNothing);
+
+      // A new place while London's markers are still on their way.
+      sky.hold[delhi.latitude] = Completer<void>();
+      observer.select(delhi);
+      await tester.pump();
+      expect(find.byType(ConditionsGraph), findsNothing);
+      expect(find.text('Reading the night'), findsOneWidget);
+      // London's late markers arrive: nothing of London is drawn.
+      sky.moonGate!.complete();
+      await settle(tester);
+      expect(find.byType(ConditionsGraph), findsNothing);
+
+      // Delhi's own night, curve and marker.
+      sky.release(delhi.latitude);
+      await settle(tester);
+      expect(find.byType(ConditionsGraph), findsOneWidget);
+      expect(graph(tester).location, delhi);
+      expect(graph(tester).moonRises, <DateTime>[DateTime.utc(2025, 1, 1, 21, 30)]);
+    });
+
+    testWidgets('a missing Moon curve on a valid night keeps the axes, the cloud and the certified marker with one pill',
+        (WidgetTester tester) async {
+      final PlotSky sky = PlotSky()
+        ..curve = const AstronomyDateUnsupported<AstronomyTrajectory>(AstronomyCoverageLimit.kernel);
+      sky.moonDays[1] = moonDay(jan1,
+          rise: rises(<DateTime>[DateTime.utc(2025, 1, 1, 21, 30)]), set: sets(<DateTime>[DateTime.utc(2025, 1, 1, 8, 2)]));
+      await withWeather(tester, sky);
+
+      expect(find.byType(ConditionsGraph), findsOneWidget);
+      expect(graph(tester).moonCurve, isNull);
+      expect(graph(tester).moonRises, <DateTime>[DateTime.utc(2025, 1, 1, 21, 30)]);
+      expect(graph(tester).cloudCoverData, isNotEmpty);
+      expect(find.widgetWithText(AstrPill, 'Moon altitude not supported for this date'), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
+    });
+
+    testWidgets('a recoverable Moon curve failure retries the curve alone', (WidgetTester tester) async {
+      final PlotSky sky = PlotSky()
+        ..curve = AstronomyFailure<AstronomyTrajectory>(AstronomyFailureKind.kernelLoad,
+            recoverable: true, cause: StateError('kernel read'));
+      await withWeather(tester, sky);
+      expect(find.widgetWithText(AstrPill, 'Moon altitude unavailable'), findsOneWidget);
+      final Finder retry = find.byWidgetPredicate((Widget w) => w is AstrBusyAction && w.label == 'Retry');
+      expect(retry, findsOneWidget);
+
+      final int nights = sky.plotNightCalls;
+      final int events = sky.eventCalls;
+      sky.curve = null;
+      await tester.tap(retry);
+      await settle(tester);
+      expect(sky.plotNightCalls, nights);
+      expect(sky.eventCalls, events);
+      expect(graph(tester).moonCurve, hasLength(49));
+      expect(find.text('Moon altitude unavailable'), findsNothing);
+      expect(retry, findsNothing);
+    });
+  });
+
+  group('the production adapter', () {
+    // London, 17 January 2025: the night runs 16:23 to 07:55 UTC and the Moon
+    // rises at 20:37:55 UTC, below 0° geometric at its standard altitude; it
+    // sets at 09:46 UTC. The 15-minute curve samples fall at 20:23:50 and
+    // 20:38:50, so a failed Moon geometry from 20:30 to 20:38 leaves the curve
+    // whole and the rise between them uncertified.
+    final DateTime selected = DateTime.utc(2025, 1, 17, 20);
+    double tdb(DateTime t) => EphemerisTime.utcToTdbSeconds(t, LeapSeconds.at(t).offset);
+    JplObservingEphemeris adapter({bool failRise = false}) => JplObservingEphemeris(
+        loadKernel: () async => kernel,
+        evaluateBody: (TopocentricFrame frame, int target) {
+          if (failRise &&
+              target == 301 &&
+              frame.tdb >= tdb(DateTime.utc(2025, 1, 17, 20, 30)) &&
+              frame.tdb <= tdb(DateTime.utc(2025, 1, 17, 20, 38))) {
+            throw StateError('Geometry unavailable');
+          }
+          return frame.body(target);
+        });
+    ConditionsGraph graph(WidgetTester tester) => tester.widget<ConditionsGraph>(find.byType(ConditionsGraph));
+    Future<void> pumpReal(WidgetTester tester, JplObservingEphemeris jpl) async {
+      late ControlledWeather weather;
+      await pumpSheet(tester, date: selected, adapter: jpl, weather: () => weather = ControlledWeather());
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      for (int i = 0; i < 40 && find.byType(ConditionsGraph).evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump();
+      }
+      for (int i = 0; i < 20; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      weather.requests[london.latitude]!.complete(goodWeather);
+      forecasts.reply(london);
+      await settle(tester);
+    }
+
+    testWidgets('a certified moonrise inside the night is drawn at its time on the geometric curve',
+        (WidgetTester tester) async {
+      await pumpReal(tester, adapter());
+      expect(graph(tester).moonCurve, isNotEmpty);
+      expect(graph(tester).moonRises, hasLength(1));
+      final DateTime rise = graph(tester).moonRises.single;
+      expect(rise.difference(DateTime.utc(2025, 1, 17, 20, 37, 56)).inSeconds.abs(), lessThan(2));
+      // The next local date's rise, 21:49 on the 18th, is after the night.
+      expect(rise.isAfter(graph(tester).startTime) && rise.isBefore(graph(tester).endTime), isTrue);
+      expect(timeCells(tester)[2].time, '20:37');
+    });
+
+    testWidgets('an uncertified moonrise leaves the whole curve, the moonset and the weather', (WidgetTester tester) async {
+      await pumpReal(tester, adapter(failRise: true));
+      // The curve is a whole-night claim and none of its samples failed.
+      final ConditionsGraph shown = graph(tester);
+      expect(shown.moonCurve!.first.time.isAtSameMomentAs(shown.startTime), isTrue);
+      expect(shown.moonCurve!.last.time.isAtSameMomentAs(shown.endTime), isTrue);
+      expect(shown.moonRises, isEmpty);
+      expect(find.descendant(of: find.byType(AstrGraphFrame), matching: find.byType(AstrStatus)), findsNothing);
+      expect(timeCells(tester)[2].time, isNull);
+      expect(timeCells(tester)[3].time, '09:46');
+      expect(find.text('Moonrise unavailable on this date'), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
+      expect(readout(tester, 'TEMP').value, '15°C');
+    });
+  });
+
+  group('the night is a local status (D-03, D-10, D-13)', () {
+    final DateTime now = DateTime.utc(2025, 1, 1, 20);
+    Finder retry() => find.byWidgetPredicate((Widget w) => w is AstrBusyAction && w.label == 'Retry');
+    final Map<String, (AstronomyOutcome<ObservingNight>, String, String?, bool)> outcomes =
+        <String, (AstronomyOutcome<ObservingNight>, String, String?, bool)>{
+      'polar day': (
+        polarDay(DateTime.utc(2025)),
+        'No night on this date',
+        'The Sun does not set here on this date, so there is no night to plot.',
+        false
+      ),
+      'unsupported date': (
+        const AstronomyDateUnsupported<ObservingNight>(AstronomyCoverageLimit.earthRotation),
+        'Date not supported',
+        null,
+        false
+      ),
+      'height required': (const AstronomyVerifiedHeightRequired<ObservingNight>(), 'Verified observer height required', null, false),
+      'failure': (
+        const AstronomyFailure<ObservingNight>(AstronomyFailureKind.calculation, recoverable: false),
+        'Night unavailable',
+        'The graph could not be calculated for this place and night.',
+        false
+      ),
+      'recoverable failure': (
+        AstronomyFailure<ObservingNight>(AstronomyFailureKind.kernelLoad, recoverable: true, cause: StateError('kernel read')),
+        'Night unavailable',
+        'The graph could not be calculated for this place and night.',
+        true
+      ),
+    };
+    for (final MapEntry<String, (AstronomyOutcome<ObservingNight>, String, String?, bool)> o in outcomes.entries) {
+      testWidgets('${o.key}: its own words in the graph frame, ${o.value.$4 ? 'with' : 'without'} Retry, and the rest stays',
+          (WidgetTester tester) async {
+        late ControlledWeather weather;
+        await pumpSheet(tester, sky: PlotSky(night: o.value.$1), now: now, weather: () => weather = ControlledWeather());
+        weather.requests[london.latitude]!.complete(goodWeather);
+        forecasts.reply(london);
+        await settle(tester);
+
+        expect(find.byType(ConditionsGraph), findsNothing);
+        expect(find.ancestor(of: find.text(o.value.$2), matching: find.byType(AstrGraphFrame)), findsOneWidget);
+        if (o.value.$3 case final String detail) expect(find.text(detail), findsOneWidget);
+        for (final (AstronomyOutcome<ObservingNight>, String, String?, bool) other in outcomes.values) {
+          if (other.$2 != o.value.$2) expect(find.text(other.$2), findsNothing, reason: other.$2);
+        }
+        expect(retry(), o.value.$4 ? findsOneWidget : findsNothing);
+        // The day's times, the weather and the zone do not depend on the night.
+        expect(timeCells(tester).map((AstrTimeCell c) => c.time), <String>['06:00', '18:00', '06:00', '18:00']);
+        expect(readout(tester, 'TEMP').value, '15°C');
+        expect(readout(tester, 'VISIBILITY').state, AstrDataState.data);
+        expect(observer.state.requireValue.selectedDate, DateTime.utc(2025, 1, 1, 20));
+      });
+    }
+
+    testWidgets('a recoverable failure: one busy Retry runs the night again and recovers quietly',
+        (WidgetTester tester) async {
+      final PlotSky sky = PlotSky(
+          night: AstronomyFailure<ObservingNight>(AstronomyFailureKind.kernelLoad,
+              recoverable: true, cause: StateError('kernel read')));
+      await pumpSheet(tester, sky: sky, now: now);
+      forecasts.reply(london);
+      await settle(tester);
+      expect(retry(), findsOneWidget);
+
+      final int nights = sky.plotNightCalls;
+      final int events = sky.eventCalls;
+      sky
+        ..night = null
+        ..nightGate = Completer<void>();
+      await tester.tap(retry());
+      await tester.pump();
+      // Busy: the words and the Retry stay in place, disabled, in progress.
+      expect(tester.widget<AstrBusyAction>(retry()).busy, isTrue);
+      expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
+      expect(find.text('Night unavailable'), findsOneWidget);
+      await tester.tap(retry(), warnIfMissed: false);
+      await tester.pump();
+      expect(sky.plotNightCalls, nights + 1);
+
+      sky.nightGate!.complete();
+      await settle(tester);
+      // The plot replaces the status; nothing announces success.
+      expect(find.byType(ConditionsGraph), findsOneWidget);
+      expect(find.text('Night unavailable'), findsNothing);
+      expect(retry(), findsNothing);
+      expect(sky.plotNightCalls, nights + 1);
+      // Only the night's own operations ran again: the markers' two Moon
+      // days, not the day's times.
+      expect(sky.eventCalls, events + 2);
+    });
+  });
+
   group('the hourly list is given the night', () {
     // The scripted night runs 18:00 to 06:00 UTC; the forecast holds 18:00 to
     // 08:00 (fifteen hours), so only twelve of them are in the night.
@@ -403,7 +828,14 @@ void main() {
 
     for (final String mode in <String>['none', 'failed', 'pending']) {
       testWidgets('a $mode night passes null', (WidgetTester tester) async {
-        await pumpSheet(tester, sky: NightSky(mode));
+        final PlotSky sky = PlotSky(
+            night: switch (mode) {
+          'none' => polarDay(DateTime.utc(2025)),
+          'failed' => const AstronomyFailure<ObservingNight>(AstronomyFailureKind.calculation, recoverable: false),
+          _ => null,
+        })
+          ..nightNeverAnswers = mode == 'pending';
+        await pumpSheet(tester, sky: sky);
         forecasts.reply(london);
         await settle(tester);
         expect(given(tester), isNull);
