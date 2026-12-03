@@ -1,6 +1,7 @@
 // JplAstroEngine on the bundled DE442s: magnitudes and the Moon's phase angle
 // against Astronomy Engine (formula parity; different ephemerides), Moon
 // illumination against CSPICE, and positions from the validated chain.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,18 +10,24 @@ import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/astronomy_observer_site_provider.dart';
+import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/astronomy/data/jpl_astro_engine.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/data/jpl_operation_coverage.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
 import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
+import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/features/astronomy/domain/repositories/i_astro_engine.dart';
+import 'package:astr/features/astronomy/presentation/providers/astro_engine_provider.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/domain/entities/observer_elevation.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
+import 'package:astr/features/dashboard/presentation/providers/home_facts_provider.dart';
+import 'package:astr/features/dashboard/presentation/providers/night_window_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,6 +51,11 @@ class _TestObserver extends AstrContextNotifier {
         selectedDate: DateTime.utc(2026, 7, 15, 20),
         location: const GeoLocation(latitude: 51.48, longitude: 0),
       );
+
+  void select(GeoLocation location) {
+    final AstrContext current = state.requireValue;
+    state = AsyncData<AstrContext>(current.copyWith(location: location, generation: current.generation + 1));
+  }
 }
 
 void main() {
@@ -222,6 +234,85 @@ void main() {
     final CelestialPosition position =
         _right(await sut.getPositionForSite(body: CelestialBody.moon, time: context.selectedDate, site: site));
     expect(position.provenance?.height, isA<AssumedEllipsoidalHeight>());
+  });
+
+  test('the active provider uses the current site while geocentric phase and pending night stay independent', () async {
+    const AstronomySiteCoordinates london = (latitude: 51.48, longitude: 0);
+    const VerifiedEllipsoidalHeight lower = VerifiedEllipsoidalHeight(metres: 40, source: 'Local WGS84 survey');
+    const VerifiedEllipsoidalHeight upper = VerifiedEllipsoidalHeight(metres: 4205, source: 'Local WGS84 survey');
+    const VerifiedEllipsoidalHeight revised = VerifiedEllipsoidalHeight(metres: 4205, source: 'Revised WGS84 survey');
+    final StateProvider<VerifiedEllipsoidalHeight?> londonHeight =
+        StateProvider<VerifiedEllipsoidalHeight?>((Ref ref) => lower);
+    final Completer<ObservingNight> night = Completer<ObservingNight>();
+    final ProviderContainer container = ProviderContainer(overrides: <Override>[
+      astrContextProvider.overrideWith(_TestObserver.new),
+      nightWindowProvider.overrideWith((Ref ref) => night.future),
+      verifiedAstronomyHeightProvider(london).overrideWith((Ref ref) => ref.watch(londonHeight)),
+    ]);
+    addTearDown(container.dispose);
+
+    final AstrContext original = await container.read(astrContextProvider.future);
+    expect(container.read(nightWindowProvider).isLoading, isTrue);
+    final IQualifiedAstroEngine engine = container.read(qualifiedAstroEngineProvider);
+    expect(engine, same(container.read(astroEngineProvider)));
+    final DateTime utc = original.selectedDate.toUtc();
+    const JplOperationCoverage coverage = JplOperationCoverage();
+    AstronomyObserverSite currentSite() => container.read(astronomyObserverSiteProvider)!;
+    ObserverInputKey inputKeyFor(AstronomyObserverSite site) => ObserverInputKey.fromAstronomySite(
+          site,
+          model: 'phase-11-moon-position',
+          effectiveHeight: coverage.effectiveHeight(site),
+          instant: utc,
+        );
+    Future<CelestialPosition> position(AstronomyObserverSite site) async =>
+        _right(await engine.getPositionForSite(body: CelestialBody.moon, time: utc, site: site));
+
+    final ObserverInputKey phaseKey = container.read(moonPhaseInputKeyProvider)!;
+    final CurrentInput<MoonPhaseInfo> phase = await container.read(moonPhaseResultProvider.future);
+    expect(phase.value?.provenance?.earthRotation, isNull);
+    expect(phase.value?.illumination, inInclusiveRange(0, 1));
+
+    final AstronomyObserverSite firstSite = currentSite();
+    expect(firstSite.timeZoneId, 'Europe/London');
+    final ObserverInputKey firstKey = inputKeyFor(firstSite);
+    final Future<CelestialPosition> firstRequest = position(firstSite);
+    container.read(londonHeight.notifier).state = upper;
+    final AstronomyObserverSite higherSite = currentSite();
+    final ObserverInputKey higherKey = inputKeyFor(higherSite);
+    final CelestialPosition first = await firstRequest;
+    final CelestialPosition higher = await position(higherSite);
+    expect(first.provenance?.height, lower);
+    expect(higher.provenance?.height, upper);
+    expect(higher.altitude, isNot(first.altitude));
+    expect(higherKey.latitude, firstKey.latitude);
+    expect(higherKey.longitude, firstKey.longitude);
+    expect(higherKey, isNot(firstKey));
+    final CurrentInput<CelestialPosition> pending =
+        CurrentInput<CelestialPosition>.ready(firstKey, first).forKey(higherKey);
+    expect(pending.key, higherKey);
+    expect(pending.isLoading, isTrue);
+    expect(pending.value, isNull);
+
+    container.read(londonHeight.notifier).state = revised;
+    final AstronomyObserverSite revisedSite = currentSite();
+    final CelestialPosition revisedPosition = await position(revisedSite);
+    expect(inputKeyFor(revisedSite), isNot(higherKey));
+    expect(revisedPosition.altitude, higher.altitude);
+    expect(revisedPosition.provenance?.height, revised);
+
+    (container.read(astrContextProvider.notifier) as _TestObserver)
+        .select(const GeoLocation(latitude: 28.6, longitude: 77.2));
+    final AstronomyObserverSite moved = currentSite();
+    expect((await container.read(astrContextProvider.future)).generation, original.generation + 1);
+    expect(moved.timeZoneId, 'Asia/Kolkata');
+    expect(moved.verifiedHeight, isNull);
+    final CelestialPosition fallback = await position(moved);
+    expect(fallback.provenance?.height, isA<AssumedEllipsoidalHeight>());
+    expect(inputKeyFor(moved).astronomyHeight, fallback.provenance?.height);
+    expect(container.read(moonPhaseInputKeyProvider), phaseKey);
+    expect(await container.read(moonPhaseResultProvider.future), same(phase));
+    expect(container.read(nightWindowProvider).isLoading, isTrue);
+    expect(night.isCompleted, isFalse);
   });
 
   test('magnitudes and the Moon phase angle match Astronomy Engine', () async {
