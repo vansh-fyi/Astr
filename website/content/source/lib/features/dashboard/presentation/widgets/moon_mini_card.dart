@@ -17,13 +17,18 @@ import '../providers/home_facts_provider.dart';
 /// The phase is geocentric, so it never waits for the place's typed rise and
 /// set times or its observer height: an unsupported, indeterminate or failed
 /// day of Moon events leaves the phase in place, and the Moon's events are
-/// the conditions card's and the celestial sheet's (D-01 to D-03, D-10). When
-/// the phase itself is missing the card says why in its own pill: "Moon phase
-/// not supported for this date" for a date outside the qualified range, with
-/// no Retry, and "Moon phase unavailable" for a failure. Only a failure that a
-/// new attempt can fix, such as a kernel that could not be read, offers a
-/// Retry; it reruns the same hour's phase, busy and disabled until the reply,
-/// and the moon replaces the pill quietly.
+/// the conditions card's and the celestial sheet's (D-01 to D-03, D-10). While
+/// the phase is calculated the card pulses a decorative crescent beside its
+/// spinner. When the phase itself is missing the card dims the new moon and
+/// says why in its pill, in short words heard in full: "Not supported" ("Moon
+/// phase not supported for this date") for a date outside the qualified
+/// range, with no Retry, and "Not available" ("Moon phase not available") for
+/// a failure. Only a failure that a new attempt can fix, such as a kernel that
+/// could not be read, offers a Retry on the dimmed moon; it reruns the same
+/// hour's phase, busy and disabled until the reply, and the moon replaces the
+/// pill quietly. Home's pull-to-refresh reruns the phase only when it
+/// re-acquires a current or last-known place, never for a chosen place, so the
+/// card keeps its own Retry.
 class MoonMiniCard extends ConsumerWidget {
   const MoonMiniCard({super.key, required this.moon});
 
@@ -38,10 +43,12 @@ class MoonMiniCard extends ConsumerWidget {
       // is the busy state, so the Retry stays in place, disabled, until the
       // reply.
       final bool retryable = phaseRetryable(moon);
+      final ({String note, String spoken}) why = phaseNote(moon);
       return AstrMoonCard(
         angle: 0,
         state: AstrDataState.unavailable,
-        note: phaseNote(moon),
+        note: why.note,
+        spoken: why.spoken,
         onRetry: retryable ? () => retryPhase(ref) : null,
         retryBusy: retryable && ref.watch(moonPhaseResultProvider).isLoading,
       );
@@ -49,12 +56,14 @@ class MoonMiniCard extends ConsumerWidget {
     return AstrMoonCard(angle: phase.phaseAngle, illumination: phase.illumination);
   }
 
-  /// Why the phase is missing, in the card's pill: a date outside the
-  /// qualified range (D-03, D-12) is not supported; anything else is
-  /// unavailable. The phase never needs a verified observer height.
-  static String phaseNote(CurrentInput<MoonPhaseInfo> moon) => moon.error is AstroDateUnsupportedFailure
-      ? 'Moon phase not supported for this date'
-      : 'Moon phase unavailable';
+  /// Why the phase is missing, in the card's pill: short words, and what a
+  /// screen reader hears in full. A date outside the qualified range (D-03,
+  /// D-12) is not supported; anything else is not available. The phase never
+  /// needs a verified observer height.
+  static ({String note, String spoken}) phaseNote(CurrentInput<MoonPhaseInfo> moon) =>
+      moon.error is AstroDateUnsupportedFailure
+          ? (note: 'Not supported', spoken: 'Moon phase not supported for this date')
+          : (note: 'Not available', spoken: 'Moon phase not available');
 
   /// Whether the phase can be retried: its calculation failed in a way a new
   /// attempt can fix (T-11-09). An unsupported date, a calculation that would

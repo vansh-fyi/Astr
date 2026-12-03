@@ -9,7 +9,7 @@ export const meta = {
 <DocSection id="implementation" title="Implementation">
 <CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrPill"]} />}>
 <ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppPill"]} />
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-zone-pill", ".app-zone-pill.is-quiet", ".app-zone-pill.is-compact", ".app-zone-pill.is-compact.is-quiet", ".app-zone-pill.is-info", ".app-zone-pill.is-info > svg", ".app-zone-pill.is-info > span"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-zone-pill", ".app-zone-pill.is-quiet", ".app-zone-pill.is-compact", ".app-zone-pill.is-compact.is-quiet", ".app-zone-pill.is-info", ".app-zone-pill.is-info > svg", ".app-zone-pill.is-info > span", ".app-busy-note, .app-sr-only"]} />
 </CodeTabs>
 A pill is a label, not a button. The compact form is the badge at the end of a readout's head: it keeps the type step -2 at its own leading (10 times 2, 20, the same as the head row's label line), so the card keeps its height; it has no vertical padding and its hairline is drawn outside its box, so the border adds nothing to the height. Quiet means the value is not known; use words such as “No data” rather than an invented value.
 
@@ -21,6 +21,7 @@ The info form is one plain statement about the content above it, never inside it
   ["compact = false", "compact = false", "The readout-head form: no vertical padding, --spacing-f5 across, stroke outside."],
   ["info = false", "info = false", "The statement form: the info mark before the words, which may wrap. Used quiet, under the content it explains. One pill holds every statement, joined with a middle dot."],
   ["id", "none", "React only: lets the content it explains, and a Retry beside it, point at it with aria-describedby."],
+  ["spoken", "spoken", "What assistive technology reads in place of short words that need their context, never drawn: the Moon card's Not supported is heard as Moon phase not supported for this date. On the web the words are hidden from it and spoken is read (.app-sr-only); in Flutter it is the text's semanticsLabel. Omit it when the words say it all."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
   ["Padding and shape", "--spacing-f8, --spacing-f3, --radius-full", "AstrSpace.f8, f3; StadiumBorder", "Visibility card, readout badges, pinned places and object details"],
@@ -29,6 +30,7 @@ The info form is one plain statement about the content above it, never inside it
   ["Compact", "step -2 at its own leading; padding 0 --spacing-f5; stroke outside (shadow --spacing-f1)", "AstrText.micro at its natural height; zero vertical padding; AstrSpace.f5; outside stroke", "Visibility readout badge"],
   ["Quiet", "--track, --hair-strong, --c-muted", "AstrRoles.track, hairStrong, muted", "Unknown zone"],
   ["Info", "the info-circle glyph at --spacing-f13 in currentColor, --spacing-f5 gap; white-space normal, up to 100% wide", "CupertinoIcons.info_circle at AstrSpace.f13 in the text colour, excluded from semantics; Row spacing AstrSpace.f5; the text wraps", "The conditions card's times note"],
+  ["Spoken", ".app-sr-only: absolutely placed, --spacing-f1 square, clipped (with .app-busy-note)", "Text.semanticsLabel", "The Moon card's unavailable pill"],
 ]} /></DocSection>
 
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">

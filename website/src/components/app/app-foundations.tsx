@@ -40,13 +40,16 @@ export function AppSpinner({ still = false, shape = "ring", logo = "/astr-mark.p
 /**
  * Pill. `compact` is the form at the end of a readout head: its own line height, no vertical padding, the stroke outside.
  * `info` is a plain statement about the content above it, such as "Moonset unavailable today": the info mark before the
- * words, which may wrap. The mark is hidden from assistive technology, so the words are read alone.
+ * words, which may wrap. The mark is hidden from assistive technology, so the words are read alone. `spoken` is what
+ * assistive technology reads in place of short words that need their context, such as "Moon phase not supported for
+ * this date" for "Not supported": the words are drawn and hidden from it, and `spoken` is read and not drawn.
  */
-export function AppPill({ text, quiet = false, compact = false, info = false, id }: { text: string; quiet?: boolean; compact?: boolean; info?: boolean; id?: string }) {
+export function AppPill({ text, quiet = false, compact = false, info = false, id, spoken }: { text: string; quiet?: boolean; compact?: boolean; info?: boolean; id?: string; spoken?: string }) {
   const classes = `app-ui app-zone-pill${quiet ? " is-quiet" : ""}${compact ? " is-compact" : ""}${info ? " is-info" : ""}`;
+  const words = spoken ? <><span aria-hidden="true">{text}</span><span className="app-sr-only">{spoken}</span></> : text;
   return info
-    ? <span id={id} className={classes}><Glyph name="info-circle" /><span>{text}</span></span>
-    : <span id={id} className={classes}>{text}</span>;
+    ? <span id={id} className={classes}><Glyph name="info-circle" /><span>{words}</span></span>
+    : <span id={id} className={classes}>{words}</span>;
 }
 
 export function AppRatingBars({ lit, count = 5 }: { lit: number; count?: number }) {

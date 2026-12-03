@@ -64,7 +64,7 @@
 .app-card.is-conditions { width: min(100%, var(--container-f377)); gap: var(--spacing-f13); }
 /* The event times (AppEventTimes): the four cells and, under them, the note, one card gap (f13) apart, in the conditions card or alone in a sheet. */
 .app-event-times { display: grid; gap: var(--spacing-f13); }
-/* The note row: a quiet info pill, centred, under the four cells or in the moon card's body. A Retry for a recoverable failure sits beside the pill, one card gap (f13) away, and wraps under it, still centred, when the two do not fit on one line (large text, a narrow card, the moon card). */
+/* The note row: a quiet info pill, centred, under the four cells. A Retry for a recoverable failure sits beside the pill, one card gap (f13) away, and wraps under it, still centred, when the two do not fit on one line (large text, a narrow card). */
 .app-times-note { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--spacing-f13); min-width: 0; }
 .app-card-head { display: flex; justify-content: space-between; align-items: center; gap: var(--spacing-f8); }
 
@@ -242,8 +242,19 @@
 
 /* Moon card */
 .app-moon-body { flex: 1; display: grid; place-items: center; min-height: 0; }
+/* The moon slot holds one artwork; a Retry for a recoverable failure sits on the dimmed new moon, in the same cell. */
+.app-moon-body > * { grid-area: 1 / 1; }
 .app-moon-img { width: var(--spacing-f89); height: var(--spacing-f89); object-fit: contain; }
+/* Unavailable: the new moon at the disabled role's opacity, Mag 2, decorative. */
+.app-moon-img.is-dim { opacity: var(--mag-2); }
+/* Loading: the waning crescent pulses between Mag 3 and Mag 1, f144 each way on the orbit in-out curve (a change between two resting states, an ambient loop), and rests at Mag 2 under reduced motion. */
+.app-moon-img.is-pulse { opacity: var(--mag-2); animation: app-moon-pulse var(--time-f144) var(--ease-orbit-in-out) infinite alternate; }
+@keyframes app-moon-pulse { from { opacity: var(--mag-3); } to { opacity: var(--mag-1); } }
+@media (prefers-reduced-motion: reduce) { .app-moon-img.is-pulse { animation: none; } }
 .app-moon-name { text-align: center; }
+/* Unavailable: the pill takes the name's place, centred on the name's line, so the dimmed moon keeps the moon's place. */
+.app-moon-name.is-note { position: relative; }
+.app-moon-name.is-note > .app-zone-pill { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: max-content; }
 
 /* Sky state tile: the backdrop at magnitude five (10 percent) under a wash of the accent. */
 .app-state {
@@ -571,7 +582,8 @@
 .app-busy-action { display: inline-flex; position: relative; }
 /* One scale wider than the compact button (spacing.mdx: f55 to f89), a proposal for owner review. */
 .app-busy-action .app-button { min-width: var(--spacing-f89); justify-content: center; }
-.app-busy-note { position: absolute; width: var(--spacing-f1); height: var(--spacing-f1); overflow: hidden; clip-path: inset(var(--spacing-f1)); white-space: nowrap; }
+/* Read by assistive technology, never drawn: the busy note, and a pill's spoken words. */
+.app-busy-note, .app-sr-only { position: absolute; width: var(--spacing-f1); height: var(--spacing-f1); overflow: hidden; clip-path: inset(var(--spacing-f1)); white-space: nowrap; }
 .app-error-mark { color: var(--c-error); font-weight: 700; }
 .app-toast { display: flex; align-items: center; gap: var(--spacing-f8); max-width: var(--container-f377); padding: var(--spacing-f13) var(--spacing-f21); border-radius: calc(var(--radius-f34) * 2); border: var(--spacing-f1) solid var(--hair-strong); background: var(--sheen), var(--fill); backdrop-filter: blur(var(--spacing-f13)); }
 .app-toast-message { flex: 1; min-width: 0; overflow-wrap: anywhere; }

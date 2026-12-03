@@ -179,31 +179,32 @@ const moonAngle = (v: Values): number => {
   return v.side === "waning" ? (360 - a) % 360 : a;
 };
 /**
- * One example Moon card for each state. Unavailable says why in the pill: an unsupported date has no Retry, a failure
- * that a new attempt can fix (the kernel could not be read) has one, and a failure that would fail again has none.
- * The phase is geocentric, so a missing observer height never withholds it.
+ * One example Moon card for each state. Loading pulses a decorative waning crescent beside the spinner. Unavailable
+ * dims the new moon and says why in the pill, in short words with the full meaning spoken: an unsupported date has no
+ * Retry, a failure that a new attempt can fix (the kernel could not be read) has one on the dimmed moon, and a failure
+ * that would fail again has none. The phase is geocentric, so a missing observer height never withholds it.
  */
-type MoonExample = { state: "data" | "loading" | "unavailable"; note?: string; retry?: boolean };
+type MoonExample = { state: "data" | "loading" | "unavailable"; note?: string; spoken?: string; retry?: boolean };
 const moonExample = (v: Values): MoonExample => {
   switch (v.state) {
     case "loading": return { state: "loading" };
-    case "unsupported": return { state: "unavailable", note: "Moon phase not supported for this date" };
-    case "failed": return { state: "unavailable", note: "Moon phase unavailable", retry: true };
-    case "failed-final": return { state: "unavailable", note: "Moon phase unavailable" };
+    case "unsupported": return { state: "unavailable", note: "Not supported", spoken: "Moon phase not supported for this date" };
+    case "failed": return { state: "unavailable", note: "Not available", spoken: "Moon phase not available", retry: true };
+    case "failed-final": return { state: "unavailable", note: "Not available", spoken: "Moon phase not available" };
     default: return { state: "data" };
   }
 };
 const moonReact = (v: Values): string => {
   const m = moonExample(v);
   const state = m.state === "data" ? "" : `\n  state="${m.state}"`;
-  const note = m.note ? `\n  note="${m.note}"` : "";
+  const note = m.note ? `\n  note="${m.note}"\n  spoken="${m.spoken}"` : "";
   const retry = m.retry ? `\n  onRetry={retry}${v.busy ? "\n  retryBusy" : ""}` : "";
   return `<AppMoonCard\n  angle={${moonAngle(v)}}\n  illumination={${Number(v.lit) / 100}}${state}${note}${retry}\n/>`;
 };
 const moonFlutter = (v: Values): string => {
   const m = moonExample(v);
   const state = m.state === "data" ? "" : `\n  state: AstrDataState.${m.state},`;
-  const note = m.note ? `\n  note: '${m.note}',` : "";
+  const note = m.note ? `\n  note: '${m.note}',\n  spoken: '${m.spoken}',` : "";
   const retry = m.retry ? `\n  onRetry: retry,${v.busy ? "\n  retryBusy: true," : ""}` : "";
   return `AstrMoonCard(\n  angle: ${moonAngle(v)},\n  illumination: ${Number(v.lit) / 100},${state}${note}${retry}\n)${m.state === "data" ? ` // ${moonPhase(moonAngle(v)).label}` : ""}`;
 };
@@ -211,8 +212,8 @@ const moonFlutter = (v: Values): string => {
 /**
  * The Moon card preview. A recoverable failure's Retry works: pressed, it stays in place with its label and the pill,
  * disabled and announced as in progress, until an example phase arrives after TIME.f144 (a stand-in for the
- * calculation, not a motion step). The moon then replaces the pill and the Retry quietly. With Retry in progress on,
- * the busy state is held for inspection.
+ * calculation, not a motion step). The moon then replaces the dimmed new moon, the pill and the Retry quietly. With
+ * Retry in progress on, the busy state is held for inspection.
  */
 function MoonCardPreview({ v }: { v: Values }) {
   const m = moonExample(v);
@@ -230,6 +231,7 @@ function MoonCardPreview({ v }: { v: Values }) {
       illumination={Number(v.lit) / 100}
       state={shown.state}
       note={shown.note}
+      spoken={shown.spoken}
       onRetry={shown.retry ? () => setRetrying(true) : undefined}
       retryBusy={Boolean(v.busy) || retrying}
     />

@@ -204,26 +204,31 @@ export function moonPhase(angle: number): { asset: string; label: string } {
 }
 
 /**
- * MoonMiniCard: the painted moon, illumination and phase name. Loading and unavailable never draw a moon. Unavailable
- * keeps the card and its head, shows `--%` for the lit share (heard as Illumination unavailable) and says why in one
- * quiet info pill in the body, such as "Moon phase unavailable" or "Moon phase not supported for this date", never a
- * status block. A Retry for a recoverable failure (`onRetry`) goes beside that pill and wraps under it in the narrow
- * card; while it runs (`retryBusy`) it keeps its place, its label and the pill, is disabled and announces In progress.
+ * MoonMiniCard: the painted moon, illumination and phase name. Loading and unavailable never draw the calculated moon.
+ * Loading keeps the spinner and draws the waning crescent in the moon's place, decorative, its opacity pulsing between
+ * Mag 3 and Mag 1 on the orbit in-out curve over f144 each way (still at Mag 2 under reduced motion). Unavailable shows
+ * `--%` for the lit share, the new moon at Mag 2 (the dimmed, disabled role) in the moon's place, and in place of the
+ * phase name one quiet info pill with short words ("Not available", "Not supported") whose spoken form keeps the full
+ * meaning. A Retry for a recoverable failure (`onRetry`) sits on the dimmed moon, described by the pill; while it runs
+ * (`retryBusy`) it keeps its place and label, is disabled and announces In progress.
  */
 export function AppMoonCard({
   angle,
   illumination,
   state = "data",
-  note,
+  note = "Not available",
+  spoken = "Moon phase not available",
   onRetry,
   retryBusy = false,
 }: {
   angle: number;
   illumination?: number;
   state?: Exclude<AppDataState, "stale">;
-  /** Unavailable: why, in plain words, such as "Moon phase not supported for this date". */
+  /** Unavailable: the pill's short words, "Not available" or "Not supported". */
   note?: string;
-  /** Retry beside the note, only for a recoverable failure: never for an unsupported date. Shown only when unavailable. */
+  /** Unavailable: what assistive technology reads for the pill, such as "Moon phase not supported for this date". */
+  spoken?: string;
+  /** Retry on the dimmed moon, only for a recoverable failure: never for an unsupported date. Shown only when unavailable. */
   onRetry?: () => void;
   /** The Retry is running: disabled, announced as in progress. */
   retryBusy?: boolean;
@@ -247,18 +252,22 @@ export function AppMoonCard({
         {state === "data" ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img className="app-moon-img" src={`/app/${asset}.webp`} alt={label} />
-        ) : state === "unavailable" ? (
-          <div className="app-times-note">
-            <AppPill id={noteId} text={note ?? "Moon phase unavailable"} quiet info />
+        ) : state === "loading" ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="app-moon-img is-pulse" src="/app/moon_waning_crescent.webp" alt="" />
+        ) : (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="app-moon-img is-dim" src="/app/moon_new.webp" alt="" />
             {onRetry && <AppBusyAction label="Retry" busy={retryBusy} onClick={onRetry} describedBy={noteId} />}
-          </div>
-        ) : null}
+          </>
+        )}
       </div>
-      {state !== "unavailable" && (
-        <span className={state === "data" ? "app-label-md app-moon-name" : "app-label-sm app-moon-name"}>
-          {state === "data" ? label : "\u00a0"}
-        </span>
-      )}
+      {/* The name's line in every state, so the stand-in moons sit exactly where the moon does: the pill is centred on that line. */}
+      <span className={state === "unavailable" ? "app-label-md app-moon-name is-note" : "app-label-md app-moon-name"}>
+        {state === "data" ? label : "\u00a0"}
+        {state === "unavailable" && <AppPill id={noteId} text={note} spoken={spoken} quiet info />}
+      </span>
     </div>
   );
 }
