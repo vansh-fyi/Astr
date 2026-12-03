@@ -18,6 +18,8 @@ import '../domain/logic/observing_night_logic.dart';
 import '../domain/services/i_observing_ephemeris.dart';
 import 'jpl_operation_coverage.dart';
 
+typedef _EventSample = ({double altitude, double residual});
+
 /// Observing operations on the bundled JPL DE442s kernel and Astr's validated
 /// chain (docs/astronomy-replacement.md): IAU 2006/2000B Earth orientation,
 /// topocentric light time and aberration, standard event altitudes.
@@ -100,6 +102,28 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
       };
 
   static tz.Location _zone(double lat, double long) => tz.getLocation(tzmap.latLngToTimezoneString(lat, long));
+
+  static AstronomyFailure<T> _invalidInput<T>([Object? cause]) =>
+      AstronomyFailure<T>(AstronomyFailureKind.invalidInput, recoverable: false, cause: cause);
+
+  static AstronomyOutcome<T> _heightFailure<T>(AstronomyObserverSite site) => site.verifiedHeight == null
+      ? AstronomyVerifiedHeightRequired<T>()
+      : _invalidInput<T>(ArgumentError('The WGS84 height or its source is outside the qualified domain'));
+
+  static AstronomyFailure<T> _kernelFailure<T>(Object cause) => AstronomyFailure<T>(
+        AstronomyFailureKind.kernelLoad,
+        recoverable: cause is! FormatException && cause is! UnsupportedError,
+        cause: cause,
+      );
+
+  static bool _validDirection(double ra, double dec) =>
+      ra.isFinite && ra >= 0 && ra <= 360 && dec.isFinite && dec.abs() <= 90;
+
+  static AstronomyObserverSite _coordinateSite(double lat, double long) => AstronomyObserverSite(
+        latitudeDegrees: lat,
+        longitudeDegrees: long,
+        timeZoneId: lat.abs() <= 90 && long.abs() <= 180 ? _zone(lat, long).name : 'UTC',
+      );
 
   List<GraphPoint> _samples(DateTime start, Duration duration, double Function(DateTime) value) {
     final List<GraphPoint> points = <GraphPoint>[];
@@ -185,22 +209,40 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
     required CelestialBody body,
     required DateTime instant,
     required AstronomyObserverSite site,
+  }) {
+    final int id = naifId(body);
+    return _dailyEvents(instant, site, id, (TopocentricFrame frame) {
+      final HorizontalPosition position = _evaluateBody(frame, id);
+      return (altitude: position.altitudeDegrees, residual: position.altitudeDegrees - _eventAltitude(id, position));
+    });
+  }
+
+  @override
+  Future<AstronomyOutcome<DailyAstronomyEvents>> fixedDailyEvents({
+    required double ra,
+    required double dec,
+    required DateTime instant,
+    required AstronomyObserverSite site,
   }) async {
-    if (!site.hasValidCoordinates) {
-      return const AstronomyFailure<DailyAstronomyEvents>(
-        AstronomyFailureKind.invalidInput,
-        recoverable: false,
-      );
-    }
+    if (!_validDirection(ra, dec)) return _invalidInput<DailyAstronomyEvents>();
+    return _dailyEvents(instant, site, null, (TopocentricFrame frame) {
+      final double altitude = frame.direction(ra, dec).$1;
+      return (altitude: altitude, residual: altitude - pointEventAltitudeDegrees);
+    });
+  }
+
+  Future<AstronomyOutcome<DailyAstronomyEvents>> _dailyEvents(
+    DateTime instant,
+    AstronomyObserverSite site,
+    int? targetId,
+    _EventSample Function(TopocentricFrame) evaluate,
+  ) async {
+    if (!site.hasValidCoordinates) return _invalidInput<DailyAstronomyEvents>();
     final tz.Location zone;
     try {
       zone = tz.getLocation(site.timeZoneId);
     } on tz.LocationNotFoundException catch (error) {
-      return AstronomyFailure<DailyAstronomyEvents>(
-        AstronomyFailureKind.invalidInput,
-        recoverable: false,
-        cause: error,
-      );
+      return _invalidInput<DailyAstronomyEvents>(error);
     }
     final tz.TZDateTime local = tz.TZDateTime.from(instant, zone);
     final DateTime startUtc = tz.TZDateTime(zone, local.year, local.month, local.day).toUtc();
@@ -210,56 +252,40 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
       return AstronomyDateUnsupported<DailyAstronomyEvents>(timeWindow.limit!);
     }
     final AstronomyHeight? height = _coverage.effectiveHeight(site);
-    if (height == null) {
-      if (site.verifiedHeight == null) return const AstronomyVerifiedHeightRequired<DailyAstronomyEvents>();
-      return AstronomyFailure<DailyAstronomyEvents>(
-        AstronomyFailureKind.invalidInput,
-        recoverable: false,
-        cause: ArgumentError('The WGS84 height or its source is outside the qualified domain'),
-      );
-    }
+    if (height == null) return _heightFailure<DailyAstronomyEvents>(site);
     final SpkType2 kernel;
     try {
       kernel = await _ready;
     } catch (error) {
-      return AstronomyFailure<DailyAstronomyEvents>(
-        AstronomyFailureKind.kernelLoad,
-        recoverable: error is! FormatException && error is! UnsupportedError,
-        cause: error,
-      );
+      return _kernelFailure<DailyAstronomyEvents>(error);
     }
-    final int id = naifId(body);
-    final JplEventWindow window = _coverage.qualifiedKernelWindow(kernel, id, timeWindow);
+    final JplEventWindow window = _coverage.qualifiedKernelWindow(kernel, targetId, timeWindow);
     if (!window.startUtc.isBefore(window.endUtc)) {
       return AstronomyDateUnsupported<DailyAstronomyEvents>(window.limit!);
     }
-    final Map<DateTime, HorizontalPosition?> samples = <DateTime, HorizontalPosition?>{};
+    final Map<DateTime, _EventSample?> samples = <DateTime, _EventSample?>{};
     Object? calculationError;
-    HorizontalPosition? at(DateTime utc) => samples.putIfAbsent(utc, () {
+    _EventSample? at(DateTime utc) => samples.putIfAbsent(utc, () {
           if (_coverage.topocentricTimeLimit(utc) != null) return null;
           if (utc.isBefore(window.startUtc)) {
             final JplEventWindow preceding = _coverage.qualifiedKernelWindow(
               kernel,
-              id,
+              targetId,
               (startUtc: utc, endUtc: window.startUtc, limit: null),
             );
             if (preceding.limit != null) return null;
           }
           try {
-            final HorizontalPosition position = _evaluateBody(_coverage.topocentricFrame(kernel, utc, site, height), id);
-            return position.altitudeDegrees.isFinite && _eventAltitude(id, position).isFinite ? position : null;
+            final _EventSample sample = evaluate(_coverage.topocentricFrame(kernel, utc, site, height));
+            return sample.altitude.isFinite && sample.residual.isFinite ? sample : null;
           } catch (error) {
             calculationError ??= error;
             return null;
           }
         });
-    double residual(DateTime utc) {
-      final HorizontalPosition? position = at(utc);
-      return position == null ? double.nan : position.altitudeDegrees - _eventAltitude(id, position);
-    }
-
-    final _QualifiedDailySearch search = _QualifiedDailySearch.search(window, residual);
-    if (!samples.values.any((HorizontalPosition? position) => position != null)) {
+    final _QualifiedHorizonSearch search =
+        _QualifiedHorizonSearch.search(window, (DateTime utc) => at(utc)?.residual ?? double.nan);
+    if (!samples.values.any((_EventSample? sample) => sample != null)) {
       return AstronomyFailure<DailyAstronomyEvents>(
         AstronomyFailureKind.calculation,
         recoverable: false,
@@ -271,12 +297,12 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
       endUtc: endUtc,
       coverageLimit: window.limit,
       peakAltitudeUtc: search.isComplete && window.limit == null
-          ? _peakAltitude((DateTime utc) => at(utc)?.altitudeDegrees ?? double.nan, startUtc, endUtc)
+          ? _peakAltitude((DateTime utc) => at(utc)?.altitude ?? double.nan, startUtc, endUtc)
           : null,
     );
     return AstronomyComputed<DailyAstronomyEvents>(
       result,
-      _coverage.topocentricProvenance(site, height, id),
+      _coverage.topocentricProvenance(site, height, targetId),
     );
   }
 
@@ -351,37 +377,144 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
     required DateTime instant,
     required double lat,
     required double long,
-  }) async {
-    final SpkType2 kernel = await _ready;
-    return observingNightAt(
-      zone: _zone(lat, long),
-      instant: instant,
-      sunAltitude: (DateTime t) => _frame(kernel, t, lat, long).body(10).altitudeDegrees,
-    );
-  }
+  }) async =>
+      _legacyValue(await observingNightAtSite(instant: instant, site: _coordinateSite(lat, long)));
 
   @override
   Future<ObservingNight> observingNightFor({
     required DateTime civilDate,
     required double lat,
     required double long,
+  }) async =>
+      _legacyValue(await observingNightForSite(civilDate: civilDate, site: _coordinateSite(lat, long)));
+
+  @override
+  Future<AstronomyOutcome<ObservingNight>> observingNightAtSite({
+    required DateTime instant,
+    required AstronomyObserverSite site,
   }) async {
-    final SpkType2 kernel = await _ready;
-    return observingNightFrom(
-      zone: _zone(lat, long),
-      civilDate: civilDate,
-      sunAltitude: (DateTime t) => _frame(kernel, t, lat, long).body(10).altitudeDegrees,
+    if (!site.hasValidCoordinates) return _invalidInput<ObservingNight>();
+    final tz.Location zone;
+    try {
+      zone = tz.getLocation(site.timeZoneId);
+    } on tz.LocationNotFoundException catch (error) {
+      return _invalidInput<ObservingNight>(error);
+    }
+    final (:DateTime today, :DateTime? preceding) = observingNightDates(zone, instant);
+    if (preceding != null) {
+      final AstronomyOutcome<ObservingNight> previous = await _qualifiedNight(preceding, zone, site);
+      if (previous is! AstronomyComputed<ObservingNight>) return previous;
+      if (previous.value case final NightInterval night when instant.isBefore(night.end)) return previous;
+    }
+    return _qualifiedNight(today, zone, site);
+  }
+
+  @override
+  Future<AstronomyOutcome<ObservingNight>> observingNightForSite({
+    required DateTime civilDate,
+    required AstronomyObserverSite site,
+  }) async {
+    try {
+      return _qualifiedNight(civilDate, tz.getLocation(site.timeZoneId), site);
+    } on tz.LocationNotFoundException catch (error) {
+      return _invalidInput<ObservingNight>(error);
+    }
+  }
+
+  Future<AstronomyOutcome<ObservingNight>> _qualifiedNight(
+    DateTime civilDate,
+    tz.Location zone,
+    AstronomyObserverSite site,
+  ) {
+    const int sun = 10;
+    final (DateTime frameStart, DateTime frameEnd) = ObservingNight.frame(zone, civilDate);
+    return _withQualifiedWindow<ObservingNight>(
+      site: site,
+      start: frameStart,
+      end: frameEnd,
+      targetId: sun,
+      compute: (SpkType2 kernel, AstronomyHeight height, JplEventWindow window) {
+        final Map<DateTime, double> samples = <DateTime, double>{};
+        Object? calculationError;
+        double residual(DateTime utc) => samples.putIfAbsent(utc, () {
+              if (utc.isBefore(window.startUtc) &&
+                  (_coverage.topocentricTimeLimit(utc) != null ||
+                      _coverage.kernelInstantLimit(kernel, utc, sun) != null)) {
+                return double.nan;
+              }
+              try {
+                final TopocentricFrame frame = _coverage.topocentricFrame(kernel, utc, site, height);
+                return _evaluateBody(frame, sun).altitudeDegrees - sunEventAltitudeDegrees;
+              } catch (error) {
+                calculationError ??= error;
+                return double.nan;
+              }
+            });
+        final _QualifiedHorizonSearch search = _QualifiedHorizonSearch.search(window, residual);
+        if (!search.isComplete) {
+          return AstronomyFailure<ObservingNight>(
+            AstronomyFailureKind.calculation,
+            recoverable: false,
+            cause: calculationError ?? search.uncertainty,
+          );
+        }
+
+        final ObservingNight night = observingNightFromCrossings(
+          zone: zone,
+          civilDate: civilDate,
+          crossings: search.crossings.map((AstronomyCrossing crossing) => HorizonEvent(
+                crossing.kind == AstronomyCrossingKind.rise ? HorizonEventKind.rise : HorizonEventKind.set,
+                crossing.utc,
+              )),
+          startsBelow:
+              search.side == HorizonSide.below || search.crossings.firstOrNull?.kind == AstronomyCrossingKind.rise,
+        );
+        return AstronomyComputed<ObservingNight>(night, _coverage.topocentricProvenance(site, height, sun));
+      },
     );
   }
+
+  /// A whole-operation claim requires both endpoints and the interval between.
+  Future<AstronomyOutcome<T>> _withQualifiedWindow<T>({
+    required AstronomyObserverSite site,
+    required DateTime start,
+    required DateTime end,
+    required int? targetId,
+    required AstronomyOutcome<T> Function(SpkType2, AstronomyHeight, JplEventWindow) compute,
+  }) async {
+    if (!site.hasValidCoordinates || end.isBefore(start)) return _invalidInput<T>();
+    final JplEventWindow timeWindow = _coverage.qualifiedTimeWindow(start.toUtc(), end.toUtc());
+    if (timeWindow.limit case final AstronomyCoverageLimit limit) return AstronomyDateUnsupported<T>(limit);
+    final AstronomyHeight? height = _coverage.effectiveHeight(site);
+    if (height == null) return _heightFailure<T>(site);
+    final SpkType2 kernel;
+    try {
+      kernel = await _ready;
+    } catch (error) {
+      return _kernelFailure<T>(error);
+    }
+    final JplEventWindow window = _coverage.qualifiedKernelWindow(kernel, targetId, timeWindow);
+    if (window.limit case final AstronomyCoverageLimit limit) return AstronomyDateUnsupported<T>(limit);
+    try {
+      return compute(kernel, height, window);
+    } catch (error) {
+      return AstronomyFailure<T>(AstronomyFailureKind.calculation, recoverable: false, cause: error);
+    }
+  }
+
+  static T _legacyValue<T>(AstronomyOutcome<T> outcome) => switch (outcome) {
+        AstronomyComputed<T>(:final T value) => value,
+        _ => throw StateError('Observing operation unavailable (${outcome.runtimeType})'),
+      };
 }
 
 /// The numerical search isolates candidate roots in the nominal model and in
 /// both edges of the qualified residual envelope. A crossing can survive an
 /// unrelated failed span or a different region with unstable topology.
-class _QualifiedDailySearch {
-  const _QualifiedDailySearch(this.crossings, this.side, this.uncertainty);
+class _QualifiedHorizonSearch {
+  const _QualifiedHorizonSearch(this.crossings, this.side, this.uncertainty);
 
-  factory _QualifiedDailySearch.search(JplEventWindow window, double Function(DateTime) residual) {
+  factory _QualifiedHorizonSearch.search(JplEventWindow window, double Function(DateTime) residual) {
     HorizonSearchReport search(double threshold) => searchHorizonEvents(
           altitudeAt: residual,
           eventAltitude: (_) => threshold,
@@ -447,7 +580,7 @@ class _QualifiedDailySearch {
       _ when !sameTopology => AstronomyEventUncertainty.modelSensitivity,
       _ => null,
     };
-    return _QualifiedDailySearch(certified, nominal.wholeWindowSide, uncertainty);
+    return _QualifiedHorizonSearch(certified, nominal.wholeWindowSide, uncertainty);
   }
 
   static const double _residualAllowance = 25 / 3600;

@@ -24,7 +24,7 @@ Everything about where things are, and when, is computed on the device. Nothing 
   head={["Quantity", "Computed for", "How often"]}
   rows={[
     ["Position (altitude and azimuth)", "Sun, Moon, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune, Pluto, and fixed objects by right ascension and declination", "every 15 minutes across a window"],
-    ["Rise, set and altitude peak", "Sun, Moon and planets in the daily events API", "per date and place"],
+    ["Rise, set and altitude peak", "Sun, Moon, planets and fixed catalogue directions in the daily events API", "per date and place"],
     ["Moon illuminated fraction", "the Moon", "per instant"],
     ["Night window", "Sun", "per date and place"],
   ]}
@@ -41,7 +41,7 @@ The app reads **JPL's DE442s planetary ephemeris** with its own Dart code and tu
   rows={[
     ["Time scales", "UTC is the civil instant. The leap-second table gives TAI, and TT is TAI plus 32.184 seconds. TT is converted to TDB for the JPL segments. UT1 is the separate Earth rotation input, currently approximated by UTC."],
     ["Body position", "Chebyshev segments from DE442s, solar-system barycentric in the J2000 frame"],
-    ["Observer", "the site on the WGS84 ellipsoid at height 0, rotated into the sky frame with IAU 2006 precession and IAU 2000B nutation, ported from ERFA; no polar motion"],
+    ["Observer", "the site at its verified WGS84 height, or at the qualified 0 m ground-site assumption, rotated into the sky frame with IAU 2006 precession and IAU 2000B nutation; no polar motion"],
     ["Apparent direction", "light time from the observer to the body, then stellar and diurnal aberration"],
     ["Altitude and azimuth", "the local ellipsoid horizon; altitudes are geometric, without refraction"],
     ["Rise and set", "bounds each interval against the standard altitude, subdivides around possible extrema, and refines strict crossings to 0.1 seconds"],
@@ -96,6 +96,8 @@ In the separate UTC and 0 m comparison, the candidate policy allowed 30 seconds 
 
 Only a complete day can establish that a rise or set is absent, or that the body stays above or below the standard event horizon all day. A wholly unsupported date, a height requirement and a calculation failure have distinct results. The optional altitude peak is the time of greatest geometric elevation within the day. It uses the same site as rise and set.
 
+`fixedDailyEvents` uses the same civil-day search at −34′ for a finite stored J2000 right ascension and declination. The calculation needs the Earth reception segments to account for the observer's motion. It uses the stored direction for the whole day and applies no proper motion or parallax.
+
 </DocSection>
 
 <DocSection id="time" title="Time and place">
@@ -108,7 +110,9 @@ The site-aware position and daily event APIs use the shared observer's coordinat
 
 <DocSection id="night" title="The night window">
 
-The night runs from a sunset to the next sunrise. Each night is framed from local noon to the next local noon, so a sunset after midnight still belongs to the evening before. Before noon, the night that began yesterday evening is shown until its sunrise, and after that the coming night. In polar night a missing sunset or sunrise is bounded by the frame and flagged, never assumed. In polar day there is no night and no verdict. The night uses the Sun's standard altitude above, sampled from the same chain. It uses sunset and sunrise, not the astronomical-darkness limit of −18° that the [sky model](/sky-states) applies hour by hour inside it.
+The night runs from a sunset to the next sunrise. `observingNightForSite` checks both local noons and the full frame between them, so a sunset after midnight still belongs to the evening before. Daylight saving can change the frame's length. The London autumn reference checks both solar crossings across 25 hours. Before noon, `observingNightAtSite` can return yesterday's supported night until sunrise even when the coming frame extends beyond coverage.
+
+The Sun's standard altitude determines sunset and sunrise. In polar night, a missing crossing is flagged and the corresponding noon bounds the interval. In polar day, the qualified search confirms that the Sun stays above the standard horizon throughout the frame. If the allowed dates end during the frame, the result is an unsupported date. An unresolved search returns a calculation failure. The [sky model](/sky-states) applies its separate −18° astronomical-darkness limit hour by hour inside a supported night.
 
 </DocSection>
 
@@ -171,9 +175,9 @@ Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU 
 <DocSection id="target" title="What is still open">
 
 - **Release builds**: the Android and iOS release artifacts must still be inspected to confirm that no Swiss code or data remains.
-- **Event callers**. The typed daily event API is available on the shared observing provider. Screen migration is in progress.
+- **Event callers**. The shared observing provider offers typed daily events and observing nights. Screen migration is in progress.
 - **Planet centres**: Mars to Pluto use their system barycentres, as above. Centres need supplementary satellite kernels.
-- **Observer height and UT1**. The qualified position and daily event paths use the ground-height and UTC-as-UT1 limits above. Other observing paths migrate as their coverage checks are completed.
+- **Observer height and UT1**. Qualified position, event and observing-night paths use the ground-height and UTC-as-UT1 limits above. Trajectory migration is in progress.
 - **Small bodies and satellites** (planned): orbital elements from the JPL Small-Body Database and the Minor Planet Center, advanced as two-body orbits; satellites from CelesTrak data with SGP4.
 
 </DocSection>
@@ -182,9 +186,9 @@ Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU 
 
 Excerpts of the real files, cut out by name, copied into the site and checked against the repository on every build.
 
-<CodeTabs labels={["Ephemeris service", "Night window"]} second={<SourceExcerpt file="lib/features/astronomy/domain/logic/observing_night_logic.dart" symbols={["observingNightFrom", "observingNightAt"]} />}>
+<CodeTabs labels={["Ephemeris service", "Night window"]} second={<SourceExcerpt file="lib/features/astronomy/domain/logic/observing_night_logic.dart" symbols={["observingNightFromCrossings", "observingNightDates"]} />}>
 
-<SourceExcerpt file="lib/features/astronomy/data/jpl_observing_ephemeris.dart" symbols={["naifId", "calculateAltitudeTrajectory", "dailyEvents", "getObservingNight"]} />
+<SourceExcerpt file="lib/features/astronomy/data/jpl_observing_ephemeris.dart" symbols={["naifId", "calculateAltitudeTrajectory", "dailyEvents", "fixedDailyEvents", "observingNightAtSite", "observingNightForSite"]} />
 <SourceExcerpt file="lib/core/providers/observer_input_provider.dart" symbols={["ObserverInputKey"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/home_facts_provider.dart" symbols={["NightMoon", "nightMoonResultProvider"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/darkness_provider.dart" symbols={["darknessResultProvider"]} />
