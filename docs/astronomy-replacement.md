@@ -118,6 +118,12 @@ The candidate point-direction policy spans 2000-01-01 UTC through 2027-02-26 UTC
 
 **Next gate.** Implement `IObservingEphemeris` on this chain (positions, trajectories, rise/set/transit with typed outcomes, observing night with −18° darkness), qualify the Mars and outer-planet centre supplements, measure mobile performance with the kernel, then migrate callers and remove Swiss.
 
+### Phase 11 rise and set qualification
+
+The active search bounds each time span with a residual rate limit and, near the horizon, a curvature limit. It refines strict crossings to 0.1 seconds. Confirmed crossings and unresolved spans coexist in the report. Neither a touch nor an unresolved span supplies a crossing, and the whole-window side is available only after a complete search. The legacy projection throws on an incomplete report. Daily event membership is start-inclusive and end-exclusive. Source coverage and the uncertainty of the chosen site and Earth rotation inputs are separate from numerical search completeness.
+
+The new reference uses CSPICE `azlcpo` in ITRF93 for body targets and CSPICE aberration and Earth orientation for a fixed GCRS direction. The independent extrema search recovers a 185.4755 s solar crossing pair inside one of the former 600 s sample spans. Across 52 windows and 93 crossings there were zero topology mismatches. The largest differences were 0.119 s in measured ordinary cases, 4.251 s in measured grazing cases and 0.046 s in the separately reported predicted cases. In the UTC and assumed 0 m comparison, two grazing windows stayed indeterminate under the candidate uncertainty screen. The remaining 50 windows matched, with a largest difference of 0.517 s. These comparisons use the adopted mathematical horizon convention. See the [qualification ledger](data/astronomy-phase-11-event-qualification.json) and [offline reproduction commands](../scripts/ephemeris/README.md#phase-11-event-reference).
+
 ## Required acceptance sequence
 
 1. Freeze input/output conventions: canonical target/centre, UTC input and explicit internal time scales, frame and epoch, observer elevation provenance, geometric/apparent coordinates, refraction policy, event horizon definition and typed unavailable/no-event outcomes. Resolve the catalogue identity and observer contracts rather than introducing parallel ones.

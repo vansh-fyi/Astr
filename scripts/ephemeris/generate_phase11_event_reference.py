@@ -19,8 +19,8 @@ from generate_phase11_topocentric_reference import (
 
 ARCHIVE = {
     'path': 'test/fixtures/ephemeris/phase11_event_iers_ut1.json',
-    'bytes': 698,
-    'sha256': '712c0904909c1cdcb7b4d3564015e3543f3c0b07d190abe871f35e1c465794ec',
+    'bytes': 968,
+    'sha256': 'ac404330f10f34c51725c08fdcb0b1c02728bab4ff53807375575f1e5ee0f8dc',
 }
 TARGETS = (10, 301, 199, 299, 4, 5, 6, 7, 8, 9)
 FIXED_DIRECTION = {'raDegrees': 101.287155, 'decDegrees': -16.716116}
@@ -29,6 +29,7 @@ LIMITS = {
     'narrowLikeForLikeSeconds': 25.0,
     'utcPolicySeconds': 30.0,
     'utcPolicyResidualAllowanceDegrees': 25 / 3600,
+    'utcPolicyResidualRateAllowanceDegreesPerSecond': 0.00002,
     'referenceRefinementSeconds': 0.025,
     'referenceConvergenceSeconds': 0.05,
 }
@@ -52,6 +53,8 @@ def spec(label, zone, latitude, longitude, height, local_start, targets, kind='c
 TRACER = spec('Arctic narrow midday Sun', 'UTC', 67.392, 0.82, 0,
               '2024-12-21T11:30:00', (10,), 'tracer')
 MATRIX = (
+    spec('Quito near rotation coverage start', 'America/Guayaquil', -0.1807, -78.4678, 2850,
+         '2000-01-02', (10, 301, None)),
     spec('London DST start', 'Europe/London', 51.4779, -0.0015, 46, '2025-03-30', TARGETS),
     spec('London DST end', 'Europe/London', 51.4779, -0.0015, 46, '2025-10-26', (10, 301, None)),
     spec('London local-noon night frame', 'Europe/London', 51.4779, -0.0015, 46,
@@ -62,6 +65,10 @@ MATRIX = (
     spec('Arctic grazing civil day', 'UTC', 67.392, 0.82, 0, '2024-12-21', (10,), 'grazingDay'),
     spec('Mauna Kea high site', 'Pacific/Honolulu', 19.8207, -155.4681, 4205,
          '2026-07-15', (10, 301, 299, None)),
+    spec('Upper height-bound test site', 'Asia/Kathmandu', 28.0, 86.9, 10000,
+         '2026-07-15', (10, 301)),
+    spec('Tokyo Moon set only', 'Asia/Tokyo', 35.6762, 139.6503, 42, '2026-07-10', (301,)),
+    spec('Tokyo Moon rise only', 'Asia/Tokyo', 35.6762, 139.6503, 42, '2026-07-24', (301,)),
     spec('Tromsø first winter light', 'Europe/Oslo', 69.6492, 18.9553, 100,
          '2026-01-16', (10, 301), 'grazingDay'),
     spec('Sydney predicted orientation', 'Australia/Sydney', -33.8568, 151.2153, 58,
@@ -132,7 +139,15 @@ def reference(at, start, end, step):
         for a, b in zip(boundaries, boundaries[1:])
         if at(a) * at(b) < 0
     ]
-    return events
+    near_horizon_curvature = [
+        abs(right - left) / (grid[i + 1] - grid[i])
+        for i, (left, right) in enumerate(zip(slopes, slopes[1:]))
+        if max(abs(at(grid[i])), abs(at(grid[i + 1]))) <= 15
+    ]
+    return events, {
+        'maxSampledRateDegreesPerSecond': max(map(abs, slopes)),
+        'maxSampledNearHorizonCurvatureDegreesPerSecondSquared': max(near_horizon_curvature, default=0),
+    }
 
 
 def utc(et):
@@ -169,7 +184,8 @@ def window_results(window, samples):
     measured = all(row['quality'] == 'I' for row in rows) and utc(end) <= SOURCES['eop']['measuredThroughUtc']
     for target in window['targets']:
         at = altitude_residual(window['latitude'], window['longitude'], window['heightMetres'], target)
-        coarse, fine = (reference(at, start, end, step) for step in (120, 60))
+        coarse, _ = reference(at, start, end, 120)
+        fine, sampled_bounds = reference(at, start, end, 60)
         if len(coarse) != len(fine) or any(
                 a[0] != b[0] or abs(a[1] - b[1]) > LIMITS['referenceConvergenceSeconds']
                 for a, b in zip(coarse, fine)):
@@ -180,6 +196,7 @@ def window_results(window, samples):
             'startUtc': utc(start), 'endUtc': utc(end),
             'orientation': 'measured' if measured else 'predicted',
             'ut1Rows': rows,
+            'sampledBounds': sampled_bounds,
             'outcome': 'events' if fine else ('alwaysAbove' if at(start) > 0 else 'alwaysBelow'),
             'crossings': [
                 {'kind': kind, 'utc': utc(t), 'slopeDegreesPerSecond': (at(t + 1) - at(t - 1)) / 2}

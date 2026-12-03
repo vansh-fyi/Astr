@@ -185,6 +185,34 @@ feed once the inputs are present.
 
 ## Rise and set events (independent check)
 
+### Phase 11 event reference
+
+The new matrix uses the same pinned DE442s, kernels and IERS publication as the
+position reference above. Its separate IERS archive contains the daily rows
+needed to interpolate UT1 within each event window. Use the same Python 3.14.6
+environment and wheel pins. The generator verifies exact source bytes. To audit
+the archive against the complete 2026-11-26 USNO publication, append
+`--verify-finals /path/to/finals2000A.all` to the generation command.
+
+```sh
+/tmp/astr-spice-validation/bin/python scripts/ephemeris/generate_phase11_event_reference.py assets/ephemeris/de442s.bsp /tmp/astr-naif0012.tls /tmp/astr-pck00011.tpc /tmp/astr-phase11-eop.bpc /tmp/astr-phase11-event-reference.json
+cmp test/fixtures/ephemeris/phase11_event_reference.json /tmp/astr-phase11-event-reference.json
+dart run scripts/ephemeris/validate_phase11_events.dart assets/ephemeris/de442s.bsp test/fixtures/ephemeris/phase11_event_reference.json
+flutter test --no-pub test/core/engine/ephemeris/horizon_events_test.dart test/features/astronomy/domain/logic/observing_night_logic_test.dart
+```
+
+The [event qualification ledger](../../docs/data/astronomy-phase-11-event-qualification.json)
+records separate tolerances for ordinary, narrow and UTC-policy comparisons.
+The CSPICE reference searches a central derivative at two resolutions before
+refining crossings. The Dart search uses a rate enclosure and near-horizon
+curvature to exclude or subdivide each span, with strict crossings refined to
+0.1 seconds. The API treats both window boundaries as evaluation points and
+assigns exact crossings to `[start, end)`. A possible exact crossing at the
+start also needs a qualified sample on its preceding side. Data eligibility and
+model uncertainty remain separate from numerical search completeness.
+
+### Original event checkpoint
+
 `lib/core/engine/ephemeris/horizon_events.dart` defines the event altitudes
 (Sun -0.8333 deg; Moon -34 arcmin minus its topocentric semidiameter; planets and
 stars -34 arcmin) and searches any altitude curve for crossings, returning

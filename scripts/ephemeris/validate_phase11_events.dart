@@ -149,7 +149,7 @@ class _Results {
   int windows = 0;
   int crossings = 0;
   int mismatches = 0;
-  int indeterminate = 0;
+  final List<String> indeterminate = <String>[];
   double maxSeconds = 0;
   String? worst;
 
@@ -167,7 +167,10 @@ class _Results {
     DateTime? previous;
     for (int i = 0; i < expected.length; i++) {
       final HorizonEvent found = report.crossings[i];
+      final bool expectedRise =
+          (expected[i]['slopeDegreesPerSecond'] as num) > 0;
       if (found.kind.name != expected[i]['kind'] ||
+          (found.kind == HorizonEventKind.rise) != expectedRise ||
           found.utc.isBefore(window.start) ||
           !found.utc.isBefore(window.end) ||
           (previous != null && !found.utc.isAfter(previous))) {
@@ -192,7 +195,8 @@ class _Results {
   Json toJson() => <String, dynamic>{
         'passed': passed,
         'windowsCompared': windows,
-        'indeterminateWindows': indeterminate,
+        'indeterminateWindows': indeterminate.length,
+        'indeterminateCases': indeterminate,
         'crossingsCompared': crossings,
         'topologyMismatches': mismatches,
         'maxDifferenceSeconds': maxSeconds,
@@ -225,6 +229,86 @@ bool _partialReportControl() {
       report.wholeWindowSide == null;
 }
 
+bool _midnightControl() {
+  final DateTime midnight = DateTime.utc(2025);
+  HorizonSearchReport day(DateTime start, DateTime end) => searchHorizonEvents(
+        altitudeAt: (DateTime t) =>
+            (t.difference(midnight).inMicroseconds / 1e9)
+                .clamp(-1, 1)
+                .toDouble(),
+        eventAltitude: (_) => 0,
+        start: start,
+        end: end,
+      );
+  final HorizonSearchReport previous =
+      day(midnight.subtract(_oneDay), midnight);
+  final HorizonSearchReport current = day(midnight, midnight.add(_oneDay));
+  return previous.isComplete &&
+      previous.crossings.isEmpty &&
+      previous.wholeWindowSide == HorizonSide.below &&
+      current.isComplete &&
+      current.crossings.length == 1 &&
+      current.crossings.single.utc == midnight &&
+      current.crossings.single.kind == HorizonEventKind.rise;
+}
+
+bool _separatedFromGrazing(
+  double Function(DateTime) at,
+  HorizonSearchReport nominal,
+  HorizonSearchReport upper,
+  HorizonSearchReport lower,
+  double policyLimit,
+  double rateAllowance,
+) {
+  if (!_sameTopology(nominal, upper) || !_sameTopology(nominal, lower)) {
+    return false;
+  }
+  for (int i = 0; i < nominal.crossings.length; i++) {
+    final DateTime centre = nominal.crossings[i].utc;
+    final DateTime a = upper.crossings[i].utc;
+    final DateTime b = lower.crossings[i].utc;
+    final double width = _difference(a, b);
+    if (width == 0 ||
+        math.max(_difference(centre, a), _difference(centre, b)) >
+            policyLimit) {
+      return false;
+    }
+    final double secant = (at(a) - at(b)).abs() / width;
+    // Bound the nominal derivative across the uncertain timing interval.
+    if (secant <= 0.000002 * width / 2 + rateAllowance) return false;
+  }
+  return true;
+}
+
+bool _matrixControls(List<Json> windows) {
+  final Set<int?> targetIds = <int?>{
+    for (final Json w in windows) w['target'] as int?
+  };
+  final Set<int> hours = <int>{
+    for (final Json w in windows)
+      DateTime.parse(w['endUtc'] as String)
+          .difference(DateTime.parse(w['startUtc'] as String))
+          .inHours,
+  };
+  final Set<String> topology = <String>{
+    for (final Json w in windows)
+      '${w['outcome']}:${(w['crossings'] as List<dynamic>).length}',
+  };
+  return targetIds
+          .containsAll(<int?>[null, 10, 301, 199, 299, 4, 5, 6, 7, 8, 9]) &&
+      hours.containsAll(<int>[23, 24, 25]) &&
+      topology.containsAll(<String>[
+        'alwaysAbove:0',
+        'alwaysBelow:0',
+        'events:1',
+        'events:2',
+        'events:3'
+      ]) &&
+      windows.any((Json w) => w['orientation'] == 'predicted') &&
+      windows.any((Json w) => w['windowClass'] == 'localNoon') &&
+      windows.any((Json w) => w['longitude'] == 180);
+}
+
 void main(List<String> args) {
   if (args.length != 2) {
     stderr.writeln('usage: validate_phase11_events.dart KERNEL FIXTURE');
@@ -249,9 +333,24 @@ void main(List<String> args) {
   final double policyLimit = (limits['utcPolicySeconds'] as num).toDouble();
   final double allowance =
       (limits['utcPolicyResidualAllowanceDegrees'] as num).toDouble();
+  final double rateAllowance =
+      (limits['utcPolicyResidualRateAllowanceDegreesPerSecond'] as num)
+          .toDouble();
+  final List<Json> windows = (fixture['windows'] as List<dynamic>).cast<Json>();
   final Map<String, _Results> results = <String, _Results>{};
   bool negativeControl = false;
-  for (final Json json in (fixture['windows'] as List<dynamic>).cast<Json>()) {
+  double maxSampledRate = 0;
+  double maxSampledCurvature = 0;
+  for (final Json json in windows) {
+    final Json sampledBounds = json['sampledBounds'] as Json;
+    maxSampledRate = math.max(maxSampledRate,
+        (sampledBounds['maxSampledRateDegreesPerSecond'] as num).toDouble());
+    maxSampledCurvature = math.max(
+      maxSampledCurvature,
+      (sampledBounds['maxSampledNearHorizonCurvatureDegreesPerSecondSquared']
+              as num)
+          .toDouble(),
+    );
     final _Window window = _Window(json, kernel, ellipsoid);
     final double height = (json['heightMetres'] as num).toDouble();
     final String orientation = json['orientation'] as String;
@@ -282,32 +381,32 @@ void main(List<String> args) {
       final HorizonSearchReport nominal = window.search(at);
       final HorizonSearchReport upper = window.search(at, allowance);
       final HorizonSearchReport lower = window.search(at, -allowance);
-      final bool sameTopology =
-          _sameTopology(nominal, upper) && _sameTopology(nominal, lower);
-      if (!sameTopology ||
-          List<int>.generate(nominal.crossings.length, (int i) => i)
-              .any((int i) =>
-                  math.max(
-                    _difference(
-                        nominal.crossings[i].utc, upper.crossings[i].utc),
-                    _difference(
-                        nominal.crossings[i].utc, lower.crossings[i].utc),
-                  ) >
-                  policyLimit)) {
-        policy.indeterminate++;
+      if (!_separatedFromGrazing(
+          at, nominal, upper, lower, policyLimit, rateAllowance)) {
+        policy.indeterminate.add(window.name);
         continue;
       }
       policy.compare(window, nominal);
     }
   }
   final bool partialControl = _partialReportControl();
+  final bool midnightControl = _midnightControl();
+  final bool matrixControls = windows.length == 1 || _matrixControls(windows);
   final bool passed = negativeControl &&
       partialControl &&
+      midnightControl &&
+      matrixControls &&
+      maxSampledRate <= 0.006 &&
+      maxSampledCurvature <= 0.000002 &&
       results.values.every((_Results r) => r.passed);
   stdout.writeln(const JsonEncoder.withIndent('  ').convert(<String, dynamic>{
     'passed': passed,
     'legacyEndpointControl': negativeControl,
     'separatedSpanControl': partialControl,
+    'exactMidnightControl': midnightControl,
+    'matrixControls': matrixControls,
+    'referenceMaxSampledRateDegreesPerSecond': maxSampledRate,
+    'referenceMaxSampledCurvatureDegreesPerSecondSquared': maxSampledCurvature,
     'classes': results.map((String name, _Results result) =>
         MapEntry<String, Json>(name, result.toJson())),
   }));

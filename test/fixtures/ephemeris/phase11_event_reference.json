@@ -36,8 +36,8 @@
     },
     "iersSamples": {
       "path": "test/fixtures/ephemeris/phase11_event_iers_ut1.json",
-      "bytes": 698,
-      "sha256": "712c0904909c1cdcb7b4d3564015e3543f3c0b07d190abe871f35e1c465794ec"
+      "bytes": 968,
+      "sha256": "ac404330f10f34c51725c08fdcb0b1c02728bab4ff53807375575f1e5ee0f8dc"
     }
   },
   "reference": {
@@ -69,6 +69,7 @@
     "narrowLikeForLikeSeconds": 25.0,
     "utcPolicySeconds": 30.0,
     "utcPolicyResidualAllowanceDegrees": 0.006944444444444444,
+    "utcPolicyResidualRateAllowanceDegreesPerSecond": 2e-05,
     "referenceRefinementSeconds": 0.025,
     "referenceConvergenceSeconds": 0.05
   },
@@ -101,6 +102,10 @@
           "formalUncertaintySeconds": 1.1e-05
         }
       ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.00022338618207606853,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.130625605583191e-07
+      },
       "outcome": "events",
       "crossings": [
         {
@@ -115,6 +120,2574 @@
         }
       ],
       "formerEndpointSignChanges": 0
+    },
+    {
+      "name": "Quito near rotation coverage start",
+      "zone": "America/Guayaquil",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850,
+      "startLocal": "2000-01-02T00:00:00-05:00",
+      "endLocal": "2000-01-03T00:00:00-05:00",
+      "windowClass": "civilDay",
+      "target": 10,
+      "fixedDirection": null,
+      "startUtc": "2000-01-02T05:00:00.000000Z",
+      "endUtc": "2000-01-03T05:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 51545,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.3546013,
+          "formalUncertaintySeconds": 1.19e-05
+        },
+        {
+          "mjd": 51546,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.3538511,
+          "formalUncertaintySeconds": 1.09e-05
+        },
+        {
+          "mjd": 51547,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.3532407,
+          "formalUncertaintySeconds": 1.15e-05
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.003836817264936898,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.4343920066532216e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2000-01-02T11:13:41.568957Z",
+          "slopeDegreesPerSecond": 0.003835351441328849
+        },
+        {
+          "kind": "set",
+          "utc": "2000-01-02T23:21:45.475279Z",
+          "slopeDegreesPerSecond": -0.0038366590951189328
+        }
+      ]
+    },
+    {
+      "name": "Quito near rotation coverage start",
+      "zone": "America/Guayaquil",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850,
+      "startLocal": "2000-01-02T00:00:00-05:00",
+      "endLocal": "2000-01-03T00:00:00-05:00",
+      "windowClass": "civilDay",
+      "target": 301,
+      "fixedDirection": null,
+      "startUtc": "2000-01-02T05:00:00.000000Z",
+      "endUtc": "2000-01-03T05:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 51545,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.3546013,
+          "formalUncertaintySeconds": 1.19e-05
+        },
+        {
+          "mjd": 51546,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.3538511,
+          "formalUncertaintySeconds": 1.09e-05
+        },
+        {
+          "mjd": 51547,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.3532407,
+          "formalUncertaintySeconds": 1.15e-05
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.003928987105572546,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.136445317110694e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2000-01-02T07:57:36.138356Z",
+          "slopeDegreesPerSecond": 0.003924774026976538
+        },
+        {
+          "kind": "set",
+          "utc": "2000-01-02T20:19:34.844880Z",
+          "slopeDegreesPerSecond": -0.0038946051900922984
+        }
+      ]
+    },
+    {
+      "name": "Quito near rotation coverage start",
+      "zone": "America/Guayaquil",
+      "latitude": -0.1807,
+      "longitude": -78.4678,
+      "heightMetres": 2850,
+      "startLocal": "2000-01-02T00:00:00-05:00",
+      "endLocal": "2000-01-03T00:00:00-05:00",
+      "windowClass": "civilDay",
+      "target": null,
+      "fixedDirection": {
+        "raDegrees": 101.287155,
+        "decDegrees": -16.716116
+      },
+      "startUtc": "2000-01-02T05:00:00.000000Z",
+      "endUtc": "2000-01-03T05:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 51545,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.3546013,
+          "formalUncertaintySeconds": 1.19e-05
+        },
+        {
+          "mjd": 51546,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.3538511,
+          "formalUncertaintySeconds": 1.09e-05
+        },
+        {
+          "mjd": 51547,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.3532407,
+          "formalUncertaintySeconds": 1.15e-05
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0040014860917326756,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 7.75669081557832e-09
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "set",
+          "utc": "2000-01-02T11:15:57.564147Z",
+          "slopeDegreesPerSecond": -0.004001407633094367
+        },
+        {
+          "kind": "rise",
+          "utc": "2000-01-02T23:08:50.424104Z",
+          "slopeDegreesPerSecond": 0.004001394996635765
+        }
+      ]
+    },
+    {
+      "name": "London DST start",
+      "zone": "Europe/London",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46,
+      "startLocal": "2025-03-30T00:00:00+00:00",
+      "endLocal": "2025-03-31T00:00:00+01:00",
+      "windowClass": "civilDay",
+      "target": 10,
+      "fixedDirection": null,
+      "startUtc": "2025-03-30T00:00:00.000000Z",
+      "endUtc": "2025-03-30T23:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60764,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0383605,
+          "formalUncertaintySeconds": 9.6e-06
+        },
+        {
+          "mjd": 60765,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0374881,
+          "formalUncertaintySeconds": 9.3e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0025991234849578326,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 7.752229523501815e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2025-03-30T05:39:34.050997Z",
+          "slopeDegreesPerSecond": 0.0025782382667989823
+        },
+        {
+          "kind": "set",
+          "utc": "2025-03-30T18:30:13.148867Z",
+          "slopeDegreesPerSecond": -0.0025692187779202125
+        }
+      ]
+    },
+    {
+      "name": "London DST start",
+      "zone": "Europe/London",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46,
+      "startLocal": "2025-03-30T00:00:00+00:00",
+      "endLocal": "2025-03-31T00:00:00+01:00",
+      "windowClass": "civilDay",
+      "target": 301,
+      "fixedDirection": null,
+      "startUtc": "2025-03-30T00:00:00.000000Z",
+      "endUtc": "2025-03-30T23:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60764,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0383605,
+          "formalUncertaintySeconds": 9.6e-06
+        },
+        {
+          "mjd": 60765,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0374881,
+          "formalUncertaintySeconds": 9.3e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0025747078499360754,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.2186485213542633e-07
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2025-03-30T05:51:54.936262Z",
+          "slopeDegreesPerSecond": 0.002467155301073637
+        },
+        {
+          "kind": "set",
+          "utc": "2025-03-30T20:26:54.079595Z",
+          "slopeDegreesPerSecond": -0.0022418469810383534
+        }
+      ]
+    },
+    {
+      "name": "London DST start",
+      "zone": "Europe/London",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46,
+      "startLocal": "2025-03-30T00:00:00+00:00",
+      "endLocal": "2025-03-31T00:00:00+01:00",
+      "windowClass": "civilDay",
+      "target": 199,
+      "fixedDirection": null,
+      "startUtc": "2025-03-30T00:00:00.000000Z",
+      "endUtc": "2025-03-30T23:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60764,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0383605,
+          "formalUncertaintySeconds": 9.6e-06
+        },
+        {
+          "mjd": 60765,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0374881,
+          "formalUncertaintySeconds": 9.3e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0026105449970827976,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 6.528201629644551e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2025-03-30T05:11:58.850255Z",
+          "slopeDegreesPerSecond": 0.0025960912057602092
+        },
+        {
+          "kind": "set",
+          "utc": "2025-03-30T17:33:31.144082Z",
+          "slopeDegreesPerSecond": -0.0026062551596724437
+        }
+      ]
+    },
+    {
+      "name": "London DST start",
+      "zone": "Europe/London",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46,
+      "startLocal": "2025-03-30T00:00:00+00:00",
+      "endLocal": "2025-03-31T00:00:00+01:00",
+      "windowClass": "civilDay",
+      "target": 299,
+      "fixedDirection": null,
+      "startUtc": "2025-03-30T00:00:00.000000Z",
+      "endUtc": "2025-03-30T23:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60764,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0383605,
+          "formalUncertaintySeconds": 9.6e-06
+        },
+        {
+          "mjd": 60765,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0374881,
+          "formalUncertaintySeconds": 9.3e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0026083009204596053,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 8.82280023854302e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2025-03-30T04:35:21.337948Z",
+          "slopeDegreesPerSecond": 0.002555211513043665
+        },
+        {
+          "kind": "set",
+          "utc": "2025-03-30T17:42:21.186890Z",
+          "slopeDegreesPerSecond": -0.0025643264814820266
+        }
+      ]
+    },
+    {
+      "name": "London DST start",
+      "zone": "Europe/London",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46,
+      "startLocal": "2025-03-30T00:00:00+00:00",
+      "endLocal": "2025-03-31T00:00:00+01:00",
+      "windowClass": "civilDay",
+      "target": 4,
+      "fixedDirection": null,
+      "startUtc": "2025-03-30T00:00:00.000000Z",
+      "endUtc": "2025-03-30T23:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60764,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0383605,
+          "formalUncertaintySeconds": 9.6e-06
+        },
+        {
+          "mjd": 60765,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0374881,
+          "formalUncertaintySeconds": 9.3e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.002599104912540895,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.7842962837614588e-07
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "set",
+          "utc": "2025-03-30T03:32:09.683391Z",
+          "slopeDegreesPerSecond": -0.0019323506538967417
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-03-30T10:47:37.541891Z",
+          "slopeDegreesPerSecond": 0.0019321908927094067
+        }
+      ]
+    },
+    {
+      "name": "London DST start",
+      "zone": "Europe/London",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46,
+      "startLocal": "2025-03-30T00:00:00+00:00",
+      "endLocal": "2025-03-31T00:00:00+01:00",
+      "windowClass": "civilDay",
+      "target": 5,
+      "fixedDirection": null,
+      "startUtc": "2025-03-30T00:00:00.000000Z",
+      "endUtc": "2025-03-30T23:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60764,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0383605,
+          "formalUncertaintySeconds": 9.6e-06
+        },
+        {
+          "mjd": 60765,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0374881,
+          "formalUncertaintySeconds": 9.3e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0026011638503184997,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.7767137946063846e-07
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "set",
+          "utc": "2025-03-30T00:36:21.276987Z",
+          "slopeDegreesPerSecond": -0.0020339484944259523
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-03-30T08:17:08.176414Z",
+          "slopeDegreesPerSecond": 0.002033987367776602
+        }
+      ]
+    },
+    {
+      "name": "London DST start",
+      "zone": "Europe/London",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46,
+      "startLocal": "2025-03-30T00:00:00+00:00",
+      "endLocal": "2025-03-31T00:00:00+01:00",
+      "windowClass": "civilDay",
+      "target": 6,
+      "fixedDirection": null,
+      "startUtc": "2025-03-30T00:00:00.000000Z",
+      "endUtc": "2025-03-30T23:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60764,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0383605,
+          "formalUncertaintySeconds": 9.6e-06
+        },
+        {
+          "mjd": 60765,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0374881,
+          "formalUncertaintySeconds": 9.3e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0026017851412705184,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 7.076927096190862e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2025-03-30T05:27:21.611160Z",
+          "slopeDegreesPerSecond": 0.0025885004351718366
+        },
+        {
+          "kind": "set",
+          "utc": "2025-03-30T16:52:19.167757Z",
+          "slopeDegreesPerSecond": -0.0025878258996556713
+        }
+      ]
+    },
+    {
+      "name": "London DST start",
+      "zone": "Europe/London",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46,
+      "startLocal": "2025-03-30T00:00:00+00:00",
+      "endLocal": "2025-03-31T00:00:00+01:00",
+      "windowClass": "civilDay",
+      "target": 7,
+      "fixedDirection": null,
+      "startUtc": "2025-03-30T00:00:00.000000Z",
+      "endUtc": "2025-03-30T23:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60764,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0383605,
+          "formalUncertaintySeconds": 9.6e-06
+        },
+        {
+          "mjd": 60765,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0374881,
+          "formalUncertaintySeconds": 9.3e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0026019385185467314,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.5652550503138703e-07
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2025-03-30T07:12:44.079750Z",
+          "slopeDegreesPerSecond": 0.0022100140674226054
+        },
+        {
+          "kind": "set",
+          "utc": "2025-03-30T22:40:27.763831Z",
+          "slopeDegreesPerSecond": -0.0022094908541715474
+        }
+      ]
+    },
+    {
+      "name": "London DST start",
+      "zone": "Europe/London",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46,
+      "startLocal": "2025-03-30T00:00:00+00:00",
+      "endLocal": "2025-03-31T00:00:00+01:00",
+      "windowClass": "civilDay",
+      "target": 8,
+      "fixedDirection": null,
+      "startUtc": "2025-03-30T00:00:00.000000Z",
+      "endUtc": "2025-03-30T23:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60764,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0383605,
+          "formalUncertaintySeconds": 9.6e-06
+        },
+        {
+          "mjd": 60765,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0374881,
+          "formalUncertaintySeconds": 9.3e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.002602054042111779,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 5.6502300038729915e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2025-03-30T05:32:43.850644Z",
+          "slopeDegreesPerSecond": 0.0026015242424361484
+        },
+        {
+          "kind": "set",
+          "utc": "2025-03-30T17:26:27.852585Z",
+          "slopeDegreesPerSecond": -0.0026012740729390305
+        }
+      ]
+    },
+    {
+      "name": "London DST start",
+      "zone": "Europe/London",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46,
+      "startLocal": "2025-03-30T00:00:00+00:00",
+      "endLocal": "2025-03-31T00:00:00+01:00",
+      "windowClass": "civilDay",
+      "target": 9,
+      "fixedDirection": null,
+      "startUtc": "2025-03-30T00:00:00.000000Z",
+      "endUtc": "2025-03-30T23:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60764,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0383605,
+          "formalUncertaintySeconds": 9.6e-06
+        },
+        {
+          "mjd": 60765,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0374881,
+          "formalUncertaintySeconds": 9.3e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0026020477607442416,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.7083154958778362e-07
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2025-03-30T03:57:53.930088Z",
+          "slopeDegreesPerSecond": 0.0020667047502329616
+        },
+        {
+          "kind": "set",
+          "utc": "2025-03-30T11:52:03.228626Z",
+          "slopeDegreesPerSecond": -0.002066706238418037
+        }
+      ]
+    },
+    {
+      "name": "London DST end",
+      "zone": "Europe/London",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46,
+      "startLocal": "2025-10-26T00:00:00+01:00",
+      "endLocal": "2025-10-27T00:00:00+00:00",
+      "windowClass": "civilDay",
+      "target": 10,
+      "fixedDirection": null,
+      "startUtc": "2025-10-25T23:00:00.000000Z",
+      "endUtc": "2025-10-27T00:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60973,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0935129,
+          "formalUncertaintySeconds": 6.7e-06
+        },
+        {
+          "mjd": 60974,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0937442,
+          "formalUncertaintySeconds": 8.4e-06
+        },
+        {
+          "mjd": 60975,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0940615,
+          "formalUncertaintySeconds": 1.14e-05
+        },
+        {
+          "mjd": 60976,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0943512,
+          "formalUncertaintySeconds": 6.1e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0025982248430143073,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.1371135539839372e-07
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2025-10-26T06:43:15.139407Z",
+          "slopeDegreesPerSecond": 0.002446099993615225
+        },
+        {
+          "kind": "set",
+          "utc": "2025-10-26T16:43:53.423686Z",
+          "slopeDegreesPerSecond": -0.002448828622806265
+        }
+      ]
+    },
+    {
+      "name": "London DST end",
+      "zone": "Europe/London",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46,
+      "startLocal": "2025-10-26T00:00:00+01:00",
+      "endLocal": "2025-10-27T00:00:00+00:00",
+      "windowClass": "civilDay",
+      "target": 301,
+      "fixedDirection": null,
+      "startUtc": "2025-10-25T23:00:00.000000Z",
+      "endUtc": "2025-10-27T00:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60973,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0935129,
+          "formalUncertaintySeconds": 6.7e-06
+        },
+        {
+          "mjd": 60974,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0937442,
+          "formalUncertaintySeconds": 8.4e-06
+        },
+        {
+          "mjd": 60975,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0940615,
+          "formalUncertaintySeconds": 1.14e-05
+        },
+        {
+          "mjd": 60976,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0943512,
+          "formalUncertaintySeconds": 6.1e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0024815994820706067,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.5718844491215595e-07
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2025-10-26T12:21:48.438072Z",
+          "slopeDegreesPerSecond": 0.0016062909364767397
+        },
+        {
+          "kind": "set",
+          "utc": "2025-10-26T18:50:40.686448Z",
+          "slopeDegreesPerSecond": -0.001606067742261949
+        }
+      ]
+    },
+    {
+      "name": "London DST end",
+      "zone": "Europe/London",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46,
+      "startLocal": "2025-10-26T00:00:00+01:00",
+      "endLocal": "2025-10-27T00:00:00+00:00",
+      "windowClass": "civilDay",
+      "target": null,
+      "fixedDirection": {
+        "raDegrees": 101.287155,
+        "decDegrees": -16.716116
+      },
+      "startUtc": "2025-10-25T23:00:00.000000Z",
+      "endUtc": "2025-10-27T00:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60973,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0935129,
+          "formalUncertaintySeconds": 6.7e-06
+        },
+        {
+          "mjd": 60974,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0937442,
+          "formalUncertaintySeconds": 8.4e-06
+        },
+        {
+          "mjd": 60975,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0940615,
+          "formalUncertaintySeconds": 1.14e-05
+        },
+        {
+          "mjd": 60976,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0943512,
+          "formalUncertaintySeconds": 6.1e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.00260217052965217,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.3796898884107142e-07
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2025-10-25T23:52:32.765250Z",
+          "slopeDegreesPerSecond": 0.0023237656742359225
+        },
+        {
+          "kind": "set",
+          "utc": "2025-10-26T09:01:38.467864Z",
+          "slopeDegreesPerSecond": -0.002323769629294814
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-10-26T23:48:36.900427Z",
+          "slopeDegreesPerSecond": 0.0023237642213104204
+        }
+      ]
+    },
+    {
+      "name": "London local-noon night frame",
+      "zone": "Europe/London",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46,
+      "startLocal": "2025-10-25T12:00:00+01:00",
+      "endLocal": "2025-10-26T12:00:00+00:00",
+      "windowClass": "localNoon",
+      "target": 10,
+      "fixedDirection": null,
+      "startUtc": "2025-10-25T11:00:00.000000Z",
+      "endUtc": "2025-10-26T12:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60973,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0935129,
+          "formalUncertaintySeconds": 6.7e-06
+        },
+        {
+          "mjd": 60974,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0937442,
+          "formalUncertaintySeconds": 8.4e-06
+        },
+        {
+          "mjd": 60975,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0940615,
+          "formalUncertaintySeconds": 1.14e-05
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.002598279583383878,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.1332665804294114e-07
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "set",
+          "utc": "2025-10-25T16:45:50.399187Z",
+          "slopeDegreesPerSecond": -0.0024573177902763033
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-10-26T06:43:15.139407Z",
+          "slopeDegreesPerSecond": 0.002446099993615225
+        }
+      ]
+    },
+    {
+      "name": "London local-noon night frame",
+      "zone": "Europe/London",
+      "latitude": 51.4779,
+      "longitude": -0.0015,
+      "heightMetres": 46,
+      "startLocal": "2025-10-25T12:00:00+01:00",
+      "endLocal": "2025-10-26T12:00:00+00:00",
+      "windowClass": "localNoon",
+      "target": 301,
+      "fixedDirection": null,
+      "startUtc": "2025-10-25T11:00:00.000000Z",
+      "endUtc": "2025-10-26T12:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60973,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0935129,
+          "formalUncertaintySeconds": 6.7e-06
+        },
+        {
+          "mjd": 60974,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0937442,
+          "formalUncertaintySeconds": 8.4e-06
+        },
+        {
+          "mjd": 60975,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0940615,
+          "formalUncertaintySeconds": 1.14e-05
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.002487848490183353,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.5852274336166278e-07
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2025-10-25T11:23:33.148732Z",
+          "slopeDegreesPerSecond": 0.0016467140997906554
+        },
+        {
+          "kind": "set",
+          "utc": "2025-10-25T18:02:06.700993Z",
+          "slopeDegreesPerSecond": -0.0016472535371032104
+        }
+      ]
+    },
+    {
+      "name": "Fiji antimeridian",
+      "zone": "Pacific/Fiji",
+      "latitude": -16.5,
+      "longitude": 180,
+      "heightMetres": 20,
+      "startLocal": "2026-07-15T00:00:00+12:00",
+      "endLocal": "2026-07-16T00:00:00+12:00",
+      "windowClass": "civilDay",
+      "target": 10,
+      "fixedDirection": null,
+      "startUtc": "2026-07-14T12:00:00.000000Z",
+      "endUtc": "2026-07-15T12:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61235,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118284,
+          "formalUncertaintySeconds": 5.7e-06
+        },
+        {
+          "mjd": 61236,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118106,
+          "formalUncertaintySeconds": 8e-06
+        },
+        {
+          "mjd": 61237,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0115457,
+          "formalUncertaintySeconds": 9.1e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0038766098465288223,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 5.402220340696336e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2026-07-14T18:29:06.542549Z",
+          "slopeDegreesPerSecond": 0.003696529820470862
+        },
+        {
+          "kind": "set",
+          "utc": "2026-07-15T05:42:54.742984Z",
+          "slopeDegreesPerSecond": -0.003697492830691429
+        }
+      ]
+    },
+    {
+      "name": "Fiji antimeridian",
+      "zone": "Pacific/Fiji",
+      "latitude": -16.5,
+      "longitude": 180,
+      "heightMetres": 20,
+      "startLocal": "2026-07-15T00:00:00+12:00",
+      "endLocal": "2026-07-16T00:00:00+12:00",
+      "windowClass": "civilDay",
+      "target": 301,
+      "fixedDirection": null,
+      "startUtc": "2026-07-14T12:00:00.000000Z",
+      "endUtc": "2026-07-15T12:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61235,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118284,
+          "formalUncertaintySeconds": 5.7e-06
+        },
+        {
+          "mjd": 61236,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118106,
+          "formalUncertaintySeconds": 8e-06
+        },
+        {
+          "mjd": 61237,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0115457,
+          "formalUncertaintySeconds": 9.1e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0037030942845710513,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 5.154818788118594e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2026-07-14T19:01:22.426474Z",
+          "slopeDegreesPerSecond": 0.003502920827942846
+        },
+        {
+          "kind": "set",
+          "utc": "2026-07-15T06:31:40.211575Z",
+          "slopeDegreesPerSecond": -0.0035367356960050167
+        }
+      ]
+    },
+    {
+      "name": "Fiji antimeridian",
+      "zone": "Pacific/Fiji",
+      "latitude": -16.5,
+      "longitude": 180,
+      "heightMetres": 20,
+      "startLocal": "2026-07-15T00:00:00+12:00",
+      "endLocal": "2026-07-16T00:00:00+12:00",
+      "windowClass": "civilDay",
+      "target": 199,
+      "fixedDirection": null,
+      "startUtc": "2026-07-14T12:00:00.000000Z",
+      "endUtc": "2026-07-15T12:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61235,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118284,
+          "formalUncertaintySeconds": 5.7e-06
+        },
+        {
+          "mjd": 61236,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118106,
+          "formalUncertaintySeconds": 8e-06
+        },
+        {
+          "mjd": 61237,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0115457,
+          "formalUncertaintySeconds": 9.1e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.003999784134983031,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 4.362950848009935e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2026-07-14T18:10:00.248631Z",
+          "slopeDegreesPerSecond": 0.003822496255493524
+        },
+        {
+          "kind": "set",
+          "utc": "2026-07-15T05:29:55.569017Z",
+          "slopeDegreesPerSecond": -0.0038220893867305095
+        }
+      ]
+    },
+    {
+      "name": "Fiji antimeridian",
+      "zone": "Pacific/Fiji",
+      "latitude": -16.5,
+      "longitude": 180,
+      "heightMetres": 20,
+      "startLocal": "2026-07-15T00:00:00+12:00",
+      "endLocal": "2026-07-16T00:00:00+12:00",
+      "windowClass": "civilDay",
+      "target": 299,
+      "fixedDirection": null,
+      "startUtc": "2026-07-14T12:00:00.000000Z",
+      "endUtc": "2026-07-15T12:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61235,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118284,
+          "formalUncertaintySeconds": 5.7e-06
+        },
+        {
+          "mjd": 61236,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118106,
+          "formalUncertaintySeconds": 8e-06
+        },
+        {
+          "mjd": 61237,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0115457,
+          "formalUncertaintySeconds": 9.1e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.003995739619817584,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 2.7384585724969193e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2026-07-14T21:11:02.526114Z",
+          "slopeDegreesPerSecond": 0.003925336472749008
+        },
+        {
+          "kind": "set",
+          "utc": "2026-07-15T08:50:56.334741Z",
+          "slopeDegreesPerSecond": -0.003925344955435006
+        }
+      ]
+    },
+    {
+      "name": "Fiji antimeridian",
+      "zone": "Pacific/Fiji",
+      "latitude": -16.5,
+      "longitude": 180,
+      "heightMetres": 20,
+      "startLocal": "2026-07-15T00:00:00+12:00",
+      "endLocal": "2026-07-16T00:00:00+12:00",
+      "windowClass": "civilDay",
+      "target": 4,
+      "fixedDirection": null,
+      "startUtc": "2026-07-14T12:00:00.000000Z",
+      "endUtc": "2026-07-15T12:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61235,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118284,
+          "formalUncertaintySeconds": 5.7e-06
+        },
+        {
+          "mjd": 61236,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118106,
+          "formalUncertaintySeconds": 8e-06
+        },
+        {
+          "mjd": 61237,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0115457,
+          "formalUncertaintySeconds": 9.1e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0038667337197928475,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 5.572967882727653e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2026-07-14T15:33:20.465234Z",
+          "slopeDegreesPerSecond": 0.0036850592637319157
+        },
+        {
+          "kind": "set",
+          "utc": "2026-07-15T02:43:00.024676Z",
+          "slopeDegreesPerSecond": -0.0036843990154480366
+        }
+      ]
+    },
+    {
+      "name": "Fiji antimeridian",
+      "zone": "Pacific/Fiji",
+      "latitude": -16.5,
+      "longitude": 180,
+      "heightMetres": 20,
+      "startLocal": "2026-07-15T00:00:00+12:00",
+      "endLocal": "2026-07-16T00:00:00+12:00",
+      "windowClass": "civilDay",
+      "target": 5,
+      "fixedDirection": null,
+      "startUtc": "2026-07-14T12:00:00.000000Z",
+      "endUtc": "2026-07-15T12:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61235,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118284,
+          "formalUncertaintySeconds": 5.7e-06
+        },
+        {
+          "mjd": 61236,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118106,
+          "formalUncertaintySeconds": 8e-06
+        },
+        {
+          "mjd": 61237,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0115457,
+          "formalUncertaintySeconds": 9.1e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.00392708459556701,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 5.022194698630263e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2026-07-14T19:13:41.051823Z",
+          "slopeDegreesPerSecond": 0.0037475141685061053
+        },
+        {
+          "kind": "set",
+          "utc": "2026-07-15T06:28:07.419390Z",
+          "slopeDegreesPerSecond": -0.003747780138018464
+        }
+      ]
+    },
+    {
+      "name": "Fiji antimeridian",
+      "zone": "Pacific/Fiji",
+      "latitude": -16.5,
+      "longitude": 180,
+      "heightMetres": 20,
+      "startLocal": "2026-07-15T00:00:00+12:00",
+      "endLocal": "2026-07-16T00:00:00+12:00",
+      "windowClass": "civilDay",
+      "target": 6,
+      "fixedDirection": null,
+      "startUtc": "2026-07-14T12:00:00.000000Z",
+      "endUtc": "2026-07-15T12:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61235,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118284,
+          "formalUncertaintySeconds": 5.7e-06
+        },
+        {
+          "mjd": 61236,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118106,
+          "formalUncertaintySeconds": 8e-06
+        },
+        {
+          "mjd": 61237,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0115457,
+          "formalUncertaintySeconds": 9.1e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.00400580608098533,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.3125087194865159e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "set",
+          "utc": "2026-07-14T23:24:30.722860Z",
+          "slopeDegreesPerSecond": -0.003998371576835746
+        },
+        {
+          "kind": "rise",
+          "utc": "2026-07-15T11:26:10.187765Z",
+          "slopeDegreesPerSecond": 0.003998339249886573
+        }
+      ]
+    },
+    {
+      "name": "Fiji antimeridian",
+      "zone": "Pacific/Fiji",
+      "latitude": -16.5,
+      "longitude": 180,
+      "heightMetres": 20,
+      "startLocal": "2026-07-15T00:00:00+12:00",
+      "endLocal": "2026-07-16T00:00:00+12:00",
+      "windowClass": "civilDay",
+      "target": 7,
+      "fixedDirection": null,
+      "startUtc": "2026-07-14T12:00:00.000000Z",
+      "endUtc": "2026-07-15T12:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61235,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118284,
+          "formalUncertaintySeconds": 5.7e-06
+        },
+        {
+          "mjd": 61236,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118106,
+          "formalUncertaintySeconds": 8e-06
+        },
+        {
+          "mjd": 61237,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0115457,
+          "formalUncertaintySeconds": 9.1e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0039036406166061965,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 5.3108381144658286e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2026-07-14T15:02:59.503250Z",
+          "slopeDegreesPerSecond": 0.0037237030308272523
+        },
+        {
+          "kind": "set",
+          "utc": "2026-07-15T02:14:28.619199Z",
+          "slopeDegreesPerSecond": -0.0037236708928243822
+        }
+      ]
+    },
+    {
+      "name": "Fiji antimeridian",
+      "zone": "Pacific/Fiji",
+      "latitude": -16.5,
+      "longitude": 180,
+      "heightMetres": 20,
+      "startLocal": "2026-07-15T00:00:00+12:00",
+      "endLocal": "2026-07-16T00:00:00+12:00",
+      "windowClass": "civilDay",
+      "target": 8,
+      "fixedDirection": null,
+      "startUtc": "2026-07-14T12:00:00.000000Z",
+      "endUtc": "2026-07-15T12:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61235,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118284,
+          "formalUncertaintySeconds": 5.7e-06
+        },
+        {
+          "mjd": 61236,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118106,
+          "formalUncertaintySeconds": 8e-06
+        },
+        {
+          "mjd": 61237,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0115457,
+          "formalUncertaintySeconds": 9.1e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.004006060837953074,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 7.456728938019333e-09
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "set",
+          "utc": "2026-07-14T22:48:52.748839Z",
+          "slopeDegreesPerSecond": -0.004005985171621318
+        },
+        {
+          "kind": "rise",
+          "utc": "2026-07-15T10:43:20.097422Z",
+          "slopeDegreesPerSecond": 0.0040059924926317825
+        }
+      ]
+    },
+    {
+      "name": "Fiji antimeridian",
+      "zone": "Pacific/Fiji",
+      "latitude": -16.5,
+      "longitude": 180,
+      "heightMetres": 20,
+      "startLocal": "2026-07-15T00:00:00+12:00",
+      "endLocal": "2026-07-16T00:00:00+12:00",
+      "windowClass": "civilDay",
+      "target": 9,
+      "fixedDirection": null,
+      "startUtc": "2026-07-14T12:00:00.000000Z",
+      "endUtc": "2026-07-15T12:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61235,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118284,
+          "formalUncertaintySeconds": 5.7e-06
+        },
+        {
+          "mjd": 61236,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118106,
+          "formalUncertaintySeconds": 8e-06
+        },
+        {
+          "mjd": 61237,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0115457,
+          "formalUncertaintySeconds": 9.1e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0038392559682627336,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 6.205824808110568e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "set",
+          "utc": "2026-07-14T19:33:10.704912Z",
+          "slopeDegreesPerSecond": -0.0036458254826287617
+        },
+        {
+          "kind": "rise",
+          "utc": "2026-07-15T06:27:40.498117Z",
+          "slopeDegreesPerSecond": 0.0036457671537925007
+        }
+      ]
+    },
+    {
+      "name": "Troms\u00f8 polar day",
+      "zone": "Europe/Oslo",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100,
+      "startLocal": "2025-06-21T00:00:00+02:00",
+      "endLocal": "2025-06-22T00:00:00+02:00",
+      "windowClass": "civilDay",
+      "target": 10,
+      "fixedDirection": null,
+      "startUtc": "2025-06-20T22:00:00.000000Z",
+      "endUtc": "2025-06-21T22:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60846,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0349044,
+          "formalUncertaintySeconds": 1.42e-05
+        },
+        {
+          "mjd": 60847,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.034905,
+          "formalUncertaintySeconds": 1.32e-05
+        },
+        {
+          "mjd": 60848,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0351139,
+          "formalUncertaintySeconds": 9.9e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0014488771382925592,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 9.679186561880234e-08
+      },
+      "outcome": "alwaysAbove",
+      "crossings": []
+    },
+    {
+      "name": "Troms\u00f8 polar day",
+      "zone": "Europe/Oslo",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100,
+      "startLocal": "2025-06-21T00:00:00+02:00",
+      "endLocal": "2025-06-22T00:00:00+02:00",
+      "windowClass": "civilDay",
+      "target": 301,
+      "fixedDirection": null,
+      "startUtc": "2025-06-20T22:00:00.000000Z",
+      "endUtc": "2025-06-21T22:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60846,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0349044,
+          "formalUncertaintySeconds": 1.42e-05
+        },
+        {
+          "mjd": 60847,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.034905,
+          "formalUncertaintySeconds": 1.32e-05
+        },
+        {
+          "mjd": 60848,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0351139,
+          "formalUncertaintySeconds": 9.9e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0014708261447315962,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 9.250290656052466e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "set",
+          "utc": "2025-06-21T17:08:23.417697Z",
+          "slopeDegreesPerSecond": -0.0005884264803417139
+        },
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T20:49:27.556914Z",
+          "slopeDegreesPerSecond": 0.0005943423384275892
+        }
+      ]
+    },
+    {
+      "name": "Troms\u00f8 polar day",
+      "zone": "Europe/Oslo",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100,
+      "startLocal": "2025-06-21T00:00:00+02:00",
+      "endLocal": "2025-06-22T00:00:00+02:00",
+      "windowClass": "civilDay",
+      "target": 5,
+      "fixedDirection": null,
+      "startUtc": "2025-06-20T22:00:00.000000Z",
+      "endUtc": "2025-06-21T22:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60846,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0349044,
+          "formalUncertaintySeconds": 1.42e-05
+        },
+        {
+          "mjd": 60847,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.034905,
+          "formalUncertaintySeconds": 1.32e-05
+        },
+        {
+          "mjd": 60848,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0351139,
+          "formalUncertaintySeconds": 9.9e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.001452032758043842,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 9.732807987698303e-08
+      },
+      "outcome": "alwaysAbove",
+      "crossings": []
+    },
+    {
+      "name": "Troms\u00f8 polar day",
+      "zone": "Europe/Oslo",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100,
+      "startLocal": "2025-06-21T00:00:00+02:00",
+      "endLocal": "2025-06-22T00:00:00+02:00",
+      "windowClass": "civilDay",
+      "target": null,
+      "fixedDirection": {
+        "raDegrees": 101.287155,
+        "decDegrees": -16.716116
+      },
+      "startUtc": "2025-06-20T22:00:00.000000Z",
+      "endUtc": "2025-06-21T22:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60846,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0349044,
+          "formalUncertaintySeconds": 1.42e-05
+        },
+        {
+          "mjd": 60847,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.034905,
+          "formalUncertaintySeconds": 1.32e-05
+        },
+        {
+          "mjd": 60848,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0351139,
+          "formalUncertaintySeconds": 9.9e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0014529961524019086,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.0166425008506508e-07
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2025-06-21T08:56:42.728294Z",
+          "slopeDegreesPerSecond": 0.0008684785755323499
+        },
+        {
+          "kind": "set",
+          "utc": "2025-06-21T14:04:49.406401Z",
+          "slopeDegreesPerSecond": -0.00086847922829969
+        }
+      ]
+    },
+    {
+      "name": "Troms\u00f8 polar night",
+      "zone": "Europe/Oslo",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100,
+      "startLocal": "2024-12-21T00:00:00+01:00",
+      "endLocal": "2024-12-22T00:00:00+01:00",
+      "windowClass": "civilDay",
+      "target": 10,
+      "fixedDirection": null,
+      "startUtc": "2024-12-20T23:00:00.000000Z",
+      "endUtc": "2024-12-21T23:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60664,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0485236,
+          "formalUncertaintySeconds": 9e-06
+        },
+        {
+          "mjd": 60665,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0480413,
+          "formalUncertaintySeconds": 9.8e-06
+        },
+        {
+          "mjd": 60666,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0474784,
+          "formalUncertaintySeconds": 1.1e-05
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0014484816062054762,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 9.675397303343657e-08
+      },
+      "outcome": "alwaysBelow",
+      "crossings": []
+    },
+    {
+      "name": "Troms\u00f8 polar night",
+      "zone": "Europe/Oslo",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100,
+      "startLocal": "2024-12-21T00:00:00+01:00",
+      "endLocal": "2024-12-22T00:00:00+01:00",
+      "windowClass": "civilDay",
+      "target": 301,
+      "fixedDirection": null,
+      "startUtc": "2024-12-20T23:00:00.000000Z",
+      "endUtc": "2024-12-21T23:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60664,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0485236,
+          "formalUncertaintySeconds": 9e-06
+        },
+        {
+          "mjd": 60665,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0480413,
+          "formalUncertaintySeconds": 9.8e-06
+        },
+        {
+          "mjd": 60666,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0474784,
+          "formalUncertaintySeconds": 1.1e-05
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0014729626417944175,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.0157177293320293e-07
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "set",
+          "utc": "2024-12-21T11:10:17.715518Z",
+          "slopeDegreesPerSecond": -0.0013638416457748548
+        },
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T21:04:11.087059Z",
+          "slopeDegreesPerSecond": 0.0012975342546902718
+        }
+      ]
+    },
+    {
+      "name": "Troms\u00f8 polar night",
+      "zone": "Europe/Oslo",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100,
+      "startLocal": "2024-12-21T00:00:00+01:00",
+      "endLocal": "2024-12-22T00:00:00+01:00",
+      "windowClass": "civilDay",
+      "target": 5,
+      "fixedDirection": null,
+      "startUtc": "2024-12-20T23:00:00.000000Z",
+      "endUtc": "2024-12-21T23:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60664,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0485236,
+          "formalUncertaintySeconds": 9e-06
+        },
+        {
+          "mjd": 60665,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0480413,
+          "formalUncertaintySeconds": 9.8e-06
+        },
+        {
+          "mjd": 60666,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0474784,
+          "formalUncertaintySeconds": 1.1e-05
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.001453675082554895,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 9.841597784869076e-08
+      },
+      "outcome": "alwaysAbove",
+      "crossings": []
+    },
+    {
+      "name": "Troms\u00f8 polar night",
+      "zone": "Europe/Oslo",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100,
+      "startLocal": "2024-12-21T00:00:00+01:00",
+      "endLocal": "2024-12-22T00:00:00+01:00",
+      "windowClass": "civilDay",
+      "target": null,
+      "fixedDirection": {
+        "raDegrees": 101.287155,
+        "decDegrees": -16.716116
+      },
+      "startUtc": "2024-12-20T23:00:00.000000Z",
+      "endUtc": "2024-12-21T23:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60664,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0485236,
+          "formalUncertaintySeconds": 9e-06
+        },
+        {
+          "mjd": 60665,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0480413,
+          "formalUncertaintySeconds": 9.8e-06
+        },
+        {
+          "mjd": 60666,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0474784,
+          "formalUncertaintySeconds": 1.1e-05
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0014529968315919461,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.0166502546482548e-07
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "set",
+          "utc": "2024-12-21T02:04:23.753846Z",
+          "slopeDegreesPerSecond": -0.0008685992176852841
+        },
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T20:52:18.347667Z",
+          "slopeDegreesPerSecond": 0.0008685928891345451
+        }
+      ]
+    },
+    {
+      "name": "Arctic grazing civil day",
+      "zone": "UTC",
+      "latitude": 67.392,
+      "longitude": 0.82,
+      "heightMetres": 0,
+      "startLocal": "2024-12-21T00:00:00+00:00",
+      "endLocal": "2024-12-22T00:00:00+00:00",
+      "windowClass": "grazingDay",
+      "target": 10,
+      "fixedDirection": null,
+      "startUtc": "2024-12-21T00:00:00.000000Z",
+      "endUtc": "2024-12-22T00:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 60665,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0480413,
+          "formalUncertaintySeconds": 9.8e-06
+        },
+        {
+          "mjd": 60666,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0474784,
+          "formalUncertaintySeconds": 1.1e-05
+        },
+        {
+          "mjd": 60667,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0468719,
+          "formalUncertaintySeconds": 1.08e-05
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.001601166025658074,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.0680844654091064e-07
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2024-12-21T11:53:27.809397Z",
+          "slopeDegreesPerSecond": 9.904437727581428e-06
+        },
+        {
+          "kind": "set",
+          "utc": "2024-12-21T11:56:33.271902Z",
+          "slopeDegreesPerSecond": -9.904436823637841e-06
+        }
+      ]
+    },
+    {
+      "name": "Mauna Kea high site",
+      "zone": "Pacific/Honolulu",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205,
+      "startLocal": "2026-07-15T00:00:00-10:00",
+      "endLocal": "2026-07-16T00:00:00-10:00",
+      "windowClass": "civilDay",
+      "target": 10,
+      "fixedDirection": null,
+      "startUtc": "2026-07-15T10:00:00.000000Z",
+      "endUtc": "2026-07-16T10:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61236,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118106,
+          "formalUncertaintySeconds": 8e-06
+        },
+        {
+          "mjd": 61237,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0115457,
+          "formalUncertaintySeconds": 9.1e-06
+        },
+        {
+          "mjd": 61238,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.011075,
+          "formalUncertaintySeconds": 5.7e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0038795090421643863,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 6.774896617045556e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2026-07-15T15:51:30.210335Z",
+          "slopeDegreesPerSecond": 0.003601929016779526
+        },
+        {
+          "kind": "set",
+          "utc": "2026-07-16T05:04:12.088207Z",
+          "slopeDegreesPerSecond": -0.003605925722128145
+        }
+      ]
+    },
+    {
+      "name": "Mauna Kea high site",
+      "zone": "Pacific/Honolulu",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205,
+      "startLocal": "2026-07-15T00:00:00-10:00",
+      "endLocal": "2026-07-16T00:00:00-10:00",
+      "windowClass": "civilDay",
+      "target": 301,
+      "fixedDirection": null,
+      "startUtc": "2026-07-15T10:00:00.000000Z",
+      "endUtc": "2026-07-16T10:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61236,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118106,
+          "formalUncertaintySeconds": 8e-06
+        },
+        {
+          "mjd": 61237,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0115457,
+          "formalUncertaintySeconds": 9.1e-06
+        },
+        {
+          "mjd": 61238,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.011075,
+          "formalUncertaintySeconds": 5.7e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.003848093263837171,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 6.078155618816084e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2026-07-15T17:17:45.626874Z",
+          "slopeDegreesPerSecond": 0.003520393147790568
+        },
+        {
+          "kind": "set",
+          "utc": "2026-07-16T06:37:27.009881Z",
+          "slopeDegreesPerSecond": -0.0036411129597088143
+        }
+      ]
+    },
+    {
+      "name": "Mauna Kea high site",
+      "zone": "Pacific/Honolulu",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205,
+      "startLocal": "2026-07-15T00:00:00-10:00",
+      "endLocal": "2026-07-16T00:00:00-10:00",
+      "windowClass": "civilDay",
+      "target": 299,
+      "fixedDirection": null,
+      "startUtc": "2026-07-15T10:00:00.000000Z",
+      "endUtc": "2026-07-16T10:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61236,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118106,
+          "formalUncertaintySeconds": 8e-06
+        },
+        {
+          "mjd": 61237,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0115457,
+          "formalUncertaintySeconds": 9.1e-06
+        },
+        {
+          "mjd": 61238,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.011075,
+          "formalUncertaintySeconds": 5.7e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.00392122866611011,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 3.491019984203092e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2026-07-15T19:05:38.365156Z",
+          "slopeDegreesPerSecond": 0.0038462544114115094
+        },
+        {
+          "kind": "set",
+          "utc": "2026-07-16T07:39:40.451833Z",
+          "slopeDegreesPerSecond": -0.003853299323747783
+        }
+      ]
+    },
+    {
+      "name": "Mauna Kea high site",
+      "zone": "Pacific/Honolulu",
+      "latitude": 19.8207,
+      "longitude": -155.4681,
+      "heightMetres": 4205,
+      "startLocal": "2026-07-15T00:00:00-10:00",
+      "endLocal": "2026-07-16T00:00:00-10:00",
+      "windowClass": "civilDay",
+      "target": null,
+      "fixedDirection": {
+        "raDegrees": 101.287155,
+        "decDegrees": -16.716116
+      },
+      "startUtc": "2026-07-15T10:00:00.000000Z",
+      "endUtc": "2026-07-16T10:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61236,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118106,
+          "formalUncertaintySeconds": 8e-06
+        },
+        {
+          "mjd": 61237,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0115457,
+          "formalUncertaintySeconds": 9.1e-06
+        },
+        {
+          "mjd": 61238,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.011075,
+          "formalUncertaintySeconds": 5.7e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.003930560974730213,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 5.1064048974443685e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2026-07-15T15:56:29.028655Z",
+          "slopeDegreesPerSecond": 0.0037462051590318457
+        },
+        {
+          "kind": "set",
+          "utc": "2026-07-16T03:09:54.188604Z",
+          "slopeDegreesPerSecond": -0.003746215574500167
+        }
+      ]
+    },
+    {
+      "name": "Upper height-bound test site",
+      "zone": "Asia/Kathmandu",
+      "latitude": 28.0,
+      "longitude": 86.9,
+      "heightMetres": 10000,
+      "startLocal": "2026-07-15T00:00:00+05:45",
+      "endLocal": "2026-07-16T00:00:00+05:45",
+      "windowClass": "civilDay",
+      "target": 10,
+      "fixedDirection": null,
+      "startUtc": "2026-07-14T18:15:00.000000Z",
+      "endUtc": "2026-07-15T18:15:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61235,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118284,
+          "formalUncertaintySeconds": 5.7e-06
+        },
+        {
+          "mjd": 61236,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118106,
+          "formalUncertaintySeconds": 8e-06
+        },
+        {
+          "mjd": 61237,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0115457,
+          "formalUncertaintySeconds": 9.1e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0036793926318026138,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 9.580854107108887e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2026-07-14T23:25:42.764259Z",
+          "slopeDegreesPerSecond": 0.0033309570316280013
+        },
+        {
+          "kind": "set",
+          "utc": "2026-07-15T13:10:49.947954Z",
+          "slopeDegreesPerSecond": -0.003335707391290299
+        }
+      ]
+    },
+    {
+      "name": "Upper height-bound test site",
+      "zone": "Asia/Kathmandu",
+      "latitude": 28.0,
+      "longitude": 86.9,
+      "heightMetres": 10000,
+      "startLocal": "2026-07-15T00:00:00+05:45",
+      "endLocal": "2026-07-16T00:00:00+05:45",
+      "windowClass": "civilDay",
+      "target": 301,
+      "fixedDirection": null,
+      "startUtc": "2026-07-14T18:15:00.000000Z",
+      "endUtc": "2026-07-15T18:15:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61235,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118284,
+          "formalUncertaintySeconds": 5.7e-06
+        },
+        {
+          "mjd": 61236,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0118106,
+          "formalUncertaintySeconds": 8e-06
+        },
+        {
+          "mjd": 61237,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0115457,
+          "formalUncertaintySeconds": 9.1e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.003604133014288635,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 9.321666641544842e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2026-07-15T00:06:05.700692Z",
+          "slopeDegreesPerSecond": 0.0031612023628554697
+        },
+        {
+          "kind": "set",
+          "utc": "2026-07-15T14:11:46.527282Z",
+          "slopeDegreesPerSecond": -0.0033050014483393952
+        }
+      ]
+    },
+    {
+      "name": "Tokyo Moon set only",
+      "zone": "Asia/Tokyo",
+      "latitude": 35.6762,
+      "longitude": 139.6503,
+      "heightMetres": 42,
+      "startLocal": "2026-07-10T00:00:00+09:00",
+      "endLocal": "2026-07-11T00:00:00+09:00",
+      "windowClass": "civilDay",
+      "target": 301,
+      "fixedDirection": null,
+      "startUtc": "2026-07-09T15:00:00.000000Z",
+      "endUtc": "2026-07-10T15:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61230,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0116499,
+          "formalUncertaintySeconds": 9.1e-06
+        },
+        {
+          "mjd": 61231,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0113439,
+          "formalUncertaintySeconds": 5.3e-06
+        },
+        {
+          "mjd": 61232,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0112582,
+          "formalUncertaintySeconds": 6.7e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0033216254588097627,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.1633604601139305e-07
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "set",
+          "utc": "2026-07-10T05:39:53.262140Z",
+          "slopeDegreesPerSecond": -0.0028416189176736495
+        }
+      ]
+    },
+    {
+      "name": "Tokyo Moon rise only",
+      "zone": "Asia/Tokyo",
+      "latitude": 35.6762,
+      "longitude": 139.6503,
+      "heightMetres": 42,
+      "startLocal": "2026-07-24T00:00:00+09:00",
+      "endLocal": "2026-07-25T00:00:00+09:00",
+      "windowClass": "civilDay",
+      "target": 301,
+      "fixedDirection": null,
+      "startUtc": "2026-07-23T15:00:00.000000Z",
+      "endUtc": "2026-07-24T15:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61244,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.009374,
+          "formalUncertaintySeconds": 1e-05
+        },
+        {
+          "mjd": 61245,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0097459,
+          "formalUncertaintySeconds": 5.4e-06
+        },
+        {
+          "mjd": 61246,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0102757,
+          "formalUncertaintySeconds": 6.5e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0032535426052291427,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.2886554996427434e-07
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2026-07-24T05:51:32.547142Z",
+          "slopeDegreesPerSecond": 0.0027456035540057294
+        }
+      ]
+    },
+    {
+      "name": "Troms\u00f8 first winter light",
+      "zone": "Europe/Oslo",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100,
+      "startLocal": "2026-01-16T00:00:00+01:00",
+      "endLocal": "2026-01-17T00:00:00+01:00",
+      "windowClass": "grazingDay",
+      "target": 10,
+      "fixedDirection": null,
+      "startUtc": "2026-01-15T23:00:00.000000Z",
+      "endUtc": "2026-01-16T23:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61055,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0721081,
+          "formalUncertaintySeconds": 1.01e-05
+        },
+        {
+          "mjd": 61056,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0726611,
+          "formalUncertaintySeconds": 6e-06
+        },
+        {
+          "mjd": 61057,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0732652,
+          "formalUncertaintySeconds": 7.3e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0014507049128340554,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 9.840754620164352e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2026-01-16T10:13:30.708941Z",
+          "slopeDegreesPerSecond": 0.00023946078316433583
+        },
+        {
+          "kind": "set",
+          "utc": "2026-01-16T11:35:02.560675Z",
+          "slopeDegreesPerSecond": -0.00023943135780718494
+        }
+      ]
+    },
+    {
+      "name": "Troms\u00f8 first winter light",
+      "zone": "Europe/Oslo",
+      "latitude": 69.6492,
+      "longitude": 18.9553,
+      "heightMetres": 100,
+      "startLocal": "2026-01-16T00:00:00+01:00",
+      "endLocal": "2026-01-17T00:00:00+01:00",
+      "windowClass": "grazingDay",
+      "target": 301,
+      "fixedDirection": null,
+      "startUtc": "2026-01-15T23:00:00.000000Z",
+      "endUtc": "2026-01-16T23:00:00.000000Z",
+      "orientation": "measured",
+      "ut1Rows": [
+        {
+          "mjd": 61055,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0721081,
+          "formalUncertaintySeconds": 1.01e-05
+        },
+        {
+          "mjd": 61056,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0726611,
+          "formalUncertaintySeconds": 6e-06
+        },
+        {
+          "mjd": 61057,
+          "quality": "I",
+          "ut1MinusUtcSeconds": 0.0732652,
+          "formalUncertaintySeconds": 7.3e-06
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0013848166260128636,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 8.681182547635539e-08
+      },
+      "outcome": "alwaysBelow",
+      "crossings": []
+    },
+    {
+      "name": "Sydney predicted orientation",
+      "zone": "Australia/Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58,
+      "startLocal": "2027-02-25T00:00:00+11:00",
+      "endLocal": "2027-02-26T00:00:00+11:00",
+      "windowClass": "civilDay",
+      "target": 10,
+      "fixedDirection": null,
+      "startUtc": "2027-02-24T13:00:00.000000Z",
+      "endUtc": "2027-02-25T13:00:00.000000Z",
+      "orientation": "predicted",
+      "ut1Rows": [
+        {
+          "mjd": 61460,
+          "quality": "P",
+          "ut1MinusUtcSeconds": -0.1759553,
+          "formalUncertaintySeconds": 0.0085261
+        },
+        {
+          "mjd": 61461,
+          "quality": "P",
+          "ut1MinusUtcSeconds": -0.1774856,
+          "formalUncertaintySeconds": 0.0086008
+        },
+        {
+          "mjd": 61462,
+          "quality": "P",
+          "ut1MinusUtcSeconds": -0.1787594,
+          "formalUncertaintySeconds": 0.0086754
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.003462877858202873,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 6.363475747820738e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2027-02-24T19:38:54.805089Z",
+          "slopeDegreesPerSecond": 0.0033846724728262556
+        },
+        {
+          "kind": "set",
+          "utc": "2027-02-25T08:37:01.957999Z",
+          "slopeDegreesPerSecond": -0.003392540094983354
+        }
+      ]
+    },
+    {
+      "name": "Sydney predicted orientation",
+      "zone": "Australia/Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58,
+      "startLocal": "2027-02-25T00:00:00+11:00",
+      "endLocal": "2027-02-26T00:00:00+11:00",
+      "windowClass": "civilDay",
+      "target": 301,
+      "fixedDirection": null,
+      "startUtc": "2027-02-24T13:00:00.000000Z",
+      "endUtc": "2027-02-25T13:00:00.000000Z",
+      "orientation": "predicted",
+      "ut1Rows": [
+        {
+          "mjd": 61460,
+          "quality": "P",
+          "ut1MinusUtcSeconds": -0.1759553,
+          "formalUncertaintySeconds": 0.0085261
+        },
+        {
+          "mjd": 61461,
+          "quality": "P",
+          "ut1MinusUtcSeconds": -0.1774856,
+          "formalUncertaintySeconds": 0.0086008
+        },
+        {
+          "mjd": 61462,
+          "quality": "P",
+          "ut1MinusUtcSeconds": -0.1787594,
+          "formalUncertaintySeconds": 0.0086754
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0033933480021133278,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 8.699797825843328e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "set",
+          "utc": "2027-02-24T23:58:21.498165Z",
+          "slopeDegreesPerSecond": -0.0031349959646905234
+        },
+        {
+          "kind": "rise",
+          "utc": "2027-02-25T10:47:46.579295Z",
+          "slopeDegreesPerSecond": 0.0031455767616677677
+        }
+      ]
+    },
+    {
+      "name": "Sydney predicted orientation",
+      "zone": "Australia/Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58,
+      "startLocal": "2027-02-25T00:00:00+11:00",
+      "endLocal": "2027-02-26T00:00:00+11:00",
+      "windowClass": "civilDay",
+      "target": 299,
+      "fixedDirection": null,
+      "startUtc": "2027-02-24T13:00:00.000000Z",
+      "endUtc": "2027-02-25T13:00:00.000000Z",
+      "orientation": "predicted",
+      "ut1Rows": [
+        {
+          "mjd": 61460,
+          "quality": "P",
+          "ut1MinusUtcSeconds": -0.1759553,
+          "formalUncertaintySeconds": 0.0085261
+        },
+        {
+          "mjd": 61461,
+          "quality": "P",
+          "ut1MinusUtcSeconds": -0.1774856,
+          "formalUncertaintySeconds": 0.0086008
+        },
+        {
+          "mjd": 61462,
+          "quality": "P",
+          "ut1MinusUtcSeconds": -0.1787594,
+          "formalUncertaintySeconds": 0.0086754
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.0034584811233564494,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 1.077603089723785e-07
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "rise",
+          "utc": "2027-02-24T16:22:54.383973Z",
+          "slopeDegreesPerSecond": 0.0031336653473835185
+        },
+        {
+          "kind": "set",
+          "utc": "2027-02-25T06:23:24.964995Z",
+          "slopeDegreesPerSecond": -0.0031384362976776825
+        }
+      ]
+    },
+    {
+      "name": "Sydney predicted orientation",
+      "zone": "Australia/Sydney",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "heightMetres": 58,
+      "startLocal": "2027-02-25T00:00:00+11:00",
+      "endLocal": "2027-02-26T00:00:00+11:00",
+      "windowClass": "civilDay",
+      "target": null,
+      "fixedDirection": {
+        "raDegrees": 101.287155,
+        "decDegrees": -16.716116
+      },
+      "startUtc": "2027-02-24T13:00:00.000000Z",
+      "endUtc": "2027-02-25T13:00:00.000000Z",
+      "orientation": "predicted",
+      "ut1Rows": [
+        {
+          "mjd": 61460,
+          "quality": "P",
+          "ut1MinusUtcSeconds": -0.1759553,
+          "formalUncertaintySeconds": 0.0085261
+        },
+        {
+          "mjd": 61461,
+          "quality": "P",
+          "ut1MinusUtcSeconds": -0.1774856,
+          "formalUncertaintySeconds": 0.0086008
+        },
+        {
+          "mjd": 61462,
+          "quality": "P",
+          "ut1MinusUtcSeconds": -0.1787594,
+          "formalUncertaintySeconds": 0.0086754
+        }
+      ],
+      "sampledBounds": {
+        "maxSampledRateDegreesPerSecond": 0.003469610183262972,
+        "maxSampledNearHorizonCurvatureDegreesPerSecondSquared": 9.396733154550437e-08
+      },
+      "outcome": "events",
+      "crossings": [
+        {
+          "kind": "set",
+          "utc": "2027-02-24T17:13:35.924979Z",
+          "slopeDegreesPerSecond": -0.0032454019776402276
+        },
+        {
+          "kind": "rise",
+          "utc": "2027-02-25T03:32:53.961886Z",
+          "slopeDegreesPerSecond": 0.0032453943065379742
+        }
+      ]
     }
   ]
 }

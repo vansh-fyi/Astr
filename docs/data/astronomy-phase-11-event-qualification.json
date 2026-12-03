@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "status": "Numerical horizon search qualified. Candidate UTC and site policy is evidence for the typed boundary.",
+  "standardAltitudeDegrees": {
+    "sun": -0.8333333333333334,
+    "moon": "−34 arcminutes minus asin(1737.4 km / topocentric distance), expressed in degrees",
+    "pointSource": -0.5666666666666667
+  },
+  "scope": {
+    "targetNaifIds": [
+      10,
+      301,
+      199,
+      299,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "fixedDirection": "GCRS right ascension 101.287155°, declination −16.716116°, with stellar and diurnal aberration; no proper motion or parallax",
+    "time": "Candidate operation coverage cannot exceed the intersection in astronomy-phase-11-qualification.json. The whole local interval and all evaluations, including any before an exact start crossing and retarded emission times, need independent coverage.",
+    "height": "Verified WGS84 ellipsoidal height or a 0 m assumption for ground sites in the −600 to +10,000 m domain from position qualification. Apparent terrain horizon and atmospheric variability are outside the convention.",
+    "measuredWindows": 48,
+    "predictedWindows": 4,
+    "windows": [
+      "23-, 24- and 25-hour observer-local civil days",
+      "complete local-noon frame across DST",
+      "antimeridian and polar transitions",
+      "historical measured and near-cutoff predicted orientation",
+      "one rise, one set, paired and multiple events",
+      "whole-window above and below"
+    ]
+  },
+  "search": {
+    "membership": "[startUtc, endUtc)",
+    "defaultCoarseStepSeconds": 600,
+    "rootBracketSeconds": 0.1,
+    "maximumEvaluations": 4096,
+    "rateLimitDegreesPerSecond": 0.006,
+    "curvatureLimitDegreesPerSecondSquared": 0.000002,
+    "curvatureDomainResidualDegrees": 15,
+    "rateRationale": "Earth rotation is about 0.00418 deg/s. The remainder allows for the Moon's orbital motion, observer parallax, aberration and motion of the lunar semidiameter threshold. The 15° near-threshold domain avoids the geometric altitude singularities at zenith and nadir.",
+    "resolution": "A same-side touch cannot yield a crossing. Incomplete spans stay indeterminate. Coverage and sample validity are supplied independently. The reference oracle uses derivative steps of 120 s and 60 s, 0.025 s root refinement and 0.05 s cross-resolution convergence."
+  },
+  "utcPolicy": {
+    "residualAllowanceArcseconds": 25,
+    "residualRateAllowanceDegreesPerSecond": 0.00002,
+    "maximumTimingAllowanceSeconds": 30,
+    "decision": "Require a complete eligible window for absence. Compare nominal and both shifted residuals, using the same signed event topology. Each matched crossing must stay inside its timing allowance, with a secant derivative larger than half the refinement span times the curvature allowance plus the residual-rate allowance. A near-grazing change of topology, slow crossing or a crossing uncertain across the civil boundary remains indeterminate. Certified crossings elsewhere can be kept when their own brackets remain eligible.",
+    "assumptions": "A 25″ envelope allows for Earth-rotation and ground-height direction error. Topocentric lunar distance changes the semidiameter threshold as well. The rate allowance covers the slow variation of the rotation and parallax model differences over the near-horizon bracket. A finite reference matrix probes these assumptions, and does not justify applying them beyond the stated model domain."
+  },
+  "fixture": {
+    "path": "test/fixtures/ephemeris/phase11_event_reference.json",
+    "sha256": "c00279b0f39db04b3f9453581fba98bc0a7040cf45292391e6d56e7a6a445a77",
+    "regeneration": "Byte-identical with Python 3.14.6, SpiceyPy 8.2.0 and CSPICE N0067. The offline archived IERS samples matched the complete pinned 2026-11-26 USNO publication."
+  },
+  "results": {
+    "passed": true,
+    "legacyEndpointControl": true,
+    "separatedSpanControl": true,
+    "exactMidnightControl": true,
+    "matrixControls": true,
+    "referenceMaxSampledRateDegreesPerSecond": 0.004006060837953074,
+    "referenceMaxSampledCurvatureDegreesPerSecondSquared": 1.7842962837614588e-7,
+    "classes": {
+      "measured_narrow": {
+        "passed": true,
+        "windowsCompared": 2,
+        "indeterminateWindows": 0,
+        "indeterminateCases": [],
+        "crossingsCompared": 4,
+        "topologyMismatches": 0,
+        "maxDifferenceSeconds": 4.25007,
+        "limitSeconds": 25,
+        "worst": "Arctic grazing civil day 10, set"
+      },
+      "measured_utcReferenceHeight": {
+        "passed": true,
+        "windowsCompared": 46,
+        "indeterminateWindows": 2,
+        "indeterminateCases": [
+          "Arctic narrow midday Sun 10",
+          "Arctic grazing civil day 10"
+        ],
+        "crossingsCompared": 81,
+        "topologyMismatches": 0,
+        "maxDifferenceSeconds": 0.396302,
+        "limitSeconds": 30,
+        "worst": "Quito near rotation coverage start 10, set"
+      },
+      "measured_utcZeroHeight": {
+        "passed": true,
+        "windowsCompared": 46,
+        "indeterminateWindows": 2,
+        "indeterminateCases": [
+          "Arctic narrow midday Sun 10",
+          "Arctic grazing civil day 10"
+        ],
+        "crossingsCompared": 81,
+        "topologyMismatches": 0,
+        "maxDifferenceSeconds": 0.516174,
+        "limitSeconds": 30,
+        "worst": "Upper height-bound test site 301, set"
+      },
+      "measured_ordinary": {
+        "passed": true,
+        "windowsCompared": 46,
+        "indeterminateWindows": 0,
+        "indeterminateCases": [],
+        "crossingsCompared": 81,
+        "topologyMismatches": 0,
+        "maxDifferenceSeconds": 0.118695,
+        "limitSeconds": 5,
+        "worst": "Tromsø first winter light 10, rise"
+      },
+      "predicted_ordinary": {
+        "passed": true,
+        "windowsCompared": 4,
+        "indeterminateWindows": 0,
+        "indeterminateCases": [],
+        "crossingsCompared": 8,
+        "topologyMismatches": 0,
+        "maxDifferenceSeconds": 0.045984,
+        "limitSeconds": 5,
+        "worst": "Sydney predicted orientation 10, rise"
+      },
+      "predicted_utcReferenceHeight": {
+        "passed": true,
+        "windowsCompared": 4,
+        "indeterminateWindows": 0,
+        "indeterminateCases": [],
+        "crossingsCompared": 8,
+        "topologyMismatches": 0,
+        "maxDifferenceSeconds": 0.192013,
+        "limitSeconds": 30,
+        "worst": "Sydney predicted orientation 301, set"
+      },
+      "predicted_utcZeroHeight": {
+        "passed": true,
+        "windowsCompared": 4,
+        "indeterminateWindows": 0,
+        "indeterminateCases": [],
+        "crossingsCompared": 8,
+        "topologyMismatches": 0,
+        "maxDifferenceSeconds": 0.192013,
+        "limitSeconds": 30,
+        "worst": "Sydney predicted orientation 301, set"
+      }
+    }
+  },
+  "referenceLimitations": [
+    "Agreement concerns a mathematical event convention using shared DE442s inputs. Actual observed events depend on terrain and refraction.",
+    "Predicted NAIF Earth orientation is separate from measured Earth orientation. Bulletin A formal uncertainties apply to the IERS series.",
+    "The independent matrix tests a fixed direction with the adopted frame and correction model. Catalogue proper motion, source coverage, and centre comparisons for Mars through Pluto are outside this evidence."
+  ]
+}
