@@ -1,5 +1,27 @@
 # Session handoff — 2026-10-11
 
+## Phase 11 science acceptance — 2026-12-04 (plan 11-13)
+
+Plan 11-13 checked the active app wiring, the published science and the runtime contract against the pinned references, using real runs. It changed documentation only, not app code. The [acceptance record](astronomy-replacement.md#phase-11-acceptance-record--2026-12-04) and the [operation limits](runtime-contracts.md#phase-11-operation-limits) hold the details. The [Planets and the sky](../website/content/planets-sky.mdx) page publishes the same limits.
+
+| Check | Result |
+| --- | --- |
+| Regenerating the position and event references (Python 3.14.6, SpiceyPy 8.2.0 / CSPICE N0067, NumPy 2.5.4, PyERFA 2.0.1.5 from wheels matched to PyPI digests; every input kernel and the IERS file matched its pinned SHA-256; `--verify-finals`) | **Both byte-identical** to the committed fixtures (`ace473dc…fca1`, `c00279b0…5a77`) |
+| `validate_phase11_topocentric.dart`, `validate_phase11_events.dart` | **Passed**; every figure equals the qualification ledgers (720 position cases; 52 event windows) |
+| Typed routes against the fixtures (`jpl_astro_engine_test`, `jpl_observing_ephemeris_test`, `ephemeris_boundary_test`, `horizon_events_test`, `observing_night_logic_test`) | **65 passed** |
+| `flutter test` (full suite) | **1,696 passed, 12 skipped, 0 failed** |
+| `flutter analyze lib test scripts` | **0 errors, 35 warnings, 1,267 infos** (exit 1 on infos and warnings) |
+| `flutter analyze` (whole repository) | **Exit 1: 2,780 errors**, all in `website/content/source/` mirrors (2,778) and `archive/` (2); pre-existing, none in app code |
+| No-Swiss check | Boundary test passed; no `sweph`, `swisseph` or `swe_calc` in tracked `lib`, `test`, platform folders, `pubspec.yaml` or `pubspec.lock` |
+| Source sync and `--check` | **94 copies match**; the 17 Flutter token mirrors are byte-identical |
+| Website: `tsc`, lint, webpack build, Turbopack build, `check`, `check -- --http prod` | **All passed**, run in a scratch copy because the owner's dev server was using `website/.next` |
+
+**Found.** NAIF withdrew the pinned Earth-orientation kernel `earth_000101_270227_261201.bpc` on 2026-12-03, and the Internet Archive has no copy. Reproduction used a locally preserved copy that matches the pinned hash. Support for Earth rotation ends on 27 February 2027, 85 days from now. After that date every topocentric position, event, night and curve reads Date not supported until a newer qualification ships. NOTICE now records Swiss Ephemeris as removed. The ERFA and Astronomy Engine notices ship in app binaries, but the app's licence screen (`lib/main.dart`) registers only Inter. This must be fixed before a store build.
+
+**Visual evidence.** The new section of Planets and the sky was reviewed at 1440 and 500 px wide, and at 500 px with 200% root text. The section and its table render in both widths. At 200% text, the existing docs header buttons cover the wordmark, which is pre-existing chrome and was not changed. The captures are temporary scratch files and are not durable evidence.
+
+**Not run.** A fresh debug build was installed on the QA iOS simulator. It launched to the OS location prompt, which this session could not answer, so no Home screen evidence was captured. No physical device, Red Mode, reduced-motion, keyboard or screen-reader check was run. No app screen changed in this plan. Release timing, memory and artifact inspection remain Phase 20.
+
 ## Phase 10 complete — 2026-12-02
 
 The owner confirmed the simulator checklist passed. Phase 10 is closed. The [reconciliation ledger](phase-10-reconciliation.md#closeout--2026-12-02) records the final test and documentation evidence. The design system now gives the [Night calendar](../website/content/components/night-calendar.mdx) its own component page and records its use in the nav bar, button and sheet docs.
