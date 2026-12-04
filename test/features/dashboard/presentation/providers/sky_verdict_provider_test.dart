@@ -111,15 +111,20 @@ class PhaseEngine extends Fake implements IAstroEngine, IQualifiedAstroEngine {
       const Right<Failure, MoonPhaseInfo>(MoonPhaseInfo(illumination: 0, phaseAngle: 0));
   Either<Failure, CelestialPosition>? position;
 
+  /// The time of each position request, in order.
+  final List<DateTime> positionTimes = <DateTime>[];
+
   @override
   Future<Either<Failure, MoonPhaseInfo>> getMoonPhaseInfo({required DateTime time}) async => phase;
 
   @override
   Future<Either<Failure, CelestialPosition>> getPositionForSite(
-          {required CelestialBody body, required DateTime time, required AstronomyObserverSite site}) async =>
-      position ??
-      Right<Failure, CelestialPosition>(CelestialPosition(
-          body: body, name: body.name, time: time, altitude: -30, azimuth: 0, distance: 1, magnitude: -12));
+      {required CelestialBody body, required DateTime time, required AstronomyObserverSite site}) async {
+    positionTimes.add(time);
+    return position ??
+        Right<Failure, CelestialPosition>(CelestialPosition(
+            body: body, name: body.name, time: time, altitude: -30, azimuth: 0, distance: 1, magnitude: -12));
+  }
 }
 
 class FixedVisibility extends VisibilityNotifier {
@@ -654,5 +659,23 @@ void main() {
     final CurrentInput<AstronomyOutcome<ObservingNight>> afternoon = running.read(nightPlotStateProvider);
     expect(afternoon.key!.instant, DateTime.utc(2026, 10, 12));
     expect(nightPlotInterval(afternoon)!.civilDate, DateTime(2026, 10, 12));
+  });
+
+  test('darkness reads the Moon at the middle of its keyed hour, whatever minute it first ran (WR-04)', () async {
+    Future<DateTime> askedAt(DateTime selected) async {
+      final PhaseEngine engine = PhaseEngine();
+      final ProviderContainer container = containerFor(
+          sky: TypedSky(),
+          engine: engine,
+          context: FixedContext(AstrContext(selectedDate: selected, location: tPlace)))
+        ..listen(darknessStateProvider, (_, __) {});
+      await container.read(astrContextProvider.future);
+      await pump();
+      expect(container.read(darknessStateProvider).value, isNotNull);
+      return engine.positionTimes.single;
+    }
+
+    expect(await askedAt(DateTime.utc(2026, 10, 11, 21, 2)), DateTime.utc(2026, 10, 11, 21, 30));
+    expect(await askedAt(DateTime.utc(2026, 10, 11, 21, 58)), DateTime.utc(2026, 10, 11, 21, 30));
   });
 }

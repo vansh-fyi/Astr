@@ -34,8 +34,9 @@ final Provider<DarknessCalculator> darknessCalculatorProvider =
 /// Darkness's identity: the shared site (the place, its IANA zone, the
 /// effective WGS84 height and its source) and the selected UTC hour. The zone
 /// belongs to the place, and the Moon's altitude to the site and time, so a
-/// new height or height source is a new key (D-08). Within the hour it is
-/// refreshed quietly.
+/// new height or height source is a new key (D-08). A minute tick inside the
+/// hour keeps the key, and the value with it: the darkness is computed for
+/// the hour itself, not the minute it first ran (WR-04).
 final Provider<ObserverInputKey?> darknessInputKeyProvider = Provider<ObserverInputKey?>((Ref ref) {
   final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
   final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
@@ -48,10 +49,13 @@ final Provider<ObserverInputKey?> darknessInputKeyProvider = Provider<ObserverIn
       identity: site.timeZoneId);
 });
 
-/// The sky's darkness at the selected time: the place's measured zone dimmed
-/// by the Moon (docs/calculations.md). It runs only with this place's usable
-/// zone, the Moon's geocentric phase for the same hour and the Moon's
-/// position on the shared site ([IQualifiedAstroEngine.getPositionForSite]):
+/// The sky's darkness for the selected UTC hour: the place's measured zone
+/// dimmed by the Moon (docs/calculations.md), with the Moon's position at the
+/// middle of the keyed hour, so the value is a pure function of its key and
+/// never depends on the minute it was first computed. It runs only with this
+/// place's usable zone, the Moon's geocentric phase for the same hour and the
+/// Moon's position on the shared site
+/// ([IQualifiedAstroEngine.getPositionForSite]):
 /// a missing zone is one local limit, and a missing Moon phase or position
 /// (an unsupported date, a verified-height requirement or a failure) is a
 /// failure with its typed reason, never a new Moon or a Moon below the
@@ -59,9 +63,9 @@ final Provider<ObserverInputKey?> darknessInputKeyProvider = Provider<ObserverIn
 final FutureProvider<CurrentInput<DarknessState>> darknessResultProvider =
     FutureProvider<CurrentInput<DarknessState>>((Ref ref) async {
   final ObserverInputKey? key = ref.watch(darknessInputKeyProvider);
-  final AstrContext? observer = ref.read(astrContextProvider).asData?.value;
   final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
-  if (key == null || observer == null || site == null) return CurrentInput<DarknessState>.pending(key);
+  final DateTime? hour = key?.instant;
+  if (key == null || hour == null || site == null) return CurrentInput<DarknessState>.pending(key);
   final VisibilityState zone = ref.watch(visibilityProvider);
   final ZoneGuidance guidance = zone.guidanceFor(GeoLocation(latitude: key.latitude, longitude: key.longitude));
   if (guidance.pending) return CurrentInput<DarknessState>.pending(key);
@@ -79,7 +83,7 @@ final FutureProvider<CurrentInput<DarknessState>> darknessResultProvider =
   final IQualifiedAstroEngine engine = ref.watch(qualifiedAstroEngineProvider);
   try {
     final Either<Failure, CelestialPosition> moon =
-        await engine.getPositionForSite(body: CelestialBody.moon, time: observer.selectedDate, site: site);
+        await engine.getPositionForSite(body: CelestialBody.moon, time: hour.add(const Duration(minutes: 30)), site: site);
     return moon.fold(
       (Failure failure) => CurrentInput<DarknessState>.failed(key, failure,
           availability: failure is AstroDateUnsupportedFailure ? Availability.missingCoverage : Availability.unavailable),
