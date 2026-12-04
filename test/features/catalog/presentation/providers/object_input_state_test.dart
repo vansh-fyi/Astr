@@ -13,6 +13,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/providers/astronomy_observer_site_provider.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
@@ -59,7 +60,9 @@ AstronomyComputed<DailyAstronomyEvents> computedDay(DateTime on,
     {AstronomyEventSlot rise = const AstronomyEventAbsent(),
     AstronomyEventSlot set = const AstronomyEventAbsent(),
     AstronomyHorizonState? whole,
-    DateTime? peak}) {
+    DateTime? peak,
+    AstronomyObserverSite? site,
+    bool fixed = false}) {
   final DateTime start = DateTime.utc(on.year, on.month, on.day);
   final bool complete = rise is! AstronomyEventIndeterminate && set is! AstronomyEventIndeterminate;
   return AstronomyComputed<DailyAstronomyEvents>(
@@ -76,8 +79,25 @@ AstronomyComputed<DailyAstronomyEvents> computedDay(DateTime on,
         wholeDayState: whole,
         peakAltitudeUtc: complete ? peak : null,
       ),
-      _scripted);
+      site == null ? _scripted : provenanceFor(site, fixed: fixed));
 }
+
+/// Scripted provenance for [site], as the adapter reports it: the site and
+/// the kind of target the day was calculated for.
+AstronomyProvenance provenanceFor(AstronomyObserverSite site, {bool fixed = false}) => AstronomyProvenance(
+    kernelSha256: 'scripted',
+    timeSource: 'scripted',
+    frame: 'scripted',
+    targetIdentity: fixed ? AstronomyTargetIdentity.fixedDirection : AstronomyTargetIdentity.systemBarycentre,
+    site: site);
+
+/// [outcome] as the adapter would report it for [site]: a computed day with
+/// no site of its own is given this one; anything else is returned as is.
+AstronomyOutcome<DailyAstronomyEvents> forSite(AstronomyOutcome<DailyAstronomyEvents> outcome, AstronomyObserverSite site,
+        {bool fixed = false}) =>
+    outcome is AstronomyComputed<DailyAstronomyEvents> && outcome.provenance.site == null
+        ? AstronomyComputed<DailyAstronomyEvents>(outcome.value, provenanceFor(site, fixed: fixed))
+        : outcome;
 
 /// A scripted sky. On the qualified seams a body rises at 06:00, peaks at
 /// 12:00 and sets at 18:00 UTC on the date asked for, with the place's
@@ -107,10 +127,11 @@ class ObjectSky extends Fake implements IObservingEphemeris, IQualifiedObserving
     eventCalls++;
     bodySites.add(site);
     await _gate(site.latitudeDegrees);
-    if (outcome case final AstronomyOutcome<DailyAstronomyEvents> o) return o;
+    if (outcome case final AstronomyOutcome<DailyAstronomyEvents> o) return forSite(o, site);
     final DateTime d = instant.toUtc();
     final int minute = site.latitudeDegrees.round() % 60;
     return computedDay(d,
+        site: site,
         rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(d.year, d.month, d.day, 6, minute)),
         set: crossing(AstronomyCrossingKind.set, DateTime.utc(d.year, d.month, d.day, 18, minute)),
         peak: DateTime.utc(d.year, d.month, d.day, 12, minute));
@@ -126,9 +147,11 @@ class ObjectSky extends Fake implements IObservingEphemeris, IQualifiedObserving
     eventCalls++;
     fixedCalls.add((ra: ra, dec: dec, site: site));
     await _gate(site.latitudeDegrees);
-    if (outcome case final AstronomyOutcome<DailyAstronomyEvents> o) return o;
+    if (outcome case final AstronomyOutcome<DailyAstronomyEvents> o) return forSite(o, site, fixed: true);
     final DateTime d = instant.toUtc();
     return computedDay(d,
+        site: site,
+        fixed: true,
         rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(d.year, d.month, d.day, 8, 6)),
         set: crossing(AstronomyCrossingKind.set, DateTime.utc(d.year, d.month, d.day, 20, 6)));
   }
@@ -475,6 +498,51 @@ void main() {
       expect(events.availability, Availability.missingCoverage);
       expect(canRetryCalculation(events.error), isFalse);
       expect(sky.eventCalls, 0);
+    });
+  });
+
+  group('consistent across selection changes (11-05 Task 2)', () {
+    test('a day for another site, date or kind of target is never shown under the current key', () async {
+      final ProviderContainer c = containerFor();
+      keepAlive(c, mars);
+      await settle();
+      final AstronomyObserverSite site = c.read(astronomyObserverSiteProvider)!;
+      const AstronomyObserverSite elsewhere =
+          AstronomyObserverSite(latitudeDegrees: 28.6, longitudeDegrees: 77.2, timeZoneId: 'Asia/Kolkata');
+      final Map<String, AstronomyOutcome<DailyAstronomyEvents>> wrong = <String, AstronomyOutcome<DailyAstronomyEvents>>{
+        'another site': computedDay(DateTime.utc(2026, 10, 12),
+            rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2026, 10, 12, 6)), site: elsewhere),
+        'another date': computedDay(DateTime.utc(2026, 10, 13),
+            rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2026, 10, 13, 6)), site: site),
+        'a fixed direction for a planet': computedDay(DateTime.utc(2026, 10, 12),
+            rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2026, 10, 12, 6)), site: site, fixed: true),
+      };
+      for (final MapEntry<String, AstronomyOutcome<DailyAstronomyEvents>> e in wrong.entries) {
+        sky.outcome = e.value;
+        c.invalidate(objectEventsResultProvider(mars));
+        await settle();
+        final ObjectEvents events = eventsOf(c, mars).value!;
+        expect(events.day, isA<AstronomyFailure<DailyAstronomyEvents>>(), reason: e.key);
+        expect(events.rise, isNull, reason: '${e.key}: no time is shown');
+        expect(events.recoverable, isFalse, reason: '${e.key}: Retry cannot fix it');
+      }
+      expect(objectDayMismatch(computedDay(DateTime.utc(2026, 10, 12), site: site),
+          site: site, instant: DateTime.utc(2026, 10, 12, 9), fixed: false), isNull);
+    });
+
+    test('a late day for a superseded date is dropped, and the new date is pending at once', () async {
+      final ProviderContainer c = containerFor(script: ObjectSky()..hold[dehradun.latitude] = Completer<void>());
+      keepAlive(c, mars);
+      keepAlive(c, sirius);
+      await settle();
+      observer.select(date: DateTime.utc(2026, 10, 14, 9));
+      expect(eventsOf(c, mars).isLoading, isTrue);
+      expect(eventsOf(c, sirius).isLoading, isTrue);
+      // Both objects ask for the new date at the same place, so both wait.
+      sky.release(dehradun.latitude);
+      await settle();
+      expect(eventsOf(c, mars).value!.rise, DateTime.utc(2026, 10, 14, 6, 30));
+      expect(eventsOf(c, sirius).value!.rise, DateTime.utc(2026, 10, 14, 8, 6));
     });
   });
 

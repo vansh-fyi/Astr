@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
+import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
 import 'package:astr/features/catalog/presentation/providers/rise_set_provider.dart';
@@ -19,7 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
 import '../../../dashboard/presentation/widgets/conditions_card_test.dart' show FixedObserver;
-import '../providers/object_input_state_test.dart' show computedDay, crossing, unknownSlot;
+import '../providers/object_input_state_test.dart' show ObjectSky, computedDay, crossing, unknownSlot;
 
 void main() {
   setUpAll(tz_data.initializeTimeZones);
@@ -126,5 +127,34 @@ void main() {
         (ObserverInputKey? key) => CurrentInput<ObjectEvents>.failed(key, const ObjectInputUnsupported('Star'),
             availability: Availability.missingCoverage));
     expect(find.text('No sky position'), findsOneWidget);
+  });
+
+  testWidgets('the row reads the same typed day as the detail and drops a superseded place (11-05 Task 2)',
+      (WidgetTester tester) async {
+    const CelestialObject sirius = CelestialObject(
+        id: 'sirius', name: 'Sirius', type: CelestialType.star, iconPath: '', magnitude: -1.46, ra: 101.287, dec: -16.716);
+    const GeoLocation london = GeoLocation(latitude: 51.5, longitude: -0.1);
+    final ObjectSky sky = ObjectSky()..hold[delhi.latitude] = Completer<void>();
+    final FixedObserver observer = FixedObserver(delhi);
+    await tester.pumpWidget(ProviderScope(
+        overrides: <Override>[
+          astrContextProvider.overrideWith(() => observer),
+          qualifiedObservingEphemerisProvider.overrideWithValue(sky),
+        ],
+        child: MaterialApp(home: Scaffold(body: ObjectListItem(object: sirius, onTap: () {})))));
+    await tester.pump();
+    expect(find.text('Calculating rise and set'), findsOneWidget);
+    observer.select(london);
+    await tester.pump();
+    expect(find.text('Calculating rise and set'), findsOneWidget, reason: 'the new place is pending in its first frame');
+    for (int i = 0; i < 6; i++) {
+      await tester.pump();
+    }
+    expect(find.text('Rises 08:06 · Sets 20:06 · UTC+0'), findsOneWidget, reason: 'the fixed direction at the standard altitude');
+    sky.release(delhi.latitude);
+    for (int i = 0; i < 6; i++) {
+      await tester.pump();
+    }
+    expect(find.text('Rises 08:06 · Sets 20:06 · UTC+0'), findsOneWidget, reason: 'the late reply for Delhi is dropped');
   });
 }

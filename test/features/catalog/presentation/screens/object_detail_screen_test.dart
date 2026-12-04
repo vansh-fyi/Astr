@@ -42,7 +42,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 
 import '../../../dashboard/presentation/widgets/conditions_card_test.dart' show FixedObserver;
-import '../providers/object_input_state_test.dart' show computedDay, crossing, unknownSlot;
+import '../providers/object_input_state_test.dart' show ObjectSky, computedDay, crossing, unknownSlot;
 
 const GeoLocation delhi = GeoLocation(latitude: 28.6, longitude: 77.2);
 const GeoLocation london = GeoLocation(latitude: 51.5, longitude: -0.1);
@@ -505,6 +505,33 @@ void main() {
       expect(note(tester), 'Rise and set times unavailable on this date');
       final Rect pill = tester.getRect(find.byWidgetPredicate((Widget w) => w is AstrPill && w.info));
       expect(tester.getRect(retry()).overlaps(pill), isFalse, reason: 'beside or under the pill, never over it');
+    });
+  });
+
+  group('the typed provider across selection changes (11-05 Task 2)', () {
+    testWidgets('a certified rise beside an indeterminate set survives a changed-key race, and the late place is dropped',
+        (WidgetTester tester) async {
+      final ObjectSky sky = ObjectSky()
+        ..outcome = computedDay(DateTime.utc(2025, 1, 1),
+            rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2025, 1, 1, 6, 30)), set: unknownSlot)
+        ..hold[delhi.latitude] = Completer<void>();
+      final FixedObserver observer = FixedObserver(delhi);
+      await pump(tester, state: const ObjectDetailState(object: tObject), selection: observer, ephemeris: sky);
+      expect(cells(tester).every((AstrTimeCell c) => c.state == AstrDataState.loading), isTrue);
+      observer.select(london);
+      await tester.pump();
+      expect(cells(tester).every((AstrTimeCell c) => c.state == AstrDataState.loading), isTrue,
+          reason: 'the new place is pending in its first frame');
+      await settle(tester);
+      expect(cell(tester, 'RISES'), '06:30', reason: 'London is on UTC in January');
+      expect(cell(tester, 'SETS'), '--:--');
+      expect(spoken(tester, 'SETS'), isNull, reason: 'indeterminate, not an absence');
+      expect(note(tester), 'Set unavailable on this date');
+      sky.release(delhi.latitude);
+      await settle(tester);
+      expect(cell(tester, 'RISES'), '06:30', reason: 'the late reply for Delhi is never shown under London');
+      expect(find.text('UTC+0'), findsOneWidget);
+      expect(find.text('Mars'), findsOneWidget);
     });
   });
 
