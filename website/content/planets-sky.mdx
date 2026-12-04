@@ -104,7 +104,7 @@ Only a complete day can establish that a rise or set is absent, or that the body
 
 The curves add no new reference comparison. Body samples come from the position chain checked above, and fixed directions use the path whose crossings the event check covers. Every screen reads these typed curves: the coordinate-only curve calls and their compatibility projections were removed in 11-07.
 
-The app loads the ephemeris once and shares it between concurrent requests. If a load fails for a reason that may pass, such as a read error, only that attempt is forgotten, and the next request loads it again. A malformed file is not read again, and Retry is not offered. An unsupported date, invalid input or a required height is answered before any load, so retrying cannot change it.
+Startup and every screen reach the adapter through one typed interface and one provider: `observingEphemerisProvider`, which the screens also read under the name `qualifiedObservingEphemerisProvider`. Each operation takes the observer's site and returns a typed result, so an unsupported date, a height requirement and a failure can never come back as an empty curve or a missing rise. The app loads the ephemeris once and shares it between concurrent requests. If a load fails for a reason that may pass, such as a read error, only that attempt is forgotten, and the next request loads it again. A malformed file is not read again, and Retry is not offered. An unsupported date, invalid input or a required height is answered before any load, so retrying cannot change it.
 
 </DocSection>
 
@@ -196,6 +196,8 @@ Excerpts of the real files, cut out by name, copied into the site and checked ag
 
 <CodeTabs labels={["Ephemeris service", "Night window"]} second={<SourceExcerpt file="lib/features/astronomy/domain/logic/observing_night_logic.dart" symbols={["observingNightFromCrossings", "observingNightDates"]} />}>
 
+<SourceExcerpt file="lib/features/astronomy/domain/services/i_observing_ephemeris.dart" symbols={["IQualifiedObservingEphemeris", "IObservingEphemeris"]} />
+<SourceExcerpt file="lib/features/astronomy/presentation/providers/observing_ephemeris_provider.dart" symbols={["observingEphemerisProvider", "qualifiedObservingEphemerisProvider"]} />
 <SourceExcerpt file="lib/features/astronomy/data/jpl_observing_ephemeris.dart" symbols={["naifId", "_ready", "altitudeTrajectory", "fixedTrajectory", "dailyEvents", "fixedDailyEvents", "observingNightAtSite", "observingNightForSite"]} />
 <SourceExcerpt file="lib/core/providers/observer_input_provider.dart" symbols={["ObserverInputKey"]} />
 <SourceExcerpt file="lib/features/dashboard/presentation/providers/home_facts_provider.dart" symbols={["nightPlotMoonResultProvider"]} />
