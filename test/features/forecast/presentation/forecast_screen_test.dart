@@ -391,6 +391,68 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('zero, one and several available facts keep the row order, spacing and one pill each',
+      (WidgetTester tester) async {
+    tall(tester);
+    const ObserverInputKey key = ObserverInputKey(latitude: 51.5, longitude: 0, model: 'forecast-test');
+    const InputLimit noDate = InputLimit(GuidanceInput.moonPhase, InputLimitation.unsupported, retryable: false);
+    const InputLimit noWeather = InputLimit(GuidanceInput.weather, InputLimitation.unsupported, retryable: false);
+    tz.TZDateTime night(int day) => tz.TZDateTime(tz.getLocation('Europe/London'), 2026, 11, day, 22);
+    final List<ForecastDayState> days = <ForecastDayState>[
+      // Several: weather and Moon, and the rating from both.
+      ForecastDayState(
+          night: night(10),
+          weather: const CurrentInput<ForecastWeather>.ready(key, ForecastWeather(cloudCover: 10)),
+          moon: const CurrentInput<double>.ready(key, 0.5),
+          rating: const CurrentInput<int>.ready(key, 4)),
+      // One: weather only, the Moon date unsupported.
+      ForecastDayState(
+          night: night(11),
+          weather: const CurrentInput<ForecastWeather>.ready(key, ForecastWeather(cloudCover: 30)),
+          moon: const CurrentInput<double>.failed(key, AstroDateUnsupportedFailure(AstronomyCoverageLimit.utcTai),
+              limits: <InputLimit>[noDate]),
+          rating: const CurrentInput<int>.failed(key, AstroDateUnsupportedFailure(AstronomyCoverageLimit.utcTai),
+              limits: <InputLimit>[noDate])),
+      // One: the Moon only, the weather unsupported.
+      ForecastDayState(
+          night: night(12),
+          weather: const CurrentInput<ForecastWeather>.failed(key, null, limits: <InputLimit>[noWeather]),
+          moon: const CurrentInput<double>.ready(key, 0.6),
+          rating: const CurrentInput<int>.failed(key, null, limits: <InputLimit>[noWeather])),
+      // Zero: neither.
+      ForecastDayState(
+          night: night(13),
+          weather: const CurrentInput<ForecastWeather>.failed(key, null, limits: <InputLimit>[noWeather]),
+          moon: const CurrentInput<double>.failed(key, AstroDateUnsupportedFailure(AstronomyCoverageLimit.utcTai),
+              limits: <InputLimit>[noDate]),
+          rating: const CurrentInput<int>.failed(key, AstroDateUnsupportedFailure(AstronomyCoverageLimit.utcTai),
+              limits: <InputLimit>[noWeather, noDate])),
+    ];
+    await tester.pumpWidget(app(overrides(tNow, extra: <Override>[
+      forecastStateProvider.overrideWithValue(CurrentInput<List<ForecastDayState>>.ready(key, days)),
+    ])));
+    await settle(tester);
+    expect(rows(), <(String, String?, String?)>[
+      ('Today', 'Nov 10 · Cloud 10% · Moon 50% lit', null),
+      ('Wednesday', 'Nov 11 · Cloud 30% · Moon --% lit', 'Date not supported'),
+      ('Thursday', 'Nov 12 · Cloud --% · Moon 60% lit', 'Weather unavailable'),
+      ('Friday', 'Nov 13 · Cloud --% · Moon --% lit', 'Weather unavailable · Date not supported'),
+    ]);
+    expect(find.byType(AstrPill), findsNWidgets(3), reason: 'one pill per withheld rating, never a stack');
+    expect(find.byType(AstrStatus), findsNothing);
+    expect(find.text('Retry'), findsNothing);
+    // The rows keep the list's one gap between them whatever they hold.
+    final List<double> tops = <double>[
+      for (final Element e in find.byType(AstrListRow).evaluate()) tester.getTopLeft(find.byWidget(e.widget)).dy,
+    ];
+    final List<double> bottoms = <double>[
+      for (final Element e in find.byType(AstrListRow).evaluate()) tester.getBottomLeft(find.byWidget(e.widget)).dy,
+    ];
+    for (int i = 1; i < tops.length; i++) {
+      expect(tops[i] - bottoms[i - 1], 8, reason: 'AstrSpace.f8 between rows');
+    }
+  });
+
   testWidgets('the recoverable Moon failure retries astronomy while keeping valid siblings',
       (WidgetTester tester) async {
     tall(tester);
@@ -495,4 +557,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('200% text on a narrow screen wraps the Moon pill inside its night, in date order',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final DateTime start = DateTime.utc(2027, 6, 30, 15);
+    final DateTime weatherStart = DateTime.utc(2027, 6, 28);
+    final FakeEngine engine = FakeEngine(answer: (DateTime time) => time.isBefore(DateTime.utc(2027, 7))
+        ? null
+        : Future<Either<Failure, MoonPhaseInfo>>.value(
+            const Left<Failure, MoonPhaseInfo>(AstroDateUnsupportedFailure(AstronomyCoverageLimit.utcTai))));
+    answer = (GeoLocation _) => weather(from: weatherStart);
+    await tester.pumpWidget(app(
+        overrides(start, clock: start, weatherWindow: (weatherStart, DateTime.utc(2027, 7, 3)), engine: engine),
+        textScale: 2));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    // Each pill stays inside its own night's row, which grows to hold it.
+    void pillsInsideRows() {
+      for (final Element e in find.byType(AstrPill).evaluate()) {
+        final Rect pill = tester.getRect(find.byWidget(e.widget));
+        final Rect row = tester.getRect(find.ancestor(of: find.byWidget(e.widget), matching: find.byType(AstrListRow)));
+        expect(row.contains(pill.topLeft) && row.contains(pill.bottomRight - const Offset(1, 1)), isTrue);
+      }
+    }
+
+    pillsInsideRows();
+    expect(rows().take(2).map(((String, String?, String?) r) => r.$1), <String>['Today', 'Thursday']);
+    await tester.scrollUntilVisible(find.text('Tuesday', skipOffstage: false), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    pillsInsideRows();
+    final List<String> titles = rows().map(((String, String?, String?) r) => r.$1).toList();
+    expect(titles.last, 'Tuesday');
+    expect(<String>['Today', 'Thursday', 'Friday', 'Saturday', 'Sunday', 'Monday', 'Tuesday'].join(','),
+        contains(titles.join(',')), reason: 'the built rows stay in date order');
+    expect(find.text('Weather unavailable · Date not supported'), findsWidgets);
+  });
 }
