@@ -243,7 +243,7 @@ void main() {
       expect(detail.loads, 1);
     });
 
-    testWidgets('a transport failure is unavailable with Retry, and busy while retrying',
+    testWidgets('a transport failure is unavailable with Retry, and the spinner alone while retrying',
         (WidgetTester tester) async {
       await pump(tester,
           state: ObjectDetailState(
@@ -262,8 +262,10 @@ void main() {
           isLoading: true);
       await tester.pump();
       expect(tester.widget<AstrStatus>(find.byType(AstrStatus)).actionBusy, isTrue);
-      expect(find.text('Object unavailable'), findsOneWidget,
-          reason: 'the failure stays while Retry runs');
+      // While Retry runs the status is the spinner alone: nothing to press twice.
+      expect(find.text('Object unavailable'), findsNothing);
+      expect(find.text('Retry'), findsNothing);
+      expect(find.descendant(of: find.byType(AstrStatus), matching: find.byType(AstrSpinner)), findsOneWidget);
     });
 
     testWidgets('an unsupported request or a denial has no Retry',

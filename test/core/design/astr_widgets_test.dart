@@ -1489,20 +1489,20 @@ void main() {
       await tester.pumpWidget(_host(AstrBusyAction(label: 'Choose another place', onPressed: () {}), textScale: 2));
       expect(tester.getSize(find.byType(AstrGlassButton)).width, greaterThan(AstrSpace.f89));
     });
-    testWidgets('busy announces In progress and a second press does not call back',
+    testWidgets('a press calls back once, and the icon form is the small tile in a full hit target',
         (WidgetTester tester) async {
-      final SemanticsHandle semantics = tester.ensureSemantics();
       int presses = 0;
       await tester.pumpWidget(_host(AstrBusyAction(label: 'Retry', onPressed: () => presses++)));
       await tester.tap(find.text('Retry'));
       expect(presses, 1);
-      await tester.pumpWidget(_host(AstrBusyAction(label: 'Retry', busy: true, onPressed: () => presses++)));
-      await tester.tap(find.text('Retry'), warnIfMissed: false);
-      await tester.tap(find.text('Retry'), warnIfMissed: false);
-      expect(presses, 1);
-      expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
       expect(tester.getSize(find.byType(AstrGlassButton)).width, greaterThanOrEqualTo(AstrSpace.f89));
-      semantics.dispose();
+      await tester.pumpWidget(_host(AstrBusyAction(
+          label: 'Retry', icon: CupertinoIcons.arrow_counterclockwise, onPressed: () => presses++)));
+      expect(find.text('Retry'), findsNothing, reason: 'an icon, named Retry');
+      expect(tester.getSize(find.byType(AstrGlassTile)), const Size(AstrSpace.f34, AstrSpace.f34));
+      expect(tester.getSize(find.byType(AstrBusyAction)), const Size(AstrSize.touchTarget, AstrSize.touchTarget));
+      await tester.tap(find.byType(AstrBusyAction));
+      expect(presses, 2);
     });
   });
   // G-10-10: the React bar keeps the message group and Retry at the trailing

@@ -1400,45 +1400,39 @@ class _AstrHighlightRow extends StatelessWidget {
 /// reaches -18 degrees: there is no verdict.
 enum AstrHeroState { data, loading, unavailable, noNight }
 
-/// A compact glass action for a local retry or recovery. While [busy] the
-/// button keeps its place and label but is disabled, so a second tap cannot
-/// submit again, and it announces "In progress"; it never promises a result.
-///
-/// With [icon] it is the small [AstrGlassTile] instead (34, in
+/// A compact glass action for a local retry or recovery; it never promises a
+/// result. With [icon] it is the small [AstrGlassTile] instead (34, in
 /// [AstrTone.spaceGrey], named [label]) inside the 55 [AstrHitTarget], as the
 /// text field's clear button is: the Retry beside an info pill (event times,
-/// moon card) holds [CupertinoIcons.arrow_counterclockwise], the web's
-/// `replay` glyph. The components that draw it show their Loading variant
-/// while it runs, so the tile is never drawn busy.
+/// moon card, the Atmospherics graph) holds
+/// [CupertinoIcons.arrow_counterclockwise], the web's `replay` glyph. It has
+/// no busy look: once it is pressed, the component that owns it shows its own
+/// Loading variant until the answer, so it is gone and cannot be pressed twice
+/// (owner decision, 4 December 2026).
 class AstrBusyAction extends StatelessWidget {
-  const AstrBusyAction({super.key, required this.label, required this.onPressed, this.busy = false, this.icon});
+  const AstrBusyAction({super.key, required this.label, required this.onPressed, this.icon});
 
   final String label;
   final VoidCallback onPressed;
-  final bool busy;
 
   /// The small icon tile's glyph; null for the labelled button.
   final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    final VoidCallback? press = busy ? null : onPressed;
-    return Semantics(
-      value: busy ? 'In progress' : null,
-      child: AstrHitTarget(
-        onPressed: press,
-        child: switch (icon) {
-          final IconData glyph => AstrGlassTile(
-              icon: glyph, label: label, size: AstrTileSize.sm, tone: AstrTone.spaceGrey, onPressed: press),
-          // At least one scale wider than the compact button (status.mdx, a
-          // proposal): f89, the step above f55. The label stays centred.
-          null => ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: AstrSpace.f89),
-              child: AstrGlassButton(
-                  label: label, variant: AstrButtonVariant.glass, compact: true, wrapLabel: true, onPressed: press),
-            ),
-        },
-      ),
+    return AstrHitTarget(
+      onPressed: onPressed,
+      child: switch (icon) {
+        final IconData glyph => AstrGlassTile(
+            icon: glyph, label: label, size: AstrTileSize.sm, tone: AstrTone.spaceGrey, onPressed: onPressed),
+        // At least one scale wider than the compact button (status.mdx, a
+        // proposal): f89, the step above f55. The label stays centred.
+        null => ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: AstrSpace.f89),
+            child: AstrGlassButton(
+                label: label, variant: AstrButtonVariant.glass, compact: true, wrapLabel: true, onPressed: onPressed),
+          ),
+      },
     );
   }
 }

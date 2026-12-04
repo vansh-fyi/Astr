@@ -147,7 +147,7 @@ void main() {
     expect(tester.getSize(find.byType(AstrGraphFrame)).height, AstrGraph.height);
   });
 
-  testWidgets('Retry is busy while it runs, then the recovered graph replaces the error',
+  testWidgets('while Retry runs the graph is its Loading variant, then the recovered graph replaces the error',
       (WidgetTester tester) async {
     Completer<CurrentInput<VisibilityGraphData>>? second;
     await host(tester, (ObserverInputKey? key) {
@@ -160,9 +160,9 @@ void main() {
     second = Completer<CurrentInput<VisibilityGraphData>>();
     await tester.tap(find.text('Retry'));
     await tester.pump();
-    expect(tester.widget<AstrBusyAction>(find.byType(AstrBusyAction)).busy, isTrue);
-    expect(find.text('Visibility unavailable'), findsOneWidget,
-        reason: 'the limitation stays while it runs: no flicker');
+    expect(find.text('Calculating visibility'), findsOneWidget, reason: 'the Loading variant');
+    expect(find.text('Visibility unavailable'), findsNothing);
+    expect(find.byType(AstrBusyAction), findsNothing, reason: 'nothing to press twice');
     second.complete(ready(
         ProviderScope.containerOf(tester.element(find.byType(VisibilityGraphWidget)))
             .read(visibilityGraphInputKeyProvider('test'))));

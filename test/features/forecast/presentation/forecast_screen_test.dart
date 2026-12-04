@@ -282,11 +282,11 @@ void main() {
 
     await tester.tap(find.text('Retry'));
     await tester.pump();
-    expect(find.byWidgetPredicate((Widget w) => w is AstrBusyAction && w.busy), findsOneWidget);
-    await tester.tap(find.text('Retry'), warnIfMissed: false);
-    await tester.pump();
+    // While it runs the status is the spinner alone: nothing to press twice.
+    expect(find.text('Retry'), findsNothing);
+    expect(find.byType(AstrSpinner), findsWidgets);
     expect(GatedWeather.refreshes, 1, reason: 'one Retry at a time');
-    expect(find.text('Weather unavailable for this time'), findsNWidgets(4), reason: 'Retry does not flash the rows');
+    expect(find.text('Weather unavailable for this time'), findsNWidgets(3), reason: 'Retry does not flash the rows');
 
     answer = (GeoLocation _) => weather();
     GatedWeather.gate.complete();

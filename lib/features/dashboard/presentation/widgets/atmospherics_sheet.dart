@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ionicons/ionicons.dart';
@@ -217,6 +218,7 @@ class AtmosphericsSheet extends ConsumerWidget {
                   if (note.retry case final GraphRetry retry)
                     AstrBusyAction(
                         label: 'Retry',
+                        icon: CupertinoIcons.arrow_counterclockwise,
                         onPressed: () => retry == GraphRetry.night ? retryNight(ref) : retryMoonCurve(ref)),
                 ]),
         ]),

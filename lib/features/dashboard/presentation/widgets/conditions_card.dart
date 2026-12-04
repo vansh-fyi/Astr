@@ -192,8 +192,10 @@ class ConditionsCard extends ConsumerWidget {
       }, facts: <String?>[sun.fact, moon.fact], today: today);
 
   /// [timesNote] for any row of event [cells], named in order (an object's
-  /// "Rise" and "Set"), then each confirmed [facts] answer, in one pill.
-  static String? eventsNote(Map<String, EventCell> cells, {List<String?> facts = const <String?>[], required bool today}) {
+  /// "Rise" and "Set"), then each confirmed [facts] answer, in one pill. When
+  /// every cell shares one cause they are named together as [all].
+  static String? eventsNote(Map<String, EventCell> cells,
+      {List<String?> facts = const <String?>[], required bool today, String all = 'Rise and set times'}) {
     final List<String> names = <String>[
       for (final MapEntry<String, EventCell> c in cells.entries)
         if (c.value.gap != null) c.key,
@@ -205,10 +207,10 @@ class ConditionsCard extends ConsumerWidget {
     String? missing() {
       if (names.isEmpty) return null;
       final EventGap gap = gaps.length == 1 ? gaps.single : EventGap.unavailable;
-      final bool all = names.length == cells.length;
+      final bool every = names.length == cells.length;
       final List<String> words = <String>[names.first, for (final String n in names.skip(1)) n.toLowerCase()];
-      final String events = all
-          ? 'Rise and set times'
+      final String events = every
+          ? all
           : words.length == 1
               ? words.single
               : '${words.sublist(0, words.length - 1).join(', ')} and ${words.last}';

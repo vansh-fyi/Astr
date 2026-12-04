@@ -640,25 +640,22 @@ void main() {
           const Offset(AstrSpace.f21, AstrSpace.f3));
       expect(presses, 2);
     });
-    testWidgets('a busy Retry is disabled, announces progress and cannot submit twice',
+    testWidgets('while its Retry runs the status is the spinner alone, with nothing to press twice',
         (WidgetTester tester) async {
-      final SemanticsHandle semantics = tester.ensureSemantics();
       int presses = 0;
       await tester.pumpWidget(host(AstrStatus(
           kind: AstrStatusKind.unavailable,
           title: 'Weather unavailable for this time',
+          detail: 'Try again later.',
           actionLabel: 'Retry',
           actionBusy: true,
           onAction: () => presses++)));
-      expect(tester.widget<AstrGlassButton>(find.byType(AstrGlassButton)).onPressed, isNull);
-      await tester.tap(find.text('Retry'), warnIfMissed: false);
-      await tester.tapAt(tester.getTopLeft(find.widgetWithText(AstrHitTarget, 'Retry')) + const Offset(AstrSpace.f3, AstrSpace.f3));
+      expect(find.byType(AstrSpinner), findsOneWidget);
+      expect(find.text('Weather unavailable for this time'), findsNothing, reason: 'no title');
+      expect(find.text('Try again later.'), findsNothing, reason: 'no detail');
+      expect(find.text('Retry'), findsNothing, reason: 'no action');
+      expect(find.byType(AstrBusyAction), findsNothing);
       expect(presses, 0);
-      expect(find.bySemanticsLabel(RegExp('Retry')), findsOneWidget);
-      expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
-      // The title stays: a busy Retry does not replace the explanation.
-      expect(find.text('Weather unavailable for this time'), findsOneWidget);
-      semantics.dispose();
     });
     testWidgets('a long explanation wraps inside the measure at 200% text and keeps Retry',
         (WidgetTester tester) async {
@@ -674,7 +671,6 @@ void main() {
               title: 'Observing guidance is unavailable without weather data.',
               detail: 'Light-pollution information is unavailable for this place.',
               actionLabel: 'Retry',
-              actionBusy: true,
               onAction: _noop)))));
       expect(tester.takeException(), isNull);
       expect(find.text('Light-pollution information is unavailable for this place.'), findsOneWidget);

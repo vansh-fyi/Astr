@@ -41,7 +41,7 @@ import 'package:timezone/data/latest.dart' as tz_data;
 
 import '../../../catalog/presentation/screens/object_detail_screen_test.dart'
     show FakeObjectDetailNotifier;
-import '../../../catalog/presentation/providers/object_input_state_test.dart' show computedDay, crossing;
+import '../../../catalog/presentation/providers/object_input_state_test.dart' show computedDay, crossing, unknownSlot;
 import 'conditions_card_test.dart' show ControlledSky, FixedObserver;
 
 const GeoLocation delhi = GeoLocation(latitude: 28.6, longitude: 77.2);
@@ -73,6 +73,7 @@ void main() {
       IQualifiedObservingEphemeris? events,
       FixedObserver? selection,
       DateTime? now,
+      Future<ObjectEvents> Function()? own,
       List<Override> extra = const <Override>[]}) async {
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1;
@@ -94,6 +95,10 @@ void main() {
             final ObserverInputKey? key =
                 ref.watch(objectEventsInputKeyProvider(object));
             try {
+              // [own] answers the object's typed day directly.
+              if (own != null) {
+                return CurrentInput<ObjectEvents>.ready(key, await own(), availability: Availability.available);
+              }
               final Map<String, DateTime?> t = await times();
               return CurrentInput<ObjectEvents>.ready(
                   key,
@@ -162,9 +167,31 @@ void main() {
 
   /// The note under the cells, or null when there is none.
   String? note(WidgetTester tester) {
-    final Finder pill = find.byWidgetPredicate((Widget w) => w is AstrPill && w.info);
+    final Finder pill =
+        find.descendant(of: find.byType(AstrEventTimes), matching: find.byWidgetPredicate((Widget w) => w is AstrPill && w.info));
     return pill.evaluate().isEmpty ? null : tester.widget<AstrPill>(pill).text;
   }
+
+  /// The one pill under the object's own TRANSIT and SET, or null.
+  String? ownNote(WidgetTester tester) {
+    final Iterable<AstrPill> pills = tester
+        .widgetList<AstrPill>(find.byWidgetPredicate((Widget w) => w is AstrPill && w.info))
+        .where((AstrPill p) => find.descendant(of: find.byType(AstrEventTimes), matching: find.byWidget(p)).evaluate().isEmpty);
+    return pills.isEmpty ? null : pills.single.text;
+  }
+
+  /// What the object's own readout under [label] shows: its value, or Loading.
+  String own(WidgetTester tester, String label) {
+    final AstrReadout r = tester.widgetList<AstrReadout>(find.byType(AstrReadout)).firstWhere((AstrReadout r) => r.label == label);
+    return r.state == AstrDataState.loading ? 'Loading' : r.value ?? '';
+  }
+
+  /// The Retry beside the object's own pill, if any.
+  Finder ownRetry() => find.byWidgetPredicate((Widget w) =>
+      w is AstrBusyAction &&
+      w.label == 'Retry' &&
+      w.icon != null &&
+      find.descendant(of: find.byType(AstrEventTimes), matching: find.byWidget(w)).evaluate().isEmpty);
 
   /// Inside the sheet's RISE AND SET times; the graph has its own status.
   Finder inTimes(Finder finder) => find.descendant(of: find.byType(AstrEventTimes), matching: finder);
@@ -219,24 +246,82 @@ void main() {
             .every((AstrReadout cell) => cell.state == AstrDataState.loading),
         isTrue);
   });
-  testWidgets('failed times become unavailable words',
-      (WidgetTester tester) async {
-    await host(tester, () async => throw StateError('offline'));
-    expect(find.text('Times unavailable'), findsNWidgets(2));
-  });
-  testWidgets('events that were not determined are unavailable readouts',
-      (WidgetTester tester) async {
-    await host(tester, () async => <String, DateTime?>{
-          'transit': DateTime.utc(2026, 10, 12, 16, 10),
-        });
-    final List<AstrReadout> readouts =
-        tester.widgetList<AstrReadout>(find.byType(AstrReadout)).toList();
-    final AstrReadout transit =
-        readouts.firstWhere((AstrReadout r) => r.label == 'TRANSIT');
-    final AstrReadout set =
-        readouts.firstWhere((AstrReadout r) => r.label == 'SET');
-    expect(transit.state, AstrDataState.data);
-    expect(set.state, AstrDataState.unavailable);
+  group('the object\'s own TRANSIT and SET (11-05)', () {
+    ObjectEvents day({AstronomyEventSlot set = const AstronomyEventAbsent(), AstronomyHorizonState? whole, DateTime? peak}) =>
+        ObjectEvents(computedDay(DateTime.utc(2026, 10, 12),
+            rise: crossing(AstronomyCrossingKind.rise, DateTime.utc(2026, 10, 12, 8)), set: set, whole: whole, peak: peak));
+
+    testWidgets('a failed calculation is --:-- with one plain pill, never words in the readouts', (WidgetTester tester) async {
+      await host(tester, () async => throw StateError('offline'));
+      expect(own(tester, 'TRANSIT'), '--:--');
+      expect(own(tester, 'SET'), '--:--');
+      expect(ownNote(tester), 'Transit and set unavailable on this date');
+      expect(find.text('Times unavailable'), findsNothing);
+      expect(ownRetry(), findsNothing, reason: 'an escaped failure would fail again');
+    });
+
+    testWidgets('a confirmed absent set is stated in plain words beside a certified transit', (WidgetTester tester) async {
+      await host(tester, () async => <String, DateTime?>{}, own: () async => day(peak: DateTime.utc(2026, 10, 12, 16, 10)));
+      expect(own(tester, 'TRANSIT'), '21:40');
+      expect(own(tester, 'SET'), '--:--');
+      expect(ownNote(tester), "Jupiter doesn't set on this date");
+    });
+
+    testWidgets('an indeterminate set is unavailable, never an absence', (WidgetTester tester) async {
+      await host(tester, () async => <String, DateTime?>{}, own: () async => day(set: unknownSlot));
+      expect(own(tester, 'SET'), '--:--');
+      expect(ownNote(tester), 'Transit and set unavailable on this date', reason: 'an incomplete day has no peak either');
+      expect(find.textContaining("doesn't"), findsNothing);
+    });
+
+    testWidgets('a confirmed whole day above the horizon says so', (WidgetTester tester) async {
+      await host(tester, () async => <String, DateTime?>{},
+          own: () async => ObjectEvents(computedDay(DateTime.utc(2026, 10, 12),
+              whole: AstronomyHorizonState.alwaysAbove, peak: DateTime.utc(2026, 10, 12, 16, 10))));
+      expect(own(tester, 'TRANSIT'), '21:40');
+      expect(ownNote(tester), 'Jupiter stays up all day on this date');
+    });
+
+    testWidgets('an unsupported date, a height requirement and no sky position have their own words and no Retry',
+        (WidgetTester tester) async {
+      await host(tester, () async => <String, DateTime?>{},
+          own: () async => const ObjectEvents(AstronomyDateUnsupported<DailyAstronomyEvents>(AstronomyCoverageLimit.kernel)));
+      expect(ownNote(tester), 'Transit and set not supported for this date');
+      expect(ownRetry(), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await host(tester, () async => <String, DateTime?>{},
+          own: () async => const ObjectEvents(AstronomyVerifiedHeightRequired<DailyAstronomyEvents>()));
+      expect(ownNote(tester), 'Transit and set need a verified observer height');
+      await tester.pumpWidget(const SizedBox());
+      await host(tester, () async => throw const ObjectInputUnsupported('Jupiter'));
+      expect(ownNote(tester), 'Transit and set need a sky position');
+      expect(ownRetry(), findsNothing);
+    });
+
+    testWidgets('a recoverable failure offers the small Retry; while it runs the readouts are Loading, then recover',
+        (WidgetTester tester) async {
+      Completer<ObjectEvents>? gate;
+      await host(tester, () async => <String, DateTime?>{}, own: () {
+        final Completer<ObjectEvents>? g = gate;
+        if (g != null) return g.future;
+        return Future<ObjectEvents>.value(const ObjectEvents(
+            AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.kernelLoad, recoverable: true)));
+      });
+      expect(ownNote(tester), 'Transit and set unavailable on this date');
+      expect(ownRetry(), findsOneWidget);
+      expect(tester.widget<AstrBusyAction>(ownRetry()).icon, isNotNull, reason: 'the small replay icon');
+      gate = Completer<ObjectEvents>();
+      await tester.tap(ownRetry());
+      await tester.pump();
+      expect(own(tester, 'TRANSIT'), 'Loading');
+      expect(own(tester, 'SET'), 'Loading');
+      expect(ownNote(tester), isNull);
+      expect(ownRetry(), findsNothing, reason: 'nothing to press twice');
+      gate.complete(day(peak: DateTime.utc(2026, 10, 12, 16, 10)));
+      await settle(tester);
+      expect(own(tester, 'TRANSIT'), '21:40');
+      expect(ownRetry(), findsNothing);
+    });
   });
 
   group('rise and set from the typed day', () {
@@ -266,7 +351,7 @@ void main() {
       for (final String label in <String>['SUNRISE', 'SUNSET', 'MOONRISE', 'MOONSET']) {
         expect(cell(tester, label), 'Loading', reason: label);
       }
-      expect(find.text('--:--'), findsNothing);
+      expect(inTimes(find.text('--:--')), findsNothing);
       expect(note(tester), isNull);
       sky.gate!.complete();
       await settle(tester);
@@ -295,7 +380,7 @@ void main() {
       expect(timeCell(tester, 'MOONSET').spoken, isNull, reason: 'heard as Unavailable, never as an absence');
       expect(cell(tester, 'SUNRISE'), '11:30', reason: 'the Sun is its own operation');
       expect(note(tester), matches(RegExp(r'^Moonset unavailable (today|on this date)$')));
-      expect(find.textContaining("doesn't"), findsNothing, reason: 'indeterminate is not absence');
+      expect(inTimes(find.textContaining("doesn't")), findsNothing, reason: 'indeterminate is not absence');
       expect(retry(), findsNothing, reason: 'deterministic uncertainty has no Retry');
       onlyTimesOrDashes(tester);
     });
@@ -349,7 +434,7 @@ void main() {
           selection: FixedObserver(greenwich, date: DateTime.utc(2027, 3, 15, 20), current: false),
           events: JplObservingEphemeris(loadKernel: () async => kernel));
       await settle(tester);
-      expect(find.text('--:--'), findsNWidgets(4));
+      expect(inTimes(find.text('--:--')), findsNWidgets(4));
       expect(note(tester), 'Rise and set times not supported for this date');
       expect(retry(), findsNothing);
       expect(find.text('12:00'), findsOneWidget, reason: 'the object transit stays');
@@ -368,7 +453,7 @@ void main() {
                 isGroundSite: false)),
           ]);
       await settle(tester);
-      expect(find.text('--:--'), findsNWidgets(4));
+      expect(inTimes(find.text('--:--')), findsNWidgets(4));
       expect(note(tester), 'Rise and set times need a verified observer height');
       expect(retry(), findsNothing);
       expect(find.text('12:00'), findsOneWidget, reason: 'the transit does not wait for the height');
@@ -381,7 +466,7 @@ void main() {
             dayEventSlotsResultProvider.overrideWith((Ref ref) async => throw StateError('boundary down')),
           ]);
       await settle(tester);
-      expect(find.text('--:--'), findsNWidgets(4));
+      expect(inTimes(find.text('--:--')), findsNWidgets(4));
       expect(note(tester), matches(RegExp(r'^Rise and set times unavailable (today|on this date)$')));
       expect(inTimes(find.byType(AstrStatus)), findsNothing);
       expect(retry(), findsNothing, reason: 'an escaped exception is not recoverable');
