@@ -8,6 +8,7 @@
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_theme.dart';
@@ -399,7 +400,7 @@ void main() {
       expect(note(tester), matches(RegExp(r'^Moonrise and moonset unavailable (today|on this date)$')));
       expect(retry(), findsOneWidget);
       expect(find.descendant(of: find.byType(AstrTimeCell), matching: find.text('Retry')), findsNothing);
-      final Finder label = inTimes(find.text('Retry'));
+      final Finder label = inTimes(find.byWidgetPredicate((Widget w) => w is AstrGlassTile && w.label == 'Retry'));
 
       sky.outcomes.clear();
       sky.gate = Completer<void>();

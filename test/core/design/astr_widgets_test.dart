@@ -1208,13 +1208,14 @@ void main() {
       expect(action.center.dy, closeTo(pill.center.dy, 0.01), reason: 'on the same line, centred');
       final Rect row = tester.getRect(find.ancestor(of: find.text('SUNRISE'), matching: find.byType(IntrinsicHeight)));
       expect((pill.left + action.right) / 2, closeTo(row.center.dx, 0.01), reason: 'the pair is centred under the cells');
-      await tester.tap(find.text('Retry'));
+      await tester.tap(retry);
       expect(presses, 1);
 
       await tester.pumpWidget(_host(card(busy: true)));
-      await tester.tap(find.text('Retry'), warnIfMissed: false);
+      await tester.tap(retry, warnIfMissed: false);
       expect(presses, 1, reason: 'busy: a second press does nothing');
-      expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
+      expect(tester.getSemantics(find.byWidgetPredicate((Widget w) => w is AstrGlassTile && w.label == 'Retry')).value, 'In progress');
+      expect(tester.getSize(find.byWidgetPredicate((Widget w) => w is AstrGlassTile && w.label == 'Retry')), const Size(AstrSpace.f34, AstrSpace.f34), reason: 'busy at the same small size');
       expect(tester.widget<AstrPill>(find.byType(AstrPill)).text, 'Failed', reason: 'the note stays while it runs');
 
       await tester.pumpWidget(_host(card(note: 'Rise and set times unavailable today'), textScale: 2));
@@ -1281,13 +1282,20 @@ void main() {
       expect(find.text('No set today'), findsNothing, reason: 'the answer is heard, not drawn');
       expect(tester.widget<AstrPill>(find.byType(AstrPill)).info, isTrue);
       final Rect cells = tester.getRect(find.byType(IntrinsicHeight));
+      final Rect row = tester.getRect(find.byType(Wrap));
       final Rect pill = tester.getRect(find.byType(AstrPill));
-      expect(pill.top - cells.bottom, closeTo(AstrSpace.f13, 0.01), reason: 'one card gap under the cells');
-      await tester.tap(find.text('Retry'));
+      expect(row.top - cells.bottom, closeTo(AstrSpace.f13, 0.01), reason: 'one card gap under the cells');
+      // The Retry is the small replay tile (34) in its full hit target (55).
+      expect(tester.getSize(find.byType(AstrBusyAction)), const Size(AstrSize.touchTarget, AstrSize.touchTarget));
+      expect(tester.getSize(find.byWidgetPredicate((Widget w) => w is AstrGlassTile && w.label == 'Retry')), const Size(AstrSpace.f34, AstrSpace.f34));
+      expect(tester.widget<AstrGlassTile>(find.byWidgetPredicate((Widget w) => w is AstrGlassTile && w.label == 'Retry')).tone, AstrTone.spaceGrey);
+      expect(find.text('Retry'), findsNothing, reason: 'an icon, not a text button');
+      expect(pill.center.dy, closeTo(tester.getRect(find.byType(AstrBusyAction)).center.dy, 0.01), reason: 'on one line');
+      await tester.tap(find.byType(AstrBusyAction));
       expect(presses, 1);
 
       await tester.pumpWidget(_host(times(busy: true)));
-      await tester.tap(find.text('Retry'), warnIfMissed: false);
+      await tester.tap(find.byType(AstrBusyAction), warnIfMissed: false);
       expect(presses, 1, reason: 'busy: a second press does nothing');
 
       await tester.pumpWidget(_host(times(state: AstrDataState.loading)));
@@ -1440,12 +1448,12 @@ void main() {
       expect(action.center.dx, closeTo(moon.center.dx, 0.01));
       expect(action.center.dy, closeTo(moon.center.dy, 0.01));
       expect(action.overlaps(tester.getRect(find.byType(AstrPill))), isFalse);
-      await tester.tap(find.text('Retry'));
+      await tester.tap(find.byType(AstrBusyAction));
       expect(presses, 1);
       await tester.pumpWidget(_host(card(busy: true)));
-      await tester.tap(find.text('Retry'), warnIfMissed: false);
+      await tester.tap(find.byType(AstrBusyAction), warnIfMissed: false);
       expect(presses, 1);
-      expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
+      expect(tester.getSemantics(find.byWidgetPredicate((Widget w) => w is AstrGlassTile && w.label == 'Retry')).value, 'In progress');
       expect(tester.widget<AstrPill>(find.byType(AstrPill)).text, 'Not available', reason: 'the pill stays');
       expect(tester.takeException(), isNull);
       semantics.dispose();

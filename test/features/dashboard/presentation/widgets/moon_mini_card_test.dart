@@ -8,6 +8,7 @@
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_opacity.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
@@ -357,13 +358,13 @@ void main() {
       expect(action.center.dy, closeTo(moon.center.dy, 1));
       expect(action.bottom, lessThanOrEqualTo(note.top), reason: 'above the pill');
 
-      await tester.tap(find.text('Retry'));
+      await tester.tap(retry());
       await tester.pump();
       expect(loads, 2, reason: 'Retry reads the kernel again for the same hour');
       expect(tester.widget<AstrBusyAction>(retry()).busy, isTrue);
-      expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
+      expect(tester.getSemantics(find.byWidgetPredicate((Widget w) => w is AstrGlassTile && w.label == 'Retry')).value, 'In progress');
       expect(pill(tester), 'Not available', reason: 'the cause stays while Retry runs');
-      await tester.tap(find.text('Retry'), warnIfMissed: false);
+      await tester.tap(retry(), warnIfMissed: false);
       await tester.pump();
       expect(loads, 2, reason: 'a second press while busy does nothing');
 

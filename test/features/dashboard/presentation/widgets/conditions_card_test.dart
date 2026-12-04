@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
@@ -710,15 +711,15 @@ void main() {
     expect(find.text('10%'), findsOneWidget, reason: 'the weather sibling stays');
     final int nights = sky.nightCalls;
 
-    await tester.tap(find.text('Retry'));
+    await tester.tap(timesRetry());
     await tester.pump();
     expect(loads, 2, reason: 'Retry reads the kernel again for the same key');
     expect(tester.widget<AstrBusyAction>(timesRetry()).busy, isTrue);
-    expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
-    expect(find.text('Retry'), findsOneWidget, reason: 'the label stays in place');
+    expect(tester.getSemantics(find.byWidgetPredicate((Widget w) => w is AstrGlassTile && w.label == 'Retry')).value, 'In progress');
+    expect(find.byWidgetPredicate((Widget w) => w is AstrGlassTile && w.label == 'Retry'), findsOneWidget, reason: 'the small Retry tile stays in place');
     expect(note(tester), 'Rise and set times unavailable on this date', reason: 'the affected status stays');
     expect(find.text('--:--'), findsNWidgets(4), reason: 'no spinner swap, no previous time');
-    await tester.tap(find.text('Retry'), warnIfMissed: false);
+    await tester.tap(timesRetry(), warnIfMissed: false);
     await tester.pump();
     expect(loads, 2, reason: 'a second press while busy does nothing');
 
@@ -757,7 +758,7 @@ void main() {
 
     sky.outcomes.clear();
     sky.gate = Completer<void>();
-    await tester.tap(find.text('Retry'));
+    await tester.tap(timesRetry());
     await tester.pump();
     expect(tester.widget<AstrBusyAction>(timesRetry()).busy, isTrue);
     expect(cell(tester, 'MOONRISE'), '06:00', reason: 'independently valid times stay while Retry runs');

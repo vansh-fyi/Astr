@@ -10,6 +10,7 @@
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
@@ -426,13 +427,13 @@ void main() {
       expect(find.descendant(of: find.byType(AstrTimeCell), matching: find.text('Retry')), findsNothing,
           reason: 'never inside a cell');
       retried = true;
-      await tester.tap(find.text('Retry'));
+      await tester.tap(retry());
       await tester.pump();
       expect(calls, 2, reason: 'Retry reruns the same key once');
       expect(tester.widget<AstrBusyAction>(retry()).busy, isTrue);
-      expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
+      expect(tester.getSemantics(find.byWidgetPredicate((Widget w) => w is AstrGlassTile && w.label == 'Retry')).value, 'In progress');
       expect(note(tester), 'Rise and set times unavailable on this date', reason: 'the limitation stays while it runs');
-      await tester.tap(find.text('Retry'), warnIfMissed: false);
+      await tester.tap(retry(), warnIfMissed: false);
       await tester.pump();
       expect(calls, 2, reason: 'a second press while busy does nothing');
       second.complete(times(current, rise: DateTime.utc(2025, 1, 1, 6, 30), set: DateTime.utc(2025, 1, 1, 18)));
