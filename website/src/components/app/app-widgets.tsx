@@ -132,11 +132,12 @@ export function AppSkyHero({
   notes?: string[];
   /** Unavailable: Retry, only when retrying can help. */
   onRetry?: () => void;
-  /** The Retry is running: disabled and announced as in progress. */
+  /** The Retry is running: the hero draws its Loading variant until the answer arrives. */
   retryBusy?: boolean;
   retryLabel?: string;
 }) {
-  if (state === "loading") {
+  // A running Retry is the Loading variant, exactly: no second busy look.
+  if (state === "loading" || (state === "unavailable" && retryBusy)) {
     return (
       <div className="app-ui app-hero">
         <AppSpinner />
@@ -158,7 +159,7 @@ export function AppSkyHero({
       {why.map((line) => <span key={line} className="app-hero-cause">{line}</span>)}
       {state === "data" && bestTime && <span className="app-hero-best">{bestTime}</span>}
       {state === "data" && note && <span className="app-label-sm">{note}</span>}
-      {state === "unavailable" && onRetry && <AppBusyAction label={retryLabel} busy={retryBusy} onClick={onRetry} />}
+      {state === "unavailable" && onRetry && <AppBusyAction label={retryLabel} onClick={onRetry} />}
     </div>
   );
 }
@@ -210,17 +211,17 @@ export function moonPhase(angle: number): { asset: string; label: string } {
  * on the phase name's line in its style; the spinner alone announces loading, so the words are hidden from it. Unavailable shows
  * `--%` for the lit share, the new moon at Mag 2 (the dimmed, disabled role) in the moon's place, and in place of the
  * phase name one quiet info pill with short words ("Not available", "Not supported") whose spoken form keeps the full
- * meaning. A Retry for a recoverable failure (`onRetry`) sits on the dimmed moon, described by the pill; while it runs
- * (`retryBusy`) it keeps its place and label, is disabled and announces In progress.
+ * meaning. A Retry for a recoverable failure (`onRetry`) sits on the dimmed moon, described by the pill. While it runs
+ * (`retryBusy`) the card is exactly its Loading variant, until the answer arrives.
  */
 export function AppMoonCard({
   angle,
   illumination,
-  state = "data",
   note = "Not available",
   spoken = "Moon phase not available",
   onRetry,
   retryBusy = false,
+  state: requested = "data",
 }: {
   angle: number;
   illumination?: number;
@@ -231,9 +232,11 @@ export function AppMoonCard({
   spoken?: string;
   /** Retry on the dimmed moon, only for a recoverable failure: never for an unsupported date. Shown only when unavailable. */
   onRetry?: () => void;
-  /** The Retry is running: disabled, announced as in progress. */
+  /** The Retry is running: the card draws its Loading variant until the answer arrives. */
   retryBusy?: boolean;
 }) {
+  // A running Retry is the Loading variant, exactly: no second busy look.
+  const state = requested === "unavailable" && retryBusy ? "loading" : requested;
   const noteId = useId();
   const { asset, label } = moonPhase(angle);
   const lit = Math.round((illumination ?? (1 - Math.cos((angle * Math.PI) / 180)) / 2) * 100);
@@ -260,7 +263,7 @@ export function AppMoonCard({
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="app-moon-img is-dim" src="/app/moon_new.webp" alt="" />
-            {onRetry && <AppBusyAction label="Retry" icon="replay" busy={retryBusy} onClick={onRetry} describedBy={noteId} />}
+            {onRetry && <AppBusyAction label="Retry" icon="replay" onClick={onRetry} describedBy={noteId} />}
           </>
         )}
       </div>
@@ -352,15 +355,17 @@ export function AppEventTimes({
   note?: string;
   /** Retry beside the note, only for a recoverable failure: never for an unsupported date, a height requirement or a deterministic indeterminate slot. */
   onRetry?: () => void;
-  /** The Retry is running: disabled, announced as in progress. */
+  /** The Retry is running: the cells draw their Loading variant (the spinner in every cell, no note) until the answer arrives. */
   retryBusy?: boolean;
 }) {
   const noteId = useId();
-  const shown = state === "data" && note ? note : undefined;
+  // A running Retry is the Loading variant, exactly: no second busy look.
+  const drawn = retryBusy ? "loading" : state;
+  const shown = drawn === "data" && note ? note : undefined;
   const cell = (label: string, value?: AppTimeValue) =>
-    state === "data"
+    drawn === "data"
       ? <AppTimeCell label={label} {...value} />
-      : <AppTimeCell label={label} state={state} />;
+      : <AppTimeCell label={label} state={drawn} />;
   return (
     <div className="app-event-times">
       <div className="app-cells" aria-describedby={shown ? noteId : undefined}>
@@ -376,7 +381,7 @@ export function AppEventTimes({
       {shown && (
         <div className="app-times-note">
           <AppPill id={noteId} text={shown} quiet info />
-          {onRetry && <AppBusyAction label="Retry" icon="replay" busy={retryBusy} onClick={onRetry} describedBy={noteId} />}
+          {onRetry && <AppBusyAction label="Retry" icon="replay" onClick={onRetry} describedBy={noteId} />}
         </div>
       )}
     </div>
@@ -389,9 +394,8 @@ export function AppEventTimes({
  * no time shows `--:--`, and `timesNote` says which and why in one quiet info pill under the cells, such as "Sunset
  * unavailable today · The Moon doesn't set today" or "Rise and set times unavailable today". A Retry for a recoverable
  * failure (`onTimesRetry`) goes beside that pill, never in a cell, and wraps under it when the two do not fit on one
- * line. While it runs (`timesRetryBusy`) it keeps its place, its label and the note, is disabled and announces In
- * progress; the times replace the note and the Retry quietly when they arrive. The cells, note and Retry are
- * `AppEventTimes`.
+ * line. While it runs (`timesRetryBusy`) the times are exactly their Loading variant (the spinner in every cell, no
+ * note, no Retry); the answer replaces them quietly. The cells, note and Retry are `AppEventTimes`.
  */
 export function AppConditionsCard({
   title = "Tonight",
@@ -419,7 +423,7 @@ export function AppConditionsCard({
   timesNote?: string;
   /** Retry beside the note, only for a recoverable failure: never for an unsupported date, a height requirement or a deterministic indeterminate slot. */
   onTimesRetry?: () => void;
-  /** The Retry is running: disabled, announced as in progress. */
+  /** The Retry is running: the times draw their Loading variant until the answer arrives. */
   timesRetryBusy?: boolean;
 }) {
   return (

@@ -27,7 +27,7 @@ export const meta = {
 
 <Playground name="conditions-graph" />
 
-The preview is the Atmospherics sheet's graph region: the legend, the plot frame, and at most one info pill under it when something is missing. Every example uses controlled inputs on one example night, not a calculation. A Retry in the preview works: it stays in place beside the pill, disabled and announced as in progress, until an example reply, and then the plot or the curve returns and the pill goes, quietly.
+The preview is the Atmospherics sheet's graph region: the legend, the plot frame, and at most one info pill under it when something is missing. Every example uses controlled inputs on one example night, not a calculation. A Retry in the preview works: pressed, the region shows what a loading input shows until an example reply, then the failure returns so it can be pressed again. A night being retried is the night's Loading variant (the empty plot with its spinner and the hidden Loading… pill); a curve being retried is a pending layer (the plot without the curve, and no curve words in the pill).
 
 </DocSection>
 
@@ -35,7 +35,7 @@ The preview is the Atmospherics sheet's graph region: the legend, the plot frame
 
 The night is the graph's required plot: the axes span it, from sunset to sunrise in the observed place's time zone. Its outcome comes from the qualified observing boundary, keyed by the place, its time zone, the effective WGS84 height and its source, and the observing night. A new place or date is loading in the same frame, so no layer of the previous selection is drawn, and a late reply for the previous selection is never shown.
 
-**The frame always holds a plot.** When the night cannot be plotted, the frame keeps the empty plot ([Graph chrome](/components/graph-chrome), `AppGraphEmpty` / `AstrGraphEmpty`): the grid and the five time label slots, each `--:--` because there is no time to read. Nothing replaces the graph with a status block or a title. Why the plot is empty is said once, in the one quiet info [Pill](/components/pill) under the graph, in short words; a screen reader hears the full meaning. Retry sits beside the pill, only for a failure that a new attempt can fix, busy and single-press until the reply. (Owner decision, 3 December 2026: an empty frame with a pill, never a status in the frame.)
+**The frame always holds a plot.** When the night cannot be plotted, the frame keeps the empty plot ([Graph chrome](/components/graph-chrome), `AppGraphEmpty` / `AstrGraphEmpty`): the grid and the five time label slots, each `--:--` because there is no time to read. Nothing replaces the graph with a status block or a title. Why the plot is empty is said once, in the one quiet info [Pill](/components/pill) under the graph, in short words; a screen reader hears the full meaning. Retry sits beside the pill, only for a failure that a new attempt can fix. Once pressed, the region is its Loading variant until the reply, so there is nothing to press twice and no separate busy look (owner decision, 4 December 2026). (Owner decision, 3 December 2026: an empty frame with a pill, never a status in the frame.)
 
 <DocTable
   head={["Night outcome", "Frame", "Pill (shown)", "Heard", "Retry"]}

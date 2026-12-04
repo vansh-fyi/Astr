@@ -89,7 +89,7 @@ const conditionsReact = (v: Values): string => {
   const times = t.cells ? `\n  times={{\n${t.cells.map((c, i) => `    ${CELL_KEYS[i]}: ${reactTimeValue(c)},`).join("\n")}\n  }}` : "";
   const state = t.state ? `\n  timesState="${t.state}"` : "";
   const note = t.note ? `\n  timesNote="${t.note}"` : "";
-  const retry = t.retry ? `\n  onTimesRetry={retry}${v.busy ? "\n  timesRetryBusy" : ""}` : "";
+  const retry = t.retry ? `\n  onTimesRetry={retry}\n  timesRetryBusy={retrying}` : "";
   return `<AppConditionsCard\n  title="Tonight"\n  subtitle="${conditionsSubtitle(v)}"\n  cloud={${v.cloud}}${times}${note}${retry}${state}\n/>`;
 };
 const conditionsFlutter = (v: Values): string => {
@@ -98,26 +98,42 @@ const conditionsFlutter = (v: Values): string => {
   const state = t.state ? `\n  timesState: AstrDataState.${t.state},` : "";
   // Dart quotes a string with an apostrophe in double quotes rather than escaping it.
   const note = t.note ? `\n  timesNote: ${t.note.includes("'") ? `"${t.note}"` : `'${t.note}'`},` : "";
-  const retry = t.retry ? `\n  onTimesRetry: retry,${v.busy ? "\n  timesRetryBusy: true," : ""}` : "";
+  const retry = t.retry ? `\n  onTimesRetry: retry,\n  timesRetryBusy: retrying,` : "";
   return `AstrConditionsCard(\n  title: 'Tonight',\n  subtitle: '${conditionsSubtitle(v)}',\n  cloud: ${v.cloud},${cells}${note}${retry}${state}\n)`;
 };
 
 /**
- * The conditions card preview. A recoverable failure's Retry works: pressed, it stays in place with its label and the
- * note, disabled and announced as in progress, until an example reply arrives after TIME.f144 (a stand-in for the
- * calculation, not a motion step). The times then replace the note and the Retry quietly, with no success message.
- * With Retry in progress on, the busy state is held for inspection.
+ * A pressed example Retry: true for TIME.f144 (a stand-in for the calculation, not a motion step), while the component
+ * draws its Loading variant, then false, so the example returns to its recoverable failure and can be pressed again.
+ */
+function useExampleRetry(): [boolean, (on: boolean) => void] {
+  const [retrying, setRetrying] = useState(false);
+  useEffect(() => {
+    if (!retrying) return;
+    const reply = window.setTimeout(() => setRetrying(false), TIME.f144);
+    return () => window.clearTimeout(reply);
+  }, [retrying]);
+  return [retrying, setRetrying];
+}
+
+/**
+ * The sky hero preview. A recoverable limitation's Retry works: pressed, the hero is its Loading variant (the spinner
+ * and Reading the sky) until the example reply, then the limitation returns (useExampleRetry).
+ */
+function SkyHeroPreview({ v }: { v: Values }) {
+  const [retrying, setRetrying] = useExampleRetry();
+  const hero = <AppSkyHero {...(heroProps(v) as Parameters<typeof AppSkyHero>[0])} onRetry={heroRetry(v) ? () => setRetrying(true) : undefined} retryBusy={retrying} />;
+  return v.region ? <AppFrame height="f610"><AppHeroRegion>{hero}</AppHeroRegion></AppFrame> : hero;
+}
+
+/**
+ * The conditions card preview. A recoverable failure's Retry works: pressed, the times are their Loading variant (the
+ * spinner in every cell, no note, no Retry) until the example reply, then the failure returns (useExampleRetry).
  */
 function ConditionsCardPreview({ v }: { v: Values }) {
   const t = conditionsTimes(v);
-  const [retrying, setRetrying] = useState(false);
-  const [recovered, setRecovered] = useState(false);
-  useEffect(() => {
-    if (!retrying) return;
-    const reply = window.setTimeout(() => { setRetrying(false); setRecovered(true); }, TIME.f144);
-    return () => window.clearTimeout(reply);
-  }, [retrying]);
-  const shown = recovered ? conditionsTimes({ ...v, times: "data" }) : t;
+  const [retrying, setRetrying] = useExampleRetry();
+  const shown = t;
   const times = shown.cells ? Object.fromEntries(shown.cells.map((c, i) => [CELL_KEYS[i], c])) : undefined;
   return (
     <AppConditionsCard
@@ -128,7 +144,7 @@ function ConditionsCardPreview({ v }: { v: Values }) {
       timesState={shown.state}
       timesNote={shown.note}
       onTimesRetry={shown.retry ? () => setRetrying(true) : undefined}
-      timesRetryBusy={Boolean(v.busy) || retrying}
+      timesRetryBusy={retrying}
     />
   );
 }
@@ -164,7 +180,7 @@ const objectTimesReact = (v: Values): string => {
     : `\n  events={[{ label: "RISES" }, { label: "SETS" }]}`;
   const state = t.state ? `\n  state="${t.state}"` : "";
   const note = t.note ? `\n  note="${t.note}"` : "";
-  const retry = t.retry ? `\n  onRetry={retry}${v.busy ? "\n  retryBusy" : ""}` : "";
+  const retry = t.retry ? `\n  onRetry={retry}\n  retryBusy={retrying}` : "";
   return `<AppEventTimes${events}${state}${note}${retry}\n/>\n<AppPill text="UTC+5:30" quiet />`;
 };
 const objectTimesFlutter = (v: Values): string => {
@@ -173,25 +189,18 @@ const objectTimesFlutter = (v: Values): string => {
   const state = t.state ? `\n  state: AstrDataState.${t.state},` : "";
   // Dart quotes a string with an apostrophe in double quotes rather than escaping it.
   const note = t.note ? `\n  note: ${dartString(t.note)},` : "";
-  const retry = t.retry ? `\n  onRetry: retry,${v.busy ? "\n  retryBusy: true," : ""}` : "";
+  const retry = t.retry ? `\n  onRetry: retry,\n  retryBusy: retrying,` : "";
   return `AstrEventTimes(\n  events: <AstrEventTime>[${cells}\n  ],${state}${note}${retry}\n),\nAstrPill('UTC+5:30', quiet: true),`;
 };
 
 /**
  * The object detail's rise and set above its graph, as the screen stacks them. A recoverable failure's Retry works:
- * pressed, it stays in place with its label and the note, disabled and announced as in progress, until an example
- * reply arrives after TIME.f144 (a stand-in for the calculation, not a motion step); the times then replace the note
- * and the Retry quietly. With Retry in progress on, the busy state is held for inspection.
+ * pressed, the cells are their Loading variant (the spinner in both, no note, no Retry; the UTC offset pill stays)
+ * until the example reply, then the failure returns (useExampleRetry).
  */
 function ObjectGraphPreview({ v }: { v: Values }) {
-  const [retrying, setRetrying] = useState(false);
-  const [recovered, setRecovered] = useState(false);
-  useEffect(() => {
-    if (!retrying) return;
-    const reply = window.setTimeout(() => { setRetrying(false); setRecovered(true); }, TIME.f144);
-    return () => window.clearTimeout(reply);
-  }, [retrying]);
-  const t = recovered ? objectTimes({ ...v, times: "data" }) : objectTimes(v);
+  const [retrying, setRetrying] = useExampleRetry();
+  const t = objectTimes(v);
   return (
     <>
       <div className="app-object-times">
@@ -200,7 +209,7 @@ function ObjectGraphPreview({ v }: { v: Values }) {
           state={t.state ?? "data"}
           note={t.note}
           onRetry={t.retry ? () => setRetrying(true) : undefined}
-          retryBusy={Boolean(v.busy) || retrying}
+          retryBusy={retrying}
         />
         <AppPill text="UTC+5:30" quiet />
       </div>
@@ -254,7 +263,7 @@ const graphReact = (v: Values): string => {
   const pill = note.hidden
     ? `  {/* The spinner announces loading; the words are for the eye. */}\n  <span aria-hidden="true"><AppPill info quiet text="${note.text}" /></span>`
     : `  <AppPill info quiet id="graph-note" text="${note.text}"${spoken} />`;
-  const retry = note.retry ? `\n  <AppBusyAction label="Retry" describedBy="graph-note" onClick={retry}${v.busy ? " busy" : ""} />` : "";
+  const retry = note.retry ? `\n  <AppBusyAction label="Retry" describedBy="graph-note" onClick={retry} />` : "";
   return `${frame}\n<div className="app-times-note">\n${pill}${retry}\n</div>`;
 };
 const graphFlutter = (v: Values): string => {
@@ -272,26 +281,20 @@ const graphFlutter = (v: Values): string => {
   if (!note) return frame;
   const spoken = note.spoken ? `, spoken: ${dartString(note.spoken)}` : "";
   const pill = `AstrPill(${dartString(note.text)}, quiet: true, info: true${spoken})`;
-  const retry = note.retry ? `\n    AstrBusyAction(label: 'Retry', busy: ${v.busy ? "true" : "retrying"}, onPressed: retry),` : "";
+  const retry = note.retry ? `\n    AstrBusyAction(label: 'Retry', onPressed: retry),` : "";
   return `${frame}\nWrap(\n  alignment: WrapAlignment.center,\n  crossAxisAlignment: WrapCrossAlignment.center,\n  spacing: AstrSpace.f13,\n  runSpacing: AstrSpace.f13,\n  children: <Widget>[\n    ${note.hidden ? `// The spinner announces loading; the words are for the eye.\n    ExcludeSemantics(child: ${pill}),` : `${pill},`}${retry}\n  ],\n)`;
 };
 
 /**
- * The graph region preview. A recoverable failure's Retry works, for the night and for the Moon's curve: pressed, it
- * stays in place beside the pill, disabled and announced as in progress, until an example reply after TIME.f144 (a
- * stand-in for the calculation, not a motion step). The plot or the curve then returns and the pill goes, quietly.
- * With Retry in progress on, the busy state is held for inspection.
+ * The graph region preview. A recoverable failure's Retry works, for the night and for the Moon's curve: pressed, the
+ * region shows what a loading input shows, until the example reply, then the failure returns (useExampleRetry). A
+ * night being retried is the night's Loading variant: the empty plot with its spinner and the hidden Loading… pill. A
+ * curve being retried is a pending layer: the plot without the curve and no curve words in the pill.
  */
 function ConditionsGraphPreview({ v }: { v: Values }) {
   const noteId = useId();
-  const [retrying, setRetrying] = useState(false);
-  const [recovered, setRecovered] = useState(false);
-  useEffect(() => {
-    if (!retrying) return;
-    const reply = window.setTimeout(() => { setRetrying(false); setRecovered(true); }, TIME.f144);
-    return () => window.clearTimeout(reply);
-  }, [retrying]);
-  const shown: Values = recovered ? { ...v, state: "data", curve: v.curve === "failed" ? "drawn" : v.curve } : v;
+  const [retrying, setRetrying] = useExampleRetry();
+  const shown: Values = !retrying ? v : NIGHT_NOTE[String(v.state)] ? { ...v, state: "loading" } : { ...v, curve: "pending" };
   const curve = String(shown.curve);
   const empty = Boolean(NIGHT_NOTE[String(shown.state)]);
   const note = graphNote(shown, curve);
@@ -315,7 +318,7 @@ function ConditionsGraphPreview({ v }: { v: Values }) {
           ) : (
             <AppPill info quiet id={noteId} text={note.text} spoken={note.spoken} />
           )}
-          {note.retry && <AppBusyAction label="Retry" describedBy={noteId} busy={Boolean(v.busy) || retrying} onClick={() => setRetrying(true)} />}
+          {note.retry && <AppBusyAction label="Retry" describedBy={noteId} onClick={() => setRetrying(true)} />}
         </div>
       )}
     </div>
@@ -354,7 +357,7 @@ const heroProps = (v: Record<string, unknown>): Record<string, string | number |
   if (state === "loading") return { state };
   if (state === "unavailable") {
     const limit = HERO_LIMITS[String(v.limits)];
-    return { state, notes: limit.notes, ...(limit.retry ? { retryBusy: Boolean(v.busy) } : {}) };
+    return { state, notes: limit.notes };
   }
   if (state === "no-night") return { state };
   const c = HERO_CAUSE[String(v.cause)];
@@ -363,9 +366,9 @@ const heroProps = (v: Record<string, unknown>): Record<string, string | number |
 };
 const heroRetry = (v: Record<string, unknown>) => v.state === "unavailable" && HERO_LIMITS[String(v.limits)].retry;
 const heroReact = (v: Record<string, unknown>) =>
-  `<AppSkyHero${Object.entries(heroProps(v)).map(([k, val]) => (Array.isArray(val) ? ` ${k}={[${val.map((n) => `"${n}"`).join(", ")}]}` : typeof val === "boolean" ? (val ? ` ${k}` : "") : ` ${k}="${val}"`)).join("")}${heroRetry(v) ? " onRetry={retry}" : ""} />`;
+  `<AppSkyHero${Object.entries(heroProps(v)).map(([k, val]) => (Array.isArray(val) ? ` ${k}={[${val.map((n) => `"${n}"`).join(", ")}]}` : typeof val === "boolean" ? (val ? ` ${k}` : "") : ` ${k}="${val}"`)).join("")}${heroRetry(v) ? " onRetry={retry} retryBusy={retrying}" : ""} />`;
 const heroFlutter = (v: Record<string, unknown>) =>
-  `AstrSkyHero(\n${Object.entries(heroProps(v)).map(([k, val]) => (k === "state" ? `  state: AstrHeroState.${val === "no-night" ? "noNight" : val},` : Array.isArray(val) ? `  ${k}: <String>[${val.map((n) => `'${n}'`).join(", ")}],` : typeof val === "boolean" ? `  ${k}: ${val},` : `  ${k}: '${val}',`)).join("\n")}${heroRetry(v) ? "\n  onRetry: retry," : ""}\n)`;
+  `AstrSkyHero(\n${Object.entries(heroProps(v)).map(([k, val]) => (k === "state" ? `  state: AstrHeroState.${val === "no-night" ? "noNight" : val},` : Array.isArray(val) ? `  ${k}: <String>[${val.map((n) => `'${n}'`).join(", ")}],` : typeof val === "boolean" ? `  ${k}: ${val},` : `  ${k}: '${val}',`)).join("\n")}${heroRetry(v) ? "\n  onRetry: retry,\n  retryBusy: retrying," : ""}\n)`;
 
 /** Example notes for the visibility card states. */
 const visNote = (state: unknown): string | undefined =>
@@ -397,33 +400,25 @@ const moonReact = (v: Values): string => {
   const m = moonExample(v);
   const state = m.state === "data" ? "" : `\n  state="${m.state}"`;
   const note = m.note ? `\n  note="${m.note}"\n  spoken="${m.spoken}"` : "";
-  const retry = m.retry ? `\n  onRetry={retry}${v.busy ? "\n  retryBusy" : ""}` : "";
+  const retry = m.retry ? `\n  onRetry={retry}\n  retryBusy={retrying}` : "";
   return `<AppMoonCard\n  angle={${moonAngle(v)}}\n  illumination={${Number(v.lit) / 100}}${state}${note}${retry}\n/>`;
 };
 const moonFlutter = (v: Values): string => {
   const m = moonExample(v);
   const state = m.state === "data" ? "" : `\n  state: AstrDataState.${m.state},`;
   const note = m.note ? `\n  note: '${m.note}',\n  spoken: '${m.spoken}',` : "";
-  const retry = m.retry ? `\n  onRetry: retry,${v.busy ? "\n  retryBusy: true," : ""}` : "";
+  const retry = m.retry ? `\n  onRetry: retry,\n  retryBusy: retrying,` : "";
   return `AstrMoonCard(\n  angle: ${moonAngle(v)},\n  illumination: ${Number(v.lit) / 100},${state}${note}${retry}\n)${m.state === "data" ? ` // ${moonPhase(moonAngle(v)).label}` : ""}`;
 };
 
 /**
- * The Moon card preview. A recoverable failure's Retry works: pressed, it stays in place with its label and the pill,
- * disabled and announced as in progress, until an example phase arrives after TIME.f144 (a stand-in for the
- * calculation, not a motion step). The moon then replaces the dimmed new moon, the pill and the Retry quietly. With
- * Retry in progress on, the busy state is held for inspection.
+ * The Moon card preview. A recoverable failure's Retry works: pressed, the card is its Loading variant (the spinner,
+ * the pulsing waning crescent and Loading…) until the example reply, then the failure returns (useExampleRetry).
  */
 function MoonCardPreview({ v }: { v: Values }) {
   const m = moonExample(v);
-  const [retrying, setRetrying] = useState(false);
-  const [recovered, setRecovered] = useState(false);
-  useEffect(() => {
-    if (!retrying) return;
-    const reply = window.setTimeout(() => { setRetrying(false); setRecovered(true); }, TIME.f144);
-    return () => window.clearTimeout(reply);
-  }, [retrying]);
-  const shown: MoonExample = recovered ? { state: "data" } : m;
+  const [retrying, setRetrying] = useExampleRetry();
+  const shown: MoonExample = m;
   return (
     <AppMoonCard
       angle={moonAngle(v)}
@@ -432,7 +427,7 @@ function MoonCardPreview({ v }: { v: Values }) {
       note={shown.note}
       spoken={shown.spoken}
       onRetry={shown.retry ? () => setRetrying(true) : undefined}
-      retryBusy={Boolean(v.busy) || retrying}
+      retryBusy={retrying}
     />
   );
 }
@@ -592,11 +587,10 @@ const CONFIGS: Record<string, Config> = {
       { kind: "segment", key: "state", label: "State", options: [{ value: "data", label: "Data" }, { value: "loading", label: "Loading" }, { value: "unsupported", label: "Date not supported" }, { value: "failed", label: "Failed, recoverable" }, { value: "failed-final", label: "Failed, not recoverable" }] },
       { kind: "segment", key: "side", label: "Cycle", options: [{ value: "waxing", label: "Waxing" }, { value: "waning", label: "Waning" }] },
       { kind: "range", key: "lit", label: "Illuminated", min: 0, max: 100, unit: "%" },
-      { kind: "toggle", key: "busy", label: "Retry in progress", when: (v) => v.state === "failed" },
     ],
-    initial: { state: "data", side: "waxing", lit: 85, busy: false },
-    // A new choice starts a fresh example, so a recovered Retry does not carry over.
-    preview: (v) => <MoonCardPreview key={`${v.state}-${v.busy}`} v={v} />,
+    initial: { state: "data", side: "waxing", lit: 85 },
+    // A new choice starts a fresh example, so a pressed Retry does not carry over.
+    preview: (v) => <MoonCardPreview key={`${v.state}`} v={v} />,
     react: moonReact,
     flutter: moonFlutter,
   },
@@ -606,11 +600,10 @@ const CONFIGS: Record<string, Config> = {
       { kind: "range", key: "cloud", label: "Cloud cover", min: 0, max: 100, unit: "%" },
       { kind: "segment", key: "times", label: "Times", options: [{ value: "data", label: "Both events" }, { value: "absent", label: "One crossing" }, { value: "whole-day", label: "Stays above" }, { value: "partial", label: "Indeterminate" }, { value: "two", label: "Two missing" }, { value: "unsupported", label: "Date not supported" }, { value: "height", label: "Height required" }, { value: "failed", label: "Failed, recoverable" }, { value: "failed-final", label: "Failed, not recoverable" }, { value: "loading", label: "Loading" }] },
       { kind: "segment", key: "date", label: "Date", options: [{ value: "today", label: "The place's today" }, { value: "other", label: "Another date" }] },
-      { kind: "toggle", key: "busy", label: "Retry in progress", when: (v) => v.times === "failed" },
     ],
-    initial: { night: "clear", cloud: 12, times: "data", date: "today", busy: false },
-    // A new choice starts a fresh example, so a recovered Retry does not carry over.
-    preview: (v) => <ConditionsCardPreview key={`${v.night}-${v.times}-${v.date}-${v.busy}`} v={v} />,
+    initial: { night: "clear", cloud: 12, times: "data", date: "today" },
+    // A new choice starts a fresh example, so a pressed Retry does not carry over.
+    preview: (v) => <ConditionsCardPreview key={`${v.night}-${v.times}-${v.date}`} v={v} />,
     react: conditionsReact,
     flutter: conditionsFlutter,
   },
@@ -620,14 +613,11 @@ const CONFIGS: Record<string, Config> = {
       { kind: "segment", key: "cause", label: "Cause", options: [{ value: "light", label: "Light" }, { value: "cloud", label: "Cloud" }, { value: "moon", label: "Moon" }, { value: "none", label: "None" }] },
       { kind: "segment", key: "limits", label: "Limitation", options: [{ value: "time", label: "Weather time" }, { value: "place", label: "Unsupported" }, { value: "both", label: "Two" }, { value: "date", label: "Date" }, { value: "height", label: "Height" }, { value: "night", label: "Night" }] },
       { kind: "toggle", key: "bestTime", label: "Best time" },
-      { kind: "toggle", key: "busy", label: "Retry in progress", when: (v) => Boolean(heroRetry(v)) },
       { kind: "toggle", key: "region", label: "In Home's hero region" },
     ],
-    initial: { state: "data", cause: "light", limits: "time", bestTime: true, busy: false, region: false },
-    preview: (v) => {
-      const hero = <AppSkyHero {...(heroProps(v) as Parameters<typeof AppSkyHero>[0])} onRetry={heroRetry(v) ? () => undefined : undefined} />;
-      return v.region ? <AppFrame height="f610"><AppHeroRegion>{hero}</AppHeroRegion></AppFrame> : hero;
-    },
+    initial: { state: "data", cause: "light", limits: "time", bestTime: true, region: false },
+    // A new choice starts a fresh example.
+    preview: (v) => <SkyHeroPreview key={`${v.state}-${v.limits}`} v={v} />,
     react: (v) => heroRegion(heroReact(v), v.region, false),
     flutter: (v) => heroRegion(heroFlutter(v), v.region, true),
   },
@@ -662,12 +652,11 @@ const CONFIGS: Record<string, Config> = {
       { kind: "toggle", key: "cloud", label: "Cloud cover" },
       { kind: "toggle", key: "prime", label: "Prime view" },
       { kind: "toggle", key: "now", label: "Now" },
-      { kind: "toggle", key: "busy", label: "Retry in progress", when: (v) => Boolean(graphNote(v, String(v.curve))?.retry) },
     ],
-    initial: { state: "data", rise: "certified", curve: "drawn", cloud: true, prime: true, now: true, busy: false },
+    initial: { state: "data", rise: "certified", curve: "drawn", cloud: true, prime: true, now: true },
     column: true,
-    // A new choice starts a fresh example, so a recovered Retry does not carry over.
-    preview: (v) => <ConditionsGraphPreview key={`${v.state}-${v.curve}-${v.rise}-${v.busy}`} v={v} />,
+    // A new choice starts a fresh example, so a pressed Retry does not carry over.
+    preview: (v) => <ConditionsGraphPreview key={`${v.state}-${v.curve}-${v.rise}`} v={v} />,
     react: graphReact,
     flutter: graphFlutter,
   },
@@ -678,12 +667,11 @@ const CONFIGS: Record<string, Config> = {
       { kind: "segment", key: "tone", label: "Highlight", options: TONES },
       { kind: "toggle", key: "horizon", label: "Horizon view" },
       { kind: "segment", key: "times", label: "Rise and set", options: [{ value: "data", label: "Both times" }, { value: "absent", label: "No set" }, { value: "indeterminate", label: "Set unavailable" }, { value: "whole-day", label: "Stays up" }, { value: "loading", label: "Loading" }, { value: "unsupported", label: "Date not supported" }, { value: "height", label: "Height required" }, { value: "failed", label: "Failed, recoverable" }, { value: "failed-final", label: "Failed, not recoverable" }, { value: "no-position", label: "No sky position" }] },
-      { kind: "toggle", key: "busy", label: "Retry in progress", when: (v) => v.times === "failed" },
     ],
-    initial: { variant: "visibility", object: "high", tone: "deep-space", horizon: false, times: "data", busy: false },
+    initial: { variant: "visibility", object: "high", tone: "deep-space", horizon: false, times: "data" },
     column: true,
-    // A new choice starts a fresh example, so a recovered Retry does not carry over.
-    preview: (v) => <ObjectGraphPreview key={`${v.times}-${v.busy}`} v={v} />,
+    // A new choice starts a fresh example, so a pressed Retry does not carry over.
+    preview: (v) => <ObjectGraphPreview key={`${v.times}`} v={v} />,
     react: (v) => `${objectTimesReact(v)}\n<AppObjectGraph${attrs([["variant", v.variant, "visibility"], ["objectId", v.object, "high"], ["tone", v.tone, "deep-space"], ["horizon", v.horizon]])} />`,
     flutter: (v) =>
       `${objectTimesFlutter(v)}\n` +

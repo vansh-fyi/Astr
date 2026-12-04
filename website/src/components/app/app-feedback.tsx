@@ -15,8 +15,9 @@ export type StatusKind = "loading" | "empty" | "offline" | "unavailable" | "erro
  * `describedBy` points the button at the words it recovers, such as the info
  * pill it sits beside. With `icon` it is the small icon tile instead (34, in
  * space grey, named by `label`) inside the 55 hit target, as the text field's
- * clear button is: the Retry beside an info pill uses the `replay` glyph. Busy,
- * the tile is disabled at the same size and the same note announces In progress. */
+ * clear button is: the Retry beside an info pill uses the `replay` glyph. The
+ * components that draw it (event times, moon card) show their Loading variant
+ * while it runs, so the tile is never drawn busy. */
 export function AppBusyAction({ label, busy = false, onClick, describedBy, icon }: { label: string; busy?: boolean; onClick: () => void; describedBy?: string; icon?: GlyphName }) {
   return <span className="app-busy-action" aria-busy={busy || undefined}>
     <AppHitTarget>

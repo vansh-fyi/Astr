@@ -91,12 +91,30 @@ class AtmosphericsSheet extends ConsumerWidget {
     final BodyEvents? sun = body(slots?.sun, 'Sun');
     final BodyEvents? moonDay = body(slots?.moon, 'Moon');
 
+    // One pill under the graph. A running Retry is the Loading variant, with
+    // no second busy look: a night being retried reads as a loading night
+    // (the empty plot with its spinner), and a curve being retried as a
+    // pending layer (left out, and not named in the pill).
+    final DateTime? selectedDate = observer == null ? null : observerCivilDate(observer);
+    final GraphNote? settledNote = graphNote(night: night, curve: moon, rises: rises, selectedDate: selectedDate);
+    final bool nightRetrying =
+        settledNote?.retry == GraphRetry.night && ref.watch(nightPlotResultProvider).isLoading;
+    final bool curveRetrying =
+        settledNote?.retry == GraphRetry.curve && ref.watch(nightPlotMoonResultProvider).isLoading;
+    final GraphNote? note = nightRetrying || curveRetrying
+        ? graphNote(
+            night: nightRetrying ? CurrentInput<AstronomyOutcome<ObservingNight>>.pending(night.key) : night,
+            curve: curveRetrying ? CurrentInput<AstronomyOutcome<AstronomyTrajectory>>.pending(moon.key) : moon,
+            rises: rises,
+            selectedDate: selectedDate)
+        : settledNote;
+
     // The frame always holds a plot: the graph on a night, else the empty plot.
     final NightInterval? interval = nightPlotInterval(night);
     final AstronomyOutcome<AstronomyTrajectory>? curve = moon.value;
     final Widget graph = AstrGraphFrame(
         child: interval == null
-            ? AstrGraphEmpty(loading: night.isLoading)
+            ? AstrGraphEmpty(loading: night.isLoading || nightRetrying)
             : ConditionsGraph(
                 location: observer?.location,
                 startTime: interval.start,
@@ -111,16 +129,6 @@ class AtmosphericsSheet extends ConsumerWidget {
                 },
                 cloudCoverData: hours.value,
                 primeViewWindow: prime.value));
-    final GraphNote? note = graphNote(
-        night: night,
-        curve: moon,
-        rises: rises,
-        selectedDate: observer == null ? null : observerCivilDate(observer));
-    final bool noteBusy = switch (note?.retry) {
-      GraphRetry.night => ref.watch(nightPlotResultProvider).isLoading,
-      GraphRetry.curve => ref.watch(nightPlotMoonResultProvider).isLoading,
-      null => false,
-    };
 
     // The hour's weather readouts: loading for a new key, unavailable when
     // the weather cannot support the hour. Darkness is its own input.
@@ -209,7 +217,6 @@ class AtmosphericsSheet extends ConsumerWidget {
                   if (note.retry case final GraphRetry retry)
                     AstrBusyAction(
                         label: 'Retry',
-                        busy: noteBusy,
                         onPressed: () => retry == GraphRetry.night ? retryNight(ref) : retryMoonCurve(ref)),
                 ]),
         ]),
