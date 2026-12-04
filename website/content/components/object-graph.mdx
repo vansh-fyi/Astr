@@ -46,7 +46,7 @@ export const meta = {
 
 <DartExcerpt file="content/flutter/astr_graph.dart" symbols={["AstrGraphFrame", "AstrGraphAxis", "AstrGraphTooltip"]} />
 
-<SourceExcerpt file="lib/features/catalog/presentation/providers/rise_set_provider.dart" symbols={["ObjectEvents", "objectEventsInputKeyProvider", "objectEventsResultProvider"]} />
+<SourceExcerpt file="lib/features/catalog/presentation/providers/rise_set_provider.dart" symbols={["ObjectEvents", "objectEventsInputKeyProvider", "objectEventsResultProvider", "objectDayMismatch"]} />
 
 <SourceExcerpt file="lib/features/catalog/presentation/screens/object_detail_screen.dart" symbols={["eventCells", "eventsNote", "retryEvents"]} />
 
@@ -97,7 +97,7 @@ The object detail's RISES and SETS are the object's typed day on the place's own
   ["the catalogue entry has no sky position", "`--:--` twice", "Rise and set times need a sky position", "no"],
 ]} />
 
-Two crossings of one kind in a day are both listed in their cell, such as a star that rises just after midnight and again before the next. An absence or a whole day comes only from a complete day: an indeterminate slot never reads as "doesn't set". The Sun and the Moon keep "The Sun" and "The Moon" in the pill. A missing sky position is the catalogue's input, not a calculation outcome, so it keeps its own words. The Objects list says the same day in words in each row's subtitle, since a row has no pill: Rises 21:04 · No set today · UTC+5:30, Rises 21:04 · Set unavailable, Stays above the horizon, Date not supported, Needs verified height, Rise and set unavailable, No sky position, or Calculating rise and set.
+The place, its time zone and height, and the date are read once before the calculation, and its answer is checked against them before it is shown: it must be the place's civil day holding the selected date, for exactly that site and for the kind of target asked for. Anything else is treated as a failed calculation with no Retry, never as times, and the object detail and the Objects list read the same checked day. Two crossings of one kind in a day are both listed in their cell, such as a star that rises just after midnight and again before the next. An absence or a whole day comes only from a complete day: an indeterminate slot never reads as "doesn't set". The Sun and the Moon keep "The Sun" and "The Moon" in the pill. A missing sky position is the catalogue's input, not a calculation outcome, so it keeps its own words. The Objects list says the same day in words in each row's subtitle, since a row has no pill: Rises 21:04 · No set today · UTC+5:30, Rises 21:04 · Set unavailable, Stays above the horizon, Date not supported, Needs verified height, Rise and set unavailable, No sky position, or Calculating rise and set.
 
 The playground's states are controlled examples (its recoverable failure answers Retry with an example day). The app's widget tests drive the moonrise with a confirmed absent moonset (Tokyo, 24 July 2026), Sirius rising twice in London's civil day when the clocks go back (26 October 2025), a certified sunrise beside an unresolved afternoon and a date past the supported range through the real provider and the JPL adapter.
 

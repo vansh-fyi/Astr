@@ -149,13 +149,21 @@ final FutureProviderFamily<CurrentInput<ObjectEvents>, CelestialObject> objectEv
     return CurrentInput<ObjectEvents>.failed(key, ObjectInputUnsupported(object.name), availability: Availability.missingCoverage);
   }
   final IQualifiedObservingEphemeris ephemeris = ref.watch(qualifiedObservingEphemerisProvider);
+  // The inputs are captured before the await: the result is checked against
+  // exactly them, and it carries [key], so a reply for a superseded place,
+  // zone, height or date is never shown under the current one.
+  final DateTime instant = observer.selectedDate;
   AstronomyOutcome<DailyAstronomyEvents> day;
   try {
     day = body != null
-        ? await ephemeris.dailyEvents(body: body, instant: observer.selectedDate, site: site)
-        : await ephemeris.fixedDailyEvents(ra: object.ra!, dec: object.dec!, instant: observer.selectedDate, site: site);
+        ? await ephemeris.dailyEvents(body: body, instant: instant, site: site)
+        : await ephemeris.fixedDailyEvents(ra: object.ra!, dec: object.dec!, instant: instant, site: site);
   } on Object catch (error) {
     day = AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.calculation, recoverable: false, cause: error);
+  }
+  if (objectDayMismatch(day, site: site, instant: instant, fixed: body == null) case final String why) {
+    day = AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.calculation,
+        recoverable: false, cause: StateError(why));
   }
   final Availability availability = switch (day) {
     AstronomyComputed<DailyAstronomyEvents>(:final DailyAstronomyEvents value) =>
@@ -164,6 +172,23 @@ final FutureProviderFamily<CurrentInput<ObjectEvents>, CelestialObject> objectEv
   };
   return CurrentInput<ObjectEvents>.ready(key, ObjectEvents(day), availability: availability);
 });
+
+/// Why a computed [day] cannot be shown for the inputs it was asked for, or
+/// null when it can (D-01, T-11-10): the day must be the observer-local civil
+/// day holding [instant], calculated for exactly [site], and for the kind of
+/// target asked for (a stored sky direction when [fixed], a body otherwise).
+/// A mismatch is a calculation failure without Retry, never a shown time.
+String? objectDayMismatch(AstronomyOutcome<DailyAstronomyEvents> day,
+    {required AstronomyObserverSite site, required DateTime instant, required bool fixed}) {
+  if (day is! AstronomyComputed<DailyAstronomyEvents>) return null;
+  final DailyAstronomyEvents value = day.value;
+  final DateTime at = instant.toUtc();
+  if (at.isBefore(value.startUtc) || !at.isBefore(value.endUtc)) return 'The day does not hold the selected date.';
+  if (day.provenance.site != site) return 'The day was calculated for another site.';
+  final bool fixedTarget = day.provenance.targetIdentity == AstronomyTargetIdentity.fixedDirection;
+  if (fixedTarget != fixed) return 'The day was calculated for another kind of target.';
+  return null;
+}
 
 /// The keyed projection screens read: pending for any key but the current one.
 final ProviderFamily<CurrentInput<ObjectEvents>, CelestialObject> objectEventsStateProvider =
