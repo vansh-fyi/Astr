@@ -2,7 +2,9 @@
 // weather hours. Astronomy never waits for weather: the graph shows without
 // clouds and says why they are missing. Pending, failed, no-night and
 // unsupported-object graphs are local states inside the documented frame, with
-// Retry only where it can help and a busy Retry while it runs.
+// Retry only where it can help and a busy Retry while it runs. A missing Moon
+// curve or moonrise keeps its own outcome, named in one pill under the axis
+// with Retry only for a recoverable curve failure (WR-01).
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
@@ -67,6 +69,10 @@ class _PlotBoundary extends Fake implements IQualifiedObservingEphemeris {
   Completer<AstronomyOutcome<AstronomyTrajectory>>? retry;
   final Completer<AstronomyOutcome<AstronomyTrajectory>> moon =
       Completer<AstronomyOutcome<AstronomyTrajectory>>();
+
+  /// Answers every Moon curve request after the first, once set.
+  Completer<AstronomyOutcome<AstronomyTrajectory>>? moonRetry;
+  int moonAttempts = 0;
   final Completer<AstronomyOutcome<DailyAstronomyEvents>> firstMoonDay =
       Completer<AstronomyOutcome<DailyAstronomyEvents>>();
   final DateTime rise = DateTime.utc(2026, 10, 13, 0, 0, 31, 800);
@@ -93,7 +99,12 @@ class _PlotBoundary extends Fake implements IQualifiedObservingEphemeris {
     required DateTime end,
     required AstronomyObserverSite site,
   }) async {
-    if (body == CelestialBody.moon) return moon.future;
+    if (body == CelestialBody.moon) {
+      moonAttempts++;
+      return moonAttempts > 1 && moonRetry != null
+          ? moonRetry!.future
+          : moon.future;
+    }
     attempts++;
     if (retry case final Completer<AstronomyOutcome<AstronomyTrajectory>> gate) {
       return gate.future;
@@ -292,8 +303,98 @@ void main() {
           reason: 'standard rise may precede 0° geometric altitude');
       expect(plot().moonDays.first.day,
           isA<AstronomyDateUnsupported<DailyAstronomyEvents>>());
+      // The first date's moonrise is unknown and the object's rise and set
+      // cells are not the Moon's, so the pill names it, with no Retry.
+      expect(find.text('Moonrise unavailable before midnight'), findsOneWidget);
+      expect(find.byType(AstrBusyAction), findsNothing);
     },
   );
+
+  Future<void> settle(WidgetTester tester) async {
+    for (int i = 0; i < 4; i++) {
+      await tester.pump();
+    }
+  }
+
+  testWidgets(
+      'a recoverable Moon curve failure keeps the plot, says so in the pill and offers its own Retry (WR-01)',
+      (WidgetTester tester) async {
+    final _PlotBoundary boundary = _PlotBoundary(_PlotCase.data);
+    await realPlot(tester, boundary);
+    expect(find.byType(AstrPill), findsNothing,
+        reason: 'a loading layer is not named');
+    boundary.moon.complete(const AstronomyFailure<AstronomyTrajectory>(
+        AstronomyFailureKind.kernelLoad,
+        recoverable: true));
+    await settle(tester);
+    expect(find.text('Moon altitude unavailable'), findsOneWidget);
+    expect(find.text('MOON'), findsOneWidget);
+    expect(find.byType(AstrGraphAxis), findsOneWidget);
+    expect(find.byType(AstrBusyAction), findsOneWidget);
+
+    boundary.moonRetry = Completer<AstronomyOutcome<AstronomyTrajectory>>();
+    await tester.tap(find.byType(AstrBusyAction));
+    await settle(tester);
+    expect(boundary.moonAttempts, 2);
+    expect(boundary.attempts, 1, reason: 'the object curve is not recomputed');
+    expect(find.text('Moon altitude unavailable'), findsNothing,
+        reason: 'the curve is loading until the answer');
+    expect(find.byType(AstrBusyAction), findsNothing);
+    expect(find.byType(AstrGraphAxis), findsOneWidget);
+
+    boundary.moonRetry!.complete(fixture.trajectory(301, (_) => 10));
+    await settle(tester);
+    expect(find.text('Moon altitude unavailable'), findsNothing);
+    expect(find.byType(AstrBusyAction), findsNothing);
+  });
+
+  for (final (AstronomyOutcome<AstronomyTrajectory> outcome, String text)
+      in <(AstronomyOutcome<AstronomyTrajectory>, String)>[
+    (
+      const AstronomyDateUnsupported<AstronomyTrajectory>(
+          AstronomyCoverageLimit.earthRotation),
+      'Moon altitude not supported for this date'
+    ),
+    (
+      const AstronomyVerifiedHeightRequired<AstronomyTrajectory>(),
+      'Moon altitude needs a verified observer height'
+    ),
+    (
+      const AstronomyFailure<AstronomyTrajectory>(
+          AstronomyFailureKind.calculation,
+          recoverable: false),
+      'Moon altitude unavailable'
+    ),
+  ]) {
+    testWidgets('a Moon curve that is $text has no Retry (WR-01)',
+        (WidgetTester tester) async {
+      final _PlotBoundary boundary = _PlotBoundary(_PlotCase.data);
+      await realPlot(tester, boundary);
+      boundary.moon.complete(outcome);
+      await settle(tester);
+      expect(find.text(text), findsOneWidget);
+      expect(find.byType(AstrBusyAction), findsNothing);
+      expect(find.byType(AstrGraphAxis), findsOneWidget);
+    });
+  }
+
+  testWidgets(
+      'a missing curve and an unknown moonrise share one pill (WR-01)',
+      (WidgetTester tester) async {
+    final _PlotBoundary boundary = _PlotBoundary(_PlotCase.data);
+    await realPlot(tester, boundary);
+    boundary.firstMoonDay.complete(const AstronomyFailure<DailyAstronomyEvents>(
+        AstronomyFailureKind.calculation,
+        recoverable: false));
+    boundary.moon.complete(const AstronomyDateUnsupported<AstronomyTrajectory>(
+        AstronomyCoverageLimit.earthRotation));
+    await settle(tester);
+    expect(
+        find.text(
+            'Moon altitude not supported for this date · Moonrise unavailable before midnight'),
+        findsOneWidget);
+    expect(find.byType(AstrPill), findsOneWidget);
+  });
 
   for (final (_PlotCase result, String title, int calls)
       in <(_PlotCase, String, int)>[

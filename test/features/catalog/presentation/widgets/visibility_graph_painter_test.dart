@@ -128,10 +128,12 @@ void main() {
         end.difference(start).inMicroseconds *
         400;
     const double row = 200 * AstrGraph.cloudLabelRow;
-    final VisibilityGraphData graph = data.withLayers(moonCurve: <GraphPoint>[
-      GraphPoint(time: start, value: 0),
-      GraphPoint(time: start.add(const Duration(hours: 6)), value: 45),
-    ], moonDays: <VisibilityEventLayer>[
+    final VisibilityGraphData graph = data.withLayers(
+        moonLayer: AstronomyComputed<List<GraphPoint>>(<GraphPoint>[
+          GraphPoint(time: start, value: 0),
+          GraphPoint(time: start.add(const Duration(hours: 6)), value: 45),
+        ], day.provenance),
+        moonDays: <VisibilityEventLayer>[
       VisibilityEventLayer(rise, day, <AstronomyCrossing>[marker]),
     ]);
     painter(curve: graph, now: start.subtract(const Duration(hours: 1)))

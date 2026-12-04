@@ -45,8 +45,10 @@ void main() {
       'uses geometric Moon altitude weighted by independently qualified illumination',
       () async {
     moonAltitude((int i) => i == 0 ? -0.8 : 40);
-    final List<GraphPoint> moon =
-        await service.moonCurve(site: site, start: night.start, end: night.end);
+    final List<GraphPoint> moon = (await service.moonCurve(
+            site: site, start: night.start, end: night.end)
+        as AstronomyComputed<List<GraphPoint>>)
+        .value;
     expect(moon, hasLength(49));
     expect(moon.first.value, 0);
     expect(moon[1].value, 20);
@@ -65,9 +67,13 @@ void main() {
             end: night.end,
             site: site))
         .thenAnswer((_) async => trajectory(4, (_) => 45));
+    // The layer is drawn whole or not at all, and says it failed.
     expect(
         await service.moonCurve(site: site, start: night.start, end: night.end),
-        isEmpty);
+        isA<AstronomyFailure<List<GraphPoint>>>().having(
+            (AstronomyFailure<List<GraphPoint>> f) => f.recoverable,
+            'recoverable',
+            isFalse));
     expect(
         await service.calculateVisibility(
             object: mars, site: site, night: night),
@@ -79,8 +85,11 @@ void main() {
 
   test('only aligned object and Moon samples give optimal windows', () async {
     moonAltitude((_) => 40);
-    final List<GraphPoint> moon =
-        await service.moonCurve(site: site, start: night.start, end: night.end);
+    final AstronomyComputed<List<GraphPoint>> layer = await service.moonCurve(
+        site: site,
+        start: night.start,
+        end: night.end) as AstronomyComputed<List<GraphPoint>>;
+    final List<GraphPoint> moon = layer.value;
     final VisibilityGraphData requiredPlot = VisibilityGraphData(
       objectCurve: <GraphPoint>[
         for (final GraphPoint point in moon)
@@ -90,11 +99,13 @@ void main() {
       optimalWindows: const <TimeRange>[],
     );
     expect(
-        requiredPlot.withLayers(moonCurve: moon).optimalWindows.single.duration,
+        requiredPlot.withLayers(moonLayer: layer).optimalWindows.single.duration,
         const Duration(hours: 12));
     expect(
         requiredPlot
-            .withLayers(moonCurve: moon.reversed.toList())
+            .withLayers(
+                moonLayer: AstronomyComputed<List<GraphPoint>>(
+                    moon.reversed.toList(), layer.provenance))
             .optimalWindows,
         isEmpty);
   });

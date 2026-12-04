@@ -13,7 +13,10 @@ abstract interface class IVisibilityService {
     required NightInterval night,
   });
 
-  Future<List<GraphPoint>> moonCurve({
+  /// The Moon's illuminated altitude over [start]..[end], with its own
+  /// outcome: an unsupported, height-limited or failed layer is never an
+  /// empty curve that reads as no Moon interference.
+  Future<AstronomyOutcome<List<GraphPoint>>> moonCurve({
     required AstronomyObserverSite site,
     required DateTime start,
     required DateTime end,

@@ -74,10 +74,13 @@ class VisibilityServiceImpl implements IVisibilityService {
   }
 
   @override
-  Future<List<GraphPoint>> moonCurve(
+  Future<AstronomyOutcome<List<GraphPoint>>> moonCurve(
       {required AstronomyObserverSite site,
       required DateTime start,
       required DateTime end}) async {
+    const AstronomyFailure<List<GraphPoint>> mismatch =
+        AstronomyFailure<List<GraphPoint>>(AstronomyFailureKind.calculation,
+            recoverable: false);
     final AstronomyOutcome<AstronomyTrajectory> outcome =
         await _ephemeris.altitudeTrajectory(
       body: CelestialBody.moon,
@@ -85,17 +88,40 @@ class VisibilityServiceImpl implements IVisibilityService {
       end: end,
       site: site,
     );
-    if (outcome is! AstronomyComputed<AstronomyTrajectory> ||
-        !_matchesCurve(outcome.value, outcome.provenance, site, start, end,
-            CelestialBody.moon)) {
-      return const <GraphPoint>[];
+    switch (outcome) {
+      case AstronomyComputed<AstronomyTrajectory>(
+          :final AstronomyTrajectory value,
+          :final AstronomyProvenance provenance
+        ):
+        if (!_matchesCurve(
+            value, provenance, site, start, end, CelestialBody.moon)) {
+          return mismatch;
+        }
+        final List<GraphPoint?> samples =
+            await Future.wait(<Future<GraphPoint?>>[
+          for (final GraphPoint point in _localPoints(value, site))
+            _illuminatedMoon(point),
+        ]);
+        // A sample without a phase would draw a partial curve: the layer is
+        // drawn whole or not at all.
+        if (samples.contains(null)) return mismatch;
+        return AstronomyComputed<List<GraphPoint>>(
+            List<GraphPoint>.unmodifiable(samples.whereType<GraphPoint>()),
+            provenance);
+      case AstronomyDateUnsupported<AstronomyTrajectory>(
+          :final AstronomyCoverageLimit limit
+        ):
+        return AstronomyDateUnsupported<List<GraphPoint>>(limit);
+      case AstronomyVerifiedHeightRequired<AstronomyTrajectory>():
+        return const AstronomyVerifiedHeightRequired<List<GraphPoint>>();
+      case AstronomyFailure<AstronomyTrajectory>(
+          :final AstronomyFailureKind kind,
+          :final bool recoverable,
+          :final Object? cause
+        ):
+        return AstronomyFailure<List<GraphPoint>>(kind,
+            recoverable: recoverable, cause: cause);
     }
-    final List<GraphPoint?> samples = await Future.wait(<Future<GraphPoint?>>[
-      for (final GraphPoint point in _localPoints(outcome.value, site))
-        _illuminatedMoon(point),
-    ]);
-    if (samples.contains(null)) return const <GraphPoint>[];
-    return List<GraphPoint>.unmodifiable(samples.whereType<GraphPoint>());
   }
 
   Future<GraphPoint?> _illuminatedMoon(GraphPoint point) async {
