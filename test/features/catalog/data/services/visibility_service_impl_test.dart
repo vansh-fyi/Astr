@@ -1,244 +1,184 @@
-import 'package:astr/core/error/failure.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
 import 'package:astr/features/catalog/data/services/visibility_service_impl.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
 import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:astr/features/catalog/domain/entities/visibility_graph_data.dart';
-import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fpdart/fpdart.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
+import 'package:timezone/data/latest.dart' as tz_data;
 
+import '../../visibility_fixtures.dart';
 import 'visibility_service_impl_test.mocks.dart';
 
-@GenerateMocks(<Type>[IObservingEphemeris])
+@GenerateMocks(<Type>[IQualifiedObservingEphemeris])
 void main() {
-  late MockIObservingEphemeris mockEphemeris;
+  const AstronomyDateUnsupported<AstronomyTrajectory> cutoff =
+      AstronomyDateUnsupported<AstronomyTrajectory>(
+          AstronomyCoverageLimit.earthRotation);
+  setUpAll(() {
+    tz_data.initializeTimeZones();
+    provideDummy<AstronomyOutcome<AstronomyTrajectory>>(cutoff);
+    provideDummy<AstronomyOutcome<DailyAstronomyEvents>>(
+      const AstronomyDateUnsupported<DailyAstronomyEvents>(
+          AstronomyCoverageLimit.earthRotation),
+    );
+  });
+
+  late MockIQualifiedObservingEphemeris ephemeris;
   late VisibilityServiceImpl service;
-
-  const CelestialObject testObject = CelestialObject(
-    id: 'mars',
-    name: 'Mars',
-    type: CelestialType.planet,
-    iconPath: 'assets/icons/planets/mars.png',
-    magnitude: -2.9,
-    ephemerisId: 4, // Mars
-  );
-
-  const CelestialObject testDSO = CelestialObject(
-    id: 'andromeda',
-    name: 'Andromeda',
-    type: CelestialType.galaxy,
-    iconPath: 'assets/icons/constellations/andromeda.png',
-    magnitude: 3.44,
-    ra: 10.68,
-    dec: 41.27,
-  );
-
-  const GeoLocation testLocation = GeoLocation(
-    latitude: 37.7749,
-    longitude: -122.4194,
-    name: 'San Francisco',
-  );
-
-  final DateTime testStartTime = DateTime(2025, 11, 29, 18); // 6 PM
-
   setUp(() {
-    mockEphemeris = MockIObservingEphemeris();
-    service = VisibilityServiceImpl(mockEphemeris);
+    ephemeris = MockIQualifiedObservingEphemeris();
+    service = VisibilityServiceImpl(ephemeris, FixedPhase());
   });
 
-  group('calculateVisibility', () {
-    test('returns correct number of points (48 for 12h at 15min intervals)',
-        () async {
-      // Arrange
-      when(mockEphemeris.calculateAltitudeTrajectory(
-        body: anyNamed('body'),
-        startTime: anyNamed('startTime'),
-        lat: anyNamed('lat'),
-        long: anyNamed('long'),
-        duration: anyNamed('duration'),
-      )).thenAnswer((_) async => List.generate(48, (int i) => GraphPoint(time: testStartTime, value: 45)));
+  void bodyCurve(AstronomyOutcome<AstronomyTrajectory> result) {
+    when(ephemeris.altitudeTrajectory(
+            body: CelestialBody.mars,
+            start: night.start,
+            end: night.end,
+            site: site))
+        .thenAnswer((_) async => result);
+  }
 
-      when(mockEphemeris.calculateMoonTrajectory(
-        startTime: anyNamed('startTime'),
-        lat: anyNamed('lat'),
-        long: anyNamed('long'),
-        duration: anyNamed('duration'),
-      )).thenAnswer((_) async => List.generate(48, (int i) => GraphPoint(time: testStartTime, value: 0)));
-
-      when(mockEphemeris.calculateRiseSetTransit(
-        body: anyNamed('body'),
-        date: anyNamed('date'),
-        lat: anyNamed('lat'),
-        long: anyNamed('long'),
-      )).thenAnswer((_) async => <String, DateTime?>{'rise': null, 'set': null});
-
-      // Act
-      final Either<Failure, VisibilityGraphData> result = await service.calculateVisibility(
-        object: testObject,
-        location: testLocation,
-        startTime: testStartTime,
-      );
-
-      // Assert
-      expect(result.isRight(), true);
-      final VisibilityGraphData graphData = result.getRight().getOrElse(() => throw Exception());
-      expect(graphData.objectCurve.length, 48);
-      expect(graphData.moonCurve.length, 48);
-    });
-
-    test('correctly identifies Prime Window when object > 30° and moon low',
-        () async {
-      // Arrange
-      when(mockEphemeris.calculateAltitudeTrajectory(
-        body: anyNamed('body'),
-        startTime: anyNamed('startTime'),
-        lat: anyNamed('lat'),
-        long: anyNamed('long'),
-        duration: anyNamed('duration'),
-      )).thenAnswer((_) async => List.generate(48, (int i) {
-            // First half: altitude > 30° (optimal)
-            // Second half: altitude < 30° (not optimal)
-            return GraphPoint(time: testStartTime.add(Duration(minutes: i * 15)), value: i < 24 ? 45.0 : 25.0);
-          }));
-
-      when(mockEphemeris.calculateMoonTrajectory(
-        startTime: anyNamed('startTime'),
-        lat: anyNamed('lat'),
-        long: anyNamed('long'),
-        duration: anyNamed('duration'),
-      )).thenAnswer((_) async => List.generate(48, (int i) => GraphPoint(time: testStartTime, value: 0)));
-
-      when(mockEphemeris.calculateRiseSetTransit(
-        body: anyNamed('body'),
-        date: anyNamed('date'),
-        lat: anyNamed('lat'),
-        long: anyNamed('long'),
-      )).thenAnswer((_) async => <String, DateTime?>{'rise': null, 'set': null});
-
-      // Act
-      final Either<Failure, VisibilityGraphData> result = await service.calculateVisibility(
-        object: testObject,
-        location: testLocation,
-        startTime: testStartTime,
-      );
-
-      // Assert
-      expect(result.isRight(), true);
-      final VisibilityGraphData graphData = result.getRight().getOrElse(() => throw Exception());
-      expect(graphData.optimalWindows.isNotEmpty, true);
-    });
-
-    test('supports Deep Sky Objects (DSOs) using RA/Dec', () async {
-      // Arrange
-      when(mockEphemeris.calculateFixedObjectTrajectory(
-        ra: anyNamed('ra'),
-        dec: anyNamed('dec'),
-        startTime: anyNamed('startTime'),
-        lat: anyNamed('lat'),
-        long: anyNamed('long'),
-        duration: anyNamed('duration'),
-      )).thenAnswer((_) async => List.generate(48, (int i) => GraphPoint(time: testStartTime, value: 50)));
-
-      when(mockEphemeris.calculateMoonTrajectory(
-        startTime: anyNamed('startTime'),
-        lat: anyNamed('lat'),
-        long: anyNamed('long'),
-        duration: anyNamed('duration'),
-      )).thenAnswer((_) async => List.generate(48, (int i) => GraphPoint(time: testStartTime, value: 0)));
-
-      when(mockEphemeris.calculateRiseSetTransit(
-        body: anyNamed('body'),
-        date: anyNamed('date'),
-        lat: anyNamed('lat'),
-        long: anyNamed('long'),
-      )).thenAnswer((_) async => <String, DateTime?>{'rise': null, 'set': null});
-
-      // Act
-      final Either<Failure, VisibilityGraphData> result = await service.calculateVisibility(
-        object: testDSO,
-        location: testLocation,
-        startTime: testStartTime,
-      );
-
-      // Assert
-      expect(result.isRight(), true);
-      final VisibilityGraphData graphData = result.getRight().getOrElse(() => throw Exception());
-      expect(graphData.objectCurve.length, 48);
-      // Verify calculateFixedObjectTrajectory was called
-      verify(mockEphemeris.calculateFixedObjectTrajectory(
-        ra: testDSO.ra,
-        dec: testDSO.dec,
-        startTime: anyNamed('startTime'),
-        lat: anyNamed('lat'),
-        long: anyNamed('long'),
-        duration: anyNamed('duration'),
-      )).called(1);
-    });
-
-    test('returns failure when astro engine fails', () async {
-      // Arrange
-      when(mockEphemeris.calculateAltitudeTrajectory(
-        body: anyNamed('body'),
-        startTime: anyNamed('startTime'),
-        lat: anyNamed('lat'),
-        long: anyNamed('long'),
-        duration: anyNamed('duration'),
-      )).thenThrow(Exception('Engine error'));
-
-      // Act
-      final Either<Failure, VisibilityGraphData> result = await service.calculateVisibility(
-        object: testObject,
-        location: testLocation,
-        startTime: testStartTime,
-      );
-
-      // Assert
-      expect(result.isLeft(), true);
-    });
+  test('uses the captured site and both exact endpoints for a geometric curve',
+      () async {
+    bodyCurve(trajectory(4, (int i) => i == 0 ? -0.8 : 45));
+    final AstronomyComputed<List<GraphPoint>> result = await service
+            .calculateVisibility(object: mars, site: site, night: night)
+        as AstronomyComputed<List<GraphPoint>>;
+    expect(result.provenance.site, site);
+    expect(result.value, hasLength(49));
+    expect(result.value.first.time.isAtSameMomentAs(night.start), isTrue);
+    expect(result.value.last.time.isAtSameMomentAs(night.end), isTrue);
+    expect(result.value.first.value, -0.8);
+    verify(ephemeris.altitudeTrajectory(
+            body: CelestialBody.mars,
+            start: night.start,
+            end: night.end,
+            site: site))
+        .called(1);
+    verifyNoMoreInteractions(ephemeris);
   });
 
-  group('Performance', () {
-    test('calculateVisibility completes in < 200ms (AC #9)', () async {
-      // Arrange
-      when(mockEphemeris.calculateAltitudeTrajectory(
-        body: anyNamed('body'),
-        startTime: anyNamed('startTime'),
-        lat: anyNamed('lat'),
-        long: anyNamed('long'),
-        duration: anyNamed('duration'),
-      )).thenAnswer((_) async => List.generate(48, (int i) => GraphPoint(time: testStartTime, value: 45)));
+  test('uses qualified J2000 direction for a fixed object', () async {
+    const CelestialObject andromeda = CelestialObject(
+        id: 'andromeda',
+        name: 'Andromeda',
+        type: CelestialType.galaxy,
+        iconPath: '',
+        ra: 10.68,
+        dec: 41.27);
+    when(ephemeris.fixedTrajectory(
+            ra: 10.68,
+            dec: 41.27,
+            start: night.start,
+            end: night.end,
+            site: site))
+        .thenAnswer((_) async => trajectory(null, (_) => 50));
+    final AstronomyOutcome<List<GraphPoint>> result = await service
+        .calculateVisibility(object: andromeda, site: site, night: night);
+    expect(result, isA<AstronomyComputed<List<GraphPoint>>>());
+    verify(ephemeris.fixedTrajectory(
+            ra: 10.68,
+            dec: 41.27,
+            start: night.start,
+            end: night.end,
+            site: site))
+        .called(1);
+  });
 
-      when(mockEphemeris.calculateMoonTrajectory(
-        startTime: anyNamed('startTime'),
-        lat: anyNamed('lat'),
-        long: anyNamed('long'),
-        duration: anyNamed('duration'),
-      )).thenAnswer((_) async => List.generate(48, (int i) => GraphPoint(time: testStartTime, value: 0)));
+  test('preserves a coverage cutoff and a recoverable load failure', () async {
+    bodyCurve(cutoff);
+    expect(
+        await service.calculateVisibility(
+            object: mars, site: site, night: night),
+        isA<AstronomyDateUnsupported<List<GraphPoint>>>().having(
+          (AstronomyDateUnsupported<List<GraphPoint>> value) => value.limit,
+          'limit',
+          AstronomyCoverageLimit.earthRotation,
+        ));
+    bodyCurve(const AstronomyFailure<AstronomyTrajectory>(
+        AstronomyFailureKind.kernelLoad,
+        recoverable: true));
+    expect(
+        await service.calculateVisibility(
+            object: mars, site: site, night: night),
+        isA<AstronomyFailure<List<GraphPoint>>>().having(
+          (AstronomyFailure<List<GraphPoint>> value) => value.recoverable,
+          'recoverable',
+          isTrue,
+        ));
+  });
 
-      when(mockEphemeris.calculateRiseSetTransit(
-        body: anyNamed('body'),
-        date: anyNamed('date'),
-        lat: anyNamed('lat'),
-        long: anyNamed('long'),
-      )).thenAnswer((_) async => <String, DateTime?>{'rise': null, 'set': null});
+  test('rejects a shortened curve and preserves a computed empty curve',
+      () async {
+    bodyCurve(trajectory(4, (_) => 45,
+        end: night.end.subtract(const Duration(minutes: 1))));
+    expect(
+        await service.calculateVisibility(
+            object: mars, site: site, night: night),
+        isA<AstronomyFailure<List<GraphPoint>>>());
+    bodyCurve(trajectory(4, (_) => 0, empty: true));
+    expect(
+        await service.calculateVisibility(
+            object: mars, site: site, night: night),
+        isA<AstronomyComputed<List<GraphPoint>>>().having(
+            (AstronomyComputed<List<GraphPoint>> data) => data.value,
+            'curve',
+            isEmpty));
+  });
 
-      // Act
-      final Stopwatch stopwatch = Stopwatch()..start();
-      final Either<Failure, VisibilityGraphData> result = await service.calculateVisibility(
-        object: testObject,
-        location: testLocation,
-        startTime: testStartTime,
-      );
-      stopwatch.stop();
-
-      // Assert
-      expect(result.isRight(), true);
-      print('Performance: calculateVisibility completed in ${stopwatch.elapsedMilliseconds}ms');
-      expect(stopwatch.elapsedMilliseconds, lessThan(200));
-    });
+  test(
+      'retains exact certified sibling events and rejects times outside the plot',
+      () async {
+    final DateTime firstDate = DateTime.utc(2026, 10, 12);
+    final DateTime secondDate = DateTime.utc(2026, 10, 13);
+    final AstronomyCrossing rise = AstronomyCrossing(AstronomyCrossingKind.rise,
+        secondDate.add(const Duration(seconds: 31)));
+    final AstronomyCrossing after = AstronomyCrossing(
+        AstronomyCrossingKind.rise, night.end.add(const Duration(seconds: 1)));
+    const AstronomyEventIndeterminate missing =
+        AstronomyEventIndeterminate(AstronomyEventUncertainty.invalidSample);
+    when(ephemeris.dailyEvents(
+            body: CelestialBody.moon, instant: secondDate, site: site))
+        .thenAnswer(
+      (_) async => AstronomyComputed<DailyAstronomyEvents>(
+          DailyAstronomyEvents(
+            startUtc: secondDate,
+            endUtc: secondDate.add(const Duration(days: 1)),
+            crossings: <AstronomyCrossing>[rise, after],
+            rise: AstronomyEventCrossings(<AstronomyCrossing>[rise, after]),
+            set: missing,
+            limitation: missing,
+          ),
+          provenance(301)),
+    );
+    when(ephemeris.dailyEvents(
+            body: CelestialBody.moon, instant: firstDate, site: site))
+        .thenAnswer((_) async =>
+            const AstronomyDateUnsupported<DailyAstronomyEvents>(
+                AstronomyCoverageLimit.kernel));
+    final VisibilityEventLayer unsupported = await service.certifiedEvents(
+        body: CelestialBody.moon,
+        instant: firstDate,
+        site: site,
+        start: night.start,
+        end: night.end);
+    final VisibilityEventLayer partial = await service.certifiedEvents(
+        body: CelestialBody.moon,
+        instant: secondDate,
+        site: site,
+        start: night.start,
+        end: night.end);
+    expect(unsupported.crossings, isEmpty);
+    expect(
+        unsupported.day, isA<AstronomyDateUnsupported<DailyAstronomyEvents>>());
+    expect(partial.crossings, <AstronomyCrossing>[rise]);
+    expect((partial.day as AstronomyComputed<DailyAstronomyEvents>).value.set,
+        missing);
   });
 }

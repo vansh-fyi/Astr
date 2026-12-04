@@ -5,13 +5,16 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _i3;
 
-import 'package:astr/features/astronomy/domain/entities/celestial_body.dart'
-    as _i4;
-import 'package:astr/features/astronomy/domain/entities/observing_night.dart'
+import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart'
     as _i6;
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart'
+    as _i4;
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart'
+    as _i5;
+import 'package:astr/features/astronomy/domain/entities/observing_night.dart'
+    as _i8;
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart'
     as _i2;
-import 'package:astr/features/catalog/domain/entities/graph_point.dart' as _i5;
 import 'package:mockito/mockito.dart' as _i1;
 import 'package:mockito/src/dummies.dart' as _i7;
 
@@ -29,186 +32,208 @@ import 'package:mockito/src/dummies.dart' as _i7;
 // ignore_for_file: camel_case_types
 // ignore_for_file: subtype_of_sealed_class
 
-/// A class which mocks [IObservingEphemeris].
+/// A class which mocks [IQualifiedObservingEphemeris].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockIObservingEphemeris extends _i1.Mock
-    implements _i2.IObservingEphemeris {
-  MockIObservingEphemeris() {
+class MockIQualifiedObservingEphemeris extends _i1.Mock
+    implements _i2.IQualifiedObservingEphemeris {
+  MockIQualifiedObservingEphemeris() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
-  _i3.Future<void> init() => (super.noSuchMethod(
-        Invocation.method(
-          #init,
-          [],
-        ),
-        returnValue: _i3.Future<void>.value(),
-        returnValueForMissingStub: _i3.Future<void>.value(),
-      ) as _i3.Future<void>);
-
-  @override
-  _i3.Future<Map<String, DateTime?>> calculateRiseSetTransit({
-    required _i4.CelestialBody? body,
-    String? starName,
-    required DateTime? date,
-    required double? lat,
-    required double? long,
+  _i3.Future<_i4.AstronomyOutcome<_i4.DailyAstronomyEvents>> dailyEvents({
+    required _i5.CelestialBody? body,
+    required DateTime? instant,
+    required _i6.AstronomyObserverSite? site,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
-          #calculateRiseSetTransit,
+          #dailyEvents,
           [],
           {
             #body: body,
-            #starName: starName,
-            #date: date,
-            #lat: lat,
-            #long: long,
+            #instant: instant,
+            #site: site,
           },
         ),
         returnValue:
-            _i3.Future<Map<String, DateTime?>>.value(<String, DateTime?>{}),
-      ) as _i3.Future<Map<String, DateTime?>>);
+            _i3.Future<_i4.AstronomyOutcome<_i4.DailyAstronomyEvents>>.value(
+                _i7.dummyValue<_i4.AstronomyOutcome<_i4.DailyAstronomyEvents>>(
+          this,
+          Invocation.method(
+            #dailyEvents,
+            [],
+            {
+              #body: body,
+              #instant: instant,
+              #site: site,
+            },
+          ),
+        )),
+      ) as _i3.Future<_i4.AstronomyOutcome<_i4.DailyAstronomyEvents>>);
 
   @override
-  _i3.Future<List<_i5.GraphPoint>> calculateAltitudeTrajectory({
-    required _i4.CelestialBody? body,
-    required DateTime? startTime,
-    required double? lat,
-    required double? long,
-    Duration? duration = const Duration(hours: 12),
-  }) =>
-      (super.noSuchMethod(
-        Invocation.method(
-          #calculateAltitudeTrajectory,
-          [],
-          {
-            #body: body,
-            #startTime: startTime,
-            #lat: lat,
-            #long: long,
-            #duration: duration,
-          },
-        ),
-        returnValue: _i3.Future<List<_i5.GraphPoint>>.value(<_i5.GraphPoint>[]),
-      ) as _i3.Future<List<_i5.GraphPoint>>);
-
-  @override
-  _i3.Future<List<_i5.GraphPoint>> calculateFixedObjectTrajectory({
+  _i3.Future<_i4.AstronomyOutcome<_i4.DailyAstronomyEvents>> fixedDailyEvents({
     required double? ra,
     required double? dec,
-    required DateTime? startTime,
-    required double? lat,
-    required double? long,
-    Duration? duration = const Duration(hours: 12),
+    required DateTime? instant,
+    required _i6.AstronomyObserverSite? site,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
-          #calculateFixedObjectTrajectory,
+          #fixedDailyEvents,
           [],
           {
             #ra: ra,
             #dec: dec,
-            #startTime: startTime,
-            #lat: lat,
-            #long: long,
-            #duration: duration,
+            #instant: instant,
+            #site: site,
           },
         ),
-        returnValue: _i3.Future<List<_i5.GraphPoint>>.value(<_i5.GraphPoint>[]),
-      ) as _i3.Future<List<_i5.GraphPoint>>);
+        returnValue:
+            _i3.Future<_i4.AstronomyOutcome<_i4.DailyAstronomyEvents>>.value(
+                _i7.dummyValue<_i4.AstronomyOutcome<_i4.DailyAstronomyEvents>>(
+          this,
+          Invocation.method(
+            #fixedDailyEvents,
+            [],
+            {
+              #ra: ra,
+              #dec: dec,
+              #instant: instant,
+              #site: site,
+            },
+          ),
+        )),
+      ) as _i3.Future<_i4.AstronomyOutcome<_i4.DailyAstronomyEvents>>);
 
   @override
-  _i3.Future<List<_i5.GraphPoint>> calculateMoonTrajectory({
-    required DateTime? startTime,
-    required double? lat,
-    required double? long,
-    Duration? duration = const Duration(hours: 12),
-  }) =>
-      (super.noSuchMethod(
-        Invocation.method(
-          #calculateMoonTrajectory,
-          [],
-          {
-            #startTime: startTime,
-            #lat: lat,
-            #long: long,
-            #duration: duration,
-          },
-        ),
-        returnValue: _i3.Future<List<_i5.GraphPoint>>.value(<_i5.GraphPoint>[]),
-      ) as _i3.Future<List<_i5.GraphPoint>>);
-
-  @override
-  _i3.Future<double> getMoonPhase(DateTime? time) => (super.noSuchMethod(
-        Invocation.method(
-          #getMoonPhase,
-          [time],
-        ),
-        returnValue: _i3.Future<double>.value(0.0),
-      ) as _i3.Future<double>);
-
-  @override
-  _i3.Future<_i6.ObservingNight> getObservingNight({
+  _i3.Future<_i4.AstronomyOutcome<_i8.ObservingNight>> observingNightAtSite({
     required DateTime? instant,
-    required double? lat,
-    required double? long,
+    required _i6.AstronomyObserverSite? site,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
-          #getObservingNight,
+          #observingNightAtSite,
           [],
           {
             #instant: instant,
-            #lat: lat,
-            #long: long,
+            #site: site,
           },
         ),
-        returnValue: _i3.Future<_i6.ObservingNight>.value(
-            _i7.dummyValue<_i6.ObservingNight>(
+        returnValue: _i3.Future<_i4.AstronomyOutcome<_i8.ObservingNight>>.value(
+            _i7.dummyValue<_i4.AstronomyOutcome<_i8.ObservingNight>>(
           this,
           Invocation.method(
-            #getObservingNight,
+            #observingNightAtSite,
             [],
             {
               #instant: instant,
-              #lat: lat,
-              #long: long,
+              #site: site,
             },
           ),
         )),
-      ) as _i3.Future<_i6.ObservingNight>);
+      ) as _i3.Future<_i4.AstronomyOutcome<_i8.ObservingNight>>);
 
   @override
-  _i3.Future<_i6.ObservingNight> observingNightFor({
+  _i3.Future<_i4.AstronomyOutcome<_i8.ObservingNight>> observingNightForSite({
     required DateTime? civilDate,
-    required double? lat,
-    required double? long,
+    required _i6.AstronomyObserverSite? site,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
-          #observingNightFor,
+          #observingNightForSite,
           [],
           {
             #civilDate: civilDate,
-            #lat: lat,
-            #long: long,
+            #site: site,
           },
         ),
-        returnValue: _i3.Future<_i6.ObservingNight>.value(
-            _i7.dummyValue<_i6.ObservingNight>(
+        returnValue: _i3.Future<_i4.AstronomyOutcome<_i8.ObservingNight>>.value(
+            _i7.dummyValue<_i4.AstronomyOutcome<_i8.ObservingNight>>(
           this,
           Invocation.method(
-            #observingNightFor,
+            #observingNightForSite,
             [],
             {
               #civilDate: civilDate,
-              #lat: lat,
-              #long: long,
+              #site: site,
             },
           ),
         )),
-      ) as _i3.Future<_i6.ObservingNight>);
+      ) as _i3.Future<_i4.AstronomyOutcome<_i8.ObservingNight>>);
+
+  @override
+  _i3.Future<_i4.AstronomyOutcome<_i4.AstronomyTrajectory>> altitudeTrajectory({
+    required _i5.CelestialBody? body,
+    required DateTime? start,
+    required DateTime? end,
+    required _i6.AstronomyObserverSite? site,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #altitudeTrajectory,
+          [],
+          {
+            #body: body,
+            #start: start,
+            #end: end,
+            #site: site,
+          },
+        ),
+        returnValue:
+            _i3.Future<_i4.AstronomyOutcome<_i4.AstronomyTrajectory>>.value(
+                _i7.dummyValue<_i4.AstronomyOutcome<_i4.AstronomyTrajectory>>(
+          this,
+          Invocation.method(
+            #altitudeTrajectory,
+            [],
+            {
+              #body: body,
+              #start: start,
+              #end: end,
+              #site: site,
+            },
+          ),
+        )),
+      ) as _i3.Future<_i4.AstronomyOutcome<_i4.AstronomyTrajectory>>);
+
+  @override
+  _i3.Future<_i4.AstronomyOutcome<_i4.AstronomyTrajectory>> fixedTrajectory({
+    required double? ra,
+    required double? dec,
+    required DateTime? start,
+    required DateTime? end,
+    required _i6.AstronomyObserverSite? site,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #fixedTrajectory,
+          [],
+          {
+            #ra: ra,
+            #dec: dec,
+            #start: start,
+            #end: end,
+            #site: site,
+          },
+        ),
+        returnValue:
+            _i3.Future<_i4.AstronomyOutcome<_i4.AstronomyTrajectory>>.value(
+                _i7.dummyValue<_i4.AstronomyOutcome<_i4.AstronomyTrajectory>>(
+          this,
+          Invocation.method(
+            #fixedTrajectory,
+            [],
+            {
+              #ra: ra,
+              #dec: dec,
+              #start: start,
+              #end: end,
+              #site: site,
+            },
+          ),
+        )),
+      ) as _i3.Future<_i4.AstronomyOutcome<_i4.AstronomyTrajectory>>);
 }

@@ -15,6 +15,7 @@ import 'dart:math' as math;
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/providers/astronomy_observer_site_provider.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
@@ -24,7 +25,6 @@ import 'package:astr/features/astronomy/presentation/providers/observing_ephemer
 import 'package:astr/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
-import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:astr/features/catalog/domain/entities/visibility_graph_data.dart';
 import 'package:astr/features/catalog/presentation/providers/catalog_repository_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/rise_set_provider.dart';
@@ -35,6 +35,7 @@ import 'package:astr/features/context/presentation/providers/astr_context_provid
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../../dashboard/presentation/providers/tonight_highlights_provider_test.dart'
     show Observer, dehradun, delhi;
@@ -105,7 +106,7 @@ AstronomyOutcome<DailyAstronomyEvents> forSite(AstronomyOutcome<DailyAstronomyEv
 /// stored direction rises at 08:06 and sets at 20:06 UTC. [outcome] replaces
 /// every typed day. The night runs 18:00 to 06:00 UTC. A latitude in [hold]
 /// waits for [release]; [fail] throws.
-class ObjectSky extends Fake implements IObservingEphemeris, IQualifiedObservingEphemeris {
+class ObjectSky extends Fake implements IQualifiedObservingEphemeris {
   ObjectSky({this.fail = false, this.noNight = false});
 
   bool fail;
@@ -164,91 +165,59 @@ class ObjectSky extends Fake implements IObservingEphemeris, IQualifiedObserving
     if (fail) throw StateError('ephemeris unavailable');
   }
 
-  /// The visibility graph's coordinate-only events (11-12 moves the graph).
   @override
-  Future<Map<String, DateTime?>> calculateRiseSetTransit({
-    required CelestialBody body,
-    String? starName,
-    required DateTime date,
-    required double lat,
-    required double long,
+  Future<AstronomyOutcome<ObservingNight>> observingNightForSite({
+    required DateTime civilDate,
+    required AstronomyObserverSite site,
   }) async {
-    await _gate(lat);
-    final DateTime d = date.toUtc();
-    final int minute = lat.round() % 60;
-    return <String, DateTime?>{
-      'rise': DateTime.utc(d.year, d.month, d.day, 6, minute),
-      'transit': DateTime.utc(d.year, d.month, d.day, 12, minute),
-      'set': DateTime.utc(d.year, d.month, d.day, 18, minute),
-    };
+    final (DateTime start, DateTime end) = ObservingNight.frame(tz.getLocation(site.timeZoneId), civilDate);
+    final ObservingNight night = noNight
+        ? NoNight(civilDate: civilDate, frameStart: start, frameEnd: end)
+        : NightInterval(civilDate: civilDate, frameStart: start, frameEnd: end,
+            start: DateTime.utc(civilDate.year, civilDate.month, civilDate.day, 18),
+            end: DateTime.utc(civilDate.year, civilDate.month, civilDate.day + 1, 6),
+            hasSunrise: true, hasSunset: true);
+    return AstronomyComputed<ObservingNight>(night, provenanceFor(site));
   }
 
-  @override
-  Future<ObservingNight> getObservingNight({required DateTime instant, required double lat, required double long}) async {
-    await _gate(lat);
-    final DateTime d = instant.toUtc();
-    if (noNight) {
-      return NoNight(
-          civilDate: DateTime(d.year, d.month, d.day),
-          frameStart: DateTime.utc(d.year, d.month, d.day, 6),
-          frameEnd: DateTime.utc(d.year, d.month, d.day + 1, 6));
-    }
-    final DateTime start = DateTime.utc(d.year, d.month, d.day, 18);
-    return NightInterval(
-        civilDate: DateTime(d.year, d.month, d.day),
-        frameStart: DateTime.utc(d.year, d.month, d.day, 6),
-        frameEnd: DateTime.utc(d.year, d.month, d.day + 1, 6),
-        start: start,
-        end: start.add(const Duration(hours: 12)),
-        hasSunset: true,
-        hasSunrise: true);
-  }
-
-  List<GraphPoint> _curve(DateTime start, Duration duration, double Function(int minutes) value) => <GraphPoint>[
-        for (int m = 0; m <= duration.inMinutes; m += 15) GraphPoint(time: start.add(Duration(minutes: m)), value: value(m)),
-      ];
-
-  /// A body's altitude: the place's latitude halved, so each place's graph is
-  /// recognisable.
-  @override
-  Future<List<GraphPoint>> calculateAltitudeTrajectory({
-    required CelestialBody body,
-    required DateTime startTime,
-    required double lat,
-    required double long,
-    Duration duration = const Duration(hours: 12),
-  }) async {
+  Future<AstronomyOutcome<AstronomyTrajectory>> _trajectory(
+    DateTime start, DateTime end, AstronomyObserverSite site, int? target,
+    double Function(int minutes) altitude,
+  ) async {
     trajectoryCalls++;
-    await _gate(lat);
-    return _curve(startTime, duration, (int m) => lat / 2 + m / 60);
+    final Completer<void>? gate = hold[site.latitudeDegrees];
+    if (gate != null) await gate.future;
+    if (fail) return const AstronomyFailure<AstronomyTrajectory>(AstronomyFailureKind.kernelLoad, recoverable: true);
+    const Duration step = Duration(minutes: 15);
+    return AstronomyComputed<AstronomyTrajectory>(
+      AstronomyTrajectory(startUtc: start.toUtc(), endUtc: end.toUtc(), step: step, samples: <AstronomyAltitudeSample>[
+        for (DateTime at = start.toUtc(); !at.isAfter(end); at = at.add(step))
+          (utc: at, altitudeDegrees: altitude(at.difference(start).inMinutes)),
+      ]),
+      AstronomyProvenance(kernelSha256: 'scripted', timeSource: 'scripted', frame: 'scripted',
+          targetIdentity: target == null ? AstronomyTargetIdentity.fixedDirection : AstronomyTargetIdentity.bodyCentre,
+          targetNaifId: target, site: site),
+    );
   }
 
   @override
-  Future<List<GraphPoint>> calculateMoonTrajectory({
-    required DateTime startTime,
-    required double lat,
-    required double long,
-    Duration duration = const Duration(hours: 12),
-  }) async {
-    await _gate(lat);
-    return _curve(startTime, duration, (int m) => 5);
-  }
+  Future<AstronomyOutcome<AstronomyTrajectory>> altitudeTrajectory({
+    required CelestialBody body,
+    required DateTime start,
+    required DateTime end,
+    required AstronomyObserverSite site,
+  }) => _trajectory(start, end, site, JplObservingEphemeris.naifId(body),
+      (int minutes) => body == CelestialBody.moon ? -5 : site.latitudeDegrees / 2 + minutes / 60);
 
-  /// A fixed object's altitude: a sine over 24 hours, rising 08:06 and setting
-  /// 20:06 UTC when the scan starts at 06:00.
   @override
-  Future<List<GraphPoint>> calculateFixedObjectTrajectory({
+  Future<AstronomyOutcome<AstronomyTrajectory>> fixedTrajectory({
     required double ra,
     required double dec,
-    required DateTime startTime,
-    required double lat,
-    required double long,
-    Duration duration = const Duration(hours: 12),
-  }) async {
-    trajectoryCalls++;
-    await _gate(lat);
-    return _curve(startTime, duration, (int m) => 40 * math.sin(2 * math.pi * (m / 60 - 2.1) / 24));
-  }
+    required DateTime start,
+    required DateTime end,
+    required AstronomyObserverSite site,
+  }) => _trajectory(start, end, site, null, (int m) => 40 * math.sin(2 * math.pi * (m / 60 - 2.1) / 24));
+
 }
 
 class _ObjectsSource implements CatalogObjectSource {
@@ -296,7 +265,6 @@ void main() {
     sky = script ?? ObjectSky();
     final ProviderContainer container = ProviderContainer(overrides: <Override>[
       astrContextProvider.overrideWith(() => observer),
-      observingEphemerisProvider.overrideWithValue(sky),
       qualifiedObservingEphemerisProvider.overrideWithValue(sky),
       if (objects != null) catalogRepositoryProvider.overrideWithValue(CatalogRepositoryImpl(source: _ObjectsSource(objects))),
     ]);
@@ -315,6 +283,9 @@ void main() {
 
   void keepAlive(ProviderContainer c, CelestialObject o) {
     c.listen<CurrentInput<ObjectEvents>>(objectEventsStateProvider(o), (_, __) {});
+  }
+
+  void keepGraphAlive(ProviderContainer c, CelestialObject o) {
     c.listen<CurrentInput<VisibilityGraphData>>(visibilityGraphStateProvider(o.id), (_, __) {});
   }
 
@@ -582,19 +553,19 @@ void main() {
   group('visibility graph', () {
     test('the graph is keyed to the object, the place and the night', () async {
       final ProviderContainer c = containerFor();
-      keepAlive(c, mars);
+      keepGraphAlive(c, mars);
       await settle();
       final CurrentInput<VisibilityGraphData> graph = graphOf(c, 'mars');
       expect(graph.hasValue, isTrue);
       expect(graph.value!.objectCurve.first.value, closeTo(dehradun.latitude / 2, 1e-9));
       final ObserverInputKey key = c.read(visibilityGraphInputKeyProvider('mars'))!;
-      expect(key.identity, 'mars');
+      expect(key.identity, 'Asia/Kolkata|mars');
       expect(key, isNot(c.read(visibilityGraphInputKeyProvider('sirius'))));
     });
 
     test('a new place replaces the points in the first frame and a late reply for the old place is rejected', () async {
       final ProviderContainer c = containerFor(script: ObjectSky()..hold[dehradun.latitude] = Completer<void>());
-      keepAlive(c, mars);
+      keepGraphAlive(c, mars);
       await settle();
       expect(graphOf(c, 'mars').isLoading, isTrue);
       observer.select(place: delhi);
@@ -610,7 +581,7 @@ void main() {
 
     test('settled A gives way to pending B in the first frame, then B\'s points', () async {
       final ProviderContainer c = containerFor();
-      keepAlive(c, mars);
+      keepGraphAlive(c, mars);
       await settle();
       expect(graphOf(c, 'mars').value!.objectCurve.first.value, closeTo(dehradun.latitude / 2, 1e-9));
       sky.hold[delhi.latitude] = Completer<void>();
@@ -623,7 +594,7 @@ void main() {
 
     test('a new date is pending at once; a minute of the same night recalculates nothing', () async {
       final ProviderContainer c = containerFor();
-      keepAlive(c, mars);
+      keepGraphAlive(c, mars);
       await settle();
       final int calls = sky.trajectoryCalls;
       observer.select(date: DateTime.utc(2026, 10, 12, 9, 1));
@@ -634,12 +605,26 @@ void main() {
       expect(graphOf(c, 'mars').hasValue, isFalse);
       expect(graphOf(c, 'mars').isLoading, isTrue);
       await settle();
-      expect(graphOf(c, 'mars').value!.objectCurve.first.time, DateTime.utc(2026, 10, 14, 18));
+      expect(graphOf(c, 'mars').value!.objectCurve.first.time.toUtc(), DateTime.utc(2026, 10, 14, 18));
+    });
+
+    test('same-key background work retains the qualified object curve', () async {
+      final ProviderContainer c = containerFor();
+      keepGraphAlive(c, mars);
+      await settle();
+      final VisibilityGraphData before = graphOf(c, 'mars').value!;
+      sky.hold[dehradun.latitude] = Completer<void>();
+      c.invalidate(visibilityGraphResultProvider('mars'));
+      await settle();
+      expect(graphOf(c, 'mars').value!.objectCurve, same(before.objectCurve));
+      sky.release(dehradun.latitude);
+      await settle();
+      expect(graphOf(c, 'mars').value!.objectCurve, before.objectCurve);
     });
 
     test('a fixed object plots its own trajectory', () async {
       final ProviderContainer c = containerFor();
-      keepAlive(c, sirius);
+      keepGraphAlive(c, sirius);
       await settle();
       expect(graphOf(c, 'sirius').hasValue, isTrue);
       expect(graphOf(c, 'sirius').value!.objectCurve, isNotEmpty);
@@ -647,7 +632,7 @@ void main() {
 
     test('a night that does not exist is a confirmed no-night result, not a failure', () async {
       final ProviderContainer c = containerFor(script: ObjectSky(noNight: true));
-      keepAlive(c, mars);
+      keepGraphAlive(c, mars);
       await settle();
       final CurrentInput<VisibilityGraphData> graph = graphOf(c, 'mars');
       expect(graph.error, isA<NoObservingNight>());
@@ -655,9 +640,9 @@ void main() {
       expect(canRetryCalculation(graph.error), isFalse);
     });
 
-    test('a thrown failure is unavailable and retryable; a recovered retry clears it', () async {
+    test('a recoverable typed calculation failure is unavailable; a recovered retry clears it', () async {
       final ProviderContainer c = containerFor(script: ObjectSky(fail: true));
-      keepAlive(c, mars);
+      keepGraphAlive(c, mars);
       await settle();
       final CurrentInput<VisibilityGraphData> failed = graphOf(c, 'mars');
       expect(failed.hasError, isTrue);
@@ -673,7 +658,7 @@ void main() {
 
     test('an object with no sky position is unsupported and the service is never asked', () async {
       final ProviderContainer c = containerFor(objects: <CelestialObject>[nameless]);
-      keepAlive(c, nameless);
+      keepGraphAlive(c, nameless);
       await settle();
       final CurrentInput<VisibilityGraphData> graph = graphOf(c, 'blank');
       expect(graph.error, isA<ObjectInputUnsupported>());

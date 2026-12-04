@@ -8,7 +8,7 @@ import '../../../astronomy/data/jpl_operation_coverage.dart';
 import '../../../astronomy/domain/entities/astronomy_observer_site.dart';
 import '../../../astronomy/domain/entities/astronomy_outcome.dart';
 import '../../../astronomy/domain/entities/celestial_body.dart';
-import '../../../astronomy/domain/entities/observing_night.dart';
+import '../../../astronomy/domain/repositories/i_astro_engine.dart';
 import '../../../astronomy/domain/services/i_observing_ephemeris.dart';
 import '../../../astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import '../../../context/domain/entities/astr_context.dart';
@@ -85,11 +85,9 @@ class ObjectInputMissing implements Exception {
   String toString() => 'The object could not be loaded.';
 }
 
-/// Whether Retry can help after [error]: a thrown calculation failure may
-/// recover; an unsupported object, a missing object and a night that does not
-/// exist are answers, not outages.
+/// The qualified boundary decides whether a new graph calculation can help.
 bool canRetryCalculation(Object? error) =>
-    error != null && error is! ObjectInputUnsupported && error is! ObjectInputMissing && error is! NoObservingNight;
+    error is AstroCalculationFailure && error.recoverable;
 
 /// The place's UTC offset as a label: `UTC+5:30`, `UTC-5`, `UTC+0`.
 String formatUtcOffset(Duration offset) => 'UTC${TimezoneHelper.formatOffset(offset)}';

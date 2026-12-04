@@ -5,6 +5,7 @@ import '../../../../core/design/astr_graph.dart';
 import '../../../../core/design/astr_layout.dart';
 import '../../../../core/design/astr_opacity.dart';
 import '../../../../core/design/astr_spacing.dart';
+import '../../../astronomy/domain/entities/astronomy_outcome.dart';
 import '../../../dashboard/domain/entities/hourly_forecast.dart';
 import '../../domain/entities/graph_point.dart';
 import '../../domain/entities/visibility_graph_data.dart';
@@ -36,9 +37,9 @@ class VisibilityGraphPainter extends CustomPainter {
   /// Percentage denominator in app-object-graph.tsx cloudPts.
   static const double percentMaximum = 100;
 
-  double get _span => endTime.difference(startTime).inMilliseconds.toDouble();
+  double get _span => endTime.difference(startTime).inMicroseconds.toDouble();
   double _x(DateTime time, Size size) =>
-      time.difference(startTime).inMilliseconds / _span * size.width;
+      time.difference(startTime).inMicroseconds / _span * size.width;
   double _y(double value, Size size) =>
       size.height -
       value / altitudeMaximum * size.height * AstrGraph.altitudeShare;
@@ -196,22 +197,14 @@ class VisibilityGraphPainter extends CustomPainter {
   }
 
   void _drawMoonRiseIndicator(Canvas canvas, Size size) {
-    for (int i = 0; i < data.moonCurve.length - 1; i++) {
-      final GraphPoint from = data.moonCurve[i];
-      final GraphPoint to = data.moonCurve[i + 1];
-      if (from.value <= 0 && to.value > 0) {
-        final double fraction = -from.value / (to.value - from.value);
-        final DateTime rise = from.time.add(Duration(
-            milliseconds:
-                (to.time.difference(from.time).inMilliseconds * fraction)
-                    .round()));
-        if (!rise.isBefore(startTime) && !rise.isAfter(endTime)) {
-          AstrGraph.paintMoonRise(canvas,
-              x: _x(rise, size),
-              labelY: size.height * AstrGraph.cloudLabelRow,
-              bottom: size.height);
-        }
-        return;
+    for (final AstronomyCrossing crossing in data.moonCrossings) {
+      if (crossing.kind == AstronomyCrossingKind.rise &&
+          !crossing.utc.isBefore(startTime) &&
+          !crossing.utc.isAfter(endTime)) {
+        AstrGraph.paintMoonRise(canvas,
+            x: _x(crossing.utc, size),
+            labelY: size.height * AstrGraph.cloudLabelRow,
+            bottom: size.height);
       }
     }
   }

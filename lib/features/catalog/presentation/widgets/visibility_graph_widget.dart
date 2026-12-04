@@ -12,7 +12,9 @@ import '../../../../core/design/astr_roles.dart';
 import '../../../../core/design/astr_spacing.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../../../core/providers/observer_input_provider.dart';
+import '../../../astronomy/domain/entities/astronomy_outcome.dart';
 import '../../../astronomy/domain/entities/observing_night.dart';
+import '../../../astronomy/domain/repositories/i_astro_engine.dart';
 import '../../../dashboard/domain/entities/hourly_forecast.dart';
 import '../../../dashboard/presentation/providers/weather_provider.dart';
 import '../../domain/entities/graph_point.dart';
@@ -41,6 +43,7 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
   double _scrubberPosition = -1;
   DateTime? _scrubbedTime;
   double? _scrubbedAltitude;
+  ObserverInputKey? _scrubbedKey;
   Timer? _timer;
 
   /// Five evenly spaced time labels, matching app-object-graph.tsx.
@@ -59,7 +62,8 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
     super.dispose();
   }
 
-  void _updateScrubber(double dx, double width, VisibilityGraphData data) {
+  void _updateScrubber(double dx, double width, VisibilityGraphData data,
+      ObserverInputKey? key) {
     if (width <= 0 || data.objectCurve.isEmpty) return;
     final double position = (dx / width).clamp(0, 1);
     final int span = data.objectCurve.last.time
@@ -74,6 +78,7 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
       _scrubberPosition = position;
       _scrubbedTime = time;
       _scrubbedAltitude = nearest.value;
+      _scrubbedKey = key;
     });
   }
 
@@ -81,6 +86,7 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
         _scrubberPosition = -1;
         _scrubbedTime = null;
         _scrubbedAltitude = null;
+        _scrubbedKey = null;
       });
 
   @override
@@ -89,8 +95,8 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
         ref.watch(visibilityGraphStateProvider(widget.objectId));
     // Retry is running: the graph is exactly its Loading variant until the
     // answer, with no separate busy look (owner decision, 4 December 2026).
-    final bool retrying =
-        sky.hasError && ref.watch(visibilityGraphResultProvider(widget.objectId)).isLoading;
+    final bool retrying = sky.hasError &&
+        ref.watch(visibilityGraphResultProvider(widget.objectId)).isLoading;
     final CurrentInput<List<HourlyForecast>> weather =
         ref.watch(weatherHoursStateProvider);
     final List<HourlyForecast>? forecasts =
@@ -124,7 +130,7 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
           kind: AstrStatusKind.empty,
           title: 'No visibility data for this night');
     } else {
-      body = _buildGraph(data, hasCloud ? forecasts : null);
+      body = _buildGraph(data, hasCloud ? forecasts : null, sky.key);
     }
     return Column(
         mainAxisSize: MainAxisSize.min,
@@ -143,14 +149,16 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
                       label: 'CLOUD', kind: AstrLegendKind.cloud),
               ])),
           AstrGraphFrame(wash: widget.tone, height: frameHeight, child: body),
-          if (sky.hasError && !retrying && canRetryCalculation(sky.error)) ...<Widget>[
-            Text(_problemDetail(sky.error),
+          if (sky.hasError &&
+              !retrying &&
+              canRetryCalculation(sky.error)) ...<Widget>[
+            Text('The graph could not be calculated for this place and night.',
                 textAlign: TextAlign.center, style: AstrText.labelSm),
             Align(
                 child: AstrBusyAction(
                     label: 'Retry',
-                    onPressed: () => ref
-                        .invalidate(visibilityGraphResultProvider(widget.objectId)))),
+                    onPressed: () => ref.invalidate(
+                        visibilityGraphResultProvider(widget.objectId)))),
           ],
           if (showGraph) ...<Widget>[
             AstrGraphAxis(
@@ -168,10 +176,6 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
         ]);
   }
 
-  String _problemDetail(Object? error) => error is ObjectInputMissing
-      ? 'The object could not be loaded.'
-      : 'The graph could not be calculated for this place and night.';
-
   /// The graph's local limitation, inside the documented frame. A failure's
   /// explanation and Retry sit under the frame, so the frame holds only the
   /// short status; raw exception text never reaches the screen.
@@ -180,64 +184,92 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
       return const AstrStatus(
           kind: AstrStatusKind.empty,
           title: 'No night on this date',
-          detail: 'The Sun does not set here on this date, so there is no night to plot.');
+          detail:
+              'The Sun does not set here on this date, so there is no night to plot.');
     }
     if (error is ObjectInputUnsupported) {
       return const AstrStatus(
           kind: AstrStatusKind.unavailable,
           title: 'Visibility not calculated',
-          detail: 'This catalogue entry has no sky position, so it cannot be plotted.');
+          detail:
+              'This catalogue entry has no sky position, so it cannot be plotted.');
+    }
+    if (error is AstroDateUnsupportedFailure) {
+      return const AstrStatus(
+          kind: AstrStatusKind.unavailable, title: 'Date not supported');
+    }
+    if (error is AstroVerifiedHeightRequiredFailure) {
+      return const AstrStatus(
+          kind: AstrStatusKind.unavailable,
+          title: 'Verified observer height required');
     }
     return const AstrStatus(
         kind: AstrStatusKind.error, title: 'Visibility unavailable');
   }
 
-  Widget _buildGraph(VisibilityGraphData data, List<HourlyForecast>? clouds) =>
-      LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) =>
-            GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragStart: (DragStartDetails d) => _updateScrubber(
-                    d.localPosition.dx, constraints.maxWidth, data),
-                onHorizontalDragUpdate: (DragUpdateDetails d) =>
-                    _updateScrubber(
-                        d.localPosition.dx, constraints.maxWidth, data),
-                onHorizontalDragEnd: (_) => _clearScrubber(),
-                onHorizontalDragCancel: _clearScrubber,
-                onTapDown: (TapDownDetails d) => _updateScrubber(
-                    d.localPosition.dx, constraints.maxWidth, data),
-                onTapUp: (_) => _clearScrubber(),
-                onTapCancel: _clearScrubber,
-                child: Stack(children: <Widget>[
-                  AstrGraphPulse(
-                      builder: (BuildContext context, double pulse) =>
-                          CustomPaint(
-                              size:
-                                  Size(constraints.maxWidth, AstrGraph.height),
-                              painter: VisibilityGraphPainter(
-                                  data: data,
-                                  scrubberPosition: _scrubberPosition,
-                                  startTime: data.objectCurve.first.time,
-                                  endTime: data.objectCurve.last.time,
-                                  currentTime: DateTime.now(),
-                                  tone: widget.tone,
-                                  pulse: pulse,
-                                  cloudCoverData: clouds))),
-                  if (_scrubberPosition >= 0 &&
-                      _scrubbedTime != null &&
-                      _scrubbedAltitude != null)
-                    Positioned(
-                        left: (_scrubberPosition * constraints.maxWidth).clamp(
-                            0,
-                            math.max(0, constraints.maxWidth - AstrSpace.f144)),
-                        top: AstrSpace.f8,
-                        child: AstrGraphTooltip(
-                            title: DateFormat.Hm().format(_scrubbedTime!),
-                            value:
-                                'Alt: ${_scrubbedAltitude!.toStringAsFixed(1)}°',
-                            tone: widget.tone)),
-                ])),
-      );
+  Widget _buildGraph(VisibilityGraphData data, List<HourlyForecast>? clouds,
+      ObserverInputKey? key) {
+    final bool hasScrubber = _scrubbedKey == key && _scrubberPosition >= 0;
+    final DateTime start = data.objectCurve.first.time;
+    final String label = <String>[
+      'Object visibility over the night',
+      for (final AstronomyCrossing crossing in data.moonCrossings)
+        if (crossing.kind == AstronomyCrossingKind.rise)
+          'Moon rise ${DateFormat.Hm().format(start.add(crossing.utc.difference(start)))}',
+    ].join('. ');
+    return Semantics(
+        label: label,
+        image: true,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) =>
+              GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragStart: (DragStartDetails d) =>
+                      _updateScrubber(
+                          d.localPosition.dx, constraints.maxWidth, data, key),
+                  onHorizontalDragUpdate: (DragUpdateDetails d) =>
+                      _updateScrubber(
+                          d.localPosition.dx, constraints.maxWidth, data, key),
+                  onHorizontalDragEnd: (_) => _clearScrubber(),
+                  onHorizontalDragCancel: _clearScrubber,
+                  onTapDown: (TapDownDetails d) => _updateScrubber(
+                      d.localPosition.dx, constraints.maxWidth, data, key),
+                  onTapUp: (_) => _clearScrubber(),
+                  onTapCancel: _clearScrubber,
+                  child: Stack(children: <Widget>[
+                    AstrGraphPulse(
+                        builder: (BuildContext context, double pulse) =>
+                            CustomPaint(
+                                size: Size(
+                                    constraints.maxWidth, AstrGraph.height),
+                                painter: VisibilityGraphPainter(
+                                    data: data,
+                                    scrubberPosition:
+                                        hasScrubber ? _scrubberPosition : -1,
+                                    startTime: data.objectCurve.first.time,
+                                    endTime: data.objectCurve.last.time,
+                                    currentTime: DateTime.now(),
+                                    tone: widget.tone,
+                                    pulse: pulse,
+                                    cloudCoverData: clouds))),
+                    if (hasScrubber &&
+                        _scrubbedTime != null &&
+                        _scrubbedAltitude != null)
+                      Positioned(
+                          left: (_scrubberPosition * constraints.maxWidth)
+                              .clamp(
+                                  0,
+                                  math.max(0,
+                                      constraints.maxWidth - AstrSpace.f144)),
+                          top: AstrSpace.f8,
+                          child: AstrGraphTooltip(
+                              title: DateFormat.Hm().format(_scrubbedTime!),
+                              value:
+                                  'Alt: ${_scrubbedAltitude!.toStringAsFixed(1)}°',
+                              tone: widget.tone)),
+                  ])),
+        ));
+  }
 
   List<String> _buildTimeLabels(DateTime start, DateTime end) => <String>[
         for (int i = 0; i <= axisIntervals; i++)
