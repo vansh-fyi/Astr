@@ -179,13 +179,13 @@ class ControlledSky extends Fake implements IQualifiedObservingEphemeris {
   /// the selected UTC date, on the shared site. A place in [hold]
   /// waits for its release; [fail] is a calculation failure.
   @override
-  Future<AstronomyOutcome<ObservingNight>> observingNightAtSite(
-      {required DateTime instant, required AstronomyObserverSite site}) async {
+  Future<AstronomyOutcome<ObservingNight>> observingNightForSite(
+      {required DateTime civilDate, required AstronomyObserverSite site}) async {
     nightCalls++;
     final Completer<void>? held = hold[site.latitudeDegrees];
     if (held != null) await held.future;
     if (fail) return const AstronomyFailure<ObservingNight>(AstronomyFailureKind.calculation, recoverable: false);
-    final DateTime d = instant.toUtc();
+    final DateTime d = civilDate.toUtc();
     final DateTime start = DateTime.utc(d.year, d.month, d.day, 18);
     return AstronomyComputed<ObservingNight>(
         NightInterval(

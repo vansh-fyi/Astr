@@ -570,8 +570,8 @@ class HomeSky extends Fake implements IQualifiedObservingEphemeris {
       kernelSha256: 'scripted', timeSource: 'scripted', frame: 'scripted', targetIdentity: AstronomyTargetIdentity.bodyCentre);
 
   @override
-  Future<AstronomyOutcome<ObservingNight>> observingNightAtSite(
-          {required DateTime instant, required AstronomyObserverSite site}) async =>
+  Future<AstronomyOutcome<ObservingNight>> observingNightForSite(
+          {required DateTime civilDate, required AstronomyObserverSite site}) async =>
       AstronomyComputed<ObservingNight>(night, _provenance);
 
   @override

@@ -194,19 +194,19 @@ class PlotSky extends ControlledSky {
   int curveCalls = 0;
 
   @override
-  Future<AstronomyOutcome<ObservingNight>> observingNightAtSite(
-      {required DateTime instant, required AstronomyObserverSite site}) async {
+  Future<AstronomyOutcome<ObservingNight>> observingNightForSite(
+      {required DateTime civilDate, required AstronomyObserverSite site}) async {
     plotNightCalls++;
     final Completer<void>? held = hold[site.latitudeDegrees];
     if (held != null) await held.future;
     final Completer<void>? gate = nightGate;
     if (gate != null) await gate.future;
     if (nightNeverAnswers) await Completer<void>().future;
-    final Completer<void>? dayHold = nightHolds[instant.toUtc().day];
+    final Completer<void>? dayHold = nightHolds[civilDate.toUtc().day];
     if (dayHold != null) await dayHold.future;
-    return nightsByDay[instant.toUtc().day] ??
+    return nightsByDay[civilDate.toUtc().day] ??
         night ??
-        AstronomyComputed<ObservingNight>(scriptedNight(instant), scriptedProvenance);
+        AstronomyComputed<ObservingNight>(scriptedNight(civilDate), scriptedProvenance);
   }
 
   @override

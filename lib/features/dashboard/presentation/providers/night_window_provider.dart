@@ -114,18 +114,24 @@ InputLimit astronomyLimitOf(Object? failure, {GuidanceInput input = GuidanceInpu
 /// requirement and a failure each keep their own outcome, so each consumer
 /// can withhold exactly what depends on it. An exception that escapes the
 /// boundary is a calculation failure without Retry.
+///
+/// The night is the noon-to-noon frame the key names (CR-01), the same frame
+/// the top bar labels and Objects and Forecast plot, so the computed night is
+/// a pure function of the key: before local noon it is the night that began
+/// the previous evening, also after its sunrise, whenever the provider first
+/// ran.
 final FutureProvider<CurrentInput<AstronomyOutcome<ObservingNight>>> nightPlotResultProvider =
     FutureProvider<CurrentInput<AstronomyOutcome<ObservingNight>>>((Ref ref) async {
   final ObserverInputKey? key = ref.watch(nightPlotInputKeyProvider);
-  final AstrContext? observer = ref.read(astrContextProvider).asData?.value;
   final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
-  if (key == null || observer == null || site == null) {
+  final DateTime? frameDate = key?.instant;
+  if (key == null || frameDate == null || site == null) {
     return const CurrentInput<AstronomyOutcome<ObservingNight>>.pending(null);
   }
   final IQualifiedObservingEphemeris ephemeris = ref.watch(qualifiedObservingEphemerisProvider);
   AstronomyOutcome<ObservingNight> night;
   try {
-    night = await ephemeris.observingNightAtSite(instant: observer.selectedDate, site: site);
+    night = await ephemeris.observingNightForSite(civilDate: frameDate, site: site);
   } on Object catch (error) {
     night = AstronomyFailure<ObservingNight>(AstronomyFailureKind.calculation, recoverable: false, cause: error);
   }

@@ -78,13 +78,13 @@ class TypedSky extends Fake implements IQualifiedObservingEphemeris {
   void release(double latitude, int day) => hold.remove((latitude, day))!.complete();
 
   @override
-  Future<AstronomyOutcome<ObservingNight>> observingNightAtSite(
-      {required DateTime instant, required AstronomyObserverSite site}) async {
+  Future<AstronomyOutcome<ObservingNight>> observingNightForSite(
+      {required DateTime civilDate, required AstronomyObserverSite site}) async {
     nightCalls++;
     sites.add(site);
-    final Completer<void>? held = hold[(site.latitudeDegrees, instant.toUtc().day)];
+    final Completer<void>? held = hold[(site.latitudeDegrees, civilDate.toUtc().day)];
     if (held != null) await held.future;
-    return night ?? AstronomyComputed<ObservingNight>(scriptedNight(instant), tProvenance);
+    return night ?? AstronomyComputed<ObservingNight>(scriptedNight(civilDate), tProvenance);
   }
 
   @override
@@ -611,5 +611,48 @@ void main() {
       await pump();
       expect(container.read(skyVerdictStateProvider).key!.latitude, tOther.latitude);
     });
+  });
+
+  test('the night is the frame its key names, before and after sunrise until local noon (CR-01)', () async {
+    // London on 12 October 2026 (BST, UTC+1): sunrise is near 07:20 local, so
+    // 05:00 local is before it and 09:00 local after it, both before noon.
+    // The key names the frame of 11 October; so does the night, whenever the
+    // provider first ran, like the top bar, Objects and Forecast.
+    Future<CurrentInput<AstronomyOutcome<ObservingNight>>> settle(ProviderContainer container) async {
+      container.listen(nightPlotStateProvider, (_, __) {});
+      await container.read(astrContextProvider.future);
+      await pump();
+      return container.read(nightPlotStateProvider);
+    }
+
+    final FixedContext session =
+        FixedContext(AstrContext(selectedDate: DateTime.utc(2026, 10, 12, 4), location: tPlace));
+    final ProviderContainer running = containerFor(sky: TypedSky(), engine: PhaseEngine(), context: session);
+    final CurrentInput<AstronomyOutcome<ObservingNight>> beforeSunrise = await settle(running);
+    expect(beforeSunrise.key!.instant, DateTime.utc(2026, 10, 11));
+    expect(nightPlotInterval(beforeSunrise)!.civilDate, DateTime(2026, 10, 11));
+
+    // A running session crosses sunrise: the same key keeps the same night.
+    session.select(AstrContext(selectedDate: DateTime.utc(2026, 10, 12, 8), location: tPlace));
+    await pump();
+    final CurrentInput<AstronomyOutcome<ObservingNight>> afterSunrise = running.read(nightPlotStateProvider);
+    expect(afterSunrise.key, beforeSunrise.key);
+    expect(nightPlotInterval(afterSunrise)!.civilDate, DateTime(2026, 10, 11));
+
+    // A fresh launch after sunrise holds the same night under the same key.
+    final ProviderContainer fresh = containerFor(
+        sky: TypedSky(),
+        engine: PhaseEngine(),
+        context: FixedContext(AstrContext(selectedDate: DateTime.utc(2026, 10, 12, 8), location: tPlace)));
+    final CurrentInput<AstronomyOutcome<ObservingNight>> launched = await settle(fresh);
+    expect(launched.key, beforeSunrise.key);
+    expect(nightPlotInterval(launched)!.civilDate, DateTime(2026, 10, 11));
+
+    // From local noon the key names the coming frame, and so does the night.
+    session.select(AstrContext(selectedDate: DateTime.utc(2026, 10, 12, 11), location: tPlace));
+    await pump();
+    final CurrentInput<AstronomyOutcome<ObservingNight>> afternoon = running.read(nightPlotStateProvider);
+    expect(afternoon.key!.instant, DateTime.utc(2026, 10, 12));
+    expect(nightPlotInterval(afternoon)!.civilDate, DateTime(2026, 10, 12));
   });
 }

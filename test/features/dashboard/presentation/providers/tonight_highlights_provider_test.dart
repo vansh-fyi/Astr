@@ -76,10 +76,10 @@ class ScriptedSky extends Fake implements IQualifiedObservingEphemeris {
 
   /// The same night on the qualified boundary, for the shared site.
   @override
-  Future<AstronomyOutcome<ObservingNight>> observingNightAtSite(
-          {required DateTime instant, required AstronomyObserverSite site}) async =>
+  Future<AstronomyOutcome<ObservingNight>> observingNightForSite(
+          {required DateTime civilDate, required AstronomyObserverSite site}) async =>
       night ??
-      AstronomyComputed<ObservingNight>(_night(instant), provenance);
+      AstronomyComputed<ObservingNight>(_night(civilDate), provenance);
 
   /// The scripted altitudes as one whole-interval curve on the site, every 15
   /// minutes from [start] with the last sample at [end].
