@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
 import 'package:astr/features/astronomy/domain/repositories/i_astro_engine.dart';
 import 'package:astr/features/astronomy/presentation/providers/astro_engine_provider.dart';
@@ -33,13 +34,14 @@ import 'package:timezone/data/latest.dart' as tz_data;
 /// Illumination 0.25 + (day % 5) / 10, never 0, so a failure cannot hide as
 /// a real value; fails for the UTC days in [failOn].
 class FakeEngine extends Fake implements IAstroEngine {
-  FakeEngine({this.failOn = const <int>{}});
+  FakeEngine({this.failOn = const <int>{}, this.failure = const CalculationFailure('kernel unavailable')});
   final Set<int> failOn;
+  final Failure failure;
 
   @override
   Future<Either<Failure, MoonPhaseInfo>> getMoonPhaseInfo({required DateTime time}) async {
     final int day = time.toUtc().day;
-    if (failOn.contains(day)) return const Left<Failure, MoonPhaseInfo>(CalculationFailure('kernel unavailable'));
+    if (failOn.contains(day)) return Left<Failure, MoonPhaseInfo>(failure);
     return Right<Failure, MoonPhaseInfo>(MoonPhaseInfo(illumination: 0.25 + (day % 5) / 10, phaseAngle: 90));
   }
 }
@@ -157,6 +159,58 @@ void main() {
       expect(days[0].rating.hasValue, isTrue);
       expect(days[1].rating.hasValue, isTrue);
       expect(result.availability, Availability.partial);
+    });
+
+    test('an unsupported Moon date keeps the typed limit and independent weather', () async {
+      const AstroDateUnsupportedFailure failure = AstroDateUnsupportedFailure(AstronomyCoverageLimit.utcTai);
+      final ForecastRepository repository = ForecastRepository(FakeEngine(failOn: <int>{12}, failure: failure), ForecastLogic());
+      final DataEnvelope<List<ForecastDayState>> result = await repository.getForecastData(
+          key: tKey,
+          nights: tNights.take(3).toList(),
+          weather: <CurrentInput<ForecastWeather>>[readyWeather(20), readyWeather(20), readyWeather(20)],
+          zone: const ForecastZone.usable(3));
+      final ForecastDayState day = result.payload!.last;
+      const InputLimit limit = InputLimit(GuidanceInput.moonPhase, InputLimitation.unsupported, retryable: false);
+      expect(day.moon.error, same(failure));
+      expect(day.moon.availability, Availability.missingCoverage);
+      expect(day.moon.reason, FailureReason.unsupportedRequest);
+      expect(day.moon.limits, <InputLimit>[limit]);
+      expect(day.rating.limits, <InputLimit>[limit]);
+      expect(day.rating.retryable, isFalse);
+      expect(day.rating.value, isNull);
+      expect(day.weather.value!.cloudCover, 20);
+      expect(result.payload!.first.rating.hasValue, isTrue);
+    });
+
+    test('a Moon calculation failure is retryable only when its typed outcome is recoverable', () async {
+      Future<ForecastDayState> nightWith(Failure failure) async {
+        final ForecastRepository repository =
+            ForecastRepository(FakeEngine(failOn: <int>{12}, failure: failure), ForecastLogic());
+        final DataEnvelope<List<ForecastDayState>> result = await repository.getForecastData(
+            key: tKey,
+            nights: tNights.take(3).toList(),
+            weather: <CurrentInput<ForecastWeather>>[readyWeather(20), readyWeather(20), readyWeather(20)],
+            zone: const ForecastZone.usable(3));
+        return result.payload!.last;
+      }
+
+      final ForecastDayState recoverable = await nightWith(
+          const AstroCalculationFailure('Kernel read failed', AstronomyFailureKind.kernelLoad, recoverable: true));
+      expect(recoverable.moon.limits,
+          <InputLimit>[const InputLimit(GuidanceInput.moonPhase, InputLimitation.calculationFailed, retryable: true)]);
+      expect(recoverable.moon.availability, Availability.unavailable);
+      expect(recoverable.moon.reason, isNull, reason: 'a failed calculation is not an unsupported request');
+      expect(recoverable.rating.retryable, isTrue);
+      expect(recoverable.weather.value!.cloudCover, 20, reason: 'the weather stays beside the failed Moon');
+
+      final ForecastDayState lasting = await nightWith(
+          const AstroCalculationFailure('Kernel malformed', AstronomyFailureKind.kernelLoad, recoverable: false));
+      expect(lasting.moon.limits.single.retryable, isFalse);
+      expect(lasting.rating.retryable, isFalse, reason: 'Retry cannot help a lasting failure');
+
+      final ForecastDayState untyped = await nightWith(const CalculationFailure('Moon illumination out of range.'));
+      expect(untyped.moon.limits.single.limitation, InputLimitation.calculationFailed);
+      expect(untyped.moon.limits.single.retryable, isFalse);
     });
 
     test('unavailable weather keeps the Moon and withholds the rating with the weather limit', () async {

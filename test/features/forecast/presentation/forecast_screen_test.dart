@@ -11,6 +11,7 @@ import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
 import 'package:astr/features/astronomy/domain/repositories/i_astro_engine.dart';
 import 'package:astr/features/astronomy/presentation/providers/astro_engine_provider.dart';
@@ -38,9 +39,14 @@ import 'package:timezone/timezone.dart' as tz;
 
 /// Illumination 0.25 + (day % 5) / 10: 12 November is 45%, 13 is 55%, 14 is 65%.
 class FakeEngine extends Fake implements IAstroEngine {
+  FakeEngine({this.answer});
+
+  final Future<Either<Failure, MoonPhaseInfo>>? Function(DateTime)? answer;
+
   @override
   Future<Either<Failure, MoonPhaseInfo>> getMoonPhaseInfo({required DateTime time}) async =>
-      Right<Failure, MoonPhaseInfo>(MoonPhaseInfo(illumination: 0.25 + (time.toUtc().day % 5) / 10, phaseAngle: 90));
+      await answer?.call(time) ??
+      Right<Failure, MoonPhaseInfo>(MoonPhaseInfo(illumination: 0.25 + (time.day % 5) / 10, phaseAngle: 90));
 }
 
 class _NoService extends Mock implements ILightPollutionService {}
@@ -127,7 +133,12 @@ void main() {
     GatedWeather.refreshes = 0;
   });
 
-  List<Override> overrides(DateTime selected, {List<Override> extra = const <Override>[], DateTime? clock}) {
+  List<Override> overrides(DateTime selected, {
+    List<Override> extra = const <Override>[],
+    DateTime? clock,
+    IAstroEngine? engine,
+    (DateTime, DateTime)? weatherWindow,
+  }) {
     context = FixedContext(AstrContext(selectedDate: selected, location: tLondon));
     return <Override>[
       astrContextProvider.overrideWith(() => context),
@@ -138,7 +149,7 @@ void main() {
       }),
       weatherRepositoryProvider.overrideWithValue(_NoWeather()),
       weatherProvider.overrideWith(GatedWeather.new),
-      weatherSupportedWindowProvider.overrideWithValue((GeoLocation _) => tWindow),
+      weatherSupportedWindowProvider.overrideWithValue((GeoLocation _) => weatherWindow ?? tWindow),
       observerClockProvider.overrideWithValue(() => clock ?? tNow),
       visibilityProvider.overrideWith((Ref ref) {
         final FollowingZone zone = FollowingZone(tLondon);
@@ -148,7 +159,7 @@ void main() {
         });
         return zone;
       }),
-      astroEngineProvider.overrideWithValue(FakeEngine()),
+      astroEngineProvider.overrideWithValue(engine ?? FakeEngine()),
       ...extra,
     ];
   }
@@ -173,6 +184,21 @@ void main() {
   }
 
   Finder bars() => find.byType(AstrRatingBars);
+
+  /// Each row in order: its title, its facts line and the words of the pill
+  /// beside it (null when the row shows a rating or a spinner instead).
+  List<(String, String?, String?)> rows() => <(String, String?, String?)>[
+        for (final AstrListRow row in find.byType(AstrListRow).evaluate().map((Element e) => e.widget as AstrListRow))
+          (
+            row.title,
+            row.subtitle,
+            find
+                .descendant(of: find.byWidget(row), matching: find.byType(AstrPill))
+                .evaluate()
+                .map((Element e) => (e.widget as AstrPill).text)
+                .firstOrNull,
+          ),
+      ];
 
   /// A surface tall enough to lay out all seven rows and the Retry status.
   void tall(WidgetTester tester) {
@@ -311,6 +337,137 @@ void main() {
     expect(find.text('Thursday'), findsOneWidget, reason: 'the list starts at the selected night, 19 November');
   });
 
+  testWidgets('the Moon phase cutoff keeps covered weather and the normal night selection',
+      (WidgetTester tester) async {
+    tall(tester);
+    final DateTime start = DateTime.utc(2027, 6, 30, 15);
+    final DateTime cutoff = DateTime.utc(2027, 7);
+    final DateTime weatherStart = DateTime.utc(2027, 6, 28);
+    final FakeEngine engine = FakeEngine(answer: (DateTime time) {
+      expect(time.isUtc, isTrue, reason: 'the geocentric phase is sampled at a UTC instant');
+      if (time.isBefore(cutoff)) return null;
+      return Future<Either<Failure, MoonPhaseInfo>>.value(const Left<Failure, MoonPhaseInfo>(
+          AstroDateUnsupportedFailure(AstronomyCoverageLimit.utcTai)));
+    });
+    answer = (GeoLocation _) => weather(from: weatherStart);
+    final SemanticsHandle semantics = tester.ensureSemantics();
+    await tester.pumpWidget(app(overrides(start,
+        clock: start, weatherWindow: (weatherStart, DateTime.utc(2027, 7, 3)), engine: engine)));
+    await settle(tester);
+
+    // The supported night is rated; past the cutoff the Moon keeps its place
+    // as --% with one pill beside it, and covered weather stays in its row.
+    const String both = 'Weather unavailable · Date not supported';
+    expect(rows(), <(String, String?, String?)>[
+      ('Today', 'Jun 30 · Cloud 20% · Moon 25% lit', null),
+      ('Thursday', 'Jul 1 · Cloud 20% · Moon --% lit', 'Date not supported'),
+      ('Friday', 'Jul 2 · Cloud 20% · Moon --% lit', 'Date not supported'),
+      ('Saturday', 'Jul 3 · Cloud --% · Moon --% lit', both),
+      ('Sunday', 'Jul 4 · Cloud --% · Moon --% lit', both),
+      ('Monday', 'Jul 5 · Cloud --% · Moon --% lit', both),
+      ('Tuesday', 'Jul 6 · Cloud --% · Moon --% lit', both),
+    ]);
+    expect(bars(), findsOneWidget);
+    expect(find.text('Retry'), findsNothing, reason: 'an unsupported date never offers Retry');
+    expect(find.byType(AstrStatus), findsNothing, reason: 'the reason stays by its night, never a status block');
+    // The row is one button: the pill's words are heard inside its label, in full.
+    expect(find.bySemanticsLabel(RegExp('Moon phase not supported for this date')), findsNWidgets(6),
+        reason: 'the short words are heard with their context');
+    expect(find.bySemanticsLabel(RegExp('Date not supported')), findsNothing);
+
+    await tester.tap(find.text('Thursday'));
+    await settle(tester);
+    expect(find.text('HOME'), findsOneWidget);
+    expect(context.requested!.toUtc(), DateTime.utc(2027, 7, 1, 21), reason: 'the night it names, 22:00 BST');
+    expect(context.state.value!.selectedDate, context.requested, reason: 'the selection is kept, not moved');
+
+    GoRouter.of(tester.element(find.text('HOME'))).go('/forecast');
+    await settle(tester);
+    expect(rows().first, ('Thursday', 'Jul 1 · Cloud 20% · Moon --% lit', 'Date not supported'));
+    expect(rows()[1], ('Friday', 'Jul 2 · Cloud 20% · Moon --% lit', 'Date not supported'));
+    expect(rows().skip(2).map(((String, String?, String?) r) => r.$3), everyElement(both));
+    expect(find.text('Retry'), findsNothing);
+    expect(bars(), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('the recoverable Moon failure retries astronomy while keeping valid siblings',
+      (WidgetTester tester) async {
+    tall(tester);
+    final Completer<Either<Failure, MoonPhaseInfo>> retry = Completer<Either<Failure, MoonPhaseInfo>>();
+    bool retryRequested = false;
+    final FakeEngine engine = FakeEngine(answer: (DateTime time) {
+      if (!time.isAtSameMomentAs(DateTime.utc(2026, 11, 10, 22))) return null;
+      return retryRequested ? retry.future : Future<Either<Failure, MoonPhaseInfo>>.value(
+          const Left<Failure, MoonPhaseInfo>(AstroCalculationFailure(
+              'Kernel read failed', AstronomyFailureKind.kernelLoad, recoverable: true)));
+    });
+    final SemanticsHandle semantics = tester.ensureSemantics();
+    await tester.pumpWidget(app(overrides(tNow, engine: engine)));
+    await settle(tester);
+    expect(find.text('Moon phase unavailable'), findsNWidgets(2), reason: 'the row pill and the shared status');
+    expect(rows().first, ('Today', 'Nov 10 · Cloud 20% · Moon --% lit', 'Moon phase unavailable'));
+    expect(find.textContaining('Cloud 20%'), findsNWidgets(3));
+    expect(find.text('Retry'), findsOneWidget, reason: 'one shared Retry for the recoverable failure');
+    expect(tester.widget<AstrStatus>(find.byType(AstrStatus)).kind, AstrStatusKind.error);
+    expect(bars(), findsNWidgets(2));
+
+    retryRequested = true;
+    await tester.tap(find.text('Retry'));
+    await settle(tester);
+    // In flight the status is the spinner alone, announced, with nothing to
+    // press twice; the rows keep every fact and their own pill.
+    expect(find.text('Retry'), findsNothing);
+    expect(tester.widget<AstrStatus>(find.byType(AstrStatus)).actionBusy, isTrue);
+    expect(find.bySemanticsLabel('Loading'), findsWidgets);
+    expect(find.text('Moon phase unavailable'), findsOneWidget);
+    expect(rows().first, ('Today', 'Nov 10 · Cloud 20% · Moon --% lit', 'Moon phase unavailable'));
+    expect(find.textContaining('Cloud 20%'), findsNWidgets(3));
+    expect(bars(), findsNWidgets(2));
+    expect(GatedWeather.refreshes, 0);
+
+    retry.complete(const Right<Failure, MoonPhaseInfo>(MoonPhaseInfo(illumination: 0.32, phaseAngle: 60)));
+    await settle(tester);
+    expect(rows().first, ('Today', 'Nov 10 · Cloud 20% · Moon 32% lit', null));
+    expect(find.text('Moon phase unavailable'), findsNothing);
+    expect(find.byType(AstrStatus), findsNothing, reason: 'a recovery quietly replaces the status');
+    expect(find.text('Retry'), findsNothing);
+    expect(find.byType(AstrToast), findsNothing);
+    expect(bars(), findsNWidgets(3));
+    semantics.dispose();
+  });
+
+  testWidgets('a new date retains its own covered weather while Moon calculations are pending',
+      (WidgetTester tester) async {
+    tall(tester);
+    final Completer<Either<Failure, MoonPhaseInfo>> old = Completer<Either<Failure, MoonPhaseInfo>>();
+    final Completer<Either<Failure, MoonPhaseInfo>> next = Completer<Either<Failure, MoonPhaseInfo>>();
+    final FakeEngine engine = FakeEngine(answer: (DateTime time) {
+      if (time.day == 10) return old.future;
+      if (time.day == 17) return next.future;
+      return null;
+    });
+    await tester.pumpWidget(app(overrides(tNow, engine: engine)));
+    await settle(tester);
+    expect(find.textContaining('Nov 10 · Cloud 20% · Moon loading'), findsOneWidget);
+
+    context.updateDate(DateTime.utc(2026, 11, 11, 22));
+    await tester.pump();
+    expect(find.textContaining('Nov 10'), findsNothing);
+    expect(find.textContaining('Nov 11 · Cloud 20% · Moon loading'), findsOneWidget);
+    expect(bars(), findsNothing);
+
+    old.complete(const Right<Failure, MoonPhaseInfo>(MoonPhaseInfo(illumination: 0.97, phaseAngle: 180)));
+    await settle(tester);
+    expect(find.textContaining('Moon 97% lit'), findsNothing);
+    expect(find.textContaining('Nov 11 · Cloud 20% · Moon loading'), findsOneWidget);
+
+    next.complete(const Right<Failure, MoonPhaseInfo>(MoonPhaseInfo(illumination: 0.51, phaseAngle: 105)));
+    await settle(tester);
+    expect(bars(), findsNWidgets(2));
+    expect(find.textContaining('Nov 11 · Cloud 20% · Moon'), findsOneWidget);
+  });
+
   testWidgets('tapping a night selects it in the shared observer and opens Home', (WidgetTester tester) async {
     tall(tester);
     await tester.pumpWidget(app(overrides(tNow)));
@@ -337,4 +494,5 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
   });
+
 }

@@ -124,15 +124,15 @@ ForecastZone forecastZoneOf(VisibilityState state, GeoLocation place) {
 bool _samePlace(ObserverInputKey? a, ObserverInputKey b) =>
     a != null && a.latitude == b.latitude && a.longitude == b.longitude;
 
-/// The forecast nights for the current key. It never waits for the weather or
-/// the zone: each is read as it stands (pending, settled or withheld), so the
-/// Moon shows at once and the weather and ratings follow. Only a change of the
-/// selected inputs' values reruns it.
-final FutureProvider<CurrentInput<List<ForecastDayState>>> forecastResultProvider =
-    FutureProvider<CurrentInput<List<ForecastDayState>>>((Ref ref) async {
+/// The selected nights and their independent weather while astronomy settles.
+/// The inputs also seed the repository so both views use the same weather
+/// eligibility decision for each sampled instant.
+final Provider<List<ForecastDayState>> forecastNightInputsProvider =
+    Provider<List<ForecastDayState>>((Ref ref) {
   final ObserverInputKey? key = ref.watch(forecastInputKeyProvider);
-  if (key == null) return const CurrentInput<List<ForecastDayState>>.pending(null);
+  if (key == null) return const <ForecastDayState>[];
   final GeoLocation place = GeoLocation(latitude: key.latitude, longitude: key.longitude);
+  final List<DateTime> nights = forecastNights(key);
   // Equality-filtered: an equal envelope from a quiet refresh changes nothing.
   final (bool, DataEnvelope<WeatherForecast>?, Object?) w = ref.watch(forecastWeatherStateProvider.select(
       (CurrentInput<DataEnvelope<WeatherForecast>> s) =>
@@ -142,19 +142,35 @@ final FutureProvider<CurrentInput<List<ForecastDayState>>> forecastResultProvide
       : w.$2 != null
           ? CurrentInput<DataEnvelope<WeatherForecast>>.ready(key, w.$2)
           : CurrentInput<DataEnvelope<WeatherForecast>>.failed(key, w.$3);
+  final DateTime now = ref.read(observerClockProvider)();
+  final (DateTime, DateTime) supported = ref.read(weatherSupportedWindowProvider)(place);
+  return <ForecastDayState>[
+    for (final DateTime night in nights)
+      ForecastDayState(
+        night: night,
+        weather: forecastWeatherAt(key: key, weather: weather, night: night, now: now, supported: supported),
+        moon: CurrentInput<double>.pending(key),
+        rating: CurrentInput<int>.pending(key),
+      ),
+  ];
+});
+
+/// The forecast reads weather and the zone as they stand, so the Moon can
+/// show before either settles. The result belongs to the key read before the
+/// calculation starts.
+final FutureProvider<CurrentInput<List<ForecastDayState>>> forecastResultProvider =
+    FutureProvider<CurrentInput<List<ForecastDayState>>>((Ref ref) async {
+  final ObserverInputKey? key = ref.watch(forecastInputKeyProvider);
+  if (key == null) return const CurrentInput<List<ForecastDayState>>.pending(null);
+  final GeoLocation place = GeoLocation(latitude: key.latitude, longitude: key.longitude);
   final ForecastZone zone = ref.watch(visibilityProvider.select((VisibilityState s) => forecastZoneOf(s, place)));
   final IForecastRepository repository = ref.watch(forecastRepositoryProvider);
   try {
-    final List<DateTime> nights = forecastNights(key);
-    final DateTime now = ref.read(observerClockProvider)();
-    final (DateTime, DateTime) supported = ref.read(weatherSupportedWindowProvider)(place);
+    final List<ForecastDayState> inputs = ref.watch(forecastNightInputsProvider);
     final DataEnvelope<List<ForecastDayState>> result = await repository.getForecastData(
       key: key,
-      nights: nights,
-      weather: <CurrentInput<ForecastWeather>>[
-        for (final DateTime night in nights)
-          forecastWeatherAt(key: key, weather: weather, night: night, now: now, supported: supported),
-      ],
+      nights: <DateTime>[for (final ForecastDayState day in inputs) day.night],
+      weather: <CurrentInput<ForecastWeather>>[for (final ForecastDayState day in inputs) day.weather],
       zone: zone,
     );
     return CurrentInput<List<ForecastDayState>>.ready(key, result.payload,

@@ -21,12 +21,13 @@ import '../domain/entities/daily_forecast.dart';
 import 'providers/forecast_provider.dart';
 
 /// The Forecast list: the keyed nights from [forecastStateProvider] in shared
-/// list rows. Each row shows the facts that are ready (cloud and Moon in its
-/// second line) and its rating beside them; a fact that is still loading says
-/// so, and a withheld rating names its reason locally. A new place or date
-/// shows that selection's nights loading in the first frame. One local Retry
-/// appears only for a recoverable weather or zone failure; a routine refresh
-/// or a recovery changes the rows quietly (D-07/D-08, D-16 to D-20).
+/// list rows. Each row's second line keeps its cloud and Moon places: the
+/// value, "loading", or `--%` when it is missing. Beside them is the rating,
+/// or one quiet info pill that says why it is withheld, the Moon's reason
+/// included ([nightNote]). A new place or date shows that selection's nights
+/// in the first frame, with any covered weather and the Moon and rating
+/// loading. One shared Retry appears only for a recoverable input; the
+/// independent facts stay while it runs.
 class ForecastScreen extends ConsumerStatefulWidget {
   const ForecastScreen({super.key});
 
@@ -38,49 +39,63 @@ class ForecastScreen extends ConsumerStatefulWidget {
         _ => 'BAD'
       };
 
-  /// A failed Moon calculation, beside the rating it withholds.
-  static const String moonUnavailable = 'Moon phase unavailable';
+  /// The local reasons a night's rating is withheld, in order, each once:
+  /// every withholding input's short words (the Moon's "Date not supported"
+  /// or "Moon phase unavailable" among them), or the load failure when no
+  /// input names one.
+  static List<String> ratingNotes(ForecastDayState day) {
+    final List<String> notes = <String>{
+      for (final InputLimit limit in day.rating.limits) HomeSkyHero.limitLabel(limit),
+    }.toList();
+    return notes.isEmpty ? const <String>[HomeSkyHero.loadFailure] : notes;
+  }
 
-  /// The local reasons a night's rating is withheld, in order, each once.
-  static List<String> ratingNotes(ForecastDayState day) => <String>{
-        for (final InputLimit limit in day.rating.limits) HomeSkyHero.limitLabel(limit),
-        if (day.moon.hasError) moonUnavailable,
-        if (day.rating.limits.isEmpty && !day.moon.hasError) HomeSkyHero.loadFailure,
-      }.toList();
+  /// What a screen reader hears for one reason: an unsupported Moon date in
+  /// full, as the Moon card says it; every other reason as written.
+  static String _spokenNote(InputLimit limit) =>
+      limit.input == GuidanceInput.moonPhase && limit.limitation == InputLimitation.unsupported
+          ? 'Moon phase not supported for this date'
+          : HomeSkyHero.limitLabel(limit);
+
+  /// The one quiet info pill beside a night's withheld rating (the Pill's
+  /// statement form, at the row's end): every reason in one pill, joined
+  /// with a middle dot. An unsupported Moon date keeps its short words
+  /// and is heard in full. A Retry never sits here: the list's one shared
+  /// status carries it, only for a recoverable input.
+  static Widget nightNote(ForecastDayState day) {
+    final List<String> notes = ratingNotes(day);
+    final List<String> heard = <String>{
+      for (final InputLimit limit in day.rating.limits) _spokenNote(limit),
+    }.toList();
+    final String text = notes.join(' · ');
+    final String spoken = heard.join('. ');
+    return AstrPill(text, quiet: true, info: true, spoken: heard.isEmpty || spoken == text ? null : spoken);
+  }
 
   @override
   ConsumerState<ForecastScreen> createState() => _ForecastScreenState();
 }
 
 class _ForecastScreenState extends ConsumerState<ForecastScreen> {
-  bool _retrying = false;
+  ({ObserverInputKey? key, Object token})? _retryAttempt;
 
-  /// One explicit Retry at a time, routed to each recoverable input's owner,
-  /// which keeps its deduplication and backoff. The rows keep their reasons
-  /// until the answer arrives; a recovery appears quietly.
-  Future<void> _retry({required bool weather, required bool zone}) async {
-    if (_retrying) return;
-    setState(() => _retrying = true);
+  bool _retrying(ObserverInputKey? key) => _retryAttempt != null && _retryAttempt!.key == key;
+
+  Future<void> _runRetry(ObserverInputKey? key, Future<void> Function() action) async {
+    if (_retrying(key)) return;
+    final ({ObserverInputKey? key, Object token}) attempt = (key: key, token: Object());
+    setState(() => _retryAttempt = attempt);
     try {
-      await Future.wait(<Future<void>>[
-        if (weather) ref.read(weatherProvider.notifier).refresh(),
-        if (zone) ref.read(visibilityProvider.notifier).retry(),
-      ]);
+      await action();
     } finally {
-      if (mounted) setState(() => _retrying = false);
+      if (mounted && _retryAttempt == attempt) setState(() => _retryAttempt = null);
     }
   }
 
-  /// A whole-list failure (no time zone, for example): read it again.
+  /// The same keyed result is used for a whole-list or Moon phase retry.
   Future<void> _reload() async {
-    if (_retrying) return;
-    setState(() => _retrying = true);
-    try {
-      ref.invalidate(forecastResultProvider);
-      await ref.read(forecastResultProvider.future);
-    } finally {
-      if (mounted) setState(() => _retrying = false);
-    }
+    ref.invalidate(forecastResultProvider);
+    await ref.read(forecastResultProvider.future);
   }
 
   @override
@@ -96,17 +111,8 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen> {
     final List<ForecastDayState>? days = state.value;
     if (days != null) return _list(context, key, days);
     if (state.isLoading && key != null) {
-      // The new selection's nights keep their rows, every value loading.
       try {
-        return _list(context, key, <ForecastDayState>[
-          for (final DateTime night in forecastNights(key))
-            ForecastDayState(
-              night: night,
-              weather: CurrentInput<ForecastWeather>.pending(key),
-              moon: CurrentInput<double>.pending(key),
-              rating: CurrentInput<int>.pending(key),
-            ),
-        ]);
+        return _list(context, key, ref.watch(forecastNightInputsProvider));
       } on Object {
         // No time zone yet: nothing can be placed, so the list loads as one.
       }
@@ -117,13 +123,11 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen> {
         title: 'Forecast unavailable',
         detail: HomeSkyHero.loadFailure,
         actionLabel: 'Retry',
-        actionBusy: _retrying,
-        onAction: () => unawaited(_reload()));
+        actionBusy: _retrying(key),
+        onAction: () => unawaited(_runRetry(key, _reload)));
   }
 
   Widget _list(BuildContext context, ObserverInputKey? key, List<ForecastDayState> days) {
-    // Retry only where it can help: a recoverable weather or zone limit, or
-    // weather that failed without one. Unsupported coverage has none.
     final List<InputLimit> retryable = <InputLimit>[
       for (final ForecastDayState d in days)
         for (final InputLimit l in d.rating.limits)
@@ -132,6 +136,7 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen> {
     final bool weatherFailed = days.any((ForecastDayState d) => d.weather.error != null && d.weather.limits.isEmpty);
     final bool retryWeather = weatherFailed || retryable.any((InputLimit l) => l.input == GuidanceInput.weather);
     final bool retryZone = retryable.any((InputLimit l) => l.input == GuidanceInput.lightPollution);
+    final bool retryMoon = retryable.any((InputLimit l) => l.input == GuidanceInput.moonPhase);
     final List<String> retryNotes = <String>{
       for (final InputLimit l in retryable) HomeSkyHero.limitLabel(l),
       if (weatherFailed) HomeSkyHero.loadFailure,
@@ -142,12 +147,18 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen> {
       children: <Widget>[
         if (retryNotes.isNotEmpty) ...<Widget>[
           AstrStatus(
-            kind: AstrStatusKind.unavailable,
+            kind: retryMoon ? AstrStatusKind.error : AstrStatusKind.unavailable,
             title: retryNotes.first,
             detail: retryNotes.length > 1 ? retryNotes.skip(1).join('\n') : null,
             actionLabel: 'Retry',
-            actionBusy: _retrying,
-            onAction: () => unawaited(_retry(weather: retryWeather, zone: retryZone)),
+            actionBusy: _retrying(key),
+            onAction: () => unawaited(_runRetry(key, () async {
+              await Future.wait(<Future<void>>[
+                if (retryWeather) ref.read(weatherProvider.notifier).refresh(),
+                if (retryZone) ref.read(visibilityProvider.notifier).retry(),
+                if (retryMoon) _reload(),
+              ]);
+            })),
           ),
           const SizedBox(height: AstrSpace.f8),
         ],
@@ -177,13 +188,20 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen> {
     final double? moon = day.moon.value;
     final String facts = <String>[
       DateFormat('MMM d').format(night),
-      if (weather != null) 'Cloud ${weather.cloudCover.round()}%' else if (day.weather.isLoading) 'Cloud loading',
+      // A missing value keeps its place as --%, as the Moon card does; the
+      // pill beside the row says why.
+      if (weather != null)
+        'Cloud ${weather.cloudCover.round()}%'
+      else if (day.weather.isLoading)
+        'Cloud loading'
+      else
+        'Cloud --%',
       if (moon != null)
         'Moon ${(moon * 100).round()}% lit'
       else if (day.moon.isLoading)
         'Moon loading'
       else
-        'Moon unavailable',
+        'Moon --% lit',
     ].join(' · ');
     return AstrListRow(
         title: isToday ? 'Today' : DateFormat('EEEE').format(night),
@@ -210,13 +228,6 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen> {
     if (day.rating.isLoading) {
       return Semantics(label: 'Loading rating', child: const ExcludeSemantics(child: AstrSpinner()));
     }
-    return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        spacing: AstrSpace.f2,
-        children: <Widget>[
-          for (final String note in ForecastScreen.ratingNotes(day))
-            Text(note, textAlign: TextAlign.end, style: AstrText.labelSm),
-        ]);
+    return ForecastScreen.nightNote(day);
   }
 }
