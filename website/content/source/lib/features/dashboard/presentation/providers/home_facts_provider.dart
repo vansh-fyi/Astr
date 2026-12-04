@@ -364,8 +364,18 @@ final FutureProvider<CurrentInput<NightRises>> nightPlotMoonRisesResultProvider 
         for (final AstronomyCrossing c in slot.crossings)
           if (inside(c.utc)) c.utc,
   ]..sort();
-  bool settled(AstronomyOutcome<DailyAstronomyEvents> o) =>
-      o is AstronomyComputed<DailyAstronomyEvents> && o.value.rise is! AstronomyEventIndeterminate;
+  // A day with a day-level limitation left part of it unresolved, so it may
+  // still hold an uncertified rise inside the night: it is settled only when
+  // it already gave a certified rise inside the night (WR-03).
+  bool settled(AstronomyOutcome<DailyAstronomyEvents> o) => switch (o) {
+        AstronomyComputed<DailyAstronomyEvents>(:final DailyAstronomyEvents value) => switch (value.rise) {
+            AstronomyEventIndeterminate() => false,
+            AstronomyEventCrossings(:final List<AstronomyCrossing> crossings) =>
+              value.isComplete || crossings.any((AstronomyCrossing c) => inside(c.utc)),
+            AstronomyEventAbsent() => value.isComplete,
+          },
+        _ => false,
+      };
   final List<DateTime> unsettled = <DateTime>[
     for (int i = 0; i < days.length; i++)
       if (!settled(days[i])) dates[i].$2,

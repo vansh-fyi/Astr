@@ -766,6 +766,32 @@ void main() {
       expect(timeCells(tester)[2].time, '06:01');
     });
 
+    testWidgets('an incomplete day whose only certified rise is outside the night is not settled (WR-03)',
+        (WidgetTester tester) async {
+      // 2 January certified a rise at 14:00, after the night, but left part of
+      // the day unresolved: it may hide an uncertified rise inside the night.
+      final DateTime jan2 = DateTime.utc(2025, 1, 2);
+      final DateTime afternoon = DateTime.utc(2025, 1, 2, 14);
+      final DateTime morning = DateTime.utc(2025, 1, 2, 4);
+      final PlotSky sky = PlotSky();
+      sky.moonDays[2] = AstronomyComputed<DailyAstronomyEvents>(
+          DailyAstronomyEvents(
+              startUtc: jan2,
+              endUtc: jan2.add(const Duration(days: 1)),
+              crossings: <AstronomyCrossing>[
+                AstronomyCrossing(AstronomyCrossingKind.set, morning),
+                AstronomyCrossing(AstronomyCrossingKind.rise, afternoon),
+              ],
+              rise: rises(<DateTime>[afternoon]),
+              set: sets(<DateTime>[morning]),
+              limitation: const AstronomyEventIndeterminate(AstronomyEventUncertainty.modelSensitivity)),
+          scriptedProvenance);
+      await pumpSheet(tester, sky: sky, now: DateTime.utc(2025, 1, 1, 20));
+      forecasts.reply(london);
+      await settle(tester);
+      expect(find.widgetWithText(AstrPill, 'Moonrise unavailable after midnight'), findsOneWidget);
+    });
+
     testWidgets('a missing curve and a late uncertified rise share the one pill, joined with a middle dot',
         (WidgetTester tester) async {
       final PlotSky sky = PlotSky()
