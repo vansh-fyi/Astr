@@ -15,6 +15,7 @@ import '../../../../core/providers/observer_input_provider.dart';
 import '../../../astronomy/domain/entities/astronomy_outcome.dart';
 import '../../../astronomy/domain/entities/observing_night.dart';
 import '../../../astronomy/domain/repositories/i_astro_engine.dart';
+import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../../dashboard/domain/entities/hourly_forecast.dart';
 import '../../../dashboard/presentation/providers/weather_provider.dart';
 import '../../domain/entities/graph_point.dart';
@@ -48,6 +49,9 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
 
   /// Five evenly spaced time labels, matching app-object-graph.tsx.
   static const int axisIntervals = 4;
+
+  /// Repaints the NOW marker every minute; the time itself is the injected
+  /// observer clock, never the wall clock (WR-06).
   @override
   void initState() {
     super.initState();
@@ -211,6 +215,8 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
       ObserverInputKey? key) {
     final bool hasScrubber = _scrubbedKey == key && _scrubberPosition >= 0;
     final DateTime start = data.objectCurve.first.time;
+    // The observer's "now", like the verdict and Home's graph (WR-06).
+    final DateTime now = ref.watch(observerClockProvider)();
     final String label = <String>[
       'Object visibility over the night',
       for (final AstronomyCrossing crossing in data.moonCrossings)
@@ -248,7 +254,7 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
                                         hasScrubber ? _scrubberPosition : -1,
                                     startTime: data.objectCurve.first.time,
                                     endTime: data.objectCurve.last.time,
-                                    currentTime: DateTime.now(),
+                                    currentTime: now,
                                     tone: widget.tone,
                                     pulse: pulse,
                                     cloudCoverData: clouds))),

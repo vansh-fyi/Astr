@@ -173,10 +173,12 @@ void main() {
         graph, {
     CurrentInput<List<HourlyForecast>>? weather,
     TextScaler scaler = TextScaler.noScaling,
+    DateTime? clock,
   }) async {
     await tester.pumpWidget(ProviderScope(
         overrides: <Override>[
           astrContextProvider.overrideWith(() => FixedObserver(delhi)),
+          if (clock != null) observerClockProvider.overrideWithValue(() => clock),
           visibilityGraphResultProvider('test').overrideWith((Ref ref) async =>
               graph(ref.watch(visibilityGraphInputKeyProvider('test')))),
           weatherHoursStateProvider.overrideWithValue(weather ??
@@ -367,6 +369,17 @@ void main() {
     expect(find.text('CLOUD'), findsNothing);
     expect(find.text('Cloud forecast loading'), findsOneWidget);
     expect(find.text('Cloud forecast unavailable'), findsNothing);
+  });
+
+  testWidgets('the NOW marker reads the injected observer clock (WR-06)',
+      (WidgetTester tester) async {
+    final DateTime clock = data.objectCurve[data.objectCurve.length ~/ 2].time;
+    await host(tester, ready, clock: clock);
+    final VisibilityGraphPainter painter = tester
+        .widget<CustomPaint>(find.byWidgetPredicate((Widget w) =>
+            w is CustomPaint && w.painter is VisibilityGraphPainter))
+        .painter! as VisibilityGraphPainter;
+    expect(painter.currentTime, clock);
   });
 
   testWidgets('a pending graph is loading inside the frame, with no points',
