@@ -78,7 +78,7 @@ The expanded position check compares all ten solar-system targets with CSPICE us
   ]}
 />
 
-The tested position policy uses dates from 1 January 2000 through 26 February 2027 UTC. The NAIF orientation kernel uses measured data through 1 December 2026 and predictions afterwards. Predictions supply a comparison near the coverage boundary. The IERS UT1 forecast reports a formal uncertainty of 0.00875 seconds at that sample, about 0.13″ of rotation, and the NAIF prediction has its own uncertainty. The numerical comparison evaluates the models with a shared ephemeris. Refraction, terrain and the timing of crossings have separate evidence. [NAIF reference coverage](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/earth_000101_270227_261201.cmt)
+The tested position policy uses dates from 1 January 2000 through 26 February 2027 UTC. The NAIF orientation kernel uses measured data through 1 December 2026 and predictions afterwards. Predictions supply a comparison near the coverage boundary. The IERS UT1 forecast reports a formal uncertainty of 0.00875 seconds at that sample, about 0.13″ of rotation, and the NAIF prediction has its own uncertainty. The numerical comparison evaluates the models with a shared ephemeris. Refraction, terrain and the timing of crossings have separate evidence. The reference used NAIF's dated kernel `earth_000101_270227_261201.bpc`. NAIF withdrew it when it published a newer kernel on 3 December 2026, and no public archive holds a copy, so its byte count and SHA-256 are pinned in the fixture. [NAIF Earth orientation kernels](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/)
 
 UTC–TAI data are verified from 1 January 1972 up to 1 July 2027 UTC, an independent limit from Earth rotation. Topocentric positions and daily events check both ranges, along with the Earth reception and earlier target emission segments. The limits exclude the end instant. [IERS Bulletin C 72](https://hpiers.obspm.fr/iers/bul/bulc/bulletinc.72)
 
@@ -103,6 +103,24 @@ Only a complete day can establish that a rise or set is absent, or that the body
 `altitudeTrajectory` and `fixedTrajectory` sample geometric altitude every 15 minutes from the requested start, with the last sample exactly at the requested end. They use the same site, height and time policy as the daily events. A curve is a claim about its whole interval: both ends must lie inside the UTC–TAI and Earth-rotation ranges and inside the target's ephemeris segments. Otherwise the result is an unsupported date with its limit, and nothing is sampled. A curve is never shortened or partly filled. If one sample fails or is not a finite number, the whole curve fails with that cause. The rise and set markers are separate: a curve that crosses a limit does not remove a rise or set that `dailyEvents` confirmed on the supported part of the day.
 
 The curves add no new reference comparison. Body samples come from the position chain checked above, and fixed directions use the path whose crossings the event check covers. Every screen reads these typed curves: the coordinate-only curve calls and their compatibility projections were removed in 11-07.
+
+### Supported dates and heights
+
+Each operation answers only inside its qualified domain. Outside it the result is an unsupported date or a request for a verified height, never an estimate. The upper dates are excluded.
+
+<DocTable
+  head={["Operation", "Dates (UTC)", "Height", "Largest difference against its limit"]}
+  rows={[
+    ["Position (altitude and azimuth)", "1 January 2000 to 27 February 2027", "verified WGS84 from −600 m to 10,000 m, or the recorded 0 m assumption", "8.84″ of 20″ at a verified height; 9.99″ of 25″ at 0 m"],
+    ["Rise, set and altitude peak", "the same, over the place's civil day", "the same", "0.52 s of 30 s under the app's time and height policy"],
+    ["Night window and altitude curves", "the same, for the whole night or interval", "the same", "built on the two rows above"],
+    ["Moon illuminated fraction (geocentric)", "1 January 1972 to 1 July 2027", "not used", "below $10^{-6}$"],
+  ]}
+/>
+
+Both references were regenerated on 4 December 2026 from the pinned inputs and matched the committed files byte for byte. The app's own typed calls pass the same comparisons in its test suite. Both sides of every comparison read the same DE442s file, so the agreement tests independently written geometry, Earth rotation and horizon search. It is a comparison of models, not an observation of the sky, and it does not measure the accuracy of DE442s itself.
+
+The Earth-rotation limit is close. From 27 February 2027 every position, rise and set, night and curve reads "Date not supported" until a newer Earth orientation qualification ships. The Moon's phase continues to 1 July 2027.
 
 Startup and every screen reach the adapter through one typed interface and one provider: `observingEphemerisProvider`, which the screens also read under the name `qualifiedObservingEphemerisProvider`. Each operation takes the observer's site and returns a typed result, so an unsupported date, a height requirement and a failure can never come back as an empty curve or a missing rise. The app loads the ephemeris once and shares it between concurrent requests. If a load fails for a reason that may pass, such as a read error, only that attempt is forgotten, and the next request loads it again. A malformed file is not read again, and Retry is not offered. An unsupported date, invalid input or a required height is answered before any load, so retrying cannot change it.
 
@@ -167,7 +185,7 @@ That is a seed, not a catalogue. The object corpus is a core goal of the project
 
 <DocSection id="licence" title="Licences">
 
-Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU AGPL or a paid licence, and could not ship in an Apache-2.0 app. It has been removed from the code and the dependencies, and a test fails if it returns. Everything that replaced it can be redistributed:
+Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU AGPL or a paid licence, and could not ship in an Apache-2.0 app. It has been removed from the code and the dependencies, and a test fails if it returns. Everything that replaced it can be redistributed. The ERFA and Astronomy Engine notices are in `NOTICE`, but the app's own licence screen does not show them yet, and it must before a store build:
 
 <DocTable
   head={["Part", "Source", "Terms"]}
@@ -182,7 +200,8 @@ Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU 
 
 <DocSection id="target" title="What is still open">
 
-- **Release builds**: the Android and iOS release artifacts must still be inspected to confirm that no Swiss code or data remains.
+- **Release builds**: the release builds of 12 October 2026 contained no Swiss file, library or symbol, and a test rejects its return. The final store builds are checked again in release qualification.
+- **Earth rotation from 27 February 2027**: positions and events stop at the end of the qualified Earth-rotation range, as above. Extending it needs a newer Earth orientation comparison.
 - **Event callers**. Done in 11-07: one typed observing interface and one provider serve startup, Home, its sheets and the Objects screens, and the coordinate-only calls are gone. A test fails if one of them returns.
 - **Planet centres**: Mars to Pluto use their system barycentres, as above. Centres need supplementary satellite kernels.
 - **Observer height and UT1**. Qualified position, event, observing-night and curve paths use the ground-height and UTC-as-UT1 limits above. No source of verified ellipsoidal height exists yet, so a qualified ground site uses the recorded 0 m assumption, and UT1 is still approximated by UTC.
