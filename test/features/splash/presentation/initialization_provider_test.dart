@@ -6,7 +6,8 @@
 // animation. The OS permission prompt adds no startup timeout: only the
 // acquisition's own outcome ends it. An ephemeris failure is recorded as a
 // limitation and never blocks. Usable latches, so later refreshes cannot send
-// startup back.
+// startup back. Startup loads the kernel through the one typed observing
+// provider (11-07), the same instance every astronomy caller reads.
 // ignore_for_file: cascade_invocations
 import 'dart:async';
 
@@ -47,7 +48,7 @@ class _Gps implements ILocationService {
   void answer(Either<Failure, GeoLocation> result) => calls.last.complete(result);
 }
 
-/// The kernel load waits for the test; every other call is unused here.
+/// The kernel load waits for the test; the typed operations are unused here.
 class _Ephemeris implements IObservingEphemeris {
   final Completer<void> load = Completer<void>();
   int inits = 0;
@@ -89,9 +90,11 @@ void main() {
   late Completer<LaunchResult> warmUp;
   late ProviderContainer container;
 
-  ProviderContainer create() => ProviderContainer(overrides: <Override>[
+  /// [featureName] overrides the ephemeris under the name the astronomy
+  /// callers use instead of the startup name.
+  ProviderContainer create({bool featureName = false}) => ProviderContainer(overrides: <Override>[
         locationServiceProvider.overrideWithValue(gps),
-        observingEphemerisProvider.overrideWithValue(ephemeris),
+        (featureName ? qualifiedObservingEphemerisProvider : observingEphemerisProvider).overrideWithValue(ephemeris),
         geocodingRepositoryProvider.overrideWithValue(_Geocoder()),
         lastLocationStoreProvider.overrideWithValue(_Store()),
         observerClockProvider
@@ -164,6 +167,21 @@ void main() {
     await pumpEventQueue();
     expect(read().usable, isTrue);
     expect(read().limitations, <StartupLimitation>{StartupLimitation.skyData});
+  });
+
+  test('loads the kernel through the one typed provider the astronomy callers read', () async {
+    container.dispose();
+    container = create(featureName: true);
+    container.listen(initializationNotifierProvider, (_, __) {});
+    expect(container.read(observingEphemerisProvider), same(ephemeris));
+    expect(container.read(qualifiedObservingEphemerisProvider), same(ephemeris));
+    expect(ephemeris.inits, 1, reason: 'no second JPL instance is loaded for startup');
+    expect(read().stage, StartupStage.loadingSkyData);
+
+    ephemeris.load.complete();
+    await pumpEventQueue();
+    expect(read().stage, StartupStage.findingLocation);
+    expect(read().limitations, isEmpty);
   });
 
   test('starts its work once, however often it is read', () async {

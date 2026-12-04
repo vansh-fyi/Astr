@@ -42,6 +42,16 @@ class MockIQualifiedObservingEphemeris extends _i1.Mock
   }
 
   @override
+  _i3.Future<void> init() => (super.noSuchMethod(
+        Invocation.method(
+          #init,
+          [],
+        ),
+        returnValue: _i3.Future<void>.value(),
+        returnValueForMissingStub: _i3.Future<void>.value(),
+      ) as _i3.Future<void>);
+
+  @override
   _i3.Future<_i4.AstronomyOutcome<_i4.DailyAstronomyEvents>> dailyEvents({
     required _i5.CelestialBody? body,
     required DateTime? instant,
