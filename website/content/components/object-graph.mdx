@@ -22,7 +22,7 @@ export const meta = {
 
 </DocSection>
 
-<DocSection id="variants" title="Variants" description="Pick a variant with the controls. The preview and both code blocks follow. Rise and set shows the object detail's RISES and SETS above the graph, as the screen stacks them.">
+<DocSection id="variants" title="Variants" description="Graph state and Rise and set use independent, controlled inputs. The preview and both code blocks follow the controls.">
 
 <Playground name="object-graph" />
 
@@ -44,6 +44,8 @@ export const meta = {
 
 <SourceExcerpt file="lib/features/catalog/presentation/providers/visibility_graph_notifier.dart" symbols={["visibilityGraphResultProvider"]} />
 
+<SourceExcerpt file="lib/features/catalog/data/services/visibility_service_impl.dart" symbols={["VisibilityServiceImpl"]} />
+
 <DartExcerpt file="content/flutter/astr_graph.dart" symbols={["AstrGraphFrame", "AstrGraphAxis", "AstrGraphTooltip"]} />
 
 <SourceExcerpt file="lib/features/catalog/presentation/providers/rise_set_provider.dart" symbols={["ObjectEvents", "objectEventsInputKeyProvider", "objectEventsResultProvider", "objectDayMismatch"]} />
@@ -57,7 +59,7 @@ export const meta = {
 <AppObjectGraph variant="altitude" tone="sodium-airglow" />
 <AppObjectGraph objectId="late" horizon />`} />
 
-<ReactExcerpt file="src/components/app/app-object-graph.tsx" symbols={["AppObjectGraph", "HorizonView", "azimuth"]} />
+<ReactExcerpt file="src/components/app/app-object-graph.tsx" symbols={["AppObjectGraph", "objectGraphStatuses", "HorizonView", "azimuth"]} />
 
 <ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AppEventTimes"]} />
 
@@ -66,17 +68,24 @@ export const meta = {
 
 <DocNote>The horizon strip is proposed. It uses the same altitude and a standard azimuth from latitude, declination and hour angle.</DocNote>
 
-**States in the app.** `VisibilityGraphWidget` reads `visibilityGraphStateProvider`, keyed by the object, the place and the observing night. A new place or date shows the loading state in the same frame, with no points from the previous selection, and a minute of the same night recalculates nothing. The graph never waits for weather: the cloud layer joins when this place's hours cover the night, and the caption under the axis reads Cloud forecast loading or Cloud forecast unavailable. The other states are the shared status states inside the plot frame (see [Status](/components/status)):
+`VisibilityGraphWidget` reads `visibilityGraphStateProvider`, keyed by the object, the place, its time zone and effective WGS84 height, and the observing night. A new key shows loading with no points from the previous selection. A refresh for the same key keeps an available plot. A qualified night and object altitude curve are required. The Moon curve, certified events and weather arrive independently. The cloud layer joins when this place's hours cover the night. When it is missing, the caption under the axis reads Cloud forecast loading or Cloud forecast unavailable.
+
+The altitude curve is geometric. The graph places each certified moonrise at its exact time within the plotted interval. The standard event includes the apparent upper limb and a refraction allowance, so the geometric centre may be below 0° at that time. The marker keeps its usual row and does not follow the curve up or down. An indeterminate event supplies no marker. A certified crossing remains eligible when the other event slot or Moon curve cannot be calculated. See [Planets and sky](/planets-sky#method).
+
+The shared [Status](/components/status) occupies the frame when the plot is unavailable.
 
 <DocTable head={["Situation", "In the frame", "Under the frame"]} rows={[
   ["calculating", "Calculating visibility, with the spinner", "nothing"],
-  ["the calculation failed", "Visibility unavailable", "the explanation and Retry; once pressed, the graph is its Loading variant (Calculating visibility) until the answer, with nothing to press twice"],
+  ["the calculation failed and a new attempt can help", "Visibility unavailable", "the explanation and Retry; pressing it returns the graph to Calculating visibility until the answer"],
+  ["the calculation failed and a new attempt would fail again", "Visibility unavailable", "nothing"],
+  ["the requested night crosses an unsupported date", "Date not supported", "nothing"],
+  ["the calculation needs a verified height", "Verified observer height required", "nothing"],
   ["no night (the Sun does not set)", "No night on this date, with the reason", "nothing: it is an answer, so no Retry"],
   ["the entry has no sky position", "Visibility not calculated, with the reason", "nothing: it claims no support and offers no Retry"],
   ["an empty curve", "No visibility data for this night", "nothing"],
 ]} />
 
-The plotted graph keeps its fixed height. A status grows with the text scale, so it stays readable at 200%. The preview on this page shows the data state; the status states themselves are shown live on the Status page, and no new variant was needed.
+The plotted graph keeps its fixed height, axes, legend and scrubber. A status has room to wrap at 200% text. The Graph state control shows a full plot, an object curve on its own, Moon and cloud curves with an indeterminate moonrise, a plot with a single certified moonrise while the Moon curve is unavailable, and each supported, unsupported or failed status. In the failure example, Retry shows the same loading state as a newly selected night.
 
 </DocSection>
 
@@ -128,6 +137,13 @@ The playground's states are controlled examples (its recoverable failure answers
     "deep-space, aurora-green, aurora-pink, sodium-airglow, oxygen-airglow",
     "deep-space",
     "A system colour stop for the curve, peak dot, scrubber and tooltip."
+  ],
+  [
+    "state",
+    "visibilityGraphStateProvider",
+    "ObjectGraphState",
+    "data",
+    "A controlled qualification and availability example. The Flutter widget reads the current input from its provider."
   ],
   [
     "horizon",

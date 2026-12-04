@@ -148,11 +148,11 @@ This is the graph on an object's detail screen, titled Visibility. It answers: *
   rows={[
     ["Cloud (legend CLOUD, space grey fifty at low opacity)", "the hourly cloud forecast as a smooth filled area behind everything, with a stroke", "0% at the bottom, 100% at the top of the plot", "as on the conditions graph"],
     ["Moon (legend MOON, deep space: area at stop 300, line at stop 200)", "the **moon value**: the moon's altitude times its illuminated fraction while it is up, 0 otherwise", "0 at the bottom; a value of 90 reaches 70% of the plot height", "higher means a brighter, higher moon; a thin crescent stays flat even when high"],
-    ["Object (legend OBJECT, the object tone, deep space by default)", "the object's altitude, every 15 minutes", "0° at the bottom; 90° reaches 70% of the plot height", "the higher the line, the less air the light crosses"],
+    ["Object (legend OBJECT, the object tone, deep space by default)", "geometric altitude at 15-minute intervals, including the exact final instant", "0° at the bottom; 90° reaches 70% of the plot height", "the higher the line, the less air the light crosses"],
     ["Peak", "a dot at the highest point inside the window", "as the object", "the best moment for altitude"],
     ["Current position", "a dot on the curve at the current time, by linear interpolation", "as the object", "where the object is right now"],
     ["Now", "a sodium airglow line that fades out downward, with a NOW label", "below the top badge", "the current time"],
-    ["Moonrise (aurora pink)", "a marker with the words MOON RISE", "low in the plot", "when the moon rises"],
+    ["Moonrise (aurora pink)", "a marker with the words MOON RISE at a certified event instant", "low in the plot, on its own label row", "when the Moon reaches its standard rise altitude"],
   ]}
 />
 
@@ -163,13 +163,13 @@ The graph stops at 70% of its height for 90° so that peak and labels have room.
   <AppObjectGraph variant="altitude" tone="sodium-airglow" />
 </Gallery>
 
-Both variants as the app draws them: the full visibility graph above and the single-curve altitude graph below. Move over either to scrub. See [App components](/components/object-graph) for the controls and the horizon view.
+The app uses the full visibility graph above. The single-curve altitude graph below is a website proposal. Move over either to scrub. See [App components](/components/object-graph) for the controls and the horizon view.
 
 **Scrubbing.** Dragging or tapping shows a line, a dot on the curve and a tooltip with the time and the altitude at the nearest 15-minute point, to a tenth of a degree. The graph also refreshes every minute so the Now line and the current-position dot move.
 
-**Calculated but not drawn.** The data also holds "optimal windows": hours when the object is above 30° and the moon value is below 30, and sunrise and sunset times. The code comments call both thresholds arbitrary. The windows are computed and never drawn, so they do not appear anywhere on screen.
+**Calculated but not drawn.** The data retains in-range certified Sun and Moon events. It computes optimal windows from matching object and Moon samples when the object is above 30° and the Moon value is below 30. The windows do not appear on screen.
 
-**The two moon curves.** The conditions graph plots the moon's **altitude**. The object graph plots **altitude times illuminated fraction**. Both are labelled MOON, and they differ for any moon that is not full.
+**The two Moon curves.** The conditions graph plots the Moon's altitude. The Object graph plots altitude times illuminated fraction while the geometric altitude is positive. If a phase sample required for that layer is unavailable, the layer is omitted. A certified moonrise can still appear at its precise in-range time while the altitude of the Moon's centre is below zero. The plot and independent layers remain visible through an optional input's absence or delay.
 
 </DocSection>
 

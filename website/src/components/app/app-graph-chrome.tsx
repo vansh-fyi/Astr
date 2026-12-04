@@ -7,8 +7,9 @@ export function AppGraphHead({ title, legend }: { title: string; legend: ReactNo
   return <div className="app-og-head"><span className="app-title">{title}</span>{legend}</div>;
 }
 
-export function AppGraphFrame({ children, wash, height = F.f144 + F.f89, ref }: { children: ReactNode; wash?: Tone; height?: number; ref?: Ref<HTMLDivElement> }) {
-  return <div ref={ref} className="app-og-plot" style={{ height, ...(wash ? { backgroundImage: `linear-gradient(${stop(TONE_STOP[wash], 5)}, transparent)` } : {}) }}>{children}</div>;
+export function AppGraphFrame({ children, wash, height = F.f144 + F.f89, grow = false, ref }: { children: ReactNode; wash?: Tone; height?: number; grow?: boolean; ref?: Ref<HTMLDivElement> }) {
+  const size: CSSProperties = grow ? { minHeight: height, display: "grid", placeItems: "center" } : { height };
+  return <div ref={ref} className="app-og-plot" style={{ ...size, ...(wash ? { backgroundImage: `linear-gradient(${stop(TONE_STOP[wash], 5)}, transparent)` } : {}) }}>{children}</div>;
 }
 
 export function AppGraphAxis({ labels }: { labels: string[] }) {

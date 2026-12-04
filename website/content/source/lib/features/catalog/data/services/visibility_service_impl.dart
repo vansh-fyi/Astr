@@ -1,153 +1,220 @@
-import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../../../core/error/failure.dart';
+import '../../../astronomy/data/jpl_observing_ephemeris.dart';
+import '../../../astronomy/domain/entities/astronomy_observer_site.dart';
+import '../../../astronomy/domain/entities/astronomy_outcome.dart';
+import '../../../astronomy/domain/entities/celestial_body.dart';
+import '../../../astronomy/domain/entities/moon_phase_info.dart';
+import '../../../astronomy/domain/entities/observing_night.dart';
+import '../../../astronomy/domain/repositories/i_astro_engine.dart';
 import '../../../astronomy/domain/services/i_observing_ephemeris.dart';
-import '../../../context/domain/entities/geo_location.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/graph_point.dart';
-import '../../domain/entities/time_range.dart';
 import '../../domain/entities/visibility_graph_data.dart';
 import '../../domain/services/i_visibility_service.dart';
 
-/// Implementation of visibility service for calculating visibility graph data
 class VisibilityServiceImpl implements IVisibilityService {
+  const VisibilityServiceImpl(this._ephemeris, this._astroEngine);
 
-  const VisibilityServiceImpl(this._astronomyService);
-  final IObservingEphemeris _astronomyService;
+  final IQualifiedObservingEphemeris _ephemeris;
+  final IAstroEngine _astroEngine;
 
   @override
-  Future<Either<Failure, VisibilityGraphData>> calculateVisibility({
+  Future<AstronomyOutcome<List<GraphPoint>>> calculateVisibility({
     required CelestialObject object,
-    required GeoLocation location,
-    required DateTime startTime,
-    DateTime? endTime,
+    required AstronomyObserverSite site,
+    required NightInterval night,
   }) async {
-    try {
-      final Duration duration = endTime != null 
-          ? endTime.difference(startTime) 
-          : const Duration(hours: 12);
-
-      // 1. Calculate Object Trajectory
-      List<GraphPoint> objectCurve;
-      
-      // Check for Ephemeris ID first (Planets, Sun, Moon)
-      if (object.ephemerisId != null) {
-        final CelestialBody? body = _mapToCelestialBody(object);
-        if (body != null) {
-        objectCurve = await _astronomyService.calculateAltitudeTrajectory(
-            body: body,
-            startTime: startTime,
-            lat: location.latitude,
-            long: location.longitude,
-            duration: duration,
-          );
-        } else {
-           return Left(CalculationFailure('Failed to map object with ephemerisId to CelestialBody: ${object.name}'));
-        }
-      } 
-      // Check for RA/Dec (Stars, DSOs)
-      else if (object.ra != null && object.dec != null) {
-        objectCurve = await _astronomyService.calculateFixedObjectTrajectory(
-          ra: object.ra!,
-          dec: object.dec!,
-          startTime: startTime,
-          lat: location.latitude,
-          long: location.longitude,
-          duration: duration,
-        );
-      } else {
-        return Left(CalculationFailure('Unsupported celestial object: ${object.name} (No Ephemeris ID or RA/Dec)'));
-      }
-
-      // 2. Calculate Moon Trajectory
-      final List<GraphPoint> moonCurve = await _astronomyService.calculateMoonTrajectory(
-        startTime: startTime,
-        lat: location.latitude,
-        long: location.longitude,
-        duration: duration,
+    final CelestialBody? body = object.ephemerisId == null
+        ? null
+        : CelestialBody.values.asNameMap()[object.name.toLowerCase()];
+    final double? ra = object.ra;
+    final double? dec = object.dec;
+    if (body == null && (ra == null || dec == null)) {
+      return const AstronomyFailure<List<GraphPoint>>(
+        AstronomyFailureKind.invalidInput,
+        recoverable: false,
       );
-
-      // A short moon curve must not read as "no moonlight".
-      if (moonCurve.length != objectCurve.length) {
-        return const Left(CalculationFailure('Moon trajectory is incomplete for this window.'));
-      }
-
-      // 3. Calculate Optimal Windows
-      // Logic: Object Altitude > 30 AND Moon Interference < 30 (arbitrary threshold, maybe 10?)
-      // Let's use 30 for now as per previous mock logic.
-      const double minObjectAltitude = 30;
-      const double maxMoonInterference = 30;
-      final List<TimeRange> optimalRanges = <TimeRange>[];
-      DateTime? windowStart;
-
-      for (int i = 0; i < objectCurve.length; i++) {
-        final GraphPoint objectPoint = objectCurve[i];
-        // Ensure we have a matching moon point (should be same length)
-        final GraphPoint moonPoint = moonCurve[i];
-        
-        final double objectAlt = objectPoint.value;
-        final double moonInterference = moonPoint.value;
-
-        final bool isOptimal = objectAlt > minObjectAltitude && moonInterference < maxMoonInterference;
-
-        if (isOptimal && windowStart == null) {
-          windowStart = objectPoint.time;
-        } else if (!isOptimal && windowStart != null) {
-          optimalRanges.add(TimeRange(start: windowStart, end: objectPoint.time));
-          windowStart = null;
-        }
-      }
-
-      // Close open window
-      if (windowStart != null) {
-        optimalRanges.add(TimeRange(start: windowStart, end: objectCurve.last.time));
-      }
-
-      // 4. Calculate Sun/Moon Rise/Set Times
-      final Map<String, DateTime?> sunTimes = await _astronomyService.calculateRiseSetTransit(
-        body: CelestialBody.sun,
-        date: startTime,
-        lat: location.latitude,
-        long: location.longitude,
-      );
-      
-      final Map<String, DateTime?> moonTimes = await _astronomyService.calculateRiseSetTransit(
-        body: CelestialBody.moon,
-        date: startTime,
-        lat: location.latitude,
-        long: location.longitude,
-      );
-
-      return Right(VisibilityGraphData(
-        objectCurve: objectCurve,
-        moonCurve: moonCurve,
-        optimalWindows: optimalRanges,
-        sunRise: sunTimes['rise'],
-        sunSet: sunTimes['set'],
-        moonRise: moonTimes['rise'],
-        moonSet: moonTimes['set'],
-      ));
-    } catch (e) {
-      return Left(CalculationFailure('Error calculating visibility: $e'));
     }
+
+    final AstronomyOutcome<AstronomyTrajectory> outcome = body != null
+        ? await _ephemeris.altitudeTrajectory(
+            body: body, start: night.start, end: night.end, site: site)
+        : await _ephemeris.fixedTrajectory(
+            ra: ra!, dec: dec!, start: night.start, end: night.end, site: site);
+    return switch (outcome) {
+      AstronomyComputed<AstronomyTrajectory>(
+        :final AstronomyTrajectory value,
+        :final AstronomyProvenance provenance
+      )
+          when _matchesCurve(
+              value, provenance, site, night.start, night.end, body) =>
+        AstronomyComputed<List<GraphPoint>>(
+            _localPoints(value, site), provenance),
+      AstronomyComputed<AstronomyTrajectory>() =>
+        const AstronomyFailure<List<GraphPoint>>(
+            AstronomyFailureKind.calculation,
+            recoverable: false),
+      AstronomyDateUnsupported<AstronomyTrajectory>(
+        :final AstronomyCoverageLimit limit
+      ) =>
+        AstronomyDateUnsupported<List<GraphPoint>>(limit),
+      AstronomyVerifiedHeightRequired<AstronomyTrajectory>() =>
+        const AstronomyVerifiedHeightRequired<List<GraphPoint>>(),
+      AstronomyFailure<AstronomyTrajectory>(
+        :final AstronomyFailureKind kind,
+        :final bool recoverable,
+        :final Object? cause
+      ) =>
+        AstronomyFailure<List<GraphPoint>>(kind,
+            recoverable: recoverable, cause: cause),
+    };
   }
 
-  CelestialBody? _mapToCelestialBody(CelestialObject object) {
-    final String name = object.name.toLowerCase();
-    switch (name) {
-      case 'sun': return CelestialBody.sun;
-      case 'moon': return CelestialBody.moon;
-      case 'mercury': return CelestialBody.mercury;
-      case 'venus': return CelestialBody.venus;
-      case 'mars': return CelestialBody.mars;
-      case 'jupiter': return CelestialBody.jupiter;
-      case 'saturn': return CelestialBody.saturn;
-      case 'uranus': return CelestialBody.uranus;
-      case 'neptune': return CelestialBody.neptune;
-      case 'pluto': return CelestialBody.pluto;
-      default:
-        return null;
+  @override
+  Future<List<GraphPoint>> moonCurve(
+      {required AstronomyObserverSite site,
+      required DateTime start,
+      required DateTime end}) async {
+    final AstronomyOutcome<AstronomyTrajectory> outcome =
+        await _ephemeris.altitudeTrajectory(
+      body: CelestialBody.moon,
+      start: start,
+      end: end,
+      site: site,
+    );
+    if (outcome is! AstronomyComputed<AstronomyTrajectory> ||
+        !_matchesCurve(outcome.value, outcome.provenance, site, start, end,
+            CelestialBody.moon)) {
+      return const <GraphPoint>[];
     }
+    final List<GraphPoint?> samples = await Future.wait(<Future<GraphPoint?>>[
+      for (final GraphPoint point in _localPoints(outcome.value, site))
+        _illuminatedMoon(point),
+    ]);
+    if (samples.contains(null)) return const <GraphPoint>[];
+    return List<GraphPoint>.unmodifiable(samples.whereType<GraphPoint>());
+  }
+
+  Future<GraphPoint?> _illuminatedMoon(GraphPoint point) async {
+    if (point.value <= 0) return GraphPoint(time: point.time, value: 0);
+    final Either<Failure, MoonPhaseInfo> phase =
+        await _astroEngine.getMoonPhaseInfo(time: point.time.toUtc());
+    return phase.fold((Failure _) => null, (MoonPhaseInfo info) {
+      final double lit = info.illumination;
+      return lit.isFinite && lit >= 0 && lit <= 1
+          ? GraphPoint(time: point.time, value: lit * point.value)
+          : null;
+    });
+  }
+
+  @override
+  Future<VisibilityEventLayer> certifiedEvents({
+    required CelestialBody body,
+    required DateTime instant,
+    required AstronomyObserverSite site,
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    final AstronomyOutcome<DailyAstronomyEvents> outcome;
+    try {
+      outcome = await _ephemeris.dailyEvents(
+          body: body, instant: instant, site: site);
+    } on Object catch (error) {
+      return VisibilityEventLayer(
+          instant,
+          AstronomyFailure<DailyAstronomyEvents>(
+              AstronomyFailureKind.calculation,
+              recoverable: false,
+              cause: error));
+    }
+    if (outcome is! AstronomyComputed<DailyAstronomyEvents>) {
+      return VisibilityEventLayer(instant, outcome);
+    }
+    final DailyAstronomyEvents day = outcome.value;
+    final tz.Location zone = tz.getLocation(site.timeZoneId);
+    final tz.TZDateTime local = tz.TZDateTime.from(instant, zone);
+    final tz.TZDateTime civilStart =
+        tz.TZDateTime(zone, local.year, local.month, local.day);
+    final tz.TZDateTime civilEnd =
+        tz.TZDateTime(zone, local.year, local.month, local.day + 1);
+    if (!_matchesTarget(outcome.provenance, site, body) ||
+        !day.startUtc.isAtSameMomentAs(civilStart) ||
+        !day.endUtc.isAtSameMomentAs(civilEnd)) {
+      return VisibilityEventLayer(
+          instant,
+          const AstronomyFailure<DailyAstronomyEvents>(
+              AstronomyFailureKind.calculation,
+              recoverable: false));
+    }
+    return VisibilityEventLayer(
+        instant,
+        outcome,
+        List<AstronomyCrossing>.unmodifiable(<AstronomyCrossing>[
+          for (final (AstronomyCrossingKind kind, AstronomyEventSlot slot)
+              in <(AstronomyCrossingKind, AstronomyEventSlot)>[
+            (AstronomyCrossingKind.rise, day.rise),
+            (AstronomyCrossingKind.set, day.set),
+          ])
+            if (slot is AstronomyEventCrossings)
+              for (final AstronomyCrossing crossing in slot.crossings)
+                if (crossing.kind == kind &&
+                    !crossing.utc.isBefore(civilStart) &&
+                    crossing.utc.isBefore(civilEnd) &&
+                    !crossing.utc.isBefore(start) &&
+                    !crossing.utc.isAfter(end))
+                  crossing,
+        ]..sort((AstronomyCrossing a, AstronomyCrossing b) =>
+            a.utc.compareTo(b.utc))));
+  }
+
+  bool _matchesTarget(AstronomyProvenance provenance,
+          AstronomyObserverSite site, CelestialBody? target) =>
+      provenance.site == site &&
+      (target == null
+          ? provenance.targetIdentity == AstronomyTargetIdentity.fixedDirection
+          : provenance.targetNaifId == JplObservingEphemeris.naifId(target));
+
+  bool _matchesCurve(
+      AstronomyTrajectory curve,
+      AstronomyProvenance provenance,
+      AstronomyObserverSite site,
+      DateTime start,
+      DateTime end,
+      CelestialBody? target) {
+    if (!_matchesTarget(provenance, site, target) ||
+        !curve.startUtc.isAtSameMomentAs(start) ||
+        !curve.endUtc.isAtSameMomentAs(end) ||
+        curve.step <= Duration.zero) {
+      return false;
+    }
+    if (curve.samples.isEmpty) return true;
+    DateTime expected = curve.startUtc;
+    for (final AstronomyAltitudeSample sample in curve.samples) {
+      if (!sample.utc.isAtSameMomentAs(expected) ||
+          expected.isAfter(curve.endUtc) ||
+          !sample.altitudeDegrees.isFinite ||
+          sample.altitudeDegrees.abs() > 90) {
+        return false;
+      }
+      final DateTime next = expected.add(curve.step);
+      expected = expected.isBefore(curve.endUtc) && next.isAfter(curve.endUtc)
+          ? curve.endUtc
+          : next;
+    }
+    return curve.samples.last.utc.isAtSameMomentAs(curve.endUtc);
+  }
+
+  List<GraphPoint> _localPoints(
+      AstronomyTrajectory curve, AstronomyObserverSite site) {
+    final tz.Location zone = tz.getLocation(site.timeZoneId);
+    return List<GraphPoint>.unmodifiable(<GraphPoint>[
+      for (final AstronomyAltitudeSample sample in curve.samples)
+        GraphPoint(
+            time: tz.TZDateTime.from(sample.utc, zone),
+            value: sample.altitudeDegrees),
+    ]);
   }
 }

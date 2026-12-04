@@ -8,6 +8,7 @@ import { F, GRAPH, T, TONE_STOP, stop, type Tone } from "./tokens";
 import { AppLegend, smooth } from "./app-graphs";
 import { AppGraphHead, AppGraphFrame, AppGraphAxis, AppGraphTooltip } from "./app-graph-chrome";
 import { GraphPill } from "./graph-pill";
+import { AppBusyAction, AppStatus, type StatusKind } from "./app-feedback";
 
 const NOW = 20 * 60 + 15;
 const SPAN = NIGHT_END - NIGHT_START;
@@ -17,6 +18,18 @@ const NOW_TOP = F.f89 - F.f8;
 const HEIGHT = 233;
 
 type Pt = readonly [number, number];
+
+export const objectGraphStatuses = {
+  loading: { kind: "loading", title: "Calculating visibility" },
+  "no-night": { kind: "empty", title: "No night on this date", detail: "The Sun does not set here on this date, so there is no night to plot." },
+  empty: { kind: "empty", title: "No visibility data for this night" },
+  unsupported: { kind: "unavailable", title: "Date not supported" },
+  height: { kind: "unavailable", title: "Verified observer height required" },
+  failed: { kind: "error", title: "Visibility unavailable" },
+  "failed-final": { kind: "error", title: "Visibility unavailable" },
+} satisfies Record<string, { kind: StatusKind; title: string; detail?: string }>;
+
+export type ObjectGraphState = "data" | "curve-only" | "no-marker" | "single-marker" | keyof typeof objectGraphStatuses;
 
 const hour12 = (m: number): string => {
   const h = Math.floor(m / 60) % 24;
@@ -92,16 +105,24 @@ export function AppObjectGraph({
   objectId = "high",
   tone = "deep-space",
   horizon = false,
+  state = "data",
+  onRetry,
 }: {
   variant?: "visibility" | "altitude";
   objectId?: string;
   tone?: Tone;
   horizon?: boolean;
+  state?: ObjectGraphState;
+  onRetry?: () => void;
 }) {
   const [ref, w] = useElementWidth<HTMLDivElement>(560);
   const [scrub, setScrub] = useState<number | null>(null);
   const o = OBJECTS.find((x) => x.id === objectId) ?? OBJECTS[0];
   const full = variant === "visibility";
+  const status = full && state !== "data" && state !== "curve-only" && state !== "single-marker" && state !== "no-marker" ? objectGraphStatuses[state] : undefined;
+  const hasMoon = state === "data" || state === "no-marker";
+  const hasCloud = hasMoon || state === "single-marker";
+  const hasRise = state === "data" || state === "single-marker";
   const color = stop(TONE_STOP[tone]);
   const plotH = full ? HEIGHT : HEIGHT - F.f34;
   const x = (m: number): number => ((m - NIGHT_START) / SPAN) * w;
@@ -127,10 +148,18 @@ export function AppObjectGraph({
   return (
     <div className="app-ui app-og">
       {full && (
-        <AppGraphHead title="Visibility" legend={<AppLegend objectTone={tone} items={[{ label: "OBJECT", kind: "object" }, { label: "MOON", kind: "moon" }, { label: "CLOUD", kind: "cloud" }]} />} />
+        <AppGraphHead title="Visibility" legend={<AppLegend objectTone={tone} items={[{ label: "OBJECT", kind: "object" }, { label: "MOON", kind: "moon" }, ...(hasCloud ? [{ label: "CLOUD", kind: "cloud" }] as const : [])]} />} />
       )}
-      <AppGraphFrame ref={ref} height={HEIGHT} wash={full ? tone : undefined}>
-        <svg viewBox={`0 0 ${w} ${HEIGHT}`} height={HEIGHT} role="img" aria-label={`${o.name} visibility over the night`} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setScrub(null)}>
+      {status ? (
+        <>
+          <AppGraphFrame wash={tone} grow><AppStatus {...status} /></AppGraphFrame>
+          {state === "failed" && onRetry && <div className="app-status">
+            <p className="app-label-sm">The graph could not be calculated for this place and night.</p>
+            <AppBusyAction label="Retry" onClick={onRetry} />
+          </div>}
+        </>
+      ) : <AppGraphFrame ref={ref} height={HEIGHT} wash={full ? tone : undefined}>
+        <svg viewBox={`0 0 ${w} ${HEIGHT}`} height={HEIGHT} role="img" aria-label={`${o.name} visibility over the night${full && hasRise ? `. Moon rise ${clock(MOON_RISE_MINUTES)}` : ""}`} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setScrub(null)}>
           <defs>
             <filter id="og-curve-glow" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation={F.f3} /></filter>
             <linearGradient id="og-cloud" x1="0" x2="0" y1="0" y2="1">
@@ -144,20 +173,26 @@ export function AppObjectGraph({
           </defs>
           {full ? (
             <>
-              <path d={cloudArea} fill="url(#og-cloud)" />
-              <path d={smooth(cloudPts)} fill="none" stroke={stop(GRAPH.cloud, 3)} strokeWidth={F.f2} />
-              <path d={`M0 ${plotH} L${moonLine.slice(1)} L${w} ${plotH} Z`} fill={stop(GRAPH.moon, 4)} />
-              <path d={moonLine} fill="none" stroke={stop(GRAPH.moonLine, 2)} strokeWidth={F.f2} />
+              {hasCloud && <>
+                <path d={cloudArea} fill="url(#og-cloud)" />
+                <path d={smooth(cloudPts)} fill="none" stroke={stop(GRAPH.cloud, 3)} strokeWidth={F.f2} />
+              </>}
+              {hasMoon && <>
+                <path d={`M0 ${plotH} L${moonLine.slice(1)} L${w} ${plotH} Z`} fill={stop(GRAPH.moon, 4)} />
+                <path d={moonLine} fill="none" stroke={stop(GRAPH.moonLine, 2)} strokeWidth={F.f2} />
+              </>}
               <path d={objLine} fill="none" stroke={color} strokeWidth={F.f5} filter="url(#og-curve-glow)" />
               <path d={objLine} fill="none" stroke={color} strokeWidth={F.f3} strokeLinecap="round" strokeLinejoin="round" />
               <g>
                 <circle cx={nowX} cy={objY(alt(NOW))} r={F.f8} fill={color} filter="url(#og-curve-glow)" />
                 <circle cx={nowX} cy={objY(alt(NOW))} r={F.f5} fill={stop(GRAPH.ink)} stroke={color} strokeWidth={F.f3} />
               </g>
-              <line x1={riseX} x2={riseX} y1={plotH} y2={riseY + F.f8} stroke={stop(GRAPH.moonLine, 2)} />
-              <circle cx={riseX} cy={riseY + F.f5} r={F.f8} fill={stop(GRAPH.rise, 3)} />
-              <circle cx={riseX} cy={riseY + F.f5} r={F.f3} fill={stop(GRAPH.rise)} />
-              <GraphPill x={riseX + F.f13} y={riseY + F.f5} text="MOON RISE" color={stop("deep-space-50")} fill={stop(GRAPH.moon, 4)} stroke={stop(GRAPH.moonLine, 3)} />
+              {hasRise && <>
+                <line x1={riseX} x2={riseX} y1={plotH} y2={riseY + F.f8} stroke={stop(GRAPH.moonLine, 2)} />
+                <circle cx={riseX} cy={riseY + F.f5} r={F.f8} fill={stop(GRAPH.rise, 3)} />
+                <circle cx={riseX} cy={riseY + F.f5} r={F.f3} fill={stop(GRAPH.rise)} />
+                <GraphPill x={riseX + F.f13} y={riseY + F.f5} text="MOON RISE" color={stop("deep-space-50")} fill={stop(GRAPH.moon, 4)} stroke={stop(GRAPH.moonLine, 3)} />
+              </>}
               <rect x={nowX - F.f2} y={NOW_TOP} width={F.f3 + F.f1} height={plotH - NOW_TOP} fill="url(#og-now)" filter="url(#og-curve-glow)" />
               <rect x={nowX - F.f1 / 2} y={NOW_TOP} width={F.f1} height={plotH - NOW_TOP} fill="url(#og-now)" />
               <circle className="app-pulse" cx={nowX} cy={NOW_TOP} r={F.f8} fill={stop(GRAPH.now, 2)} />
@@ -192,11 +227,14 @@ export function AppObjectGraph({
         {scrub !== null && (
           <AppGraphTooltip title={clock(mm)} value={`Alt: ${Math.max(0, alt(mm)).toFixed(1)}°`} tone={tone} style={{ left: Math.max(0, Math.min(w - F.f144, scrub * w)) }} />
         )}
-      </AppGraphFrame>
-      {full && (
-        <AppGraphAxis labels={[0, 1, 2, 3, 4].map((i) => hour12(NIGHT_START + (SPAN * i) / 4))} />
+      </AppGraphFrame>}
+      {full && !status && (
+        <>
+          <AppGraphAxis labels={[0, 1, 2, 3, 4].map((i) => hour12(NIGHT_START + (SPAN * i) / 4))} />
+          {!hasCloud && <p className="app-label-sm">Cloud forecast unavailable</p>}
+        </>
       )}
-      {horizon && <HorizonView objectId={objectId} minutes={mm} color={color} />}
+      {horizon && !status && <HorizonView objectId={objectId} minutes={mm} color={color} />}
     </div>
   );
 }
