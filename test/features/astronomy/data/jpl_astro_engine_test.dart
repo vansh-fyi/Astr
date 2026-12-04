@@ -380,4 +380,32 @@ void main() {
         _left(await broken.getPosition(body: CelestialBody.moon, time: DateTime.utc(2026), latitude: 0, longitude: 0)),
         loadFailure);
   });
+
+  test('a malformed kernel stays memoised; a recoverable failure is loaded again (WR-05)', () async {
+    int malformedLoads = 0;
+    final JplAstroEngine malformed = JplAstroEngine(loadKernel: () async {
+      malformedLoads++;
+      throw const FormatException('not an SPK file');
+    });
+    final Matcher finalFailure = isA<AstroCalculationFailure>()
+        .having((AstroCalculationFailure failure) => failure.kind, 'kind', AstronomyFailureKind.kernelLoad)
+        .having((AstroCalculationFailure failure) => failure.recoverable, 'recoverable', isFalse);
+    for (int i = 0; i < 3; i++) {
+      expect(_left(await malformed.getMoonPhaseInfo(time: DateTime.utc(2026))), finalFailure);
+      expect(
+          _left(await malformed.getPosition(
+              body: CelestialBody.moon, time: DateTime.utc(2026), latitude: 0, longitude: 0)),
+          finalFailure);
+    }
+    expect(malformedLoads, 1, reason: 'the malformed asset is read once, not per request');
+
+    int temporaryLoads = 0;
+    final JplAstroEngine temporary = JplAstroEngine(loadKernel: () async {
+      temporaryLoads++;
+      throw StateError('Temporary asset read failure');
+    });
+    await temporary.getMoonPhaseInfo(time: DateTime.utc(2026));
+    await temporary.getMoonPhaseInfo(time: DateTime.utc(2026));
+    expect(temporaryLoads, 2, reason: 'a recoverable failure is forgotten for the next request');
+  });
 }

@@ -33,6 +33,26 @@ class JplAstroEngine implements IAstroEngine, IQualifiedAstroEngine {
 
   final Future<SpkType2> Function() _loadKernel;
   final JplOperationCoverage _coverage;
+  Future<SpkType2>? _kernel;
+
+  /// The same load policy as [JplObservingEphemeris]: every concurrent caller
+  /// shares one load attempt, and only a recoverable failure of that same
+  /// attempt is forgotten, so a Retry loads again while a malformed or
+  /// unsupported kernel stays memoised and is not re-read for every position,
+  /// phase or magnitude request (WR-05).
+  Future<SpkType2> get _ready {
+    final Future<SpkType2>? memoized = _kernel;
+    if (memoized != null) return memoized;
+    // Future.sync also makes synchronously thrown loader failures retryable.
+    final Future<SpkType2> attempt = Future<SpkType2>.sync(_loadKernel);
+    _kernel = attempt;
+    attempt.then<void>((_) {}, onError: (Object error) {
+      if (identical(_kernel, attempt) && _recoverableKernelError(error)) _kernel = null;
+    });
+    return attempt;
+  }
+
+  static bool _recoverableKernelError(Object error) => error is! FormatException && error is! UnsupportedError;
 
   static AstronomyObserverSite _coordinateSite(double latitude, double longitude) => AstronomyObserverSite(
         latitudeDegrees: latitude,
@@ -146,7 +166,7 @@ class JplAstroEngine implements IAstroEngine, IQualifiedAstroEngine {
     }
     final SpkType2 kernel;
     try {
-      kernel = await _loadKernel();
+      kernel = await _ready;
     } on Object catch (error) {
       return Left<Failure, CelestialPosition>(_kernelFailure(error));
     }
@@ -175,7 +195,7 @@ class JplAstroEngine implements IAstroEngine, IQualifiedAstroEngine {
     if (timeLimit != null) return Left<Failure, MoonPhaseInfo>(AstroDateUnsupportedFailure(timeLimit));
     final SpkType2 kernel;
     try {
-      kernel = await _loadKernel();
+      kernel = await _ready;
     } on Object catch (error) {
       return Left<Failure, MoonPhaseInfo>(_kernelFailure(error));
     }
@@ -211,7 +231,7 @@ class JplAstroEngine implements IAstroEngine, IQualifiedAstroEngine {
   static AstroCalculationFailure _kernelFailure(Object error) => AstroCalculationFailure(
         'Could not load the astronomy kernel.',
         AstronomyFailureKind.kernelLoad,
-        recoverable: error is! FormatException && error is! UnsupportedError,
+        recoverable: _recoverableKernelError(error),
         cause: error,
       );
 
