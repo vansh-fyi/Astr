@@ -206,7 +206,7 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     },
   },
   status: {
-    controls: [{ kind: "segment", key: "kind", label: "Kind", options: options("loading", "empty", "offline", "unavailable", "error") }, { kind: "toggle", key: "action", label: "Retry action" }, { kind: "toggle", key: "busy", label: "Retry in progress" }, { kind: "toggle", key: "detail", label: "Detail" }], initial: { kind: "unavailable", action: true, busy: false, detail: true },
+    controls: [{ kind: "segment", key: "kind", label: "Kind", options: options("loading", "empty", "offline", "unavailable", "error") }, { kind: "toggle", key: "action", label: "Retry action" }, { kind: "toggle", key: "busy", label: "Retry in progress", when: (v) => Boolean(v.action) }, { kind: "toggle", key: "detail", label: "Detail" }], initial: { kind: "unavailable", action: true, busy: false, detail: true },
     preview: (v) => <StatusPreview key={`${v.kind}-${v.action}`} values={v} />,
     react: (v) => `<AppStatus kind="${v.kind}" title="${statusTitles[v.kind as StatusKind]}"${v.detail ? ' detail="Try again when a connection is available."' : ""}${v.action ? ` actionLabel="Retry" onAction={retry}${v.busy ? " actionBusy" : ""}` : ""} />`,
     flutter: (v) => `AstrStatus(kind: AstrStatusKind.${v.kind}, title: '${statusTitles[v.kind as StatusKind]}'${v.detail ? ", detail: 'Try again when a connection is available.'" : ""}${v.action ? `, actionLabel: 'Retry', onAction: retry${v.busy ? ", actionBusy: true" : ""}` : ""})`,

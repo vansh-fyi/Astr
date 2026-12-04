@@ -17,10 +17,13 @@ import { AppObjectGraph } from "./app-object-graph";
 import { AppStage, AppCloudBar, AppConditionsCard, AppEventTimes, AppFrame, AppHeroRegion, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type AppTimeValue, type SkyStateKey, moonPhase } from "./app-widgets";
 
 type Opt = { value: string; label?: string };
-type Control =
+/** `when` shows a control only while it can change the preview, such as Retry in progress only in a recoverable
+ * failure; while hidden it holds its initial value, so it never carries over into another state. */
+type Control = (
   | { kind: "segment"; key: string; label: string; options: Opt[] }
   | { kind: "toggle"; key: string; label: string }
-  | { kind: "range"; key: string; label: string; min: number; max: number; step?: number; unit?: string };
+  | { kind: "range"; key: string; label: string; min: number; max: number; step?: number; unit?: string }
+) & { when?: (v: Values) => boolean };
 export type Values = Record<string, string | number | boolean>;
 
 export interface Config {
@@ -589,7 +592,7 @@ const CONFIGS: Record<string, Config> = {
       { kind: "segment", key: "state", label: "State", options: [{ value: "data", label: "Data" }, { value: "loading", label: "Loading" }, { value: "unsupported", label: "Date not supported" }, { value: "failed", label: "Failed, recoverable" }, { value: "failed-final", label: "Failed, not recoverable" }] },
       { kind: "segment", key: "side", label: "Cycle", options: [{ value: "waxing", label: "Waxing" }, { value: "waning", label: "Waning" }] },
       { kind: "range", key: "lit", label: "Illuminated", min: 0, max: 100, unit: "%" },
-      { kind: "toggle", key: "busy", label: "Retry in progress" },
+      { kind: "toggle", key: "busy", label: "Retry in progress", when: (v) => v.state === "failed" },
     ],
     initial: { state: "data", side: "waxing", lit: 85, busy: false },
     // A new choice starts a fresh example, so a recovered Retry does not carry over.
@@ -603,7 +606,7 @@ const CONFIGS: Record<string, Config> = {
       { kind: "range", key: "cloud", label: "Cloud cover", min: 0, max: 100, unit: "%" },
       { kind: "segment", key: "times", label: "Times", options: [{ value: "data", label: "Both events" }, { value: "absent", label: "One crossing" }, { value: "whole-day", label: "Stays above" }, { value: "partial", label: "Indeterminate" }, { value: "two", label: "Two missing" }, { value: "unsupported", label: "Date not supported" }, { value: "height", label: "Height required" }, { value: "failed", label: "Failed, recoverable" }, { value: "failed-final", label: "Failed, not recoverable" }, { value: "loading", label: "Loading" }] },
       { kind: "segment", key: "date", label: "Date", options: [{ value: "today", label: "The place's today" }, { value: "other", label: "Another date" }] },
-      { kind: "toggle", key: "busy", label: "Retry in progress" },
+      { kind: "toggle", key: "busy", label: "Retry in progress", when: (v) => v.times === "failed" },
     ],
     initial: { night: "clear", cloud: 12, times: "data", date: "today", busy: false },
     // A new choice starts a fresh example, so a recovered Retry does not carry over.
@@ -617,7 +620,7 @@ const CONFIGS: Record<string, Config> = {
       { kind: "segment", key: "cause", label: "Cause", options: [{ value: "light", label: "Light" }, { value: "cloud", label: "Cloud" }, { value: "moon", label: "Moon" }, { value: "none", label: "None" }] },
       { kind: "segment", key: "limits", label: "Limitation", options: [{ value: "time", label: "Weather time" }, { value: "place", label: "Unsupported" }, { value: "both", label: "Two" }, { value: "date", label: "Date" }, { value: "height", label: "Height" }, { value: "night", label: "Night" }] },
       { kind: "toggle", key: "bestTime", label: "Best time" },
-      { kind: "toggle", key: "busy", label: "Retry in progress" },
+      { kind: "toggle", key: "busy", label: "Retry in progress", when: (v) => Boolean(heroRetry(v)) },
       { kind: "toggle", key: "region", label: "In Home's hero region" },
     ],
     initial: { state: "data", cause: "light", limits: "time", bestTime: true, busy: false, region: false },
@@ -659,7 +662,7 @@ const CONFIGS: Record<string, Config> = {
       { kind: "toggle", key: "cloud", label: "Cloud cover" },
       { kind: "toggle", key: "prime", label: "Prime view" },
       { kind: "toggle", key: "now", label: "Now" },
-      { kind: "toggle", key: "busy", label: "Retry in progress" },
+      { kind: "toggle", key: "busy", label: "Retry in progress", when: (v) => Boolean(graphNote(v, String(v.curve))?.retry) },
     ],
     initial: { state: "data", rise: "certified", curve: "drawn", cloud: true, prime: true, now: true, busy: false },
     column: true,
@@ -675,7 +678,7 @@ const CONFIGS: Record<string, Config> = {
       { kind: "segment", key: "tone", label: "Highlight", options: TONES },
       { kind: "toggle", key: "horizon", label: "Horizon view" },
       { kind: "segment", key: "times", label: "Rise and set", options: [{ value: "data", label: "Both times" }, { value: "absent", label: "No set" }, { value: "indeterminate", label: "Set unavailable" }, { value: "whole-day", label: "Stays up" }, { value: "loading", label: "Loading" }, { value: "unsupported", label: "Date not supported" }, { value: "height", label: "Height required" }, { value: "failed", label: "Failed, recoverable" }, { value: "failed-final", label: "Failed, not recoverable" }, { value: "no-position", label: "No sky position" }] },
-      { kind: "toggle", key: "busy", label: "Retry in progress" },
+      { kind: "toggle", key: "busy", label: "Retry in progress", when: (v) => v.times === "failed" },
     ],
     initial: { variant: "visibility", object: "high", tone: "deep-space", horizon: false, times: "data", busy: false },
     column: true,
@@ -739,11 +742,17 @@ export function Playground({ name }: { name: string }) {
   if (!config) throw new Error(`No playground for ${name}`);
   const [values, setValues] = useState<Values>(config.initial);
   const [tab, setTab] = useState<"react" | "flutter">("react");
-  const set = (key: string) => (v: string | number | boolean) => setValues((prev) => ({ ...prev, [key]: v }));
+  // A control whose `when` no longer holds goes back to its initial value, so a hidden toggle never stays on.
+  const set = (key: string) => (v: string | number | boolean) =>
+    setValues((prev) => {
+      const next: Values = { ...prev, [key]: v };
+      for (const c of config.controls) if (c.when && !c.when(next)) next[c.key] = config.initial[c.key];
+      return next;
+    });
   return (
     <div className="app-pg">
       <div className="app-pg-controls">
-        {config.controls.map((c) => (
+        {config.controls.filter((c) => !c.when || c.when(values)).map((c) => (
           <ControlRow key={c.key} control={c} value={values[c.key]} onChange={set(c.key)} />
         ))}
       </div>
