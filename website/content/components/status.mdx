@@ -9,15 +9,15 @@ export const meta = {
 <DocSection id="implementation" title="Implementation">
 <CodeTabs labels={["React", "Flutter"]} second={<><DartExcerpt file="content/flutter/astr_feedback.dart" symbols={["AstrStatusKind", "AstrStatus"]} /><DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrBusyAction"]} /></>}>
 <ReactExcerpt file="src/components/app/app-feedback.tsx" symbols={["AppBusyAction", "AppStatus"]} />
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-status", ".app-error-mark", ".app-busy-action", ".app-busy-note"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-status", ".app-error-mark", ".app-busy-action"]} />
 </CodeTabs>
 Offline and stale are normal conditions. Use this component for a missing body. A routine refresh for the same place and time is quiet: usable values stay in their data component with no stale badge, age or Updating label (D-10). Disclose age or context only when it changes what a value means, such as retained content from a previous location. Error has a named exclamation mark, so it remains an error under Red Mode. Retry calls the supplied action; it never invents a successful response.
 
 The busy action is at least one scale wider than the compact button: its minimum width is f89, the next step above f55 on the [Spacing](/spacing) scale, because the compact Retry measures between f55 and f89 and read as too small for a recovery action. This width is a proposal for owner review. Longer labels grow past it and wrap at large text.
 
-**Icon form.** Beside an info pill the busy action is a very small icon instead (owner decision, 4 December 2026): `icon` draws the small [Icon tile](/components/icon-tile) (34, space grey, the `replay` glyph, named Retry) inside the 55 hit target, the same parts as the [Text field](/components/text-field)'s clear button, so a press anywhere in the 55 square retries while the tile stays small. The tile is never drawn busy: once it is pressed, the component that owns it shows its own Loading variant until the answer, which announces Loading (owner decision, 4 December 2026). The sky hero's labelled Retry and the Atmospherics graph's Retry follow the same rule; a Status body keeps the busy button described above. The shared event times (Conditions card, the Atmospherics and celestial sheets, object detail) and the Moon card use it.
+**Icon form.** Beside an info pill the busy action is a very small icon instead (owner decision, 4 December 2026): `icon` draws the small [Icon tile](/components/icon-tile) (34, space grey, the `replay` glyph, named Retry) inside the 55 hit target, the same parts as the [Text field](/components/text-field)'s clear button, so a press anywhere in the 55 square retries while the tile stays small. The shared event times (Conditions card, the Atmospherics and celestial sheets, object detail), the Moon card and the Atmospherics graph use it.
 
-Offer Retry only when retrying can help. Unsupported coverage, such as **Weather unavailable**, has no Retry. While a Retry runs, set `actionBusy`. The button stays in place with its label but is disabled, so a second press cannot submit it again. Assistive technology hears "In progress". The title and detail stay, and the rest of the screen is not replaced or reloaded. A recovered result simply replaces the status. It has no success message or toast. Limitations stay beside the guidance they affect: zero limitations show no status, one shows one, and several stay separate. There is no overall partial-data banner. Long explanations wrap within the measure at 200 % text.
+Offer Retry only when retrying can help. Unsupported coverage, such as **Weather unavailable**, has no Retry. **While a Retry runs there is no separate busy look** (owner decision, 4 December 2026): the component that owns the action shows its own Loading variant until the answer, so the action is gone and cannot be pressed twice, and the spinner announces Loading. For a status body, set `actionBusy`: the status is the spinner alone, with no title, detail or action. The rest of the screen is not replaced or reloaded. A recovered result simply replaces the status, with no success message or toast; if the attempt fails again the status and its Retry return. Limitations stay beside the guidance they affect: zero limitations show no status, one shows one, and several stay separate. There is no overall partial-data banner. Long explanations wrap within the measure at 200 % text.
 
 Location recovery uses the neutral unavailable state, distinct factual cause text
 and a persistent Choose location action. Action labels use the button's
@@ -29,7 +29,7 @@ belong in the wrapping detail; unknown age is not replaced by a fresh timestamp.
   ["kind", "AstrStatusKind", "Loading, empty, offline, unavailable or error."],
   ["title, detail", "title, detail", "Required short title and optional reason."],
   ["actionLabel, onAction", "actionLabel, onAction", "Both supplied for a retry or recovery action."],
-  ["actionBusy", "actionBusy", "The action is running: disabled, announced as in progress. Default false."],
+  ["actionBusy", "actionBusy", "The action is running: the status is the spinner alone (no title, detail or action) until the answer. Default false."],
   ["AppBusyAction describedBy", "none", "React only: the id of the words the action recovers, such as the info pill a Retry sits beside (aria-describedby). Flutter reads the words just before the action."],
   ["AppBusyAction icon", "AstrBusyAction icon", "The icon form: the small space-grey icon tile with this glyph (replay; Flutter CupertinoIcons.arrow_counterclockwise), named by the label, in the 55 hit target. None for the labelled button."],
 ]} /></DocSection>
@@ -37,9 +37,9 @@ belong in the wrapping detail; unknown age is not replaced by a fresh timestamp.
   ["Measure / padding / gap", "--container-f377 / --spacing-f21 / --spacing-f8", "AstrLayout.w377 / AstrSpace.f21 / f8", "Loading and missing-data states throughout the app"],
   ["Title / detail", ".app-heading / .app-label-sm", "AstrText.heading / labelSm", "Every status body"],
   ["Error", "--c-error plus named mark", "AstrRoles.error", "Failures, without hue-only meaning"],
-  ["Busy action", ".app-busy-action / .app-busy-note (--spacing-f1 box and clip)", "AstrBusyAction (Semantics value)", "Retry above the Forecast nights it affects and in status bodies; the sky hero's Retry is the button, but while it runs the hero shows its Loading variant"],
+  ["Busy action", ".app-busy-action", "AstrBusyAction", "Retry above the Forecast nights it affects, in status bodies and in the sky hero; while it runs its component shows its Loading variant"],
   ["Busy action minimum width", "--spacing-f89", "AstrSpace.f89", "Retry in the sky hero, the Atmospherics graph and status bodies (proposal)"],
-  ["Busy action, icon form", ".app-tile.is-sm (--spacing-f34) in .app-hit-target (--spacing-f55), tone space-grey-300; never drawn busy", "AstrGlassTile(size: AstrTileSize.sm, tone: AstrTone.spaceGrey) in AstrHitTarget", "Retry beside the event times' note (Conditions card, Atmospherics and celestial sheets, object detail) and on the Moon card's dimmed moon; while it runs the owner shows its Loading variant"],
+  ["Busy action, icon form", ".app-tile.is-sm (--spacing-f34) in .app-hit-target (--spacing-f55), tone space-grey-300; never drawn busy", "AstrGlassTile(size: AstrTileSize.sm, tone: AstrTone.spaceGrey) in AstrHitTarget", "Retry beside the event times' note (Conditions card, Atmospherics and celestial sheets, object detail), beside the Atmospherics graph's pill and on the Moon card's dimmed moon; while it runs the owner shows its Loading variant"],
 ]} /></DocSection>
 
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">

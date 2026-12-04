@@ -17,13 +17,10 @@ import { AppObjectGraph } from "./app-object-graph";
 import { AppStage, AppCloudBar, AppConditionsCard, AppEventTimes, AppFrame, AppHeroRegion, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type AppTimeValue, type SkyStateKey, moonPhase } from "./app-widgets";
 
 type Opt = { value: string; label?: string };
-/** `when` shows a control only while it can change the preview, such as Retry in progress only in a recoverable
- * failure; while hidden it holds its initial value, so it never carries over into another state. */
-type Control = (
+type Control =
   | { kind: "segment"; key: string; label: string; options: Opt[] }
   | { kind: "toggle"; key: string; label: string }
-  | { kind: "range"; key: string; label: string; min: number; max: number; step?: number; unit?: string }
-) & { when?: (v: Values) => boolean };
+  | { kind: "range"; key: string; label: string; min: number; max: number; step?: number; unit?: string };
 export type Values = Record<string, string | number | boolean>;
 
 export interface Config {
@@ -263,7 +260,7 @@ const graphReact = (v: Values): string => {
   const pill = note.hidden
     ? `  {/* The spinner announces loading; the words are for the eye. */}\n  <span aria-hidden="true"><AppPill info quiet text="${note.text}" /></span>`
     : `  <AppPill info quiet id="graph-note" text="${note.text}"${spoken} />`;
-  const retry = note.retry ? `\n  <AppBusyAction label="Retry" describedBy="graph-note" onClick={retry} />` : "";
+  const retry = note.retry ? `\n  <AppBusyAction label="Retry" icon="replay" describedBy="graph-note" onClick={retry} />` : "";
   return `${frame}\n<div className="app-times-note">\n${pill}${retry}\n</div>`;
 };
 const graphFlutter = (v: Values): string => {
@@ -281,7 +278,7 @@ const graphFlutter = (v: Values): string => {
   if (!note) return frame;
   const spoken = note.spoken ? `, spoken: ${dartString(note.spoken)}` : "";
   const pill = `AstrPill(${dartString(note.text)}, quiet: true, info: true${spoken})`;
-  const retry = note.retry ? `\n    AstrBusyAction(label: 'Retry', onPressed: retry),` : "";
+  const retry = note.retry ? `\n    AstrBusyAction(label: 'Retry', icon: CupertinoIcons.arrow_counterclockwise, onPressed: retry),` : "";
   return `${frame}\nWrap(\n  alignment: WrapAlignment.center,\n  crossAxisAlignment: WrapCrossAlignment.center,\n  spacing: AstrSpace.f13,\n  runSpacing: AstrSpace.f13,\n  children: <Widget>[\n    ${note.hidden ? `// The spinner announces loading; the words are for the eye.\n    ExcludeSemantics(child: ${pill}),` : `${pill},`}${retry}\n  ],\n)`;
 };
 
@@ -318,7 +315,7 @@ function ConditionsGraphPreview({ v }: { v: Values }) {
           ) : (
             <AppPill info quiet id={noteId} text={note.text} spoken={note.spoken} />
           )}
-          {note.retry && <AppBusyAction label="Retry" describedBy={noteId} onClick={() => setRetrying(true)} />}
+          {note.retry && <AppBusyAction label="Retry" icon="replay" describedBy={noteId} onClick={() => setRetrying(true)} />}
         </div>
       )}
     </div>
@@ -730,17 +727,11 @@ export function Playground({ name }: { name: string }) {
   if (!config) throw new Error(`No playground for ${name}`);
   const [values, setValues] = useState<Values>(config.initial);
   const [tab, setTab] = useState<"react" | "flutter">("react");
-  // A control whose `when` no longer holds goes back to its initial value, so a hidden toggle never stays on.
-  const set = (key: string) => (v: string | number | boolean) =>
-    setValues((prev) => {
-      const next: Values = { ...prev, [key]: v };
-      for (const c of config.controls) if (c.when && !c.when(next)) next[c.key] = config.initial[c.key];
-      return next;
-    });
+  const set = (key: string) => (v: string | number | boolean) => setValues((prev) => ({ ...prev, [key]: v }));
   return (
     <div className="app-pg">
       <div className="app-pg-controls">
-        {config.controls.filter((c) => !c.when || c.when(values)).map((c) => (
+        {config.controls.map((c) => (
           <ControlRow key={c.key} control={c} value={values[c.key]} onChange={set(c.key)} />
         ))}
       </div>

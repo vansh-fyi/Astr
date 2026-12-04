@@ -600,12 +600,12 @@
 .app-readout-meter > i { display: block; height: 100%; background: var(--c-accent); box-shadow: var(--glow); }
 .app-status { display: grid; justify-items: center; gap: var(--spacing-f8); padding: var(--spacing-f21); max-width: var(--container-f377); text-align: center; }
 .app-status p { margin: 0; }
-/* A local busy action (status, sky hero): the button is disabled while the action runs; the In progress note is for assistive technology only. Its icon form, the Retry beside an info pill (event times, moon card), is the small space-grey .app-tile in the same 55 hit target; while it runs its component shows its Loading variant instead. */
+/* A local retry or recovery action (status, sky hero, graphs): the labelled button, or its icon form beside an info pill (the small space-grey .app-tile in the same 55 hit target). It has no busy look: while it runs, its component shows its Loading variant. */
 .app-busy-action { display: inline-flex; position: relative; }
 /* One scale wider than the compact button (spacing.mdx: f55 to f89), a proposal for owner review. */
 .app-busy-action .app-button { min-width: var(--spacing-f89); justify-content: center; }
-/* Read by assistive technology, never drawn: the busy note, and a pill's spoken words. */
-.app-busy-note, .app-sr-only { position: absolute; width: var(--spacing-f1); height: var(--spacing-f1); overflow: hidden; clip-path: inset(var(--spacing-f1)); white-space: nowrap; }
+/* Read by assistive technology, never drawn: a pill's spoken words. */
+.app-sr-only { position: absolute; width: var(--spacing-f1); height: var(--spacing-f1); overflow: hidden; clip-path: inset(var(--spacing-f1)); white-space: nowrap; }
 .app-error-mark { color: var(--c-error); font-weight: 700; }
 .app-toast { display: flex; align-items: center; gap: var(--spacing-f8); max-width: var(--container-f377); padding: var(--spacing-f13) var(--spacing-f21); border-radius: calc(var(--radius-f34) * 2); border: var(--spacing-f1) solid var(--hair-strong); background: var(--sheen), var(--fill); backdrop-filter: blur(var(--spacing-f13)); }
 .app-toast-message { flex: 1; min-width: 0; overflow-wrap: anywhere; }

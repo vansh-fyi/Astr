@@ -87,7 +87,8 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
   Widget build(BuildContext context) {
     final CurrentInput<VisibilityGraphData> sky =
         ref.watch(visibilityGraphStateProvider(widget.objectId));
-    // Retry is running: the same key reloads while its limitation stays.
+    // Retry is running: the graph is exactly its Loading variant until the
+    // answer, with no separate busy look (owner decision, 4 December 2026).
     final bool retrying =
         sky.hasError && ref.watch(visibilityGraphResultProvider(widget.objectId)).isLoading;
     final CurrentInput<List<HourlyForecast>> weather =
@@ -113,7 +114,7 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
         : math.max(AstrGraph.height,
             MediaQuery.textScalerOf(context).scale(AstrGraph.height));
     Widget body;
-    if (sky.isLoading) {
+    if (sky.isLoading || retrying) {
       body = const AstrStatus(
           kind: AstrStatusKind.loading, title: 'Calculating visibility');
     } else if (sky.hasError) {
@@ -142,13 +143,12 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
                       label: 'CLOUD', kind: AstrLegendKind.cloud),
               ])),
           AstrGraphFrame(wash: widget.tone, height: frameHeight, child: body),
-          if (sky.hasError && canRetryCalculation(sky.error)) ...<Widget>[
+          if (sky.hasError && !retrying && canRetryCalculation(sky.error)) ...<Widget>[
             Text(_problemDetail(sky.error),
                 textAlign: TextAlign.center, style: AstrText.labelSm),
             Align(
                 child: AstrBusyAction(
                     label: 'Retry',
-                    busy: retrying,
                     onPressed: () => ref
                         .invalidate(visibilityGraphResultProvider(widget.objectId)))),
           ],

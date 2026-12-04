@@ -9,32 +9,33 @@ import type { Tone } from "./tokens";
 export type StatusKind = "loading" | "empty" | "offline" | "unavailable" | "error";
 
 /** A compact glass action for a local retry or recovery, at least one scale
- * wider than the compact button (see .app-busy-action). While busy it keeps
- * its place and label but is disabled, so a second press cannot submit again,
- * and it announces that it is in progress; it never promises a result.
- * `describedBy` points the button at the words it recovers, such as the info
- * pill it sits beside. With `icon` it is the small icon tile instead (34, in
- * space grey, named by `label`) inside the 55 hit target, as the text field's
- * clear button is: the Retry beside an info pill uses the `replay` glyph. The
- * components that draw it (event times, moon card) show their Loading variant
- * while it runs, so the tile is never drawn busy. */
-export function AppBusyAction({ label, busy = false, onClick, describedBy, icon }: { label: string; busy?: boolean; onClick: () => void; describedBy?: string; icon?: GlyphName }) {
-  return <span className="app-busy-action" aria-busy={busy || undefined}>
+ * wider than the compact button (see .app-busy-action); it never promises a
+ * result. `describedBy` points the button at the words it recovers, such as
+ * the info pill it sits beside. With `icon` it is the small icon tile instead
+ * (34, in space grey, named by `label`) inside the 55 hit target, as the text
+ * field's clear button is: the Retry beside an info pill uses the `replay`
+ * glyph. It has no busy look: once it is pressed, the component that owns it
+ * shows its own Loading variant until the answer, so it is gone and cannot be
+ * pressed twice (owner decision, 4 December 2026). */
+export function AppBusyAction({ label, onClick, describedBy, icon }: { label: string; onClick: () => void; describedBy?: string; icon?: GlyphName }) {
+  return <span className="app-busy-action">
     <AppHitTarget>
       {icon
-        ? <AppIconTile glyph={icon} size="sm" tone="space-grey" label={label} describedBy={describedBy} disabled={busy} onClick={busy ? undefined : onClick} />
-        : <AppButton variant="glass" size="sm" wrapLabel describedBy={describedBy} disabled={busy} onClick={busy ? undefined : onClick}>{label}</AppButton>}
+        ? <AppIconTile glyph={icon} size="sm" tone="space-grey" label={label} describedBy={describedBy} onClick={onClick} />
+        : <AppButton variant="glass" size="sm" wrapLabel describedBy={describedBy} onClick={onClick}>{label}</AppButton>}
     </AppHitTarget>
-    {busy && <span className="app-busy-note" role="status">In progress</span>}
   </span>;
 }
 
+/** A named data state with an optional action. While the action runs (`actionBusy`) the status is the spinner alone,
+ * with no title, detail or action, so nothing can be pressed twice; the spinner announces Loading. */
 export function AppStatus({ kind, title, detail, actionLabel, onAction, actionBusy = false }: { kind: StatusKind; title: string; detail?: string; actionLabel?: string; onAction?: () => void; actionBusy?: boolean }) {
+  if (actionBusy) return <div className="app-ui app-status" role="status"><AppSpinner /></div>;
   return <div className="app-ui app-status" role="status">
     {kind === "loading" && <AppSpinner />}
     {kind === "error" && <span className="app-error-mark" aria-label="Error">!</span>}
     <p className="app-heading">{title}</p>{detail && <p className="app-label-sm">{detail}</p>}
-    {onAction && actionLabel && <AppBusyAction label={actionLabel} busy={actionBusy} onClick={onAction} />}
+    {onAction && actionLabel && <AppBusyAction label={actionLabel} onClick={onAction} />}
   </div>;
 }
 

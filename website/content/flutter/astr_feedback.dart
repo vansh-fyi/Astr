@@ -28,9 +28,9 @@ class AstrStatus extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
 
-  /// The action is running: the button stays in place but is disabled, so a
-  /// second tap cannot submit it again, and it announces "In progress". The
-  /// title and detail stay; nothing promises a result.
+  /// The action is running: the status is the spinner alone, with no title,
+  /// detail or action, until the answer, so nothing can be pressed twice; the
+  /// spinner announces loading. Nothing promises a result.
   final bool actionBusy;
   @override
   Widget build(BuildContext context) => Center(
@@ -41,7 +41,9 @@ class AstrStatus extends StatelessWidget {
             child: Column(
                 mainAxisSize: MainAxisSize.min,
                 spacing: AstrSpace.f8,
-                children: <Widget>[
+                children: actionBusy
+                    ? const <Widget>[AstrSpinner()]
+                    : <Widget>[
                   if (kind == AstrStatusKind.loading) const AstrSpinner(),
                   if (kind == AstrStatusKind.error) const _AstrErrorMark(),
                   Text(title,
@@ -54,10 +56,7 @@ class AstrStatus extends StatelessWidget {
                     Text(detail!,
                         textAlign: TextAlign.center, style: AstrText.labelSm),
                   if (actionLabel != null && onAction != null)
-                    AstrBusyAction(
-                        label: actionLabel!,
-                        busy: actionBusy,
-                        onPressed: onAction!),
+                    AstrBusyAction(label: actionLabel!, onPressed: onAction!),
                 ])),
       ));
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Config, Values } from "./playground";
 import { AppButton, AppIconTile } from "./app-icons";
 import { AppChoiceGroup, AppHitTarget, AppFocusRing, AppHourlyList, AppListRow, AppPill, AppPressable, AppRatingBars, AppReadout, AppReadoutGrid, AppScreen, AppScreenHeader, AppSectionHeader, AppSpinner, AppTheme, type AppHour, type ReadoutState, type SpinnerShape } from "./app-foundations";
@@ -9,7 +9,7 @@ import { AppGraphChrome } from "./app-graph-chrome";
 import { AppConditionsGraph, AppLegend, type LegendKind } from "./app-graphs";
 import { AppNightCalendarPreview } from "./app-night-calendar";
 import { AppStartup } from "./app-widgets";
-import { dartTone, TONE_LABEL, type Tone } from "./tokens";
+import { dartTone, TIME, TONE_LABEL, type Tone } from "./tokens";
 
 const tones = Object.entries(TONE_LABEL).map(([value, label]) => ({ value, label }));
 const options = (...values: string[]) => values.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }));
@@ -105,10 +105,19 @@ function FeedbackPreview({ name, values }: { name: string; values: Values }) {
   </div>;
 }
 
+/**
+ * A pressed example Retry is the spinner alone for TIME.f144 (a stand-in for the action, not a motion step), then the
+ * status returns so it can be pressed again.
+ */
 function StatusPreview({ values }: { values: Values }) {
-  const [retried, setRetried] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  useEffect(() => {
+    if (!retrying) return;
+    const reply = window.setTimeout(() => setRetrying(false), TIME.f144);
+    return () => window.clearTimeout(reply);
+  }, [retrying]);
   const kind = values.kind as StatusKind;
-  return <AppStatus kind={kind} title={retried ? "Retry requested" : statusTitles[kind]} detail={values.detail ? "Try again when a connection is available." : undefined} actionLabel={values.action ? "Retry" : undefined} actionBusy={Boolean(values.busy)} onAction={values.action ? () => setRetried(true) : undefined} />;
+  return <AppStatus kind={kind} title={statusTitles[kind]} detail={values.detail ? "Try again when a connection is available." : undefined} actionLabel={values.action ? "Retry" : undefined} actionBusy={retrying} onAction={values.action ? () => setRetrying(true) : undefined} />;
 }
 
 const legendItems: { label: string; kind: LegendKind }[] = [
@@ -206,10 +215,10 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     },
   },
   status: {
-    controls: [{ kind: "segment", key: "kind", label: "Kind", options: options("loading", "empty", "offline", "unavailable", "error") }, { kind: "toggle", key: "action", label: "Retry action" }, { kind: "toggle", key: "busy", label: "Retry in progress", when: (v) => Boolean(v.action) }, { kind: "toggle", key: "detail", label: "Detail" }], initial: { kind: "unavailable", action: true, busy: false, detail: true },
+    controls: [{ kind: "segment", key: "kind", label: "Kind", options: options("loading", "empty", "offline", "unavailable", "error") }, { kind: "toggle", key: "action", label: "Retry action" }, { kind: "toggle", key: "detail", label: "Detail" }], initial: { kind: "unavailable", action: true, detail: true },
     preview: (v) => <StatusPreview key={`${v.kind}-${v.action}`} values={v} />,
-    react: (v) => `<AppStatus kind="${v.kind}" title="${statusTitles[v.kind as StatusKind]}"${v.detail ? ' detail="Try again when a connection is available."' : ""}${v.action ? ` actionLabel="Retry" onAction={retry}${v.busy ? " actionBusy" : ""}` : ""} />`,
-    flutter: (v) => `AstrStatus(kind: AstrStatusKind.${v.kind}, title: '${statusTitles[v.kind as StatusKind]}'${v.detail ? ", detail: 'Try again when a connection is available.'" : ""}${v.action ? `, actionLabel: 'Retry', onAction: retry${v.busy ? ", actionBusy: true" : ""}` : ""})`,
+    react: (v) => `<AppStatus kind="${v.kind}" title="${statusTitles[v.kind as StatusKind]}"${v.detail ? ' detail="Try again when a connection is available."' : ""}${v.action ? ` actionLabel="Retry" onAction={retry} actionBusy={retrying}` : ""} />`,
+    flutter: (v) => `AstrStatus(kind: AstrStatusKind.${v.kind}, title: '${statusTitles[v.kind as StatusKind]}'${v.detail ? ", detail: 'Try again when a connection is available.'" : ""}${v.action ? `, actionLabel: 'Retry', onAction: retry, actionBusy: retrying` : ""})`,
   },
   toast: {
     controls: [{ kind: "segment", key: "kind", label: "Kind", options: options("info", "error") }, { kind: "toggle", key: "long", label: "Long text" }, { kind: "range", key: "duration", label: "Duration", min: 3, max: 5, unit: " s" }], initial: { kind: "info", long: false, duration: 3 }, column: true,
