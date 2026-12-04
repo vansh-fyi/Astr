@@ -1,14 +1,14 @@
 # B6/D2: replace Swiss Ephemeris
 
-Status, 2026-10-12: **the app runs on the JPL chain and Swiss Ephemeris is removed** from code and dependencies (see [App wiring and Swiss removal](#app-wiring-and-swiss-removal--2026-10-12)). The owner approved bundling unmodified DE442s with barycentres for Mars to Pluto. Release-artifact inspection, typed event outcomes in the interface and the open policies (UT1 = UTC, height 0, event altitudes) remain. The history below records how each layer was validated.
+Status, 2026-12-04: **the app runs on the JPL chain and Swiss Ephemeris is removed** from code, dependencies and the 2026-10-12 release artifacts (see [App wiring and Swiss removal](#app-wiring-and-swiss-removal--2026-10-12)). The owner approved bundling unmodified DE442s with barycentres for Mars to Pluto. Phase 11 adopted the event altitudes (D-05), the qualified 0 m WGS84 fallback (D-09) and UT1 = UTC (D-11) within the domains below, and every observing caller now reads one typed, site-qualified interface. The [Phase 11 acceptance record](#phase-11-acceptance-record--2026-12-04) gives the reproduced evidence and the limits that remain. The history below records how each layer was validated.
 
 ## Current code inventory
 
 | Surface | Boundary / backend | Remaining requirement |
 | --- | --- | --- |
-| Home sky verdict, observing night, highlight times | `observingEphemerisProvider` returns `JplObservingEphemeris` as `IObservingEphemeris` | Typed event outcomes in the interface; observer height |
-| Catalogue rise/set, visibility graph | Same interface; fixed objects use the RA/Dec path | Frame/epoch/proper motion for catalogue objects; typed event absence |
-| Astronomy state and forecasts | `astroEngineProvider` returns `JplAstroEngine` as `IAstroEngine` | Converge with `IObservingEphemeris` |
+| Home sky verdict, observing night, highlight times | `observingEphemerisProvider`, the same provider object as `qualifiedObservingEphemerisProvider`, returns `JplObservingEphemeris` as `IQualifiedObservingEphemeris` (11-07) | None for the typed outcomes and site height (11-01 to 11-07). No source of verified ellipsoidal height exists yet, so ground sites use the recorded 0 m assumption |
+| Catalogue rise/set, visibility graph | Same interface; fixed objects use `fixedDailyEvents` and `fixedTrajectory` on stored J2000 directions (11-05, 11-12) | Proper motion, parallax and epoch for catalogue objects |
+| Astronomy state and forecasts | `astroEngineProvider` returns `JplAstroEngine` as `IAstroEngine`; `qualifiedAstroEngineProvider` exposes its site-aware `getPositionForSite` and the geocentric `getMoonPhaseInfo` | Converge `IAstroEngine` with the observing interface |
 | Observing-night selection | `observingNightFrom` / `observingNightAt` in `domain/logic/observing_night_logic.dart` | None; scripted edge cases run against it |
 | Swiss backend, platform shims, `AstroEngineImpl`, `legacy_swiss_body.dart` | Deleted | — |
 | Packaging | `sweph` removed from `pubspec.yaml`, lockfiles, Pods and plugin registrants; DE442s bundled as an asset | Inspect release artifacts (below) |
@@ -139,6 +139,31 @@ The same daily certification handles a stored fixed J2000 direction at −34′.
 ### Qualified trajectory boundary
 
 Sampled altitude curves for bodies and stored fixed directions use the same site, height, time and kernel checks as the qualified events. A curve covers its whole requested interval with a final sample exactly at the end. A curve that crosses a time-scale, Earth-rotation or target-segment limit is unsupported, and one failed or non-finite sample fails the curve. The curves add no new reference comparison. Body samples come from the position chain covered by the [position qualification ledger](data/astronomy-phase-11-qualification.json) for the ten solar-system targets. Fixed-direction samples use the direction path whose −34′ crossings the event ledger checks. That ledger does not compare the directions themselves. A recoverable kernel load failure clears only that attempt, and concurrent successful callers share one load. [Runtime contract](runtime-contracts.md#phase-11-trajectories-and-kernel-retry).
+
+## Phase 11 acceptance record — 2026-12-04
+
+**Reproduction.** Both Phase 11 references were regenerated on 2026-12-04 from verified inputs and match the committed fixtures byte for byte. The inputs were the bundled DE442s (32,701,440 bytes, SHA-256 `54d97562…323c`), `naif0012.tls`, `pck00011.tpc`, the dated NAIF Earth-orientation kernel `earth_000101_270227_261201.bpc` (5,172,224 bytes, SHA-256 `28a5b236…f882`) and the USNO `finals2000A.all` revision of 2026-11-26 (SHA-256 `341b5234…cfe4`). Each matched the hash recorded in the fixture. The environment was Python 3.14.6 with SpiceyPy 8.2.0 (CSPICE N0067), NumPy 2.5.4 and PyERFA 2.0.1.5, installed offline from wheels whose SHA-256 matched both the [README](../scripts/ephemeris/README.md#phase-11-position-reference) pins and the official PyPI digests. Both generators ran with `--verify-finals`. Fixture digests: position `ace473dc…fca1`, events `c00279b0…5a77`. The Dart validators then reproduced every number in the [position ledger](data/astronomy-phase-11-qualification.json) and the [event ledger](data/astronomy-phase-11-event-qualification.json) exactly.
+
+**Source limitation found during reproduction.** NAIF published `earth_000101_270301_261203.bpc` on 2026-12-03 and withdrew the pinned `earth_000101_270227_261201.bpc`. Its URL and its comment file now return HTTP 404, and the Internet Archive holds no copy. The reproduction used a locally preserved copy whose bytes match the pinned hash. The fixture keeps the original URL, byte count and SHA-256, so a substituted file is rejected rather than silently used. A later regeneration needs that preserved copy. A newer kernel changes the reference and must be qualified as a new comparison.
+
+**Typed routes against the references.** The comparisons above exercise the engine chain. The app's public typed calls are checked against the same fixtures in the Flutter suite:
+
+- `getPositionForSite` on `JplAstroEngine`, for all 720 position cases at the reference's verified height, within the 20″ measured and 25″ predicted limits. The coordinate route with the assumed 0 m height stays within 25″ (`jpl_astro_engine_test.dart`).
+- `dailyEvents` through `qualifiedObservingEphemerisProvider`, for every named-target civil and grazing day covering all ten NAIF targets. The test checks kinds, the 30-second timing allowance, absence, whole-day states and the indeterminate Arctic grazing day.
+- `observingNightForSite` for the 25-hour London frame and `fixedDailyEvents` for the Quito fixed direction (5 seconds). Polar topology, a missing height, cutoffs inside the day and the across-DST civil day are covered separately (`jpl_observing_ephemeris_test.dart`).
+
+**What the agreement supports.** Every comparison uses the same unmodified DE442s for both sides. It shows that the Dart site geometry, Earth rotation, light time, aberration and horizon search agree with independently implemented CSPICE geometry within the stated limits. It is model comparison, not observational validation. It says nothing about the accuracy of DE442s itself, the refraction convention, terrain, or what an observer sees at the horizon.
+
+| Operation | Supported UTC range (end excluded) | Height | Measured against limit |
+| --- | --- | --- | --- |
+| Topocentric direction (`getPositionForSite`) | 2000-01-01 to 2027-02-27, plus DE442s reception and emission | Verified WGS84 from −600 to 10,000 m, or the recorded 0 m ground-site assumption | 8.84″ of 20″ (verified height), 9.99″ of 25″ (0 m), 0.43″ of 1″ with IERS UT1 |
+| Daily rise and set (`dailyEvents`, `fixedDailyEvents`) | as above, over the observer's half-open civil day | as above | 0.40 s at the reference height and 0.52 s at 0 m, both of 30 s; 0.12 s of 5 s ordinary; 4.25 s of 25 s near grazing |
+| Observing night, trajectories | as above, for the whole frame or interval | as above | No new comparison; built on the two rows above |
+| Geocentric Moon phase (`getMoonPhaseInfo`) | 1972-01-01 to 2027-07-01, plus DE442s | Not used | Illumination within 1e-6 of CSPICE `phaseq` (earlier checkpoint) |
+
+**Unsupported or unresolved, as the app reports it.** Dates outside the rows above are a typed unsupported date. The Earth-rotation end, 27 February 2027, falls 85 days after this record, so from that date every topocentric position, event, night and curve reads Date not supported until a newer Earth-orientation qualification ships. Heights outside the fallback domain need a verified height, and no source of verified ellipsoidal height exists yet. In the UTC and fallback-height comparisons two Arctic grazing windows stayed indeterminate, and the app keeps such slots indeterminate instead of inventing a time. Mars to Pluto use their system barycentres (offset at most 0.11″). Fixed directions use stored J2000 coordinates without proper motion or parallax.
+
+**Not run in this record.** No simulator, physical-device or release-artifact run was made. Release timing and memory on a phone remain Phase 20 evidence. The 2026-10-12 release-artifact inspection is the latest evidence that no Swiss code ships. Since then the boundary test and a search of the tracked platform and dependency files found no Swiss import, dependency or symbol.
 
 ## Required acceptance sequence
 

@@ -31,15 +31,15 @@ H3 geospatial indexing
   Uber H3, Apache-2.0, through the h3_flutter package. https://h3geo.org/
 
 --------------------------------------------------------------------------------
-Transitional dependency (not Apache-2.0)
+Removed dependency (not Apache-2.0)
 --------------------------------------------------------------------------------
 
 Swiss Ephemeris, through the sweph package
   Astrodienst AG (Dieter Koch and Alois Treindl). Licensed AGPL-3.0, or under a paid Professional License.
   https://www.astro.com/swisseph/
-  The app currently depends on sweph. Binaries that include it are subject to the AGPL-3.0, which conflicts
-  with distributing the whole app under Apache-2.0. It is being replaced by an implementation built on JPL
-  ephemerides (decision D5). Do not publish a store build that includes sweph.
+  Removed on 2026-10-12 and replaced by the JPL DE442s chain below (decision D5). The app no longer
+  depends on sweph; the 2026-10-12 release builds contained no Swiss file, library or symbol, and a test
+  rejects any sweph import or dependency. Do not publish a store build that includes sweph.
 
 --------------------------------------------------------------------------------
 Files in this repository that are not licensed under Apache-2.0
@@ -71,9 +71,10 @@ ERFA-derived Earth orientation (lib/core/engine/ephemeris/earth_orientation.dart
   A Dart port of ERFA 2.0.1 functions eraNut00b, eraPfw06, eraObl06, eraFw2m, eraEra00 and eraGmst06,
   from https://github.com/liberfa/erfa (tag v2.0.1 archive SHA-256
   d5469fbd0b212b3c7270c1da15c9bd82f37da9218fc89627f98283d27b416cbf). ERFA is derived from the IAU SOFA
-  library; this port is not SOFA and is not endorsed by the IAU or the SOFA Board. Experimental and not
-  yet wired to the app; once it ships in binaries, this notice must also reach the app's licence
-  registry. ERFA licence, reproduced in full:
+  library; this port is not SOFA and is not endorsed by the IAU or the SOFA Board. Wired to the app since
+  2026-10-12 (JplObservingEphemeris and JplAstroEngine), so it ships in app binaries. The app's licence
+  registry (lib/main.dart) does not yet carry this notice; clause 2 below requires it before a store
+  build is published. ERFA licence, reproduced in full:
 
   Copyright (C) 2013-2021, NumFOCUS Foundation.
   All rights reserved.
@@ -130,7 +131,9 @@ ERFA-derived Earth orientation (lib/core/engine/ephemeris/earth_orientation.dart
   SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Visual magnitudes (lib/core/engine/ephemeris/visual_magnitude.dart)
-  Formulas ported from Astronomy Engine 2.1.19 (https://github.com/cosinekitty/astronomy). Licence:
+  Formulas ported from Astronomy Engine 2.1.19 (https://github.com/cosinekitty/astronomy). Shipped in app
+  binaries through JplAstroEngine since 2026-10-12; the app's licence registry does not yet carry this
+  notice either. Licence:
 
   MIT License
 
