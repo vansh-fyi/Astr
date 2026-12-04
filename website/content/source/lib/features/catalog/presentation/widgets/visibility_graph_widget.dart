@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -29,7 +29,9 @@ import 'visibility_graph_painter.dart';
 /// The graph follows the shared place and date: a new selection is loading in
 /// the first frame, never the previous selection's points. It never waits for
 /// weather: the cloud layer joins when this place's hours cover the night, and
-/// the caption says why it is missing otherwise.
+/// the caption says why it is missing otherwise. A missing Moon curve or
+/// moonrise keeps its own outcome: one info pill under the axis names it,
+/// with Retry beside it only for a recoverable curve failure (WR-01).
 class VisibilityGraphWidget extends ConsumerStatefulWidget {
   const VisibilityGraphWidget(
       {super.key, required this.objectId, this.tone = AstrTone.deepSpace});
@@ -117,6 +119,7 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
             !hour.time.isAfter(
                 data.objectCurve.last.time.add(const Duration(hours: 1))));
     final bool showGraph = hasCurve && !sky.isLoading && !sky.hasError;
+    final ({String text, bool retry})? note = showGraph ? moonNote(data) : null;
     // The plotted graph keeps its fixed height. A status grows with the text
     // scale instead, so it stays readable at 200 %.
     final double frameHeight = showGraph
@@ -168,6 +171,24 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
             AstrGraphAxis(
                 labels: _buildTimeLabels(
                     data.objectCurve.first.time, data.objectCurve.last.time)),
+            // One plain pill for what the Moon layer is missing, with Retry
+            // beside it only when a new attempt can help.
+            if (note != null)
+              Wrap(
+                  alignment: WrapAlignment.center,
+                  runAlignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AstrSpace.f13,
+                  runSpacing: AstrSpace.f13,
+                  children: <Widget>[
+                    AstrPill(note.text, quiet: true, info: true),
+                    if (note.retry)
+                      AstrBusyAction(
+                          label: 'Retry',
+                          icon: CupertinoIcons.arrow_counterclockwise,
+                          onPressed: () =>
+                              retryVisibilityMoonCurve(ref, widget.objectId)),
+                  ]),
             // Weather is a separate input: say whether it is still coming or
             // could not cover this night.
             if (!hasCloud)
@@ -178,6 +199,37 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
                   style: AstrText.labelSm),
           ],
         ]);
+  }
+
+  /// The one note under a plotted graph, or null when the Moon layer is
+  /// complete or still loading. It uses the Conditions graph's words: the
+  /// curve's limitation, then each date whose moonrise is unknown, joined
+  /// with a middle dot. The object's rise and set cells are not the Moon's,
+  /// so both of the night's dates are named here.
+  static ({String text, bool retry})? moonNote(VisibilityGraphData data) {
+    final List<String> parts = <String>[];
+    bool retry = false;
+    switch (data.moonLayer) {
+      case null:
+      case AstronomyComputed<List<GraphPoint>>():
+        break;
+      case AstronomyDateUnsupported<List<GraphPoint>>():
+        parts.add('Moon altitude not supported for this date');
+      case AstronomyVerifiedHeightRequired<List<GraphPoint>>():
+        parts.add('Moon altitude needs a verified observer height');
+      case AstronomyFailure<List<GraphPoint>>(:final bool recoverable):
+        parts.add('Moon altitude unavailable');
+        retry = recoverable;
+    }
+    final DateTime? first = data.night?.start;
+    for (final VisibilityEventLayer day in data.moonDays) {
+      if (day.riseSettled) continue;
+      parts.add(first != null && day.instant.isAtSameMomentAs(first)
+          ? 'Moonrise unavailable before midnight'
+          : 'Moonrise unavailable after midnight');
+    }
+    if (parts.isEmpty) return null;
+    return (text: parts.join(' · '), retry: retry);
   }
 
   /// The graph's local limitation, inside the documented frame. A failure's

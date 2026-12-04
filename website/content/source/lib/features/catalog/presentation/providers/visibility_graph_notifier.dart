@@ -135,9 +135,10 @@ typedef _EventInput = ({
   DateTime instant
 });
 
-final AutoDisposeFutureProviderFamily<List<GraphPoint>, _LayerInput>
-    _moonCurveProvider =
-    FutureProvider.autoDispose.family<List<GraphPoint>, _LayerInput>(
+final AutoDisposeFutureProviderFamily<AstronomyOutcome<List<GraphPoint>>,
+        _LayerInput> _moonCurveProvider =
+    FutureProvider.autoDispose
+        .family<AstronomyOutcome<List<GraphPoint>>, _LayerInput>(
   (Ref ref, _LayerInput input) =>
       ref.watch(visibilityServiceProvider).moonCurve(
             site: input.site,
@@ -186,25 +187,66 @@ final AutoDisposeProviderFamily<CurrentInput<VisibilityGraphData>, String>
       if (start.day != end.day) end
     ];
 
+    // A loading day is left out; an errored day keeps a failed outcome, so
+    // the graph can name it instead of dropping it (WR-01).
     List<VisibilityEventLayer> events(CelestialBody body) =>
         List<VisibilityEventLayer>.unmodifiable(<VisibilityEventLayer>[
           for (final DateTime day in days)
-            if (ref
-                    .watch(_crossingsProvider(
-                        (interval: interval, body: body, instant: day)))
-                    .valueOrNull
+            if (_settledDay(
+                    day,
+                    ref.watch(_crossingsProvider(
+                        (interval: interval, body: body, instant: day))))
                 case final VisibilityEventLayer layer)
               layer,
         ]);
 
+    // A Retry reloads the curve with its previous value still attached: it
+    // is loading until the answer, so neither the old outcome nor its pill
+    // shows meanwhile.
+    final AsyncValue<AstronomyOutcome<List<GraphPoint>>> moon =
+        ref.watch(_moonCurveProvider(interval));
+    final AstronomyOutcome<List<GraphPoint>>? moonLayer = moon.isLoading
+        ? null
+        : moon.hasError
+            ? AstronomyFailure<List<GraphPoint>>(
+                AstronomyFailureKind.calculation,
+                recoverable: false,
+                cause: moon.error)
+            : moon.valueOrNull;
+
     return CurrentInput<VisibilityGraphData>.ready(
         requiredPlot.key,
         plot.withLayers(
-          moonCurve: ref.watch(_moonCurveProvider(interval)).valueOrNull ??
-              const <GraphPoint>[],
+          moonLayer: moonLayer,
           sunDays: events(CelestialBody.sun),
           moonDays: events(CelestialBody.moon),
         ),
         availability: requiredPlot.availability);
   },
 );
+
+VisibilityEventLayer? _settledDay(
+    DateTime day, AsyncValue<VisibilityEventLayer> layer) {
+  if (layer.isLoading) return null;
+  if (layer.hasError) {
+    return VisibilityEventLayer(
+        day,
+        AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.calculation,
+            recoverable: false, cause: layer.error));
+  }
+  return layer.valueOrNull;
+}
+
+/// Runs the plotted night's Moon curve again, for a recoverable failure.
+/// The object curve, the cloud and the certified markers stay. A press while
+/// it reloads does nothing.
+void retryVisibilityMoonCurve(WidgetRef ref, String objectId) {
+  final NightInterval? night =
+      ref.read(visibilityGraphStateProvider(objectId)).value?.night;
+  final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
+  if (night == null || site == null) return;
+  final _LayerInput interval =
+      (site: site, start: night.start.toUtc(), end: night.end.toUtc());
+  if (ref.read(_moonCurveProvider(interval)).isLoading) return;
+  ref.invalidate(_moonCurveProvider(interval));
+}

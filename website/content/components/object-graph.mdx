@@ -59,7 +59,7 @@ export const meta = {
 <AppObjectGraph variant="altitude" tone="sodium-airglow" />
 <AppObjectGraph objectId="late" horizon />`} />
 
-<ReactExcerpt file="src/components/app/app-object-graph.tsx" symbols={["AppObjectGraph", "objectGraphStatuses", "HorizonView", "azimuth"]} />
+<ReactExcerpt file="src/components/app/app-object-graph.tsx" symbols={["AppObjectGraph", "objectGraphStatuses", "objectGraphNotes", "HorizonView", "azimuth"]} />
 
 <ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AppEventTimes"]} />
 
@@ -85,7 +85,22 @@ The shared [Status](/components/status) occupies the frame when the plot is unav
   ["an empty curve", "No visibility data for this night", "nothing"],
 ]} />
 
-The plotted graph keeps its fixed height, axes, legend and scrubber. A status has room to wrap at 200% text. The Graph state control shows a full plot, an object curve on its own, Moon and cloud curves with an indeterminate moonrise, a plot with a single certified moonrise while the Moon curve is unavailable, and each supported, unsupported or failed status. In the failure example, Retry shows the same loading state as a newly selected night.
+The plotted graph keeps its fixed height, axes, legend and scrubber. A status has room to wrap at 200% text.
+
+On a plotted night, each Moon layer keeps its own outcome, as on the [Conditions graph](/components/conditions-graph). A missing layer never hides the object curve, the cloud or another certified marker, and it never reads as "no Moon interference". The axis and the legend stay, MOON included, and one quiet info [Pill](/components/pill) under the axis says what is missing, in the Conditions graph's words. When several things are missing, they share the pill, joined with a middle dot. While a layer loads, nothing is drawn in its place and the pill does not mention it.
+
+<DocTable head={["The Moon layer", "On the plot", "The pill under the axis", "Retry"]} rows={[
+  ["the curve and every date's moonrise are certified", "the Moon area and the rise markers", "none", "no"],
+  ["the curve is not supported for the night's dates", "no Moon area", "Moon altitude not supported for this date", "no"],
+  ["the curve needs a verified height", "no Moon area", "Moon altitude needs a verified observer height", "no"],
+  ["the curve failed and a new attempt can help", "no Moon area", "Moon altitude unavailable", "yes: the small replay icon beside the pill; once pressed, the curve is loading (no area, no pill) until the answer"],
+  ["the curve failed and would fail again", "no Moon area", "Moon altitude unavailable", "no"],
+  ["a date's moonrise is unknown: unsupported, height-limited, failed or indeterminate", "no marker for that date; another date's certified rise stays", "Moonrise unavailable before midnight (the night's first date) or after midnight (its second)", "no"],
+]} />
+
+Without a Moon curve there are no best-viewing windows, so a missing curve never leaves a moonless window. The object detail's rise and set cells are the object's own, not the Moon's, so the pill names a missing moonrise on either date. A date's moonrise counts as known when its day is complete, or when it already gave a certified rise inside the night; a confirmed absence on a complete day is known too. The pill is separate from the cloud caption, which stays as it is.
+
+The Graph state control shows a full plot, an object curve on its own, Moon and cloud curves with an indeterminate moonrise after midnight, a plot with a single certified moonrise while the Moon curve failed for good, a recoverable Moon curve failure with its Retry, and each supported, unsupported or failed status. In the plot failure example, Retry shows the same loading state as a newly selected night.
 
 </DocSection>
 

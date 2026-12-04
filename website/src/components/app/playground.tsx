@@ -13,7 +13,7 @@ import { AppGraphFrame } from "./app-graph-chrome";
 import { AppBusyAction } from "./app-feedback";
 import { AppPill } from "./app-foundations";
 import { MOON_RISE_MINUTES } from "@/lib/viz-data";
-import { AppObjectGraph, objectGraphStatuses, type ObjectGraphState } from "./app-object-graph";
+import { AppObjectGraph, isPlotted, objectGraphNotes, objectGraphStatuses, type ObjectGraphState } from "./app-object-graph";
 import { AppStage, AppCloudBar, AppConditionsCard, AppEventTimes, AppFrame, AppHeroRegion, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type AppTimeValue, type SkyStateKey, moonPhase } from "./app-widgets";
 
 type Opt = { value: string; label?: string };
@@ -212,8 +212,8 @@ function ObjectGraphPreview({ v }: { v: Values }) {
         <AppPill text="UTC+5:30" quiet />
       </div>
       <AppObjectGraph variant={v.variant as "visibility" | "altitude"} objectId={String(v.object)} tone={tone(v)} horizon={Boolean(v.horizon)}
-        state={retryingGraph ? "loading" : v.graph as ObjectGraphState}
-        onRetry={v.graph === "failed" ? () => setRetryingGraph(true) : undefined} />
+        state={retryingGraph ? (v.graph === "moon-failed" ? "moon-loading" : "loading") : v.graph as ObjectGraphState}
+        onRetry={v.graph === "failed" || v.graph === "moon-failed" ? () => setRetryingGraph(true) : undefined} />
     </>
   );
 }
@@ -221,13 +221,16 @@ function ObjectGraphPreview({ v }: { v: Values }) {
 function objectGraphFlutter(v: Values): string {
   if (v.variant === "altitude") return "// Altitude-only view is proposed; the app uses VisibilityGraphWidget.\nVisibilityGraphWidget(objectId: 'jupiter')";
   const graph = v.graph as ObjectGraphState;
-  const status = graph !== "data" && graph !== "curve-only" && graph !== "single-marker" && graph !== "no-marker" ? objectGraphStatuses[graph] : undefined;
+  const status = isPlotted(graph) ? undefined : objectGraphStatuses[graph];
+  const note = isPlotted(graph) ? objectGraphNotes[graph] : undefined;
+  const pill = note ? `// Pill under the axis: ${note.text}${note.retry ? ", with the small replay Retry beside it" : ""}.\n` : "";
   const fixture = status
     ? `// Graph result: ${status.title}${graph === "failed" ? " (recoverable; Retry switches to Loading)" : ""}.\n`
     : graph === "curve-only" ? "// Object curve available; optional layers pending or unavailable.\n"
-    : graph === "single-marker" ? "// Object curve and one certified moonrise; Moon curve unavailable.\n"
-    : graph === "no-marker" ? "// Certified curves and cloud forecast; moonrise indeterminate.\n" : "";
-  return `${fixture}VisibilityGraphWidget(\n  objectId: '${v.object}',\n${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""})${v.horizon ? "\n// Horizon view: proposed, not in the app yet." : ""}`;
+    : graph === "single-marker" ? "// Object curve and one certified moonrise; Moon curve failed, not recoverable.\n"
+    : graph === "moon-failed" ? "// Object curve, cloud and moonrise; Moon curve failed, recoverable.\n"
+    : graph === "no-marker" ? "// Certified curves and cloud forecast; the second date's moonrise indeterminate.\n" : "";
+  return `${fixture}${pill}VisibilityGraphWidget(\n  objectId: '${v.object}',\n${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""})${v.horizon ? "\n// Horizon view: proposed, not in the app yet." : ""}`;
 }
 
 /**
@@ -678,14 +681,14 @@ const CONFIGS: Record<string, Config> = {
       { kind: "segment", key: "object", label: "Object", options: [{ value: "high", label: "High object" }, { value: "low", label: "Low object" }, { value: "late", label: "Late riser" }] },
       { kind: "segment", key: "tone", label: "Highlight", options: TONES },
       { kind: "toggle", key: "horizon", label: "Horizon view" },
-      { kind: "segment", key: "graph", label: "Graph state", options: [{ value: "data", label: "Full plot" }, { value: "curve-only", label: "Curve only" }, { value: "no-marker", label: "Moonrise unavailable" }, { value: "single-marker", label: "Single moonrise" }, { value: "loading", label: "Calculating" }, { value: "no-night", label: "No night" }, { value: "empty", label: "Empty curve" }, { value: "unsupported", label: "Date not supported" }, { value: "height", label: "Height required" }, { value: "failed", label: "Recoverable failure" }, { value: "failed-final", label: "Final failure" }] },
+      { kind: "segment", key: "graph", label: "Graph state", options: [{ value: "data", label: "Full plot" }, { value: "curve-only", label: "Curve only" }, { value: "no-marker", label: "Moonrise unavailable" }, { value: "single-marker", label: "Single moonrise" }, { value: "moon-failed", label: "Moon curve failed" }, { value: "loading", label: "Calculating" }, { value: "no-night", label: "No night" }, { value: "empty", label: "Empty curve" }, { value: "unsupported", label: "Date not supported" }, { value: "height", label: "Height required" }, { value: "failed", label: "Recoverable failure" }, { value: "failed-final", label: "Final failure" }] },
       { kind: "segment", key: "times", label: "Rise and set", options: [{ value: "data", label: "Both times" }, { value: "absent", label: "No set" }, { value: "indeterminate", label: "Set unavailable" }, { value: "whole-day", label: "Stays up" }, { value: "loading", label: "Loading" }, { value: "unsupported", label: "Date not supported" }, { value: "height", label: "Height required" }, { value: "failed", label: "Failed, recoverable" }, { value: "failed-final", label: "Failed, not recoverable" }, { value: "no-position", label: "No sky position" }] },
     ],
     initial: { variant: "visibility", object: "high", tone: "deep-space", horizon: false, times: "data", graph: "data" },
     column: true,
     // A new choice starts a fresh example, so a pressed Retry does not carry over.
     preview: (v) => <ObjectGraphPreview key={`${v.times}-${v.graph}`} v={v} />,
-    react: (v) => `${objectTimesReact(v)}\n<AppObjectGraph${attrs([["variant", v.variant, "visibility"], ["objectId", v.object, "high"], ["tone", v.tone, "deep-space"], ["horizon", v.horizon], ["state", v.graph, "data"]])}${v.graph === "failed" ? " onRetry={retryGraph}" : ""} />`,
+    react: (v) => `${objectTimesReact(v)}\n<AppObjectGraph${attrs([["variant", v.variant, "visibility"], ["objectId", v.object, "high"], ["tone", v.tone, "deep-space"], ["horizon", v.horizon], ["state", v.graph, "data"]])}${v.graph === "failed" || v.graph === "moon-failed" ? " onRetry={retryGraph}" : ""} />`,
     flutter: (v) => `${objectTimesFlutter(v)}\n${objectGraphFlutter(v)}`,
   },
   "cloud-cover-graph": {

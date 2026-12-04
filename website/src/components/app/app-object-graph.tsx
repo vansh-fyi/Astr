@@ -9,6 +9,7 @@ import { AppLegend, smooth } from "./app-graphs";
 import { AppGraphHead, AppGraphFrame, AppGraphAxis, AppGraphTooltip } from "./app-graph-chrome";
 import { GraphPill } from "./graph-pill";
 import { AppBusyAction, AppStatus, type StatusKind } from "./app-feedback";
+import { AppPill } from "./app-foundations";
 
 const NOW = 20 * 60 + 15;
 const SPAN = NIGHT_END - NIGHT_START;
@@ -29,7 +30,22 @@ export const objectGraphStatuses = {
   "failed-final": { kind: "error", title: "Visibility unavailable" },
 } satisfies Record<string, { kind: StatusKind; title: string; detail?: string }>;
 
-export type ObjectGraphState = "data" | "curve-only" | "no-marker" | "single-marker" | keyof typeof objectGraphStatuses;
+/**
+ * The plotted states. Each optional Moon layer keeps its own outcome: a missing one is said in the one info pill under
+ * the axis, with the same words as the Conditions graph, and Retry beside it only for a recoverable curve failure.
+ * "moon-loading" is the recoverable Moon failure while its Retry runs: no curve and no pill until the answer.
+ */
+const PLOTTED = ["data", "curve-only", "no-marker", "single-marker", "moon-failed", "moon-loading"] as const;
+type PlottedState = (typeof PLOTTED)[number];
+export type ObjectGraphState = PlottedState | keyof typeof objectGraphStatuses;
+export const isPlotted = (state: ObjectGraphState): state is PlottedState => (PLOTTED as readonly string[]).includes(state);
+
+/** The pill under a plot: what the plot is missing from the Moon, and whether a new attempt can help. */
+export const objectGraphNotes: Partial<Record<PlottedState, { text: string; retry?: boolean }>> = {
+  "no-marker": { text: "Moonrise unavailable after midnight" },
+  "single-marker": { text: "Moon altitude unavailable" },
+  "moon-failed": { text: "Moon altitude unavailable", retry: true },
+};
 
 const hour12 = (m: number): string => {
   const h = Math.floor(m / 60) % 24;
@@ -119,10 +135,11 @@ export function AppObjectGraph({
   const [scrub, setScrub] = useState<number | null>(null);
   const o = OBJECTS.find((x) => x.id === objectId) ?? OBJECTS[0];
   const full = variant === "visibility";
-  const status = full && state !== "data" && state !== "curve-only" && state !== "single-marker" && state !== "no-marker" ? objectGraphStatuses[state] : undefined;
+  const status = full && !isPlotted(state) ? objectGraphStatuses[state] : undefined;
+  const note = full && isPlotted(state) ? objectGraphNotes[state] : undefined;
   const hasMoon = state === "data" || state === "no-marker";
-  const hasCloud = hasMoon || state === "single-marker";
-  const hasRise = state === "data" || state === "single-marker";
+  const hasCloud = hasMoon || state === "single-marker" || state === "moon-failed" || state === "moon-loading";
+  const hasRise = state === "data" || state === "single-marker" || state === "moon-failed" || state === "moon-loading";
   const color = stop(TONE_STOP[tone]);
   const plotH = full ? HEIGHT : HEIGHT - F.f34;
   const x = (m: number): number => ((m - NIGHT_START) / SPAN) * w;
@@ -231,6 +248,10 @@ export function AppObjectGraph({
       {full && !status && (
         <>
           <AppGraphAxis labels={[0, 1, 2, 3, 4].map((i) => hour12(NIGHT_START + (SPAN * i) / 4))} />
+          {note && <div className="app-times-note">
+            <AppPill id="og-note" text={note.text} quiet info />
+            {note.retry && onRetry && <AppBusyAction label="Retry" icon="replay" describedBy="og-note" onClick={onRetry} />}
+          </div>}
           {!hasCloud && <p className="app-label-sm">Cloud forecast unavailable</p>}
         </>
       )}
