@@ -818,6 +818,28 @@ void main() {
     expect(day.value.peakAltitudeUtc!.hour, 11, reason: 'local noon at Greenwich, early December');
   });
 
+  test('a culmination minutes after midnight is the day peak, not an edge sample (WR-02)', () async {
+    // A direction on the equator that crosses the Greenwich meridian at about
+    // 00:03 UTC on 1 December 2023, and again at about 23:59. Its highest
+    // 10-minute sample is an edge of the day, yet the day holds the
+    // culmination: the peak is found, never left null.
+    final DateTime midnight = DateTime.utc(2023, 12);
+    final AstronomyComputed<DailyAstronomyEvents> day = await sut.fixedDailyEvents(
+      ra: 70.043,
+      dec: 0,
+      instant: DateTime.utc(2023, 12, 1, 12),
+      site: _greenwich,
+    ) as AstronomyComputed<DailyAstronomyEvents>;
+    expect(day.value.isComplete, isTrue);
+    final DateTime? peak = day.value.peakAltitudeUtc;
+    expect(peak, isNotNull);
+    final Duration fromStart = peak!.difference(midnight);
+    final Duration toEnd = midnight.add(const Duration(days: 1)).difference(peak);
+    expect(fromStart < const Duration(minutes: 10) || toEnd < const Duration(minutes: 10), isTrue,
+        reason: 'the culmination near a day edge, at $peak');
+    expect(fromStart > Duration.zero && toEnd > Duration.zero, isTrue);
+  });
+
   test('altitude curves are the validated chain sampled every 15 minutes', () async {
     final DateTime start = DateTime.utc(2026, 7, 15, 20);
     const AstronomyObserverSite sydney = AstronomyObserverSite(

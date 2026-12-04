@@ -265,24 +265,54 @@ class JplObservingEphemeris implements IObservingEphemeris {
     );
   }
 
-  /// Highest point in the window, refined by golden-section search around the
-  /// highest 10-minute sample. Null when the highest point is at an edge.
+  /// The day's culmination: the highest local altitude maximum strictly inside
+  /// the window, refined by golden-section search.
+  ///
+  /// Every 10-minute sample that rises from the one before and does not fall
+  /// to the one after (an edge sample against its one neighbour) is refined
+  /// between the samples beside it, so a culmination minutes after the start
+  /// or before the end is still the peak, and a day with two culminations
+  /// keeps the higher one (WR-02). A refinement that settles on the window's
+  /// edge is the slope of a culmination outside the day, not a peak. Null when
+  /// the day holds no maximum inside it, or a sample is not finite.
   static DateTime? _peakAltitude(double Function(DateTime) altitude, DateTime start, DateTime end) {
     const Duration step = Duration(minutes: 10);
-    DateTime best = start;
-    double bestAlt = altitude(start);
-    if (!bestAlt.isFinite) return null;
-    for (DateTime t = start.add(step); !t.isAfter(end); t = t.add(step)) {
+    const Duration edge = Duration(seconds: 1);
+    final List<DateTime> times = <DateTime>[
+      for (DateTime t = start; t.isBefore(end); t = t.add(step)) t,
+      end,
+    ];
+    final List<double> altitudes = <double>[];
+    for (final DateTime t in times) {
       final double a = altitude(t);
       if (!a.isFinite) return null;
-      if (a > bestAlt) {
-        best = t;
-        bestAlt = a;
+      altitudes.add(a);
+    }
+    DateTime? best;
+    double bestAltitude = double.negativeInfinity;
+    final int last = times.length - 1;
+    for (int i = 0; i <= last; i++) {
+      final bool rising = i == 0 || altitudes[i] > altitudes[i - 1];
+      final bool notFalling = i == last || altitudes[i] >= altitudes[i + 1];
+      if (!rising || !notFalling) continue;
+      final (DateTime, double)? peak =
+          _refineMaximum(altitude, times[i == 0 ? 0 : i - 1], times[i == last ? last : i + 1]);
+      if (peak == null) return null;
+      final (DateTime time, double peakAltitude) = peak;
+      if (time.difference(start) <= edge || end.difference(time) <= edge) continue;
+      if (peakAltitude > bestAltitude) {
+        best = time;
+        bestAltitude = peakAltitude;
       }
     }
-    if (best == start || !best.add(step).isBefore(end)) return null;
-    double lo = best.subtract(step).microsecondsSinceEpoch.toDouble();
-    double hi = best.add(step).microsecondsSinceEpoch.toDouble();
+    return best;
+  }
+
+  /// The highest point between [from] and [to] by golden-section search to
+  /// one second, with its altitude. Null when a sample is not finite.
+  static (DateTime, double)? _refineMaximum(double Function(DateTime) altitude, DateTime from, DateTime to) {
+    double lo = from.microsecondsSinceEpoch.toDouble();
+    double hi = to.microsecondsSinceEpoch.toDouble();
     const double ratio = 0.6180339887498949;
     DateTime time(double us) => DateTime.fromMicrosecondsSinceEpoch(us.round(), isUtc: true);
     while (hi - lo > 1e6) {
@@ -297,7 +327,9 @@ class JplObservingEphemeris implements IObservingEphemeris {
         hi = m2;
       }
     }
-    return time((lo + hi) / 2);
+    final DateTime peak = time((lo + hi) / 2);
+    final double peakAltitude = altitude(peak);
+    return peakAltitude.isFinite ? (peak, peakAltitude) : null;
   }
 
   @override
