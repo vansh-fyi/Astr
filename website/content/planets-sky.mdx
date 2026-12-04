@@ -102,7 +102,7 @@ Only a complete day can establish that a rise or set is absent, or that the body
 
 `altitudeTrajectory` and `fixedTrajectory` sample geometric altitude every 15 minutes from the requested start, with the last sample exactly at the requested end. They use the same site, height and time policy as the daily events. A curve is a claim about its whole interval: both ends must lie inside the UTC–TAI and Earth-rotation ranges and inside the target's ephemeris segments. Otherwise the result is an unsupported date with its limit, and nothing is sampled. A curve is never shortened or partly filled. If one sample fails or is not a finite number, the whole curve fails with that cause. The rise and set markers are separate: a curve that crosses a limit does not remove a rise or set that `dailyEvents` confirmed on the supported part of the day.
 
-The curves add no new reference comparison. Body samples come from the position chain checked above, and fixed directions use the path whose crossings the event check covers. The coordinate-only curve calls that the Objects screens still use are compatibility projections of these. They keep the old 15-minute grid and fail when the typed curve is unavailable.
+The curves add no new reference comparison. Body samples come from the position chain checked above, and fixed directions use the path whose crossings the event check covers. Every screen reads these typed curves: the coordinate-only curve calls and their compatibility projections were removed in 11-07.
 
 The app loads the ephemeris once and shares it between concurrent requests. If a load fails for a reason that may pass, such as a read error, only that attempt is forgotten, and the next request loads it again. A malformed file is not read again, and Retry is not offered. An unsupported date, invalid input or a required height is answered before any load, so retrying cannot change it.
 
@@ -112,7 +112,7 @@ The app loads the ephemeris once and shares it between concurrent requests. If a
 
 Times are shown in the observed place's time zone. Home's cards, the Atmospherics sheet, its graph and hourly rows, and the celestial sheet all format through `observerTime`. The time-zone database resolves local midnight and daylight saving shifts. Altitudes are geometric, without refraction.
 
-The site-aware position and daily event APIs use the shared observer's coordinates and a source-verified WGS84 ellipsoidal height when available. They accept verified heights from −600 m to 10,000 m. They can assume 0 m for a qualified ground site and record the assumption in the result. The weather-height and current device data do not supply a verified ellipsoidal height. The observer's coordinates, effective height and source determine whether a previous topocentric result still applies. The typed curves take the same site. Since 11-11 every Home night fact (the Conditions graph, the sky verdict, the night facts, the Prime View, the highlights and the darkness) reads one typed night and typed curves on this site, keyed by the coordinates, the time zone and the effective height and source. The Objects screens' curves still use the coordinate-only calls, with the ground-site policy, until they migrate.
+The site-aware position and daily event APIs use the shared observer's coordinates and a source-verified WGS84 ellipsoidal height when available. They accept verified heights from −600 m to 10,000 m. They can assume 0 m for a qualified ground site and record the assumption in the result. The weather-height and current device data do not supply a verified ellipsoidal height. The observer's coordinates, effective height and source determine whether a previous topocentric result still applies. The typed curves take the same site. Since 11-11 every Home night fact (the Conditions graph, the sky verdict, the night facts, the Prime View, the highlights and the darkness) reads one typed night and typed curves on this site, keyed by the coordinates, the time zone and the effective height and source. The Objects screens read the same typed night, curves and daily events on this site (since 11-12).
 
 </DocSection>
 
@@ -183,9 +183,9 @@ Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU 
 <DocSection id="target" title="What is still open">
 
 - **Release builds**: the Android and iOS release artifacts must still be inspected to confirm that no Swiss code or data remains.
-- **Event callers**. The shared observing provider offers typed daily events and observing nights. Screen migration is in progress.
+- **Event callers**. Done in 11-07: one typed observing interface and one provider serve startup, Home, its sheets and the Objects screens, and the coordinate-only calls are gone. A test fails if one of them returns.
 - **Planet centres**: Mars to Pluto use their system barycentres, as above. Centres need supplementary satellite kernels.
-- **Observer height and UT1**. Qualified position, event, observing-night and curve paths use the ground-height and UTC-as-UT1 limits above. Home's night facts use the typed calls since 11-11; the Objects screens' curves still use the coordinate-only compatibility calls.
+- **Observer height and UT1**. Qualified position, event, observing-night and curve paths use the ground-height and UTC-as-UT1 limits above. No source of verified ellipsoidal height exists yet, so a qualified ground site uses the recorded 0 m assumption, and UT1 is still approximated by UTC.
 - **Small bodies and satellites** (planned): orbital elements from the JPL Small-Body Database and the Minor Planet Center, advanced as two-body orbits; satellites from CelesTrak data with SGP4.
 
 </DocSection>
