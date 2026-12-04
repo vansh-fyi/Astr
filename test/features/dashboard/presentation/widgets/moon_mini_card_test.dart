@@ -258,7 +258,6 @@ void main() {
         overrides: <Override>[
           astrContextProvider.overrideWith(() => observer),
           astroEngineProvider.overrideWithValue(engine),
-          observingEphemerisProvider.overrideWithValue(scripted),
           qualifiedObservingEphemerisProvider.overrideWithValue(events ?? scripted),
         ],
         child: MaterialApp(

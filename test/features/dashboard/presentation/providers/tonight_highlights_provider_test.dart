@@ -19,7 +19,6 @@ import 'package:astr/features/astronomy/domain/repositories/i_astro_engine.dart'
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/presentation/providers/astro_engine_provider.dart';
 import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
-import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
@@ -44,7 +43,7 @@ const GeoLocation delhi = GeoLocation(latitude: 28.6, longitude: 77.2);
 /// every body low; a latitude in [hold] waits for [release]. On the
 /// qualified seams (11-11), [night] replaces the scripted night and [curves]
 /// replaces one body's whole-night curve; [sites] records each curve's site.
-class ScriptedSky extends Fake implements IObservingEphemeris, IQualifiedObservingEphemeris {
+class ScriptedSky extends Fake implements IQualifiedObservingEphemeris {
   ScriptedSky({this.noNight = false, this.low = false});
   final bool noNight;
   final bool low;
@@ -56,8 +55,7 @@ class ScriptedSky extends Fake implements IObservingEphemeris, IQualifiedObservi
 
   void release(double latitude) => hold.remove(latitude)!.complete();
 
-  @override
-  Future<ObservingNight> getObservingNight({required DateTime instant, required double lat, required double long}) async {
+  ObservingNight _night(DateTime instant) {
     final DateTime d = instant.toUtc();
     if (noNight) {
       return NoNight(
@@ -81,8 +79,7 @@ class ScriptedSky extends Fake implements IObservingEphemeris, IQualifiedObservi
   Future<AstronomyOutcome<ObservingNight>> observingNightAtSite(
           {required DateTime instant, required AstronomyObserverSite site}) async =>
       night ??
-      AstronomyComputed<ObservingNight>(
-          await getObservingNight(instant: instant, lat: site.latitudeDegrees, long: site.longitudeDegrees), provenance);
+      AstronomyComputed<ObservingNight>(_night(instant), provenance);
 
   /// The scripted altitudes as one whole-interval curve on the site, every 15
   /// minutes from [start] with the last sample at [end].
@@ -109,22 +106,6 @@ class ScriptedSky extends Fake implements IObservingEphemeris, IQualifiedObservi
 
   static const AstronomyProvenance provenance = AstronomyProvenance(
       kernelSha256: 'scripted', timeSource: 'scripted', frame: 'scripted', targetIdentity: AstronomyTargetIdentity.bodyCentre);
-
-  @override
-  Future<List<GraphPoint>> calculateAltitudeTrajectory({
-    required CelestialBody body,
-    required DateTime startTime,
-    required double lat,
-    required double long,
-    Duration duration = const Duration(hours: 12),
-  }) async {
-    final Completer<void>? gate = hold[lat];
-    if (gate != null) await gate.future;
-    return <GraphPoint>[
-      for (int m = 0; m <= duration.inMinutes; m += 15)
-        GraphPoint(time: startTime.add(Duration(minutes: m)), value: _altitude(body, m / 60)),
-    ];
-  }
 
   double _altitude(CelestialBody body, double h) => switch (body) {
         CelestialBody.sun => h < 1 || h > 11 ? -3 : -30,
@@ -206,7 +187,6 @@ List<Override> highlightOverrides({
 }) =>
     <Override>[
       astrContextProvider.overrideWith(() => observer),
-      observingEphemerisProvider.overrideWithValue(sky),
       qualifiedObservingEphemerisProvider.overrideWithValue(sky),
       astroEngineProvider.overrideWithValue(magnitudes ?? FixedMagnitudes(fail: fail)),
       qualifiedAstroEngineProvider.overrideWithValue(magnitudes ?? FixedMagnitudes(fail: fail)),

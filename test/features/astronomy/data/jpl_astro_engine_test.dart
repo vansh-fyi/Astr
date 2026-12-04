@@ -351,11 +351,15 @@ void main() {
     final DateTime time = DateTime.utc(2026, 7, 15, 20);
     final CelestialPosition jupiter =
         _right(await sut.getPosition(body: CelestialBody.jupiter, time: time, latitude: -33.86, longitude: 151.21));
-    final double curve = (await JplObservingEphemeris(loadKernel: () async => kernel).calculateAltitudeTrajectory(
-            body: CelestialBody.jupiter, startTime: time, lat: -33.86, long: 151.21, duration: Duration.zero))
-        .single
-        .value;
-    expect(jupiter.altitude, curve);
+    final AstronomyOutcome<AstronomyTrajectory> curve = await JplObservingEphemeris(loadKernel: () async => kernel)
+        .altitudeTrajectory(
+            body: CelestialBody.jupiter,
+            start: time,
+            end: time,
+            site: const AstronomyObserverSite(
+                latitudeDegrees: -33.86, longitudeDegrees: 151.21, timeZoneId: 'Australia/Sydney'));
+    expect(jupiter.altitude,
+        (curve as AstronomyComputed<AstronomyTrajectory>).value.samples.single.altitudeDegrees);
     final CelestialPosition vega = _right(await sut.getDeepSkyPosition(
         ra: 279.234735,
         dec: 38.783689,

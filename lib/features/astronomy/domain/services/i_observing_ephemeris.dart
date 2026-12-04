@@ -1,11 +1,22 @@
-import '../../../catalog/domain/entities/graph_point.dart';
 import '../entities/astronomy_observer_site.dart';
 import '../entities/astronomy_outcome.dart';
 import '../entities/celestial_body.dart';
 import '../entities/observing_night.dart';
 
-/// Qualified observing operations on an explicitly identified observer site.
+/// The observing service: every operation takes an explicitly identified
+/// observer site and returns a typed [AstronomyOutcome] with provenance.
+/// Unsupported dates, a required verified height and failures each keep their
+/// own outcome, so no caller can read one of them as a computed absence.
+///
+/// Since 11-07 this is the only observing interface. The coordinate-only
+/// methods (rise/set/transit maps, raw curves, the moon value and the
+/// untyped nights) and their compatibility projections are removed.
+/// [IObservingEphemeris] is the same interface under its stable name.
 abstract interface class IQualifiedObservingEphemeris {
+  /// Starts the shared kernel load. Startup awaits it to name its stage and
+  /// records a failure as a limitation; operations never depend on it.
+  Future<void> init();
+
   /// The observer-local civil day that contains [instant].
   Future<AstronomyOutcome<DailyAstronomyEvents>> dailyEvents({
     required CelestialBody body,
@@ -50,57 +61,7 @@ abstract interface class IQualifiedObservingEphemeris {
   });
 }
 
-/// Engine-neutral observing operations used by Home and catalogue callers.
-///
-/// This is the migration boundary for the current API, not the final D2
-/// scientific contract. Elevation, frames, time scales, provenance and typed
-/// event absence still need explicit contracts before replacement acceptance.
-abstract interface class IObservingEphemeris {
-  Future<void> init();
-
-  Future<Map<String, DateTime?>> calculateRiseSetTransit({
-    required CelestialBody body,
-    String? starName,
-    required DateTime date,
-    required double lat,
-    required double long,
-  });
-
-  Future<List<GraphPoint>> calculateAltitudeTrajectory({
-    required CelestialBody body,
-    required DateTime startTime,
-    required double lat,
-    required double long,
-    Duration duration = const Duration(hours: 12),
-  });
-
-  Future<List<GraphPoint>> calculateFixedObjectTrajectory({
-    required double ra,
-    required double dec,
-    required DateTime startTime,
-    required double lat,
-    required double long,
-    Duration duration = const Duration(hours: 12),
-  });
-
-  Future<List<GraphPoint>> calculateMoonTrajectory({
-    required DateTime startTime,
-    required double lat,
-    required double long,
-    Duration duration = const Duration(hours: 12),
-  });
-
-  Future<double> getMoonPhase(DateTime time);
-
-  Future<ObservingNight> getObservingNight({
-    required DateTime instant,
-    required double lat,
-    required double long,
-  });
-
-  Future<ObservingNight> observingNightFor({
-    required DateTime civilDate,
-    required double lat,
-    required double long,
-  });
-}
+/// The stable public name of the one typed observing interface. Startup and
+/// the migrated feature callers read the same instance through
+/// `observingEphemerisProvider` and `qualifiedObservingEphemerisProvider`.
+typedef IObservingEphemeris = IQualifiedObservingEphemeris;

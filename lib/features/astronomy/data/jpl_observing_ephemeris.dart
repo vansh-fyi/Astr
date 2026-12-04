@@ -1,15 +1,9 @@
-import 'dart:math' as math;
-
-import 'package:lat_lng_to_timezone/lat_lng_to_timezone.dart' as tzmap;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/engine/ephemeris/bundled_kernel.dart';
 import '../../../core/engine/ephemeris/horizon_events.dart';
-import '../../../core/engine/ephemeris/leap_seconds.dart';
-import '../../../core/engine/ephemeris/light_time.dart';
 import '../../../core/engine/ephemeris/spk_type2.dart';
 import '../../../core/engine/ephemeris/topocentric.dart';
-import '../../catalog/domain/entities/graph_point.dart';
 import '../domain/entities/astronomy_observer_site.dart';
 import '../domain/entities/astronomy_outcome.dart';
 import '../domain/entities/celestial_body.dart';
@@ -24,9 +18,11 @@ typedef _EventSample = ({double altitude, double residual});
 /// chain (docs/astronomy-replacement.md): IAU 2006/2000B Earth orientation,
 /// topocentric light time and aberration, standard event altitudes.
 ///
-/// Daily events use the qualified UTC-as-UT1 and WGS84 ground-height policy.
-/// Mars through Pluto refer to their approved system barycentres.
-class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingEphemeris {
+/// Every operation uses the qualified UTC-as-UT1 and WGS84 ground-height
+/// policy on an explicit site and returns a typed outcome; there is no
+/// coordinate-only or untyped entry. Mars through Pluto refer to their
+/// approved system barycentres.
+class JplObservingEphemeris implements IObservingEphemeris {
   JplObservingEphemeris({
     Future<SpkType2> Function()? loadKernel,
     JplOperationCoverage coverage = const JplOperationCoverage(),
@@ -40,8 +36,6 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
   final HorizontalPosition Function(TopocentricFrame, int) _evaluateBody;
   Future<SpkType2>? _kernel;
 
-  static const double _wgs84Radius = 6378.137;
-  static const double _wgs84Flattening = 1 / 298.257223563;
   static const Duration _sample = Duration(minutes: 15);
   static HorizontalPosition _body(TopocentricFrame frame, int id) => frame.body(id);
 
@@ -81,21 +75,11 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
 
   static bool _recoverableKernelError(Object error) => error is! FormatException && error is! UnsupportedError;
 
-  static ObservingSite _site(double lat, double long, [double height = 0]) => ObservingSite(
-        latitudeDegrees: lat,
-        longitudeDegrees: long,
-        ellipsoidHeightMetres: height,
-        equatorialRadiusKm: _wgs84Radius,
-        flattening: _wgs84Flattening,
-      );
-
   static double _eventAltitude(int target, HorizontalPosition p) => switch (target) {
         10 => sunEventAltitudeDegrees,
         301 => moonEventAltitudeDegrees(p.distanceKm),
         _ => pointEventAltitudeDegrees,
       };
-
-  static tz.Location _zone(double lat, double long) => tz.getLocation(tzmap.latLngToTimezoneString(lat, long));
 
   static AstronomyFailure<T> _invalidInput<T>([Object? cause]) =>
       AstronomyFailure<T>(AstronomyFailureKind.invalidInput, recoverable: false, cause: cause);
@@ -112,12 +96,6 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
 
   static bool _validDirection(double ra, double dec) =>
       ra.isFinite && ra >= 0 && ra <= 360 && dec.isFinite && dec.abs() <= 90;
-
-  static AstronomyObserverSite _coordinateSite(double lat, double long) => AstronomyObserverSite(
-        latitudeDegrees: lat,
-        longitudeDegrees: long,
-        timeZoneId: lat.abs() <= 90 && long.abs() <= 180 ? _zone(lat, long).name : 'UTC',
-      );
 
   /// Geometric altitude on the qualified site every 15 minutes from [start],
   /// with the last sample exactly at [end]. The whole plot interval must be
@@ -180,119 +158,6 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
           );
         },
       );
-
-  /// Compatibility projection on the 15-minute grid from [startTime]; an
-  /// off-grid final sample is left out, as before. Unavailable curves throw.
-  static List<GraphPoint> _legacyCurve(
-    DateTime startTime,
-    AstronomyOutcome<AstronomyTrajectory> outcome, [
-    double Function(AstronomyAltitudeSample)? value,
-  ]) {
-    final AstronomyTrajectory trajectory = _legacyValue(outcome);
-    return <GraphPoint>[
-      for (final AstronomyAltitudeSample sample in trajectory.samples)
-        if (sample.utc.difference(trajectory.startUtc).inMicroseconds % _sample.inMicroseconds == 0)
-          GraphPoint(
-            time: startTime.add(sample.utc.difference(trajectory.startUtc)),
-            value: value == null ? sample.altitudeDegrees : value(sample),
-          ),
-    ];
-  }
-
-  @override
-  Future<List<GraphPoint>> calculateAltitudeTrajectory({
-    required CelestialBody body,
-    required DateTime startTime,
-    required double lat,
-    required double long,
-    Duration duration = const Duration(hours: 12),
-  }) async =>
-      _legacyCurve(
-        startTime,
-        await altitudeTrajectory(
-          body: body,
-          start: startTime,
-          end: startTime.add(duration),
-          site: _coordinateSite(lat, long),
-        ),
-      );
-
-  @override
-  Future<List<GraphPoint>> calculateFixedObjectTrajectory({
-    required double ra,
-    required double dec,
-    required DateTime startTime,
-    required double lat,
-    required double long,
-    Duration duration = const Duration(hours: 12),
-  }) async =>
-      _legacyCurve(
-        startTime,
-        await fixedTrajectory(
-          ra: ra,
-          dec: dec,
-          start: startTime,
-          end: startTime.add(duration),
-          site: _coordinateSite(lat, long),
-        ),
-      );
-
-  /// The object graph's moon value: altitude times illuminated fraction while
-  /// up, else 0. A stand-in kept off the typed contract until its replacement.
-  @override
-  Future<List<GraphPoint>> calculateMoonTrajectory({
-    required DateTime startTime,
-    required double lat,
-    required double long,
-    Duration duration = const Duration(hours: 12),
-  }) async {
-    final AstronomyOutcome<AstronomyTrajectory> moon = await altitudeTrajectory(
-      body: CelestialBody.moon,
-      start: startTime,
-      end: startTime.add(duration),
-      site: _coordinateSite(lat, long),
-    );
-    final AstronomyTrajectory curve = _legacyValue(moon);
-    // Already loaded for the curve. The geocentric phase also needs the Sun's
-    // emission chain over the same interval.
-    final SpkType2 kernel = await _ready;
-    final JplEventWindow interval = (startUtc: curve.startUtc, endUtc: curve.endUtc, limit: null);
-    if (_coverage.qualifiedKernelWindow(kernel, 10, interval).limit case final AstronomyCoverageLimit limit) {
-      return _legacyCurve(startTime, AstronomyDateUnsupported<AstronomyTrajectory>(limit));
-    }
-    return _legacyCurve(
-      startTime,
-      moon,
-      (AstronomyAltitudeSample sample) =>
-          sample.altitudeDegrees > 0 ? sample.altitudeDegrees * _illumination(kernel, sample.utc) : 0,
-    );
-  }
-
-  @override
-  Future<double> getMoonPhase(DateTime time) async => _illumination(await _ready, time);
-
-  /// Illuminated fraction of the Moon's disc from the Sun-Moon-Earth phase
-  /// angle (geocentric, light-time corrected): (1 + cos i) / 2.
-  static double _illumination(SpkType2 kernel, DateTime time) {
-    final DateTime utc = time.toUtc();
-    final double tdb = TopocentricFrame(
-      kernel: kernel,
-      utc: utc,
-      utcTaiOffset: LeapSeconds.at(utc).offset,
-      ut1MinusUtcSeconds: 0,
-      site: _site(0, 0),
-    ).tdb;
-    final List<double> moon =
-        lightTimeCorrectedPosition(kernel: kernel, target: 301, observer: 399, receptionTdbSeconds: tdb).j2000Km;
-    final List<double> sun =
-        lightTimeCorrectedPosition(kernel: kernel, target: 10, observer: 399, receptionTdbSeconds: tdb).j2000Km;
-    final List<double> toEarth = <double>[-moon[0], -moon[1], -moon[2]];
-    final List<double> toSun = <double>[sun[0] - moon[0], sun[1] - moon[1], sun[2] - moon[2]];
-    double norm(List<double> v) => math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-    final double cosI =
-        (toEarth[0] * toSun[0] + toEarth[1] * toSun[1] + toEarth[2] * toSun[2]) / (norm(toEarth) * norm(toSun));
-    return (1 + cosI.clamp(-1.0, 1.0)) / 2;
-  }
 
   /// Standard rise/set on the observer-local civil day of [instant].
   ///
@@ -400,37 +265,6 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
     );
   }
 
-  /// Compatibility projection for consumers awaiting migration. The historical
-  /// transit key named the daily geometric altitude peak, not meridian transit.
-  @override
-  Future<Map<String, DateTime?>> calculateRiseSetTransit({
-    required CelestialBody body,
-    String? starName,
-    required DateTime date,
-    required double lat,
-    required double long,
-  }) async {
-    final tz.Location zone = _zone(lat, long);
-    final AstronomyOutcome<DailyAstronomyEvents> outcome = await dailyEvents(
-      body: body,
-      instant: date,
-      site: AstronomyObserverSite(latitudeDegrees: lat, longitudeDegrees: long, timeZoneId: zone.name),
-    );
-    if (outcome case AstronomyComputed<DailyAstronomyEvents>(:final DailyAstronomyEvents value) when value.isComplete) {
-      DateTime? first(AstronomyEventSlot slot) => switch (slot) {
-            AstronomyEventCrossings(:final List<AstronomyCrossing> crossings) => crossings.first.utc,
-            _ => null,
-          };
-      DateTime? toLocal(DateTime? t) => t == null ? null : tz.TZDateTime.from(t, zone);
-      return <String, DateTime?>{
-        'rise': toLocal(first(value.rise)),
-        'set': toLocal(first(value.set)),
-        'transit': toLocal(value.peakAltitudeUtc),
-      };
-    }
-    throw StateError('Daily events are incomplete or unavailable');
-  }
-
   /// Highest point in the window, refined by golden-section search around the
   /// highest 10-minute sample. Null when the highest point is at an edge.
   static DateTime? _peakAltitude(double Function(DateTime) altitude, DateTime start, DateTime end) {
@@ -498,22 +332,6 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
       return _invalidInput<ObservingNight>(error);
     }
   }
-
-  @override
-  Future<ObservingNight> getObservingNight({
-    required DateTime instant,
-    required double lat,
-    required double long,
-  }) async =>
-      _legacyValue(await observingNightAtSite(instant: instant, site: _coordinateSite(lat, long)));
-
-  @override
-  Future<ObservingNight> observingNightFor({
-    required DateTime civilDate,
-    required double lat,
-    required double long,
-  }) async =>
-      _legacyValue(await observingNightForSite(civilDate: civilDate, site: _coordinateSite(lat, long)));
 
   Future<AstronomyOutcome<ObservingNight>> _qualifiedNight(
     DateTime civilDate,
@@ -596,10 +414,6 @@ class JplObservingEphemeris implements IObservingEphemeris, IQualifiedObservingE
     }
   }
 
-  static T _legacyValue<T>(AstronomyOutcome<T> outcome) => switch (outcome) {
-        AstronomyComputed<T>(:final T value) => value,
-        _ => throw StateError('Observing operation unavailable (${outcome.runtimeType})'),
-      };
 }
 
 /// The numerical search isolates candidate roots in the nominal model and in

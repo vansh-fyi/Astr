@@ -1,15 +1,20 @@
 // JplObservingEphemeris on the bundled DE442s against independent CSPICE
-// references (events, Moon illumination) and its own validated chain.
+// event references and its own validated chain, through the one typed
+// observing provider (11-07: no coordinate-only or untyped entry remains).
+// Moon illumination against CSPICE is checked on the astro engine, which owns
+// the Moon phase.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
 import 'package:astr/core/engine/ephemeris/ephemeris_time.dart';
 import 'package:astr/core/engine/ephemeris/horizon_events.dart';
 import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/core/engine/ephemeris/topocentric.dart';
+import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/data/jpl_operation_coverage.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
@@ -18,11 +23,19 @@ import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
-import 'package:astr/features/catalog/domain/entities/graph_point.dart';
+import 'package:astr/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
+import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
+import 'package:astr/features/catalog/domain/entities/visibility_graph_data.dart';
+import 'package:astr/features/catalog/presentation/providers/catalog_repository_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/visibility_graph_notifier.dart';
+import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
+
+import '../../dashboard/presentation/providers/tonight_highlights_provider_test.dart' show Observer;
 
 Map<String, dynamic> _fixture(String name) =>
     jsonDecode(File('test/fixtures/ephemeris/$name').readAsStringSync()) as Map<String, dynamic>;
@@ -59,6 +72,24 @@ class _ShortenedKernel implements SpkType2 {
   @override
   List<double> state(int target, int observer, double tdbSeconds) => _inner.state(target, observer, tdbSeconds);
 }
+
+/// The Object detail screen's catalogue: only [objects], never complete.
+class _Objects implements CatalogObjectSource {
+  const _Objects(this.objects);
+  final List<CelestialObject> objects;
+  @override
+  String get provider => 'test';
+  @override
+  int get schemaVersion => 1;
+  @override
+  bool get isComplete => false;
+  @override
+  Future<CelestialObject?> find(String id) async =>
+      objects.where((CelestialObject object) => object.id == id).firstOrNull;
+}
+
+const CelestialObject _mars = CelestialObject(
+    id: 'mars', name: 'Mars', type: CelestialType.planet, iconPath: '', magnitude: -0.5, ephemerisId: 4);
 
 Matcher _unsupported<T>(AstronomyCoverageLimit limit) =>
     isA<AstronomyDateUnsupported<T>>().having((AstronomyDateUnsupported<T> outcome) => outcome.limit, 'limit', limit);
@@ -100,10 +131,13 @@ void main() {
     return container;
   }
 
-  test('the bundled typed and legacy providers share one adapter and UTC daylight policy', () async {
+  test('both provider names are one typed provider on one adapter with the UTC daylight policy', () async {
+    expect(identical(qualifiedObservingEphemerisProvider, observingEphemerisProvider), isTrue);
     final ProviderContainer container = providerContainer();
     final IQualifiedObservingEphemeris service = container.read(qualifiedObservingEphemerisProvider);
-    expect(service, same(container.read(observingEphemerisProvider)));
+    final IObservingEphemeris startup = container.read(observingEphemerisProvider);
+    expect(service, same(startup));
+    expect(service, same(container.read(jplObservingEphemerisProvider)));
     final DateTime date = DateTime.utc(2023, 12, 1, 12);
     final AstronomyComputed<DailyAstronomyEvents> outcome = await service.dailyEvents(
       body: CelestialBody.sun,
@@ -518,11 +552,6 @@ void main() {
     expect(jupiter.value.samples.last.altitudeDegrees,
         const JplOperationCoverage().topocentricFrame(kernel, end, sydney, height).body(5).altitudeDegrees);
 
-    final List<GraphPoint> legacy = await sut.calculateAltitudeTrajectory(
-        body: CelestialBody.jupiter, startTime: start, lat: -33.8568, long: 151.2153, duration: end.difference(start));
-    expect(legacy.map((GraphPoint point) => point.time),
-        jupiter.value.samples.take(5).map((AstronomyAltitudeSample s) => s.utc));
-
     final AstronomyComputed<AstronomyTrajectory> vega = await service.fixedTrajectory(
       ra: 279.234735,
       dec: 38.783689,
@@ -571,10 +600,9 @@ void main() {
     expect(await service.fixedTrajectory(ra: 279.234735, dec: 38.783689, start: start, end: end, site: _greenwich),
         _unsupported<AstronomyTrajectory>(AstronomyCoverageLimit.earthRotation));
     expect(evaluations, isEmpty, reason: 'an unsupported curve is rejected before sampling');
-    await expectLater(
-        adapter.calculateAltitudeTrajectory(body: CelestialBody.sun, startTime: start, lat: 51.4779, long: -0.0015),
-        throwsStateError);
-    await expectLater(adapter.calculateMoonTrajectory(startTime: start, lat: 51.4779, long: -0.0015), throwsStateError);
+    expect(await service.altitudeTrajectory(body: CelestialBody.moon, start: start, end: end, site: _greenwich),
+        _unsupported<AstronomyTrajectory>(AstronomyCoverageLimit.earthRotation),
+        reason: 'the Moon curve keeps its typed limit; it never throws or reads as an empty curve');
 
     final DateTime lastSupported = cutoff.subtract(const Duration(minutes: 1));
     final AstronomyComputed<AstronomyTrajectory> inside = await service.altitudeTrajectory(
@@ -771,34 +799,39 @@ void main() {
 
   test('Sun rise and set at Greenwich match the CSPICE event reference', () async {
     // Europe/London is UTC in December, so the local day is the reference window.
-    final Map<String, DateTime?> times = await sut.calculateRiseSetTransit(
-        body: CelestialBody.sun, date: DateTime.utc(2023, 12, 1, 12), lat: 51.4779, long: -0.0015);
+    final AstronomyComputed<DailyAstronomyEvents> day = await sut.dailyEvents(
+      body: CelestialBody.sun,
+      instant: DateTime.utc(2023, 12, 1, 12),
+      site: _greenwich,
+    ) as AstronomyComputed<DailyAstronomyEvents>;
+    expect(day.value.isComplete, isTrue);
     final List<dynamic> events = window('Greenwich', '2023-12-01T00:00:00Z', 10)['events'] as List<dynamic>;
+    expect(day.value.crossings, hasLength(events.length));
     for (final dynamic e in events) {
       final Map<String, dynamic> event = e as Map<String, dynamic>;
       final DateTime want = DateTime.parse(event['utc'] as String);
-      expect(times[event['kind']]!.difference(want).inMilliseconds.abs(), lessThan(5000), reason: '${event['kind']}');
+      final AstronomyEventSlot slot = event['kind'] == 'rise' ? day.value.rise : day.value.set;
+      expect((slot as AstronomyEventCrossings).crossings.single.utc.difference(want).inMilliseconds.abs(),
+          lessThan(5000),
+          reason: '${event['kind']}');
     }
-    final DateTime transit = times['transit']!;
-    expect(transit.toUtc().hour, 11, reason: 'local noon at Greenwich, early December');
-  });
-
-  test('Moon illumination matches CSPICE phaseq', () async {
-    final Map<String, dynamic> fixture = _fixture('moon_illumination_reference.json');
-    final double tolerance = ((fixture['tolerance'] as Map<String, dynamic>)['illuminatedFraction'] as num).toDouble();
-    for (final dynamic c in fixture['cases'] as List<dynamic>) {
-      final Map<String, dynamic> row = c as Map<String, dynamic>;
-      expect(await sut.getMoonPhase(DateTime.parse(row['utc'] as String)),
-          closeTo((row['illuminatedFraction'] as num).toDouble(), tolerance),
-          reason: row['utc'] as String);
-    }
+    expect(day.value.peakAltitudeUtc!.hour, 11, reason: 'local noon at Greenwich, early December');
   });
 
   test('altitude curves are the validated chain sampled every 15 minutes', () async {
     final DateTime start = DateTime.utc(2026, 7, 15, 20);
-    final List<GraphPoint> curve = await sut.calculateAltitudeTrajectory(
-        body: CelestialBody.jupiter, startTime: start, lat: -33.8568, long: 151.2153);
-    expect(curve, hasLength(49));
+    const AstronomyObserverSite sydney = AstronomyObserverSite(
+      latitudeDegrees: -33.8568,
+      longitudeDegrees: 151.2153,
+      timeZoneId: 'Australia/Sydney',
+    );
+    final AstronomyComputed<AstronomyTrajectory> curve = await sut.altitudeTrajectory(
+      body: CelestialBody.jupiter,
+      start: start,
+      end: start.add(const Duration(hours: 12)),
+      site: sydney,
+    ) as AstronomyComputed<AstronomyTrajectory>;
+    expect(curve.value.samples, hasLength(49));
     final double direct = TopocentricFrame(
             kernel: kernel,
             utc: start,
@@ -812,24 +845,13 @@ void main() {
                 flattening: 1 / 298.257223563))
         .body(5)
         .altitudeDegrees;
-    expect(curve.first.value, direct);
-  });
-
-  test('a star curve uses the fixed-direction path', () async {
-    final List<GraphPoint> curve = await sut.calculateFixedObjectTrajectory(
-        ra: 279.234735,
-        dec: 38.783689,
-        startTime: DateTime.utc(2026, 7, 15, 22),
-        lat: 51.4779,
-        long: 0,
-        duration: const Duration(hours: 1));
-    expect(curve, hasLength(5));
-    expect(curve.every((GraphPoint p) => p.value > 60), isTrue, reason: 'Vega is high over London in July');
+    expect(curve.value.samples.first.altitudeDegrees, direct);
   });
 
   test('the observing night: a normal night, polar day and polar night', () async {
-    final ObservingNight greenwich =
-        await sut.observingNightFor(civilDate: DateTime(2023, 12), lat: 51.4779, long: -0.0015);
+    final ObservingNight greenwich = (await sut.observingNightForSite(civilDate: DateTime(2023, 12), site: _greenwich)
+            as AstronomyComputed<ObservingNight>)
+        .value;
     expect(greenwich, isA<NightInterval>());
     final DateTime sunset = DateTime.parse((window('Greenwich', '2023-12-01T00:00:00Z', 10)['events'] as List<dynamic>)
         .cast<Map<String, dynamic>>()
@@ -837,17 +859,104 @@ void main() {
     expect((greenwich as NightInterval).start.difference(sunset).inMilliseconds.abs(), lessThan(5000));
     expect(greenwich.hasSunset && greenwich.hasSunrise, isTrue);
 
-    expect(await sut.observingNightFor(civilDate: DateTime(2025, 6, 21), lat: 69.6492, long: 18.9553), isA<NoNight>());
-    final ObservingNight polar =
-        await sut.observingNightFor(civilDate: DateTime(2024, 12, 21), lat: 69.6492, long: 18.9553);
+    Future<ObservingNight> tromso(DateTime civilDate) async =>
+        (await sut.observingNightForSite(civilDate: civilDate, site: _tromso) as AstronomyComputed<ObservingNight>)
+            .value;
+    expect(await tromso(DateTime(2025, 6, 21)), isA<NoNight>());
+    final ObservingNight polar = await tromso(DateTime(2024, 12, 21));
     expect(polar, isA<NightInterval>());
     expect((polar as NightInterval).hasSunset || polar.hasSunrise, isFalse);
   });
 
-  test('a body with no event that day reports null, not an invented time', () async {
-    final Map<String, DateTime?> times = await sut.calculateRiseSetTransit(
-        body: CelestialBody.sun, date: DateTime.utc(2025, 6, 21, 12), lat: 69.6492, long: 18.9553);
-    expect(times['rise'], isNull);
-    expect(times['set'], isNull);
+  test('a body with no event that day is a confirmed absence, not an invented time', () async {
+    final AstronomyComputed<DailyAstronomyEvents> day = await sut.dailyEvents(
+      body: CelestialBody.sun,
+      instant: DateTime.utc(2025, 6, 21, 12),
+      site: _tromso,
+    ) as AstronomyComputed<DailyAstronomyEvents>;
+    expect(day.value.isComplete, isTrue);
+    expect(day.value.rise, isA<AstronomyEventAbsent>());
+    expect(day.value.set, isA<AstronomyEventAbsent>());
+    expect(day.value.wholeDayState, AstronomyHorizonState.alwaysAbove);
+  });
+
+  group('the Object detail route on the one typed provider', () {
+    // Mars at Dehradun on the evening of 12 October 2026 (Asia/Kolkata): the
+    // night spans two civil dates, so the Sun and Moon each have two marker
+    // days. Only the adapter is replaced; every app provider on the route is
+    // the default one reading observingEphemerisProvider.
+    Future<VisibilityGraphData> settledPlot(JplObservingEphemeris adapter, {required bool moonCurve}) async {
+      final ProviderContainer container = ProviderContainer(overrides: <Override>[
+        jplObservingEphemerisProvider.overrideWithValue(adapter),
+        astrContextProvider.overrideWith(Observer.new),
+        catalogRepositoryProvider.overrideWithValue(CatalogRepositoryImpl(source: const _Objects(<CelestialObject>[_mars]))),
+      ]);
+      addTearDown(container.dispose);
+      container.listen<CurrentInput<VisibilityGraphData>>(visibilityGraphStateProvider(_mars.id), (_, __) {});
+      for (int i = 0; i < 1500; i++) {
+        final CurrentInput<VisibilityGraphData> state = container.read(visibilityGraphStateProvider(_mars.id));
+        final VisibilityGraphData? plot = state.value;
+        if (plot != null &&
+            plot.sunDays.length == 2 &&
+            plot.moonDays.length == 2 &&
+            (!moonCurve || plot.moonCurve.isNotEmpty)) {
+          expect(state.availability, Availability.available);
+          expect(state.key, isNotNull);
+          return plot;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      fail('the Object plot and its marker days did not settle');
+    }
+
+    void expectRequiredPlot(VisibilityGraphData plot) {
+      expect(plot.night, isNotNull);
+      expect(plot.objectCurve.length, greaterThan(40), reason: 'the whole night every 15 minutes');
+      expect(plot.sunDays.map((VisibilityEventLayer day) => day.day),
+          everyElement(isA<AstronomyComputed<DailyAstronomyEvents>>()));
+    }
+
+    test('with every input supported the Moon days and curve are computed', () async {
+      final VisibilityGraphData plot =
+          await settledPlot(JplObservingEphemeris(loadKernel: () async => kernel), moonCurve: true);
+      expectRequiredPlot(plot);
+      expect(plot.moonDays.map((VisibilityEventLayer day) => day.day),
+          everyElement(isA<AstronomyComputed<DailyAstronomyEvents>>()));
+    });
+
+    test('an unsupported Moon marker never invalidates the geometric plot or reads as no moonrise', () async {
+      // The Moon's own kernel segment ends the day before; the Sun, Earth and
+      // Mars segments are untouched, so only the Moon layers lose support.
+      final VisibilityGraphData plot = await settledPlot(
+          JplObservingEphemeris(
+              loadKernel: () async => _ShortenedKernel(kernel, 301, _tdbAt(DateTime.utc(2026, 10, 11)))),
+          moonCurve: false);
+      expectRequiredPlot(plot);
+      expect(plot.moonCurve, isEmpty);
+      expect(plot.moonCrossings, isEmpty);
+      for (final VisibilityEventLayer day in plot.moonDays) {
+        expect(day.day, _unsupported<DailyAstronomyEvents>(AstronomyCoverageLimit.kernel));
+        expect(day.day, isNot(isA<AstronomyComputed<DailyAstronomyEvents>>()),
+            reason: 'an unsupported date is never a computed day with no moonrise');
+      }
+    });
+
+    test('a failed Moon calculation keeps its own cause beside the same plot', () async {
+      final VisibilityGraphData plot = await settledPlot(
+          JplObservingEphemeris(
+            loadKernel: () async => kernel,
+            evaluateBody: (TopocentricFrame frame, int target) =>
+                target == 301 ? throw StateError('Moon evaluation failed') : frame.body(target),
+          ),
+          moonCurve: false);
+      expectRequiredPlot(plot);
+      expect(plot.moonCurve, isEmpty);
+      expect(plot.moonCrossings, isEmpty);
+      for (final VisibilityEventLayer day in plot.moonDays) {
+        expect(day.day, _failure<DailyAstronomyEvents>(AstronomyFailureKind.calculation, recoverable: false));
+        expect(day.day, isNot(_unsupported<DailyAstronomyEvents>(AstronomyCoverageLimit.kernel)),
+            reason: 'a failure and an unsupported date stay distinct causes');
+      }
+    });
   });
 }

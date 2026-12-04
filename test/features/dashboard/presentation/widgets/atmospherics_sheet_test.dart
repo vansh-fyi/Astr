@@ -304,13 +304,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: <Override>[
         astrContextProvider.overrideWith(() => observer),
-        if (adapter == null) ...<Override>[
-          observingEphemerisProvider.overrideWithValue(typed),
-          qualifiedObservingEphemerisProvider.overrideWithValue(typed),
-        ] else ...<Override>[
-          observingEphemerisProvider.overrideWithValue(adapter),
-          qualifiedObservingEphemerisProvider.overrideWithValue(adapter),
-        ],
+        qualifiedObservingEphemerisProvider.overrideWithValue(adapter ?? typed),
         if (now != null) observerClockProvider.overrideWithValue(() => now),
         astroEngineProvider.overrideWithValue(positions),
         qualifiedAstroEngineProvider.overrideWithValue(positions),

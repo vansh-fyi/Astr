@@ -24,7 +24,6 @@ import 'package:astr/features/astronomy/presentation/providers/astro_engine_prov
 import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
-import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:astr/features/catalog/domain/repositories/i_catalog_repository.dart';
 import 'package:astr/features/catalog/presentation/providers/object_detail_notifier.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
@@ -126,12 +125,12 @@ const AstronomyProvenance _scripted = AstronomyProvenance(
 /// A scripted sky. Rise and set fall at 06:00 and 18:00 UTC plus one minute
 /// per day of the month, so another date gives other times. The night runs
 /// 18:00 to 06:00 UTC with eight dark hours, the Moon up for three of them.
-/// A place listed in [hold] waits for [release]; [fail] makes every typed day
-/// a calculation failure and every compatibility call throw. [outcomes]
+/// A place listed in [hold] waits for [release]; [fail] makes every typed
+/// day, night and curve a calculation failure. [outcomes]
 /// replaces one body's typed day. A site with a verified height gives times
 /// an hour later, so a superseded site's reply is told apart; [gate] holds
 /// every typed day until it completes.
-class ControlledSky extends Fake implements IObservingEphemeris, IQualifiedObservingEphemeris {
+class ControlledSky extends Fake implements IQualifiedObservingEphemeris {
   ControlledSky({this.fail = false});
   bool fail;
   final Map<double, Completer<void>> hold = <double, Completer<void>>{};
@@ -176,56 +175,8 @@ class ControlledSky extends Fake implements IObservingEphemeris, IQualifiedObser
         _scripted);
   }
 
-  @override
-  Future<Map<String, DateTime?>> calculateRiseSetTransit({
-    required CelestialBody body,
-    String? starName,
-    required DateTime date,
-    required double lat,
-    required double long,
-  }) async {
-    eventCalls++;
-    final Completer<void>? gate = hold[lat];
-    if (gate != null) await gate.future;
-    if (fail) throw StateError('ephemeris unavailable');
-    final DateTime d = date.toUtc();
-    return <String, DateTime?>{
-      'rise': DateTime.utc(d.year, d.month, d.day, 6, d.day - 1),
-      'set': DateTime.utc(d.year, d.month, d.day, 18, d.day - 1),
-    };
-  }
-
-  @override
-  Future<ObservingNight> getObservingNight({required DateTime instant, required double lat, required double long}) async {
-    nightCalls++;
-    if (fail) throw StateError('ephemeris unavailable');
-    final DateTime d = instant.toUtc();
-    final DateTime start = DateTime.utc(d.year, d.month, d.day, 18);
-    return NightInterval(
-        civilDate: DateTime(d.year, d.month, d.day),
-        frameStart: DateTime.utc(d.year, d.month, d.day, 12),
-        frameEnd: DateTime.utc(d.year, d.month, d.day + 1, 12),
-        start: start,
-        end: start.add(const Duration(hours: 12)),
-        hasSunset: true,
-        hasSunrise: true);
-  }
-
-  @override
-  Future<List<GraphPoint>> calculateAltitudeTrajectory({
-    required CelestialBody body,
-    required DateTime startTime,
-    required double lat,
-    required double long,
-    Duration duration = const Duration(hours: 12),
-  }) async =>
-      <GraphPoint>[
-        for (int m = 0; m <= duration.inMinutes; m += 15)
-          GraphPoint(time: startTime.add(Duration(minutes: m)), value: _altitude(body, m ~/ 60)),
-      ];
-
-  /// The scripted night on the qualified boundary: the same 18:00 to 06:00
-  /// UTC night as [getObservingNight], on the shared site. A place in [hold]
+  /// The scripted night on the qualified boundary: 18:00 to 06:00 UTC on
+  /// the selected UTC date, on the shared site. A place in [hold]
   /// waits for its release; [fail] is a calculation failure.
   @override
   Future<AstronomyOutcome<ObservingNight>> observingNightAtSite(
@@ -351,7 +302,6 @@ void main() {
                 .overrideWith((Ref ref) async => <HourlyForecast>[]),
           if (repository != null)
             weatherRepositoryProvider.overrideWithValue(repository),
-          observingEphemerisProvider.overrideWithValue(scripted),
           qualifiedObservingEphemerisProvider.overrideWithValue(events ?? scripted),
           if (now != null) observerClockProvider.overrideWithValue(() => now),
           astrContextProvider

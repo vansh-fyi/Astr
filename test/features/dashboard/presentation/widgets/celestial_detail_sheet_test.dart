@@ -87,7 +87,6 @@ void main() {
                   FakeObjectDetailNotifier(object)),
           astrContextProvider.overrideWith(() => selection ?? FixedObserver(delhi)),
           locationOffsetLabelProvider.overrideWithValue('UTC+0'),
-          observingEphemerisProvider.overrideWithValue(scripted),
           qualifiedObservingEphemerisProvider.overrideWithValue(events ?? scripted),
           if (now != null) observerClockProvider.overrideWithValue(() => now),
           ...extra,

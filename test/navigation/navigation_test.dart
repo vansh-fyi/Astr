@@ -6,6 +6,9 @@ import 'package:astr/core/design/astr_time.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/services/i_location_service.dart';
 import 'package:astr/core/services/location_service_provider.dart';
+import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_state.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/moon_phase_info.dart';
@@ -13,7 +16,6 @@ import 'package:astr/features/astronomy/domain/entities/observing_night.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/presentation/providers/astronomy_provider.dart';
 import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
-import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
@@ -38,6 +40,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:go_router/src/router.dart';
 import 'package:timezone/data/latest.dart' as tz;
+import 'package:timezone/timezone.dart' as zones;
 
 class MockLocationService implements ILocationService {
   @override
@@ -63,99 +66,122 @@ class MockSettingsNotifier extends SettingsNotifier {
   bool build() => false;
 }
 
+/// A scripted sky on the one typed observing interface. Each answer names the
+/// site and target it was asked for. In the site's zone the Sun rises at 06:00
+/// and sets at 18:00 every civil day, the night runs 18:00 to 06:00, and the
+/// curves hold one altitude (a body 45 degrees, the Moon 60, a stored
+/// direction 30) every 15 minutes with the last sample at the end.
 class FakeObservingEphemeris implements IObservingEphemeris {
   @override
   Future<void> init() async {}
 
-  @override
-  Future<Map<String, DateTime?>> calculateRiseSetTransit({
-    required CelestialBody body,
-    required DateTime date,
-    required double lat,
-    required double long,
-    String? starName,
-  }) async {
-    return <String, DateTime?>{
-      'rise': date.add(const Duration(hours: 6)),
-      'set': date.add(const Duration(hours: 18)),
-      'transit': date.add(const Duration(hours: 12)),
-    };
+  static AstronomyProvenance _provenance(AstronomyObserverSite site, CelestialBody? body) => AstronomyProvenance(
+        kernelSha256: 'scripted',
+        timeSource: 'scripted',
+        frame: 'scripted',
+        targetIdentity: body == null ? AstronomyTargetIdentity.fixedDirection : AstronomyTargetIdentity.bodyCentre,
+        targetNaifId: body == null ? null : JplObservingEphemeris.naifId(body),
+        site: site,
+      );
+
+  static AstronomyComputed<DailyAstronomyEvents> _day(DateTime instant, AstronomyObserverSite site, CelestialBody? body) {
+    final zones.Location zone = zones.getLocation(site.timeZoneId);
+    final zones.TZDateTime local = zones.TZDateTime.from(instant, zone);
+    final DateTime start = zones.TZDateTime(zone, local.year, local.month, local.day).toUtc();
+    final AstronomyCrossing rise = AstronomyCrossing(AstronomyCrossingKind.rise, start.add(const Duration(hours: 6)));
+    final AstronomyCrossing set = AstronomyCrossing(AstronomyCrossingKind.set, start.add(const Duration(hours: 18)));
+    return AstronomyComputed<DailyAstronomyEvents>(
+        DailyAstronomyEvents(
+          startUtc: start,
+          endUtc: zones.TZDateTime(zone, local.year, local.month, local.day + 1).toUtc(),
+          crossings: <AstronomyCrossing>[rise, set],
+          rise: AstronomyEventCrossings(<AstronomyCrossing>[rise]),
+          set: AstronomyEventCrossings(<AstronomyCrossing>[set]),
+        ),
+        _provenance(site, body));
+  }
+
+  static AstronomyComputed<ObservingNight> _night(DateTime civilDate, AstronomyObserverSite site) {
+    final (DateTime frameStart, DateTime frameEnd) =
+        ObservingNight.frame(zones.getLocation(site.timeZoneId), civilDate);
+    final DateTime sunset = frameStart.add(const Duration(hours: 6));
+    return AstronomyComputed<ObservingNight>(
+        NightInterval(
+          civilDate: civilDate,
+          frameStart: frameStart,
+          frameEnd: frameEnd,
+          start: sunset,
+          end: sunset.add(const Duration(hours: 12)),
+          hasSunset: true,
+          hasSunrise: true,
+        ),
+        _provenance(site, CelestialBody.sun));
+  }
+
+  static AstronomyComputed<AstronomyTrajectory> _curve(
+      DateTime start, DateTime end, AstronomyObserverSite site, CelestialBody? body, double altitude) {
+    final List<AstronomyAltitudeSample> samples = <AstronomyAltitudeSample>[];
+    for (DateTime t = start;; t = t.add(const Duration(minutes: 15))) {
+      final DateTime at = t.isBefore(end) ? t : end;
+      samples.add((utc: at, altitudeDegrees: altitude));
+      if (at == end) break;
+    }
+    return AstronomyComputed<AstronomyTrajectory>(
+        AstronomyTrajectory(startUtc: start, endUtc: end, step: const Duration(minutes: 15), samples: samples),
+        _provenance(site, body));
   }
 
   @override
-  Future<List<GraphPoint>> calculateAltitudeTrajectory({
+  Future<AstronomyOutcome<DailyAstronomyEvents>> dailyEvents({
     required CelestialBody body,
-    required DateTime startTime,
-    required double lat,
-    required double long,
-    Duration duration = const Duration(hours: 12),
-  }) async {
-    return List.generate(
-      10,
-      (int i) => GraphPoint(
-        time: startTime.add(Duration(hours: i)),
-        value: 45.0,
-      ),
-    );
-  }
+    required DateTime instant,
+    required AstronomyObserverSite site,
+  }) async =>
+      _day(instant, site, body);
 
   @override
-  Future<List<GraphPoint>> calculateFixedObjectTrajectory({
+  Future<AstronomyOutcome<DailyAstronomyEvents>> fixedDailyEvents({
     required double ra,
     required double dec,
-    required DateTime startTime,
-    required double lat,
-    required double long,
-    Duration duration = const Duration(hours: 12),
-  }) async {
-    return List.generate(
-      10,
-      (int i) => GraphPoint(
-        time: startTime.add(Duration(hours: i)),
-        value: 30.0,
-      ),
-    );
-  }
-
-  @override
-  Future<List<GraphPoint>> calculateMoonTrajectory({
-    required DateTime startTime,
-    required double lat,
-    required double long,
-    Duration duration = const Duration(hours: 12),
-  }) async {
-    return List.generate(
-      10,
-      (int i) => GraphPoint(
-        time: startTime.add(Duration(hours: i)),
-        value: 60.0,
-      ),
-    );
-  }
-
-
-  @override
-  Future<double> getMoonPhase(DateTime date) async {
-    return 0.5;
-  }
-
-  @override
-  Future<ObservingNight> getObservingNight({
     required DateTime instant,
-    required double lat,
-    required double long,
-  }) async {
-    final DateTime sunset = instant.copyWith(hour: 18, minute: 0);
-    final DateTime sunrise = instant.add(const Duration(days: 1)).copyWith(hour: 6, minute: 0);
-    return NightInterval(civilDate: instant, frameStart: sunset, frameEnd: sunrise,
-        start: sunset, end: sunrise, hasSunset: true, hasSunrise: true);
-  }
+    required AstronomyObserverSite site,
+  }) async =>
+      _day(instant, site, null);
+
   @override
-  Future<ObservingNight> observingNightFor({
+  Future<AstronomyOutcome<ObservingNight>> observingNightAtSite({
+    required DateTime instant,
+    required AstronomyObserverSite site,
+  }) async {
+    final zones.TZDateTime local = zones.TZDateTime.from(instant, zones.getLocation(site.timeZoneId));
+    return _night(DateTime(local.year, local.month, local.day), site);
+  }
+
+  @override
+  Future<AstronomyOutcome<ObservingNight>> observingNightForSite({
     required DateTime civilDate,
-    required double lat,
-    required double long,
-  }) => getObservingNight(instant: civilDate.copyWith(hour: 12), lat: lat, long: long);
+    required AstronomyObserverSite site,
+  }) async =>
+      _night(civilDate, site);
+
+  @override
+  Future<AstronomyOutcome<AstronomyTrajectory>> altitudeTrajectory({
+    required CelestialBody body,
+    required DateTime start,
+    required DateTime end,
+    required AstronomyObserverSite site,
+  }) async =>
+      _curve(start, end, site, body, body == CelestialBody.moon ? 60 : 45);
+
+  @override
+  Future<AstronomyOutcome<AstronomyTrajectory>> fixedTrajectory({
+    required double ra,
+    required double dec,
+    required DateTime start,
+    required DateTime end,
+    required AstronomyObserverSite site,
+  }) async =>
+      _curve(start, end, site, null, 30);
 }
 
 class MockVisibilityNotifier extends VisibilityNotifier {
