@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode, type MouseEvent } from "react";
-import { AppButton } from "./app-icons";
+import { AppButton, AppIconTile, type GlyphName } from "./app-icons";
 import { AppHitTarget, AppSpinner } from "./app-foundations";
 import "./app-ui.css";
 import type { Tone } from "./tokens";
@@ -13,10 +13,17 @@ export type StatusKind = "loading" | "empty" | "offline" | "unavailable" | "erro
  * its place and label but is disabled, so a second press cannot submit again,
  * and it announces that it is in progress; it never promises a result.
  * `describedBy` points the button at the words it recovers, such as the info
- * pill it sits beside. */
-export function AppBusyAction({ label, busy = false, onClick, describedBy }: { label: string; busy?: boolean; onClick: () => void; describedBy?: string }) {
+ * pill it sits beside. With `icon` it is the small icon tile instead (34, in
+ * space grey, named by `label`) inside the 55 hit target, as the text field's
+ * clear button is: the Retry beside an info pill uses the `replay` glyph. Busy,
+ * the tile is disabled at the same size and the same note announces In progress. */
+export function AppBusyAction({ label, busy = false, onClick, describedBy, icon }: { label: string; busy?: boolean; onClick: () => void; describedBy?: string; icon?: GlyphName }) {
   return <span className="app-busy-action" aria-busy={busy || undefined}>
-    <AppHitTarget><AppButton variant="glass" size="sm" wrapLabel describedBy={describedBy} disabled={busy} onClick={busy ? undefined : onClick}>{label}</AppButton></AppHitTarget>
+    <AppHitTarget>
+      {icon
+        ? <AppIconTile glyph={icon} size="sm" tone="space-grey" label={label} describedBy={describedBy} disabled={busy} onClick={busy ? undefined : onClick} />
+        : <AppButton variant="glass" size="sm" wrapLabel describedBy={describedBy} disabled={busy} onClick={busy ? undefined : onClick}>{label}</AppButton>}
+    </AppHitTarget>
     {busy && <span className="app-busy-note" role="status">In progress</span>}
   </span>;
 }

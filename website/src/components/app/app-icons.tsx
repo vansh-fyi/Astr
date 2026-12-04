@@ -43,7 +43,8 @@ export type TileTone = Tone | "space-grey";
 const toneVar = (tone: TileTone): string =>
   tone === "space-grey" ? "var(--color-space-grey-300)" : `var(--color-${TONE_STOP[tone]})`;
 
-/** Glass icon tile. Pass `pressed` for a toggle; `label` is the accessible name. */
+/** Glass icon tile. Pass `pressed` for a toggle; `label` is the accessible name; `describedBy` points the tile at the
+ * words it acts on, such as the info pill a Retry tile sits beside. */
 export function AppIconTile({
   glyph,
   tone = "deep-space",
@@ -51,6 +52,7 @@ export function AppIconTile({
   label,
   pressed,
   disabled,
+  describedBy,
   onClick,
 }: {
   glyph: GlyphName;
@@ -59,6 +61,7 @@ export function AppIconTile({
   label: string;
   pressed?: boolean;
   disabled?: boolean;
+  describedBy?: string;
   onClick?: MouseEventHandler<HTMLButtonElement>;
 }) {
   return (
@@ -67,6 +70,7 @@ export function AppIconTile({
       className={`app-ui app-tile${size ? ` is-${size}` : ""}`}
       style={{ ["--tone" as string]: toneVar(tone) }}
       aria-label={label}
+      aria-describedby={describedBy}
       aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}

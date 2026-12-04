@@ -861,7 +861,11 @@ class AstrMoonCard extends StatelessWidget {
                   children: <Widget>[
                     Opacity(opacity: Mag.m2, child: artwork('moon_new')),
                     if (onRetry case final VoidCallback retry)
-                      AstrBusyAction(label: 'Retry', busy: retryBusy, onPressed: retry),
+                      AstrBusyAction(
+                          label: 'Retry',
+                          icon: CupertinoIcons.arrow_counterclockwise,
+                          busy: retryBusy,
+                          onPressed: retry),
                   ],
                 ),
             },
@@ -1141,7 +1145,11 @@ class AstrEventTimes extends StatelessWidget {
             children: <Widget>[
               AstrPill(shown, quiet: true, info: true),
               if (onRetry case final VoidCallback retry)
-                AstrBusyAction(label: 'Retry', busy: retryBusy, onPressed: retry),
+                AstrBusyAction(
+                    label: 'Retry',
+                    icon: CupertinoIcons.arrow_counterclockwise,
+                    busy: retryBusy,
+                    onPressed: retry),
             ],
           ),
       ],
@@ -1400,12 +1408,21 @@ enum AstrHeroState { data, loading, unavailable, noNight }
 /// A compact glass action for a local retry or recovery. While [busy] the
 /// button keeps its place and label but is disabled, so a second tap cannot
 /// submit again, and it announces "In progress"; it never promises a result.
+///
+/// With [icon] it is the small [AstrGlassTile] instead (34, in
+/// [AstrTone.spaceGrey], named [label]) inside the 55 [AstrHitTarget], as the
+/// text field's clear button is: the Retry beside an info pill (event times,
+/// moon card) holds [CupertinoIcons.arrow_counterclockwise], the web's
+/// `replay` glyph. Busy, the tile is disabled at the same size.
 class AstrBusyAction extends StatelessWidget {
-  const AstrBusyAction({super.key, required this.label, required this.onPressed, this.busy = false});
+  const AstrBusyAction({super.key, required this.label, required this.onPressed, this.busy = false, this.icon});
 
   final String label;
   final VoidCallback onPressed;
   final bool busy;
+
+  /// The small icon tile's glyph; null for the labelled button.
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -1414,13 +1431,17 @@ class AstrBusyAction extends StatelessWidget {
       value: busy ? 'In progress' : null,
       child: AstrHitTarget(
         onPressed: press,
-        // At least one scale wider than the compact button (status.mdx, a
-        // proposal): f89, the step above f55. The label stays centred.
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: AstrSpace.f89),
-          child: AstrGlassButton(
-              label: label, variant: AstrButtonVariant.glass, compact: true, wrapLabel: true, onPressed: press),
-        ),
+        child: switch (icon) {
+          final IconData glyph => AstrGlassTile(
+              icon: glyph, label: label, size: AstrTileSize.sm, tone: AstrTone.spaceGrey, onPressed: press),
+          // At least one scale wider than the compact button (status.mdx, a
+          // proposal): f89, the step above f55. The label stays centred.
+          null => ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: AstrSpace.f89),
+              child: AstrGlassButton(
+                  label: label, variant: AstrButtonVariant.glass, compact: true, wrapLabel: true, onPressed: press),
+            ),
+        },
       ),
     );
   }

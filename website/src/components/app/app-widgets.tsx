@@ -260,7 +260,7 @@ export function AppMoonCard({
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="app-moon-img is-dim" src="/app/moon_new.webp" alt="" />
-            {onRetry && <AppBusyAction label="Retry" busy={retryBusy} onClick={onRetry} describedBy={noteId} />}
+            {onRetry && <AppBusyAction label="Retry" icon="replay" busy={retryBusy} onClick={onRetry} describedBy={noteId} />}
           </>
         )}
       </div>
@@ -376,7 +376,7 @@ export function AppEventTimes({
       {shown && (
         <div className="app-times-note">
           <AppPill id={noteId} text={shown} quiet info />
-          {onRetry && <AppBusyAction label="Retry" busy={retryBusy} onClick={onRetry} describedBy={noteId} />}
+          {onRetry && <AppBusyAction label="Retry" icon="replay" busy={retryBusy} onClick={onRetry} describedBy={noteId} />}
         </div>
       )}
     </div>

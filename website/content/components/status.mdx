@@ -15,6 +15,8 @@ Offline and stale are normal conditions. Use this component for a missing body. 
 
 The busy action is at least one scale wider than the compact button: its minimum width is f89, the next step above f55 on the [Spacing](/spacing) scale, because the compact Retry measures between f55 and f89 and read as too small for a recovery action. This width is a proposal for owner review. Longer labels grow past it and wrap at large text.
 
+**Icon form.** Beside an info pill the busy action is a very small icon instead (owner decision, 4 December 2026): `icon` draws the small [Icon tile](/components/icon-tile) (34, space grey, the `replay` glyph, named Retry) inside the 55 hit target, the same parts as the [Text field](/components/text-field)'s clear button, so a press anywhere in the 55 square retries while the tile stays small. Busy, the tile is disabled at the same size (the magnitude-two disabled opacity) and announces In progress like the button; it keeps its place. The shared event times (Conditions card, the Atmospherics and celestial sheets, object detail) and the Moon card use it.
+
 Offer Retry only when retrying can help. Unsupported coverage, such as **Weather unavailable**, has no Retry. While a Retry runs, set `actionBusy`. The button stays in place with its label but is disabled, so a second press cannot submit it again. Assistive technology hears "In progress". The title and detail stay, and the rest of the screen is not replaced or reloaded. A recovered result simply replaces the status. It has no success message or toast. Limitations stay beside the guidance they affect: zero limitations show no status, one shows one, and several stay separate. There is no overall partial-data banner. Long explanations wrap within the measure at 200 % text.
 
 Location recovery uses the neutral unavailable state, distinct factual cause text
@@ -29,13 +31,15 @@ belong in the wrapping detail; unknown age is not replaced by a fresh timestamp.
   ["actionLabel, onAction", "actionLabel, onAction", "Both supplied for a retry or recovery action."],
   ["actionBusy", "actionBusy", "The action is running: disabled, announced as in progress. Default false."],
   ["AppBusyAction describedBy", "none", "React only: the id of the words the action recovers, such as the info pill a Retry sits beside (aria-describedby). Flutter reads the words just before the action."],
+  ["AppBusyAction icon", "AstrBusyAction icon", "The icon form: the small space-grey icon tile with this glyph (replay; Flutter CupertinoIcons.arrow_counterclockwise), named by the label, in the 55 hit target. None for the labelled button."],
 ]} /></DocSection>
 <DocSection id="tokens" title="Design tokens"><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
   ["Measure / padding / gap", "--container-f377 / --spacing-f21 / --spacing-f8", "AstrLayout.w377 / AstrSpace.f21 / f8", "Loading and missing-data states throughout the app"],
   ["Title / detail", ".app-heading / .app-label-sm", "AstrText.heading / labelSm", "Every status body"],
   ["Error", "--c-error plus named mark", "AstrRoles.error", "Failures, without hue-only meaning"],
-  ["Busy action", ".app-busy-action / .app-busy-note (--spacing-f1 box and clip)", "AstrBusyAction (Semantics value)", "Retry in the sky hero, above the Forecast nights it affects, beside the Conditions card's times note, and in status bodies"],
-  ["Busy action minimum width", "--spacing-f89", "AstrSpace.f89", "Retry in the sky hero, the Conditions card and status bodies (proposal)"],
+  ["Busy action", ".app-busy-action / .app-busy-note (--spacing-f1 box and clip)", "AstrBusyAction (Semantics value)", "Retry in the sky hero, above the Forecast nights it affects, and in status bodies"],
+  ["Busy action minimum width", "--spacing-f89", "AstrSpace.f89", "Retry in the sky hero and status bodies (proposal)"],
+  ["Busy action, icon form", ".app-tile.is-sm (--spacing-f34) in .app-hit-target (--spacing-f55), tone space-grey-300; disabled --mag-2", "AstrGlassTile(size: AstrTileSize.sm, tone: AstrTone.spaceGrey) in AstrHitTarget", "Retry beside the event times' note (Conditions card, Atmospherics and celestial sheets, object detail) and on the Moon card's dimmed moon"],
 ]} /></DocSection>
 
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">
