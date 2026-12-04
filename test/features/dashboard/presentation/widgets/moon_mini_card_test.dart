@@ -8,7 +8,6 @@
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
-import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_opacity.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
@@ -361,12 +360,12 @@ void main() {
       await tester.tap(retry());
       await tester.pump();
       expect(loads, 2, reason: 'Retry reads the kernel again for the same hour');
-      expect(tester.widget<AstrBusyAction>(retry()).busy, isTrue);
-      expect(tester.getSemantics(find.byWidgetPredicate((Widget w) => w is AstrGlassTile && w.label == 'Retry')).value, 'In progress');
-      expect(pill(tester), 'Not available', reason: 'the cause stays while Retry runs');
-      await tester.tap(retry(), warnIfMissed: false);
-      await tester.pump();
-      expect(loads, 2, reason: 'a second press while busy does nothing');
+      // While it runs the card is exactly its Loading variant.
+      expect(tester.widget<AstrMoonCard>(find.byType(AstrMoonCard)).retryBusy, isTrue);
+      expect(find.byType(AstrMoonPulse), findsOneWidget, reason: 'the pulsing crescent');
+      expect(find.text('Loading…'), findsOneWidget);
+      expect(pill(tester), isNull, reason: 'no pill while loading');
+      expect(retry(), findsNothing, reason: 'nothing to press twice');
 
       second.complete(kernel);
       for (int i = 0; i < 6; i++) {

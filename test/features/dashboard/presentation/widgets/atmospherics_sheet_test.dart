@@ -868,7 +868,7 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('a recoverable failure: one busy Retry runs the night again and recovers quietly',
+    testWidgets('a recoverable failure: one Retry runs the night again, shows the Loading variant and recovers quietly',
         (WidgetTester tester) async {
       final PlotSky sky = PlotSky(
           night: AstronomyFailure<ObservingNight>(AstronomyFailureKind.kernelLoad,
@@ -885,13 +885,12 @@ void main() {
         ..nightGate = Completer<void>();
       await tester.tap(retry());
       await tester.pump();
-      // Busy: the pill and the Retry stay in place, disabled, in progress.
-      expect(tester.widget<AstrBusyAction>(retry()).busy, isTrue);
-      expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
-      expect(find.widgetWithText(AstrPill, 'Not available'), findsOneWidget);
-      expect(find.byType(AstrGraphEmpty), findsOneWidget);
-      await tester.tap(retry(), warnIfMissed: false);
-      await tester.pump();
+      // While it runs the region is the night's Loading variant: the empty
+      // plot with its spinner and the Loading… pill, and nothing to press.
+      expect(tester.widget<AstrGraphEmpty>(find.byType(AstrGraphEmpty)).loading, isTrue);
+      expect(find.widgetWithText(AstrPill, 'Loading…'), findsOneWidget);
+      expect(find.widgetWithText(AstrPill, 'Not available'), findsNothing);
+      expect(retry(), findsNothing, reason: 'nothing to press twice');
       expect(sky.plotNightCalls, nights + 1);
 
       sky.nightGate!.complete();

@@ -10,7 +10,6 @@
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
-import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
@@ -405,7 +404,7 @@ void main() {
       expect(retry(), findsNothing);
     });
 
-    testWidgets('a recoverable failure offers one Retry beside the pill, busy and single-press, and recovers quietly',
+    testWidgets('a recoverable failure offers one Retry beside the pill; while it runs the cells are Loading, then recover quietly',
         (WidgetTester tester) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
       int calls = 0;
@@ -430,17 +429,17 @@ void main() {
       await tester.tap(retry());
       await tester.pump();
       expect(calls, 2, reason: 'Retry reruns the same key once');
-      expect(tester.widget<AstrBusyAction>(retry()).busy, isTrue);
-      expect(tester.getSemantics(find.byWidgetPredicate((Widget w) => w is AstrGlassTile && w.label == 'Retry')).value, 'In progress');
-      expect(note(tester), 'Rise and set times unavailable on this date', reason: 'the limitation stays while it runs');
-      await tester.tap(retry(), warnIfMissed: false);
-      await tester.pump();
-      expect(calls, 2, reason: 'a second press while busy does nothing');
+      // While it runs the cells are exactly their Loading variant.
+      expect(cells(tester).every((AstrTimeCell c) => c.state == AstrDataState.loading), isTrue);
+      expect(note(tester), isNull, reason: 'no note while loading');
+      expect(retry(), findsNothing, reason: 'nothing to press twice');
+      expect(find.text('UTC+5:30'), findsOneWidget, reason: 'the offset pill stays, as in Loading');
+      expect(find.text('Mars'), findsOneWidget);
       second.complete(times(current, rise: DateTime.utc(2025, 1, 1, 6, 30), set: DateTime.utc(2025, 1, 1, 18)));
       await tester.pump();
       await tester.pump();
       expect(cell(tester, 'RISES'), '12:00');
-      expect(note(tester), isNull, reason: 'the times replace the note quietly');
+      expect(note(tester), isNull, reason: 'the times replace the spinners quietly');
       expect(retry(), findsNothing);
       semantics.dispose();
     });

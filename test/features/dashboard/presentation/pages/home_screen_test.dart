@@ -461,11 +461,13 @@ void main() {
       }
       expect(tester.getSize(retry).width, greaterThanOrEqualTo(AstrSpace.f89));
 
-      // Retry asks the weather owner once, and is disabled while it runs.
+      // Retry asks the weather owner once; while it runs the hero is its
+      // Loading variant, so there is nothing to press twice.
       await tester.tap(find.descendant(of: retry, matching: find.text('Retry')));
       await tester.pump();
       expect(weather.refreshes, 1);
-      expect(tester.widget<AstrGlassButton>(retry).onPressed, isNull);
+      expect(retry, findsNothing);
+      expect(find.descendant(of: region, matching: find.text('Reading the sky')), findsOneWidget);
       gate.complete();
       await tester.pump();
       await dispose(tester);

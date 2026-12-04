@@ -765,9 +765,9 @@ class AstrVisibilityCard extends StatelessWidget {
 /// disabled role, in the moon's place, and centred on the phase name's line
 /// one quiet info [AstrPill] with short words ([note]: "Not available", "Not
 /// supported") that a screen reader hears in full ([spoken]). A Retry for a
-/// recoverable failure ([onRetry]) sits on the dimmed moon; while it runs
-/// ([retryBusy]) it keeps its place and label, is disabled and announces In
-/// progress ([AstrBusyAction]).
+/// recoverable failure ([onRetry]) sits on the dimmed moon, the small replay
+/// tile of [AstrBusyAction]. While it runs ([retryBusy]) the card is exactly
+/// its Loading variant until the answer arrives.
 class AstrMoonCard extends StatelessWidget {
   const AstrMoonCard({
     super.key,
@@ -801,7 +801,7 @@ class AstrMoonCard extends StatelessWidget {
   /// unsupported date. Shown only when unavailable.
   final VoidCallback? onRetry;
 
-  /// The Retry is running: disabled, announced as in progress.
+  /// The Retry is running: the card draws its Loading variant.
   final bool retryBusy;
 
   /// Folder holding the `moon_*.webp` artwork.
@@ -822,6 +822,8 @@ class AstrMoonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A running Retry is the Loading variant, exactly: no second busy look.
+    final AstrDataState state = this.state == AstrDataState.unavailable && retryBusy ? AstrDataState.loading : this.state;
     final ({String asset, String label}) p = phase(angle);
     final int lit = ((illumination ?? (1 - math.cos(angle * math.pi / 180)) / 2) * 100).round();
     final TextStyle value = AstrText.labelSm.copyWith(color: AstrRoles.text);
@@ -862,10 +864,7 @@ class AstrMoonCard extends StatelessWidget {
                     Opacity(opacity: Mag.m2, child: artwork('moon_new')),
                     if (onRetry case final VoidCallback retry)
                       AstrBusyAction(
-                          label: 'Retry',
-                          icon: CupertinoIcons.arrow_counterclockwise,
-                          busy: retryBusy,
-                          onPressed: retry),
+                          label: 'Retry', icon: CupertinoIcons.arrow_counterclockwise, onPressed: retry),
                   ],
                 ),
             },
@@ -1061,9 +1060,8 @@ class AstrEventTime {
 /// info [AstrPill] under the cells, 13 below them. A Retry for a recoverable
 /// failure ([onRetry]) goes beside that pill, never in a cell, and wraps
 /// under it, still centred, when the two do not fit on one line. While it
-/// runs ([retryBusy]) it keeps its place, its label and the note, is disabled
-/// and announces In progress ([AstrBusyAction]). Loading shows the shared
-/// spinner in every cell and no note.
+/// runs ([retryBusy]) the cells are exactly their Loading variant: the shared
+/// spinner in every cell, no note and no Retry, until the answer arrives.
 class AstrEventTimes extends StatelessWidget {
   const AstrEventTimes({
     super.key,
@@ -1101,12 +1099,13 @@ class AstrEventTimes extends StatelessWidget {
   /// slot. Shown only with the note.
   final VoidCallback? onRetry;
 
-  /// The Retry is running: disabled, announced as in progress.
+  /// The Retry is running: the cells draw their Loading variant.
   final bool retryBusy;
 
   @override
   Widget build(BuildContext context) {
-    final bool loading = state == AstrDataState.loading;
+    // A running Retry is the Loading variant, exactly: no second busy look.
+    final bool loading = state == AstrDataState.loading || retryBusy;
     AstrTimeCell cell(String label, AstrTimeValue? value) => loading
         ? AstrTimeCell(label: label, state: AstrDataState.loading)
         : AstrTimeCell.value(label: label, value: value ?? const AstrTimeValue.none());
@@ -1145,11 +1144,7 @@ class AstrEventTimes extends StatelessWidget {
             children: <Widget>[
               AstrPill(shown, quiet: true, info: true),
               if (onRetry case final VoidCallback retry)
-                AstrBusyAction(
-                    label: 'Retry',
-                    icon: CupertinoIcons.arrow_counterclockwise,
-                    busy: retryBusy,
-                    onPressed: retry),
+                AstrBusyAction(label: 'Retry', icon: CupertinoIcons.arrow_counterclockwise, onPressed: retry),
             ],
           ),
       ],
@@ -1168,10 +1163,10 @@ class AstrEventTimes extends StatelessWidget {
 /// Moon doesn't set today" or "Rise and set times unavailable today". A Retry
 /// for a recoverable failure ([onTimesRetry]) goes beside that pill, never in
 /// a cell, and wraps under it, still centred, when the two do not fit on one
-/// line. While it runs ([timesRetryBusy]) it keeps its place, its label and
-/// the note, is disabled and announces In progress ([AstrBusyAction]); the
-/// times replace the note and the Retry quietly when they arrive. The cells,
-/// the note and the Retry are [AstrEventTimes].
+/// line. While it runs ([timesRetryBusy]) the times are exactly their
+/// Loading variant (the spinner in every cell, no note, no Retry); the answer
+/// replaces them quietly. The cells, the note and the Retry are
+/// [AstrEventTimes].
 class AstrConditionsCard extends StatelessWidget {
   const AstrConditionsCard({
     super.key,
@@ -1219,7 +1214,7 @@ class AstrConditionsCard extends StatelessWidget {
   /// slot. Shown only with the note.
   final VoidCallback? onTimesRetry;
 
-  /// The Retry is running: disabled, announced as in progress.
+  /// The Retry is running: the times draw their Loading variant.
   final bool timesRetryBusy;
   final VoidCallback? onExplore;
 
@@ -1413,7 +1408,8 @@ enum AstrHeroState { data, loading, unavailable, noNight }
 /// [AstrTone.spaceGrey], named [label]) inside the 55 [AstrHitTarget], as the
 /// text field's clear button is: the Retry beside an info pill (event times,
 /// moon card) holds [CupertinoIcons.arrow_counterclockwise], the web's
-/// `replay` glyph. Busy, the tile is disabled at the same size.
+/// `replay` glyph. The components that draw it show their Loading variant
+/// while it runs, so the tile is never drawn busy.
 class AstrBusyAction extends StatelessWidget {
   const AstrBusyAction({super.key, required this.label, required this.onPressed, this.busy = false, this.icon});
 
@@ -1490,13 +1486,14 @@ class AstrSkyHero extends StatelessWidget {
   /// Unavailable: Retry, only when retrying can help.
   final VoidCallback? onRetry;
 
-  /// The Retry is running: disabled, announced as in progress.
+  /// The Retry is running: the hero draws its Loading variant.
   final bool retryBusy;
   final String retryLabel;
 
   @override
   Widget build(BuildContext context) {
-    if (state == AstrHeroState.loading) {
+    // A running Retry is the Loading variant, exactly: no second busy look.
+    if (state == AstrHeroState.loading || (state == AstrHeroState.unavailable && retryBusy)) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         spacing: AstrSpace.f8,
@@ -1533,7 +1530,7 @@ class AstrSkyHero extends StatelessWidget {
         if (state == AstrHeroState.data && note != null)
           Text(note!, textAlign: TextAlign.center, style: AstrText.labelSm),
         if (state == AstrHeroState.unavailable && onRetry != null)
-          AstrBusyAction(label: retryLabel, busy: retryBusy, onPressed: onRetry!),
+          AstrBusyAction(label: retryLabel, onPressed: onRetry!),
       ],
     );
   }

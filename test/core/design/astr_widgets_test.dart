@@ -1006,7 +1006,7 @@ void main() {
       expect(find.text('Light-pollution information is unavailable for this place.'), findsOneWidget);
     });
 
-    testWidgets('Retry runs once; while busy it is disabled and announces progress', (WidgetTester tester) async {
+    testWidgets('Retry runs once; while it runs the hero is exactly its Loading variant', (WidgetTester tester) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
       int presses = 0;
       await tester.pumpWidget(hero(AstrSkyHero(state: AstrHeroState.unavailable,
@@ -1015,11 +1015,12 @@ void main() {
       expect(presses, 1);
       await tester.pumpWidget(hero(AstrSkyHero(state: AstrHeroState.unavailable,
           note: 'Weather unavailable for this time', onRetry: () => presses++, retryBusy: true)));
-      expect(tester.widget<AstrGlassButton>(find.byType(AstrGlassButton)).onPressed, isNull);
-      await tester.tap(find.text('Retry'), warnIfMissed: false);
+      expect(find.byType(AstrSpinner), findsOneWidget, reason: 'the Loading variant');
+      expect(find.text('Reading the sky'), findsOneWidget);
+      expect(find.text('Retry'), findsNothing, reason: 'nothing to press twice');
+      expect(find.text('No verdict'), findsNothing);
+      expect(find.text('Weather unavailable for this time'), findsNothing);
       expect(presses, 1);
-      expect(tester.getSemantics(find.text('Retry')).value, 'In progress');
-      expect(find.text('Weather unavailable for this time'), findsOneWidget);
       semantics.dispose();
     });
 
@@ -1211,12 +1212,12 @@ void main() {
       await tester.tap(retry);
       expect(presses, 1);
 
+      // While it runs the times are exactly their Loading variant.
       await tester.pumpWidget(_host(card(busy: true)));
-      await tester.tap(retry, warnIfMissed: false);
-      expect(presses, 1, reason: 'busy: a second press does nothing');
-      expect(tester.getSemantics(find.byWidgetPredicate((Widget w) => w is AstrGlassTile && w.label == 'Retry')).value, 'In progress');
-      expect(tester.getSize(find.byWidgetPredicate((Widget w) => w is AstrGlassTile && w.label == 'Retry')), const Size(AstrSpace.f34, AstrSpace.f34), reason: 'busy at the same small size');
-      expect(tester.widget<AstrPill>(find.byType(AstrPill)).text, 'Failed', reason: 'the note stays while it runs');
+      expect(find.byType(AstrSpinner), findsNWidgets(4), reason: 'the spinner in every cell');
+      expect(find.byType(AstrPill), findsNothing, reason: 'no note while loading');
+      expect(retry, findsNothing, reason: 'nothing to press twice');
+      await tester.pumpWidget(_host(card()));
 
       await tester.pumpWidget(_host(card(note: 'Rise and set times unavailable today'), textScale: 2));
       expect(tester.takeException(), isNull);
@@ -1295,8 +1296,10 @@ void main() {
       expect(presses, 1);
 
       await tester.pumpWidget(_host(times(busy: true)));
-      await tester.tap(find.byType(AstrBusyAction), warnIfMissed: false);
-      expect(presses, 1, reason: 'busy: a second press does nothing');
+      expect(find.byType(AstrSpinner), findsNWidgets(4), reason: 'a running Retry is the Loading variant');
+      expect(find.byType(AstrPill), findsNothing);
+      expect(find.byType(AstrBusyAction), findsNothing, reason: 'nothing to press twice');
+      expect(presses, 1);
 
       await tester.pumpWidget(_host(times(state: AstrDataState.loading)));
       expect(find.byType(AstrSpinner), findsNWidgets(4));
@@ -1437,7 +1440,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a Retry sits on the dimmed moon and is single-shot while busy', (WidgetTester tester) async {
+    testWidgets('a Retry sits on the dimmed moon; while it runs the card is its Loading variant', (WidgetTester tester) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
       int presses = 0;
       Widget card({bool busy = false}) =>
@@ -1451,10 +1454,12 @@ void main() {
       await tester.tap(find.byType(AstrBusyAction));
       expect(presses, 1);
       await tester.pumpWidget(_host(card(busy: true)));
-      await tester.tap(find.byType(AstrBusyAction), warnIfMissed: false);
+      expect(find.byType(AstrSpinner), findsOneWidget, reason: 'the Loading variant');
+      expect(find.byType(AstrMoonPulse), findsOneWidget, reason: 'the pulsing crescent');
+      expect(find.text('Loading…'), findsOneWidget);
+      expect(find.byType(AstrPill), findsNothing, reason: 'no pill while loading');
+      expect(find.byType(AstrBusyAction), findsNothing, reason: 'nothing to press twice');
       expect(presses, 1);
-      expect(tester.getSemantics(find.byWidgetPredicate((Widget w) => w is AstrGlassTile && w.label == 'Retry')).value, 'In progress');
-      expect(tester.widget<AstrPill>(find.byType(AstrPill)).text, 'Not available', reason: 'the pill stays');
       expect(tester.takeException(), isNull);
       semantics.dispose();
     });

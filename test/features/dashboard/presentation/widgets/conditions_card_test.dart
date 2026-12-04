@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
-import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
@@ -714,14 +713,12 @@ void main() {
     await tester.tap(timesRetry());
     await tester.pump();
     expect(loads, 2, reason: 'Retry reads the kernel again for the same key');
-    expect(tester.widget<AstrBusyAction>(timesRetry()).busy, isTrue);
-    expect(tester.getSemantics(find.byWidgetPredicate((Widget w) => w is AstrGlassTile && w.label == 'Retry')).value, 'In progress');
-    expect(find.byWidgetPredicate((Widget w) => w is AstrGlassTile && w.label == 'Retry'), findsOneWidget, reason: 'the small Retry tile stays in place');
-    expect(note(tester), 'Rise and set times unavailable on this date', reason: 'the affected status stays');
-    expect(find.text('--:--'), findsNWidgets(4), reason: 'no spinner swap, no previous time');
-    await tester.tap(timesRetry(), warnIfMissed: false);
-    await tester.pump();
-    expect(loads, 2, reason: 'a second press while busy does nothing');
+    // While it runs the times are exactly their Loading variant (owner, 4 December 2026).
+    expect(find.descendant(of: find.byType(AstrTimeCell), matching: find.byType(AstrSpinner)), findsNWidgets(4));
+    expect(note(tester), isNull, reason: 'no note while loading');
+    expect(timesRetry(), findsNothing, reason: 'nothing to press twice');
+    expect(find.text('--:--'), findsNothing, reason: 'no previous value, no placeholder time');
+    expect(find.text('10%'), findsOneWidget, reason: 'the cloud stays');
 
     second.complete(kernel);
     await settle(tester);
@@ -735,7 +732,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('one body with a recoverable failure keeps its sibling during Retry, and they reflow at 200% text',
+  testWidgets('one body with a recoverable failure keeps its sibling, the times load during Retry, and they reflow at 200% text',
       (WidgetTester tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 1600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -760,9 +757,10 @@ void main() {
     sky.gate = Completer<void>();
     await tester.tap(timesRetry());
     await tester.pump();
-    expect(tester.widget<AstrBusyAction>(timesRetry()).busy, isTrue);
-    expect(cell(tester, 'MOONRISE'), '06:00', reason: 'independently valid times stay while Retry runs');
-    expect(find.text('8 dark hours, moon up for 3'), findsOneWidget);
+    expect(cell(tester, 'MOONRISE'), 'Loading', reason: 'a running Retry is the times\' Loading variant');
+    expect(timesRetry(), findsNothing);
+    expect(find.text('8 dark hours, moon up for 3'), findsOneWidget, reason: 'the facts stay');
+    expect(tester.takeException(), isNull);
     sky.gate!.complete();
     await settle(tester);
     expect(cell(tester, 'SUNRISE'), '06:00');

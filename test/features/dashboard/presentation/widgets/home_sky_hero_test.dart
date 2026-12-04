@@ -8,7 +8,6 @@ import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
-import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_roles.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/engine/models/sky_state.dart';
@@ -255,7 +254,7 @@ void main() {
     expect(hero.onRetry, isNotNull, reason: 'the weather limit is recoverable');
   });
 
-  testWidgets('Retry reaches each recoverable owner once, is disabled while busy, and recovery is quiet',
+  testWidgets('Retry reaches each recoverable owner once, the hero loads while it runs, and recovery is quiet',
       (WidgetTester tester) async {
     bool recovered = false;
     final Completer<void> gate = Completer<void>();
@@ -271,12 +270,12 @@ void main() {
     expect(zone.retries, 1);
     final AstrSkyHero busy = tester.widget<AstrSkyHero>(find.byType(AstrSkyHero));
     expect(busy.retryBusy, isTrue);
-    expect(tester.widget<AstrGlassButton>(find.byType(AstrGlassButton)).onPressed, isNull);
-    await tester.tap(find.text('Retry'), warnIfMissed: false);
-    await tester.pump();
-    expect(weather.refreshes, 1, reason: 'a busy Retry cannot submit again');
-    // The explanation stays while Retry runs; the hero does not flash loading.
-    expect(find.text('Weather unavailable for this time'), findsOneWidget);
+    // While it runs the hero is exactly its Loading variant (owner, 4 December
+    // 2026): nothing to press twice.
+    expect(find.text('Reading the sky'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    expect(find.text('Weather unavailable for this time'), findsNothing);
+    expect(weather.refreshes, 1);
 
     recovered = true;
     gate.complete();

@@ -389,7 +389,7 @@ void main() {
       onlyTimesOrDashes(tester);
     });
 
-    testWidgets('a recoverable Moon failure keeps the Sun and readouts through one busy Retry',
+    testWidgets('a recoverable Moon failure keeps the Sun and readouts, and the times load during one Retry',
         (WidgetTester tester) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
       final ControlledSky sky = ControlledSky();
@@ -407,15 +407,13 @@ void main() {
       final int calls = sky.eventCalls;
       await tester.tap(label);
       await tester.pump();
-      expect(tester.widget<AstrBusyAction>(retry()).busy, isTrue);
-      expect(tester.getSemantics(label).value, 'In progress');
-      expect(cell(tester, 'SUNRISE'), '11:30', reason: 'the valid sibling stays while Retry runs');
-      expect(cell(tester, 'MOONRISE'), '--:--', reason: 'no spinner swap, no invented time');
-      expect(note(tester), matches(RegExp('^Moonrise and moonset unavailable')), reason: 'the cause stays');
+      // While it runs the times are exactly their Loading variant.
+      expect(cell(tester, 'SUNRISE'), 'Loading');
+      expect(cell(tester, 'MOONRISE'), 'Loading', reason: 'no invented time');
+      expect(note(tester), isNull, reason: 'no note while loading');
+      expect(retry(), findsNothing, reason: 'nothing to press twice');
       expect(find.text('21:40'), findsOneWidget, reason: 'the transit readout stays');
-      await tester.tap(label, warnIfMissed: false);
-      await tester.pump();
-      expect(sky.eventCalls, calls + 2, reason: 'one rerun of the same key, two bodies; a busy press does nothing');
+      expect(sky.eventCalls, calls + 2, reason: 'one rerun of the same key, two bodies');
 
       sky.gate!.complete();
       await settle(tester);
