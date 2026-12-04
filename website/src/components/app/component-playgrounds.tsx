@@ -120,6 +120,33 @@ function StatusPreview({ values }: { values: Values }) {
   return <AppStatus kind={kind} title={statusTitles[kind]} detail={values.detail ? "Try again when a connection is available." : undefined} actionLabel={values.action ? "Retry" : undefined} actionBusy={retrying} onAction={values.action ? () => setRetrying(true) : undefined} />;
 }
 
+/** The Forecast cases of the Status playground: which night's Moon phase is missing and why. */
+const forecastNote = (v: Values) => v.scenario === "forecast-unsupported"
+  ? { text: "Date not supported", spoken: "Moon phase not supported for this date" }
+  : { text: "Moon phase unavailable", spoken: undefined };
+
+/**
+ * Forecast nights beside a local Moon phase status. The rated night keeps its rating. The night whose Moon phase is
+ * missing keeps its date and covered cloud, shows `--%` in the Moon's place and one quiet info pill at the row's end,
+ * never a status block. An unsupported date has no Retry. A recoverable calculation failure also shows the list's one
+ * shared status with Retry above the nights; pressed, that status is the spinner alone for TIME.f144 (a stand-in for
+ * the action), then returns.
+ */
+function ForecastStatusPreview({ values }: { values: Values }) {
+  const [retrying, setRetrying] = useState(false);
+  useEffect(() => {
+    if (!retrying) return;
+    const reply = window.setTimeout(() => setRetrying(false), TIME.f144);
+    return () => window.clearTimeout(reply);
+  }, [retrying]);
+  const note = forecastNote(values);
+  return <>
+    {values.scenario === "forecast-recoverable" && <AppStatus kind="error" title={note.text} actionLabel="Retry" onAction={() => setRetrying(true)} actionBusy={retrying} />}
+    <AppListRow title="Today" subtitle="Jun 30 · Cloud 20% · Moon 25% lit" trailing={<span className="app-label-md">GOOD</span>} />
+    <AppListRow title="Thursday" subtitle="Jul 1 · Cloud 20% · Moon --% lit" trailing={<AppPill text={note.text} spoken={note.spoken} quiet info />} />
+  </>;
+}
+
 const legendItems: { label: string; kind: LegendKind }[] = [
   { label: "Cloud", kind: "cloud" }, { label: "Moon", kind: "moon" }, { label: "Prime view", kind: "prime" }, { label: "Now", kind: "now" }, { label: "Moon rise", kind: "rise" }, { label: "Object", kind: "object" },
 ];
@@ -215,10 +242,20 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     },
   },
   status: {
-    controls: [{ kind: "segment", key: "kind", label: "Kind", options: options("loading", "empty", "offline", "unavailable", "error") }, { kind: "toggle", key: "action", label: "Retry action" }, { kind: "toggle", key: "detail", label: "Detail" }], initial: { kind: "unavailable", action: true, detail: true },
-    preview: (v) => <StatusPreview key={`${v.kind}-${v.action}`} values={v} />,
-    react: (v) => `<AppStatus kind="${v.kind}" title="${statusTitles[v.kind as StatusKind]}"${v.detail ? ' detail="Try again when a connection is available."' : ""}${v.action ? ` actionLabel="Retry" onAction={retry} actionBusy={retrying}` : ""} />`,
-    flutter: (v) => `AstrStatus(kind: AstrStatusKind.${v.kind}, title: '${statusTitles[v.kind as StatusKind]}'${v.detail ? ", detail: 'Try again when a connection is available.'" : ""}${v.action ? `, actionLabel: 'Retry', onAction: retry, actionBusy: retrying` : ""})`,
+    controls: [{ kind: "segment", key: "scenario", label: "Use", options: [{ value: "standalone", label: "Status" }, { value: "forecast-unsupported", label: "Forecast date" }, { value: "forecast-recoverable", label: "Forecast Retry" }] }, { kind: "segment", key: "kind", label: "Kind", options: options("loading", "empty", "offline", "unavailable", "error") }, { kind: "toggle", key: "action", label: "Retry action" }, { kind: "toggle", key: "detail", label: "Detail" }], initial: { kind: "unavailable", action: true, detail: true, scenario: "standalone" }, column: true,
+    preview: (v) => v.scenario === "standalone" ? <StatusPreview key={`${v.kind}-${v.action}`} values={v} /> : <ForecastStatusPreview key={String(v.scenario)} values={v} />,
+    react: (v) => {
+      if (v.scenario === "standalone") return `<AppStatus kind="${v.kind}" title="${statusTitles[v.kind as StatusKind]}"${v.detail ? ' detail="Try again when a connection is available."' : ""}${v.action ? ` actionLabel="Retry" onAction={retry} actionBusy={retrying}` : ""} />`;
+      const note = forecastNote(v);
+      const status = v.scenario === "forecast-recoverable" ? `<AppStatus kind="error" title="${note.text}" actionLabel="Retry" onAction={retry} actionBusy={retrying} />\n` : "";
+      return `${status}<AppListRow title="Today" subtitle="Jun 30 · Cloud 20% · Moon 25% lit" trailing={rating} />\n<AppListRow title="Thursday" subtitle="Jul 1 · Cloud 20% · Moon --% lit" trailing={<AppPill text="${note.text}"${note.spoken ? ` spoken="${note.spoken}"` : ""} quiet info />} />`;
+    },
+    flutter: (v) => {
+      if (v.scenario === "standalone") return `AstrStatus(kind: AstrStatusKind.${v.kind}, title: '${statusTitles[v.kind as StatusKind]}'${v.detail ? ", detail: 'Try again when a connection is available.'" : ""}${v.action ? ", actionLabel: 'Retry', onAction: retry, actionBusy: retrying" : ""})`;
+      const note = forecastNote(v);
+      const status = v.scenario === "forecast-recoverable" ? `  AstrStatus(kind: AstrStatusKind.error, title: '${note.text}', actionLabel: 'Retry', onAction: retry, actionBusy: retrying),\n` : "";
+      return `Column(spacing: AstrSpace.f8, children: [\n${status}  AstrListRow(title: 'Today', subtitle: 'Jun 30 · Cloud 20% · Moon 25% lit', trailing: rating),\n  AstrListRow(title: 'Thursday', subtitle: 'Jul 1 · Cloud 20% · Moon --% lit', trailing: AstrPill('${note.text}', quiet: true, info: true${note.spoken ? `, spoken: '${note.spoken}'` : ""})),\n])\n// The app builds the pill with ForecastScreen.nightNote(day).`;
+    },
   },
   toast: {
     controls: [{ kind: "segment", key: "kind", label: "Kind", options: options("info", "error") }, { kind: "toggle", key: "long", label: "Long text" }, { kind: "range", key: "duration", label: "Duration", min: 3, max: 5, unit: " s" }], initial: { kind: "info", long: false, duration: 3 }, column: true,

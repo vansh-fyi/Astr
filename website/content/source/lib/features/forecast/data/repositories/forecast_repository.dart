@@ -61,36 +61,51 @@ class ForecastRepository implements IForecastRepository {
     );
   }
 
-  /// The Moon's illuminated fraction at [night]. A failed or out-of-range
-  /// calculation is a failure, never a new moon.
+  /// The geocentric phase at the sampled instant has its own coverage.
   Future<CurrentInput<double>> _moonAt(ObserverInputKey? key, DateTime night) async {
     try {
-      final Either<Failure, MoonPhaseInfo> result = await _astroEngine.getMoonPhaseInfo(time: night);
+      final Either<Failure, MoonPhaseInfo> result = await _astroEngine.getMoonPhaseInfo(time: night.toUtc());
       return result.fold(
-        (Failure failure) => CurrentInput<double>.failed(key, failure, availability: Availability.unavailable),
+        (Failure failure) => _withheldMoon(key, failure),
         (MoonPhaseInfo info) {
           final double f = info.illumination;
           if (!f.isFinite || f < 0 || f > 1) {
-            return CurrentInput<double>.failed(key, const CalculationFailure('Moon illumination out of range.'),
-                availability: Availability.unavailable);
+            return _withheldMoon(key, const CalculationFailure('Moon illumination out of range.'));
           }
           return CurrentInput<double>.ready(key, f, availability: Availability.available);
         },
       );
     } on Object catch (error) {
-      return CurrentInput<double>.failed(key, error, availability: Availability.unavailable);
+      return _withheldMoon(key, error);
     }
   }
 
+  CurrentInput<double> _withheldMoon(ObserverInputKey? key, Object failure) {
+    final InputLimitation limitation = switch (failure) {
+      AstroDateUnsupportedFailure() => InputLimitation.unsupported,
+      AstroVerifiedHeightRequiredFailure() => InputLimitation.heightRequired,
+      _ => InputLimitation.calculationFailed,
+    };
+    final bool unsupported = limitation == InputLimitation.unsupported;
+    return CurrentInput<double>.failed(key, failure,
+        availability: unsupported ? Availability.missingCoverage : Availability.unavailable,
+        reason: unsupported ? FailureReason.unsupportedRequest : null,
+        limits: <InputLimit>[
+          InputLimit(GuidanceInput.moonPhase, limitation,
+              retryable: failure is AstroCalculationFailure && failure.recoverable),
+        ]);
+  }
+
   /// The rating needs valid weather, Moon and zone. Any withheld input makes
-  /// it failed, with one limit per withholding weather or zone input and a
-  /// failed Moon as its error; otherwise any pending input keeps it pending.
+  /// it failed, with one limit per withholding input; otherwise any pending
+  /// input keeps it pending.
   /// It carries the weather's availability, reason and provenance.
   CurrentInput<int> _rating(
       ObserverInputKey? key, CurrentInput<ForecastWeather> weather, CurrentInput<double> moon, ForecastZone zone) {
     final List<InputLimit> limits = <InputLimit>[
       ...weather.limits,
       if (zone.limit != null) zone.limit!,
+      ...moon.limits,
     ];
     final Object? error = moon.error ?? (weather.limits.isEmpty ? weather.error : null);
     if (limits.isNotEmpty || error != null) {

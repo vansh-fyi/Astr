@@ -7,8 +7,9 @@ export const meta = {
 <DocSection id="preview" title="Preview"><Gallery><ComponentPreview name="status" /></Gallery></DocSection>
 <DocSection id="variants" title="Variants"><Playground name="status" /></DocSection>
 <DocSection id="implementation" title="Implementation">
-<CodeTabs labels={["React", "Flutter"]} second={<><DartExcerpt file="content/flutter/astr_feedback.dart" symbols={["AstrStatusKind", "AstrStatus"]} /><DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrBusyAction"]} /></>}>
+<CodeTabs labels={["React", "Flutter"]} second={<><DartExcerpt file="content/flutter/astr_feedback.dart" symbols={["AstrStatusKind", "AstrStatus"]} /><DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrBusyAction"]} /><SourceExcerpt file="lib/features/forecast/presentation/forecast_screen.dart" symbols={["ForecastScreen"]} /></>}>
 <ReactExcerpt file="src/components/app/app-feedback.tsx" symbols={["AppBusyAction", "AppStatus"]} />
+<ReactExcerpt file="src/components/app/component-playgrounds.tsx" symbols={["ForecastStatusPreview"]} />
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-status", ".app-error-mark", ".app-busy-action"]} />
 </CodeTabs>
 Offline and stale are normal conditions. Use this component for a missing body. A routine refresh for the same place and time is quiet: usable values stay in their data component with no stale badge, age or Updating label (D-10). Disclose age or context only when it changes what a value means, such as retained content from a previous location. Error has a named exclamation mark, so it remains an error under Red Mode. Retry calls the supplied action; it never invents a successful response.
@@ -24,6 +25,8 @@ and a persistent Choose location action. Action labels use the button's
 `wrapLabel` treatment: complete wording can grow vertically at large text sizes
 instead of clipping. Full previous/last-known place names and age disclosures
 belong in the wrapping detail; unknown age is not replaced by a fresh timestamp.
+
+**Forecast.** Choose a Forecast case under Use to see a Forecast night whose Moon phase is missing beside a rated night. The night keeps its date and covered cloud, shows `--%` in the Moon's place, and one quiet info [Pill](/components/pill) at the row's end says why: **Date not supported** (heard as Moon phase not supported for this date) or **Moon phase unavailable**. It is never a status block inside the row, and its rating is withheld until every input is usable. When the weather is missing too, the one pill holds both reasons, joined with a middle dot. An unsupported date has no Retry. Only a recoverable calculation failure adds the list's one shared status above the nights, with Retry; while it runs, that status is the spinner alone and every night keeps its facts and pill. A recovery replaces both quietly. The Moon phase is geocentric at the evening's 22:00 sample time and has its own date coverage, so it never moves the selected date or the weather.
 </DocSection>
 <DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
   ["kind", "AstrStatusKind", "Loading, empty, offline, unavailable or error."],
@@ -37,7 +40,7 @@ belong in the wrapping detail; unknown age is not replaced by a fresh timestamp.
   ["Measure / padding / gap", "--container-f377 / --spacing-f21 / --spacing-f8", "AstrLayout.w377 / AstrSpace.f21 / f8", "Loading and missing-data states throughout the app"],
   ["Title / detail", ".app-heading / .app-label-sm", "AstrText.heading / labelSm", "Every status body"],
   ["Error", "--c-error plus named mark", "AstrRoles.error", "Failures, without hue-only meaning"],
-  ["Busy action", ".app-busy-action", "AstrBusyAction", "Retry above the Forecast nights it affects, in status bodies and in the sky hero; while it runs its component shows its Loading variant"],
+  ["Busy action", ".app-busy-action", "AstrBusyAction", "Retry above the Forecast nights it affects (a recoverable weather, zone or Moon phase failure), in status bodies and in the sky hero; while it runs its component shows its Loading variant"],
   ["Busy action minimum width", "--spacing-f89", "AstrSpace.f89", "Retry in the sky hero, the Atmospherics graph and status bodies (proposal)"],
   ["Busy action, icon form", ".app-tile.is-sm (--spacing-f34) in .app-hit-target (--spacing-f55), tone space-grey-300; never drawn busy", "AstrGlassTile(size: AstrTileSize.sm, tone: AstrTone.spaceGrey) in AstrHitTarget", "Retry beside the event times' note (Conditions card, Atmospherics and celestial sheets, object detail), beside the Atmospherics graph's pill and on the Moon card's dimmed moon; while it runs the owner shows its Loading variant"],
 ]} /></DocSection>
