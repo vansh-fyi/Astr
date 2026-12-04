@@ -1,6 +1,7 @@
 import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_graph.dart';
 import 'package:astr/core/design/astr_spacing.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:astr/features/catalog/domain/entities/time_range.dart';
 import 'package:astr/features/catalog/domain/entities/visibility_graph_data.dart';
@@ -66,7 +67,8 @@ void main() {
         .cast<Paint>();
     expect(
         circles.any((Paint p) =>
-            p.style == PaintingStyle.fill && p.color.toARGB32() == AstrGraphColors.ink.toARGB32()),
+            p.style == PaintingStyle.fill &&
+            p.color.toARGB32() == AstrGraphColors.ink.toARGB32()),
         isTrue);
     expect(
         circles.any((Paint p) =>
@@ -92,6 +94,52 @@ void main() {
             now: start.subtract(const Duration(hours: 1)))
         .paint(canvas, const Size(400, 200));
     verifyNever(canvas.drawPath(any, any));
+  });
+
+  test(
+      'draws the certified rise at its exact time before geometric altitude reaches zero',
+      () {
+    final DateTime rise =
+        start.add(const Duration(hours: 3, seconds: 47, microseconds: 25));
+    final AstronomyCrossing marker =
+        AstronomyCrossing(AstronomyCrossingKind.rise, rise);
+    const AstronomyEventIndeterminate missing =
+        AstronomyEventIndeterminate(AstronomyEventUncertainty.invalidSample);
+    final AstronomyComputed<DailyAstronomyEvents> day =
+        AstronomyComputed<DailyAstronomyEvents>(
+      DailyAstronomyEvents(
+        startUtc: start,
+        endUtc: end,
+        crossings: <AstronomyCrossing>[marker],
+        rise: AstronomyEventCrossings(<AstronomyCrossing>[marker]),
+        set: missing,
+        limitation: missing,
+      ),
+      const AstronomyProvenance(
+        kernelSha256: 'fixture',
+        timeSource: 'fixture',
+        frame: 'fixture',
+        targetIdentity: AstronomyTargetIdentity.bodyCentre,
+        targetNaifId: 301,
+      ),
+    );
+    final MockCanvas canvas = MockCanvas();
+    final double x = rise.difference(start).inMicroseconds /
+        end.difference(start).inMicroseconds *
+        400;
+    const double row = 200 * AstrGraph.cloudLabelRow;
+    final VisibilityGraphData graph = data.withLayers(moonCurve: <GraphPoint>[
+      GraphPoint(time: start, value: 0),
+      GraphPoint(time: start.add(const Duration(hours: 6)), value: 45),
+    ], moonDays: <VisibilityEventLayer>[
+      VisibilityEventLayer(rise, day, <AstronomyCrossing>[marker]),
+    ]);
+    painter(curve: graph, now: start.subtract(const Duration(hours: 1)))
+        .paint(canvas, const Size(400, 200));
+    verify(canvas.drawLine(Offset(x, 200), Offset(x, row + AstrSpace.f8), any))
+        .called(1);
+    verifyNever(canvas.drawLine(
+        const Offset(0, 200), Offset(0, row + AstrSpace.f8), any));
   });
   test('tone and pulse changes trigger repaint', () {
     expect(painter(tone: AstrTone.auroraPink).shouldRepaint(painter()), isTrue);
