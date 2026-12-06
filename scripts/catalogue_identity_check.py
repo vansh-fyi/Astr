@@ -171,7 +171,23 @@ def scope_is_valid(scope):
 
 def resolve_case(objects, case):
     """Replicates VectorCatalogLookup: returns the outcome dict the Dart double would produce."""
-    return {"outcome": "unimplemented"}
+    query = case["query"]
+    if "bare_number" in query:
+        # A bare number names no namespace: a choice of namespaces, never an object.
+        return {"outcome": "ambiguous", "reason": "bareNumber", "candidates": [],
+                "namespace_choices": list(case["namespace_choices"]), "truncated": False}
+    if "simulate" in case:
+        return {"outcome": "unavailable", "reason": case["simulate"]}
+    matches = [o["id"] for o in objects
+               if any(a["namespace"] == query["namespace"] and a["key"] == query["key"] for a in o["aliases"])]
+    if len(matches) == 1:
+        return {"outcome": "resolved", "object": matches[0]}
+    if len(matches) > 1:
+        cap = LIMITS["lookup_candidate_cap"]
+        return {"outcome": "ambiguous", "candidates": matches[:cap], "truncated": len(matches) > cap,
+                "reason": "sharedCommonName" if query["namespace"] == "name" else "aliasCollision"}
+    scope = case.get("scope", DEFAULT_MISS_SCOPE)
+    return {"outcome": "not_found", "scope": scope, "confirmed_miss": scope["complete"] and not scope["truncated"]}
 
 
 def check_lookup(lookup):
