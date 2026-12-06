@@ -119,10 +119,32 @@ def check_known_gaps(gaps):
     assert any(g["input"] == "3I/ATLAS" for g in gaps)
 
 
+# ----------------------------------------------------------------------------- limits
+
+# Must equal lib/features/catalog/domain/identity/catalogue_limits.dart.
+LIMITS = {
+    "recents_cap": 40,
+    "identity_record_max_bytes": 512,
+    "identity_record_max_aliases": 8,
+    "identity_record_alias_max_bytes": 48,
+    "identity_record_name_max_bytes": 64,
+    "identity_record_container_cap": 1000,
+    "redirect_max_depth": 8,
+    "lookup_candidate_cap": 50,
+    "alias_text_max_bytes": ALIAS_TEXT_MAX_BYTES,
+    "alias_key_max_bytes": ALIAS_KEY_MAX_BYTES,
+}
+
+
+def check_limits(limits):
+    assert limits == LIMITS, f"limits drifted: vectors {limits} != script {LIMITS}"
+
+
 def check_vectors(vectors):
     assert vectors["schema"] == 1
     check_object_ids(vectors["object_ids"])
     check_aliases(vectors["aliases"])
+    check_limits(vectors["limits"])
     check_known_gaps(vectors["known_gaps"])
 
 
@@ -133,5 +155,5 @@ if __name__ == "__main__":
     if not args.check:
         parser.error("--check is required")
     check_vectors(json.loads(VECTORS_PATH.read_text(encoding="utf-8")))
-    print("ok   identity vectors (object_ids, aliases)")
+    print("ok   identity vectors (object_ids, aliases, limits)")
     raise SystemExit(0)

@@ -2,11 +2,7 @@ import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
 
-/// Maximum UTF-8 size of an alias text. Moves to `CatalogueLimits` in Task 3.
-const int _kAliasTextMaxBytes = 128;
-
-/// Maximum UTF-8 size of an alias key. Moves to `CatalogueLimits` in Task 3.
-const int _kAliasKeyMaxBytes = 128;
+import 'catalogue_limits.dart';
 
 /// The namespace an alias belongs to.
 ///
@@ -91,8 +87,8 @@ final class NamespacedAlias extends Equatable {
     String? language,
   }) {
     if (namespaceWire.isEmpty || text.isEmpty || key.isEmpty || normaliserVersion.isEmpty) return null;
-    if (utf8.encode(text).length > _kAliasTextMaxBytes) return null;
-    if (utf8.encode(key).length > _kAliasKeyMaxBytes) return null;
+    if (utf8.encode(text).length > CatalogueLimits.aliasTextMaxBytes) return null;
+    if (utf8.encode(key).length > CatalogueLimits.aliasKeyMaxBytes) return null;
     return NamespacedAlias._(
       namespace: AliasNamespace.fromWire(namespaceWire),
       namespaceWire: namespaceWire,
