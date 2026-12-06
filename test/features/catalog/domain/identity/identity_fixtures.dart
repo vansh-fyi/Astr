@@ -76,9 +76,18 @@ class VectorCatalogLookup implements ICatalogLookup {
             if ((c as Map<String, dynamic>)['query'] != null &&
                 (c['query'] as Map<String, dynamic>).containsKey('namespace'))
               _aliasKey(c['query'] as Map<String, dynamic>): c,
+        },
+        _bareCases = <String, Map<String, dynamic>>{
+          for (final dynamic c in suite['cases'] as List<dynamic>)
+            if ((c as Map<String, dynamic>)['query'] != null &&
+                (c['query'] as Map<String, dynamic>).containsKey('bare_number'))
+              (c['query'] as Map<String, dynamic>)['bare_number'] as String: c,
         };
 
   final List<CatalogObject> objects;
+
+  /// Bare-number cases by number text.
+  final Map<String, Map<String, dynamic>> _bareCases;
 
   /// Cases that declare a simulated failure or a miss scope, by namespace and key.
   final Map<String, Map<String, dynamic>> _cases;
@@ -105,8 +114,39 @@ class VectorCatalogLookup implements ICatalogLookup {
           object,
     ];
     if (matches.length == 1) return CatalogResolved(object: matches.single, provenance: kVectorProvenance);
+    if (matches.length > 1) {
+      return CatalogAmbiguous(
+        candidates: <CatalogCandidate>[
+          for (final CatalogObject object in matches)
+            CatalogCandidate(
+              id: object.id,
+              displayName: object.displayName,
+              family: object.family,
+              matchedAlias: object.aliases.firstWhere(
+                (NamespacedAlias a) => a.namespaceWire == alias.namespaceWire && a.key == alias.key,
+              ),
+            ),
+        ],
+        reason: alias.namespace == AliasNamespace.name ? AmbiguityReason.sharedCommonName : AmbiguityReason.aliasCollision,
+      );
+    }
 
     final Map<String, dynamic>? scope = declared?['scope'] as Map<String, dynamic>?;
     return CatalogNotFound(scope == null ? defaultMissScope() : vectorScope(scope));
+  }
+
+  /// A bare number names no namespace, so the answer is a choice of namespaces,
+  /// never an object. Not part of [ICatalogLookup]: only a person can pick.
+  Future<CatalogLookup> resolveBareNumber(String number) async {
+    final Map<String, dynamic>? declared = _bareCases[number];
+    final List<AliasNamespace> choices = <AliasNamespace>[
+      for (final dynamic wire in (declared?['namespace_choices'] as List<dynamic>? ?? <dynamic>[]))
+        AliasNamespace.fromWire(wire as String),
+    ];
+    return CatalogAmbiguous(
+      candidates: const <CatalogCandidate>[],
+      reason: AmbiguityReason.bareNumber,
+      namespaceChoices: choices,
+    );
   }
 }

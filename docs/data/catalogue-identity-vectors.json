@@ -303,6 +303,152 @@
           }
         ],
         "note": "OpenNGC NGC0224 (M=031, PGC 002557, common name Andromeda Galaxy)"
+      },
+      {
+        "id": "1FXT0000C4703",
+        "family": "deepSky",
+        "subtype": "nebula",
+        "name": "Eagle Nebula",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "ic",
+            "text": "IC 4703",
+            "key": "IC4703",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "name",
+            "text": "Eagle Nebula",
+            "key": "EAGLENEBULA",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "note": "OpenNGC IC4703 (Neb); real ambiguous common name"
+      },
+      {
+        "id": "1FXT0000N6611",
+        "family": "deepSky",
+        "subtype": "nebula",
+        "name": "NGC 6611",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "ngc",
+            "text": "NGC 6611",
+            "key": "NGC6611",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "name",
+            "text": "Eagle Nebula",
+            "key": "EAGLENEBULA",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "note": "OpenNGC NGC6611 (Neb); shares the common name Eagle Nebula"
+      },
+      {
+        "id": "1FXT0000N4038",
+        "family": "deepSky",
+        "subtype": "galaxy",
+        "name": "NGC 4038",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "ngc",
+            "text": "NGC 4038",
+            "key": "NGC4038",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "pgc",
+            "text": "PGC 037967",
+            "key": "PGC37967",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "name",
+            "text": "Antennae Galaxies",
+            "key": "ANTENNAEGALAXIES",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "note": "OpenNGC NGC4038 (G); real ambiguous common name"
+      },
+      {
+        "id": "1FXT0000N4039",
+        "family": "deepSky",
+        "subtype": "galaxy",
+        "name": "NGC 4039",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "ngc",
+            "text": "NGC 4039",
+            "key": "NGC4039",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "pgc",
+            "text": "PGC 037969",
+            "key": "PGC37969",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "name",
+            "text": "Antennae Galaxies",
+            "key": "ANTENNAEGALAXIES",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "note": "OpenNGC NGC4039 (G); shares the common name Antennae Galaxies"
+      },
+      {
+        "id": "1FXT0000PANS1",
+        "family": "smallBody",
+        "subtype": "comet",
+        "name": "PAN-STARRS (synthetic 1)",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "name",
+            "text": "PAN-STARRS",
+            "key": "PAN-STARRS",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "synthetic": true,
+        "note": "Synthetic. PAN-STARRS is the reference ambiguous common name; no real comet data."
+      },
+      {
+        "id": "1FXT0000PANS2",
+        "family": "smallBody",
+        "subtype": "comet",
+        "name": "PAN-STARRS (synthetic 2)",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "name",
+            "text": "PAN-STARRS",
+            "key": "PAN-STARRS",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "synthetic": true,
+        "note": "Synthetic. PAN-STARRS is the reference ambiguous common name; no real comet data."
       }
     ],
     "cases": [
@@ -344,6 +490,83 @@
           "truncated": false
         },
         "confirmed_miss": false
+      },
+      {
+        "id": "ambiguous_eagle",
+        "query": {
+          "namespace": "name",
+          "text": "Eagle Nebula",
+          "key": "EAGLENEBULA"
+        },
+        "expect": "ambiguous",
+        "reason": "sharedCommonName",
+        "candidates": [
+          "1FXT0000C4703",
+          "1FXT0000N6611"
+        ]
+      },
+      {
+        "id": "ambiguous_antennae",
+        "query": {
+          "namespace": "name",
+          "text": "Antennae Galaxies",
+          "key": "ANTENNAEGALAXIES"
+        },
+        "expect": "ambiguous",
+        "reason": "sharedCommonName",
+        "candidates": [
+          "1FXT0000N4038",
+          "1FXT0000N4039"
+        ]
+      },
+      {
+        "id": "ambiguous_panstarrs",
+        "query": {
+          "namespace": "name",
+          "text": "PAN-STARRS",
+          "key": "PAN-STARRS"
+        },
+        "expect": "ambiguous",
+        "reason": "sharedCommonName",
+        "candidates": [
+          "1FXT0000PANS1",
+          "1FXT0000PANS2"
+        ]
+      },
+      {
+        "id": "panstarrs_distinct_key",
+        "query": {
+          "namespace": "name",
+          "text": "PANSTARRS",
+          "key": "PANSTARRS"
+        },
+        "expect": "not_found",
+        "scope": {
+          "source_releases": [
+            "openngc-v20260501"
+          ],
+          "mode": "name",
+          "complete": false,
+          "truncated": false
+        },
+        "confirmed_miss": false,
+        "note": "PANSTARRS and PAN-STARRS are distinct prototype-1 keys; neither folds into the other."
+      },
+      {
+        "id": "bare_number",
+        "query": {
+          "bare_number": "25544"
+        },
+        "expect": "ambiguous",
+        "reason": "bareNumber",
+        "namespace_choices": [
+          "norad",
+          "satcat",
+          "pgc",
+          "hip",
+          "gaia_dr3"
+        ],
+        "candidates": []
       }
     ]
   }

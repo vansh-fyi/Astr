@@ -100,13 +100,20 @@ final class CatalogResolved extends CatalogLookup {
 
 /// More than one object could be meant, so none is chosen.
 final class CatalogAmbiguous extends CatalogLookup {
-  const CatalogAmbiguous({required this.candidates, required this.reason});
+  const CatalogAmbiguous({
+    required this.candidates,
+    required this.reason,
+    this.namespaceChoices = const <AliasNamespace>[],
+    this.truncated = false,
+  });
 
   final List<CatalogCandidate> candidates;
   final AmbiguityReason reason;
+  final List<AliasNamespace> namespaceChoices;
+  final bool truncated;
 
   @override
-  List<Object?> get props => <Object?>[candidates, reason];
+  List<Object?> get props => <Object?>[candidates, reason, namespaceChoices, truncated];
 }
 
 /// The searched scope contains no match.
