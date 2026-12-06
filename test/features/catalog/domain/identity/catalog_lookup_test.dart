@@ -63,7 +63,13 @@ void main() {
       expect(describe(await run('outage_timeout')), 'unavailable');
       expect(describe(await run('miss_incomplete')), 'not_found');
       expect(
-        describe(const CatalogAmbiguous(candidates: <CatalogCandidate>[], reason: AmbiguityReason.aliasCollision)),
+        describe(
+          CatalogAmbiguous(
+            candidates: const <CatalogCandidate>[],
+            reason: AmbiguityReason.bareNumber,
+            namespaceChoices: const <AliasNamespace>[AliasNamespace.norad, AliasNamespace.pgc],
+          ),
+        ),
         'ambiguous',
       );
     });

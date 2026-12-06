@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 
 import '../../../../core/data/data_envelope.dart';
 import 'catalog_object.dart';
+import 'catalogue_limits.dart';
 import 'namespaced_alias.dart';
 import 'object_id.dart';
 
@@ -99,17 +100,57 @@ final class CatalogResolved extends CatalogLookup {
 }
 
 /// More than one object could be meant, so none is chosen.
+///
+/// Ambiguity is never an identity: there is deliberately no `object` getter.
+/// A numeric suggestion needs explicit selection by the person (the typo rule
+/// in docs/catalogue-spec.md, section 5).
 final class CatalogAmbiguous extends CatalogLookup {
-  const CatalogAmbiguous({
+  /// Keeps at most [CatalogueLimits.lookupCandidateCap] candidates and sets
+  /// [truncated] when the input had more, so nothing is lost silently.
+  ///
+  /// A [AmbiguityReason.bareNumber] answer needs at least two
+  /// [namespaceChoices] (its candidates may be empty); every other reason
+  /// needs at least two [candidates].
+  factory CatalogAmbiguous({
+    required List<CatalogCandidate> candidates,
+    required AmbiguityReason reason,
+    List<AliasNamespace> namespaceChoices = const <AliasNamespace>[],
+  }) {
+    assert(
+      reason != AmbiguityReason.bareNumber || namespaceChoices.length >= 2,
+      'A bare-number answer must offer at least two namespace choices',
+    );
+    assert(
+      reason == AmbiguityReason.bareNumber || candidates.length >= 2,
+      'An ambiguous answer needs at least two candidates',
+    );
+    final bool truncated = candidates.length > CatalogueLimits.lookupCandidateCap;
+    return CatalogAmbiguous._(
+      candidates: List<CatalogCandidate>.unmodifiable(
+        truncated ? candidates.sublist(0, CatalogueLimits.lookupCandidateCap) : candidates,
+      ),
+      reason: reason,
+      namespaceChoices: List<AliasNamespace>.unmodifiable(namespaceChoices),
+      truncated: truncated,
+    );
+  }
+
+  const CatalogAmbiguous._({
     required this.candidates,
     required this.reason,
-    this.namespaceChoices = const <AliasNamespace>[],
-    this.truncated = false,
+    required this.namespaceChoices,
+    required this.truncated,
   });
 
+  /// At most [CatalogueLimits.lookupCandidateCap] suggestions, never an identity.
   final List<CatalogCandidate> candidates;
+
   final AmbiguityReason reason;
+
+  /// For a bare number: the namespaces the person can choose between.
   final List<AliasNamespace> namespaceChoices;
+
+  /// More candidates existed than the cap allows.
   final bool truncated;
 
   @override
