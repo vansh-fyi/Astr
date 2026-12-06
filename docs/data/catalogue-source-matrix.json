@@ -46,6 +46,10 @@
       "alias",
       "prefix",
       "typo"
+    ],
+    "gate_states": [
+      "open",
+      "narrowed"
     ]
   },
   "sources": [
@@ -522,6 +526,98 @@
   ],
   "families": [
     {
+      "id": "stars-bright-core",
+      "cells": {
+        "exact": {
+          "route": "core",
+          "coverage_status": "not-measured",
+          "rights_status": "cleared-under-ESA-NC-position",
+          "source_refs": [
+            "hipparcos-i239"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 1 (Bright stars): sample or export, bright-end completeness and alias sources still to do; no local Hipparcos index has been built or measured"
+        },
+        "name": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [],
+          "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: SIMBAD literal NAME Sirius returned one row (2026-10-10, probe simbad-exact in docs/data/catalogue-search-feasibility.json); a live provider probe, not the Hipparcos core"
+        },
+        "alias": {
+          "route": "live-only",
+          "coverage_status": "documented-not-tested",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, SIMBAD and Sesame: named stars and fixed-object aliases are documented; the prefix probe returned six aliases for three object IDs but alias coverage was not tested"
+        },
+        "prefix": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [],
+          "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: SIMBAD prefix NAME Siri%, TOP 6, returned six aliases for three internal object IDs (probe simbad-prefix in docs/data/catalogue-search-feasibility.json)"
+        },
+        "typo": {
+          "route": "live-only",
+          "coverage_status": "unsupported-by-provider",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [],
+          "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: SIMBAD literal NAME Siriuss did not match; literal equality gives no typo correction and no general typo guarantee is established"
+        }
+      }
+    },
+    {
+      "id": "stars-deep",
+      "cells": {
+        "exact": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "cleared-under-ESA-NC-position",
+          "source_refs": [
+            "gaia-dr3"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 3.2 Path 3: one Gaia DR3 source identifier through VizieR I/355/gaiadr3 with the ESA archive as backup; one identifier, not a coverage test. SIMBAD recognised 3 of 200 random Gaia DR3 identifiers, so it cannot stand in"
+        },
+        "name": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "cleared-under-ESA-NC-position",
+          "source_refs": [
+            "gaia-dr3"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, Gaia DR3 via VizieR and ESA: only one deep source identifier was demonstrated; no name lookup was measured"
+        },
+        "alias": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "cleared-under-ESA-NC-position",
+          "source_refs": [
+            "gaia-dr3"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, Gaia DR3 via VizieR and ESA: no alias lookup was measured"
+        },
+        "prefix": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "cleared-under-ESA-NC-position",
+          "source_refs": [
+            "gaia-dr3"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, Gaia DR3 via VizieR and ESA: not measured for numeric prefixes"
+        },
+        "typo": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "cleared-under-ESA-NC-position",
+          "source_refs": [
+            "gaia-dr3"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, Gaia DR3 via VizieR and ESA: not measured for digit errors"
+        }
+      }
+    },
+    {
       "id": "deep-sky-core",
       "cells": {
         "exact": {
@@ -570,7 +666,321 @@
           "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, OpenNGC core: one-edit local prototype passes tested cases; 68 comparisons against an independent edit-distance implementation"
         }
       }
+    },
+    {
+      "id": "deep-sky-deep",
+      "cells": {
+        "exact": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "pgc2003",
+            "2mass-xsc",
+            "legacy-surveys",
+            "pan-starrs1",
+            "sdss"
+          ],
+          "evidence_ref": "exact: live route coverage not demonstrated; docs/catalogue-d0-report.md section 1 and gate G2 list no sample, export or probe for PGC2003, 2MASS XSC, Legacy Surveys, Pan-STARRS1 or SDSS"
+        },
+        "name": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "pgc2003",
+            "2mass-xsc",
+            "legacy-surveys",
+            "pan-starrs1",
+            "sdss"
+          ],
+          "evidence_ref": "name: live route coverage not demonstrated; docs/catalogue-d0-report.md section 1 and gate G2 list no sample, export or probe for PGC2003, 2MASS XSC, Legacy Surveys, Pan-STARRS1 or SDSS"
+        },
+        "alias": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "pgc2003",
+            "2mass-xsc",
+            "legacy-surveys",
+            "pan-starrs1",
+            "sdss"
+          ],
+          "evidence_ref": "alias: live route coverage not demonstrated; docs/catalogue-d0-report.md section 1 and gate G2 list no sample, export or probe for PGC2003, 2MASS XSC, Legacy Surveys, Pan-STARRS1 or SDSS"
+        },
+        "prefix": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "pgc2003",
+            "2mass-xsc",
+            "legacy-surveys",
+            "pan-starrs1",
+            "sdss"
+          ],
+          "evidence_ref": "prefix: live route coverage not demonstrated; docs/catalogue-d0-report.md section 1 and gate G2 list no sample, export or probe for PGC2003, 2MASS XSC, Legacy Surveys, Pan-STARRS1 or SDSS"
+        },
+        "typo": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "pgc2003",
+            "2mass-xsc",
+            "legacy-surveys",
+            "pan-starrs1",
+            "sdss"
+          ],
+          "evidence_ref": "typo: live route coverage not demonstrated; docs/catalogue-d0-report.md section 1 and gate G2 list no sample, export or probe for PGC2003, 2MASS XSC, Legacy Surveys, Pan-STARRS1 or SDSS"
+        }
+      }
+    },
+    {
+      "id": "solar-system",
+      "cells": {
+        "exact": {
+          "route": "core",
+          "coverage_status": "not-measured",
+          "rights_status": "not-used",
+          "source_refs": [
+            "jpl-planetary-kernel"
+          ],
+          "evidence_ref": "docs/catalogue-spec.md section 2 (Solar system): the identity source for planets, dwarf planets and moons is not selected and no named probe exists for exact; the planetary kernel is an app asset recorded in NOTICE, not a catalogue source"
+        },
+        "name": {
+          "route": "core",
+          "coverage_status": "not-measured",
+          "rights_status": "not-used",
+          "source_refs": [
+            "jpl-planetary-kernel"
+          ],
+          "evidence_ref": "docs/catalogue-spec.md section 2 (Solar system): the identity source for planets, dwarf planets and moons is not selected and no named probe exists for name; the planetary kernel is an app asset recorded in NOTICE, not a catalogue source"
+        },
+        "alias": {
+          "route": "core",
+          "coverage_status": "not-measured",
+          "rights_status": "not-used",
+          "source_refs": [
+            "jpl-planetary-kernel"
+          ],
+          "evidence_ref": "docs/catalogue-spec.md section 2 (Solar system): the identity source for planets, dwarf planets and moons is not selected and no named probe exists for alias; the planetary kernel is an app asset recorded in NOTICE, not a catalogue source"
+        },
+        "prefix": {
+          "route": "core",
+          "coverage_status": "not-measured",
+          "rights_status": "not-used",
+          "source_refs": [
+            "jpl-planetary-kernel"
+          ],
+          "evidence_ref": "docs/catalogue-spec.md section 2 (Solar system): the identity source for planets, dwarf planets and moons is not selected and no named probe exists for prefix; the planetary kernel is an app asset recorded in NOTICE, not a catalogue source"
+        },
+        "typo": {
+          "route": "core",
+          "coverage_status": "not-measured",
+          "rights_status": "not-used",
+          "source_refs": [
+            "jpl-planetary-kernel"
+          ],
+          "evidence_ref": "docs/catalogue-spec.md section 2 (Solar system): the identity source for planets, dwarf planets and moons is not selected and no named probe exists for typo; the planetary kernel is an app asset recorded in NOTICE, not a catalogue source"
+        }
+      }
+    },
+    {
+      "id": "small-bodies",
+      "cells": {
+        "exact": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "jpl-sbdb"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 2: a read-only JPL SBDB request for C/2025 R3 returned the comet's identity and orbital solution (retrieved 2026-10-10)"
+        },
+        "name": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "quaero-ssodnet"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: Quaero comet panstarrs, limit 6, six candidates, reported total 393; candidate evidence only, Quaero is not adopted"
+        },
+        "alias": {
+          "route": "live-only",
+          "coverage_status": "documented-not-tested",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "jpl-sbdb",
+            "quaero-ssodnet"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix: JPL documents case-insensitive names and alternative designations and Quaero documents aliases; the SBDB comet response carried no alternate designations and alias coverage was not tested"
+        },
+        "prefix": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "quaero-ssodnet"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: Quaero comet pansta*, limit 6, six candidates, reported total 394; candidate evidence only"
+        },
+        "typo": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "quaero-ssodnet"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: Quaero comet panstars~1, limit 6, six candidates, reported total 394, all sample aliases include PANSTARRS; six samples do not prove arbitrary typo recall; candidate evidence only"
+        }
+      }
+    },
+    {
+      "id": "artificial-satellites",
+      "cells": {
+        "exact": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "celestrak"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 3.2 Path 3: CelesTrak GP for catalogue number 25544 in the recorded historical run, not the current reproduction procedure"
+        },
+        "name": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "celestrak"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: SATCAT NAME=ISS&MAX=6 returned seven object rows including 25544; the provider limit cannot be trusted as a client bound"
+        },
+        "alias": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "celestrak"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, CelesTrak SATCAT: international designators are documented and alternate-name handling still needs work"
+        },
+        "prefix": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "celestrak"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: the documented SATCAT name substring query worked for ISS; a substring match, not a prefix-only test"
+        },
+        "typo": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "celestrak"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, CelesTrak SATCAT: no fuzzy guarantee is established and typo handling was not measured"
+        }
+      }
+    },
+    {
+      "id": "constellations",
+      "cells": {
+        "exact": {
+          "route": "not-used",
+          "coverage_status": "no-source-selected",
+          "rights_status": "candidate-not-adopted",
+          "source_refs": [
+            "cds-vi49-constellations"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 1 (Constellations and asterisms): the exact table, rights and culturally specific names are still to be selected; CDS VI/49 licence text unread (assumption A11)"
+        },
+        "name": {
+          "route": "not-used",
+          "coverage_status": "no-source-selected",
+          "rights_status": "candidate-not-adopted",
+          "source_refs": [
+            "cds-vi49-constellations"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 1 (Constellations and asterisms): the exact table, rights and culturally specific names are still to be selected; CDS VI/49 licence text unread (assumption A11)"
+        },
+        "alias": {
+          "route": "not-used",
+          "coverage_status": "no-source-selected",
+          "rights_status": "candidate-not-adopted",
+          "source_refs": [
+            "cds-vi49-constellations"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 1 (Constellations and asterisms): the exact table, rights and culturally specific names are still to be selected; CDS VI/49 licence text unread (assumption A11)"
+        },
+        "prefix": {
+          "route": "not-used",
+          "coverage_status": "no-source-selected",
+          "rights_status": "candidate-not-adopted",
+          "source_refs": [
+            "cds-vi49-constellations"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 1 (Constellations and asterisms): the exact table, rights and culturally specific names are still to be selected; CDS VI/49 licence text unread (assumption A11)"
+        },
+        "typo": {
+          "route": "not-used",
+          "coverage_status": "no-source-selected",
+          "rights_status": "candidate-not-adopted",
+          "source_refs": [
+            "cds-vi49-constellations"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 1 (Constellations and asterisms): the exact table, rights and culturally specific names are still to be selected; CDS VI/49 licence text unread (assumption A11)"
+        }
+      }
     }
   ],
-  "gates": []
+  "gates": [
+    {
+      "id": "G1",
+      "name": "source rights",
+      "state_at_phase_12_close": "open",
+      "recorded": "Rights register complete for 17 sources. Every uncleared source is live-only and its request is drafted and unsent. Nothing has been sent to any provider.",
+      "owner_pending": "Owner reviews and sends the drafts in docs/catalogue-source-questions.md from their own identity, then records each reply in the matrix. The optional ESA confirmation is non-gating."
+    },
+    {
+      "id": "G2",
+      "name": "deep-source completeness",
+      "state_at_phase_12_close": "narrowed",
+      "recorded": "Deep families are recorded live-only and live route coverage is not demonstrated. OpenNGC Dup and NonEx reconciliation is carried by plan 12-03.",
+      "owner_pending": "PGC2003, 2MASS XSC and deeper-survey exports, aliases, crossmatch and exclusions need their rights replies first (G1), then bounded samples."
+    },
+    {
+      "id": "G3",
+      "name": "final source selection",
+      "state_at_phase_12_close": "narrowed",
+      "recorded": "OpenNGC v20260501 is pinned by SHA-256; Hipparcos I/239 is chosen as the bright-star source for measurement; constellations have no source selected.",
+      "owner_pending": "Owner confirms the bright-star choice (AT-HYG stays a candidate) and selects a constellation source with a stated licence."
+    },
+    {
+      "id": "G4",
+      "name": "lookup proof",
+      "state_at_phase_12_close": "open",
+      "recorded": "No cleared table is large enough to need static blocks. The OpenNGC local alias prototype is a laptop measurement. Revised only if owner measurements validate (plans 12-11 and 12-13).",
+      "owner_pending": "Real alias fan-out, fuzzy recall, long names and a multilevel block layout from an approved real table, after the rights replies."
+    },
+    {
+      "id": "G5",
+      "name": "runtime proof",
+      "state_at_phase_12_close": "open",
+      "recorded": "No measurement on a physical phone, no bucket usage reading and no R2 timing exists. Revised only if owner measurements validate (plans 12-11 and 12-13).",
+      "owner_pending": "Owner runs the named iOS and Android device measurements and the R2 dashboard and domain steps (D-05, D-06)."
+    },
+    {
+      "id": "G6",
+      "name": "core and pack proof",
+      "state_at_phase_12_close": "open",
+      "recorded": "No installed core has been built or measured; sizes in the D0 report are proposals. Revised only if owner measurements validate (plans 12-11 and 12-13).",
+      "owner_pending": "Build one complete core and one large optional pack, measure installed and compressed bytes on devices and verify upgrade and rollback (Phase 15)."
+    }
+  ]
 }

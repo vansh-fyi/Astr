@@ -29,10 +29,15 @@ SOURCE_KEYS = (
     "id", "name", "release", "stated_licence", "evidence", "attribution_text", "obligations",
     "route", "rights_status", "status_label", "request_status", "gate", "note",
 )
+GATE_KEYS = ("id", "name", "state_at_phase_12_close", "recorded", "owner_pending")
+DECLARED_FAMILIES = (
+    "stars-bright-core", "stars-deep", "deep-sky-core", "deep-sky-deep",
+    "solar-system", "small-bodies", "artificial-satellites", "constellations",
+)
 CELL_KEYS = ("route", "coverage_status", "rights_status", "source_refs", "evidence_ref")
 VOCAB_KEYS = (
     "rights_status", "route", "coverage_status", "request_status", "status_label",
-    "obligations", "modes",
+    "obligations", "modes", "gate_states",
 )
 
 
@@ -164,6 +169,30 @@ def validate(matrix):
                 "live-only-uncleared", "candidate-not-adopted"
             ):
                 problems.append(f"{where}: an uncleared cell cannot use route {cell['route']} (D-01)")
+            if cell["coverage_status"] == "no-source-selected" and cell["route"] != "not-used":
+                problems.append(f"{where}: no-source-selected must have route not-used")
+    missing_families = [fid for fid in DECLARED_FAMILIES if fid not in seen_families]
+    extra_families = [fid for fid in seen_families if fid not in DECLARED_FAMILIES]
+    if missing_families or extra_families:
+        problems.append(
+            f"families must be exactly the declared set; missing {missing_families or 'none'}, extra {extra_families or 'none'}")
+
+    gate_ids = []
+    for gate in matrix["gates"]:
+        gid = gate.get("id", "<no id>")
+        missing = [key for key in GATE_KEYS if key not in gate]
+        if missing:
+            problems.append(f"gate {gid}: missing {', '.join(missing)}")
+            continue
+        gate_ids.append(gid)
+        if gate["state_at_phase_12_close"] not in vocab["gate_states"]:
+            problems.append(
+                f"gate {gid}: state {gate['state_at_phase_12_close']!r} must be open or narrowed, never closed")
+    if gate_ids != [f"G{n}" for n in range(1, 7)]:
+        problems.append(f"gates must be G1 to G6 in order, found {gate_ids}")
+    for source in by_id.values():
+        if source["gate"] not in gate_ids:
+            problems.append(f"source {source['id']}: gate {source['gate']} is not a recorded gate")
     return problems
 
 
@@ -206,9 +235,9 @@ def render_coverage(matrix):
 
 
 def render_gates(matrix):
-    rows = [[gate["id"], gate["name"], gate["state_at_phase_12_close"], gate["owner_pending"]]
-            for gate in matrix["gates"]]
-    return table(["Gate", "Name", "State at Phase 12 close", "Owner pending"], rows)
+    rows = [[gate["id"], gate["name"], gate["state_at_phase_12_close"], gate["recorded"],
+             gate["owner_pending"]] for gate in matrix["gates"]]
+    return table(["Gate", "Name", "State at Phase 12 close", "Phase 12 recorded", "Owner pending"], rows)
 
 
 def render_requests(matrix):
@@ -366,7 +395,8 @@ def main():
         for rel in write_docs(matrix):
             print(f"wrote {rel}")
     if args.check:
-        problems += check_docs(matrix)
+        if not problems:  # rendering needs a valid matrix; report the matrix problems first
+            problems += check_docs(matrix)
         problems += check_claims()
     if problems:
         for problem in problems:

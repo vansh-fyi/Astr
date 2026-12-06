@@ -206,7 +206,7 @@ The source may update the comet solution; hash changes require recording a new r
 
 ## 8. Coverage and rights matrix (Phase 12)
 
-The tables below are generated from [catalogue-source-matrix.json](data/catalogue-source-matrix.json) by `scripts/catalogue_matrix_check.py`; `python3 scripts/catalogue_matrix_check.py --check` fails when they differ from the JSON. Rows labelled prototype or candidate are not adopted. A coverage cell reads coverage status / route / rights status. The D0 release gate remains open.
+The tables below are generated from [catalogue-source-matrix.json](data/catalogue-source-matrix.json) by `scripts/catalogue_matrix_check.py`; `python3 scripts/catalogue_matrix_check.py --check` fails when they differ from the JSON. Rows labelled prototype or candidate are not adopted. A coverage cell reads coverage status / route / rights status. The D0 release gate remains open. G1-G6 remain owner-gated; Phase 12 narrows them and closes none.
 
 ### Rights register
 
@@ -237,12 +237,25 @@ The tables below are generated from [catalogue-source-matrix.json](data/catalogu
 <!-- catalogue-matrix:coverage:begin -->
 | Family | Exact | Name | Alias | Prefix | Typo |
 | --- | --- | --- | --- | --- | --- |
+| `stars-bright-core` | not-measured / core / cleared-under-ESA-NC-position | demonstrated-on-sample / live-only / live-only-uncleared | documented-not-tested / live-only / live-only-uncleared | demonstrated-on-sample / live-only / live-only-uncleared | unsupported-by-provider / live-only / live-only-uncleared |
+| `stars-deep` | demonstrated-on-sample / live-only / cleared-under-ESA-NC-position | not-measured / live-only / cleared-under-ESA-NC-position | not-measured / live-only / cleared-under-ESA-NC-position | not-measured / live-only / cleared-under-ESA-NC-position | not-measured / live-only / cleared-under-ESA-NC-position |
 | `deep-sky-core` | demonstrated-on-sample / core / cleared-stated-licence | demonstrated-on-sample / core / cleared-stated-licence | demonstrated-on-sample / core / cleared-stated-licence | demonstrated-on-sample / core / cleared-stated-licence | demonstrated-on-sample / core / cleared-stated-licence |
+| `deep-sky-deep` | not-measured / live-only / live-only-uncleared | not-measured / live-only / live-only-uncleared | not-measured / live-only / live-only-uncleared | not-measured / live-only / live-only-uncleared | not-measured / live-only / live-only-uncleared |
+| `solar-system` | not-measured / core / not-used | not-measured / core / not-used | not-measured / core / not-used | not-measured / core / not-used | not-measured / core / not-used |
+| `small-bodies` | demonstrated-on-sample / live-only / live-only-uncleared | demonstrated-on-sample / live-only / live-only-uncleared | documented-not-tested / live-only / live-only-uncleared | demonstrated-on-sample / live-only / live-only-uncleared | demonstrated-on-sample / live-only / live-only-uncleared |
+| `artificial-satellites` | demonstrated-on-sample / live-only / live-only-uncleared | demonstrated-on-sample / live-only / live-only-uncleared | not-measured / live-only / live-only-uncleared | demonstrated-on-sample / live-only / live-only-uncleared | not-measured / live-only / live-only-uncleared |
+| `constellations` | no-source-selected / not-used / candidate-not-adopted | no-source-selected / not-used / candidate-not-adopted | no-source-selected / not-used / candidate-not-adopted | no-source-selected / not-used / candidate-not-adopted | no-source-selected / not-used / candidate-not-adopted |
 <!-- catalogue-matrix:coverage:end -->
 
 ### Gates
 
 <!-- catalogue-matrix:gates:begin -->
-| Gate | Name | State at Phase 12 close | Owner pending |
-| --- | --- | --- | --- |
+| Gate | Name | State at Phase 12 close | Phase 12 recorded | Owner pending |
+| --- | --- | --- | --- | --- |
+| G1 | source rights | open | Rights register complete for 17 sources. Every uncleared source is live-only and its request is drafted and unsent. Nothing has been sent to any provider. | Owner reviews and sends the drafts in docs/catalogue-source-questions.md from their own identity, then records each reply in the matrix. The optional ESA confirmation is non-gating. |
+| G2 | deep-source completeness | narrowed | Deep families are recorded live-only and live route coverage is not demonstrated. OpenNGC Dup and NonEx reconciliation is carried by plan 12-03. | PGC2003, 2MASS XSC and deeper-survey exports, aliases, crossmatch and exclusions need their rights replies first (G1), then bounded samples. |
+| G3 | final source selection | narrowed | OpenNGC v20260501 is pinned by SHA-256; Hipparcos I/239 is chosen as the bright-star source for measurement; constellations have no source selected. | Owner confirms the bright-star choice (AT-HYG stays a candidate) and selects a constellation source with a stated licence. |
+| G4 | lookup proof | open | No cleared table is large enough to need static blocks. The OpenNGC local alias prototype is a laptop measurement. Revised only if owner measurements validate (plans 12-11 and 12-13). | Real alias fan-out, fuzzy recall, long names and a multilevel block layout from an approved real table, after the rights replies. |
+| G5 | runtime proof | open | No measurement on a physical phone, no bucket usage reading and no R2 timing exists. Revised only if owner measurements validate (plans 12-11 and 12-13). | Owner runs the named iOS and Android device measurements and the R2 dashboard and domain steps (D-05, D-06). |
+| G6 | core and pack proof | open | No installed core has been built or measured; sizes in the D0 report are proposals. Revised only if owner measurements validate (plans 12-11 and 12-13). | Build one complete core and one large optional pack, measure installed and compressed bytes on devices and verify upgrade and rollback (Phase 15). |
 <!-- catalogue-matrix:gates:end -->
