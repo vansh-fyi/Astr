@@ -17,8 +17,17 @@ import 'astr_type.dart';
 import 'astr_widgets.dart';
 
 /// The frame of a screen: the page ground, an optional sky [background]
-/// behind everything, a fixed [header], and the [body] under it, with
+/// behind everything, a [header], and the [body] under it, with
 /// pull-to-refresh drawn by the system when [onRefresh] is set.
+///
+/// The header is fixed unless [scrollHeader] is set. A tab screen sets it, so
+/// its header scrolls away with the body and gives the content the room; a
+/// pushed screen keeps its header, and its back tile, in place. Under a
+/// scrolling header, an optional [pinned] strip, such as a screen's filter
+/// chips, scrolls up with it and then stays at the top on the page ground, 13
+/// above and below it. A scrolling header needs a [body] that is one primary
+/// vertical scroll view (a list with no controller of its own) or a status
+/// that fills the rest of the screen.
 ///
 /// The page ground is space grey nine hundred fifty (website/AGENTS.md, Colour
 /// roles). The system bars follow [AstrTheme.overlay]. The header sits below
@@ -34,12 +43,21 @@ class AstrScreen extends StatelessWidget {
     this.background,
     this.underNavBar = true,
     this.onRefresh,
-  });
+    this.scrollHeader = false,
+    this.pinned,
+  }) : assert(pinned == null || scrollHeader, 'A pinned strip sits under a scrolling header');
 
   final Widget body;
 
-  /// A fixed header, such as [AstrScreenHeader]. It does not scroll.
+  /// The header, such as [AstrScreenHeader]. Fixed unless [scrollHeader].
   final Widget? header;
+
+  /// The header scrolls away with the body (tab screens).
+  final bool scrollHeader;
+
+  /// A strip under a scrolling header that stays at the top once the header
+  /// has scrolled away, such as filter chips. It brings its own side margins.
+  final Widget? pinned;
 
   /// Drawn behind everything and filling the screen, such as the sky background.
   final Widget? background;
@@ -85,13 +103,30 @@ class AstrScreen extends StatelessWidget {
             if (background != null) Positioned.fill(child: background!),
             SafeArea(
               bottom: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  if (header != null) header!,
-                  Expanded(child: content),
-                ],
-              ),
+              child: scrollHeader
+                  ? NestedScrollView(
+                      headerSliverBuilder: (BuildContext context, bool scrolled) => <Widget>[
+                        if (header != null) SliverToBoxAdapter(child: header),
+                        if (pinned != null)
+                          PinnedHeaderSliver(
+                            child: ColoredBox(
+                              color: AstrColors.spaceGrey[950]!,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: AstrSpace.f13),
+                                child: pinned,
+                              ),
+                            ),
+                          ),
+                      ],
+                      body: content,
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        if (header != null) header!,
+                        Expanded(child: content),
+                      ],
+                    ),
             ),
           ],
         ),
@@ -100,9 +135,16 @@ class AstrScreen extends StatelessWidget {
   }
 }
 
-/// The header of a pushed screen: an optional back tile, the [title] at type
-/// step 3 with an optional muted [subtitle] under it, and [actions] at the end.
-/// The back tile is drawn at 34 with a 55 hit area. Glyphs come from the app,
+/// The header of a screen: an optional back tile at the start, [actions] at
+/// the end, and the [title] at type step 3, with an optional muted [subtitle]
+/// under it, centred on the screen.
+///
+/// It has 34 above it, under the top bar, and 21 below it before the body.
+/// The back tile is drawn at 34 with a 55 hit area. Its visible edge sits on
+/// the body's 21 margin, so the hit area reaches 10.5 into the gutter; the
+/// [actions] are hit targets too and their tiles end on the same margin. The
+/// start and the end reserve the same width, the wider of the two, so the
+/// title stays centred whichever side has controls. Glyphs come from the app,
 /// so the design system imports no icon package.
 class AstrScreenHeader extends StatelessWidget {
   const AstrScreenHeader({
@@ -113,7 +155,8 @@ class AstrScreenHeader extends StatelessWidget {
     this.backIcon,
     this.backLabel = 'Back',
     this.actions = const <Widget>[],
-  }) : assert(onBack == null || backIcon != null, 'A back action needs a backIcon');
+  }) : assert(onBack == null || backIcon != null,
+            'A back action needs a backIcon');
 
   final String title;
   final String? subtitle;
@@ -125,40 +168,78 @@ class AstrScreenHeader extends StatelessWidget {
   /// Accessible name of the back tile.
   final String backLabel;
 
-  /// Controls at the end of the header, 8 apart.
+  /// Hit-target controls at the end of the header, 8 apart.
   final List<Widget> actions;
+
+  /// How far a 55 hit area reaches past its 34 tile on each side.
+  static const double _reach = (AstrSize.touchTarget - AstrSpace.f34) / 2;
 
   @override
   Widget build(BuildContext context) {
     final VoidCallback? back = onBack;
+    final double start = back == null ? 0 : AstrSize.touchTarget;
+    final double end = actions.isEmpty
+        ? 0
+        : actions.length * AstrSize.touchTarget +
+            (actions.length - 1) * AstrSpace.f8;
+    final double side = start > end ? start : end;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AstrSpace.f21, AstrSpace.f13, AstrSpace.f21, AstrSpace.f13),
+      padding: const EdgeInsets.fromLTRB(AstrSpace.f21 - _reach, AstrSpace.f34,
+          AstrSpace.f21 - _reach, AstrSpace.f21),
       child: Row(
+        spacing: side == 0 ? 0 : AstrSpace.f8,
         children: <Widget>[
-          if (back != null) ...<Widget>[
-            AstrHitTarget(
-              onPressed: back,
-              child: AstrGlassTile(icon: backIcon!, label: backLabel, size: AstrTileSize.sm, onPressed: back),
+          if (side > 0)
+            SizedBox(
+              width: side,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: back == null
+                    ? null
+                    : AstrHitTarget(
+                        onPressed: back,
+                        child: AstrGlassTile(
+                            icon: backIcon!,
+                            label: backLabel,
+                            size: AstrTileSize.sm,
+                            onPressed: back),
+                      ),
+              ),
             ),
-            const SizedBox(width: AstrSpace.f8),
-          ],
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Semantics(
-                  header: true,
-                  child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AstrText.display(3)),
-                ),
-                if (subtitle != null) Text(subtitle!, style: AstrText.body.copyWith(color: AstrRoles.muted)),
-              ],
+            child: Padding(
+              // A title-only header still keeps its text on the 21 margin.
+              padding: EdgeInsets.symmetric(horizontal: side == 0 ? _reach : 0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Semantics(
+                    header: true,
+                    child: Text(title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: AstrText.display(3)),
+                  ),
+                  if (subtitle != null)
+                    Text(subtitle!,
+                        textAlign: TextAlign.center,
+                        style: AstrText.body.copyWith(color: AstrRoles.muted)),
+                ],
+              ),
             ),
           ),
-          for (final Widget action in actions) ...<Widget>[
-            const SizedBox(width: AstrSpace.f8),
-            action,
-          ],
+          if (side > 0)
+            SizedBox(
+              width: side,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: AstrSpace.f8,
+                    children: actions),
+              ),
+            ),
         ],
       ),
     );

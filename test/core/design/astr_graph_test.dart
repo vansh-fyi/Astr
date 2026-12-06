@@ -1,3 +1,5 @@
+import 'dart:io' show File;
+import 'dart:typed_data' show ByteData;
 import 'dart:ui' show PathMetric;
 
 import 'package:astr/core/design/astr_colors.dart';
@@ -9,6 +11,7 @@ import 'package:astr/core/design/astr_spacing.dart';
 import 'package:astr/core/design/astr_time.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -114,6 +117,38 @@ void main() {
         AstrTone.auroraGreen.color);
     expect(find.text('Visibility'), findsOneWidget);
     expect(find.text('OBJECT'), findsOneWidget);
+  });
+  testWidgets('the head keeps the whole legend on the title row at phone width',
+      (WidgetTester tester) async {
+    // The real faces, so the widths are the phone's, not the test font's.
+    await tester.runAsync(() async {
+      for (final (String family, List<String> files) in <(String, List<String>)>[
+        ('Inter', <String>['Inter-Regular', 'Inter-SemiBold']),
+        ('Satoshi', <String>['Satoshi-Bold', 'Satoshi-Medium', 'Satoshi-Regular']),
+      ]) {
+        final FontLoader loader = FontLoader(family);
+        for (final String file in files) {
+          loader.addFont(Future<ByteData>.value(ByteData.sublistView(
+              File('assets/fonts/$file.ttf').readAsBytesSync())));
+        }
+        await loader.load();
+      }
+    });
+    // About a 390-wide phone's sheet content: its gutters and sheet padding.
+    await tester.pumpWidget(host(const SizedBox(
+        width: 326,
+        child: AstrGraphHead(
+            title: 'Visibility',
+            legend: AstrLegend(items: <AstrLegendItem>[
+              AstrLegendItem(label: 'OBJECT', kind: AstrLegendKind.object),
+              AstrLegendItem(label: 'MOON', kind: AstrLegendKind.moon),
+              AstrLegendItem(label: 'CLOUD', kind: AstrLegendKind.cloud),
+            ])))));
+    final double title = tester.getCenter(find.text('Visibility')).dy;
+    for (final String label in <String>['OBJECT', 'MOON', 'CLOUD']) {
+      expect(tester.getCenter(find.text(label)).dy, closeTo(title, 1), reason: label);
+    }
+    expect(tester.widget<Wrap>(find.byType(Wrap)).spacing, AstrSpace.f13);
   });
   test('GRAPH colour mapping matches the website', () {
     expect(AstrGraphColors.cloud, AstrColors.spaceGrey[50]);

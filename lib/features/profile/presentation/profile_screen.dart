@@ -21,6 +21,7 @@ class ProfileScreen extends ConsumerWidget {
         ref.read(settingsNotifierProvider.notifier).toggleRedMode();
     return AstrScreen(
         header: const AstrScreenHeader(title: 'Settings'),
+        scrollHeader: true,
         body: ListView(
             padding: AstrScreen.scrollPadding(context),
             children: <Widget>[

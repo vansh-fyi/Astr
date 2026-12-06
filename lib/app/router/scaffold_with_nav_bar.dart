@@ -153,12 +153,19 @@ class ScaffoldWithNavBar extends ConsumerWidget {
         children: <Widget>[
           // The pages draw from the top of the screen, so a background fills it behind the
           // status bar; their SafeArea keeps content below the top bar.
-          MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              padding: MediaQuery.paddingOf(context).copyWith(
-                  top: MediaQuery.paddingOf(context).top + topBarExtent),
+          // The page still runs under the glass bar, but stops 13 inside its
+          // bottom edge: nothing scrolls into the bar's lower band or below it.
+          ClipRect(
+            clipper: _AboveBottom(bottomInset +
+                AstrNavBar.bottomGap +
+                AstrNavBar.pageCutRise),
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                padding: MediaQuery.paddingOf(context).copyWith(
+                    top: MediaQuery.paddingOf(context).top + topBarExtent),
+              ),
+              child: navigationShell,
             ),
-            child: navigationShell,
           ),
           Positioned(
             top: 0,
@@ -204,7 +211,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
       ),
       bottomNavigationBar: Padding(
         padding: EdgeInsets.fromLTRB(AstrSpace.f13, AstrSpace.f34,
-            AstrSpace.f13, bottomInset + AstrSpace.f8),
+            AstrSpace.f13, bottomInset + AstrNavBar.bottomGap),
         child: AstrNavBar(
           tabs: _tabs,
           currentIndex: navigationShell.currentIndex,
@@ -220,4 +227,17 @@ class ScaffoldWithNavBar extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Clips a page to everything above the last [bottom] pixels of the screen.
+class _AboveBottom extends CustomClipper<Rect> {
+  const _AboveBottom(this.bottom);
+  final double bottom;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(0, 0, size.width, size.height - bottom);
+
+  @override
+  bool shouldReclip(_AboveBottom oldClipper) => oldClipper.bottom != bottom;
 }

@@ -221,16 +221,18 @@ void main() {
     expect(find.byType(AstrSheet), findsOneWidget);
     expect(find.text('Jupiter'), findsOneWidget);
     expect(find.text('Highest at 21:40'), findsOneWidget);
-    expect(find.text('RISE AND SET'), findsOneWidget);
+    // The four times sit under the graph with no section header, and the
+    // sheet has no time-zone readout (owner decision, 6 December 2026).
+    expect(find.text('RISE AND SET'), findsNothing);
     expect(find.byType(AstrEventTimes), findsOneWidget);
     expect(find.byType(AstrTimeCell), findsNWidgets(4));
-    expect(find.byType(AstrReadout), findsNWidgets(3));
+    expect(find.byType(AstrReadout), findsNWidgets(2));
     expect(find.text('TRANSIT'), findsOneWidget);
     expect(find.text('21:40'), findsOneWidget);
     expect(find.text('02:00'), findsOneWidget);
     expect(find.text('SET'), findsOneWidget);
-    expect(find.text('TIMEZONE'), findsOneWidget);
-    expect(find.text('UTC+0'), findsOneWidget);
+    expect(find.text('TIMEZONE'), findsNothing);
+    expect(find.text('UTC+0'), findsNothing);
     expect(find.text('Excellent'), findsNothing);
     expect(find.text('OBSERVING CONDITIONS'), findsNothing);
   });
@@ -240,9 +242,7 @@ void main() {
     final List<AstrReadout> cells =
         tester.widgetList<AstrReadout>(find.byType(AstrReadout)).toList();
     expect(
-        cells
-            .where((AstrReadout cell) => cell.label != 'TIMEZONE')
-            .every((AstrReadout cell) => cell.state == AstrDataState.loading),
+        cells.every((AstrReadout cell) => cell.state == AstrDataState.loading),
         isTrue);
   });
   group('the object\'s own TRANSIT and SET (11-05)', () {

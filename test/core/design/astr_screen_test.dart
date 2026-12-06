@@ -188,6 +188,22 @@ void main() {
     });
   });
 
+  testWidgets('a scrolling header goes with the list and the pinned strip stays at the top', (WidgetTester tester) async {
+    await tester.pumpWidget(_host(AstrScreen(
+      header: const AstrScreenHeader(title: 'Celestial Objects'),
+      scrollHeader: true,
+      pinned: const SizedBox(height: AstrSpace.f34, child: Text('Planets')),
+      body: ListView(children: <Widget>[for (int i = 0; i < 40; i++) SizedBox(height: AstrSpace.f55, child: Text('Row $i'))]),
+    )));
+    final double stuck = tester.getTopLeft(find.text('Planets')).dy;
+    expect(tester.getTopLeft(find.text('Celestial Objects')).dy, lessThan(stuck));
+    await tester.drag(find.text('Row 3'), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(find.text('Celestial Objects').hitTestable(), findsNothing);
+    // Once the header has gone, the strip sits 13 under the safe top.
+    expect(tester.getTopLeft(find.text('Planets')).dy, _viewPadding.top + AstrSpace.f13);
+  });
+
   group('AstrScreenHeader', () {
     testWidgets('shows a step-3 title and a small back tile with a 55 hit area', (WidgetTester tester) async {
       int backs = 0;
@@ -220,16 +236,28 @@ void main() {
         body: AstrScreenHeader(
           title: 'Forecast',
           subtitle: 'Seven nights',
-          actions: <Widget>[SizedBox.square(key: action, dimension: AstrSpace.f34)],
+          actions: <Widget>[AstrHitTarget(child: SizedBox.square(key: action, dimension: AstrSpace.f34))],
         ),
       )));
 
       expect(_text(tester, 'Seven nights').style, AstrText.body.copyWith(color: AstrRoles.muted));
       expect(find.byType(AstrGlassTile), findsNothing);
       final double screenRight = tester.getSize(find.byType(Scaffold)).width;
+      // The action's tile, not its hit area, ends on the body's 21 margin.
       expect(tester.getTopRight(find.byKey(action)).dx, screenRight - AstrSpace.f21);
       expect(tester.getTopLeft(find.byKey(action)).dx, greaterThan(tester.getTopRight(find.text('Forecast')).dx));
-      expect(tester.getTopLeft(find.text('Forecast')).dx, AstrSpace.f21);
+      // The title and subtitle are centred on the screen.
+      expect(tester.getCenter(find.text('Forecast')).dx, closeTo(screenRight / 2, 0.5));
+      expect(tester.getCenter(find.text('Seven nights')).dx, closeTo(screenRight / 2, 0.5));
+    });
+
+    testWidgets('the back tile sits on the 21 margin and the title stays centred', (WidgetTester tester) async {
+      await tester.pumpWidget(_host(Scaffold(
+        body: AstrScreenHeader(title: 'Mercury', onBack: () {}, backIcon: Icons.chevron_left),
+      )));
+      final double screenRight = tester.getSize(find.byType(Scaffold)).width;
+      expect(tester.getTopLeft(find.byType(AstrGlassTile)).dx, AstrSpace.f21);
+      expect(tester.getCenter(find.text('Mercury')).dx, closeTo(screenRight / 2, 0.5));
     });
 
     test('a back action needs a back icon', () {

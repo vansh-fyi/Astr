@@ -5,7 +5,6 @@ import 'package:ionicons/ionicons.dart';
 
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_list.dart';
-import '../../../../core/design/astr_screen.dart';
 import '../../../../core/design/astr_spacing.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../../../core/providers/observer_input_provider.dart';
@@ -23,7 +22,8 @@ import 'conditions_card.dart';
 /// rise and set times of the Sun and the Moon, and its own transit and set,
 /// read in the observed place's time zone, never the phone's.
 ///
-/// RISE AND SET are the typed daily events of the place's civil date
+/// The four rise and set times, under the graph with no section header, are
+/// the typed daily events of the place's civil date
 /// (`dayEventSlotsStateProvider`, D-01 to D-03, D-10), the same key and the
 /// same words as Home's conditions card, in the shared [AstrEventTimes]: four
 /// cells that show a certified time or `--:--`, so a known moonrise stays
@@ -63,7 +63,6 @@ class CelestialDetailSheet extends ConsumerWidget {
         : ConditionsCard.eventCells(outcome, body: name, today: today, local: time);
     final BodyEvents? sun = body(slots?.sun, 'Sun');
     final BodyEvents? moon = body(slots?.moon, 'Moon');
-    final String? offset = ref.watch(locationOffsetLabelProvider);
 
     // The object's own TRANSIT and SET (11-05): its typed day, each readout a
     // time or `--:--`, with one pill under them and Retry beside it only when
@@ -82,19 +81,16 @@ class CelestialDetailSheet extends ConsumerWidget {
       closeIcon: Ionicons.close,
       children: <Widget>[
         VisibilityGraphWidget(objectId: objectId),
-        Column(spacing: AstrSpace.f8, children: <Widget>[
-          const AstrSectionHeader('RISE AND SET'),
-          AstrEventTimes(
-            state: sun == null || moon == null ? AstrDataState.loading : AstrDataState.data,
-            sunrise: sun?.rise.value,
-            sunset: sun?.set.value,
-            moonrise: moon?.rise.value,
-            moonset: moon?.set.value,
-            note: sun == null || moon == null ? null : ConditionsCard.timesNote(sun: sun, moon: moon, today: today),
-            onRetry: retryable ? () => ConditionsCard.retryTimes(ref) : null,
-            retryBusy: retryable && ref.watch(dayEventSlotsResultProvider).isLoading,
-          ),
-        ]),
+        AstrEventTimes(
+          state: sun == null || moon == null ? AstrDataState.loading : AstrDataState.data,
+          sunrise: sun?.rise.value,
+          sunset: sun?.set.value,
+          moonrise: moon?.rise.value,
+          moonset: moon?.set.value,
+          note: sun == null || moon == null ? null : ConditionsCard.timesNote(sun: sun, moon: moon, today: today),
+          onRetry: retryable ? () => ConditionsCard.retryTimes(ref) : null,
+          retryBusy: retryable && ref.watch(dayEventSlotsResultProvider).isLoading,
+        ),
         Column(spacing: AstrSpace.f13, children: <Widget>[
           AstrReadoutGrid(children: <AstrReadout>[
             // Each readout is a time or `--:--`; why is the one pill under
@@ -107,12 +103,6 @@ class CelestialDetailSheet extends ConsumerWidget {
               const AstrReadout(label: 'SET', state: AstrDataState.loading)
             else
               AstrReadout(label: 'SET', value: own.set.value.time ?? '--:--'),
-            // The place's offset; before the place resolves it is loading,
-            // never the phone's offset.
-            if (offset == null)
-              const AstrReadout(label: 'TIMEZONE', state: AstrDataState.loading)
-            else
-              AstrReadout(label: 'TIMEZONE', value: offset),
           ]),
           if (own?.note case final String note)
             Wrap(

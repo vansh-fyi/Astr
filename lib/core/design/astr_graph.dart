@@ -357,25 +357,35 @@ class AstrLegend extends StatelessWidget {
         AstrLegendKind.object => objectTone.color,
       };
   @override
-  Widget build(BuildContext context) =>
-      Wrap(spacing: AstrSpace.f21, runSpacing: AstrSpace.f8, children: <Widget>[
-        for (final AstrLegendItem item in items)
-          Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: AstrSpace.f8,
-              children: <Widget>[
-                Container(
-                    width: AstrSpace.f8,
-                    height: AstrSpace.f8,
-                    decoration: ShapeDecoration(
-                        color: colorOf(item.kind, objectTone: objectTone),
-                        shape: const CircleBorder())),
-                Text(item.label, style: AstrText.labelSm)
-              ])
-      ]);
+  Widget build(BuildContext context) {
+    // .app-og-head .app-legend: in a graph head the items share the title's
+    // row, 13 apart and right-aligned; only large text wraps them.
+    final bool inHead =
+        context.findAncestorWidgetOfExactType<AstrGraphHead>() != null;
+    return Wrap(
+        spacing: inHead ? AstrSpace.f13 : AstrSpace.f21,
+        runSpacing: AstrSpace.f8,
+        alignment: inHead ? WrapAlignment.end : WrapAlignment.start,
+        children: <Widget>[
+          for (final AstrLegendItem item in items)
+            Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AstrSpace.f8,
+                children: <Widget>[
+                  Container(
+                      width: AstrSpace.f8,
+                      height: AstrSpace.f8,
+                      decoration: ShapeDecoration(
+                          color: colorOf(item.kind, objectTone: objectTone),
+                          shape: const CircleBorder())),
+                  Text(item.label, style: AstrText.labelSm)
+                ])
+        ]);
+  }
 }
 
-/// .app-og-head in app-ui.css.
+/// .app-og-head in app-ui.css: the title keeps its width, up to half the
+/// row, and the legend takes the rest of the same row, right-aligned.
 class AstrGraphHead extends StatelessWidget {
   const AstrGraphHead({super.key, required this.title, required this.legend});
   final String title;
@@ -384,16 +394,24 @@ class AstrGraphHead extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
       padding: const EdgeInsets.symmetric(
           vertical: AstrSpace.f8, horizontal: AstrSpace.f13),
-      child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          spacing: AstrSpace.f8,
-          children: <Widget>[
-            Flexible(
-                child: Text(title,
-                    style: AstrType.style(1, fontFamily: 'Satoshi').copyWith(
-                        fontWeight: FontWeight.w700, color: AstrRoles.text))),
-            Flexible(child: legend)
-          ]));
+      // The title keeps its own width up to half the row, so large text
+      // wraps it rather than pushing the legend off the row.
+      child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints row) => Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  spacing: AstrSpace.f8,
+                  children: <Widget>[
+                    ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: row.maxWidth / 2),
+                        child: Text(title,
+                            style: AstrType.style(1, fontFamily: 'Satoshi')
+                                .copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: AstrRoles.text))),
+                    Flexible(
+                        child: Align(
+                            alignment: Alignment.centerRight, child: legend))
+                  ])));
 }
 
 /// .app-og-plot in app-ui.css; wash from AppObjectGraph's inline gradient.
