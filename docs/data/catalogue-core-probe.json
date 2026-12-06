@@ -1,0 +1,65 @@
+{
+  "label": "prototype core inputs and counts; desktop; not a phone measurement; not shipped",
+  "pins": {
+    "openngc_tag": "v20260501",
+    "NGC.csv": {
+      "sha256": "840fe0c9ee1332e551b2e722a0e92726cd7b157914a3d2177602832aadd3aa9e",
+      "bytes": 3876288
+    },
+    "addendum.csv": {
+      "sha256": "1d8f0914e643ada325a5a94d88d8fefad6a4937a2f77cc34f21483af22b11983",
+      "bytes": 17484
+    }
+  },
+  "counts": {
+    "rows": 14033,
+    "dup": 652,
+    "nonex": 10,
+    "objects": 13371,
+    "ngc_rows": 13969,
+    "addendum_rows": 64
+  },
+  "dup_targets": {
+    "resolved_by_ngc_ic": 649,
+    "resolved_with_component_suffix": 2,
+    "resolved_by_m_column": 1,
+    "unresolved": 0,
+    "resolved_ignoring_a_dup_candidate": 3,
+    "details": [],
+    "ignored_candidates": [
+      {
+        "name": "IC0843",
+        "target": "NGC4913",
+        "ignored_candidates": [
+          [
+            "IC",
+            "IC4088",
+            "dup"
+          ]
+        ]
+      },
+      {
+        "name": "IC4088",
+        "target": "NGC4913",
+        "ignored_candidates": [
+          [
+            "IC",
+            "IC0843",
+            "dup"
+          ]
+        ]
+      },
+      {
+        "name": "NGC5620",
+        "target": "NGC5607",
+        "ignored_candidates": [
+          [
+            "IC",
+            "IC1005",
+            "dup"
+          ]
+        ]
+      }
+    ]
+  }
+}
