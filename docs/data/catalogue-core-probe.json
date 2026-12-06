@@ -75,36 +75,42 @@
     "note": "distinct_alias_strings counts distinct raw alias strings; alias_object_pairs counts (alias key, object) rows. They are different quantities. The D0 report's 65,764 figure is a pair count over all 14,033 source rows, so it is comparable only with alias_object_pairs_if_dup_and_nonex_rows_were_indexed, not with the 13,371-object alias_object_pairs."
   },
   "core": {
-    "key_scheme": "provisional openngc:<Name>; no ObjectId is minted in Phase 12 (hosted minting is the Phase 15 build)",
+    "key_scheme": "provisional openngc:<Name> and hip:<n>; no ObjectId is minted in Phase 12 (hosted minting is the Phase 15 build)",
     "location": "outside the repository; never shipped; not under assets/",
     "row_counts": {
       "objects": 13371,
       "aliases": 65100,
-      "redirects": 662
+      "redirects": 662,
+      "bright_stars": 0
     },
     "content_sha256": "6e310dc339782e8f77a4e5c1f385a4387bb97acfc31f8506ebc17d1776f5aa3f",
-    "sqlite_bytes": 3514368,
-    "gzip_bytes": 1003871
+    "openngc_content_sha256": "6e310dc339782e8f77a4e5c1f385a4387bb97acfc31f8506ebc17d1776f5aa3f",
+    "sqlite_bytes": 3518464,
+    "gzip_bytes": 1003934
   },
   "desktop_timing": {
     "label": "desktop-not-phone",
     "seed": 20261206,
     "exact": {
       "n": 2000,
-      "p50_ms": 0.0038,
+      "p50_ms": 0.0039,
       "p95_ms": 0.0047,
-      "max_ms": 0.0303
+      "max_ms": 0.0292
     },
     "prefix_limit_50": {
       "n": 2000,
       "p50_ms": 0.0164,
-      "p95_ms": 0.0178,
-      "max_ms": 0.034
+      "p95_ms": 0.0176,
+      "max_ms": 0.0349
     },
     "environment": {
       "python": "3.14.6",
       "sqlite": "3.53.3",
       "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O"
     }
+  },
+  "bright_stars": {
+    "included": false,
+    "reason": "no owner-supplied bright-star file; bright stars not included; nothing substituted"
   }
 }

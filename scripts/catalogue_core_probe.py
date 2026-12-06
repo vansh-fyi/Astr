@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Prototype core builder and reproducibility check (prototype tooling; desktop only; not production).
 
-Reads the owner-staged third-party files and writes counts, statistics and (in later
-steps) a prototype SQLite core. It reads files only: it makes no network request, starts
-no other process and never executes a command. The owner stages the inputs in the input
-directory (default /tmp/astr-d0, or the ASTR_D0_INPUTS environment variable).
+Reads the owner-staged third-party files and writes counts, statistics and a prototype
+SQLite core. It reads files only: it makes no network request, starts no other process and
+never executes a command. The owner stages the inputs in the input directory (default
+/tmp/astr-d0, or the ASTR_D0_INPUTS environment variable).
 
 Nothing this script produces is shipped, adopted or a phone measurement. Timings are
 desktop-not-phone. Third-party raw files are never copied into the repository; only
@@ -12,9 +12,46 @@ hashes, counts and statistics are committed (docs/data/catalogue-core-probe.json
 
 OpenNGC row counts are not object counts: Dup rows are alias redirects to another row and
 NonEx rows are retired identities (source: OpenNGC, rows typed Dup and NonEx).
+
+Bright stars (Hipparcos I/239, CC BY-NC 3.0 IGO, credit: ESA) are optional and owner-supplied
+as bright-stars.csv with the exact header hip,ra_deg,dec_deg,vmag. Without the file the record
+says bright stars were not included and nothing is substituted. A file that is present but
+invalid fails the build and none of it is used.
+
+Owner-run inputs (not executed by this script or by Claude)
+
+These are bounded public data reads that the owner chooses to run from the owner's own shell.
+They are not licensing requests and need no credentials. Nothing here runs them for you.
+
+  A (stage the directory):
+  mkdir -p "${ASTR_D0_INPUTS:-/tmp/astr-d0}"
+
+  B (required OpenNGC files, from docs/catalogue-d0-report.md section 7):
+  curl -fL 'https://raw.githubusercontent.com/mattiaverga/OpenNGC/v20260501/database_files/NGC.csv' -o "${ASTR_D0_INPUTS:-/tmp/astr-d0}/NGC.csv"
+  curl -fL 'https://raw.githubusercontent.com/mattiaverga/OpenNGC/v20260501/database_files/addendum.csv' -o "${ASTR_D0_INPUTS:-/tmp/astr-d0}/addendum.csv"
+
+  C (optional, one read-only column check of the VizieR table I/239/hip_main):
+  curl -fL --get 'https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync' --data-urlencode 'REQUEST=doQuery' --data-urlencode 'LANG=ADQL' --data-urlencode 'FORMAT=csv' --data-urlencode "QUERY=SELECT column_name, unit, description FROM TAP_SCHEMA.columns WHERE table_name = 'I/239/hip_main'"
+
+  D (optional, one bounded query for V at most 6.5, the proposed depth in the D0 report):
+  curl -fL --get 'https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync' --data-urlencode 'REQUEST=doQuery' --data-urlencode 'LANG=ADQL' --data-urlencode 'FORMAT=csv' --data-urlencode 'MAXREC=50000' --data-urlencode 'QUERY=SELECT HIP AS hip, RAICRS AS ra_deg, DEICRS AS dec_deg, Vmag AS vmag FROM "I/239/hip_main" WHERE Vmag <= 6.5' -o "${ASTR_D0_INPUTS:-/tmp/astr-d0}/bright-stars.csv"
+
+  E (record the hash and the date):
+  shasum -a 256 "${ASTR_D0_INPUTS:-/tmp/astr-d0}/bright-stars.csv"
+  date +%F
+
+The source column names HIP, RAICRS, DEICRS and Vmag in D are expected VizieR names that have
+not been verified. C is how the owner confirms them: choose the columns that C describes as ICRS
+right ascension and declination in degrees and the V magnitude, and keep the aliases after AS
+exactly hip, ra_deg, dec_deg, vmag. A file with exactly 2000 data rows is rejected as a
+truncated download. After supplying the file, re-run the build with --bright-stars and then
+--check, for example:
+  python3 scripts/catalogue_core_probe.py --inputs /tmp/astr-d0 --bright-stars /tmp/astr-d0/bright-stars.csv
+  python3 scripts/catalogue_core_probe.py --check --inputs /tmp/astr-d0
 """
 import argparse
 import csv
+import datetime
 import gzip
 import hashlib
 import json
@@ -22,6 +59,7 @@ import math
 import os
 import platform
 import random
+import re
 import sqlite3
 import sys
 import time
@@ -29,6 +67,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from astr_catalogue_paths import normalise  # noqa: E402  (designation grammar shared with the D0 prototypes)
+
+_OWNER_HEADING = "Owner-run inputs (not executed by this script or by Claude)"
+DESCRIPTION = __doc__[:__doc__.index(_OWNER_HEADING)].rstrip()
+EPILOG = __doc__[__doc__.index(_OWNER_HEADING):]
 
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_RECORD = REPO / "docs/data/catalogue-core-probe.json"
@@ -191,8 +233,19 @@ def arithmetic_problems(record):
             problems.append("core.row_counts.objects is not counts.objects")
         if rc.get("redirects") != counts.get("dup", 0) + counts.get("nonex", 0):
             problems.append("core.row_counts.redirects is not dup plus nonex")
-        if rc.get("aliases") != record.get("aliases", {}).get("alias_object_pairs"):
-            problems.append("core.row_counts.aliases is not aliases.alias_object_pairs")
+        stars = record.get("bright_stars", {})
+        star_rows = stars.get("rows", 0) if stars.get("included") else 0
+        if rc.get("bright_stars") != star_rows:
+            problems.append("core.row_counts.bright_stars is not bright_stars.rows")
+        if rc.get("aliases") != record.get("aliases", {}).get("alias_object_pairs", 0) + star_rows:
+            problems.append("core.row_counts.aliases is not aliases.alias_object_pairs plus the bright-star aliases")
+    stars = record.get("bright_stars")
+    if stars is not None:
+        if stars.get("included"):
+            if not (stars.get("rows", 0) >= 1 and len(stars.get("sha256", "")) == 64):
+                problems.append("bright_stars is included without rows and a 64-character sha256")
+        elif not stars.get("reason"):
+            problems.append("bright_stars is not included and states no reason")
     return problems
 
 
@@ -223,8 +276,18 @@ CREATE TABLE objects (object_key TEXT PRIMARY KEY, name TEXT, type TEXT, ra_deg 
                       const TEXT, family TEXT);
 CREATE TABLE aliases (alias_key TEXT, object_key TEXT, PRIMARY KEY (alias_key, object_key)) WITHOUT ROWID;
 CREATE TABLE redirects (from_key TEXT PRIMARY KEY, kind TEXT, to_key TEXT, reason TEXT);
+CREATE TABLE bright_stars (hip INTEGER PRIMARY KEY, ra_deg REAL, dec_deg REAL, vmag REAL);
 """
-CORE_TABLES = ("objects", "aliases", "redirects")
+OPENNGC_DUMP = (("objects", "SELECT * FROM objects"),
+                ("aliases", "SELECT * FROM aliases WHERE object_key LIKE 'openngc:%'"),
+                ("redirects", "SELECT * FROM redirects"))
+BRIGHT_DUMP = (("aliases_hip", "SELECT * FROM aliases WHERE object_key LIKE 'hip:%'"),
+               ("bright_stars", "SELECT * FROM bright_stars"))
+BRIGHT_HEADER = ["hip", "ra_deg", "dec_deg", "vmag"]
+BRIGHT_MAX_VMAG = 6.5
+BRIGHT_TRUNCATED_ROWS = 2000  # a bounded query's default cap: exactly this many rows means a truncated download
+BRIGHT_SOURCE = "Hipparcos main catalogue I/239 (CDS VizieR)"
+BRIGHT_ABSENT_REASON = "no owner-supplied bright-star file; bright stars not included; nothing substituted"
 
 
 def alias_strings(row):
@@ -239,7 +302,7 @@ def nearest_rank(sorted_values, fraction):
     return sorted_values[max(0, math.ceil(fraction * len(sorted_values)) - 1)]
 
 
-def build_core(db, rows, targets):
+def build_core(db, rows, targets, stars=()):
     """Populate objects, aliases and redirects. Keys are provisional openngc:<Name>; no ObjectId is minted."""
     db.executescript(SCHEMA)
     raw_strings, pairs, all_row_pairs = set(), set(), set()
@@ -262,6 +325,9 @@ def build_core(db, rows, targets):
     db.executemany("INSERT INTO objects VALUES (?,?,?,?,?,?,?)", objects)
     db.executemany("INSERT INTO aliases VALUES (?,?)", sorted(pairs))
     db.executemany("INSERT INTO redirects VALUES (?,?,?,?)", redirects)
+    db.executemany("INSERT INTO bright_stars VALUES (?,?,?,?)", stars)
+    # Provisional hip:<n> keys; the HIP aliases are kept out of the OpenNGC alias statistics.
+    db.executemany("INSERT INTO aliases VALUES (?,?)", sorted((normalise(f"HIP {hip}"), f"hip:{hip}") for hip, *_ in stars))
     return raw_strings, pairs, len(all_row_pairs)
 
 
@@ -279,18 +345,19 @@ def alias_statistics(raw_strings, pairs, all_row_pairs):
             "max_aliases_per_object": max(per_object.values()), "note": PAIR_NOTE}
 
 
-def content_digest(db, tables):
-    """SHA-256 over the sorted dump of the tables, independent of SQLite file bytes."""
+def content_digest(db, dump):
+    """SHA-256 over the sorted dump of the given (label, SQL) selections, independent of SQLite file bytes."""
     digest = hashlib.sha256()
-    for table in tables:
-        digest.update(f"table {table}\n".encode())
-        for line in sorted(json.dumps(list(row), ensure_ascii=False) for row in db.execute(f"SELECT * FROM {table}")):
+    for label, sql in dump:
+        digest.update(f"table {label}\n".encode())
+        for line in sorted(json.dumps(list(row), ensure_ascii=False) for row in db.execute(sql)):
             digest.update(line.encode("utf-8") + b"\n")
     return digest.hexdigest()
 
 
-def row_counts(db, tables):
-    return {table: db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] for table in tables}
+def row_counts(db):
+    return {table: db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+            for table in ("objects", "aliases", "redirects", "bright_stars")}
 
 
 def summarise_ms(values):
@@ -324,15 +391,15 @@ def desktop_timing(path):
                             "platform": platform.platform()}}
 
 
-def write_core(path, rows, targets):
+def write_core(path, rows, targets, stars=()):
     """Write the prototype core file; returns the record's aliases, core and desktop_timing sections."""
     path = Path(path).expanduser()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.unlink(missing_ok=True)
     db = sqlite3.connect(path)
-    raw_strings, pairs, all_row_pairs = build_core(db, rows, targets)
+    raw_strings, pairs, all_row_pairs = build_core(db, rows, targets, stars)
     db.commit()
-    section = core_section(db)
+    section = core_section(db, bool(stars))
     db.execute("VACUUM")
     db.close()
     data = path.read_bytes()
@@ -341,19 +408,82 @@ def write_core(path, rows, targets):
     return alias_statistics(raw_strings, pairs, all_row_pairs), section, desktop_timing(path)
 
 
-def core_section(db):
-    return {"key_scheme": "provisional openngc:<Name>; no ObjectId is minted in Phase 12 (hosted minting is the Phase 15 build)",
+def core_section(db, with_stars):
+    """content_sha256 covers the whole core (bright stars only when included); openngc_content_sha256 never does."""
+    dump = OPENNGC_DUMP + (BRIGHT_DUMP if with_stars else ())
+    return {"key_scheme": "provisional openngc:<Name> and hip:<n>; no ObjectId is minted in Phase 12 (hosted minting is the Phase 15 build)",
             "location": "outside the repository; never shipped; not under assets/",
-            "row_counts": row_counts(db, CORE_TABLES), "content_sha256": content_digest(db, CORE_TABLES)}
+            "row_counts": row_counts(db), "content_sha256": content_digest(db, dump),
+            "openngc_content_sha256": content_digest(db, OPENNGC_DUMP)}
 
 
-def derive_core(rows, targets):
+def derive_core(rows, targets, stars=()):
     """The deterministic core fields, built in memory (used by --check)."""
     db = sqlite3.connect(":memory:")
-    raw_strings, pairs, all_row_pairs = build_core(db, rows, targets)
-    stats, section = alias_statistics(raw_strings, pairs, all_row_pairs), core_section(db)
+    raw_strings, pairs, all_row_pairs = build_core(db, rows, targets, stars)
+    stats, section = alias_statistics(raw_strings, pairs, all_row_pairs), core_section(db, bool(stars))
     db.close()
     return stats, section
+
+
+# ----------------------------------------------------------------------------- bright stars
+
+def read_bright_stars(path):
+    """Strictly validate the owner-supplied file. Returns (rows, sha256); any problem raises and none of it is used."""
+    path = Path(path)
+    if not path.is_file():
+        raise ProbeError(f"bright-star file not found: {path}; the owner supplies it (see --help), nothing is substituted", 2)
+    digest = sha256_file(path)
+    rows, seen = [], set()
+    with path.open(newline="", encoding="utf-8") as stream:
+        reader = csv.reader(stream)
+        header = next(reader, None)
+        if header != BRIGHT_HEADER:
+            raise ProbeError(f"{path.name}: header must be exactly {','.join(BRIGHT_HEADER)}, found {header}", 1)
+        for fields in reader:
+            where = f"{path.name} line {reader.line_num}"
+            if len(fields) != 4:
+                raise ProbeError(f"{where}: expected 4 fields, found {len(fields)}", 1)
+            try:
+                hip = int(fields[0])
+                ra, dec, vmag = (float(value) for value in fields[1:])
+            except ValueError:
+                raise ProbeError(f"{where}: hip must be an integer and ra_deg, dec_deg, vmag numbers: {fields}", 1)
+            if hip <= 0:
+                raise ProbeError(f"{where}: hip must be positive, found {hip}", 1)
+            if hip in seen:
+                raise ProbeError(f"{where}: duplicate hip {hip}", 1)
+            if not 0 <= ra < 360:
+                raise ProbeError(f"{where}: ra_deg must be at least 0 and below 360, found {fields[1]}", 1)
+            if not -90 <= dec <= 90:
+                raise ProbeError(f"{where}: dec_deg must be between -90 and 90, found {fields[2]}", 1)
+            if not vmag <= BRIGHT_MAX_VMAG:
+                raise ProbeError(f"{where}: vmag must be a number at most {BRIGHT_MAX_VMAG}, found {fields[3]}", 1)
+            seen.add(hip)
+            rows.append((hip, ra, dec, vmag))
+    if not rows:
+        raise ProbeError(f"{path.name}: no data rows", 1)
+    if len(rows) == BRIGHT_TRUNCATED_ROWS:
+        raise ProbeError(f"{path.name}: exactly {BRIGHT_TRUNCATED_ROWS} data rows; rejected as a truncated download", 1)
+    return sorted(rows), digest
+
+
+def bright_record(rows, digest, path, retrieved):
+    if retrieved:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", retrieved):
+            raise ProbeError(f"--bright-stars-retrieved must be YYYY-MM-DD, found {retrieved!r}", 2)
+        try:
+            datetime.date.fromisoformat(retrieved)
+        except ValueError:
+            raise ProbeError(f"--bright-stars-retrieved is not a real date: {retrieved}", 2)
+        basis = "owner-stated"
+    else:
+        modified = datetime.datetime.fromtimestamp(Path(path).stat().st_mtime, datetime.timezone.utc)
+        retrieved, basis = modified.date().isoformat(), "file modification time"
+    return {"included": True, "supplied_by": "owner", "rows": len(rows), "source": BRIGHT_SOURCE,
+            "licence": "CC BY-NC 3.0 IGO", "attribution": "Credit: ESA", "retrieved": retrieved,
+            "retrieved_basis": basis, "sha256": digest, "selection": "vmag <= 6.5",
+            "note": "measured row count; replaces the unverified 118,000 assumption for this selection"}
 
 
 # ----------------------------------------------------------------------------- modes
@@ -363,22 +493,38 @@ def write_record(path, record):
     path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
 
 
+def inputs_dir(args):
+    return args.inputs or os.environ.get("ASTR_D0_INPUTS") or DEFAULT_INPUTS
+
+
+def bright_input(args):
+    return Path(inputs_dir(args)) / "bright-stars.csv"
+
+
 def run_build(args):
     core_out = Path(args.core_out) if args.core_out else Path(inputs_dir(args)) / "astr-core-prototype.db"
     refuse_shipped_path(core_out)  # before any read or write
     derived, rows, targets = derive(Path(inputs_dir(args)))
-    aliases, core, timing = write_core(core_out, rows, targets)
-    record = {**derived, "aliases": aliases, "core": core, "desktop_timing": timing}
+    stars, bright = (), {"included": False, "reason": BRIGHT_ABSENT_REASON}
+    if args.bright_stars:  # validated in full before anything is written; an invalid file is never partly used
+        stars, digest = read_bright_stars(args.bright_stars)
+        bright = bright_record(stars, digest, args.bright_stars, args.bright_stars_retrieved)
+    elif args.bright_stars_retrieved:
+        raise ProbeError("--bright-stars-retrieved needs --bright-stars", 2)
+    aliases, core, timing = write_core(core_out, rows, targets, stars)
+    record = {**derived, "aliases": aliases, "core": core, "desktop_timing": timing, "bright_stars": bright}
     write_record(args.record, record)
     c = derived["counts"]
     print(f"rows {c['rows']}  dup {c['dup']}  nonex {c['nonex']}  objects {c['objects']}")
     print(f"aliases: {aliases['distinct_alias_strings']} distinct strings, {aliases['alias_object_pairs']} alias-object pairs")
     print(f"core: {core['sqlite_bytes']} bytes, {core['gzip_bytes']} gzip bytes (desktop-not-phone timings recorded)")
+    if bright["included"]:
+        print(f"bright stars: included, {bright['rows']} rows, sha256 {bright['sha256']}")
+    else:
+        print("bright stars: not included (no --bright-stars file supplied)")
+        if bright_input(args).is_file():
+            print(f"note: {bright_input(args)} is present; re-run the build with --bright-stars to include it")
     print(f"wrote {args.record}")
-
-
-def inputs_dir(args):
-    return args.inputs or os.environ.get("ASTR_D0_INPUTS") or DEFAULT_INPUTS
 
 
 def run_check(args):
@@ -391,30 +537,58 @@ def run_check(args):
     if not args.inputs:
         print("ok   prototype core record arithmetic is consistent (no --inputs: not reproduced from the pinned inputs)")
         return 0
+    recorded_stars = record.get("bright_stars", {"included": False})
+    bright_path = bright_input(args)
+    stars, star_lines = (), []
+    if recorded_stars.get("included"):
+        if bright_path.is_file():
+            stars, digest = read_bright_stars(bright_path)  # invalid file: FAIL, never partly used
+            if len(stars) != recorded_stars.get("rows") or digest != recorded_stars.get("sha256"):
+                print("FAIL bright_stars rows or sha256 differ from the committed record")
+                return 1
+            star_lines.append("bright stars: verified")
+        else:
+            star_lines.append("bright stars: not verified (input absent)")
+    elif bright_path.is_file():
+        star_lines.append("note: bright-stars.csv is present but the record says not included; "
+                          "re-run the build with --bright-stars")
+    else:
+        star_lines.append("bright stars: not included (record); input absent")
     derived, rows, targets = derive(Path(args.inputs))
-    aliases, core = derive_core(rows, targets)
+    aliases, core = derive_core(rows, targets, stars)
     derived["aliases"] = aliases
-    derived["core"] = {"row_counts": core["row_counts"], "content_sha256": core["content_sha256"]}
-    recorded = dict(record)
-    recorded["core"] = {key: record.get("core", {}).get(key) for key in ("row_counts", "content_sha256")}
+    got_core = {"row_counts": core["row_counts"], "content_sha256": core["content_sha256"],
+                "openngc_content_sha256": core["openngc_content_sha256"]}
+    want_core = {key: record.get("core", {}).get(key) for key in got_core}
+    if recorded_stars.get("included") and not stars:
+        # Without the star file the whole-core hash and the star-dependent counts cannot be re-derived;
+        # the OpenNGC part still is.
+        got_core = {"openngc_content_sha256": core["openngc_content_sha256"]}
+        want_core = {"openngc_content_sha256": record.get("core", {}).get("openngc_content_sha256")}
+    derived["core"] = got_core
+    recorded = {**record, "core": want_core}
     failed = False
-    # Byte sizes and timings are measurements, never part of the comparison.
+    # Byte sizes and timings are measurements, never part of the comparison; neither are retrieved or retrieved_basis.
     for key in ("pins", "counts", "dup_targets", "aliases", "core"):
         if derived[key] != recorded.get(key):
             print(f"FAIL {key} differs from the committed record")
             failed = True
     if failed:
         return 1
+    for line in star_lines:
+        print(line)
     print("ok   prototype core record reproduces")
     return 0
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, epilog=EPILOG, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--inputs", help="directory with the owner-staged inputs (default ${ASTR_D0_INPUTS:-/tmp/astr-d0})")
     parser.add_argument("--check", action="store_true", help="re-derive the deterministic fields and compare with the record")
     parser.add_argument("--core-out", help="prototype core path (default <inputs>/astr-core-prototype.db); refused under assets/, lib/, test/ and website/")
     parser.add_argument("--record", type=Path, default=DEFAULT_RECORD, help="record path (default docs/data/catalogue-core-probe.json)")
+    parser.add_argument("--bright-stars", help="owner-supplied bright-stars.csv (header hip,ra_deg,dec_deg,vmag); validated strictly, never partly used")
+    parser.add_argument("--bright-stars-retrieved", help="YYYY-MM-DD the owner retrieved the file (default: the file's modification date, recorded as such)")
     args = parser.parse_args(argv)
     try:
         return run_check(args) if args.check else run_build(args) or 0
