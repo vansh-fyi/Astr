@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "label": "Phase 12 shared vectors. Fixture IDs are not shipped IDs.",
+  "object_ids": [
+    {
+      "input": "0000000000000",
+      "valid": true,
+      "scope": "hosted"
+    },
+    {
+      "input": "3ZZZZZZZZZZZZ",
+      "valid": true,
+      "scope": "hosted"
+    },
+    {
+      "input": "4000000000000",
+      "valid": true,
+      "scope": "device"
+    },
+    {
+      "input": "7ZZZZZZZZZZZZ",
+      "valid": true,
+      "scope": "device"
+    },
+    {
+      "input": "8000000000000",
+      "valid": false,
+      "reason": "first character above 7 would need a 64th bit"
+    },
+    {
+      "input": "ZZZZZZZZZZZZZ",
+      "valid": false,
+      "reason": "first character above 7"
+    },
+    {
+      "input": "",
+      "valid": false,
+      "reason": "empty"
+    },
+    {
+      "input": {
+        "repeat": "0",
+        "count": 12
+      },
+      "valid": false,
+      "reason": "12 characters"
+    },
+    {
+      "input": {
+        "repeat": "0",
+        "count": 14
+      },
+      "valid": false,
+      "reason": "14 characters"
+    },
+    {
+      "input": "000000000000I",
+      "valid": false,
+      "reason": "I is not in the Crockford alphabet"
+    },
+    {
+      "input": "000000000000O",
+      "valid": false,
+      "reason": "O is not in the Crockford alphabet"
+    },
+    {
+      "input": "000000000000U",
+      "valid": false,
+      "reason": "U is not in the Crockford alphabet"
+    },
+    {
+      "input": "000000000000L",
+      "valid": false,
+      "reason": "L is not in the Crockford alphabet"
+    },
+    {
+      "input": "000000000000a",
+      "valid": false,
+      "reason": "lowercase is not canonical"
+    },
+    {
+      "input": "3zzzzzzzzzzzz",
+      "valid": false,
+      "reason": "lowercase of a valid ID is not canonical"
+    },
+    {
+      "input": " 0000000000000",
+      "valid": false,
+      "reason": "leading space, 14 characters"
+    },
+    {
+      "input": " 000000000000",
+      "valid": false,
+      "reason": "leading space inside the 13 character length"
+    },
+    {
+      "input": "0000000000000\n",
+      "valid": false,
+      "reason": "trailing newline, 14 characters"
+    },
+    {
+      "input": "000000000000\n",
+      "valid": false,
+      "reason": "trailing newline inside the 13 character length"
+    },
+    {
+      "input": "sirius",
+      "valid": false,
+      "reason": "legacy slug"
+    },
+    {
+      "input": {
+        "repeat": "０",
+        "count": 13
+      },
+      "valid": false,
+      "reason": "13 full-width digits"
+    },
+    {
+      "input": "000000000000🙂",
+      "valid": false,
+      "reason": "astral character; 13 code points but 14 UTF-16 code units"
+    }
+  ]
+}
