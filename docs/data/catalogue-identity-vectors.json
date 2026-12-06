@@ -265,5 +265,86 @@
       },
       "note": "observed once on 2026-12-06; not asserted; tracked for Phase 18. Produced by scripts/astr_catalogue_paths.py normalise and route_query; the prototype comet pattern does not match this interstellar designation, so it falls through to name_candidates."
     }
-  ]
+  ],
+  "lookup": {
+    "objects": [
+      {
+        "id": "1FXT000000M31",
+        "family": "deepSky",
+        "subtype": "galaxy",
+        "name": "Andromeda Galaxy",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "messier",
+            "text": "M 31",
+            "key": "M31",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "ngc",
+            "text": "NGC 224",
+            "key": "NGC224",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "pgc",
+            "text": "PGC 002557",
+            "key": "PGC2557",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "name",
+            "text": "Andromeda Galaxy",
+            "key": "ANDROMEDAGALAXY",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "note": "OpenNGC NGC0224 (M=031, PGC 002557, common name Andromeda Galaxy)"
+      }
+    ],
+    "cases": [
+      {
+        "id": "m31_messier",
+        "query": {
+          "namespace": "messier",
+          "text": "M 31",
+          "key": "M31"
+        },
+        "expect": "resolved",
+        "object": "1FXT000000M31"
+      },
+      {
+        "id": "outage_timeout",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 7000",
+          "key": "NGC7000"
+        },
+        "simulate": "timeout",
+        "expect": "unavailable",
+        "reason": "timeout"
+      },
+      {
+        "id": "miss_incomplete",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 9999",
+          "key": "NGC9999"
+        },
+        "expect": "not_found",
+        "scope": {
+          "source_releases": [
+            "bundled-seed"
+          ],
+          "mode": "exact",
+          "complete": false,
+          "truncated": false
+        },
+        "confirmed_miss": false
+      }
+    ]
+  }
 }
