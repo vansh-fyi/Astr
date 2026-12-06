@@ -244,6 +244,18 @@
       "reason": "empty namespace wire"
     }
   ],
+  "limits": {
+    "recents_cap": 40,
+    "identity_record_max_bytes": 512,
+    "identity_record_max_aliases": 8,
+    "identity_record_alias_max_bytes": 48,
+    "identity_record_name_max_bytes": 64,
+    "identity_record_container_cap": 1000,
+    "redirect_max_depth": 8,
+    "lookup_candidate_cap": 50,
+    "alias_text_max_bytes": 128,
+    "alias_key_max_bytes": 128
+  },
   "known_gaps": [
     {
       "input": "3I/ATLAS",
