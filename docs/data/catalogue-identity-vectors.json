@@ -449,6 +449,97 @@
         ],
         "synthetic": true,
         "note": "Synthetic. PAN-STARRS is the reference ambiguous common name; no real comet data."
+      },
+      {
+        "id": "1FXT000000M45",
+        "family": "deepSky",
+        "subtype": "open_cluster",
+        "name": "Pleiades",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "messier",
+            "text": "M 45",
+            "key": "M45",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "name",
+            "text": "Pleiades",
+            "key": "PLEIADES",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "note": "OpenNGC addendum row Mel022 (M=045, common name Pleiades)"
+      },
+      {
+        "id": "1FXT00C2025R3",
+        "family": "smallBody",
+        "subtype": "comet",
+        "name": "C/2025 R3 (PANSTARRS)",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "sbdb",
+            "text": "C/2025 R3",
+            "key": "C/2025R3",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "sbdb",
+            "text": "1004093",
+            "key": "1004093",
+            "normaliser_version": "prototype-1"
+          }
+        ],
+        "recorded_identity": true,
+        "metadata": {
+          "spkid": "1004093",
+          "solution_id": 33,
+          "retrieved": "2026-10-10"
+        },
+        "note": "Recorded identity: docs/catalogue-d0-report.md section 2. No orbital elements are stored."
+      },
+      {
+        "id": "1FXT0C2025R3A",
+        "family": "smallBody",
+        "subtype": "comet",
+        "name": "C/2025 R3-A",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "sbdb",
+            "text": "C/2025 R3-A",
+            "key": "C/2025R3-A",
+            "normaliser_version": "prototype-1"
+          }
+        ],
+        "synthetic": true,
+        "recorded_identity": false,
+        "note": "Fragment fixture derived from the designation grammar; not an SBDB record."
+      },
+      {
+        "id": "1FXT0C2025R3B",
+        "family": "smallBody",
+        "subtype": "comet",
+        "name": "C/2025 R3-B",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "sbdb",
+            "text": "C/2025 R3-B",
+            "key": "C/2025R3-B",
+            "normaliser_version": "prototype-1"
+          }
+        ],
+        "synthetic": true,
+        "recorded_identity": false,
+        "note": "Fragment fixture derived from the designation grammar; not an SBDB record."
       }
     ],
     "cases": [
@@ -567,6 +658,224 @@
           "gaia_dr3"
         ],
         "candidates": []
+      },
+      {
+        "id": "m31_ngc",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 224",
+          "key": "NGC224"
+        },
+        "expect": "resolved",
+        "object": "1FXT000000M31"
+      },
+      {
+        "id": "m31_pgc",
+        "query": {
+          "namespace": "pgc",
+          "text": "PGC 2557",
+          "key": "PGC2557"
+        },
+        "expect": "resolved",
+        "object": "1FXT000000M31"
+      },
+      {
+        "id": "m31_name",
+        "query": {
+          "namespace": "name",
+          "text": "Andromeda Galaxy",
+          "key": "ANDROMEDAGALAXY"
+        },
+        "expect": "resolved",
+        "object": "1FXT000000M31"
+      },
+      {
+        "id": "m45_messier",
+        "query": {
+          "namespace": "messier",
+          "text": "M 45",
+          "key": "M45"
+        },
+        "expect": "resolved",
+        "object": "1FXT000000M45"
+      },
+      {
+        "id": "m45_name",
+        "query": {
+          "namespace": "name",
+          "text": "Pleiades",
+          "key": "PLEIADES"
+        },
+        "expect": "resolved",
+        "object": "1FXT000000M45"
+      },
+      {
+        "id": "r3_designation",
+        "query": {
+          "namespace": "sbdb",
+          "text": "C/2025 R3",
+          "key": "C/2025R3"
+        },
+        "expect": "resolved",
+        "object": "1FXT00C2025R3"
+      },
+      {
+        "id": "r3_lowercase",
+        "query": {
+          "namespace": "sbdb",
+          "text": "c/2025 r3",
+          "key": "C/2025R3"
+        },
+        "expect": "resolved",
+        "object": "1FXT00C2025R3"
+      },
+      {
+        "id": "r3_no_slash",
+        "query": {
+          "namespace": "sbdb",
+          "text": "c2025r3",
+          "key": "C/2025R3"
+        },
+        "expect": "resolved",
+        "object": "1FXT00C2025R3"
+      },
+      {
+        "id": "r3_zero_padded",
+        "query": {
+          "namespace": "sbdb",
+          "text": "c2025 r03",
+          "key": "C/2025R3"
+        },
+        "expect": "resolved",
+        "object": "1FXT00C2025R3"
+      },
+      {
+        "id": "r3_spkid",
+        "query": {
+          "namespace": "sbdb",
+          "text": "1004093",
+          "key": "1004093"
+        },
+        "expect": "resolved",
+        "object": "1FXT00C2025R3"
+      },
+      {
+        "id": "r3_fragment_a",
+        "query": {
+          "namespace": "sbdb",
+          "text": "C/2025 R3-A",
+          "key": "C/2025R3-A"
+        },
+        "expect": "resolved",
+        "object": "1FXT0C2025R3A"
+      },
+      {
+        "id": "r3_fragment_b",
+        "query": {
+          "namespace": "sbdb",
+          "text": "C/2025 R3-B",
+          "key": "C/2025R3-B"
+        },
+        "expect": "resolved",
+        "object": "1FXT0C2025R3B"
+      },
+      {
+        "id": "miss_complete",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 99999999",
+          "key": "NGC99999999"
+        },
+        "expect": "not_found",
+        "scope": {
+          "source_releases": [
+            "openngc-v20260501"
+          ],
+          "mode": "exact",
+          "complete": true,
+          "truncated": false
+        },
+        "confirmed_miss": true
+      },
+      {
+        "id": "miss_truncated",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 99999998",
+          "key": "NGC99999998"
+        },
+        "expect": "not_found",
+        "scope": {
+          "source_releases": [
+            "openngc-v20260501"
+          ],
+          "mode": "exact",
+          "complete": true,
+          "truncated": true
+        },
+        "confirmed_miss": false
+      },
+      {
+        "id": "miss_typo",
+        "query": {
+          "namespace": "name",
+          "text": "Andromda Galxy",
+          "key": "ANDROMDAGALXY"
+        },
+        "expect": "not_found",
+        "scope": {
+          "source_releases": [
+            "openngc-v20260501"
+          ],
+          "mode": "typo",
+          "complete": false,
+          "truncated": false
+        },
+        "confirmed_miss": false
+      },
+      {
+        "id": "outage_offline",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 7001",
+          "key": "NGC7001"
+        },
+        "simulate": "offline",
+        "expect": "unavailable",
+        "reason": "offline"
+      },
+      {
+        "id": "outage_rate_limited",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 7002",
+          "key": "NGC7002"
+        },
+        "simulate": "rateLimited",
+        "expect": "unavailable",
+        "reason": "rateLimited"
+      },
+      {
+        "id": "outage_provider_unavailable",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 7003",
+          "key": "NGC7003"
+        },
+        "simulate": "providerUnavailable",
+        "expect": "unavailable",
+        "reason": "providerUnavailable"
+      },
+      {
+        "id": "outage_malformed_response",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 7004",
+          "key": "NGC7004"
+        },
+        "simulate": "malformedResponse",
+        "expect": "unavailable",
+        "reason": "malformedResponse"
       }
     ]
   }

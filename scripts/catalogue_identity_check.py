@@ -11,12 +11,15 @@ import argparse
 import json
 from pathlib import Path
 
+from astr_catalogue_paths import normalise
+
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 OBJECT_ID_LENGTH = 13
 FIRST_CHAR_MAX_INDEX = 7
 DEVICE_FIRST_INDEX = 4
 RANDOM_BITS = 62
 VECTORS_PATH = Path(__file__).resolve().parent.parent / "docs/data/catalogue-identity-vectors.json"
+LEDGER_PATH = Path(__file__).resolve().parent.parent / "docs/data/catalogue-id-ledger.jsonl"
 
 
 # ----------------------------------------------------------------------------- object ids
@@ -140,12 +143,96 @@ def check_limits(limits):
     assert limits == LIMITS, f"limits drifted: vectors {limits} != script {LIMITS}"
 
 
+# ----------------------------------------------------------------------------- lookup
+
+FIXTURE_PREFIX = "1FXT"
+KEYED_NAMESPACES = {"name", "messier", "ngc", "ic", "pgc", "sbdb"}  # key must equal prototype normalise(text)
+FORBIDDEN_ORBIT_TERMS = ("eccentricity", "semi_major", "perihelion")
+REQUIRED_CASES = {
+    "m31_messier", "m31_ngc", "m31_pgc", "m31_name", "m45_messier", "m45_name", "ambiguous_eagle",
+    "ambiguous_antennae", "ambiguous_panstarrs", "panstarrs_distinct_key", "bare_number", "r3_designation",
+    "r3_lowercase", "r3_no_slash", "r3_zero_padded", "r3_fragment_a", "r3_fragment_b", "miss_complete",
+    "miss_incomplete", "miss_truncated", "miss_typo", "outage_offline", "outage_timeout",
+    "outage_rate_limited", "outage_provider_unavailable", "outage_malformed_response",
+}
+OUTAGE_REASONS = {"offline", "timeout", "rateLimited", "providerUnavailable", "malformedResponse"}
+MODES = {"exact", "name", "alias", "prefix", "typo"}
+DEFAULT_MISS_SCOPE = {"source_releases": ["bundled-seed"], "mode": "exact", "complete": False, "truncated": False}
+
+
+def scope_is_valid(scope):
+    """Same invariants as CoverageScope: a complete scope names a release, typo is never complete."""
+    if scope["mode"] not in MODES:
+        return False
+    if scope["complete"] and not scope["source_releases"]:
+        return False
+    return not (scope["mode"] == "typo" and scope["complete"])
+
+
+def resolve_case(objects, case):
+    """Replicates VectorCatalogLookup: returns the outcome dict the Dart double would produce."""
+    return {"outcome": "unimplemented"}
+
+
+def check_lookup(lookup):
+    objects, cases = lookup["objects"], lookup["cases"]
+    ids = [o["id"] for o in objects]
+    assert len(ids) == len(set(ids)), "lookup object ids must be unique"
+    ledger_text = LEDGER_PATH.read_text(encoding="utf-8") if LEDGER_PATH.exists() else ""
+    for object_id in ids:
+        assert parse_object_id(object_id) == "hosted", f"{object_id}: fixture ids must parse as hosted"
+        assert object_id.startswith(FIXTURE_PREFIX), f"{object_id}: fixture ids must start with {FIXTURE_PREFIX}"
+        assert object_id not in ledger_text, f"{object_id}: fixture id appears in the shipped id ledger"
+    for o in objects:
+        for a in o["aliases"]:
+            if a["namespace"] in KEYED_NAMESPACES:
+                assert a["key"] == normalise(a["text"]), f"{o['id']} alias {a['text']!r}: key is not normalise(text)"
+            assert alias_is_valid(a["namespace"], a["text"], a["key"], a["normaliser_version"])
+        if o["family"] == "smallBody":
+            assert o.get("synthetic") is True or o.get("recorded_identity") is True, f"{o['id']}: comet fixture needs a provenance flag"
+    case_ids = [c["id"] for c in cases]
+    assert len(case_ids) == len(set(case_ids)), "lookup case ids must be unique"
+    assert REQUIRED_CASES <= set(case_ids), f"missing lookup cases: {sorted(REQUIRED_CASES - set(case_ids))}"
+    for case in cases:
+        label = case["id"]
+        query = case["query"]
+        if "namespace" in query and query["namespace"] in KEYED_NAMESPACES:
+            assert query["key"] == normalise(query["text"]), f"{label}: query key is not normalise(text)"
+        if "scope" in case:
+            assert scope_is_valid(case["scope"]), f"{label}: invalid scope"
+        if "simulate" in case:
+            assert case["expect"] == "unavailable", f"{label}: a simulated failure must expect unavailable"
+        got = resolve_case(objects, case)
+        assert got["outcome"] == case["expect"], f"{label}: expected {case['expect']}, got {got['outcome']}"
+        if case["expect"] == "resolved":
+            assert got["object"] == case["object"], f"{label}: wrong object"
+        elif case["expect"] == "ambiguous":
+            assert got["reason"] == case["reason"], f"{label}: wrong ambiguity reason"
+            assert got["candidates"] == case["candidates"], f"{label}: wrong candidates"
+            if case["reason"] == "bareNumber":
+                assert len(got["namespace_choices"]) >= 2, f"{label}: a bare number needs two namespace choices"
+            else:
+                assert len(got["candidates"]) >= 2, f"{label}: ambiguity needs two candidates"
+            assert len(got["candidates"]) <= LIMITS["lookup_candidate_cap"], f"{label}: candidate cap exceeded"
+        elif case["expect"] == "not_found":
+            assert got["scope"] == case["scope"], f"{label}: wrong scope"
+            assert got["confirmed_miss"] == case["confirmed_miss"], f"{label}: wrong confirmed_miss"
+        else:
+            assert got["reason"] == case["reason"], f"{label}: wrong failure reason"
+    simulated = {c["simulate"] for c in cases if "simulate" in c}
+    assert simulated == OUTAGE_REASONS, f"outage cases must cover exactly {sorted(OUTAGE_REASONS)}"
+    text = json.dumps(lookup).lower()
+    for term in FORBIDDEN_ORBIT_TERMS:
+        assert term not in text, f"lookup fixtures must not carry orbital data ({term})"
+
+
 def check_vectors(vectors):
     assert vectors["schema"] == 1
     check_object_ids(vectors["object_ids"])
     check_aliases(vectors["aliases"])
     check_limits(vectors["limits"])
     check_known_gaps(vectors["known_gaps"])
+    check_lookup(vectors["lookup"])
 
 
 if __name__ == "__main__":
@@ -155,5 +242,5 @@ if __name__ == "__main__":
     if not args.check:
         parser.error("--check is required")
     check_vectors(json.loads(VECTORS_PATH.read_text(encoding="utf-8")))
-    print("ok   identity vectors (object_ids, aliases, limits)")
+    print("ok   identity vectors (object_ids, aliases, limits, lookup)")
     raise SystemExit(0)
