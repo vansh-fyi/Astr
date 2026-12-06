@@ -58,15 +58,16 @@ export function AppRatingBars({ lit, count = 5 }: { lit: number; count?: number 
   </div>;
 }
 
-export function AppScreen({ header, children }: { header?: ReactNode; children: ReactNode }) {
-  return <AppTheme><div className="app-screen">{header}<div className="app-screen-body">{children}</div></div></AppTheme>;
+/** The header scrolls with the page in the browser; `pinned` (AstrScreen pinned) stays at the top of the scroll area once the header has gone. */
+export function AppScreen({ header, pinned, children }: { header?: ReactNode; pinned?: ReactNode; children: ReactNode }) {
+  return <AppTheme><div className="app-screen">{header}{pinned && <div className="app-screen-pinned">{pinned}</div>}<div className="app-screen-body">{children}</div></div></AppTheme>;
 }
 
 export function AppScreenHeader({ title, subtitle, onBack, actions }: { title: string; subtitle?: string; onBack?: () => void; actions?: ReactNode }) {
   return <header className="app-screen-header">
-    {onBack && <AppHitTarget><AppButton glyph="chevron-left" variant="glass" size="sm" onClick={onBack}>Back</AppButton></AppHitTarget>}
+    {onBack && <div className="app-screen-header-start"><AppHitTarget><AppButton glyph="chevron-left" variant="glass" size="sm" onClick={onBack}>Back</AppButton></AppHitTarget></div>}
     <div className="app-screen-header-copy"><h3>{title}</h3>{subtitle && <p className="app-body">{subtitle}</p>}</div>
-    {actions}
+    {actions && <div className="app-screen-header-end">{actions}</div>}
   </header>;
 }
 

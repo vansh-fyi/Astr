@@ -103,6 +103,7 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen> {
     final CurrentInput<List<ForecastDayState>> state = ref.watch(forecastStateProvider);
     return AstrScreen(
         header: const AstrScreenHeader(title: 'Forecast', subtitle: '7-Day Outlook'),
+        scrollHeader: true,
         body: _body(context, state));
   }
 

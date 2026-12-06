@@ -563,8 +563,15 @@
 .app-body { font-family: var(--font-inter), sans-serif; font-size: var(--text-s0); line-height: var(--text-s0--line-height); letter-spacing: var(--text-s0--letter-spacing); margin: 0; }
 .app-screen { display: flex; flex-direction: column; min-width: 0; width: 100%; }
 .app-screen-body { padding: var(--spacing-f21); display: grid; gap: var(--spacing-f21); }
-.app-screen-header { display: flex; align-items: center; gap: var(--spacing-f8); padding: var(--spacing-f13) var(--spacing-f21); }
-.app-screen-header-copy { flex: 1; min-width: 0; }
+/* A tab screen's strip under its scrolling header (AstrScreen pinned): it scrolls up with the header, then stays at the top on the page ground, 13 above and below. */
+.app-screen-pinned { position: sticky; top: 0; z-index: 1; padding: var(--spacing-f13) var(--spacing-f21); background: var(--color-space-grey-950); }
+.app-screen-pinned + .app-screen-body { padding-top: var(--spacing-f8); }
+/* Start, centred title, end: the two sides take the same width so the title sits on the screen's centre. The 55 hit areas reach 10.5 into the gutter so their 34 tiles sit on the body's 21 margin. */
+.app-screen-header { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, max-content) minmax(0, 1fr); align-items: center; gap: var(--spacing-f8); padding: var(--spacing-f34) calc(var(--spacing-f21) - (var(--spacing-f55) - var(--spacing-f34)) / 2) var(--spacing-f21); }
+.app-screen-header-start { grid-column: 1; justify-self: start; display: flex; }
+.app-screen-header-end { grid-column: 3; justify-self: end; display: flex; gap: var(--spacing-f8); }
+.app-screen-header-copy { grid-column: 2; min-width: 0; text-align: center; }
+.app-screen-header-copy:only-child { padding-inline: calc((var(--spacing-f55) - var(--spacing-f34)) / 2); }
 .app-screen-header h3 { margin: 0; font-size: var(--text-s3); line-height: var(--text-s3--line-height); letter-spacing: var(--text-s3--letter-spacing); font-weight: 700; }
 .app-screen-header p { margin: 0; color: var(--c-muted); }
 .app-section-header { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f8); margin: 0; }
@@ -661,8 +668,9 @@
 .app-graph-chrome .app-og-plot { height: calc(var(--spacing-f144) + var(--spacing-f89)); }
 .app-graph-chrome .app-og-tip { position: static; width: fit-content; margin: var(--spacing-f8) auto; }
 .app-og-head { gap: var(--spacing-f8); min-width: 0; }
-.app-og-head > .app-title { font-weight: 700; min-width: 0; }
-.app-og-head .app-legend { margin: 0; min-width: 0; }
+.app-og-head > .app-title { font-weight: 700; flex: none; max-width: 50%; }
+/* The legend shares the title's row, its items on one line 13 apart; only large text wraps them, right-aligned. */
+.app-og-head .app-legend { margin: 0; min-width: 0; column-gap: var(--spacing-f13); justify-content: flex-end; }
 .app-list-row[aria-disabled="true"] { cursor: not-allowed; }
 .app-hourly-list tbody th, .app-hourly-list tbody td { font-size: var(--text-s-1); line-height: var(--text-s-1--line-height); letter-spacing: var(--text-s-1--letter-spacing); }
 .app-hourly-list td { overflow-wrap: anywhere; }

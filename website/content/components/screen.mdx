@@ -15,10 +15,10 @@ The startup composition, the screen that plays the brand introduction and hands 
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-screen", ".app-screen-body", ".app-screen-header", ".app-section-header"]} />
 </CodeTabs>
 
-Flutter puts the header below the safe inset and leaves the body under the navigation bar. A scrolling body uses `AstrScreen.scrollPadding(context)`. Set `underNavBar: false` on that helper for screens outside the shell. The browser example sits inside the documentation and does not simulate device safe areas or pull-to-refresh.
+The screen header has 34 above it, under the top bar, and 21 below it before the body, so the title has room on both sides. A tab screen (Objects, Forecast, Settings) lets its header scroll away with the body (`scrollHeader: true`), so the content gets the room once you scroll; a strip such as the Objects category chips can be `pinned`: it scrolls up with the header, then stays at the top on the page ground, 13 above and below it, and the list starts 8 under it. A pushed screen keeps its header fixed so Back stays in reach. The screen header centres its title, and any subtitle, on the screen. The back tile sits at the start and the actions at the end, and both sides reserve the same width, so a back tile alone does not push the title off centre. Every header control is a 34 tile in a 55 hit area; the tile's visible edge sits on the body's 21 margin, so the cards under the header and the controls in it share one left and right edge, and the extra hit area reaches into the gutter (owner decision, 6 December 2026). Flutter puts the header below the safe inset and leaves the body under the navigation bar. A scrolling body uses `AstrScreen.scrollPadding(context)`. Set `underNavBar: false` on that helper for screens outside the shell. The browser example sits inside the documentation and does not simulate device safe areas or pull-to-refresh.
 </DocSection>
 <DocSection id="api" title="API reference" description="The parameters of the frame and its two headers. The startup's parameters are on the Startup page."><DocTable head={["Component", "Parameters", "Meaning"]} rows={[
-  ["AppScreen / AstrScreen", "children / body; header", "Required body and optional fixed header."],
+  ["AppScreen / AstrScreen", "children / body; header; pinned; scrollHeader (Flutter)", "Required body, optional header, and an optional strip that stays at the top under a scrolling header. Flutter scrolls the header away only when scrollHeader is set, and then the body must be one primary list or a status."],
   ["AstrScreen", "background, underNavBar, onRefresh", "Optional sky backdrop, shell flag and real asynchronous refresh callback."],
   ["AstrScreen.scrollPadding", "context, underNavBar = true", "21 sides/top; nav height plus 55 and bottom inset, or 34 plus inset."],
   ["AppScreenHeader / AstrScreenHeader", "title, subtitle, onBack, actions", "Title and optional subtitle/back/action controls. Flutter also takes backIcon and backLabel."],
@@ -27,7 +27,9 @@ Flutter puts the header below the safe inset and leaves the body under the navig
 <DocSection id="tokens" title="Design tokens" description="The frame and its headers take these tokens. The startup's tokens are on the Startup page."><DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
   ["Ground", "--color-space-grey-950", "AstrColors.spaceGrey[950]", "Home and rebuilt screens"],
   ["Body padding", "--spacing-f21", "AstrSpace.f21", "Scroll bodies"],
-  ["Header padding/gap", "--spacing-f13, --spacing-f21, --spacing-f8", "AstrSpace.f13, f21, f8", "Pushed and tab screen headers"],
+  ["Header padding/gap", "--spacing-f34 top, --spacing-f21 bottom, --spacing-f8 gap", "AstrSpace.f34, f21, f8", "Pushed and tab screen headers"],
+  ["Pinned strip", "--spacing-f13 above and below, --spacing-f8 to the list", "AstrSpace.f13, f8", "Objects category chips"],
+  ["Header side inset", "--spacing-f21 less half of (--spacing-f55 - --spacing-f34)", "AstrSpace.f21 - (AstrSize.touchTarget - AstrSpace.f34) / 2", "Puts the 34 header tiles on the 21 body margin"],
   ["Title and section type", "--text-s3; --text-s-2", "AstrText.display(3), labelSm", "Screens and sheet sections"],
 ]} /></DocSection>
 

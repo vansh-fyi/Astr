@@ -12,7 +12,7 @@ export const meta = {
 <ReactExcerpt file="src/components/app/app-graphs.tsx" symbols={["AppGraphEmpty"]} />
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-og-head", ".app-og-plot", ".app-og-axis", ".app-og-tip", ".app-graph-wait"]} />
 </CodeTabs>
-The preview shows chrome with labelled sample content, not an astronomy calculation. The head shares its row between title and legend; the legend wraps its own items. The Flutter head does not stack the entire legend below the title. The plot has no glow. Scrub position and tooltip values belong to the caller.
+The preview shows chrome with labelled sample content, not an astronomy calculation. The head puts the title and the whole legend on one row: the title keeps its width, up to half the row, and the legend takes the rest, its items on one line 13 apart and right-aligned. Only large text wraps the title or the legend's items, never the legend under the title (owner decision, 6 December 2026). The plot has no glow. Scrub position and tooltip values belong to the caller.
 
 **Empty plot.** When a graph's required data is missing (the [Conditions graph](/components/conditions-graph) without a night, for example), the frame keeps the empty plot instead of a status: the shared grid and the time label slots, each `--:--`, at the graph's height, so the graph keeps its place and shape. While the data loads, the shared spinner sits in the middle of the plot and announces loading once. The plot itself is decoration and says nothing to assistive technology; why it is empty is said once, in the info pill under the graph, with Retry beside the pill only when a new attempt can help.
 </DocSection>

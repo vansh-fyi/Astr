@@ -54,7 +54,7 @@ The standard altitude $h_0$ is $-0.8333^\circ$ for the Sun (34′ of refraction 
 DE442s holds the Sun, Mercury, Venus, the Moon and Earth themselves, but only the **system barycentres** of Mars to Pluto. The app uses those barycentres in place of the planets. Seen from Earth, the offset is at most 0.11″: measured for Pluto at 0.1025″, and estimated for the others with a margin. Fixed objects such as stars and deep-sky objects go through the same aberration and horizon steps from their catalogue right ascension and declination. The bundled catalogue stores no proper motion or parallax, so its positions are used as given.
 
 <DocTable
-  head={["Check against an independent reference", "Cases", "Largest difference", "Limit"]}
+  head={["Check against an independent reference (12 October 2026)", "Cases", "Largest difference", "Limit"]}
   rows={[
     ["Altitude and azimuth vs CSPICE `azlcpo` with measured Earth orientation and IERS UT1", "180", "0.43″", "1″"],
     ["The same with the app's UT1 = UTC policy", "180", "8.8″", "20″"],
@@ -63,7 +63,7 @@ DE442s holds the Sun, Mercury, Venus, the Moon and Earth themselves, but only th
   ]}
 />
 
-The original 180 position cases cover sea level to 4,205 m, the tropics, the Arctic and the antimeridian, between 2005 and 2026. The refraction convention is separate from the position comparison.
+These are the first checks, from 12 October 2026, when the app switched to DE442s. The original 180 position cases cover sea level to 4,205 m, the tropics, the Arctic and the antimeridian, between 2005 and 2026. The refraction convention is separate from the position comparison. The Phase 11 qualification below supersedes them for the numbers the app relies on today.
 
 ### Position qualification
 

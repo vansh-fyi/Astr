@@ -45,6 +45,14 @@ class AstrNavBar extends StatelessWidget {
   final VoidCallback? onAction;
 
   static const double height = AstrSpace.f89;
+
+  /// The gap between the bar's bottom edge and the view's bottom inset.
+  static const double bottomGap = AstrSpace.f8;
+
+  /// How far above the bar's bottom edge the shell clips each page: the page
+  /// passes behind the bar but stops 13 inside it, so nothing shows in the
+  /// bar's lower band, the gap or the inset below it.
+  static const double pageCutRise = AstrSpace.f13;
   static const double _hitSlop =
       AstrSize.touchTarget - AstrSize.controlCompact;
 
