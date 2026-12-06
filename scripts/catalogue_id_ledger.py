@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""Astr object identity ledger tool (build tooling, not app code).
+
+The ledger (docs/data/catalogue-id-ledger.jsonl) is irreplaceable state. It is append-only:
+Astr object IDs are opaque random values minted once and never derived from a source key, so
+saved references, packs and index files can embed them. Merges, splits and retirements are
+appended as ledger lines; the permanent redirect table is a projection of the ledger.
+
+Each line is canonical JSON (sorted keys, compact separators, UTF-8) and carries `prev`, the
+hex SHA-256 of the previous line's bytes (without the newline), so edited history or a
+re-assigned ID is detected. Kinds: mint, bind, merge, split, retire.
+
+Flags:
+  --propose OUT           write a genesis proposal OUTSIDE the repository (idempotent: existing
+                          (ns, key) to ID assignments in OUT are kept, only new keys are minted)
+  --table                 print the proposal / ledger as an owner-readable markdown table
+  --check                 verify a ledger (chain, uniqueness, repository inventory, fixtures)
+  --commit-proposal OUT   copy an approved, checked proposal into the repository ledger and
+                          write the decision record (never rewrites; append-only prefix rule)
+  --ledger PATH           ledger to read for --check / --table (default: the repository ledger)
+
+Standard library only; reads no secrets and makes no network request.
+"""
+import argparse
+import hashlib
+import json
+import re
+import secrets
+import sqlite3
+import sys
+from pathlib import Path
+
+from catalogue_identity_check import NAMESPACES, encode_object_id, parse_object_id
+
+ROOT = Path(__file__).resolve().parent.parent
+LEDGER_PATH = ROOT / "docs/data/catalogue-id-ledger.jsonl"
+DECISIONS_PATH = ROOT / "docs/data/catalogue-id-decisions.json"
+VECTORS_PATH = ROOT / "docs/data/catalogue-identity-vectors.json"
+SEED_PATH = ROOT / "lib/features/catalog/data/repositories/catalog_repository_impl.dart"
+BODY_PATH = ROOT / "lib/features/astronomy/domain/entities/celestial_body.dart"
+DB_PATH = ROOT / "assets/db/astr.db"
+
+MINTED_IN = "genesis-2026-12"
+FIXTURE_PREFIX = "1FXT"
+KINDS = {"mint", "bind", "merge", "split", "retire"}
+FAMILIES = {"solarSystem", "star", "constellation", "deepSky"}
+ID_SHAPE = "13 Crockford Base32 characters; 62 random bits plus scope bit; first character 0-3 hosted, 4-7 device"
+GENESIS_FIELDS = {"seq", "id", "ns", "key", "kind", "minted_in", "target", "fixture", "prev"}
+
+# Family of every legacy seed slug. A new seed slug without an entry here is an error, so a
+# person has to decide its family; nothing is guessed.
+SEED_FAMILY = {
+    **dict.fromkeys(
+        ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"],
+        "solarSystem"),
+    **dict.fromkeys(
+        ["sirius", "canopus", "arcturus", "vega", "capella", "rigel", "procyon", "betelgeuse",
+         "altair", "aldebaran"], "star"),
+    **dict.fromkeys(
+        ["orion", "ursa-major", "cassiopeia", "crux", "scorpius", "leo", "gemini", "andromeda",
+         "cygnus", "lyra"], "constellation"),
+    **dict.fromkeys(["andromeda-galaxy", "orion-nebula", "pleiades"], "deepSky"),
+}
+
+
+class LedgerError(Exception):
+    """A ledger rule was broken; the message names the line and the rule."""
+
+
+# ----------------------------------------------------------------------------- inventory
+
+def read_inventory():
+    """Read the legacy object inventory from the repository (read-only, no coordinates).
+
+    Returns a dict with `seeds` (list of (slug, display name) in file order), `bodies`
+    (CelestialBody names), `stars` (id, hip_id, name) and `dsos` (id, messier_id, ngc_id, name).
+    """
+    seed_text = SEED_PATH.read_text(encoding="utf-8")
+    seeds = re.findall(r"id:\s*'([^']+)',\s*name:\s*'([^']+)'", seed_text)
+    body_text = BODY_PATH.read_text(encoding="utf-8")
+    match = re.search(r"enum\s+CelestialBody\s*\{(.*?);", body_text, re.S)
+    if not match:
+        raise LedgerError("cannot read the CelestialBody enum")
+    bodies = [part.strip() for part in match.group(1).split(",") if part.strip()]
+    connection = sqlite3.connect(f"{DB_PATH.as_uri()}?mode=ro", uri=True)
+    try:
+        stars = connection.execute("SELECT id, hip_id, name FROM stars ORDER BY id").fetchall()
+        dsos = connection.execute("SELECT id, messier_id, ngc_id, name FROM dso ORDER BY id").fetchall()
+    finally:
+        connection.close()
+    return {"seeds": seeds, "bodies": bodies, "stars": stars, "dsos": dsos}
+
+
+# ----------------------------------------------------------------------------- proposal
+
+def title_case(slug):
+    return " ".join(part.capitalize() for part in slug.split("-"))
+
+
+def genesis_specs(inventory):
+    """Build the ordered genesis line specs (without ids, seq or prev).
+
+    Joins use the stated name plus the stated catalogue number only, never position or
+    coordinates: a SQLite star joins a seed star of the same name; a SQLite DSO joins a seed
+    object whose name starts with the row's name and carries the row's Messier number.
+    """
+    mints, binds = [], []
+    seed_by_slug = {slug: name for slug, name in inventory["seeds"]}
+    for slug, name in inventory["seeds"]:
+        if slug not in SEED_FAMILY:
+            raise LedgerError(f"seed slug {slug!r} has no family rule; decide its family first")
+        mints.append({"ns": "legacy_seed", "key": slug, "name": name, "family": SEED_FAMILY[slug]})
+    for body in inventory["bodies"]:
+        if body not in seed_by_slug:
+            # The dashboard passes CelestialBody names as object IDs, so these need an identity too.
+            mints.append({"ns": "legacy_seed", "key": body, "name": title_case(body), "family": "solarSystem"})
+    seed_stars = {name.lower(): slug for slug, name in inventory["seeds"] if SEED_FAMILY[slug] == "star"}
+    for row_id, hip_id, name in inventory["stars"]:
+        target = seed_stars.get(name.lower())
+        if target is not None:
+            binds.append({"ns": "legacy_sqlite_star", "key": str(row_id), "of": ("legacy_seed", target)})
+            binds.append({"ns": "hip", "key": str(hip_id), "of": ("legacy_seed", target)})
+        else:
+            mints.append({"ns": "hip", "key": str(hip_id), "name": name, "family": "star"})
+            binds.append({"ns": "legacy_sqlite_star", "key": str(row_id), "of": ("hip", str(hip_id))})
+    seed_deep = [(slug, name) for slug, name in inventory["seeds"] if SEED_FAMILY[slug] == "deepSky"]
+    for row_id, messier_id, ngc_id, name in inventory["dsos"]:
+        targets = [slug for slug, seed_name in seed_deep
+                   if seed_name.lower().startswith(name.lower()) and f"({messier_id})" in seed_name]
+        if len(targets) != 1:
+            raise LedgerError(f"DSO {row_id} {name!r}: expected one seed match by name and {messier_id}, got {targets}")
+        of = ("legacy_seed", targets[0])
+        binds.append({"ns": "legacy_sqlite_dso", "key": str(row_id), "of": of})
+        binds.append({"ns": "messier", "key": messier_id, "of": of})
+        if ngc_id:
+            binds.append({"ns": "ngc", "key": ngc_id, "of": of})
+    return mints, binds
+
+
+def canonical_bytes(record):
+    return json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def read_ledger_bytes(path):
+    """Return the raw line byte strings of a ledger file (strict: no blank lines, final newline)."""
+    data = Path(path).read_bytes()
+    if not data:
+        return []
+    if not data.endswith(b"\n"):
+        raise LedgerError("ledger must end with a newline")
+    lines = data[:-1].split(b"\n")
+    if any(not line for line in lines):
+        raise LedgerError("ledger contains a blank line")
+    return lines
+
+
+def fixture_ids():
+    vectors = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
+    return {o["id"] for o in vectors["lookup"]["objects"]}
+
+
+def mint_id(taken):
+    """Mint a scope-0 ID from the OS secure random source; reject zero, fixtures and duplicates."""
+    while True:
+        random62 = secrets.randbits(62)
+        if random62 == 0:
+            continue
+        candidate = encode_object_id(0, random62)
+        if candidate.startswith(FIXTURE_PREFIX) or candidate in taken:
+            continue
+        return candidate
+
+
+def existing_assignments(path):
+    """(ns, key) -> id for every mint and bind line already in OUT, so a rerun never reshuffles IDs."""
+    assignments = {}
+    if not Path(path).exists():
+        return assignments
+    try:
+        for line in read_ledger_bytes(path):
+            record = json.loads(line)
+            assignments.setdefault((record["ns"], record["key"]), record["id"])
+    except (LedgerError, ValueError, KeyError):
+        return {}
+    return assignments
+
+
+def build_proposal(inventory, previous):
+    """Return the proposal as a list of line bytes. `previous` is the (ns, key) -> id map to keep."""
+    mints, binds = genesis_specs(inventory)
+    taken = set(previous.values()) | fixture_ids()
+    ids = {}
+    records = []
+    for spec in mints:
+        object_id = previous.get((spec["ns"], spec["key"])) or mint_id(taken)
+        taken.add(object_id)
+        ids[(spec["ns"], spec["key"])] = object_id
+        records.append({"id": object_id, "ns": spec["ns"], "key": spec["key"], "kind": "mint",
+                        "name": spec["name"], "family": spec["family"]})
+    for spec in binds:
+        records.append({"id": ids[spec["of"]], "ns": spec["ns"], "key": spec["key"], "kind": "bind"})
+    lines, prev = [], ""
+    for seq, record in enumerate(records, start=1):
+        record.update({"seq": seq, "minted_in": MINTED_IN, "target": [], "fixture": False, "prev": prev})
+        line = canonical_bytes(record)
+        lines.append(line)
+        prev = hashlib.sha256(line).hexdigest()
+    return lines
+
+
+def outside_repository(path):
+    resolved = Path(path).expanduser().resolve()
+    return resolved != ROOT and ROOT not in resolved.parents
+
+
+# ----------------------------------------------------------------------------- check
+
+def check_ledger(path):
+    """Verify a ledger file; returns the number of lines or raises LedgerError."""
+    raw = read_ledger_bytes(path)
+    if not raw:
+        raise LedgerError("ledger is empty")
+    known_fixtures = fixture_ids()
+    minted, keyed, seen_keys = set(), {}, set()
+    prev = ""
+    for index, line in enumerate(raw, start=1):
+        where = f"line {index}"
+        record = json.loads(line)
+        if canonical_bytes(record) != line:
+            raise LedgerError(f"{where}: not canonical JSON")
+        missing = GENESIS_FIELDS - set(record)
+        if missing:
+            raise LedgerError(f"{where}: missing fields {sorted(missing)}")
+        if record["seq"] != index:
+            raise LedgerError(f"{where}: seq {record['seq']} is not contiguous")
+        if record["prev"] != prev:
+            raise LedgerError(f"{where}: hash chain broken")
+        prev = hashlib.sha256(line).hexdigest()
+        kind, object_id = record["kind"], record["id"]
+        if kind not in KINDS:
+            raise LedgerError(f"{where}: unknown kind {kind!r}")
+        if record["fixture"] is not False or object_id.startswith(FIXTURE_PREFIX) or object_id in known_fixtures:
+            raise LedgerError(f"{where}: fixture flag or fixture id")
+        if parse_object_id(object_id) is None:
+            raise LedgerError(f"{where}: id {object_id!r} is not a canonical ObjectId")
+        if kind in ("mint", "bind"):
+            if record["ns"] not in NAMESPACES:
+                raise LedgerError(f"{where}: unknown namespace {record['ns']!r}")
+            pair = (record["ns"], record["key"])
+            if not record["key"] or pair in seen_keys:
+                raise LedgerError(f"{where}: empty or duplicate (ns, key) {pair}")
+            seen_keys.add(pair)
+            keyed[pair] = object_id
+        if kind == "mint":
+            if parse_object_id(object_id) != "hosted":
+                raise LedgerError(f"{where}: genesis mint must be hosted scope")
+            if object_id in minted:
+                raise LedgerError(f"{where}: id {object_id} minted twice")
+            if not record.get("name") or record.get("family") not in FAMILIES:
+                raise LedgerError(f"{where}: mint needs a name and a known family")
+            minted.add(object_id)
+        elif kind == "bind":
+            if object_id not in minted:
+                raise LedgerError(f"{where}: bind refers to an id that was not minted earlier")
+        elif object_id not in minted or any(t not in minted for t in record["target"]):
+            raise LedgerError(f"{where}: {kind} refers to an unminted id")
+    check_inventory(keyed)
+    return len(raw)
+
+
+def check_inventory(keyed):
+    """Every legacy object in the repository must have a key in the ledger."""
+    inventory = read_inventory()
+    required = [("legacy_seed", slug) for slug, _ in inventory["seeds"]]
+    required += [("legacy_seed", body) for body in inventory["bodies"]]
+    required += [("legacy_sqlite_star", str(row[0])) for row in inventory["stars"]]
+    required += [("legacy_sqlite_dso", str(row[0])) for row in inventory["dsos"]]
+    absent = [pair for pair in required if pair not in keyed]
+    if absent:
+        raise LedgerError(f"repository inventory has objects with no ledger key: {absent}")
+
+
+# ----------------------------------------------------------------------------- table
+
+def render_table(path):
+    """Owner-readable markdown: one row per canonical object with every key it carries."""
+    objects = {}
+    for line in read_ledger_bytes(path):
+        record = json.loads(line)
+        entry = objects.setdefault(record["id"], {"name": "", "family": "", "keys": []})
+        if record["kind"] == "mint":
+            entry["name"], entry["family"] = record["name"], record["family"]
+        if record["kind"] in ("mint", "bind"):
+            entry["keys"].append(f"{record['ns']}:{record['key']}")
+    rows = ["| # | Name | Family | Astr ID | Keys |", "|---|------|--------|---------|------|"]
+    for number, (object_id, entry) in enumerate(objects.items(), start=1):
+        rows.append(f"| {number} | {entry['name']} | {entry['family']} | {object_id} | {', '.join(entry['keys'])} |")
+    return "\n".join(rows), len(objects)
+
+
+# ----------------------------------------------------------------------------- main
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--propose", metavar="OUT", help="write a genesis proposal outside the repository")
+    parser.add_argument("--table", action="store_true", help="print the owner-readable table")
+    parser.add_argument("--check", action="store_true", help="verify a ledger")
+    parser.add_argument("--commit-proposal", metavar="OUT", help="commit an approved proposal as the ledger")
+    parser.add_argument("--ledger", metavar="PATH", help="ledger to read (default: the repository ledger)")
+    args = parser.parse_args()
+    if not (args.propose or args.table or args.check or args.commit_proposal):
+        parser.error("one of --propose, --table, --check, --commit-proposal is required")
+    try:
+        if args.propose:
+            if not outside_repository(args.propose):
+                print(f"FAIL id ledger: refusing to write a proposal inside the repository ({args.propose})",
+                      file=sys.stderr)
+                return 2
+            out = Path(args.propose).expanduser()
+            lines = build_proposal(read_inventory(), existing_assignments(out))
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(b"\n".join(lines) + b"\n")
+            print(f"wrote {len(lines)} proposal lines to {out}")
+        if args.commit_proposal:
+            return commit_proposal(Path(args.commit_proposal).expanduser())
+        source = args.ledger or args.propose
+        if args.table:
+            if not source:
+                parser.error("--table needs --ledger PATH or --propose OUT")
+            table, count = render_table(source)
+            print(table)
+            print(f"\n{count} canonical objects")
+        if args.check:
+            path = args.ledger or (args.propose if args.propose else LEDGER_PATH)
+            print(f"ok   id ledger ({check_ledger(path)} lines)")
+    except (LedgerError, ValueError, OSError) as error:
+        print(f"FAIL id ledger: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def commit_proposal(out):
+    raise LedgerError("--commit-proposal is added after the owner decision (plan 12-05 task 3)")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
