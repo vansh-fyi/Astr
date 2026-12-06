@@ -121,5 +121,137 @@
       "valid": false,
       "reason": "astral character; 13 code points but 14 UTF-16 code units"
     }
+  ],
+  "aliases": [
+    {
+      "namespace": "messier",
+      "text": "M 31",
+      "key": "M31",
+      "normaliser_version": "prototype-1",
+      "valid": true,
+      "namespace_known": true
+    },
+    {
+      "namespace": "name",
+      "text": "Andromeda Galaxy",
+      "key": "ANDROMEDAGALAXY",
+      "normaliser_version": "prototype-1",
+      "valid": true,
+      "language": "en",
+      "namespace_known": true
+    },
+    {
+      "namespace": "gaia_dr3",
+      "text": "Gaia DR3 1234567890123456789",
+      "key": "GAIADR31234567890123456789",
+      "normaliser_version": "prototype-1",
+      "valid": true,
+      "namespace_known": true
+    },
+    {
+      "namespace": "future_ns",
+      "text": "Something New",
+      "key": "SOMETHINGNEW",
+      "normaliser_version": "prototype-1",
+      "valid": true,
+      "namespace_known": false
+    },
+    {
+      "namespace": "messier",
+      "text": {
+        "repeat": "a",
+        "count": 128
+      },
+      "key": "M31",
+      "normaliser_version": "prototype-1",
+      "valid": true,
+      "namespace_known": true
+    },
+    {
+      "namespace": "messier",
+      "text": "M 31",
+      "key": {
+        "repeat": "k",
+        "count": 128
+      },
+      "normaliser_version": "prototype-1",
+      "valid": true,
+      "namespace_known": true
+    },
+    {
+      "namespace": "messier",
+      "text": "",
+      "key": "M31",
+      "normaliser_version": "prototype-1",
+      "valid": false,
+      "reason": "empty text"
+    },
+    {
+      "namespace": "messier",
+      "text": "M 31",
+      "key": "",
+      "normaliser_version": "prototype-1",
+      "valid": false,
+      "reason": "empty key"
+    },
+    {
+      "namespace": "messier",
+      "text": {
+        "repeat": "a",
+        "count": 129
+      },
+      "key": "M31",
+      "normaliser_version": "prototype-1",
+      "valid": false,
+      "reason": "text over 128 UTF-8 bytes"
+    },
+    {
+      "namespace": "messier",
+      "text": "M 31",
+      "key": {
+        "repeat": "k",
+        "count": 129
+      },
+      "normaliser_version": "prototype-1",
+      "valid": false,
+      "reason": "key over 128 UTF-8 bytes"
+    },
+    {
+      "namespace": "messier",
+      "text": {
+        "repeat": "é",
+        "count": 65
+      },
+      "key": "M31",
+      "normaliser_version": "prototype-1",
+      "valid": false,
+      "reason": "65 two-byte characters are 130 UTF-8 bytes"
+    },
+    {
+      "namespace": "messier",
+      "text": "M 31",
+      "key": "M31",
+      "normaliser_version": "",
+      "valid": false,
+      "reason": "empty normaliser version"
+    },
+    {
+      "namespace": "",
+      "text": "M 31",
+      "key": "M31",
+      "normaliser_version": "prototype-1",
+      "valid": false,
+      "reason": "empty namespace wire"
+    }
+  ],
+  "known_gaps": [
+    {
+      "input": "3I/ATLAS",
+      "observed": {
+        "key": "3I/ATLAS",
+        "route": "name_candidates"
+      },
+      "note": "observed once on 2026-12-06; not asserted; tracked for Phase 18. Produced by scripts/astr_catalogue_paths.py normalise and route_query; the prototype comet pattern does not match this interstellar designation, so it falls through to name_candidates."
+    }
   ]
 }
