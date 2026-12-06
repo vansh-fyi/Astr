@@ -1,6 +1,6 @@
 # Catalogue source questions — drafts, not sent
 
-Prepared 2026-10-10 during D0 and revised the same day for the no-server, strictly non-commercial design (see [the D0 report](catalogue-d0-report.md)). These requests describe the intended product; they do not accept terms or assert permission. Keep each provider's reply with the source register and any limits on onward redistribution. Send only after the owner reviews the wording and identifies the sender.
+Prepared 2026-10-10 during D0 and revised the same day for the no-server, strictly non-commercial design (see [the D0 report](catalogue-d0-report.md); current request status is in the [generated table](#request-status-generated)). These requests describe the intended product; they do not accept terms or assert permission. Keep each provider's reply with the source register and any limits on onward redistribution. Send only after the owner reviews the wording and identifies the sender.
 
 **Which requests are needed.** Astr runs no catalogue server. The device asks CDS, ESA, JPL and CelesTrak directly, and publishes only packs and index files on R2. Gaia and Hipparcos are used under CC BY-NC 3.0 IGO with credit, which the owner decided does not need an authorisation request. The questions below cover known publication and service-use gaps. Broad online prefix/typo search may require alias indexes or an additional discovery provider; that introduces permissions and traffic questions beyond orbit packs.
 
@@ -56,3 +56,23 @@ DESI Legacy Surveys should be assessed separately for the selected DR10.1/DR9 pr
 For Quaero, confirm intended public mobile-app use for submitted name/prefix/one-edit fuzzy searches, expected limits, bounded paging and updates for newly designated bodies. Ask about local response caching, attribution and any permission needed for a redistributed names-only index. Keep its own identity and verified JPL mappings separate; an alias alone must not merge unrelated objects. [Official service documentation](https://ssp.imcce.fr/webservices/ssodnet/).
 
 For CDS, CelesTrak and any deep-source export, clarify redistribution of names/aliases and ID pointers independently of physical/orbital records. Do not infer that an index is licence-free because it omits full details. Request appropriate app-traffic guidance rather than assuming each device has an independent upstream quota. These are research follow-ups; no provider was contacted.
+
+## Request status (generated)
+
+Generated from [catalogue-source-matrix.json](data/catalogue-source-matrix.json) by `scripts/catalogue_matrix_check.py`. The owner updates a request's status in that file after sending it; nothing is sent by Claude. An open gate stays open until a reply is recorded. Open-Meteo is not a catalogue source and has no row here.
+
+<!-- catalogue-matrix:requests:begin -->
+| Request | Destination | Source | Request status | Gate | Note |
+| --- | --- | --- | --- | --- | --- |
+| ESA Gaia / Hipparcos (optional) | data.licences@esa.int | `hipparcos-i239` | not-needed | G3 | Optional confirmation, non-gating (a written reply is not required for this use). |
+| ESA Gaia / Hipparcos (optional) | data.licences@esa.int | `hipparcos-i311` | drafted-unsent | G1 | Question drafted inside the ESA request; not sent. |
+| ESA Gaia / Hipparcos (optional) | data.licences@esa.int | `gaia-dr3` | not-needed | G1 | Optional confirmation, non-gating (a written reply is not required for this use). |
+| Deep-source rights / exports | CDS (VII/237) and HEASARC | `pgc2003` | drafted-unsent | G1 | none |
+| Deep-source rights / exports | IRSA | `2mass-xsc` | drafted-unsent | G1 | none |
+| Deep-source rights / exports | DESI Legacy Surveys team | `legacy-surveys` | drafted-unsent | G1 | none |
+| Deep-source rights / exports | MAST | `pan-starrs1` | drafted-unsent | G1 | Draft says to ask MAST; not sent. |
+| Deep-source rights / exports | SDSS collaboration (no dedicated draft yet) | `sdss` | drafted-unsent | G1 | The deep-source draft names no SDSS request; recorded drafted-unsent through its generic deep-source wording only. |
+| JPL Solar System Dynamics (only for bundled orbits) | JPL SSD contact page (confirm the current data/API contact) | `jpl-sbdb` | drafted-unsent | G1 | none |
+| CelesTrak (only for published elements) | CelesTrak webmaster page (confirm the current contact) | `celestrak` | drafted-unsent | G1 | none |
+| Discovery-provider and alias-index questions (draft, not sent) | IMCCE SsODNet (confirm the current contact) | `quaero-ssodnet` | drafted-unsent | G1 | none |
+<!-- catalogue-matrix:requests:end -->

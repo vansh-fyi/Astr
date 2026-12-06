@@ -22,6 +22,8 @@ ROOT = Path(__file__).resolve().parent.parent
 MATRIX = ROOT / "docs/data/catalogue-source-matrix.json"
 OK_LINE = "ok   catalogue source matrix and rendered docs agree"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+GATE_ID = re.compile(r"^G[1-6]$")
+QUESTIONS = "docs/catalogue-source-questions.md"
 
 SOURCE_KEYS = (
     "id", "name", "release", "stated_licence", "evidence", "attribution_text", "obligations",
@@ -104,6 +106,31 @@ def validate(matrix):
                 problems.append(f"source {sid}: cleared row lacks evidence with url and retrieval date")
         if source["route"] in ("core", "static-blocks") and not is_cleared(status):
             problems.append(f"source {sid}: route {source['route']} requires a cleared rights_status (D-01)")
+        if is_cleared(status) and "not-established" in source["obligations"]:
+            problems.append(f"source {sid}: a cleared row must state its obligations (D-02)")
+        if status == "cleared-under-ESA-NC-position" and (
+            "NC" not in source["obligations"] or not source.get("residual_risk")
+        ):
+            problems.append(f"source {sid}: the ESA position needs the NC obligation and a residual_risk note (D-02)")
+        if "adopted" in status and not status.startswith("candidate-not-"):
+            problems.append(f"source {sid}: rights_status {status!r} relabels a candidate as adopted")
+        if source.get("licence_chain_unresolved") and status != "candidate-not-adopted":
+            problems.append(f"source {sid}: an unresolved licence chain keeps the row candidate-not-adopted")
+        if source["status_label"] == "candidate" and status not in ("candidate-not-adopted", "live-only-uncleared"):
+            problems.append(f"source {sid}: a candidate row cannot carry rights_status {status!r}")
+        if status == "live-only-uncleared" and source["route"] != "live-only":
+            problems.append(f"source {sid}: live-only-uncleared requires route live-only (D-01)")
+        request = source["request_status"]
+        if status == "live-only-uncleared" and request == "not-needed":
+            problems.append(f"source {sid}: an uncleared hosting question needs a request other than not-needed")
+        if request != "not-needed" and not source.get("request_ref"):
+            problems.append(f"source {sid}: request_status {request} needs a request_ref")
+        if source.get("request_ref") and not source.get("request_destination"):
+            problems.append(f"source {sid}: request_ref needs a request_destination")
+        if request in ("sent", "replied") and not source.get("request_date"):
+            problems.append(f"source {sid}: request_status {request} requires a request_date")
+        if not GATE_ID.match(source["gate"]):
+            problems.append(f"source {sid}: gate {source['gate']!r} is not G1 to G6")
 
     seen_families = set()
     for family in matrix["families"]:
@@ -184,11 +211,21 @@ def render_gates(matrix):
     return table(["Gate", "Name", "State at Phase 12 close", "Owner pending"], rows)
 
 
+def render_requests(matrix):
+    rows = [
+        [source["request_ref"], source["request_destination"], f"`{source['id']}`",
+         source["request_status"], source["gate"], source.get("request_note", "none")]
+        for source in matrix["sources"] if source.get("request_ref")
+    ]
+    return table(["Request", "Destination", "Source", "Request status", "Gate", "Note"], rows)
+
+
 # block name -> (doc path relative to the repository root, renderer)
 BLOCKS = {
     "rights": ("docs/catalogue-d0-report.md", render_rights),
     "coverage": ("docs/catalogue-d0-report.md", render_coverage),
     "gates": ("docs/catalogue-d0-report.md", render_gates),
+    "requests": (QUESTIONS, render_requests),
 }
 
 
@@ -235,6 +272,84 @@ def check_docs(matrix):
             continue
         if text[start:stop] != expected_block(matrix, name):
             problems.append(f"{rel}: block {name} differs from the matrix; run --write-docs")
+    try:
+        headings = {line.lstrip("#").strip() for line in (ROOT / QUESTIONS).read_text().splitlines()
+                    if line.startswith("#")}
+    except OSError as error:
+        return problems + [f"{QUESTIONS}: {error}"]
+    for source in matrix["sources"]:
+        ref = source.get("request_ref")
+        if ref and ref not in headings:
+            problems.append(f"source {source['id']}: request_ref {ref!r} is not a heading in {QUESTIONS}")
+    return problems
+
+
+# Forbidden-claims scan (D0 completion, gate closure, guaranteed zero cost). A match is
+# ignored when its own sentence carries a negation or an "open" word, so "does not close",
+# "remains open" and "a claim that D0 is complete cannot" pass. Prose such as "D0 is
+# complete although every gate is open" would also pass; the scan is a tripwire for the
+# plain claims, not a proof of absence.
+SCAN_FILES = (
+    "docs/catalogue-d0-report.md", "docs/catalogue-spec.md", "docs/catalogue-search-feasibility.md",
+    QUESTIONS, "docs/next-steps.md", "website/content/catalogue-paths.mdx",
+)
+NEGATION = re.compile(
+    r"\b(?:not|no|never|cannot|nor|until|remains?|still|open|unproved|unproven|without|unless|"
+    r"before|whether|if|neither|isn't|aren't|can't|won't)\b", re.I)
+FORBIDDEN = (
+    ("D0 completion claim", re.compile(
+        r"\bD0\b(?:\s+[\w-]+){0,3}?\s+(?:complete|completed|closed|done|finished|passed)\b", re.I)),
+    ("gate closure claim", re.compile(
+        r"\bG[1-6]\b(?:\s+[\w-]+){0,3}?\s+(?:closed|passed|satisfied)\b", re.I)),
+    ("zero-cost guarantee claim", re.compile(
+        r"\bguarantee[sd]?\b[^.\n]{0,40}\b(?:zero|\$0)\b[^.\n]{0,20}\b(?:cost|spend|bill|charges?)\b", re.I)),
+    ("zero-cost guarantee claim", re.compile(
+        r"\b(?:zero|\$0)[- ](?:operating[- ])?(?:cost|spend)\b[^.\n]{0,30}\bguarantee[d]?\b", re.I)),
+)
+SEEDED_VIOLATIONS = (
+    "D0 is now complete.",
+    "Gate G1 is closed and the rights passed.",
+    "Zero operating cost is guaranteed.",
+)
+SEEDED_CLEAN = (
+    "The D0 release gate remains open.",
+    "Phase 12 does not close G1.",
+    "A strict zero-spend guarantee remains unproved.",
+)
+
+
+def sentence_at(text, index):
+    start = max(text.rfind(mark, 0, index) for mark in (".", "!", "?", "\n", ";")) + 1
+    ends = [pos for pos in (text.find(mark, index) for mark in (".", "!", "?", "\n", ";")) if pos != -1]
+    return text[start:min(ends) if ends else len(text)]
+
+
+def scan_text(text):
+    """Return (label, snippet) for each claim that is not negated in its own sentence."""
+    hits = []
+    for label, pattern in FORBIDDEN:
+        for match in pattern.finditer(text):
+            if not NEGATION.search(sentence_at(text, match.start())):
+                hits.append((label, match.group(0)))
+    return hits
+
+
+def check_claims():
+    problems = []
+    for sample in SEEDED_VIOLATIONS:
+        if not scan_text(sample):
+            problems.append(f"forbidden-claims scan did not flag the seeded sample {sample!r}")
+    for sample in SEEDED_CLEAN:
+        if scan_text(sample):
+            problems.append(f"forbidden-claims scan flagged the negated sample {sample!r}")
+    for rel in SCAN_FILES:
+        try:
+            text = (ROOT / rel).read_text()
+        except OSError as error:
+            problems.append(f"{rel}: {error}")
+            continue
+        for label, snippet in scan_text(text):
+            problems.append(f"{rel}: {label}: {snippet!r}")
     return problems
 
 
@@ -252,6 +367,7 @@ def main():
             print(f"wrote {rel}")
     if args.check:
         problems += check_docs(matrix)
+        problems += check_claims()
     if problems:
         for problem in problems:
             print(f"FAIL {problem}", file=sys.stderr)
