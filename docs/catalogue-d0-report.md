@@ -203,3 +203,30 @@ dart run scripts/astr_catalogue_paths.dart
 ```
 
 The source may update the comet solution; hash changes require recording a new retrieval, not rewriting old measurements. The benchmark scripts allocate temporary synthetic files, delete only their own temporary directory and write the requested output. They do not modify app databases. The live option contacts external services and should not be run in a loop; CelesTrak asks callers to stop at once on any non-200 response, and the prototype does.
+
+## 8. Coverage and rights matrix (Phase 12)
+
+The tables below are generated from [catalogue-source-matrix.json](data/catalogue-source-matrix.json) by `scripts/catalogue_matrix_check.py`; `python3 scripts/catalogue_matrix_check.py --check` fails when they differ from the JSON. Rows labelled prototype or candidate are not adopted. A coverage cell reads coverage status / route / rights status. The D0 release gate remains open.
+
+### Rights register
+
+<!-- catalogue-matrix:rights:begin -->
+| Source | Release | Stated licence | Obligations | Route | Rights status | Label | Request | Gate | Note |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| OpenNGC (`openngc`) | v20260501 | OpenNGC is released under CC-BY-SA-4.0 license | SA, credit | core | cleared-stated-licence | prototype | not-needed | G3 | Prototype pin. 14,033 rows include 652 Dup and 10 NonEx rows that are not objects; reconciliation is planned in plan 12-03. |
+<!-- catalogue-matrix:rights:end -->
+
+### Coverage by family and search mode
+
+<!-- catalogue-matrix:coverage:begin -->
+| Family | Exact | Name | Alias | Prefix | Typo |
+| --- | --- | --- | --- | --- | --- |
+| `deep-sky-core` | demonstrated-on-sample / core / cleared-stated-licence | demonstrated-on-sample / core / cleared-stated-licence | demonstrated-on-sample / core / cleared-stated-licence | demonstrated-on-sample / core / cleared-stated-licence | demonstrated-on-sample / core / cleared-stated-licence |
+<!-- catalogue-matrix:coverage:end -->
+
+### Gates
+
+<!-- catalogue-matrix:gates:begin -->
+| Gate | Name | State at Phase 12 close | Owner pending |
+| --- | --- | --- | --- |
+<!-- catalogue-matrix:gates:end -->

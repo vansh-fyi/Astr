@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "as_of": "2026-12-06",
+  "label": "Phase 12 matrix. Prototype and candidate rows are not adopted.",
+  "vocab": {
+    "rights_status": [
+      "cleared-stated-licence",
+      "cleared-under-ESA-NC-position",
+      "live-only-uncleared",
+      "candidate-not-adopted",
+      "not-used"
+    ],
+    "route": [
+      "core",
+      "static-blocks",
+      "live-only",
+      "not-used"
+    ],
+    "coverage_status": [
+      "demonstrated-on-sample",
+      "documented-not-tested",
+      "not-measured",
+      "unsupported-by-provider",
+      "no-source-selected"
+    ],
+    "request_status": [
+      "not-needed",
+      "drafted-unsent",
+      "sent",
+      "replied"
+    ],
+    "status_label": [
+      "prototype",
+      "candidate",
+      "reference"
+    ],
+    "obligations": [
+      "SA",
+      "NC",
+      "credit"
+    ],
+    "modes": [
+      "exact",
+      "name",
+      "alias",
+      "prefix",
+      "typo"
+    ]
+  },
+  "sources": [
+    {
+      "id": "openngc",
+      "name": "OpenNGC",
+      "release": "v20260501",
+      "stated_licence": "OpenNGC is released under CC-BY-SA-4.0 license",
+      "evidence": [
+        {
+          "url": "https://raw.githubusercontent.com/mattiaverga/OpenNGC/v20260501/README.md",
+          "retrieved": "2026-12-06",
+          "note": "README line 15; a LICENSE file path at this tag returned HTTP 404"
+        },
+        {
+          "url": "https://github.com/mattiaverga/OpenNGC",
+          "retrieved": "2026-12-06",
+          "note": "repository page"
+        }
+      ],
+      "attribution_text": "OpenNGC by Mattia Verga, release v20260501 (https://github.com/mattiaverga/OpenNGC), licensed CC BY-SA 4.0.",
+      "obligations": [
+        "SA",
+        "credit"
+      ],
+      "route": "core",
+      "rights_status": "cleared-stated-licence",
+      "status_label": "prototype",
+      "request_status": "not-needed",
+      "pins": {
+        "NGC.csv": "840fe0c9ee1332e551b2e722a0e92726cd7b157914a3d2177602832aadd3aa9e",
+        "addendum.csv": "1d8f0914e643ada325a5a94d88d8fefad6a4937a2f77cc34f21483af22b11983"
+      },
+      "gate": "G3",
+      "note": "Prototype pin. 14,033 rows include 652 Dup and 10 NonEx rows that are not objects; reconciliation is planned in plan 12-03."
+    }
+  ],
+  "families": [
+    {
+      "id": "deep-sky-core",
+      "cells": {
+        "exact": {
+          "route": "core",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "cleared-stated-licence",
+          "source_refs": [
+            "openngc"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, OpenNGC core: local alias lookup (laptop prototype on the v20260501 inputs, not a phone)"
+        },
+        "name": {
+          "route": "core",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "cleared-stated-licence",
+          "source_refs": [
+            "openngc"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 3.2 Path 1: real OpenNGC aliases including common names, 65,765 aliases, 2,000 queries (laptop prototype)"
+        },
+        "alias": {
+          "route": "core",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "cleared-stated-licence",
+          "source_refs": [
+            "openngc"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md offline index experiment: 65,277 normalised alias keys, 65,762 alias-object pairs (prototype)"
+        },
+        "prefix": {
+          "route": "core",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "cleared-stated-licence",
+          "source_refs": [
+            "openngc"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, OpenNGC core: local indexed prefix (laptop prototype, not a phone)"
+        },
+        "typo": {
+          "route": "core",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "cleared-stated-licence",
+          "source_refs": [
+            "openngc"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, OpenNGC core: one-edit local prototype passes tested cases; 68 comparisons against an independent edit-distance implementation"
+        }
+      }
+    }
+  ],
+  "gates": []
+}
