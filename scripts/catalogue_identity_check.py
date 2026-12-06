@@ -81,9 +81,49 @@ def check_object_ids(cases):
     assert any(resolve_input(c["input"]) == "8000000000000" for c in cases)
 
 
+# ----------------------------------------------------------------------------- aliases
+
+NAMESPACES = {
+    "name", "messier", "ngc", "ic", "pgc", "hip", "gaia_dr3", "sbdb", "norad", "satcat",
+    "legacy_seed", "legacy_sqlite_star", "legacy_sqlite_dso", "unknown",
+}
+ALIAS_TEXT_MAX_BYTES = 128
+ALIAS_KEY_MAX_BYTES = 128
+
+
+def alias_is_valid(namespace, text, key, normaliser_version):
+    """Same bounds as NamespacedAlias.tryCreate: non-empty parts, text and key at most 128 UTF-8 bytes."""
+    if not namespace or not text or not key or not normaliser_version:
+        return False
+    return len(text.encode("utf-8")) <= ALIAS_TEXT_MAX_BYTES and len(key.encode("utf-8")) <= ALIAS_KEY_MAX_BYTES
+
+
+def check_aliases(cases):
+    assert len(NAMESPACES) == 14
+    for case in cases:
+        text = resolve_input(case["text"])
+        key = resolve_input(case["key"])
+        valid = alias_is_valid(case["namespace"], text, key, case["normaliser_version"])
+        assert valid == case["valid"], f"alias {case['namespace']!r} {text[:20]!r}: expected valid={case['valid']}"
+        if valid:
+            assert (case["namespace"] in NAMESPACES) == case["namespace_known"], f"namespace_known for {case['namespace']!r}"
+        else:
+            assert case.get("reason"), "invalid alias cases need a reason"
+    assert any(c["valid"] and not c["namespace_known"] for c in cases), "need an unknown-namespace case"
+
+
+def check_known_gaps(gaps):
+    assert gaps, "known_gaps must not be empty"
+    for gap in gaps:
+        assert gap.get("input") and gap.get("observed") and gap.get("note"), "known_gaps entries need input, observed and note"
+    assert any(g["input"] == "3I/ATLAS" for g in gaps)
+
+
 def check_vectors(vectors):
     assert vectors["schema"] == 1
     check_object_ids(vectors["object_ids"])
+    check_aliases(vectors["aliases"])
+    check_known_gaps(vectors["known_gaps"])
 
 
 if __name__ == "__main__":
@@ -93,5 +133,5 @@ if __name__ == "__main__":
     if not args.check:
         parser.error("--check is required")
     check_vectors(json.loads(VECTORS_PATH.read_text(encoding="utf-8")))
-    print("ok   identity vectors (object_ids)")
+    print("ok   identity vectors (object_ids, aliases)")
     raise SystemExit(0)

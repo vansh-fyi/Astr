@@ -20,17 +20,17 @@ Map<String, dynamic> loadIdentityVectors() {
 }
 
 NamespacedAlias? createAlias({
-  String namespaceWire = 'messier',
-  String text = 'M 31',
-  String key = 'M31',
-  String normaliserVersion = 'prototype-1',
+  String? namespaceWire,
+  String? text,
+  String? key,
+  String? normaliserVersion,
   String? language,
 }) =>
     NamespacedAlias.tryCreate(
-      namespaceWire: namespaceWire,
-      text: text,
-      key: key,
-      normaliserVersion: normaliserVersion,
+      namespaceWire: namespaceWire ?? 'messier',
+      text: text ?? 'M 31',
+      key: key ?? 'M31',
+      normaliserVersion: normaliserVersion ?? 'prototype-1',
       language: language,
     );
 
