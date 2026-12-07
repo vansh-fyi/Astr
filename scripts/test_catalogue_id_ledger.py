@@ -107,5 +107,38 @@ class RedirectLineRules(unittest.TestCase):
         self.rejects([("merge", a, [unminted], {})], "unminted")
 
 
+class HeadAnchor(unittest.TestCase):
+    """The decision record's head hash anchors the genesis lines (the ledger only grows)."""
+
+    def decisions(self, folder, **override):
+        record = json.loads(ledger.DECISIONS_PATH.read_text(encoding="utf-8"))
+        record.update(override)
+        path = Path(folder) / "decisions.json"
+        path.write_text(json.dumps(record), encoding="utf-8")
+        return path
+
+    def test_the_repository_ledger_matches_its_decision_record(self):
+        raw = ledger.read_ledger_bytes(ledger.LEDGER_PATH)
+        with tempfile.TemporaryDirectory() as folder:
+            ledger.check_head_against_decisions(raw, self.decisions(folder))
+
+    def test_a_rewritten_head_is_rejected(self):
+        raw = ledger.read_ledger_bytes(ledger.LEDGER_PATH)
+        with tempfile.TemporaryDirectory() as folder, self.assertRaises(ledger.LedgerError) as caught:
+            ledger.check_head_against_decisions(raw, self.decisions(folder, ledger_head_sha256="0" * 64))
+        self.assertIn("approved head hash", str(caught.exception))
+
+    def test_a_shorter_ledger_is_rejected(self):
+        raw = ledger.read_ledger_bytes(ledger.LEDGER_PATH)[:-1]
+        with tempfile.TemporaryDirectory() as folder, self.assertRaises(ledger.LedgerError) as caught:
+            ledger.check_head_against_decisions(raw, self.decisions(folder))
+        self.assertIn("only grows", str(caught.exception))
+
+    def test_appended_lines_keep_the_anchor(self):
+        raw = ledger.read_ledger_bytes(ledger.LEDGER_PATH)
+        with tempfile.TemporaryDirectory() as folder:
+            ledger.check_head_against_decisions(raw + [b"{}"], self.decisions(folder))
+
+
 if __name__ == "__main__":
     unittest.main()

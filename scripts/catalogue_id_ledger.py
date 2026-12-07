@@ -271,7 +271,27 @@ def check_ledger(path):
             check_redirect_line(where, record, minted, redirected, merge_edges)
     check_redirect_graph(merge_edges)
     check_inventory(keyed)
+    if Path(path).resolve() == LEDGER_PATH.resolve():
+        check_head_against_decisions(raw, DECISIONS_PATH)
     return len(raw)
+
+
+def check_head_against_decisions(raw, decisions_path):
+    """The repository ledger may only grow: the decision record's head hash must still be on it.
+
+    The hash chain alone cannot tell a re-chained or regenerated ledger from the approved one, so the
+    owner-approved line count and head hash in the decision record anchor the genesis lines.
+    """
+    if not Path(decisions_path).exists():
+        return
+    record = json.loads(Path(decisions_path).read_text(encoding="utf-8"))
+    lines, head = record.get("lines"), record.get("ledger_head_sha256")
+    if not isinstance(lines, int) or lines < 1 or not isinstance(head, str):
+        raise LedgerError("decision record has no usable lines / ledger_head_sha256")
+    if len(raw) < lines:
+        raise LedgerError(f"ledger has {len(raw)} lines but the decision record approved {lines}: it only grows")
+    if hashlib.sha256(raw[lines - 1]).hexdigest() != head:
+        raise LedgerError(f"ledger line {lines} does not match the approved head hash in the decision record")
 
 
 def check_redirect_line(where, record, minted, redirected, merge_edges):
