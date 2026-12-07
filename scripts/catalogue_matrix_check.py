@@ -8,6 +8,9 @@ never contacts a provider or any production endpoint.
 
   --write-docs  rewrite only the text between the catalogue-matrix marker comments
   --check       validate the matrix, then fail if any rendered block differs from its doc
+  --emit-mdx    print the rights and coverage tables as DocTable JSX for the website page
+  --write-mdx   rewrite the marked block of website/content/catalogue-paths.mdx
+  --check-mdx   validate the matrix, then fail if the page block differs from the matrix
 
 Prototype and candidate rows in the matrix are not adopted sources. The shared
 conventions follow scripts/astr_catalogue_paths.py (offline --check, one ok line).
@@ -21,6 +24,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MATRIX = ROOT / "docs/data/catalogue-source-matrix.json"
 OK_LINE = "ok   catalogue source matrix and rendered docs agree"
+OK_MDX_LINE = "ok   catalogue page tables match the matrix"
+PAGE = "website/content/catalogue-paths.mdx"
+MDX_BEGIN = "{/* catalogue-matrix:mdx:begin */}"
+MDX_END = "{/* catalogue-matrix:mdx:end */}"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 GATE_ID = re.compile(r"^G[1-6]$")
 QUESTIONS = "docs/catalogue-source-questions.md"
@@ -313,6 +320,109 @@ def check_docs(matrix):
     return problems
 
 
+# Characters that the page's DocTable cell renderer or MDX would read as markup. The matrix text
+# is quoted into cells unchanged, so a value that contains one of these is rejected, not escaped.
+# Only the generated code spans around an identifier add backticks.
+MDX_UNSAFE = re.compile(r"[<>{}$`*\[\]|]")
+
+
+def plain(text):
+    """Matrix text that goes into a cell as is; markup characters are refused."""
+    text = str(text)
+    if MDX_UNSAFE.search(text):
+        raise ValueError(f"matrix text {text!r} contains markup characters the page cannot quote")
+    return text
+
+
+def jsx_string(text):
+    """A JSON string literal, which is also a valid JSX expression string."""
+    return json.dumps(str(text), ensure_ascii=False)
+
+
+def jsx_table(caption, head, rows):
+    lines = ["<DocTable", f"  caption={jsx_string(caption)}", "  head={[" + ", ".join(jsx_string(h) for h in head) + "]}",
+             "  rows={["]
+    for row in rows:
+        lines.append("    [" + ", ".join(jsx_string(cell) for cell in row) + "],")
+    lines += ["  ]}", "/>"]
+    return "\n".join(lines)
+
+
+def mdx_rights_rows(matrix):
+    return [[
+        f"{plain(source['name'])} (`{plain(source['id'])}`)", plain(source["release"]), plain(source["stated_licence"]),
+        plain(", ".join(source["obligations"])), plain(source["route"]), plain(source["rights_status"]),
+        plain(source["status_label"]), plain(source["request_status"]),
+    ] for source in matrix["sources"]]
+
+
+def mdx_coverage_rows(matrix):
+    modes = matrix["vocab"]["modes"]
+    return [
+        [f"`{plain(family['id'])}`"] + [
+            plain(f"{family['cells'][mode]['coverage_status']} / {family['cells'][mode]['rights_status']}")
+            for mode in modes]
+        for family in matrix["families"]
+    ]
+
+
+def render_mdx(matrix):
+    """The two DocTable blocks of the page, generated from the matrix only."""
+    modes = matrix["vocab"]["modes"]
+    rights = jsx_table(
+        "Rights register: one row per source, from the matrix.",
+        ["Source", "Release", "Stated licence", "Obligations", "Route", "Rights status", "Label", "Request"],
+        mdx_rights_rows(matrix))
+    coverage = jsx_table(
+        "Coverage matrix: one row per family, one column per query mode; each cell is coverage status / rights status.",
+        ["Family"] + [mode.capitalize() for mode in modes], mdx_coverage_rows(matrix))
+    return rights + "\n\n" + coverage
+
+
+def expected_mdx_block(matrix):
+    return "\n" + render_mdx(matrix) + "\n"
+
+
+def locate_mdx(text):
+    if text.count(MDX_BEGIN) != 1 or text.count(MDX_END) != 1:
+        raise ValueError("the catalogue-matrix:mdx marker pair must appear exactly once")
+    start = text.index(MDX_BEGIN) + len(MDX_BEGIN)
+    stop = text.index(MDX_END)
+    if stop < start:
+        raise ValueError("the catalogue-matrix:mdx marker pair is out of order")
+    return start, stop
+
+
+def write_mdx(matrix):
+    path = ROOT / PAGE
+    text = path.read_text()
+    start, stop = locate_mdx(text)
+    path.write_text(text[:start] + expected_mdx_block(matrix) + text[stop:])
+
+
+# Residual risks the page quotes by hand beside the generated tables (source id, field). The check
+# requires the matrix text to appear in the page verbatim, so a quote cannot drift from its source.
+MDX_QUOTES = (("hipparcos-i239", "residual_risk"), ("at-hyg", "note"), ("cds-vi49-constellations", "note"))
+
+
+def check_mdx(matrix):
+    try:
+        text = (ROOT / PAGE).read_text()
+        start, stop = locate_mdx(text)
+        expected = expected_mdx_block(matrix)
+    except (OSError, ValueError) as error:
+        return [f"{PAGE}: {error}"]
+    problems = []
+    if text[start:stop] != expected:
+        problems.append(f"{PAGE}: the generated tables differ from the matrix; run --write-mdx")
+    by_id = {source["id"]: source for source in matrix["sources"]}
+    for sid, field in MDX_QUOTES:
+        quote = by_id.get(sid, {}).get(field)
+        if not quote or quote not in text:
+            problems.append(f"{PAGE}: the {field} of {sid} is not quoted verbatim")
+    return problems
+
+
 # Forbidden-claims scan (D0 completion, gate closure, guaranteed zero cost). A match is
 # ignored when its own sentence carries a negation or an "open" word, so "does not close",
 # "remains open" and "a claim that D0 is complete cannot" pass. Prose such as "D0 is
@@ -386,14 +496,28 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="validate the matrix and compare rendered docs")
     parser.add_argument("--write-docs", action="store_true", help="rewrite the generated blocks in the docs")
+    parser.add_argument("--emit-mdx", action="store_true", help="print the page tables as DocTable JSX")
+    parser.add_argument("--write-mdx", action="store_true", help="rewrite the generated block in the site page")
+    parser.add_argument("--check-mdx", action="store_true", help="validate the matrix and compare the site page")
     args = parser.parse_args()
-    if not (args.check or args.write_docs):
-        parser.error("choose --check or --write-docs")
+    if not (args.check or args.write_docs or args.emit_mdx or args.write_mdx or args.check_mdx):
+        parser.error("choose --check, --write-docs, --emit-mdx, --write-mdx or --check-mdx")
     matrix = json.loads(MATRIX.read_text())
     problems = validate(matrix)
     if args.write_docs and not problems:
         for rel in write_docs(matrix):
             print(f"wrote {rel}")
+    if (args.emit_mdx or args.write_mdx or args.check_mdx) and not problems:
+        try:
+            if args.emit_mdx:
+                print(render_mdx(matrix))
+            if args.write_mdx:
+                write_mdx(matrix)
+                print(f"wrote {PAGE}")
+            if args.check_mdx:
+                problems += check_mdx(matrix)
+        except (OSError, ValueError) as error:
+            problems.append(str(error))
     if args.check:
         if not problems:  # rendering needs a valid matrix; report the matrix problems first
             problems += check_docs(matrix)
@@ -402,6 +526,8 @@ def main():
         for problem in problems:
             print(f"FAIL {problem}", file=sys.stderr)
         raise SystemExit(1)
+    if args.check_mdx:
+        print(OK_MDX_LINE)
     if args.check:
         print(OK_LINE)
 
