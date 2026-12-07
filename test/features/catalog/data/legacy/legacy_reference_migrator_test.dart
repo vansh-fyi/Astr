@@ -7,6 +7,7 @@ import 'package:astr/features/catalog/data/legacy/legacy_reference_migrator.dart
 import 'package:astr/features/catalog/domain/identity/namespaced_alias.dart';
 import 'package:astr/features/catalog/domain/identity/object_id.dart';
 import 'package:astr/features/catalog/domain/identity/saved_object_reference.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const String _kReferencesKey = 'object_references';
@@ -34,14 +35,21 @@ class SpyReferenceStore implements IReferenceStore {
     ];
   }
 
+  /// Called inside [replaceIfUnchanged] before the comparison, to simulate a
+  /// reference saved by someone else between the migrator's read and write.
+  void Function(Map<String, Object?> state)? beforeCompare;
+
   @override
-  Future<void> writeAll(List<StoredObjectReference> references) async {
+  Future<bool> replaceIfUnchanged({required List<StoredObjectReference> expected, required List<StoredObjectReference> next}) async {
     accessedKeys.add(_kReferencesKey);
+    beforeCompare?.call(state);
+    if (!listEquals(await readAll(), expected)) return false;
     writeCount++;
     state[_kReferencesKey] = <Object?>[
-      for (final StoredObjectReference r in references)
+      for (final StoredObjectReference r in next)
         <String, Object?>{'rawId': r.rawId, 'savedAt': r.savedAt.toIso8601String(), 'metadata': r.metadata},
     ];
+    return true;
   }
 }
 
@@ -149,6 +157,56 @@ void main() {
       expect((rows[1]! as Map<String, Object?>)['metadata'], <String, Object?>{'note': 'keep me'});
       expect((rows[2]! as Map<String, Object?>)['rawId'], vegaId.value);
       expect((rows[3]! as Map<String, Object?>)['rawId'], vegaId.value);
+    });
+
+    test('two rows that name one object stay two rows: migration never merges or drops saved data', () async {
+      final Map<String, Object?> state = <String, Object?>{
+        _kReferencesKey: <Object?>[
+          _row('vega', t1, <String, Object?>{'note': 'first'}),
+          _row(vegaId.value, t2, <String, Object?>{'note': 'second'}),
+        ],
+      };
+
+      await migrator.migrateStore(SpyReferenceStore(state));
+
+      final List<Object?> rows = state[_kReferencesKey]! as List<Object?>;
+      expect(rows.length, 2);
+      expect(<Object?>[for (final Object? r in rows) (r! as Map<String, Object?>)['rawId']], <String>[vegaId.value, vegaId.value]);
+      expect(<Object?>[for (final Object? r in rows) ((r! as Map<String, Object?>)['metadata']! as Map<Object?, Object?>)['note']],
+          <String>['first', 'second']);
+    });
+
+    test('a reference saved between the read and the write is not lost: the migration re-reads', () async {
+      final Map<String, Object?> state = appState();
+      final SpyReferenceStore store = SpyReferenceStore(state);
+      int calls = 0;
+      store.beforeCompare = (Map<String, Object?> s) {
+        calls++;
+        if (calls == 1) {
+          (s[_kReferencesKey]! as List<Object?>).add(_row('altair', t3, <String, Object?>{'note': 'saved meanwhile'}));
+        }
+      };
+
+      final ReferenceMigrationReport report = await migrator.migrateStore(store);
+
+      final List<Object?> rows = state[_kReferencesKey]! as List<Object?>;
+      expect(rows.length, 5);
+      expect(<Object?>[for (final Object? r in rows) ((r! as Map<String, Object?>)['metadata']! as Map<Object?, Object?>)['note']],
+          contains('saved meanwhile'));
+      expect(report.migrated, 3);
+      expect(store.writeCount, 1);
+    });
+
+    test('a store that keeps changing throws a conflict and writes nothing', () async {
+      final Map<String, Object?> state = appState();
+      final Object? before = state[_kReferencesKey];
+      final SpyReferenceStore store = SpyReferenceStore(state)
+        ..beforeCompare = (Map<String, Object?> s) => (s[_kReferencesKey]! as List<Object?>).add(_row('altair', t3, <String, Object?>{}));
+
+      await expectLater(migrator.migrateStore(store), throwsA(isA<ReferenceStoreConflict>()));
+
+      expect(store.writeCount, 0);
+      expect(identical(state[_kReferencesKey], before), isTrue);
     });
 
     test('a second run migrates nothing and does not write', () async {

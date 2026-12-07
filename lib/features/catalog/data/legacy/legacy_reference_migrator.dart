@@ -29,27 +29,35 @@ final class LegacyReferenceMigrator implements ILegacyReferenceMigrator {
     return ReferenceUnresolvable(reference);
   }
 
+  /// Read-migrate-replace rounds tried before giving up with [ReferenceStoreConflict].
+  static const int maxAttempts = 3;
+
   @override
   Future<ReferenceMigrationReport> migrateStore(IReferenceStore store) async {
-    final List<StoredObjectReference> stored = await store.readAll();
-    final List<StoredObjectReference> output = <StoredObjectReference>[];
-    int migrated = 0;
-    int alreadyCanonical = 0;
-    int unresolvable = 0;
-    for (final StoredObjectReference reference in stored) {
-      switch (migrateOne(reference)) {
-        case ReferenceMigrated(reference: final SavedObjectReference saved):
-          migrated++;
-          output.add(StoredObjectReference(rawId: saved.id.value, savedAt: saved.savedAt, metadata: saved.metadata));
-        case ReferenceAlreadyCanonical():
-          alreadyCanonical++;
-          output.add(reference);
-        case ReferenceUnresolvable():
-          unresolvable++;
-          output.add(reference);
+    for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+      final List<StoredObjectReference> stored = await store.readAll();
+      final List<StoredObjectReference> output = <StoredObjectReference>[];
+      int migrated = 0;
+      int alreadyCanonical = 0;
+      int unresolvable = 0;
+      for (final StoredObjectReference reference in stored) {
+        switch (migrateOne(reference)) {
+          case ReferenceMigrated(reference: final SavedObjectReference saved):
+            migrated++;
+            output.add(StoredObjectReference(rawId: saved.id.value, savedAt: saved.savedAt, metadata: saved.metadata));
+          case ReferenceAlreadyCanonical():
+            alreadyCanonical++;
+            output.add(reference);
+          case ReferenceUnresolvable():
+            unresolvable++;
+            output.add(reference);
+        }
       }
+      final ReferenceMigrationReport report =
+          ReferenceMigrationReport(migrated: migrated, alreadyCanonical: alreadyCanonical, unresolvable: unresolvable);
+      if (migrated == 0) return report;
+      if (await store.replaceIfUnchanged(expected: stored, next: output)) return report;
     }
-    if (migrated > 0) await store.writeAll(output);
-    return ReferenceMigrationReport(migrated: migrated, alreadyCanonical: alreadyCanonical, unresolvable: unresolvable);
+    throw const ReferenceStoreConflict(maxAttempts);
   }
 }

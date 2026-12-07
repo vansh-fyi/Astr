@@ -45,12 +45,34 @@ final class SavedObjectReference extends Equatable {
 
 /// Where saved object references live. The seam a later phase implements over
 /// real storage (Phase 15); the migrator reads and writes only through it.
+///
+/// There is deliberately no unconditional "write the whole list": a read, an
+/// in-memory change and a blind write would drop any reference saved in
+/// between. The only write is [replaceIfUnchanged].
 abstract interface class IReferenceStore {
   /// Every stored reference, in stored order.
   Future<List<StoredObjectReference>> readAll();
 
-  /// Replaces the stored reference list.
-  Future<void> writeAll(List<StoredObjectReference> references);
+  /// Replaces the stored list with [next] only when it still equals [expected]
+  /// (the list the caller read) and returns true. When the stored list changed
+  /// since it was read it writes nothing and returns false.
+  ///
+  /// An implementation must do the comparison and the write as one atomic step
+  /// (inside the store's own lock or transaction), or the guarantee is void.
+  Future<bool> replaceIfUnchanged({required List<StoredObjectReference> expected, required List<StoredObjectReference> next});
+}
+
+/// The store kept changing under the migrator, so nothing was written.
+///
+/// Safe to retry: a migration that wrote nothing can simply run again.
+final class ReferenceStoreConflict implements Exception {
+  const ReferenceStoreConflict(this.attempts);
+
+  /// How many read-migrate-replace rounds lost the race.
+  final int attempts;
+
+  @override
+  String toString() => 'ReferenceStoreConflict: the reference list changed during $attempts migration attempts; nothing was written';
 }
 
 /// The result of migrating one stored reference.
@@ -99,6 +121,15 @@ abstract interface class ILegacyReferenceMigrator {
 
   /// Migrates every reference in [store], in order. Writes back only when at
   /// least one reference changed, so a second run is a no-op.
+  ///
+  /// The write is [IReferenceStore.replaceIfUnchanged]: if the list changed
+  /// after it was read, the migration re-reads and tries again, and throws
+  /// [ReferenceStoreConflict] (having written nothing) when it keeps losing.
+  ///
+  /// Duplicate policy: two stored rows that name the same object (the slug
+  /// `vega` and the canonical ID of Vega) both migrate to the same ID and stay
+  /// two rows. Migration never merges, reorders or drops saved data; telling
+  /// the person one saved object once is the saved-objects feature's job.
   Future<ReferenceMigrationReport> migrateStore(IReferenceStore store);
 }
 
