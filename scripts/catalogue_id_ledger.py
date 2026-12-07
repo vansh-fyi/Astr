@@ -33,7 +33,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from catalogue_identity_check import NAMESPACES, encode_object_id, parse_object_id
+from catalogue_identity_check import LIMITS, NAMESPACES, encode_object_id, parse_object_id
 
 ROOT = Path(__file__).resolve().parent.parent
 LEDGER_PATH = ROOT / "docs/data/catalogue-id-ledger.jsonl"
@@ -226,6 +226,7 @@ def check_ledger(path):
         raise LedgerError("ledger is empty")
     known_fixtures = fixture_ids()
     minted, keyed, seen_keys = set(), {}, set()
+    redirected, merge_edges = {}, {}
     prev = ""
     for index, line in enumerate(raw, start=1):
         where = f"line {index}"
@@ -266,10 +267,60 @@ def check_ledger(path):
         elif kind == "bind":
             if object_id not in minted:
                 raise LedgerError(f"{where}: bind refers to an id that was not minted earlier")
-        elif object_id not in minted or any(t not in minted for t in record["target"]):
-            raise LedgerError(f"{where}: {kind} refers to an unminted id")
+        else:
+            check_redirect_line(where, record, minted, redirected, merge_edges)
+    check_redirect_graph(merge_edges)
     check_inventory(keyed)
     return len(raw)
+
+
+def check_redirect_line(where, record, minted, redirected, merge_edges):
+    """Shape rules for one merge, split or retire line (these lines can never be removed later).
+
+    merge: exactly one target, not the id itself. split: at least two distinct targets, none the id
+    itself. retire: no target and a non-empty reason. Every id and target must have been minted, and
+    an id carries at most one redirect line.
+    """
+    kind, object_id, target = record["kind"], record["id"], record["target"]
+    if not isinstance(target, list) or not all(isinstance(t, str) for t in target):
+        raise LedgerError(f"{where}: {kind} target must be a list of ids")
+    if object_id not in minted or any(t not in minted for t in target):
+        raise LedgerError(f"{where}: {kind} refers to an unminted id")
+    if object_id in redirected:
+        raise LedgerError(f"{where}: id {object_id} already has a {redirected[object_id]} line")
+    redirected[object_id] = kind
+    if kind == "merge":
+        if len(target) != 1:
+            raise LedgerError(f"{where}: a merge needs exactly one target, got {len(target)}")
+        if target[0] == object_id:
+            raise LedgerError(f"{where}: an id cannot merge into itself")
+        merge_edges[object_id] = target[0]
+    elif kind == "split":
+        if len(target) < 2 or len(set(target)) != len(target):
+            raise LedgerError(f"{where}: a split needs at least two distinct targets")
+        if object_id in target:
+            raise LedgerError(f"{where}: a split cannot list its own id as a target")
+    else:
+        if target:
+            raise LedgerError(f"{where}: a retire line has no target")
+        reason = record.get("reason")
+        if not isinstance(reason, str) or not reason.strip():
+            raise LedgerError(f"{where}: a retire line needs a non-empty reason")
+
+
+def check_redirect_graph(merge_edges):
+    """Reject merge cycles and merge chains longer than the redirect depth cap (8 allowed, 9 fail)."""
+    cap = LIMITS["redirect_max_depth"]
+    for start in merge_edges:
+        seen, current, hops = {start}, start, 0
+        while current in merge_edges:
+            current = merge_edges[current]
+            hops += 1
+            if current in seen:
+                raise LedgerError(f"merge cycle through {start}")
+            seen.add(current)
+            if hops > cap:
+                raise LedgerError(f"merge chain from {start} is longer than {cap} hops")
 
 
 def check_inventory(keyed):
