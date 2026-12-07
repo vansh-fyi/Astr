@@ -329,6 +329,145 @@ def check_lookup(lookup, profile_names=frozenset()):
         assert term not in text, f"lookup fixtures must not carry orbital data ({term})"
 
 
+# ----------------------------------------------------------------------------- redirects
+
+def build_redirect_table(entries):
+    """Map from-id to its link: ("merged", to), ("split", [to]) or ("retired", reason). Rejects duplicates."""
+    table = {}
+    for entry in entries:
+        assert parse_object_id(entry["from"]) == "hosted", f"{entry['from']}: redirect source must parse as hosted"
+        assert entry["from"] not in table, f"{entry['from']}: duplicate redirect entry"
+        if entry["kind"] == "merged":
+            assert parse_object_id(entry["to"]), f"{entry['from']}: merge target is not an ObjectId"
+            table[entry["from"]] = ("merged", entry["to"])
+        elif entry["kind"] == "split":
+            assert len(entry["to"]) >= 2, f"{entry['from']}: a split needs at least two targets"
+            assert all(parse_object_id(t) for t in entry["to"]), f"{entry['from']}: split target is not an ObjectId"
+            table[entry["from"]] = ("split", list(entry["to"]))
+        else:
+            assert entry["kind"] == "retired" and entry.get("reason"), f"{entry['from']}: retired needs a reason"
+            table[entry["from"]] = ("retired", entry["reason"])
+    return table
+
+
+def resolve_redirect(table, start, max_depth=None):
+    """Same rules as IdentityRedirectResolver: follow merges, at most max_depth hops, repeat is a cycle."""
+    if max_depth is None:
+        max_depth = LIMITS["redirect_max_depth"]
+    path = [start]
+    visited = {start}
+    current = start
+    while True:
+        link = table.get(current)
+        if link is None:
+            return {"kind": "final", "id": current, "path": path}
+        if link[0] == "retired":
+            return {"kind": "retired", "id": current, "reason": link[1]}
+        if link[0] == "split":
+            return {"kind": "split", "from": current, "targets": link[1]}
+        target = link[1]
+        if target in visited:
+            return {"kind": "invalid", "fault": "cycle", "at": target}
+        if len(path) - 1 >= max_depth:
+            return {"kind": "invalid", "fault": "depthExceeded", "at": current}
+        visited.add(target)
+        path.append(target)
+        current = target
+
+
+def redirect_answer(objects, table, case):
+    """Replicates RedirectingCatalogLookup over the fixture objects: the outcome dict the Dart decorator would produce."""
+    by_id = {o["id"]: o for o in objects}
+
+    def inner_id(object_id):
+        return {"outcome": "resolved", "object": object_id, "status": by_id[object_id]["status"]} if object_id in by_id \
+            else {"outcome": "not_found", "confirmed_miss": False}
+
+    def follow(object_id):
+        resolution = resolve_redirect(table, object_id)
+        if resolution["kind"] == "final":
+            answer = inner_id(resolution["id"])
+            if answer["outcome"] == "resolved":
+                answer["hops"] = len(resolution["path"]) - 1
+            return answer
+        if resolution["kind"] == "split":
+            found = [t for t in resolution["targets"] if t in by_id]
+            if len(found) < 2:
+                return {"outcome": "unavailable", "reason": "malformedResponse"}
+            return {"outcome": "ambiguous", "reason": "splitIdentity", "candidates": found}
+        if resolution["kind"] == "retired":
+            answer = inner_id(resolution["id"])
+            if answer["outcome"] == "resolved" and answer["status"] != "retired":
+                return {"outcome": "unavailable", "reason": "malformedResponse"}
+            return answer
+        return {"outcome": "unavailable", "reason": "malformedResponse", "fault": resolution["fault"]}
+
+    if case["call"] == "resolve_id":
+        return follow(case["input"])
+    query = case["query"]
+    matches = [o["id"] for o in objects
+               if any(a["namespace"] == query["namespace"] and a["key"] == query["key"] for a in o["aliases"])]
+    if len(matches) != 1:
+        return {"outcome": "not_found", "confirmed_miss": False} if not matches else {"outcome": "ambiguous"}
+    resolution = resolve_redirect(table, matches[0])
+    if resolution["kind"] == "final" and resolution["id"] == matches[0]:
+        return inner_id(matches[0])
+    return follow(matches[0])
+
+
+REQUIRED_REDIRECT_CASES = {
+    "merge_ic0011", "retired_ic0067", "split_sprt0", "cycle_two_nodes", "chain_8_hops", "chain_9_hops", "merged_messier_alias",
+}
+
+
+def check_redirects(suite, profile_names=frozenset()):
+    objects, table_entries, cases = suite["objects"], suite["table"], suite["cases"]
+    ledger_text = LEDGER_PATH.read_text(encoding="utf-8") if LEDGER_PATH.exists() else ""
+    ids = [o["id"] for o in objects]
+    assert len(ids) == len(set(ids)), "redirect object ids must be unique"
+    for object_id in ids + [e["from"] for e in table_entries]:
+        assert parse_object_id(object_id) == "hosted", f"{object_id}: fixture ids must parse as hosted"
+        assert object_id.startswith(FIXTURE_PREFIX), f"{object_id}: fixture ids must start with {FIXTURE_PREFIX}"
+        assert object_id not in ledger_text, f"{object_id}: fixture id appears in the shipped id ledger"
+    for o in objects:
+        for a in o["aliases"]:
+            if a["namespace"] in KEYED_NAMESPACES:
+                assert a["key"] == normalise(a["text"]), f"{o['id']} alias {a['text']!r}: key is not normalise(text)"
+            assert alias_is_valid(a["namespace"], a["text"], a["key"], a["normaliser_version"])
+        assert o.get("profile") in profile_names, f"{o['id']}: names no defined capability profile"
+        assert o["status"] in {"active", "merged", "retired"}, f"{o['id']}: unknown status"
+    for entry in table_entries:
+        if not entry.get("synthetic"):
+            assert entry["from"] in ids, f"{entry['from']}: a non-synthetic redirect must have a fixture object"
+    table = build_redirect_table(table_entries)
+    case_ids = [c["id"] for c in cases]
+    assert len(case_ids) == len(set(case_ids)), "redirect case ids must be unique"
+    assert REQUIRED_REDIRECT_CASES <= set(case_ids), f"missing redirect cases: {sorted(REQUIRED_REDIRECT_CASES - set(case_ids))}"
+    for case in cases:
+        label = case["id"]
+        got = redirect_answer(objects, table, case)
+        assert got["outcome"] == case["expect"], f"{label}: expected {case['expect']}, got {got['outcome']}"
+        if case["expect"] == "resolved":
+            assert got["object"] == case["object"], f"{label}: wrong object"
+            if "status" in case:
+                assert got["status"] == case["status"], f"{label}: wrong status"
+            if "hops" in case:
+                assert got["hops"] == case["hops"], f"{label}: expected {case['hops']} hops, got {got['hops']}"
+        elif case["expect"] == "ambiguous":
+            assert got["reason"] == case["reason"], f"{label}: wrong ambiguity reason"
+            assert got["candidates"] == case["candidates"], f"{label}: wrong candidates"
+        elif case["expect"] == "unavailable":
+            assert got["reason"] == case["reason"], f"{label}: wrong failure reason"
+            assert got.get("fault") == case.get("fault"), f"{label}: wrong fault"
+        else:
+            assert got["outcome"] == "not_found" and got["confirmed_miss"] == case["confirmed_miss"], f"{label}: wrong miss"
+    # Boundary: a split or cycle or overflow is never a miss, and 8 hops pass while 9 fail.
+    hops = {c["id"]: c for c in cases}
+    assert hops["chain_8_hops"]["hops"] == LIMITS["redirect_max_depth"], "chain_8_hops must sit exactly on the cap"
+    assert hops["chain_9_hops"]["expect"] == "unavailable", "chain_9_hops must be one hop over the cap"
+    assert not any(c["expect"] == "not_found" and "fault" in c for c in cases), "a malformed chain is never a miss"
+
+
 def check_vectors(vectors):
     assert vectors["schema"] == 1
     check_object_ids(vectors["object_ids"])
@@ -338,6 +477,7 @@ def check_vectors(vectors):
     check_capability_profiles(vectors["capability_profiles"])
     check_lookup(vectors["lookup"], frozenset(vectors["capability_profiles"]["profiles"]))
     check_source_records(vectors["lookup"]["objects"], json.loads(MATRIX_PATH.read_text(encoding="utf-8")))
+    check_redirects(vectors["redirects"], frozenset(vectors["capability_profiles"]["profiles"]))
 
 
 if __name__ == "__main__":
@@ -347,5 +487,5 @@ if __name__ == "__main__":
     if not args.check:
         parser.error("--check is required")
     check_vectors(json.loads(VECTORS_PATH.read_text(encoding="utf-8")))
-    print("ok   identity vectors (object_ids, aliases, limits, lookup, capabilities, source_records)")
+    print("ok   identity vectors (object_ids, aliases, limits, lookup, capabilities, source_records, redirects)")
     raise SystemExit(0)

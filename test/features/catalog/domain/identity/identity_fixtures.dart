@@ -1,6 +1,6 @@
-// Shared test helpers for the lookup contract: reads the "lookup" suite of
-// docs/data/catalogue-identity-vectors.json, the same suite
-// scripts/catalogue_identity_check.py replays, and answers through
+// Shared test helpers for the lookup and redirect contracts: reads the "lookup"
+// and "redirects" suites of docs/data/catalogue-identity-vectors.json, the same
+// suites scripts/catalogue_identity_check.py replays, and answers through
 // ICatalogLookup. Every fixture ID starts with 1FXT and is not a shipped ID.
 import 'dart:convert';
 import 'dart:io';
@@ -9,6 +9,7 @@ import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/features/catalog/domain/identity/capability.dart';
 import 'package:astr/features/catalog/domain/identity/catalog_lookup.dart';
 import 'package:astr/features/catalog/domain/identity/catalog_object.dart';
+import 'package:astr/features/catalog/domain/identity/identity_redirects.dart';
 import 'package:astr/features/catalog/domain/identity/namespaced_alias.dart';
 import 'package:astr/features/catalog/domain/identity/object_id.dart';
 import 'package:astr/features/catalog/domain/identity/source_record.dart';
@@ -26,6 +27,13 @@ Map<String, dynamic> loadLookupSuite() {
   final File file = File('docs/data/catalogue-identity-vectors.json');
   final Map<String, dynamic> vectors = json.decode(file.readAsStringSync()) as Map<String, dynamic>;
   return vectors['lookup'] as Map<String, dynamic>;
+}
+
+/// The "redirects" suite: fixture objects, a redirect table and cases.
+Map<String, dynamic> loadRedirectsSuite() {
+  final File file = File('docs/data/catalogue-identity-vectors.json');
+  final Map<String, dynamic> vectors = json.decode(file.readAsStringSync()) as Map<String, dynamic>;
+  return vectors['redirects'] as Map<String, dynamic>;
 }
 
 /// The top-level "capability_profiles" suite: named, illustrative capability
@@ -214,3 +222,26 @@ class VectorCatalogLookup implements ICatalogLookup {
     );
   }
 }
+
+/// An [IRedirectTable] backed by the "table" list of the redirects suite.
+class VectorRedirectTable implements IRedirectTable {
+  VectorRedirectTable(Map<String, dynamic> suite)
+      : _links = <ObjectId, IdentityRedirect>{
+          for (final dynamic entry in suite['table'] as List<dynamic>)
+            ObjectId.parse((entry as Map<String, dynamic>)['from'] as String): _vectorRedirect(entry),
+        };
+
+  final Map<ObjectId, IdentityRedirect> _links;
+
+  @override
+  IdentityRedirect? redirectFor(ObjectId id) => _links[id];
+}
+
+IdentityRedirect _vectorRedirect(Map<String, dynamic> entry) => switch (entry['kind'] as String) {
+      'merged' => MergedInto(ObjectId.parse(entry['to'] as String)),
+      'split' => SplitInto(<ObjectId>[
+          for (final dynamic target in entry['to'] as List<dynamic>) ObjectId.parse(target as String),
+        ]),
+      'retired' => Retired(entry['reason'] as String),
+      final String other => throw FormatException('Unknown redirect kind $other'),
+    };

@@ -1050,5 +1050,364 @@
         "reason": "malformedResponse"
       }
     ]
+  },
+  "redirects": {
+    "label": "Redirect suite. Fixture IDs start with 1FXT and are not shipped IDs. Rows marked synthetic have no upstream record; IC0011 and IC0067 are recorded OpenNGC identities with no source record committed.",
+    "objects": [
+      {
+        "id": "1FXT0000N0281",
+        "family": "deepSky",
+        "subtype": "nebula",
+        "name": "Pacman Nebula",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "ngc",
+            "text": "NGC 281",
+            "key": "NGC281",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "name",
+            "text": "Pacman Nebula",
+            "key": "PACMANNEBULA",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "profile": "fixed_direction",
+        "note": "OpenNGC NGC0281; survivor of the IC0011 Dup row (recorded identity, no source record committed).",
+        "source_records": [],
+        "provenance_note": "recorded or synthetic identity; no upstream record committed"
+      },
+      {
+        "id": "1FXT0000C0011",
+        "family": "deepSky",
+        "subtype": "nebula",
+        "name": "IC 11",
+        "status": "merged",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "ic",
+            "text": "IC 11",
+            "key": "IC11",
+            "normaliser_version": "prototype-1"
+          }
+        ],
+        "profile": "fixed_direction",
+        "note": "OpenNGC IC0011 is a Dup of NGC0281 (recorded identity, no source record committed).",
+        "source_records": [],
+        "provenance_note": "recorded or synthetic identity; no upstream record committed"
+      },
+      {
+        "id": "1FXT0000C0067",
+        "family": "deepSky",
+        "subtype": "unknown",
+        "name": "IC 67",
+        "status": "retired",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "ic",
+            "text": "IC 67",
+            "key": "IC67",
+            "normaliser_version": "prototype-1"
+          }
+        ],
+        "profile": "identity_only",
+        "note": "OpenNGC IC0067 is NonEx: the source states it does not exist. A stated fact, not a miss (recorded identity, no source record committed).",
+        "source_records": [],
+        "provenance_note": "recorded or synthetic identity; no upstream record committed"
+      },
+      {
+        "id": "1FXT0000SPRTA",
+        "family": "smallBody",
+        "subtype": "comet",
+        "name": "Split comet A (synthetic)",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [],
+        "profile": "identity_only",
+        "synthetic": true,
+        "note": "Synthetic target of a split.",
+        "source_records": [],
+        "provenance_note": "recorded or synthetic identity; no upstream record committed"
+      },
+      {
+        "id": "1FXT0000SPRTB",
+        "family": "smallBody",
+        "subtype": "comet",
+        "name": "Split comet B (synthetic)",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [],
+        "profile": "identity_only",
+        "synthetic": true,
+        "note": "Synthetic target of a split.",
+        "source_records": [],
+        "provenance_note": "recorded or synthetic identity; no upstream record committed"
+      },
+      {
+        "id": "1FXT0000CHN10",
+        "family": "deepSky",
+        "subtype": "galaxy",
+        "name": "Chain end (synthetic)",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "name",
+            "text": "Chain end (synthetic)",
+            "key": "CHAINEND(SYNTHETIC)",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "profile": "identity_only",
+        "synthetic": true,
+        "note": "Synthetic end of a 9-link merge chain.",
+        "source_records": [],
+        "provenance_note": "recorded or synthetic identity; no upstream record committed"
+      },
+      {
+        "id": "1FXT00000M101",
+        "family": "deepSky",
+        "subtype": "galaxy",
+        "name": "Pinwheel Galaxy",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "messier",
+            "text": "M 101",
+            "key": "M101",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "name",
+            "text": "Pinwheel Galaxy",
+            "key": "PINWHEELGALAXY",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "profile": "fixed_direction",
+        "synthetic": true,
+        "note": "Synthetic survivor of the historical M102 merge (no upstream record).",
+        "source_records": [],
+        "provenance_note": "recorded or synthetic identity; no upstream record committed"
+      },
+      {
+        "id": "1FXT00000M102",
+        "family": "deepSky",
+        "subtype": "galaxy",
+        "name": "Messier 102 (synthetic merged)",
+        "status": "merged",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "messier",
+            "text": "M 102",
+            "key": "M102",
+            "normaliser_version": "prototype-1"
+          }
+        ],
+        "profile": "identity_only",
+        "synthetic": true,
+        "note": "Synthetic: M102 is a historical duplicate observation; no upstream record.",
+        "source_records": [],
+        "provenance_note": "recorded or synthetic identity; no upstream record committed"
+      }
+    ],
+    "table": [
+      {
+        "from": "1FXT0000C0011",
+        "kind": "merged",
+        "to": "1FXT0000N0281"
+      },
+      {
+        "from": "1FXT0000SPRT0",
+        "kind": "split",
+        "to": [
+          "1FXT0000SPRTA",
+          "1FXT0000SPRTB"
+        ],
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000C0067",
+        "kind": "retired",
+        "reason": "source states: does not exist"
+      },
+      {
+        "from": "1FXT0000CYC01",
+        "kind": "merged",
+        "to": "1FXT0000CYC02",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CYC02",
+        "kind": "merged",
+        "to": "1FXT0000CYC01",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT00000M102",
+        "kind": "merged",
+        "to": "1FXT00000M101",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN01",
+        "kind": "merged",
+        "to": "1FXT0000CHN02",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN02",
+        "kind": "merged",
+        "to": "1FXT0000CHN03",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN03",
+        "kind": "merged",
+        "to": "1FXT0000CHN04",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN04",
+        "kind": "merged",
+        "to": "1FXT0000CHN05",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN05",
+        "kind": "merged",
+        "to": "1FXT0000CHN06",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN06",
+        "kind": "merged",
+        "to": "1FXT0000CHN07",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN07",
+        "kind": "merged",
+        "to": "1FXT0000CHN08",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN08",
+        "kind": "merged",
+        "to": "1FXT0000CHN09",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN09",
+        "kind": "merged",
+        "to": "1FXT0000CHN10",
+        "synthetic": true
+      }
+    ],
+    "cases": [
+      {
+        "id": "merge_ic0011",
+        "call": "resolve_id",
+        "input": "1FXT0000C0011",
+        "expect": "resolved",
+        "object": "1FXT0000N0281",
+        "hops": 1
+      },
+      {
+        "id": "retired_ic0067",
+        "call": "resolve_id",
+        "input": "1FXT0000C0067",
+        "expect": "resolved",
+        "object": "1FXT0000C0067",
+        "status": "retired"
+      },
+      {
+        "id": "split_sprt0",
+        "call": "resolve_id",
+        "input": "1FXT0000SPRT0",
+        "expect": "ambiguous",
+        "reason": "splitIdentity",
+        "candidates": [
+          "1FXT0000SPRTA",
+          "1FXT0000SPRTB"
+        ]
+      },
+      {
+        "id": "cycle_two_nodes",
+        "call": "resolve_id",
+        "input": "1FXT0000CYC01",
+        "expect": "unavailable",
+        "reason": "malformedResponse",
+        "fault": "cycle"
+      },
+      {
+        "id": "chain_8_hops",
+        "call": "resolve_id",
+        "input": "1FXT0000CHN02",
+        "expect": "resolved",
+        "object": "1FXT0000CHN10",
+        "hops": 8
+      },
+      {
+        "id": "chain_9_hops",
+        "call": "resolve_id",
+        "input": "1FXT0000CHN01",
+        "expect": "unavailable",
+        "reason": "malformedResponse",
+        "fault": "depthExceeded"
+      },
+      {
+        "id": "merged_messier_alias",
+        "call": "resolve_alias",
+        "query": {
+          "namespace": "messier",
+          "text": "M 102",
+          "key": "M102"
+        },
+        "expect": "resolved",
+        "object": "1FXT00000M101"
+      },
+      {
+        "id": "retired_alias_stays_retired",
+        "call": "resolve_alias",
+        "query": {
+          "namespace": "ic",
+          "text": "IC 67",
+          "key": "IC67"
+        },
+        "expect": "resolved",
+        "object": "1FXT0000C0067",
+        "status": "retired"
+      },
+      {
+        "id": "active_id_unchanged",
+        "call": "resolve_id",
+        "input": "1FXT0000N0281",
+        "expect": "resolved",
+        "object": "1FXT0000N0281",
+        "hops": 0
+      },
+      {
+        "id": "unknown_alias_unchanged",
+        "call": "resolve_alias",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 7000",
+          "key": "NGC7000"
+        },
+        "expect": "not_found",
+        "confirmed_miss": false
+      }
+    ]
   }
 }
