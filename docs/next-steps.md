@@ -214,8 +214,8 @@ Contract follow-up: explicit namespace routing and family refinement replace num
 
 | Stage | Deliverable |
 | --- | --- |
-| D0 | Exact source/coverage and rights matrix; three-path lookup prototype; measured size; phone and R2 measurements still to do |
-| D1 | Stable identities, aliases, local/remote repository and migration contracts |
+| D0 | Exact source/coverage and rights matrix; three-path lookup prototype; measured size. Narrowed by Phase 12, not complete: the owner-gated remainder (provider requests unsent, physical-device runs not measured, Cloudflare bucket gate partial with O3 and O4 deferred) is recorded as open in the matrix in the D0 report |
+| D1 | Stable identities, aliases, local/remote repository and migration contracts. Phase 12 delivered the contracts, fixtures and migration boundary; the repository over local, static and live paths is still to build (Phases 15 and 18) |
 | D2 | Shared astronomy replacement and per-family reference validation (also B6) |
 | D3 | Restartable build pipeline (local or GitHub Actions), block and index files, names and aliases, coverage manifest, atomic publication by release pointer |
 | D4 | Bundled core, optional packs, offline retention and recoverable upgrades |
