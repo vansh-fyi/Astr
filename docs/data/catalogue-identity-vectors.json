@@ -266,6 +266,107 @@
       "note": "observed once on 2026-12-06; not asserted; tracked for Phase 18. Produced by scripts/astr_catalogue_paths.py normalise and route_query; the prototype comet pattern does not match this interstellar designation, so it falls through to name_candidates."
     }
   ],
+  "capability_profiles": {
+    "label": "illustrative contract cases, not scientific claims; real per-family models arrive in Phase 16 (CAT-07)",
+    "capabilities": [
+      "position",
+      "riseSet",
+      "orbit",
+      "photometry",
+      "observingWindow"
+    ],
+    "absence_reasons": [
+      "noEphemeris",
+      "noPosition",
+      "noPhotometry",
+      "noOrbitSolution",
+      "notModelledYet",
+      "familyUnsupported",
+      "sourceLacksField"
+    ],
+    "profiles": {
+      "fixed_direction": {
+        "position": {
+          "status": "supported",
+          "validity": {
+            "note": "direction as stated by the source"
+          }
+        },
+        "riseSet": {
+          "status": "supported",
+          "validity": {
+            "note": "computed from the stated direction"
+          }
+        },
+        "orbit": {
+          "status": "unsupported",
+          "reason": "familyUnsupported",
+          "detail": "a deep-sky object has no orbit solution"
+        },
+        "photometry": {
+          "status": "unsupported",
+          "reason": "sourceLacksField",
+          "detail": "the prototype fixture carries no magnitude"
+        },
+        "observingWindow": {
+          "status": "unsupported",
+          "reason": "notModelledYet",
+          "detail": "observing windows arrive with the Phase 16 models"
+        }
+      },
+      "fixed_direction_centre_point": {
+        "position": {
+          "status": "supported",
+          "validity": {
+            "note": "centre point only"
+          }
+        },
+        "riseSet": {
+          "status": "supported",
+          "validity": {
+            "note": "centre point only"
+          }
+        },
+        "orbit": {
+          "status": "unsupported",
+          "reason": "familyUnsupported",
+          "detail": "a deep-sky object has no orbit solution"
+        },
+        "photometry": {
+          "status": "unsupported",
+          "reason": "sourceLacksField",
+          "detail": "the prototype fixture carries no magnitude"
+        },
+        "observingWindow": {
+          "status": "unsupported",
+          "reason": "notModelledYet",
+          "detail": "observing windows arrive with the Phase 16 models"
+        }
+      },
+      "identity_only": {
+        "position": {
+          "status": "unsupported",
+          "reason": "noPosition"
+        },
+        "riseSet": {
+          "status": "unsupported",
+          "reason": "noPosition"
+        },
+        "orbit": {
+          "status": "unsupported",
+          "reason": "noOrbitSolution"
+        },
+        "photometry": {
+          "status": "unsupported",
+          "reason": "noPhotometry"
+        },
+        "observingWindow": {
+          "status": "unsupported",
+          "reason": "notModelledYet"
+        }
+      }
+    }
+  },
   "lookup": {
     "objects": [
       {
@@ -302,7 +403,8 @@
             "language": "en"
           }
         ],
-        "note": "OpenNGC NGC0224 (M=031, PGC 002557, common name Andromeda Galaxy)"
+        "note": "OpenNGC NGC0224 (M=031, PGC 002557, common name Andromeda Galaxy)",
+        "profile": "fixed_direction"
       },
       {
         "id": "1FXT0000C4703",
@@ -326,7 +428,8 @@
             "language": "en"
           }
         ],
-        "note": "OpenNGC IC4703 (Neb); real ambiguous common name"
+        "note": "OpenNGC IC4703 (Neb); real ambiguous common name",
+        "profile": "fixed_direction"
       },
       {
         "id": "1FXT0000N6611",
@@ -350,7 +453,8 @@
             "language": "en"
           }
         ],
-        "note": "OpenNGC NGC6611 (Neb); shares the common name Eagle Nebula"
+        "note": "OpenNGC NGC6611 (Neb); shares the common name Eagle Nebula",
+        "profile": "fixed_direction"
       },
       {
         "id": "1FXT0000N4038",
@@ -380,7 +484,8 @@
             "language": "en"
           }
         ],
-        "note": "OpenNGC NGC4038 (G); real ambiguous common name"
+        "note": "OpenNGC NGC4038 (G); real ambiguous common name",
+        "profile": "fixed_direction"
       },
       {
         "id": "1FXT0000N4039",
@@ -410,7 +515,8 @@
             "language": "en"
           }
         ],
-        "note": "OpenNGC NGC4039 (G); shares the common name Antennae Galaxies"
+        "note": "OpenNGC NGC4039 (G); shares the common name Antennae Galaxies",
+        "profile": "fixed_direction"
       },
       {
         "id": "1FXT0000PANS1",
@@ -429,7 +535,8 @@
           }
         ],
         "synthetic": true,
-        "note": "Synthetic. PAN-STARRS is the reference ambiguous common name; no real comet data."
+        "note": "Synthetic. PAN-STARRS is the reference ambiguous common name; no real comet data.",
+        "profile": "identity_only"
       },
       {
         "id": "1FXT0000PANS2",
@@ -448,7 +555,8 @@
           }
         ],
         "synthetic": true,
-        "note": "Synthetic. PAN-STARRS is the reference ambiguous common name; no real comet data."
+        "note": "Synthetic. PAN-STARRS is the reference ambiguous common name; no real comet data.",
+        "profile": "identity_only"
       },
       {
         "id": "1FXT000000M45",
@@ -472,7 +580,8 @@
             "language": "en"
           }
         ],
-        "note": "OpenNGC addendum row Mel022 (M=045, common name Pleiades)"
+        "note": "OpenNGC addendum row Mel022 (M=045, common name Pleiades)",
+        "profile": "fixed_direction"
       },
       {
         "id": "1FXT00C2025R3",
@@ -501,7 +610,8 @@
           "solution_id": 33,
           "retrieved": "2026-10-10"
         },
-        "note": "Recorded identity: docs/catalogue-d0-report.md section 2. No orbital elements are stored."
+        "note": "Recorded identity: docs/catalogue-d0-report.md section 2. No orbital elements are stored.",
+        "profile": "identity_only"
       },
       {
         "id": "1FXT0C2025R3A",
@@ -520,7 +630,8 @@
         ],
         "synthetic": true,
         "recorded_identity": false,
-        "note": "Fragment fixture derived from the designation grammar; not an SBDB record."
+        "note": "Fragment fixture derived from the designation grammar; not an SBDB record.",
+        "profile": "identity_only"
       },
       {
         "id": "1FXT0C2025R3B",
@@ -539,7 +650,20 @@
         ],
         "synthetic": true,
         "recorded_identity": false,
-        "note": "Fragment fixture derived from the designation grammar; not an SBDB record."
+        "note": "Fragment fixture derived from the designation grammar; not an SBDB record.",
+        "profile": "identity_only"
+      },
+      {
+        "id": "1FXT0000CNS01",
+        "family": "constellation",
+        "subtype": "constellation",
+        "name": "Constellation (synthetic)",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [],
+        "profile": "fixed_direction_centre_point",
+        "synthetic": true,
+        "note": "Synthetic. A constellation is represented by one centre point; no real boundary data and no source is selected (CDS VI/49 is not adopted)."
       }
     ],
     "cases": [

@@ -143,6 +143,40 @@ def check_limits(limits):
     assert limits == LIMITS, f"limits drifted: vectors {limits} != script {LIMITS}"
 
 
+# ----------------------------------------------------------------------------- capabilities
+
+# Must equal the enums in lib/features/catalog/domain/identity/capability.dart.
+CAPABILITIES = ["position", "riseSet", "orbit", "photometry", "observingWindow"]
+ABSENCE_REASONS = [
+    "noEphemeris", "noPosition", "noPhotometry", "noOrbitSolution", "notModelledYet", "familyUnsupported",
+    "sourceLacksField",
+]
+VALIDITY_KEYS = {"valid_from", "valid_until", "frame", "epoch", "note"}
+
+
+def check_capability_profiles(suite):
+    """Every profile states all five capabilities; unsupported needs a named reason, supported a validity."""
+    assert suite["capabilities"] == CAPABILITIES, "capability names drifted from capability.dart"
+    assert suite["absence_reasons"] == ABSENCE_REASONS, "absence reasons drifted from capability.dart"
+    assert "not scientific claims" in suite["label"], "capability profiles must be labelled illustrative"
+    profiles = suite["profiles"]
+    assert {"fixed_direction", "fixed_direction_centre_point", "identity_only"} <= set(profiles), "missing profile"
+    for name, profile in profiles.items():
+        assert set(profile) == set(CAPABILITIES), f"profile {name}: must declare exactly {CAPABILITIES}"
+        for capability, status in profile.items():
+            label = f"profile {name} {capability}"
+            if status["status"] == "supported":
+                validity = status.get("validity")
+                assert isinstance(validity, dict) and validity, f"{label}: supported needs a validity object"
+                assert set(validity) <= VALIDITY_KEYS, f"{label}: unknown validity key"
+                assert any(validity.get(key) for key in VALIDITY_KEYS), f"{label}: validity states nothing"
+            else:
+                assert status["status"] == "unsupported", f"{label}: status must be supported or unsupported"
+                assert status.get("reason") in ABSENCE_REASONS, f"{label}: unsupported needs a reason from the enum"
+    centre = profiles["fixed_direction_centre_point"]["position"]
+    assert centre["validity"]["note"] == "centre point only", "centre point profile must say centre point only"
+
+
 # ----------------------------------------------------------------------------- lookup
 
 FIXTURE_PREFIX = "1FXT"
@@ -190,7 +224,7 @@ def resolve_case(objects, case):
     return {"outcome": "not_found", "scope": scope, "confirmed_miss": scope["complete"] and not scope["truncated"]}
 
 
-def check_lookup(lookup):
+def check_lookup(lookup, profile_names=frozenset()):
     objects, cases = lookup["objects"], lookup["cases"]
     ids = [o["id"] for o in objects]
     assert len(ids) == len(set(ids)), "lookup object ids must be unique"
@@ -204,6 +238,9 @@ def check_lookup(lookup):
             if a["namespace"] in KEYED_NAMESPACES:
                 assert a["key"] == normalise(a["text"]), f"{o['id']} alias {a['text']!r}: key is not normalise(text)"
             assert alias_is_valid(a["namespace"], a["text"], a["key"], a["normaliser_version"])
+        assert o.get("profile") in profile_names, f"{o['id']}: names no defined capability profile"
+        if o["family"] == "constellation":
+            assert o.get("synthetic") is True, f"{o['id']}: a constellation fixture must be labelled synthetic"
         if o["family"] == "smallBody":
             assert o.get("synthetic") is True or o.get("recorded_identity") is True, f"{o['id']}: comet fixture needs a provenance flag"
     case_ids = [c["id"] for c in cases]
@@ -248,7 +285,8 @@ def check_vectors(vectors):
     check_aliases(vectors["aliases"])
     check_limits(vectors["limits"])
     check_known_gaps(vectors["known_gaps"])
-    check_lookup(vectors["lookup"])
+    check_capability_profiles(vectors["capability_profiles"])
+    check_lookup(vectors["lookup"], frozenset(vectors["capability_profiles"]["profiles"]))
 
 
 if __name__ == "__main__":
@@ -258,5 +296,5 @@ if __name__ == "__main__":
     if not args.check:
         parser.error("--check is required")
     check_vectors(json.loads(VECTORS_PATH.read_text(encoding="utf-8")))
-    print("ok   identity vectors (object_ids, aliases, limits, lookup)")
+    print("ok   identity vectors (object_ids, aliases, limits, lookup, capabilities)")
     raise SystemExit(0)

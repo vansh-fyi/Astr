@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import 'capability.dart';
 import 'namespaced_alias.dart';
 import 'object_id.dart';
 
@@ -21,15 +22,16 @@ enum ObjectStatus {
 
 /// The identity facts of one catalogue object (the answer to "what is this?").
 ///
-/// Deliberately small: capabilities and provenance arrive with the repository
-/// contracts in a later plan, and there is no ephemeris id because those
-/// values collide across sources (D-12 replaces it).
+/// Identity facts plus a typed capability set (D-12). A legacy
+/// numeric ephemeris key is deliberately not carried because its values collide
+/// across sources; [capabilities] replaces it. Source provenance is added alongside it.
 final class CatalogObject extends Equatable {
   CatalogObject({
     required this.id,
     required this.family,
     required this.displayName,
     required this.recordVersion,
+    required this.capabilities,
     this.subtype,
     List<NamespacedAlias> aliases = const <NamespacedAlias>[],
     this.status = ObjectStatus.active,
@@ -54,6 +56,10 @@ final class CatalogObject extends Equatable {
   /// Increases whenever the identity record changes.
   final int recordVersion;
 
+  /// What this object can be asked to do, each capability stated (D-12).
+  /// An unsupported object stays discoverable and says why.
+  final ObjectCapabilities capabilities;
+
   @override
-  List<Object?> get props => <Object?>[id, family, subtype, displayName, aliases, status, recordVersion];
+  List<Object?> get props => <Object?>[id, family, subtype, displayName, aliases, status, recordVersion, capabilities];
 }

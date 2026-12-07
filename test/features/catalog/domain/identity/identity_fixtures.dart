@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/features/catalog/domain/identity/capability.dart';
 import 'package:astr/features/catalog/domain/identity/catalog_lookup.dart';
 import 'package:astr/features/catalog/domain/identity/catalog_object.dart';
 import 'package:astr/features/catalog/domain/identity/namespaced_alias.dart';
@@ -24,6 +25,43 @@ Map<String, dynamic> loadLookupSuite() {
   final File file = File('docs/data/catalogue-identity-vectors.json');
   final Map<String, dynamic> vectors = json.decode(file.readAsStringSync()) as Map<String, dynamic>;
   return vectors['lookup'] as Map<String, dynamic>;
+}
+
+/// The top-level "capability_profiles" suite: named, illustrative capability
+/// sets that the fixture objects point at by name.
+Map<String, dynamic> loadCapabilityProfilesSuite() {
+  final File file = File('docs/data/catalogue-identity-vectors.json');
+  final Map<String, dynamic> vectors = json.decode(file.readAsStringSync()) as Map<String, dynamic>;
+  return vectors['capability_profiles'] as Map<String, dynamic>;
+}
+
+/// Builds a [ValidityLimit] from a vector validity map.
+ValidityLimit vectorValidity(Map<String, dynamic> map) => ValidityLimit(
+      validFrom: map['valid_from'] == null ? null : DateTime.parse(map['valid_from'] as String),
+      validUntil: map['valid_until'] == null ? null : DateTime.parse(map['valid_until'] as String),
+      frame: map['frame'] as String?,
+      epoch: map['epoch'] as String?,
+      note: map['note'] as String?,
+    );
+
+/// Builds [ObjectCapabilities] from one named profile of the vectors.
+ObjectCapabilities vectorCapabilities(Map<String, dynamic> profile) => ObjectCapabilities(<ObjectCapability, CapabilityStatus>{
+      for (final ObjectCapability capability in ObjectCapability.values)
+        capability: _vectorStatus(profile[capability.name] as Map<String, dynamic>),
+    });
+
+CapabilityStatus _vectorStatus(Map<String, dynamic> map) => switch (map['status'] as String) {
+      'supported' => CapabilitySupported(vectorValidity(map['validity'] as Map<String, dynamic>)),
+      _ => CapabilityUnsupported(
+          reason: CapabilityAbsenceReason.values.byName(map['reason'] as String),
+          detail: map['detail'] as String?,
+        ),
+    };
+
+/// The named profile `name` from the vectors, as [ObjectCapabilities].
+ObjectCapabilities profileCapabilities(String name) {
+  final Map<String, dynamic> profiles = loadCapabilityProfilesSuite()['profiles'] as Map<String, dynamic>;
+  return vectorCapabilities(profiles[name] as Map<String, dynamic>);
 }
 
 /// Builds a [NamespacedAlias] from a vector alias or query map.
@@ -54,6 +92,7 @@ CatalogObject vectorObject(Map<String, dynamic> map) => CatalogObject(
       ],
       status: ObjectStatus.values.byName(map['status'] as String),
       recordVersion: map['record_version'] as int,
+      capabilities: profileCapabilities(map['profile'] as String),
     );
 
 /// A quick object for tests that do not read the vectors.
@@ -62,8 +101,16 @@ CatalogObject tObject({
   ObjectFamily family = ObjectFamily.deepSky,
   String displayName = 'Andromeda Galaxy',
   ObjectStatus status = ObjectStatus.active,
+  String profile = 'fixed_direction',
 }) =>
-    CatalogObject(id: ObjectId.parse(id), family: family, displayName: displayName, recordVersion: 1, status: status);
+    CatalogObject(
+      id: ObjectId.parse(id),
+      family: family,
+      displayName: displayName,
+      recordVersion: 1,
+      status: status,
+      capabilities: profileCapabilities(profile),
+    );
 
 /// An [ICatalogLookup] answered entirely by the shared vectors.
 class VectorCatalogLookup implements ICatalogLookup {
