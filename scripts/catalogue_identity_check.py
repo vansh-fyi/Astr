@@ -14,6 +14,18 @@ from pathlib import Path
 
 from astr_catalogue_paths import normalise
 
+
+
+class CheckFailure(AssertionError):
+    """A check failed. Raised by require(), never by a bare assert, so `python -O` cannot disable it."""
+
+
+def require(condition, message="check failed"):
+    """Fail loudly when `condition` is false. Unlike `assert` it also runs under `python -O`."""
+    if not condition:
+        raise CheckFailure(message)
+
+
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 OBJECT_ID_LENGTH = 13
 FIRST_CHAR_MAX_INDEX = 7
@@ -70,19 +82,19 @@ def resolve_input(raw):
 
 
 def check_object_ids(cases):
-    assert len(cases) >= 18, "object_ids needs at least 18 cases"
+    require(len(cases) >= 18, "object_ids needs at least 18 cases")
     for case in cases:
         text = resolve_input(case["input"])
         scope = parse_object_id(text)
         if case["valid"]:
-            assert scope == case["scope"], f"{text!r}: expected {case['scope']}, got {scope}"
+            require(scope == case["scope"], f"{text!r}: expected {case['scope']}, got {scope}")
             scope_bit, random62 = decode_object_id(text)
-            assert encode_object_id(scope_bit, random62) == text, f"{text!r}: encode round trip failed"
+            require(encode_object_id(scope_bit, random62) == text, f"{text!r}: encode round trip failed")
         else:
-            assert scope is None, f"{text!r}: expected rejection, got {scope}"
-            assert case.get("reason"), f"{text!r}: invalid cases need a reason"
-    assert any(resolve_input(c["input"]) == "3ZZZZZZZZZZZZ" for c in cases)
-    assert any(resolve_input(c["input"]) == "8000000000000" for c in cases)
+            require(scope is None, f"{text!r}: expected rejection, got {scope}")
+            require(case.get("reason"), f"{text!r}: invalid cases need a reason")
+    require(any(resolve_input(c["input"]) == "3ZZZZZZZZZZZZ" for c in cases), 'check failed: any(resolve_input(c["input"]) == "3ZZZZZZZZZZZZ" for c in cases)')
+    require(any(resolve_input(c["input"]) == "8000000000000" for c in cases), 'check failed: any(resolve_input(c["input"]) == "8000000000000" for c in cases)')
 
 
 # ----------------------------------------------------------------------------- aliases
@@ -103,24 +115,24 @@ def alias_is_valid(namespace, text, key, normaliser_version):
 
 
 def check_aliases(cases):
-    assert len(NAMESPACES) == 14
+    require(len(NAMESPACES) == 14, 'check failed: len(NAMESPACES) == 14')
     for case in cases:
         text = resolve_input(case["text"])
         key = resolve_input(case["key"])
         valid = alias_is_valid(case["namespace"], text, key, case["normaliser_version"])
-        assert valid == case["valid"], f"alias {case['namespace']!r} {text[:20]!r}: expected valid={case['valid']}"
+        require(valid == case["valid"], f"alias {case['namespace']!r} {text[:20]!r}: expected valid={case['valid']}")
         if valid:
-            assert (case["namespace"] in NAMESPACES) == case["namespace_known"], f"namespace_known for {case['namespace']!r}"
+            require((case["namespace"] in NAMESPACES) == case["namespace_known"], f"namespace_known for {case['namespace']!r}")
         else:
-            assert case.get("reason"), "invalid alias cases need a reason"
-    assert any(c["valid"] and not c["namespace_known"] for c in cases), "need an unknown-namespace case"
+            require(case.get("reason"), "invalid alias cases need a reason")
+    require(any(c["valid"] and not c["namespace_known"] for c in cases), "need an unknown-namespace case")
 
 
 def check_known_gaps(gaps):
-    assert gaps, "known_gaps must not be empty"
+    require(gaps, "known_gaps must not be empty")
     for gap in gaps:
-        assert gap.get("input") and gap.get("observed") and gap.get("note"), "known_gaps entries need input, observed and note"
-    assert any(g["input"] == "3I/ATLAS" for g in gaps)
+        require(gap.get("input") and gap.get("observed") and gap.get("note"), "known_gaps entries need input, observed and note")
+    require(any(g["input"] == "3I/ATLAS" for g in gaps), 'check failed: any(g["input"] == "3I/ATLAS" for g in gaps)')
 
 
 # ----------------------------------------------------------------------------- limits
@@ -141,7 +153,7 @@ LIMITS = {
 
 
 def check_limits(limits):
-    assert limits == LIMITS, f"limits drifted: vectors {limits} != script {LIMITS}"
+    require(limits == LIMITS, f"limits drifted: vectors {limits} != script {LIMITS}")
 
 
 # ----------------------------------------------------------------------------- capabilities
@@ -157,25 +169,25 @@ VALIDITY_KEYS = {"valid_from", "valid_until", "frame", "epoch", "note"}
 
 def check_capability_profiles(suite):
     """Every profile states all five capabilities; unsupported needs a named reason, supported a validity."""
-    assert suite["capabilities"] == CAPABILITIES, "capability names drifted from capability.dart"
-    assert suite["absence_reasons"] == ABSENCE_REASONS, "absence reasons drifted from capability.dart"
-    assert "not scientific claims" in suite["label"], "capability profiles must be labelled illustrative"
+    require(suite["capabilities"] == CAPABILITIES, "capability names drifted from capability.dart")
+    require(suite["absence_reasons"] == ABSENCE_REASONS, "absence reasons drifted from capability.dart")
+    require("not scientific claims" in suite["label"], "capability profiles must be labelled illustrative")
     profiles = suite["profiles"]
-    assert {"fixed_direction", "fixed_direction_centre_point", "identity_only"} <= set(profiles), "missing profile"
+    require({"fixed_direction", "fixed_direction_centre_point", "identity_only"} <= set(profiles), "missing profile")
     for name, profile in profiles.items():
-        assert set(profile) == set(CAPABILITIES), f"profile {name}: must declare exactly {CAPABILITIES}"
+        require(set(profile) == set(CAPABILITIES), f"profile {name}: must declare exactly {CAPABILITIES}")
         for capability, status in profile.items():
             label = f"profile {name} {capability}"
             if status["status"] == "supported":
                 validity = status.get("validity")
-                assert isinstance(validity, dict) and validity, f"{label}: supported needs a validity object"
-                assert set(validity) <= VALIDITY_KEYS, f"{label}: unknown validity key"
-                assert any(validity.get(key) for key in VALIDITY_KEYS), f"{label}: validity states nothing"
+                require(isinstance(validity, dict) and validity, f"{label}: supported needs a validity object")
+                require(set(validity) <= VALIDITY_KEYS, f"{label}: unknown validity key")
+                require(any(validity.get(key) for key in VALIDITY_KEYS), f"{label}: validity states nothing")
             else:
-                assert status["status"] == "unsupported", f"{label}: status must be supported or unsupported"
-                assert status.get("reason") in ABSENCE_REASONS, f"{label}: unsupported needs a reason from the enum"
+                require(status["status"] == "unsupported", f"{label}: status must be supported or unsupported")
+                require(status.get("reason") in ABSENCE_REASONS, f"{label}: unsupported needs a reason from the enum")
     centre = profiles["fixed_direction_centre_point"]["position"]
-    assert centre["validity"]["note"] == "centre point only", "centre point profile must say centre point only"
+    require(centre["validity"]["note"] == "centre point only", "centre point profile must say centre point only")
 
 
 # ----------------------------------------------------------------------------- source records
@@ -205,26 +217,25 @@ def check_source_records(objects, matrix):
     seen = 0
     for o in objects:
         records = o.get("source_records")
-        assert isinstance(records, list), f"{o['id']}: source_records must be a list (empty when there is no upstream record)"
+        require(isinstance(records, list), f"{o['id']}: source_records must be a list (empty when there is no upstream record)")
         if not records:
-            assert o.get("provenance_note"), f"{o['id']}: no source records needs a provenance_note"
+            require(o.get("provenance_note"), f"{o['id']}: no source records needs a provenance_note")
         for record in records:
             label = f"{o['id']} source record {record.get('upstream_id')!r}"
-            assert source_record_is_valid(record), f"{label}: empty licence, attribution, release, upstream id or bad sha256"
-            assert record["namespace"] in NAMESPACES, f"{label}: unknown namespace"
-            assert record["retrieved_at"].endswith("Z"), f"{label}: retrieved_at must be UTC"
+            require(source_record_is_valid(record), f"{label}: empty licence, attribution, release, upstream id or bad sha256")
+            require(record["namespace"] in NAMESPACES, f"{label}: unknown namespace")
+            require(record["retrieved_at"].endswith("Z"), f"{label}: retrieved_at must be UTC")
             ref = record["attribution_ref"]
-            assert ref in rows, f"{label}: attribution_ref {ref!r} is not a rights-matrix source id"
+            require(ref in rows, f"{label}: attribution_ref {ref!r} is not a rights-matrix source id")
             row = rows[ref]
-            assert not row["rights_status"].startswith(UNCLEARED_STATUSES), f"{label}: {ref} is {row['rights_status']}, never a fixture attribution"
-            assert row["rights_status"].startswith("cleared"), f"{label}: {ref} is not cleared ({row['rights_status']})"
-            assert record["release"] == row["release"], f"{label}: release {record['release']!r} != matrix {row['release']!r}"
+            require(not row["rights_status"].startswith(UNCLEARED_STATUSES), f"{label}: {ref} is {row['rights_status']}, never a fixture attribution")
+            require(row["rights_status"].startswith("cleared"), f"{label}: {ref} is not cleared ({row['rights_status']})")
+            require(record["release"] == row["release"], f"{label}: release {record['release']!r} != matrix {row['release']!r}")
             pins = row.get("pins", {})
-            assert pins.get(record.get("file")) == record["sha256"], f"{label}: sha256 does not equal the matrix pin for {record.get('file')!r}"
-            assert licence_token(record["licence_ref"]) in licence_token(row["stated_licence"]), (
-                f"{label}: licence_ref {record['licence_ref']!r} is not the licence the matrix states")
+            require(pins.get(record.get("file")) == record["sha256"], f"{label}: sha256 does not equal the matrix pin for {record.get('file')!r}")
+            require(licence_token(record["licence_ref"]) in licence_token(row["stated_licence"]), f"{label}: licence_ref {record['licence_ref']!r} is not the licence the matrix states")
             seen += 1
-    assert seen >= 2, "the M31 and M45 cleared fixtures must carry source records"
+    require(seen >= 2, "the M31 and M45 cleared fixtures must carry source records")
 
 
 # ----------------------------------------------------------------------------- lookup
@@ -277,56 +288,56 @@ def resolve_case(objects, case):
 def check_lookup(lookup, profile_names=frozenset()):
     objects, cases = lookup["objects"], lookup["cases"]
     ids = [o["id"] for o in objects]
-    assert len(ids) == len(set(ids)), "lookup object ids must be unique"
+    require(len(ids) == len(set(ids)), "lookup object ids must be unique")
     ledger_text = LEDGER_PATH.read_text(encoding="utf-8") if LEDGER_PATH.exists() else ""
     for object_id in ids:
-        assert parse_object_id(object_id) == "hosted", f"{object_id}: fixture ids must parse as hosted"
-        assert object_id.startswith(FIXTURE_PREFIX), f"{object_id}: fixture ids must start with {FIXTURE_PREFIX}"
-        assert object_id not in ledger_text, f"{object_id}: fixture id appears in the shipped id ledger"
+        require(parse_object_id(object_id) == "hosted", f"{object_id}: fixture ids must parse as hosted")
+        require(object_id.startswith(FIXTURE_PREFIX), f"{object_id}: fixture ids must start with {FIXTURE_PREFIX}")
+        require(object_id not in ledger_text, f"{object_id}: fixture id appears in the shipped id ledger")
     for o in objects:
         for a in o["aliases"]:
             if a["namespace"] in KEYED_NAMESPACES:
-                assert a["key"] == normalise(a["text"]), f"{o['id']} alias {a['text']!r}: key is not normalise(text)"
-            assert alias_is_valid(a["namespace"], a["text"], a["key"], a["normaliser_version"])
-        assert o.get("profile") in profile_names, f"{o['id']}: names no defined capability profile"
+                require(a["key"] == normalise(a["text"]), f"{o['id']} alias {a['text']!r}: key is not normalise(text)")
+            require(alias_is_valid(a["namespace"], a["text"], a["key"], a["normaliser_version"]), 'check failed: alias_is_valid(a["namespace"], a["text"], a["key"], a["normaliser_version"])')
+        require(o.get("profile") in profile_names, f"{o['id']}: names no defined capability profile")
         if o["family"] == "constellation":
-            assert o.get("synthetic") is True, f"{o['id']}: a constellation fixture must be labelled synthetic"
+            require(o.get("synthetic") is True, f"{o['id']}: a constellation fixture must be labelled synthetic")
         if o["family"] == "smallBody":
-            assert o.get("synthetic") is True or o.get("recorded_identity") is True, f"{o['id']}: comet fixture needs a provenance flag"
+            require(o.get("synthetic") is True or o.get("recorded_identity") is True, f"{o['id']}: comet fixture needs a provenance flag")
     case_ids = [c["id"] for c in cases]
-    assert len(case_ids) == len(set(case_ids)), "lookup case ids must be unique"
-    assert REQUIRED_CASES <= set(case_ids), f"missing lookup cases: {sorted(REQUIRED_CASES - set(case_ids))}"
+    require(len(case_ids) == len(set(case_ids)), "lookup case ids must be unique")
+    require(REQUIRED_CASES <= set(case_ids), f"missing lookup cases: {sorted(REQUIRED_CASES - set(case_ids))}")
     for case in cases:
         label = case["id"]
         query = case["query"]
         if "namespace" in query and query["namespace"] in KEYED_NAMESPACES:
-            assert query["key"] == normalise(query["text"]), f"{label}: query key is not normalise(text)"
+            require(query["key"] == normalise(query["text"]), f"{label}: query key is not normalise(text)")
         if "scope" in case:
-            assert scope_is_valid(case["scope"]), f"{label}: invalid scope"
+            require(scope_is_valid(case["scope"]), f"{label}: invalid scope")
         if "simulate" in case:
-            assert case["expect"] == "unavailable", f"{label}: a simulated failure must expect unavailable"
+            require(case["expect"] == "unavailable", f"{label}: a simulated failure must expect unavailable")
         got = resolve_case(objects, case)
-        assert got["outcome"] == case["expect"], f"{label}: expected {case['expect']}, got {got['outcome']}"
+        require(got["outcome"] == case["expect"], f"{label}: expected {case['expect']}, got {got['outcome']}")
         if case["expect"] == "resolved":
-            assert got["object"] == case["object"], f"{label}: wrong object"
+            require(got["object"] == case["object"], f"{label}: wrong object")
         elif case["expect"] == "ambiguous":
-            assert got["reason"] == case["reason"], f"{label}: wrong ambiguity reason"
-            assert got["candidates"] == case["candidates"], f"{label}: wrong candidates"
+            require(got["reason"] == case["reason"], f"{label}: wrong ambiguity reason")
+            require(got["candidates"] == case["candidates"], f"{label}: wrong candidates")
             if case["reason"] == "bareNumber":
-                assert len(got["namespace_choices"]) >= 2, f"{label}: a bare number needs two namespace choices"
+                require(len(got["namespace_choices"]) >= 2, f"{label}: a bare number needs two namespace choices")
             else:
-                assert len(got["candidates"]) >= 2, f"{label}: ambiguity needs two candidates"
-            assert len(got["candidates"]) <= LIMITS["lookup_candidate_cap"], f"{label}: candidate cap exceeded"
+                require(len(got["candidates"]) >= 2, f"{label}: ambiguity needs two candidates")
+            require(len(got["candidates"]) <= LIMITS["lookup_candidate_cap"], f"{label}: candidate cap exceeded")
         elif case["expect"] == "not_found":
-            assert got["scope"] == case["scope"], f"{label}: wrong scope"
-            assert got["confirmed_miss"] == case["confirmed_miss"], f"{label}: wrong confirmed_miss"
+            require(got["scope"] == case["scope"], f"{label}: wrong scope")
+            require(got["confirmed_miss"] == case["confirmed_miss"], f"{label}: wrong confirmed_miss")
         else:
-            assert got["reason"] == case["reason"], f"{label}: wrong failure reason"
+            require(got["reason"] == case["reason"], f"{label}: wrong failure reason")
     simulated = {c["simulate"] for c in cases if "simulate" in c}
-    assert simulated == OUTAGE_REASONS, f"outage cases must cover exactly {sorted(OUTAGE_REASONS)}"
+    require(simulated == OUTAGE_REASONS, f"outage cases must cover exactly {sorted(OUTAGE_REASONS)}")
     text = json.dumps(lookup).lower()
     for term in FORBIDDEN_ORBIT_TERMS:
-        assert term not in text, f"lookup fixtures must not carry orbital data ({term})"
+        require(term not in text, f"lookup fixtures must not carry orbital data ({term})")
 
 
 # ----------------------------------------------------------------------------- redirects
@@ -335,17 +346,17 @@ def build_redirect_table(entries):
     """Map from-id to its link: ("merged", to), ("split", [to]) or ("retired", reason). Rejects duplicates."""
     table = {}
     for entry in entries:
-        assert parse_object_id(entry["from"]) == "hosted", f"{entry['from']}: redirect source must parse as hosted"
-        assert entry["from"] not in table, f"{entry['from']}: duplicate redirect entry"
+        require(parse_object_id(entry["from"]) == "hosted", f"{entry['from']}: redirect source must parse as hosted")
+        require(entry["from"] not in table, f"{entry['from']}: duplicate redirect entry")
         if entry["kind"] == "merged":
-            assert parse_object_id(entry["to"]), f"{entry['from']}: merge target is not an ObjectId"
+            require(parse_object_id(entry["to"]), f"{entry['from']}: merge target is not an ObjectId")
             table[entry["from"]] = ("merged", entry["to"])
         elif entry["kind"] == "split":
-            assert len(entry["to"]) >= 2, f"{entry['from']}: a split needs at least two targets"
-            assert all(parse_object_id(t) for t in entry["to"]), f"{entry['from']}: split target is not an ObjectId"
+            require(len(entry["to"]) >= 2, f"{entry['from']}: a split needs at least two targets")
+            require(all(parse_object_id(t) for t in entry["to"]), f"{entry['from']}: split target is not an ObjectId")
             table[entry["from"]] = ("split", list(entry["to"]))
         else:
-            assert entry["kind"] == "retired" and entry.get("reason"), f"{entry['from']}: retired needs a reason"
+            require(entry["kind"] == "retired" and entry.get("reason"), f"{entry['from']}: retired needs a reason")
             table[entry["from"]] = ("retired", entry["reason"])
     return table
 
@@ -439,48 +450,48 @@ def check_redirects(suite, profile_names=frozenset()):
     objects, table_entries, cases = suite["objects"], suite["table"], suite["cases"]
     ledger_text = LEDGER_PATH.read_text(encoding="utf-8") if LEDGER_PATH.exists() else ""
     ids = [o["id"] for o in objects]
-    assert len(ids) == len(set(ids)), "redirect object ids must be unique"
+    require(len(ids) == len(set(ids)), "redirect object ids must be unique")
     for object_id in ids + [e["from"] for e in table_entries]:
-        assert parse_object_id(object_id) == "hosted", f"{object_id}: fixture ids must parse as hosted"
-        assert object_id.startswith(FIXTURE_PREFIX), f"{object_id}: fixture ids must start with {FIXTURE_PREFIX}"
-        assert object_id not in ledger_text, f"{object_id}: fixture id appears in the shipped id ledger"
+        require(parse_object_id(object_id) == "hosted", f"{object_id}: fixture ids must parse as hosted")
+        require(object_id.startswith(FIXTURE_PREFIX), f"{object_id}: fixture ids must start with {FIXTURE_PREFIX}")
+        require(object_id not in ledger_text, f"{object_id}: fixture id appears in the shipped id ledger")
     for o in objects:
         for a in o["aliases"]:
             if a["namespace"] in KEYED_NAMESPACES:
-                assert a["key"] == normalise(a["text"]), f"{o['id']} alias {a['text']!r}: key is not normalise(text)"
-            assert alias_is_valid(a["namespace"], a["text"], a["key"], a["normaliser_version"])
-        assert o.get("profile") in profile_names, f"{o['id']}: names no defined capability profile"
-        assert o["status"] in {"active", "merged", "retired"}, f"{o['id']}: unknown status"
+                require(a["key"] == normalise(a["text"]), f"{o['id']} alias {a['text']!r}: key is not normalise(text)")
+            require(alias_is_valid(a["namespace"], a["text"], a["key"], a["normaliser_version"]), 'check failed: alias_is_valid(a["namespace"], a["text"], a["key"], a["normaliser_version"])')
+        require(o.get("profile") in profile_names, f"{o['id']}: names no defined capability profile")
+        require(o["status"] in {"active", "merged", "retired"}, f"{o['id']}: unknown status")
     for entry in table_entries:
         if not entry.get("synthetic"):
-            assert entry["from"] in ids, f"{entry['from']}: a non-synthetic redirect must have a fixture object"
+            require(entry["from"] in ids, f"{entry['from']}: a non-synthetic redirect must have a fixture object")
     table = build_redirect_table(table_entries)
     case_ids = [c["id"] for c in cases]
-    assert len(case_ids) == len(set(case_ids)), "redirect case ids must be unique"
-    assert REQUIRED_REDIRECT_CASES <= set(case_ids), f"missing redirect cases: {sorted(REQUIRED_REDIRECT_CASES - set(case_ids))}"
+    require(len(case_ids) == len(set(case_ids)), "redirect case ids must be unique")
+    require(REQUIRED_REDIRECT_CASES <= set(case_ids), f"missing redirect cases: {sorted(REQUIRED_REDIRECT_CASES - set(case_ids))}")
     for case in cases:
         label = case["id"]
         got = redirect_answer(objects, table, case)
-        assert got["outcome"] == case["expect"], f"{label}: expected {case['expect']}, got {got['outcome']}"
+        require(got["outcome"] == case["expect"], f"{label}: expected {case['expect']}, got {got['outcome']}")
         if case["expect"] == "resolved":
-            assert got["object"] == case["object"], f"{label}: wrong object"
+            require(got["object"] == case["object"], f"{label}: wrong object")
             if "status" in case:
-                assert got["status"] == case["status"], f"{label}: wrong status"
+                require(got["status"] == case["status"], f"{label}: wrong status")
             if "hops" in case:
-                assert got["hops"] == case["hops"], f"{label}: expected {case['hops']} hops, got {got['hops']}"
+                require(got["hops"] == case["hops"], f"{label}: expected {case['hops']} hops, got {got['hops']}")
         elif case["expect"] == "ambiguous":
-            assert got["reason"] == case["reason"], f"{label}: wrong ambiguity reason"
-            assert got["candidates"] == case["candidates"], f"{label}: wrong candidates"
+            require(got["reason"] == case["reason"], f"{label}: wrong ambiguity reason")
+            require(got["candidates"] == case["candidates"], f"{label}: wrong candidates")
         elif case["expect"] == "unavailable":
-            assert got["reason"] == case["reason"], f"{label}: wrong failure reason"
-            assert got.get("fault") == case.get("fault"), f"{label}: wrong fault"
+            require(got["reason"] == case["reason"], f"{label}: wrong failure reason")
+            require(got.get("fault") == case.get("fault"), f"{label}: wrong fault")
         else:
-            assert got["outcome"] == "not_found" and got["confirmed_miss"] == case["confirmed_miss"], f"{label}: wrong miss"
+            require(got["outcome"] == "not_found" and got["confirmed_miss"] == case["confirmed_miss"], f"{label}: wrong miss")
     # Boundary: a split or cycle or overflow is never a miss, and 8 hops pass while 9 fail.
     hops = {c["id"]: c for c in cases}
-    assert hops["chain_8_hops"]["hops"] == LIMITS["redirect_max_depth"], "chain_8_hops must sit exactly on the cap"
-    assert hops["chain_9_hops"]["expect"] == "unavailable", "chain_9_hops must be one hop over the cap"
-    assert not any(c["expect"] == "not_found" and "fault" in c for c in cases), "a malformed chain is never a miss"
+    require(hops["chain_8_hops"]["hops"] == LIMITS["redirect_max_depth"], "chain_8_hops must sit exactly on the cap")
+    require(hops["chain_9_hops"]["expect"] == "unavailable", "chain_9_hops must be one hop over the cap")
+    require(not any(c["expect"] == "not_found" and "fault" in c for c in cases), "a malformed chain is never a miss")
 
 
 # ----------------------------------------------------------------------------- identity records
@@ -590,75 +601,74 @@ def case_record(spec):
 
 def check_identity_records(suite, redirects_suite):
     limits = suite["limits"]
-    assert limits == {"max_bytes": LIMITS["identity_record_max_bytes"], "max_aliases": LIMITS["identity_record_max_aliases"],
-                      "alias_max_bytes": LIMITS["identity_record_alias_max_bytes"], "name_max_bytes": LIMITS["identity_record_name_max_bytes"]}, \
-        "identity_records limits drifted from the shared limits"
-    assert set(suite["provider_namespaces"]) == PROVIDER_NAMESPACES, "provider namespaces drifted"
+    require(limits == {"max_bytes": LIMITS["identity_record_max_bytes"], "max_aliases": LIMITS["identity_record_max_aliases"],
+                      "alias_max_bytes": LIMITS["identity_record_alias_max_bytes"], "name_max_bytes": LIMITS["identity_record_name_max_bytes"]}, "identity_records limits drifted from the shared limits")
+    require(set(suite["provider_namespaces"]) == PROVIDER_NAMESPACES, "provider namespaces drifted")
     ids = set()
     for case in suite["create_cases"]:
         label = case["id"]
-        assert label not in ids, f"{label}: duplicate case id"
+        require(label not in ids, f"{label}: duplicate case id")
         ids.add(label)
         spec = case_record(case["input"])
-        assert spec["id"] == "sirius" or spec["id"][1:4] == "FXT", f"{label}: fixture ids carry FXT in positions 2-4"
+        require(spec["id"] == "sirius" or spec["id"][1:4] == "FXT", f"{label}: fixture ids carry FXT in positions 2-4")
         record, reason = create_record(spec["id"], spec["family"], spec["name"], spec["aliases"])
         if case["expect"] == "rejected":
-            assert record is None, f"{label}: expected rejection, got a record"
-            assert reason == case["reason"], f"{label}: expected {case['reason']}, got {reason}"
+            require(record is None, f"{label}: expected rejection, got a record")
+            require(reason == case["reason"], f"{label}: expected {case['reason']}, got {reason}")
             if "size" in case:
                 full = {"v": 1, "id": spec["id"], "family": spec["family"], "name": spec["name"], "aliases": spec["aliases"][:8]}
-                assert record_size(full) == case["size"], f"{label}: unbounded size is {record_size(full)}, vector says {case['size']}"
+                require(record_size(full) == case["size"], f"{label}: unbounded size is {record_size(full)}, vector says {case['size']}")
             continue
-        assert record is not None, f"{label}: expected a record, rejected as {reason}"
-        assert len(record["aliases"]) == case["alias_count"], f"{label}: expected {case['alias_count']} aliases, got {len(record['aliases'])}"
-        assert set(record) == RECORD_KEYS, f"{label}: a record carries exactly five keys"
+        require(record is not None, f"{label}: expected a record, rejected as {reason}")
+        require(len(record["aliases"]) == case["alias_count"], f"{label}: expected {case['alias_count']} aliases, got {len(record['aliases'])}")
+        require(set(record) == RECORD_KEYS, f"{label}: a record carries exactly five keys")
         if "json" in case:
-            assert record == case["json"], f"{label}: serialised form differs"
+            require(record == case["json"], f"{label}: serialised form differs")
         if "size" in case:
-            assert record_size(record) == case["size"], f"{label}: size {record_size(record)} != {case['size']}"
+            require(record_size(record) == case["size"], f"{label}: size {record_size(record)} != {case['size']}")
         if "max_size" in case:
-            assert record_size(record) <= case["max_size"], f"{label}: size over {case['max_size']}"
-        assert record_size(record) <= LIMITS["identity_record_max_bytes"], f"{label}: over the record cap"
+            require(record_size(record) <= case["max_size"], f"{label}: size over {case['max_size']}")
+        require(record_size(record) <= LIMITS["identity_record_max_bytes"], f"{label}: over the record cap")
         if "first_alias" in case:
-            assert record["aliases"][0]["text"] == case["first_alias"], f"{label}: wrong first alias"
+            require(record["aliases"][0]["text"] == case["first_alias"], f"{label}: wrong first alias")
         if "last_alias" in case:
-            assert record["aliases"][-1]["text"] == case["last_alias"], f"{label}: wrong last alias"
+            require(record["aliases"][-1]["text"] == case["last_alias"], f"{label}: wrong last alias")
     for case in suite["json_cases"]:
         label = case["id"]
         record, reason = record_from_json(case["json"])
         if case["expect"] == "accepted":
-            assert record is not None, f"{label}: expected acceptance, rejected as {reason}"
+            require(record is not None, f"{label}: expected acceptance, rejected as {reason}")
         else:
-            assert record is None, f"{label}: expected rejection"
-            assert reason == case["reason"], f"{label}: expected {case['reason']}, got {reason}"
+            require(record is None, f"{label}: expected rejection")
+            require(reason == case["reason"], f"{label}: expected {case['reason']}, got {reason}")
     table = build_redirect_table(redirects_suite["table"])
     for case in suite["read_cases"]:
         label = case["id"]
         record, reason = create_record(**{k: v for k, v in case_record(case["record"]).items() if k != "id"}, object_id=case["record"]["id"])
-        assert record is not None, f"{label}: fixture record rejected ({reason})"
+        require(record is not None, f"{label}: fixture record rejected ({reason})")
         survivor = None
         if "survivor" in case:
             survivor, reason = create_record(**{k: v for k, v in case_record(case["survivor"]).items() if k != "id"}, object_id=case["survivor"]["id"])
-            assert survivor is not None, f"{label}: survivor rejected ({reason})"
+            require(survivor is not None, f"{label}: survivor rejected ({reason})")
         got = read_record(table, record, survivor)
-        assert got["outcome"] == case["expect"], f"{label}: expected {case['expect']}, got {got['outcome']}"
+        require(got["outcome"] == case["expect"], f"{label}: expected {case['expect']}, got {got['outcome']}")
         if case["expect"] == "rewritten":
-            assert got["record_id"] == case["record_id"] and got["name"] == case["name"], f"{label}: wrong rewrite"
-            assert got["aliases"] == case["aliases"], f"{label}: wrong aliases"
+            require(got["record_id"] == case["record_id"] and got["name"] == case["name"], f"{label}: wrong rewrite")
+            require(got["aliases"] == case["aliases"], f"{label}: wrong aliases")
         elif case["expect"] == "split":
-            assert got["targets"] == case["targets"], f"{label}: wrong targets"
+            require(got["targets"] == case["targets"], f"{label}: wrong targets")
         elif case["expect"] == "retired":
-            assert got["name"] == case["name"] and got["reason"] == case["reason"], f"{label}: wrong retired answer"
+            require(got["name"] == case["name"] and got["reason"] == case["reason"], f"{label}: wrong retired answer")
         elif case["expect"] == "unreadable":
-            assert got["fault"] == case["fault"], f"{label}: wrong fault"
+            require(got["fault"] == case["fault"], f"{label}: wrong fault")
     needed = {"hosted_valid", "worst_case_openngc", "name_65_bytes_rejected", "alias_49_bytes_dropped",
               "device_without_provider_rejected", "device_with_provider_accepted"}
-    assert needed <= ids, f"missing identity record cases: {sorted(needed - ids)}"
-    assert {c["id"] for c in suite["json_cases"]} >= {"json_unknown_key", "json_wrong_type_name", "json_bad_id", "json_nine_aliases"}
+    require(needed <= ids, f"missing identity record cases: {sorted(needed - ids)}")
+    require({c["id"] for c in suite["json_cases"]} >= {"json_unknown_key", "json_wrong_type_name", "json_bad_id", "json_nine_aliases"}, 'check failed: {c["id"] for c in suite["json_cases"]} >= {"json_unknown_key", "json_wrong_type_')
 
 
 def check_vectors(vectors):
-    assert vectors["schema"] == 1
+    require(vectors["schema"] == 1, 'check failed: vectors["schema"] == 1')
     check_object_ids(vectors["object_ids"])
     check_aliases(vectors["aliases"])
     check_limits(vectors["limits"])
@@ -676,6 +686,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if not args.check:
         parser.error("--check is required")
-    check_vectors(json.loads(VECTORS_PATH.read_text(encoding="utf-8")))
+    try:
+        check_vectors(json.loads(VECTORS_PATH.read_text(encoding="utf-8")))
+    except CheckFailure as error:
+        raise SystemExit(f"FAIL identity vectors: {error}")
     print("ok   identity vectors (object_ids, aliases, limits, lookup, capabilities, source_records, redirects, identity_records)")
     raise SystemExit(0)

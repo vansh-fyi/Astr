@@ -29,6 +29,17 @@ import re
 import sys
 from pathlib import Path
 
+
+class CheckFailure(AssertionError):
+    """A fixture check failed. Raised by require(), never by a bare assert, so `python -O` cannot disable it."""
+
+
+def require(condition, message="check failed"):
+    """Fail loudly when `condition` is false. Unlike `assert` it also runs under `python -O`."""
+    if not condition:
+        raise CheckFailure(message)
+
+
 ROOT = Path(__file__).resolve().parent.parent
 VECTORS = ROOT / "docs/data/catalogue-identity-vectors.json"
 
@@ -191,7 +202,7 @@ def fixture_doc(runs, low_end):
 
 
 def run_checks():
-    """Run the positive and negative fixtures; raise AssertionError on any surprise."""
+    """Run the positive and negative fixtures; raise CheckFailure on any surprise."""
     positives = {
         "physical iOS profile run": (fixture_doc([fixture_run("ios", "profile", "mainstream")], "not-measured"), "partial"),
         "physical Android release run with low-end reference":
@@ -203,7 +214,7 @@ def run_checks():
     }
     for name, (doc, expected) in positives.items():
         state, problems = classify(doc)
-        assert state == expected, f"positive fixture '{name}' classified {state} ({problems}), expected {expected}"
+        require(state == expected, f"positive fixture '{name}' classified {state} ({problems}), expected {expected}")
         print(f"accept {name}: {state}")
 
     def negative(mutate, field_name):
@@ -239,9 +250,9 @@ def run_checks():
     }
     for name, (doc, field_name) in negatives.items():
         state, problems = classify(copy.deepcopy(doc))
-        assert state == "invalid", f"negative fixture '{name}' was not rejected (state {state})"
+        require(state == "invalid", f"negative fixture '{name}' was not rejected (state {state})")
         named = [p for p in problems if field_name in p]
-        assert named, f"negative fixture '{name}' rejected without naming {field_name}: {problems}"
+        require(named, f"negative fixture '{name}' rejected without naming {field_name}: {problems}")
         print(f"reject {name}: {named[0]}")
     bucket_gate_fixtures()
     print("ok   capacity validator (fixtures)")
@@ -488,7 +499,7 @@ def fixture_gate(filled):
 
 
 def bucket_gate_fixtures():
-    """Positive and negative bucket-gate fixtures; raise AssertionError on any surprise."""
+    """Positive and negative bucket-gate fixtures; raise CheckFailure on any surprise."""
     positives = {
         "bucket gate, every field null": (fixture_gate(False), "open"),
         "bucket gate, every field filled": (fixture_gate(True), "recorded"),
@@ -500,7 +511,7 @@ def bucket_gate_fixtures():
     positives["bucket gate, half filled"] = (half, "partial")
     for name, (doc, expected) in positives.items():
         state, problems = gate_problems(doc)
-        assert state == expected, f"positive fixture '{name}' classified {state} ({problems}), expected {expected}"
+        require(state == expected, f"positive fixture '{name}' classified {state} ({problems}), expected {expected}")
         print(f"accept {name}: {state}")
 
     typed = fixture_gate(True)
@@ -522,9 +533,9 @@ def bucket_gate_fixtures():
     }
     for name, (doc, field_name) in negatives.items():
         state, problems = gate_problems(copy.deepcopy(doc))
-        assert state == "invalid", f"negative fixture '{name}' was not rejected (state {state})"
+        require(state == "invalid", f"negative fixture '{name}' was not rejected (state {state})")
         named = [p for p in problems if field_name in p]
-        assert named, f"negative fixture '{name}' rejected without naming {field_name}: {problems}"
+        require(named, f"negative fixture '{name}' rejected without naming {field_name}: {problems}")
         print(f"reject {name}: {named[0]}")
 
 
@@ -542,7 +553,11 @@ def main(argv=None):
         parser.error("give --check, --measurements FILE, --budget FILE or --bucket-gate FILE")
     code = 0
     if args.check:
-        run_checks()
+        try:
+            run_checks()
+        except CheckFailure as error:
+            print(f"FAIL capacity validator: {error}", file=sys.stderr)
+            return 1
     if args.measurements:
         code = max(code, emit_measurements(args.measurements, args.allow_missing))
     if args.budget:
