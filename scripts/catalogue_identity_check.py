@@ -9,6 +9,7 @@ Run with --check.
 """
 import argparse
 import json
+import re
 from pathlib import Path
 
 from astr_catalogue_paths import normalise
@@ -177,6 +178,55 @@ def check_capability_profiles(suite):
     assert centre["validity"]["note"] == "centre point only", "centre point profile must say centre point only"
 
 
+# ----------------------------------------------------------------------------- source records
+
+MATRIX_PATH = Path(__file__).resolve().parent.parent / "docs/data/catalogue-source-matrix.json"
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+# Matrix rights statuses that must never be the attribution of a fixture.
+UNCLEARED_STATUSES = ("candidate-not-adopted", "live-only-uncleared")
+
+
+def licence_token(text):
+    """Lower-case and strip non-alphanumerics, so CC-BY-SA-4.0 matches 'CC-BY-SA-4.0 license'."""
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def source_record_is_valid(record):
+    """Same rules as SourceRecord.tryCreate: no empty licence, attribution, release or upstream id; 64 lowercase hex."""
+    for key in ("upstream_id", "release", "licence_ref", "attribution_ref"):
+        if not isinstance(record.get(key), str) or not record[key].strip():
+            return False
+    return bool(SHA256_RE.match(record.get("sha256", "")))
+
+
+def check_source_records(objects, matrix):
+    """Each fixture source record must agree with the cleared rights-matrix row it cites (D-14)."""
+    rows = {source["id"]: source for source in matrix["sources"]}
+    seen = 0
+    for o in objects:
+        records = o.get("source_records")
+        assert isinstance(records, list), f"{o['id']}: source_records must be a list (empty when there is no upstream record)"
+        if not records:
+            assert o.get("provenance_note"), f"{o['id']}: no source records needs a provenance_note"
+        for record in records:
+            label = f"{o['id']} source record {record.get('upstream_id')!r}"
+            assert source_record_is_valid(record), f"{label}: empty licence, attribution, release, upstream id or bad sha256"
+            assert record["namespace"] in NAMESPACES, f"{label}: unknown namespace"
+            assert record["retrieved_at"].endswith("Z"), f"{label}: retrieved_at must be UTC"
+            ref = record["attribution_ref"]
+            assert ref in rows, f"{label}: attribution_ref {ref!r} is not a rights-matrix source id"
+            row = rows[ref]
+            assert not row["rights_status"].startswith(UNCLEARED_STATUSES), f"{label}: {ref} is {row['rights_status']}, never a fixture attribution"
+            assert row["rights_status"].startswith("cleared"), f"{label}: {ref} is not cleared ({row['rights_status']})"
+            assert record["release"] == row["release"], f"{label}: release {record['release']!r} != matrix {row['release']!r}"
+            pins = row.get("pins", {})
+            assert pins.get(record.get("file")) == record["sha256"], f"{label}: sha256 does not equal the matrix pin for {record.get('file')!r}"
+            assert licence_token(record["licence_ref"]) in licence_token(row["stated_licence"]), (
+                f"{label}: licence_ref {record['licence_ref']!r} is not the licence the matrix states")
+            seen += 1
+    assert seen >= 2, "the M31 and M45 cleared fixtures must carry source records"
+
+
 # ----------------------------------------------------------------------------- lookup
 
 FIXTURE_PREFIX = "1FXT"
@@ -287,6 +337,7 @@ def check_vectors(vectors):
     check_known_gaps(vectors["known_gaps"])
     check_capability_profiles(vectors["capability_profiles"])
     check_lookup(vectors["lookup"], frozenset(vectors["capability_profiles"]["profiles"]))
+    check_source_records(vectors["lookup"]["objects"], json.loads(MATRIX_PATH.read_text(encoding="utf-8")))
 
 
 if __name__ == "__main__":
@@ -296,5 +347,5 @@ if __name__ == "__main__":
     if not args.check:
         parser.error("--check is required")
     check_vectors(json.loads(VECTORS_PATH.read_text(encoding="utf-8")))
-    print("ok   identity vectors (object_ids, aliases, limits, lookup, capabilities)")
+    print("ok   identity vectors (object_ids, aliases, limits, lookup, capabilities, source_records)")
     raise SystemExit(0)
