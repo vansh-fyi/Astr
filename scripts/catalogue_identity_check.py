@@ -468,6 +468,180 @@ def check_redirects(suite, profile_names=frozenset()):
     assert not any(c["expect"] == "not_found" and "fault" in c for c in cases), "a malformed chain is never a miss"
 
 
+# ----------------------------------------------------------------------------- identity records
+
+RECORD_KEYS = {"v", "id", "family", "name", "aliases"}
+ALIAS_KEYS = {"ns", "text"}
+FAMILIES = {"star", "deepSky", "solarSystem", "smallBody", "artificialSatellite", "constellation"}
+PROVIDER_NAMESPACES = {"sbdb", "gaia_dr3", "norad", "satcat"}
+
+
+def record_size(record):
+    """UTF-8 length of the compact serialisation; key order does not change the size."""
+    return len(json.dumps(record, separators=(",", ":"), sort_keys=True, ensure_ascii=False).encode("utf-8"))
+
+
+def record_alias_fits(ns, text):
+    return bool(ns) and bool(text) and max(len(ns.encode("utf-8")), len(text.encode("utf-8"))) <= LIMITS["identity_record_alias_max_bytes"]
+
+
+def validate_record(object_id, family, name, aliases):
+    """Same rules as IdentityRecord._validated. Returns (record dict, None) or (None, reason)."""
+    if not name:
+        return None, "name_empty"
+    if len(name.encode("utf-8")) > LIMITS["identity_record_name_max_bytes"]:
+        return None, "name_too_long"
+    if len(aliases) > LIMITS["identity_record_max_aliases"]:
+        return None, "too_many_aliases"
+    if parse_object_id(object_id) == "device" and not any(a["ns"] in PROVIDER_NAMESPACES for a in aliases):
+        return None, "device_needs_provider_alias"
+    record = {"v": 1, "id": object_id, "family": family, "name": name, "aliases": aliases}
+    if record_size(record) > LIMITS["identity_record_max_bytes"]:
+        return None, "record_too_large"
+    return record, None
+
+
+def create_record(object_id, family, name, aliases):
+    """Same rules as IdentityRecord.tryCreate: drop unfit and repeated aliases, keep the first 8, then validate."""
+    if parse_object_id(object_id) is None:
+        return None, "bad_id"
+    kept = []
+    for alias in aliases:
+        if len(kept) >= LIMITS["identity_record_max_aliases"]:
+            break
+        if not record_alias_fits(alias["ns"], alias["text"]) or alias in kept:
+            continue
+        kept.append({"ns": alias["ns"], "text": alias["text"]})
+    return validate_record(object_id, family, name, kept)
+
+
+def record_from_json(raw):
+    """Same rules as IdentityRecord.fromJson: strict, never repairs. Returns (record dict, None) or (None, reason)."""
+    if not isinstance(raw, dict):
+        return None, "wrong_type"
+    if set(raw) != RECORD_KEYS:
+        return None, "unknown_key" if set(raw) > RECORD_KEYS else "missing_key"
+    if not isinstance(raw["id"], str) or not isinstance(raw["family"], str) or not isinstance(raw["name"], str) or not isinstance(raw["aliases"], list):
+        return None, "wrong_type"
+    if raw["v"] != 1 or isinstance(raw["v"], bool):
+        return None, "bad_version"
+    if parse_object_id(raw["id"]) is None:
+        return None, "bad_id"
+    if raw["family"] not in FAMILIES:
+        return None, "bad_family"
+    if len(raw["aliases"]) > LIMITS["identity_record_max_aliases"]:
+        return None, "too_many_aliases"
+    aliases = []
+    for alias in raw["aliases"]:
+        if not isinstance(alias, dict):
+            return None, "wrong_type"
+        if set(alias) != ALIAS_KEYS:
+            return None, "unknown_key" if set(alias) > ALIAS_KEYS else "missing_key"
+        if not isinstance(alias["ns"], str) or not isinstance(alias["text"], str):
+            return None, "wrong_type"
+        if not record_alias_fits(alias["ns"], alias["text"]):
+            return None, "alias_too_long"
+        if alias in aliases:
+            return None, "duplicate_alias"
+        aliases.append(alias)
+    return validate_record(raw["id"], raw["family"], raw["name"], aliases)
+
+
+def read_record(table, record, survivor=None):
+    """Same rules as IdentityRecordResolver.read, over the redirects table."""
+    resolution = resolve_redirect(table, record["id"])
+    if resolution["kind"] == "final":
+        if resolution["id"] == record["id"]:
+            return {"outcome": "current"}
+        other = survivor if survivor is not None and survivor["id"] == resolution["id"] else None
+        rewritten, _ = create_record(
+            resolution["id"], (other or record)["family"], (other or record)["name"],
+            (other["aliases"] if other else []) + record["aliases"])
+        if rewritten is None:
+            return {"outcome": "unreadable", "fault": None}
+        return {"outcome": "rewritten", "record_id": rewritten["id"], "name": rewritten["name"], "aliases": rewritten["aliases"]}
+    if resolution["kind"] == "split":
+        return {"outcome": "split", "targets": resolution["targets"]}
+    if resolution["kind"] == "retired":
+        return {"outcome": "retired", "name": record["name"], "reason": resolution["reason"]}
+    return {"outcome": "unreadable", "fault": resolution["fault"]}
+
+
+def case_record(spec):
+    """Vector record input to a record dict (long text is {"repeat", "count"})."""
+    return {"id": spec["id"], "family": spec["family"], "name": resolve_input(spec["name"]),
+            "aliases": [{"ns": a["ns"], "text": resolve_input(a["text"])} for a in spec["aliases"]]}
+
+
+def check_identity_records(suite, redirects_suite):
+    limits = suite["limits"]
+    assert limits == {"max_bytes": LIMITS["identity_record_max_bytes"], "max_aliases": LIMITS["identity_record_max_aliases"],
+                      "alias_max_bytes": LIMITS["identity_record_alias_max_bytes"], "name_max_bytes": LIMITS["identity_record_name_max_bytes"]}, \
+        "identity_records limits drifted from the shared limits"
+    assert set(suite["provider_namespaces"]) == PROVIDER_NAMESPACES, "provider namespaces drifted"
+    ids = set()
+    for case in suite["create_cases"]:
+        label = case["id"]
+        assert label not in ids, f"{label}: duplicate case id"
+        ids.add(label)
+        spec = case_record(case["input"])
+        assert spec["id"] == "sirius" or spec["id"][1:4] == "FXT", f"{label}: fixture ids carry FXT in positions 2-4"
+        record, reason = create_record(spec["id"], spec["family"], spec["name"], spec["aliases"])
+        if case["expect"] == "rejected":
+            assert record is None, f"{label}: expected rejection, got a record"
+            assert reason == case["reason"], f"{label}: expected {case['reason']}, got {reason}"
+            if "size" in case:
+                full = {"v": 1, "id": spec["id"], "family": spec["family"], "name": spec["name"], "aliases": spec["aliases"][:8]}
+                assert record_size(full) == case["size"], f"{label}: unbounded size is {record_size(full)}, vector says {case['size']}"
+            continue
+        assert record is not None, f"{label}: expected a record, rejected as {reason}"
+        assert len(record["aliases"]) == case["alias_count"], f"{label}: expected {case['alias_count']} aliases, got {len(record['aliases'])}"
+        assert set(record) == RECORD_KEYS, f"{label}: a record carries exactly five keys"
+        if "json" in case:
+            assert record == case["json"], f"{label}: serialised form differs"
+        if "size" in case:
+            assert record_size(record) == case["size"], f"{label}: size {record_size(record)} != {case['size']}"
+        if "max_size" in case:
+            assert record_size(record) <= case["max_size"], f"{label}: size over {case['max_size']}"
+        assert record_size(record) <= LIMITS["identity_record_max_bytes"], f"{label}: over the record cap"
+        if "first_alias" in case:
+            assert record["aliases"][0]["text"] == case["first_alias"], f"{label}: wrong first alias"
+        if "last_alias" in case:
+            assert record["aliases"][-1]["text"] == case["last_alias"], f"{label}: wrong last alias"
+    for case in suite["json_cases"]:
+        label = case["id"]
+        record, reason = record_from_json(case["json"])
+        if case["expect"] == "accepted":
+            assert record is not None, f"{label}: expected acceptance, rejected as {reason}"
+        else:
+            assert record is None, f"{label}: expected rejection"
+            assert reason == case["reason"], f"{label}: expected {case['reason']}, got {reason}"
+    table = build_redirect_table(redirects_suite["table"])
+    for case in suite["read_cases"]:
+        label = case["id"]
+        record, reason = create_record(**{k: v for k, v in case_record(case["record"]).items() if k != "id"}, object_id=case["record"]["id"])
+        assert record is not None, f"{label}: fixture record rejected ({reason})"
+        survivor = None
+        if "survivor" in case:
+            survivor, reason = create_record(**{k: v for k, v in case_record(case["survivor"]).items() if k != "id"}, object_id=case["survivor"]["id"])
+            assert survivor is not None, f"{label}: survivor rejected ({reason})"
+        got = read_record(table, record, survivor)
+        assert got["outcome"] == case["expect"], f"{label}: expected {case['expect']}, got {got['outcome']}"
+        if case["expect"] == "rewritten":
+            assert got["record_id"] == case["record_id"] and got["name"] == case["name"], f"{label}: wrong rewrite"
+            assert got["aliases"] == case["aliases"], f"{label}: wrong aliases"
+        elif case["expect"] == "split":
+            assert got["targets"] == case["targets"], f"{label}: wrong targets"
+        elif case["expect"] == "retired":
+            assert got["name"] == case["name"] and got["reason"] == case["reason"], f"{label}: wrong retired answer"
+        elif case["expect"] == "unreadable":
+            assert got["fault"] == case["fault"], f"{label}: wrong fault"
+    needed = {"hosted_valid", "worst_case_openngc", "name_65_bytes_rejected", "alias_49_bytes_dropped",
+              "device_without_provider_rejected", "device_with_provider_accepted"}
+    assert needed <= ids, f"missing identity record cases: {sorted(needed - ids)}"
+    assert {c["id"] for c in suite["json_cases"]} >= {"json_unknown_key", "json_wrong_type_name", "json_bad_id", "json_nine_aliases"}
+
+
 def check_vectors(vectors):
     assert vectors["schema"] == 1
     check_object_ids(vectors["object_ids"])
@@ -478,6 +652,7 @@ def check_vectors(vectors):
     check_lookup(vectors["lookup"], frozenset(vectors["capability_profiles"]["profiles"]))
     check_source_records(vectors["lookup"]["objects"], json.loads(MATRIX_PATH.read_text(encoding="utf-8")))
     check_redirects(vectors["redirects"], frozenset(vectors["capability_profiles"]["profiles"]))
+    check_identity_records(vectors["identity_records"], vectors["redirects"])
 
 
 if __name__ == "__main__":
@@ -487,5 +662,5 @@ if __name__ == "__main__":
     if not args.check:
         parser.error("--check is required")
     check_vectors(json.loads(VECTORS_PATH.read_text(encoding="utf-8")))
-    print("ok   identity vectors (object_ids, aliases, limits, lookup, capabilities, source_records, redirects)")
+    print("ok   identity vectors (object_ids, aliases, limits, lookup, capabilities, source_records, redirects, identity_records)")
     raise SystemExit(0)

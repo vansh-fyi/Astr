@@ -2201,6 +2201,48 @@
         ],
         "expect": "rejected",
         "reason": "wrong_type"
+      },
+      {
+        "id": "json_duplicate_alias",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "duplicate_alias"
+      },
+      {
+        "id": "json_empty_name",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "name_empty"
       }
     ],
     "read_cases": [
