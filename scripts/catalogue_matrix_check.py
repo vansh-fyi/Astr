@@ -48,6 +48,26 @@ VOCAB_KEYS = (
 )
 
 
+# Coverage statuses that make no claim about a source, so an empty source_refs is honest.
+NO_SOURCE_NEEDED = ("not-measured", "unsupported-by-provider", "no-source-selected")
+
+# Cells whose coverage claim rests on a live provider (SIMBAD) that has no row in the sources
+# section. Naming it would mean adding a source row, which decides a new licence and rights claim,
+# so it is the owner's decision (the matrix cannot invent it). Listed here so the validator rejects
+# every other source-less claim today; remove an entry when its cell names a source.
+PENDING_OWNER_SOURCE_REFS = frozenset({
+    ("stars-bright-core", "name"),
+    ("stars-bright-core", "alias"),
+    ("stars-bright-core", "prefix"),
+})
+
+
+def pending_owner_notes(matrix):
+    """One line per cell that still awaits an owner decision, for the check output."""
+    return [f"family {fid} mode {mode}: coverage claim has no source row (owner decision pending)"
+            for fid, mode in sorted(PENDING_OWNER_SOURCE_REFS)]
+
+
 def is_cleared(status):
     return status.startswith("cleared")
 
@@ -178,6 +198,18 @@ def validate(matrix):
                 problems.append(f"{where}: an uncleared cell cannot use route {cell['route']} (D-01)")
             if cell["coverage_status"] == "no-source-selected" and cell["route"] != "not-used":
                 problems.append(f"{where}: no-source-selected must have route not-used")
+            # A cell must agree with the source rows it cites (a core route needs a rights claim, a
+            # coverage claim names a source, the cell route is the route its sources record).
+            if cell["route"] in ("core", "static-blocks") and cell["rights_status"] == "not-used":
+                problems.append(f"{where}: route {cell['route']} cannot carry rights_status not-used")
+            if cell["coverage_status"] not in NO_SOURCE_NEEDED and not cell["source_refs"]:
+                if (fid, mode) not in PENDING_OWNER_SOURCE_REFS:
+                    problems.append(f"{where}: coverage_status {cell['coverage_status']} names no source (source_refs is empty)")
+            elif (fid, mode) in PENDING_OWNER_SOURCE_REFS:
+                problems.append(f"{where}: no longer lacks a source; remove it from PENDING_OWNER_SOURCE_REFS")
+            mismatched = [ref for ref in cell["source_refs"] if by_id[ref]["route"] != cell["route"]]
+            if mismatched:
+                problems.append(f"{where}: route {cell['route']} differs from the recorded route of {', '.join(mismatched)}")
     missing_families = [fid for fid in DECLARED_FAMILIES if fid not in seen_families]
     extra_families = [fid for fid in seen_families if fid not in DECLARED_FAMILIES]
     if missing_families or extra_families:
@@ -529,6 +561,8 @@ def main():
     if args.check_mdx:
         print(OK_MDX_LINE)
     if args.check:
+        for note in pending_owner_notes(matrix):
+            print(f"note {note}", file=sys.stderr)
         print(OK_LINE)
 
 

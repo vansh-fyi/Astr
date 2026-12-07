@@ -741,7 +741,7 @@
       "id": "solar-system",
       "cells": {
         "exact": {
-          "route": "core",
+          "route": "not-used",
           "coverage_status": "not-measured",
           "rights_status": "not-used",
           "source_refs": [
@@ -750,7 +750,7 @@
           "evidence_ref": "docs/catalogue-spec.md section 2 (Solar system): the identity source for planets, dwarf planets and moons is not selected and no named probe exists for exact; the planetary kernel is an app asset recorded in NOTICE, not a catalogue source"
         },
         "name": {
-          "route": "core",
+          "route": "not-used",
           "coverage_status": "not-measured",
           "rights_status": "not-used",
           "source_refs": [
@@ -759,7 +759,7 @@
           "evidence_ref": "docs/catalogue-spec.md section 2 (Solar system): the identity source for planets, dwarf planets and moons is not selected and no named probe exists for name; the planetary kernel is an app asset recorded in NOTICE, not a catalogue source"
         },
         "alias": {
-          "route": "core",
+          "route": "not-used",
           "coverage_status": "not-measured",
           "rights_status": "not-used",
           "source_refs": [
@@ -768,7 +768,7 @@
           "evidence_ref": "docs/catalogue-spec.md section 2 (Solar system): the identity source for planets, dwarf planets and moons is not selected and no named probe exists for alias; the planetary kernel is an app asset recorded in NOTICE, not a catalogue source"
         },
         "prefix": {
-          "route": "core",
+          "route": "not-used",
           "coverage_status": "not-measured",
           "rights_status": "not-used",
           "source_refs": [
@@ -777,7 +777,7 @@
           "evidence_ref": "docs/catalogue-spec.md section 2 (Solar system): the identity source for planets, dwarf planets and moons is not selected and no named probe exists for prefix; the planetary kernel is an app asset recorded in NOTICE, not a catalogue source"
         },
         "typo": {
-          "route": "core",
+          "route": "not-used",
           "coverage_status": "not-measured",
           "rights_status": "not-used",
           "source_refs": [
