@@ -11,6 +11,7 @@ import copy
 import json
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -50,6 +51,14 @@ class CellRules(unittest.TestCase):
 
         self.assertEqual(self.problems(blank), [])
 
+    def test_no_cell_awaits_an_owner_source_decision(self):
+        self.assertEqual(set(check.PENDING_OWNER_SOURCE_REFS), set())
+
+    def test_the_bright_star_live_cells_name_the_simbad_row(self):
+        for mode in ("name", "alias", "prefix"):
+            self.assertEqual(cell(MATRIX, "stars-bright-core", mode)["source_refs"], ["simbad"])
+        self.assertEqual(cell(MATRIX, "stars-bright-core", "typo")["coverage_status"], "unsupported-by-provider")
+
     def test_the_pending_owner_cells_are_the_only_source_less_claims(self):
         sourceless = {
             (family["id"], mode)
@@ -60,8 +69,13 @@ class CellRules(unittest.TestCase):
         self.assertEqual(sourceless, set(check.PENDING_OWNER_SOURCE_REFS))
 
     def test_a_stale_pending_entry_is_rejected(self):
-        found = self.problems(lambda m: cell(m, "stars-bright-core", "name").update(source_refs=["hipparcos-i239"], route="core"))
+        with mock.patch.object(check, "PENDING_OWNER_SOURCE_REFS", frozenset({("stars-bright-core", "name")})):
+            found = self.problems(lambda m: None)
         self.assertTrue(any("remove it from PENDING_OWNER_SOURCE_REFS" in p for p in found), found)
+
+    def test_a_source_less_claim_is_rejected_when_not_listed(self):
+        found = self.problems(lambda m: cell(m, "stars-bright-core", "name").update(source_refs=[]))
+        self.assertTrue(any("stars-bright-core mode name" in p and "names no source" in p for p in found), found)
 
 
 class ClaimScan(unittest.TestCase):

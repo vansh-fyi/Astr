@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "as_of": "2026-12-06",
+  "as_of": "2026-12-07",
   "label": "Phase 12 matrix. Prototype and candidate rows are not adopted.",
   "vocab": {
     "rights_status": [
@@ -472,6 +472,46 @@
       "note": "Discovery adapter candidate for small bodies. Derived alias indexes are uncleared (D-01); app limits, caching and attribution are unconfirmed."
     },
     {
+      "id": "simbad",
+      "name": "SIMBAD astronomical database (CDS, Strasbourg)",
+      "release": "live service, no release pin",
+      "stated_licence": "none found for redistribution: no licence for redistributing SIMBAD data was found; the pages read ask for an acknowledgement and the app does not bundle or redistribute SIMBAD data",
+      "evidence": [
+        {
+          "url": "https://simbad.cds.unistra.fr/guide/",
+          "retrieved": "2026-12-07",
+          "note": "SIMBAD guide and policy page; no redistribution licence found"
+        },
+        {
+          "url": "https://cdsxmatch.cds.unistra.fr/xmatch/doc/simbad-ack.html",
+          "retrieved": "2026-12-07",
+          "note": "acknowledgement page: an acknowledgement is requested, not mandated; recommended citation Wenger et al., 2000, A&AS, 143, 9, The SIMBAD astronomical database"
+        },
+        {
+          "doc": "docs/catalogue-search-feasibility.md bounded live probes: exact NAME Sirius returned one row, prefix NAME Siri% returned six aliases for three objects, literal Siriuss did not match and gives no typo correction (probes simbad-exact and simbad-prefix in docs/data/catalogue-search-feasibility.json)",
+          "retrieved": "2026-10-10"
+        },
+        {
+          "doc": "docs/catalogue-d0-report.md: SIMBAD cannot stand in for Gaia (3 of 200 random Gaia DR3 identifiers recognised); section on unverified limits cites SIMBAD guidance of about six to eight queries per second per address from third-party documentation only",
+          "retrieved": "2026-10-10"
+        }
+      ],
+      "attribution_text": "This research has made use of the SIMBAD database, operated at CDS, Strasbourg, France. Recommended citation: Wenger et al., 2000, A&AS, 143, 9, The SIMBAD astronomical database. The acknowledgement is requested, not mandated.",
+      "obligations": [
+        "credit",
+        "not-established"
+      ],
+      "route": "live-only",
+      "rights_status": "live-only-uncleared",
+      "status_label": "candidate",
+      "request_status": "drafted-unsent",
+      "request_ref": "Discovery-provider and alias-index questions (draft, not sent)",
+      "request_destination": "CDS Strasbourg for SIMBAD (confirm the current contact)",
+      "request_note": "No dedicated SIMBAD draft; recorded drafted-unsent through the generic CDS wording of the discovery-provider draft only. The owner sent no request.",
+      "gate": "G1",
+      "note": "Live-only provider queried at runtime for bright-star name, alias and prefix lookups; the app does not bundle or redistribute SIMBAD data and bundling is not cleared. Rate guidance of about six queries per second per address, with a temporary IP block of roughly an hour if exceeded, comes from third-party documentation and is close to the six to eight per second already cited in the D0 report: confirm on the SIMBAD page before shipping. Evidence shows exact, prefix and no typo correction on a bounded sample; typo coverage is not claimed and SIMBAD cannot stand in for Gaia."
+    },
+    {
       "id": "jpl-planetary-kernel",
       "name": "JPL planetary ephemeris kernel (DE442s)",
       "release": "de442s.bsp, 32,701,440 bytes (as recorded in NOTICE)",
@@ -541,21 +581,27 @@
           "route": "live-only",
           "coverage_status": "demonstrated-on-sample",
           "rights_status": "live-only-uncleared",
-          "source_refs": [],
+          "source_refs": [
+            "simbad"
+          ],
           "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: SIMBAD literal NAME Sirius returned one row (2026-10-10, probe simbad-exact in docs/data/catalogue-search-feasibility.json); a live provider probe, not the Hipparcos core"
         },
         "alias": {
           "route": "live-only",
           "coverage_status": "documented-not-tested",
           "rights_status": "live-only-uncleared",
-          "source_refs": [],
+          "source_refs": [
+            "simbad"
+          ],
           "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, SIMBAD and Sesame: named stars and fixed-object aliases are documented; the prefix probe returned six aliases for three object IDs but alias coverage was not tested"
         },
         "prefix": {
           "route": "live-only",
           "coverage_status": "demonstrated-on-sample",
           "rights_status": "live-only-uncleared",
-          "source_refs": [],
+          "source_refs": [
+            "simbad"
+          ],
           "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: SIMBAD prefix NAME Siri%, TOP 6, returned six aliases for three internal object IDs (probe simbad-prefix in docs/data/catalogue-search-feasibility.json)"
         },
         "typo": {
@@ -944,7 +990,7 @@
       "id": "G1",
       "name": "source rights",
       "state_at_phase_12_close": "open",
-      "recorded": "Rights register complete for 17 sources. Every uncleared source is live-only and its request is drafted and unsent. Nothing has been sent to any provider.",
+      "recorded": "Rights register complete for 18 sources. Every uncleared source is live-only and its request is drafted and unsent. Nothing has been sent to any provider.",
       "owner_pending": "Owner reviews and sends the drafts in docs/catalogue-source-questions.md from their own identity, then records each reply in the matrix. The optional ESA confirmation is non-gating."
     },
     {

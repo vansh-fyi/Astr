@@ -51,15 +51,11 @@ VOCAB_KEYS = (
 # Coverage statuses that make no claim about a source, so an empty source_refs is honest.
 NO_SOURCE_NEEDED = ("not-measured", "unsupported-by-provider", "no-source-selected")
 
-# Cells whose coverage claim rests on a live provider (SIMBAD) that has no row in the sources
-# section. Naming it would mean adding a source row, which decides a new licence and rights claim,
-# so it is the owner's decision (the matrix cannot invent it). Listed here so the validator rejects
-# every other source-less claim today; remove an entry when its cell names a source.
-PENDING_OWNER_SOURCE_REFS = frozenset({
-    ("stars-bright-core", "name"),
-    ("stars-bright-core", "alias"),
-    ("stars-bright-core", "prefix"),
-})
+# Cells whose coverage claim legitimately has no source row yet, awaiting an owner decision. It is
+# empty now: the three bright-star cells (name, alias, prefix) name the simbad row. A new entry
+# must be added here on purpose; the validator rejects every other source-less claim and rejects a
+# stale entry whose cell now names a source.
+PENDING_OWNER_SOURCE_REFS = frozenset()
 
 
 def pending_owner_notes(matrix):

@@ -75,4 +75,5 @@ Generated from [catalogue-source-matrix.json](data/catalogue-source-matrix.json)
 | JPL Solar System Dynamics (only for bundled orbits) | JPL SSD contact page (confirm the current data/API contact) | `jpl-sbdb` | drafted-unsent | G1 | none |
 | CelesTrak (only for published elements) | CelesTrak webmaster page (confirm the current contact) | `celestrak` | drafted-unsent | G1 | none |
 | Discovery-provider and alias-index questions (draft, not sent) | IMCCE SsODNet (confirm the current contact) | `quaero-ssodnet` | drafted-unsent | G1 | none |
+| Discovery-provider and alias-index questions (draft, not sent) | CDS Strasbourg for SIMBAD (confirm the current contact) | `simbad` | drafted-unsent | G1 | No dedicated SIMBAD draft; recorded drafted-unsent through the generic CDS wording of the discovery-provider draft only. The owner sent no request. |
 <!-- catalogue-matrix:requests:end -->
