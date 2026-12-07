@@ -81,7 +81,7 @@ PINS = {
     "NGC.csv": "840fe0c9ee1332e551b2e722a0e92726cd7b157914a3d2177602832aadd3aa9e",
     "addendum.csv": "1d8f0914e643ada325a5a94d88d8fefad6a4937a2f77cc34f21483af22b11983",
 }
-FORBIDDEN_OUTPUT_DIRS = ("assets", "lib", "test", "website")  # the shipped or tracked source trees
+SQLITE_MAGIC = b"SQLite format 3\x00"
 TIMING_SEED = 20261206
 TIMING_QUERIES = 2000
 PAIR_NOTE = ("distinct_alias_strings counts distinct raw alias strings; alias_object_pairs counts (alias key, object) "
@@ -252,12 +252,40 @@ def arithmetic_problems(record):
 # ----------------------------------------------------------------------------- core
 
 def refuse_shipped_path(path):
-    """The prototype core must never be written into a shipped or tracked source tree (T-12-06)."""
+    """The prototype core must live outside the repository and may only replace a SQLite file (T-12-06).
+
+    A denylist of source trees missed the ledger, docs and scripts, and `write_core` unlinks the
+    destination first, so the guard is inverted: nothing inside the repository, and nothing that
+    already exists and is not a SQLite database.
+    """
     resolved = Path(path).expanduser().resolve()
-    for name in FORBIDDEN_OUTPUT_DIRS:
-        root = (REPO / name).resolve()
-        if resolved == root or root in resolved.parents:
-            raise ProbeError(f"refusing to write the prototype core under {name}/: {resolved}", 2)
+    if resolved == REPO or REPO in resolved.parents:
+        raise ProbeError(f"the prototype core must live outside the repository: {resolved}", 2)
+    if resolved.is_dir():
+        raise ProbeError(f"refusing to replace a directory with the prototype core: {resolved}", 2)
+    if resolved.exists() and resolved.stat().st_size > 0:  # an empty file loses nothing
+        with resolved.open("rb") as handle:
+            magic = handle.read(len(SQLITE_MAGIC))
+        if magic != SQLITE_MAGIC:
+            raise ProbeError(f"refusing to replace a file that is not a SQLite database: {resolved}", 2)
+
+
+def refuse_record_path(path, core_out):
+    """The record is JSON written over an earlier record only, never over another file."""
+    resolved = Path(path).expanduser().resolve()
+    if resolved.suffix != ".json":
+        raise ProbeError(f"the record path must end in .json: {resolved}", 2)
+    if resolved == Path(core_out).expanduser().resolve():
+        raise ProbeError("the record and the prototype core cannot be the same file", 2)
+    if resolved.is_dir():
+        raise ProbeError(f"the record path is a directory: {resolved}", 2)
+    if resolved.exists():
+        try:
+            earlier = json.loads(resolved.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            earlier = None
+        if not isinstance(earlier, dict) or earlier.get("label") != LABEL:
+            raise ProbeError(f"refusing to overwrite a file that is not a core probe record: {resolved}", 2)
 
 
 def sexagesimal(text, hours):
@@ -504,6 +532,7 @@ def bright_input(args):
 def run_build(args):
     core_out = Path(args.core_out) if args.core_out else Path(inputs_dir(args)) / "astr-core-prototype.db"
     refuse_shipped_path(core_out)  # before any read or write
+    refuse_record_path(args.record, core_out)
     derived, rows, targets = derive(Path(inputs_dir(args)))
     stars, bright = (), {"included": False, "reason": BRIGHT_ABSENT_REASON}
     if args.bright_stars:  # validated in full before anything is written; an invalid file is never partly used
@@ -585,7 +614,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=DESCRIPTION, epilog=EPILOG, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--inputs", help="directory with the owner-staged inputs (default ${ASTR_D0_INPUTS:-/tmp/astr-d0})")
     parser.add_argument("--check", action="store_true", help="re-derive the deterministic fields and compare with the record")
-    parser.add_argument("--core-out", help="prototype core path (default <inputs>/astr-core-prototype.db); refused under assets/, lib/, test/ and website/")
+    parser.add_argument("--core-out", help="prototype core path (default <inputs>/astr-core-prototype.db); refused inside the repository or over any file that is not a SQLite database")
     parser.add_argument("--record", type=Path, default=DEFAULT_RECORD, help="record path (default docs/data/catalogue-core-probe.json)")
     parser.add_argument("--bright-stars", help="owner-supplied bright-stars.csv (header hip,ra_deg,dec_deg,vmag); validated strictly, never partly used")
     parser.add_argument("--bright-stars-retrieved", help="YYYY-MM-DD the owner retrieved the file (default: the file's modification date, recorded as such)")
