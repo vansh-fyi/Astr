@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../features/catalog/data/legacy/legacy_route_id.dart';
 import '../../features/catalog/presentation/screens/catalog_screen.dart';
 import '../../features/catalog/presentation/screens/object_detail_screen.dart';
 import '../../features/dashboard/presentation/home_screen.dart';
@@ -129,7 +130,7 @@ GoRouter goRouter(Ref ref) {
                   GoRoute(
                     path: ':objectId',
                     pageBuilder: (BuildContext context, GoRouterState state) {
-                      final String objectId = state.pathParameters['objectId']!;
+                      final String objectId = routeObjectKey(state.pathParameters['objectId']!);
                       return MaterialPage(
                         child: ObjectDetailScreen(objectId: objectId),
                       );
