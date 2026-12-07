@@ -280,6 +280,93 @@ Tests: `test/features/catalog/presentation/providers/object_input_state_test.dar
 
 **Recovery and Retry.** A recovered result is a new envelope or state, never `copyWith`, which cannot clear a reason. Weather Retry is `WeatherNotifier.refresh`, which keeps the repository's per-location deduplication and its provider-side backoff but skips a transport wait (see "Reconnect recovery" under "Updates and recovery"). Zone Retry is `VisibilityNotifier.retry`: it keeps the current limitation until the answer arrives, the zone repository shares one in-flight request per cell, and a later place still wins. `hourlyForecastProvider` derives from `weatherForecastProvider`, so all weather consumers share one request per change. A non-cache weather repository keeps its own failure reason; it is no longer reported as an unsupported request. Tests: `test/features/dashboard/presentation/providers/weather_provider_test.dart`, `sky_verdict_provider_test.dart`, `visibility_race_test.dart`.
 
+### Catalogue identity and lookup contract (Phase 12)
+
+Phase 12 delivered the identity, lookup, redirect, record, capability and migration contracts as code and shared fixtures behind the unchanged `ICatalogRepository`; no screen changed. The types are in `lib/features/catalog/domain/identity/` and the seed adapter is in `lib/features/catalog/data/legacy/`. The Dart tests and `scripts/catalogue_identity_check.py` read one file, `docs/data/catalogue-identity-vectors.json`, so the two languages fail together if one drifts. The repository over local, static and live paths is not built (see "Not built in Phase 12" below).
+
+**1. Lookup states.** `ICatalogLookup` (`resolveId`, `resolveAlias`) answers with the sealed `CatalogLookup`. An outage or an incomplete scope is never a confirmed miss, and ambiguity is never an identity.
+
+| State | Class | Meaning |
+| --- | --- | --- |
+| Resolved | `CatalogResolved` | Exactly one object matched. Carries the `CatalogObject`, its `Provenance` and a `ResolutionFreshness` (current, stale or partial). |
+| Ambiguous | `CatalogAmbiguous` | More than one object could be meant, so none is chosen. At most 50 candidates (`CatalogueLimits.lookupCandidateCap`) with a `truncated` flag. The reason is a shared common name, a split identity, a bare number (at least two namespace choices) or an alias collision. There is no `object` getter: the person picks. |
+| Not found | `CatalogNotFound` | The searched scope holds no match. It carries a `CoverageScope` (source releases, query mode, `complete`, `truncated`). It is a confirmed miss only for a complete, untruncated scope (`isConfirmedMiss`); a typo-mode scope can never be complete. |
+| Unavailable | `CatalogUnavailable` | Outage, timeout, rate limit, denial or a malformed payload. It keeps its `FailureReason` and is never reported as not found. |
+
+There is no pending state: waiting is a UI state, not a lookup result. `ICatalogLookup` does not replace `ICatalogRepository`, and free-text candidate search is not declared in it.
+
+**2. Availability mapping.** `LegacyCatalogLookupAdapter` converts the repository's `DataEnvelope` by an exhaustive switch over `Availability` with no default arm, so a new value fails compilation. An identity the table never minted, or one with no seed slug, is answered as not found in an incomplete scope (release `bundled-seed-v1`) without asking the repository.
+
+| Availability | Lookup result |
+| --- | --- |
+| available | Resolved, current. |
+| partial | Resolved with `ResolutionFreshness.partial` when the envelope has a payload; unavailable (its own reason, else malformed response) when it has none. |
+| stale | Resolved with `ResolutionFreshness.stale`. A payload is required: an envelope that claims data but has none is unavailable, never a miss. |
+| missingCoverage | Not found in an incomplete scope. The seed is a starter set, so its silence is not absence. |
+| confirmedAbsence | Not found in a complete scope (a confirmed miss). |
+| unavailable | Unavailable with the envelope's reason (provider unavailable when it has none). |
+| corrupt | Unavailable with `FailureReason.malformedResponse`, never absence. |
+
+**3. Identity.** An `ObjectId` is 13 canonical Crockford Base32 characters (digits and uppercase letters without I, L, O and U): 62 random bits plus one scope bit, with a first character of 0 to 7. It is opaque (D-08) and never derived from a source key, so a source upgrade, rename or merge cannot change it. It has no integer form, because a 63-bit value does not survive a JavaScript number or a web build. `ObjectId.tryParse` is strict: lowercase text, whitespace, full-width digits, legacy slugs and bare numbers all return null.
+
+The scope model is the owner-approved two-scope model recorded in `docs/data/catalogue-id-decisions.json` (approved 2026-12-07, `scope_model` `two-scope`, ledger of 49 lines):
+
+| Scope | First character | Minted by |
+| --- | --- | --- |
+| Hosted | 0 to 3 | The hosted catalogue through `scripts/catalogue_id_ledger.py`. Never minted on a device. |
+| Device | 4 to 7 | The device (`ObjectId.mintDevice`, secure random) for a live-only object the hosted catalogue does not know. When it later enters a hosted pack, a device-local `MergedInto` redirect maps it to the hosted ID. |
+
+The ledger `docs/data/catalogue-id-ledger.jsonl` is append-only. Each line is canonical JSON (sorted keys, compact separators) and carries `prev`, the SHA-256 of the previous line's bytes, so an edited history or a re-assigned ID is detected. The kinds are `mint`, `bind`, `merge`, `split` and `retire`. The committed genesis ledger holds 34 `mint` and 15 `bind` lines and no merge, split or retire line yet. The permanent redirect table is a projection of the ledger, and the Dart legacy table is generated from it by `scripts/catalogue_id_ledger.py --emit-dart` and never hand-edited.
+
+Namespaces (`AliasNamespace`) are `name`, `messier`, `ngc`, `ic`, `pgc`, `hip`, `gaia_dr3`, `sbdb`, `norad`, `satcat`, `legacy_seed`, `legacy_sqlite_star` and `legacy_sqlite_dso`. Wire text this app version does not recognise decodes to `unknown` and keeps its raw text, so a catalogue that adds a namespace later still loads. A key is only compared inside its own namespace. A `NamespacedAlias` carries the original text, the normalised key, the normaliser version and an optional language; text and key are at most 128 UTF-8 bytes each.
+
+Redirects are exactly three kinds (`IdentityRedirect`): `MergedInto` (the target survives), `SplitInto` (at least two targets) and `Retired` (the source states the identity does not exist). An old identity keeps its redirect permanently: an ID is never re-assigned or removed. `IdentityRedirectResolver` follows merges with cycle detection and an 8-hop cap (8 hops are allowed, 9 fail) and returns `RedirectFinal`, `RedirectSplit`, `RedirectRetired` or `RedirectInvalid` (a cycle or a depth overrun). `RedirectingCatalogLookup` wraps any `ICatalogLookup`:
+- a merged identity answers with its target;
+- a split identity answers `CatalogAmbiguous` with `AmbiguityReason.splitIdentity`, never one guessed target, and needs at least two resolvable targets;
+- a retired identity answers its object with status retired, a stated fact and not a miss (a redirect that retires an object whose record is not retired is unavailable);
+- a cycle or an over-long chain answers `CatalogUnavailable` with a malformed response, never not found.
+
+**4. Identity record.** `IdentityRecord` is the minimal per-device note that outlives Recents eviction (D-15). It is not a published dataset and is never written into a pack or sent in telemetry. It never stores raw search text, a location, a time or any physical or orbital data. Exactly five keys are serialised: `v` (always 1), `id`, `family`, `name` and `aliases`.
+
+| Bound | Value |
+| --- | --- |
+| Display name | 64 UTF-8 bytes (bytes, not characters) |
+| Aliases | At most 8, each namespace and text at most 48 bytes |
+| Serialised record | 512 bytes |
+| Container | 1,000 records, least recently written evicted first, never a record a saved reference points at. This is a proposal (assumption A4) for Phase 15 to confirm. |
+
+`IdentityRecord.fromJson` never repairs: it returns null for anything but a map with exactly the five keys, a wrong type, a bad ID, an unknown family, a version other than 1, an alias list over the cap, or an alias over its bound or repeated. `tryCreate` instead drops empty, oversize and repeated aliases and keeps the first eight. A record for a device-scope ID must carry at least one provider alias (`sbdb`, `gaia_dr3`, `norad` or `satcat`) so a live-only object can be fetched again. Every read goes through the redirects (`IdentityRecordResolver.read`): current, rewritten to the survivor of a merge (the survivor's name and family win, its aliases first), split (kept; the person chooses), retired (the name stays, shown as no longer catalogued) or unreadable (a cycle, an over-long chain or a rewritten record that would be invalid; the stored record is left as it was). Eviction deletes owned payloads only and the record has no payload fields. The container that holds records belongs to Phase 15.
+
+**5. Capabilities and provenance.** `ObjectCapabilities` states all five capabilities of an object: `position`, `riseSet`, `orbit`, `photometry` and `observingWindow` (identity is always present). Each is `CapabilitySupported` with a `ValidityLimit` (validity interval, frame, epoch or a plain note) or `CapabilityUnsupported` with a `CapabilityAbsenceReason`: `noEphemeris`, `noPosition`, `noPhotometry`, `noOrbitSolution`, `notModelledYet`, `familyUnsupported` or `sourceLacksField`. A missing capability is a construction error that holds in a release build, never an implicit false, and an unsupported object stays discoverable and says why. The seed adapter derives its capabilities from what the seed states; that is a placeholder for the per-family models of Phase 16, and it carries no legacy numeric ephemeris key.
+
+Provenance is `SourceRecord` (D-14): namespace, upstream identifier, release, optional URL, retrieval time in UTC, the SHA-256 of the retrieved file (64 lowercase hex characters), a licence reference and an attribution reference naming the row of `docs/data/catalogue-source-matrix.json` that holds the attribution text. `SourceRecord.tryCreate` returns null rather than a record without a licence or attribution reference. `FieldPrecedence` names, per field, the sources in order of precedence; the first source holding a value wins, which says nothing about accuracy. The per-envelope `Provenance` in `lib/core/data/data_envelope.dart` is unchanged.
+
+**6. Legacy boundary.** `LegacyIdTable.genesis` is the permanent map from every legacy identifier to one canonical ID. It holds the 33 bundled seed slugs (`legacy_seed`, including `sirius`, `andromeda`, `andromeda-galaxy` and `pluto`) and the keys of the SQLite star and deep-sky tables (`legacy_sqlite_star`, `legacy_sqlite_dso`) and HIP, Messier and NGC keys. Two legacy objects join only through a stated namespace key, never by position or name, so the constellation `andromeda` and `andromeda-galaxy` stay different objects. `assets/db/astr.db` is not relied on or changed.
+- `LegacyCatalogLookupAdapter` puts the seed behind `ICatalogLookup`, and `catalogLookupProvider` exposes it. No screen consumes it yet.
+- `routeObjectKey` keeps `/catalog/:objectId` accepting legacy slugs and also accepts the canonical ID of any seed-backed object by replacing it with the seed slug. Everything else passes through unchanged, so the repository's own validation still applies, and a star only the SQLite file lists (Polaris) answers missing coverage, never a confirmed absence. It goes away when the real catalogue replaces the seed (Phase 18).
+- `LegacyReferenceMigrator` (through `IReferenceStore`) moves a saved reference from a legacy seed key to its canonical ID, carrying the saved date and metadata. A canonical ID stays as it is, and an identifier it cannot resolve is written back untouched, never dropped. It writes only when at least one reference changed, so a second run is a no-op.
+- Inventory result: no object reference is persisted anywhere in the app today (the Hive prefs, settings, locations, weather and zone boxes, the GetStorage observer and GPS keys, and the SQLite locations table were searched), so the migrator is the boundary for the saved-objects feature that comes later. A saved reference holds an identity, the saved date and caller metadata, and never pins a payload.
+
+**7. Fixtures.** Fixture IDs begin `1FXT` (hosted) or `4FXT` (device) and are not shipped IDs. The names come from `docs/data/catalogue-identity-vectors.json`.
+
+| Fixture | What it is |
+| --- | --- |
+| M31 (Andromeda Galaxy) | OpenNGC row NGC0224 with four aliases: Messier `M 31`, NGC `NGC 224`, PGC `PGC 002557` and the name Andromeda Galaxy. A real row under the stated CC BY-SA 4.0 licence; the core is a prototype. |
+| M45 (Pleiades) | OpenNGC addendum row Mel022 (M=045), a real row. |
+| Eagle Nebula | Real ambiguous common name shared by OpenNGC IC4703 and NGC6611. |
+| Antennae Galaxies | Real ambiguous common name shared by OpenNGC NGC4038 and NGC4039. |
+| IC0011 | Merge: a recorded OpenNGC Dup of NGC0281 (Pacman Nebula). Recorded identity; no source record is committed. |
+| IC0067 | Retired: an OpenNGC NonEx row, where the source states the object does not exist. Recorded identity; no source record is committed. |
+| C/2025 R3 (PANSTARRS) | Recorded identity from `docs/catalogue-d0-report.md` section 2. It carries no orbital elements. |
+| C/2025 R3-A and C/2025 R3-B | Synthetic fragment fixtures derived from the designation grammar; not SBDB records and carrying no orbital elements. |
+| PAN-STARRS | Synthetic. Two synthetic objects share the common name `PAN-STARRS` to exercise ambiguity; there is no real comet data. |
+
+The split targets, the 9-link merge chain, the two-node cycle, the historical M102 merge and the constellation centre point are also synthetic. Comet fixtures carry identity only; no fixture carries orbital elements.
+
+**8. Not built in Phase 12.** The local alias index and search UI, packs and the Recents store (and the identity-record container), per-family position models (Phase 16), object-detail progressive loading, and live provider adapters. The repository over local, static and live paths is still to build (Phases 15 and 18).
+
+Tests: `test/features/catalog/domain/identity/object_id_test.dart`, `namespaced_alias_test.dart`, `catalog_lookup_test.dart`, `identity_redirects_test.dart`, `identity_record_test.dart`, `capability_test.dart`, `source_record_test.dart`, `catalogue_limits_test.dart`; `test/features/catalog/data/legacy/legacy_id_table_test.dart`, `legacy_catalog_lookup_adapter_test.dart`, `legacy_route_id_test.dart`, `legacy_reference_migrator_test.dart`; `test/features/catalog/presentation/providers/catalog_lookup_provider_test.dart`. These are not run by this documentation change.
+
 ## Cache ownership
 
 | Dataset | Key and version | Refresh and retention | Invalidation |
@@ -319,7 +406,7 @@ The cadence 3, 5, 8, 13, 21 seconds is a proposal for owner review. The design s
 2. Cold launch without permission, offline launch, acquisition timeout, permission prompt, picker round trip and real resume: default/reset rules stay distinct.
 3. Weather first install, partial refresh, failure, timezone/DST midnight, fourth-location visit, exact six-day expiry and suspended cleanup: payload eligibility and calendar coverage stay correct.
 4. Zone absent cell (implicit Zone 1, from the 200 and the older 404 answer) versus timeout, offline, rate limiting, server error, other 404, malformed response, corrupt cache and old dataset: only the absent cell yields Zone 1; every failure keeps its own reason and no fabricated pristine verdict.
-5. Twenty-one distinct object opens, alias reopens, eviction while fetch is in flight, restart and stale orbit: exactly the agreed Recents retention, no invalid predictions.
+5. Forty-one distinct object opens, alias reopens, eviction while fetch is in flight, restart and stale orbit: exactly the agreed Recents retention (cap 40, the 41st open evicts the oldest owned payloads), no invalid predictions.
 6. Index/pack interrupted update, hash mismatch, incompatible schema, no disk space and rollback: old valid data remains usable.
 7. Scientific calculations with stale/missing weather or unsupported orbital dates: availability is explicit; no mock or assumed inputs produce confident guidance.
 
