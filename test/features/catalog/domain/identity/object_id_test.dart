@@ -3,6 +3,7 @@
 // scripts/catalogue_identity_check.py; both must pass against the same file.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:astr/features/catalog/domain/identity/object_id.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -99,6 +100,51 @@ void main() {
       } on FormatException catch (e) {
         expect(e.message, isNot(contains('secret-looking-route-parameter-value')));
       }
+    });
+  });
+
+  group('ObjectId.mintDevice (two-scope model)', () {
+    test('1,000 draws all parse, are device scope and start with 4 to 7', () {
+      final Random random = Random(7);
+      final Set<String> firstCharacters = <String>{};
+      final Set<String> seen = <String>{};
+      for (int i = 0; i < 1000; i++) {
+        final ObjectId id = ObjectId.mintDevice(random);
+
+        expect(ObjectId.tryParse(id.value), id, reason: id.value);
+        expect(id.scope, ObjectIdScope.device, reason: id.value);
+        expect('4567'.contains(id.value[0]), isTrue, reason: id.value);
+        firstCharacters.add(id.value[0]);
+        seen.add(id.value);
+      }
+
+      expect(firstCharacters, <String>{'4', '5', '6', '7'});
+      expect(seen.length, 1000, reason: '62 random bits must not collide in 1,000 draws');
+    });
+
+    test('draws from one seeded Random differ, and a fresh Random(7) reproduces the first', () {
+      final Random random = Random(7);
+      final ObjectId first = ObjectId.mintDevice(random);
+      final ObjectId second = ObjectId.mintDevice(random);
+
+      expect(second, isNot(first));
+      expect(ObjectId.mintDevice(Random(7)), first);
+    });
+
+    test('never mints a hosted ID and never starts with the fixture prefix 1FXT', () {
+      final Random random = Random(11);
+      for (int i = 0; i < 1000; i++) {
+        final ObjectId id = ObjectId.mintDevice(random);
+
+        expect(id.scope, isNot(ObjectIdScope.hosted), reason: id.value);
+        expect(id.value.startsWith('1FXT'), isFalse, reason: id.value);
+      }
+    });
+
+    test('works with Random.secure and mints a different ID each time', () {
+      final Random secure = Random.secure();
+
+      expect(ObjectId.mintDevice(secure), isNot(ObjectId.mintDevice(secure)));
     });
   });
 }

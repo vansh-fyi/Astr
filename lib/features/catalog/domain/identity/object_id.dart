@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:equatable/equatable.dart';
 
 /// Where an [ObjectId] was minted.
@@ -62,6 +64,9 @@ final class ObjectId extends Equatable {
     }
     return ObjectId._(text);
   }
+
+  /// RED stub: compiles, mints nothing useful yet.
+  static ObjectId mintDevice(Random random) => const ObjectId._('0000000000000');
 
   /// The canonical 13 character text, exactly as parsed.
   final String value;
