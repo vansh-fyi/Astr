@@ -1409,5 +1409,1033 @@
         "confirmed_miss": false
       }
     ]
+  },
+  "identity_records": {
+    "label": "Identity record suite (D-15). A record is a per-device note: five keys only, at most 512 bytes serialised, never packs or telemetry. Fixture ids start 1FXT (hosted) or 4FXT (device).",
+    "limits": {
+      "max_bytes": 512,
+      "max_aliases": 8,
+      "alias_max_bytes": 48,
+      "name_max_bytes": 64
+    },
+    "provider_namespaces": [
+      "sbdb",
+      "gaia_dr3",
+      "norad",
+      "satcat"
+    ],
+    "create_cases": [
+      {
+        "id": "hosted_valid",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "created",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "alias_count": 2,
+        "size": 144
+      },
+      {
+        "id": "worst_case_openngc",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy Group 25",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M 31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 224"
+            },
+            {
+              "ns": "pgc",
+              "text": "PGC 002557"
+            },
+            {
+              "ns": "name",
+              "text": "Andromeda Galaxy"
+            },
+            {
+              "ns": "name",
+              "text": "Great Andromeda Nebula (long form)"
+            },
+            {
+              "ns": "name",
+              "text": "Andromeda Spiral Galaxy of the Local Gr"
+            },
+            {
+              "ns": "hip",
+              "text": "HIP 12345"
+            },
+            {
+              "ns": "ic",
+              "text": "IC 1234"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 225"
+            },
+            {
+              "ns": "pgc",
+              "text": "PGC 0012345"
+            },
+            {
+              "ns": "name",
+              "text": "Extra name"
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 8,
+        "size": 410,
+        "max_size": 512
+      },
+      {
+        "id": "name_64_bytes_accepted",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": {
+            "repeat": "n",
+            "count": 64
+          },
+          "aliases": []
+        },
+        "expect": "created",
+        "alias_count": 0
+      },
+      {
+        "id": "name_65_bytes_rejected",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": {
+            "repeat": "n",
+            "count": 65
+          },
+          "aliases": []
+        },
+        "expect": "rejected",
+        "reason": "name_too_long"
+      },
+      {
+        "id": "name_bytes_not_characters",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": {
+            "repeat": "é",
+            "count": 33
+          },
+          "aliases": []
+        },
+        "expect": "rejected",
+        "reason": "name_too_long"
+      },
+      {
+        "id": "name_empty_rejected",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "",
+          "aliases": []
+        },
+        "expect": "rejected",
+        "reason": "name_empty"
+      },
+      {
+        "id": "alias_48_bytes_kept",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "name",
+              "text": {
+                "repeat": "a",
+                "count": 48
+              }
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 1
+      },
+      {
+        "id": "alias_49_bytes_dropped",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            },
+            {
+              "ns": "name",
+              "text": {
+                "repeat": "a",
+                "count": 49
+              }
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 1
+      },
+      {
+        "id": "alias_duplicate_dropped",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            },
+            {
+              "ns": "messier",
+              "text": "M31"
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 2
+      },
+      {
+        "id": "alias_cap_keeps_first_8",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC1"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC2"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC3"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC4"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC5"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC6"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC7"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC8"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC9"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC10"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC11"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC12"
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 8,
+        "first_alias": "NGC1",
+        "last_alias": "NGC8"
+      },
+      {
+        "id": "total_size_over_512_rejected",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": {
+            "repeat": "n",
+            "count": 64
+          },
+          "aliases": [
+            {
+              "ns": "legacy_sqlite_star",
+              "text": "111111111111111111111111111111111111111111111111"
+            },
+            {
+              "ns": "legacy_sqlite_star",
+              "text": "222222222222222222222222222222222222222222222222"
+            },
+            {
+              "ns": "legacy_sqlite_star",
+              "text": "333333333333333333333333333333333333333333333333"
+            },
+            {
+              "ns": "legacy_sqlite_star",
+              "text": "444444444444444444444444444444444444444444444444"
+            },
+            {
+              "ns": "legacy_sqlite_star",
+              "text": "555555555555555555555555555555555555555555555555"
+            },
+            {
+              "ns": "legacy_sqlite_star",
+              "text": "666666666666666666666666666666666666666666666666"
+            },
+            {
+              "ns": "legacy_sqlite_star",
+              "text": "777777777777777777777777777777777777777777777777"
+            },
+            {
+              "ns": "legacy_sqlite_star",
+              "text": "888888888888888888888888888888888888888888888888"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "record_too_large"
+      },
+      {
+        "id": "eight_39_byte_aliases_rejected",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy Group 25",
+          "aliases": [
+            {
+              "ns": "name",
+              "text": "111111111111111111111111111111111111111"
+            },
+            {
+              "ns": "name",
+              "text": "222222222222222222222222222222222222222"
+            },
+            {
+              "ns": "name",
+              "text": "333333333333333333333333333333333333333"
+            },
+            {
+              "ns": "name",
+              "text": "444444444444444444444444444444444444444"
+            },
+            {
+              "ns": "name",
+              "text": "555555555555555555555555555555555555555"
+            },
+            {
+              "ns": "name",
+              "text": "666666666666666666666666666666666666666"
+            },
+            {
+              "ns": "name",
+              "text": "777777777777777777777777777777777777777"
+            },
+            {
+              "ns": "name",
+              "text": "888888888888888888888888888888888888888"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "record_too_large",
+        "size": 598
+      },
+      {
+        "id": "device_without_provider_rejected",
+        "input": {
+          "id": "4FXT0000000A1",
+          "family": "smallBody",
+          "name": "Unnamed comet",
+          "aliases": []
+        },
+        "expect": "rejected",
+        "reason": "device_needs_provider_alias"
+      },
+      {
+        "id": "device_non_provider_alias_rejected",
+        "input": {
+          "id": "4FXT0000000A1",
+          "family": "smallBody",
+          "name": "Unnamed comet",
+          "aliases": [
+            {
+              "ns": "name",
+              "text": "Unnamed comet"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "device_needs_provider_alias"
+      },
+      {
+        "id": "device_with_provider_accepted",
+        "input": {
+          "id": "4FXT0000000A1",
+          "family": "smallBody",
+          "name": "C/2025 R3 (PANSTARRS)",
+          "aliases": [
+            {
+              "ns": "sbdb",
+              "text": "C/2025 R3"
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 1,
+        "json": {
+          "v": 1,
+          "id": "4FXT0000000A1",
+          "family": "smallBody",
+          "name": "C/2025 R3 (PANSTARRS)",
+          "aliases": [
+            {
+              "ns": "sbdb",
+              "text": "C/2025 R3"
+            }
+          ]
+        }
+      },
+      {
+        "id": "device_provider_gaia_dr3_accepted",
+        "input": {
+          "id": "4FXT0000000A1",
+          "family": "star",
+          "name": "Live object",
+          "aliases": [
+            {
+              "ns": "gaia_dr3",
+              "text": "12345"
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 1
+      },
+      {
+        "id": "device_provider_norad_accepted",
+        "input": {
+          "id": "4FXT0000000A1",
+          "family": "artificialSatellite",
+          "name": "Live object",
+          "aliases": [
+            {
+              "ns": "norad",
+              "text": "12345"
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 1
+      },
+      {
+        "id": "device_provider_satcat_accepted",
+        "input": {
+          "id": "4FXT0000000A1",
+          "family": "artificialSatellite",
+          "name": "Live object",
+          "aliases": [
+            {
+              "ns": "satcat",
+              "text": "12345"
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 1
+      },
+      {
+        "id": "bad_id_rejected",
+        "input": {
+          "id": "sirius",
+          "family": "star",
+          "name": "Sirius",
+          "aliases": []
+        },
+        "expect": "rejected",
+        "reason": "bad_id"
+      }
+    ],
+    "json_cases": [
+      {
+        "id": "json_valid",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "accepted"
+      },
+      {
+        "id": "json_unknown_key",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ],
+          "saved_at": "2026-12-07T00:00:00Z"
+        },
+        "expect": "rejected",
+        "reason": "unknown_key"
+      },
+      {
+        "id": "json_alias_unknown_key",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC224",
+              "key": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "unknown_key"
+      },
+      {
+        "id": "json_missing_key",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "missing_key"
+      },
+      {
+        "id": "json_wrong_type_name",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": 7,
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "wrong_type"
+      },
+      {
+        "id": "json_wrong_type_aliases",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": "NGC224"
+        },
+        "expect": "rejected",
+        "reason": "wrong_type"
+      },
+      {
+        "id": "json_bad_id",
+        "json": {
+          "v": 1,
+          "id": "sirius",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "bad_id"
+      },
+      {
+        "id": "json_wrong_version",
+        "json": {
+          "v": 2,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "bad_version"
+      },
+      {
+        "id": "json_unknown_family",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "planet",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "bad_family"
+      },
+      {
+        "id": "json_nine_aliases",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC1"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC2"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC3"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC4"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC5"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC6"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC7"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC8"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC9"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "too_many_aliases"
+      },
+      {
+        "id": "json_long_alias",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "name",
+              "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "alias_too_long"
+      },
+      {
+        "id": "json_long_name",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "name_too_long"
+      },
+      {
+        "id": "json_device_without_provider",
+        "json": {
+          "v": 1,
+          "id": "4FXT0000000A1",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "device_needs_provider_alias"
+      },
+      {
+        "id": "json_not_an_object",
+        "json": [
+          "v",
+          1
+        ],
+        "expect": "rejected",
+        "reason": "wrong_type"
+      }
+    ],
+    "read_cases": [
+      {
+        "id": "read_current",
+        "record": {
+          "id": "1FXT0000N0281",
+          "family": "deepSky",
+          "name": "Pacman Nebula",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC 281"
+            }
+          ]
+        },
+        "expect": "current"
+      },
+      {
+        "id": "read_merged",
+        "record": {
+          "id": "1FXT0000C0011",
+          "family": "deepSky",
+          "name": "IC 11",
+          "aliases": [
+            {
+              "ns": "ic",
+              "text": "IC 11"
+            }
+          ]
+        },
+        "expect": "rewritten",
+        "record_id": "1FXT0000N0281",
+        "name": "IC 11",
+        "aliases": [
+          {
+            "ns": "ic",
+            "text": "IC 11"
+          }
+        ]
+      },
+      {
+        "id": "read_merged_with_survivor",
+        "record": {
+          "id": "1FXT0000C0011",
+          "family": "deepSky",
+          "name": "IC 11",
+          "aliases": [
+            {
+              "ns": "ic",
+              "text": "IC 11"
+            }
+          ]
+        },
+        "survivor": {
+          "id": "1FXT0000N0281",
+          "family": "deepSky",
+          "name": "Pacman Nebula",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC 281"
+            },
+            {
+              "ns": "name",
+              "text": "Pacman Nebula"
+            }
+          ]
+        },
+        "expect": "rewritten",
+        "record_id": "1FXT0000N0281",
+        "name": "Pacman Nebula",
+        "aliases": [
+          {
+            "ns": "ngc",
+            "text": "NGC 281"
+          },
+          {
+            "ns": "name",
+            "text": "Pacman Nebula"
+          },
+          {
+            "ns": "ic",
+            "text": "IC 11"
+          }
+        ]
+      },
+      {
+        "id": "read_merged_union_capped",
+        "record": {
+          "id": "1FXT0000C0011",
+          "family": "deepSky",
+          "name": "IC 11",
+          "aliases": [
+            {
+              "ns": "ic",
+              "text": "IC 11"
+            }
+          ]
+        },
+        "survivor": {
+          "id": "1FXT0000N0281",
+          "family": "deepSky",
+          "name": "Pacman Nebula",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC 1"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 2"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 3"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 4"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 5"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 6"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 7"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 8"
+            }
+          ]
+        },
+        "expect": "rewritten",
+        "record_id": "1FXT0000N0281",
+        "name": "Pacman Nebula",
+        "aliases": [
+          {
+            "ns": "ngc",
+            "text": "NGC 1"
+          },
+          {
+            "ns": "ngc",
+            "text": "NGC 2"
+          },
+          {
+            "ns": "ngc",
+            "text": "NGC 3"
+          },
+          {
+            "ns": "ngc",
+            "text": "NGC 4"
+          },
+          {
+            "ns": "ngc",
+            "text": "NGC 5"
+          },
+          {
+            "ns": "ngc",
+            "text": "NGC 6"
+          },
+          {
+            "ns": "ngc",
+            "text": "NGC 7"
+          },
+          {
+            "ns": "ngc",
+            "text": "NGC 8"
+          }
+        ]
+      },
+      {
+        "id": "read_split",
+        "record": {
+          "id": "1FXT0000SPRT0",
+          "family": "smallBody",
+          "name": "Split comet",
+          "aliases": [
+            {
+              "ns": "name",
+              "text": "Split comet"
+            }
+          ]
+        },
+        "expect": "split",
+        "targets": [
+          "1FXT0000SPRTA",
+          "1FXT0000SPRTB"
+        ]
+      },
+      {
+        "id": "read_retired",
+        "record": {
+          "id": "1FXT0000C0067",
+          "family": "deepSky",
+          "name": "IC 67",
+          "aliases": [
+            {
+              "ns": "ic",
+              "text": "IC 67"
+            }
+          ]
+        },
+        "expect": "retired",
+        "name": "IC 67",
+        "reason": "source states: does not exist"
+      },
+      {
+        "id": "read_cycle",
+        "record": {
+          "id": "1FXT0000CYC01",
+          "family": "deepSky",
+          "name": "Cycle",
+          "aliases": []
+        },
+        "expect": "unreadable",
+        "fault": "cycle"
+      },
+      {
+        "id": "read_depth_exceeded",
+        "record": {
+          "id": "1FXT0000CHN01",
+          "family": "deepSky",
+          "name": "Chain",
+          "aliases": []
+        },
+        "expect": "unreadable",
+        "fault": "depthExceeded"
+      }
+    ]
   }
 }
