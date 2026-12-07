@@ -11,6 +11,7 @@ import 'package:astr/features/catalog/domain/identity/catalog_lookup.dart';
 import 'package:astr/features/catalog/domain/identity/catalog_object.dart';
 import 'package:astr/features/catalog/domain/identity/namespaced_alias.dart';
 import 'package:astr/features/catalog/domain/identity/object_id.dart';
+import 'package:astr/features/catalog/domain/identity/source_record.dart';
 import 'package:astr/features/catalog/domain/repositories/i_catalog_lookup.dart';
 
 /// Provenance every vector answer carries.
@@ -81,6 +82,18 @@ CoverageScope vectorScope(Map<String, dynamic> map) => CoverageScope(
       truncated: map['truncated'] as bool,
     );
 
+/// Builds a [SourceRecord] from a vector source record, or throws if it is invalid.
+SourceRecord vectorSourceRecord(Map<String, dynamic> map) => SourceRecord.tryCreate(
+      namespace: AliasNamespace.fromWire(map['namespace'] as String),
+      upstreamId: map['upstream_id'] as String,
+      release: map['release'] as String,
+      url: map['url'] as String?,
+      retrievedAt: DateTime.parse(map['retrieved_at'] as String),
+      sha256: map['sha256'] as String,
+      licenceRef: map['licence_ref'] as String,
+      attributionRef: map['attribution_ref'] as String,
+    )!;
+
 /// Builds a [CatalogObject] from a vector object map.
 CatalogObject vectorObject(Map<String, dynamic> map) => CatalogObject(
       id: ObjectId.parse(map['id'] as String),
@@ -93,6 +106,10 @@ CatalogObject vectorObject(Map<String, dynamic> map) => CatalogObject(
       status: ObjectStatus.values.byName(map['status'] as String),
       recordVersion: map['record_version'] as int,
       capabilities: profileCapabilities(map['profile'] as String),
+      sources: <SourceRecord>[
+        for (final dynamic record in (map['source_records'] as List<dynamic>? ?? <dynamic>[]))
+          vectorSourceRecord(record as Map<String, dynamic>),
+      ],
     );
 
 /// A quick object for tests that do not read the vectors.

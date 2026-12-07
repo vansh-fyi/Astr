@@ -404,7 +404,21 @@
           }
         ],
         "note": "OpenNGC NGC0224 (M=031, PGC 002557, common name Andromeda Galaxy)",
-        "profile": "fixed_direction"
+        "profile": "fixed_direction",
+        "source_records": [
+          {
+            "namespace": "ngc",
+            "upstream_id": "NGC0224",
+            "release": "v20260501",
+            "url": "https://raw.githubusercontent.com/mattiaverga/OpenNGC/v20260501/database_files/NGC.csv",
+            "file": "NGC.csv",
+            "retrieved_at": "2026-12-06T00:00:00Z",
+            "retrieved_at_note": "the retrieval date is known; the time of day is not, so 00:00:00Z is a placeholder",
+            "sha256": "840fe0c9ee1332e551b2e722a0e92726cd7b157914a3d2177602832aadd3aa9e",
+            "licence_ref": "CC-BY-SA-4.0",
+            "attribution_ref": "openngc"
+          }
+        ]
       },
       {
         "id": "1FXT0000C4703",
@@ -429,7 +443,9 @@
           }
         ],
         "note": "OpenNGC IC4703 (Neb); real ambiguous common name",
-        "profile": "fixed_direction"
+        "profile": "fixed_direction",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
       },
       {
         "id": "1FXT0000N6611",
@@ -454,7 +470,9 @@
           }
         ],
         "note": "OpenNGC NGC6611 (Neb); shares the common name Eagle Nebula",
-        "profile": "fixed_direction"
+        "profile": "fixed_direction",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
       },
       {
         "id": "1FXT0000N4038",
@@ -485,7 +503,9 @@
           }
         ],
         "note": "OpenNGC NGC4038 (G); real ambiguous common name",
-        "profile": "fixed_direction"
+        "profile": "fixed_direction",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
       },
       {
         "id": "1FXT0000N4039",
@@ -516,7 +536,9 @@
           }
         ],
         "note": "OpenNGC NGC4039 (G); shares the common name Antennae Galaxies",
-        "profile": "fixed_direction"
+        "profile": "fixed_direction",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
       },
       {
         "id": "1FXT0000PANS1",
@@ -536,7 +558,9 @@
         ],
         "synthetic": true,
         "note": "Synthetic. PAN-STARRS is the reference ambiguous common name; no real comet data.",
-        "profile": "identity_only"
+        "profile": "identity_only",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
       },
       {
         "id": "1FXT0000PANS2",
@@ -556,7 +580,9 @@
         ],
         "synthetic": true,
         "note": "Synthetic. PAN-STARRS is the reference ambiguous common name; no real comet data.",
-        "profile": "identity_only"
+        "profile": "identity_only",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
       },
       {
         "id": "1FXT000000M45",
@@ -581,7 +607,21 @@
           }
         ],
         "note": "OpenNGC addendum row Mel022 (M=045, common name Pleiades)",
-        "profile": "fixed_direction"
+        "profile": "fixed_direction",
+        "source_records": [
+          {
+            "namespace": "ngc",
+            "upstream_id": "Mel022",
+            "release": "v20260501",
+            "url": "https://raw.githubusercontent.com/mattiaverga/OpenNGC/v20260501/database_files/addendum.csv",
+            "file": "addendum.csv",
+            "retrieved_at": "2026-12-06T00:00:00Z",
+            "retrieved_at_note": "the retrieval date is known; the time of day is not, so 00:00:00Z is a placeholder",
+            "sha256": "1d8f0914e643ada325a5a94d88d8fefad6a4937a2f77cc34f21483af22b11983",
+            "licence_ref": "CC-BY-SA-4.0",
+            "attribution_ref": "openngc"
+          }
+        ]
       },
       {
         "id": "1FXT00C2025R3",
@@ -611,7 +651,9 @@
           "retrieved": "2026-10-10"
         },
         "note": "Recorded identity: docs/catalogue-d0-report.md section 2. No orbital elements are stored.",
-        "profile": "identity_only"
+        "profile": "identity_only",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
       },
       {
         "id": "1FXT0C2025R3A",
@@ -631,7 +673,9 @@
         "synthetic": true,
         "recorded_identity": false,
         "note": "Fragment fixture derived from the designation grammar; not an SBDB record.",
-        "profile": "identity_only"
+        "profile": "identity_only",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
       },
       {
         "id": "1FXT0C2025R3B",
@@ -651,7 +695,9 @@
         "synthetic": true,
         "recorded_identity": false,
         "note": "Fragment fixture derived from the designation grammar; not an SBDB record.",
-        "profile": "identity_only"
+        "profile": "identity_only",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
       },
       {
         "id": "1FXT0000CNS01",
@@ -663,7 +709,9 @@
         "aliases": [],
         "profile": "fixed_direction_centre_point",
         "synthetic": true,
-        "note": "Synthetic. A constellation is represented by one centre point; no real boundary data and no source is selected (CDS VI/49 is not adopted)."
+        "note": "Synthetic. A constellation is represented by one centre point; no real boundary data and no source is selected (CDS VI/49 is not adopted).",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
       }
     ],
     "cases": [
