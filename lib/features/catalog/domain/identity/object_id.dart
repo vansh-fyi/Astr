@@ -65,8 +65,27 @@ final class ObjectId extends Equatable {
     return ObjectId._(text);
   }
 
-  /// RED stub: compiles, mints nothing useful yet.
-  static ObjectId mintDevice(Random random) => const ObjectId._('0000000000000');
+  /// Mints a device scope ID for a live-only object the hosted catalogue does
+  /// not know (D-08, two-scope model).
+  ///
+  /// The first character is `4` to `7` (the scope bit plus two random bits) and
+  /// the other twelve characters are 5 random bits each, which gives 62 random
+  /// bits. Every draw is a small integer below 32, so it is safe on the web.
+  ///
+  /// Production callers pass `Random.secure()`; a seeded [Random] is only for
+  /// reproducible tests. Hosted IDs are never minted on a device: scope 0
+  /// belongs to the ledger tool. When a device ID later enters a hosted pack, a
+  /// device-local `MergedInto` redirect maps it to the hosted ID.
+  // A static method, not a constructor, so call sites read as an action and the
+  // only minting function stays greppable.
+  // ignore: prefer_constructors_over_static_methods
+  static ObjectId mintDevice(Random random) {
+    final StringBuffer text = StringBuffer(_kAlphabet[_kDeviceFirstIndex + random.nextInt(_kFirstCharMaxIndex - _kDeviceFirstIndex + 1)]);
+    for (int i = 1; i < length; i++) {
+      text.write(_kAlphabet[random.nextInt(_kAlphabet.length)]);
+    }
+    return ObjectId._(text.toString());
+  }
 
   /// The canonical 13 character text, exactly as parsed.
   final String value;
