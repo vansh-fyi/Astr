@@ -258,20 +258,82 @@ def emit_measurements(path, allow_missing):
     return 1 if state == "invalid" else 0
 
 
+CEILING_LIMIT_BYTES = 5_000_000_000
+ASSUMED_SUFFIX = "(assumed model; not measured)"
+
+
+def budget_problems(model, recents_cap):
+    """Return the list of rule violations for a budget model; empty means it passes."""
+    problems = []
+    published = model["published"]
+    ceiling = published["catalogue_ceiling_bytes"]
+    if ceiling > CEILING_LIMIT_BYTES:
+        problems.append(f"published.catalogue_ceiling_bytes {ceiling} exceeds the {CEILING_LIMIT_BYTES} byte working ceiling")
+    for key in ("planned_core_bytes", "planned_index_bytes"):
+        value = published.get(key)
+        if value is not None and value > ceiling:
+            problems.append(f"published.{key} {value} exceeds published.catalogue_ceiling_bytes {ceiling}")
+    free_bytes = model["r2_free"]["storage_gb_month"] * model["units"]["bytes_per_gb"]
+    total = ceiling + published["zone_release_bytes"] * published["zone_releases_retained"]
+    if total > free_bytes:
+        problems.append(f"total published bytes {total} exceed the free storage allowance {free_bytes}")
+    if model["recents"]["cap"] != recents_cap:
+        problems.append(f"recents.cap {model['recents']['cap']!r} differs from the shared limit {recents_cap}")
+    if model["recents"]["per_object_bytes"] is None and model["recents"].get("per_object_bytes_status") != "not-measured":
+        problems.append("recents.per_object_bytes is null so per_object_bytes_status must be 'not-measured'")
+    for block in ("units", "client_read_model"):
+        if model[block].get("assumed") is not True:
+            problems.append(f"{block} is an assumed input and must carry \"assumed\": true")
+    return problems
+
+
+def run_budget(path):
+    """Print the budget arithmetic and exposure figures; return the exit code."""
+    model = json.loads(Path(path).read_text())
+    problems = budget_problems(model, shared_recents_cap())
+    for problem in problems:
+        print(f"FAIL {problem}")
+    if problems:
+        return 1
+
+    published, read_model = model["published"], model["client_read_model"]
+    free_reads = model["r2_free"]["class_b"]
+    price_b = model["r2_prices_usd"]["class_b_per_million"]
+    free_bytes = model["r2_free"]["storage_gb_month"] * model["units"]["bytes_per_gb"]
+    total = published["catalogue_ceiling_bytes"] + published["zone_release_bytes"] * published["zone_releases_retained"]
+    reads_per_install = read_model["reads_per_lookup"] * read_model["lookups_per_day"] * read_model["days"]
+
+    print(f"total_published_bytes={total} (catalogue ceiling plus retained zone releases; GB unit assumed)")
+    print(f"headroom_bytes={free_bytes - total} (against the free storage allowance; GB unit assumed)")
+    print(f"reads_per_install_month={reads_per_install} {ASSUMED_SUFFIX}")
+    print(f"installs_covered_by_free_reads={free_reads // reads_per_install} {ASSUMED_SUFFIX}")
+    for installs in model["install_scenarios"]:
+        reads = installs * reads_per_install
+        overage = max(0, reads - free_reads) * price_b / 1_000_000
+        print(f"scenario installs={installs} monthly_reads={reads} overage_usd={overage:.2f} {ASSUMED_SUFFIX}")
+    print("note: design-bounded exposure with a documented kill switch; usage alerts are not a spending cap; "
+          "the kill switch limits further exposure and cannot refund charges already billed")
+    print("ok   budget model (assumed inputs flagged)")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="run the embedded fixtures (no files, no network)")
     parser.add_argument("--measurements", metavar="FILE", help="validate a device results file (schema version 1)")
     parser.add_argument("--allow-missing", action="store_true",
                         help="with --measurements: a missing file is state not-measured, exit 0")
+    parser.add_argument("--budget", metavar="FILE", help="check the published-byte ceiling and read exposure model")
     args = parser.parse_args(argv)
-    if not (args.check or args.measurements):
-        parser.error("give --check or --measurements FILE")
+    if not (args.check or args.measurements or args.budget):
+        parser.error("give --check, --measurements FILE or --budget FILE")
     code = 0
     if args.check:
         run_checks()
     if args.measurements:
         code = max(code, emit_measurements(args.measurements, args.allow_missing))
+    if args.budget:
+        code = max(code, run_budget(args.budget))
     return code
 
 

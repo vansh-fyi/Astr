@@ -1,0 +1,45 @@
+{
+  "units": {
+    "bytes_per_gb": 1000000000,
+    "assumed": true,
+    "note": "Cloudflare does not state whether GB is 10^9 bytes (assumption A6)"
+  },
+  "r2_free": {
+    "storage_gb_month": 10,
+    "class_a": 1000000,
+    "class_b": 10000000
+  },
+  "r2_prices_usd": {
+    "storage_per_gb_month": 0.015,
+    "class_a_per_million": 4.5,
+    "class_b_per_million": 0.36,
+    "egress": 0,
+    "retrieved": "2026-12-06"
+  },
+  "published": {
+    "catalogue_ceiling_bytes": 5000000000,
+    "zone_release_bytes": 750570756,
+    "zone_releases_retained": 2,
+    "planned_core_bytes": null,
+    "planned_index_bytes": null,
+    "note": "zone_release_bytes is the size of data/zones/zones.db; retained releases count towards the ceiling"
+  },
+  "client_read_model": {
+    "assumed": true,
+    "reads_per_lookup": 3,
+    "lookups_per_day": 20,
+    "days": 30,
+    "note": "illustrative, assumption A5; owner replaces with chosen caps and O3 measurements"
+  },
+  "install_scenarios": [5555, 50000],
+  "recents": {
+    "cap": 40,
+    "per_object_bytes": null,
+    "per_object_bytes_status": "not-measured"
+  },
+  "kill_switch": {
+    "documented_in": "docs/catalogue-owner-gates.md",
+    "limits_exposure_only": true,
+    "cannot_refund": true
+  }
+}
