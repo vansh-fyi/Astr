@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "recorded_by": null,
-  "recorded_on": null,
+  "recorded_by": "owner",
+  "recorded_on": "2026-12-07",
   "o1_public_access": {
-    "r2_dev_enabled": null,
+    "r2_dev_enabled": false,
     "custom_domain": null,
-    "note": null
+    "note": "Owner-read from the Cloudflare dashboard on 2026-12-07 (bucket astr-zones). O1: Settings shows Public Development URL (r2.dev) disabled and no custom domain assigned; custom_domain stays null because the validator accepts only a non-empty domain string, so null there means 'none assigned', not 'unreported'. O2: Metrics, last 30 days, summary cards: 750.57 MB average storage (all Standard, Infrequent Access 0 B), data retrieved 0 B, Class A 4, Class B 7. The dashboard does not state whether MB is 10^6 or 2^20 bytes; stored_bytes assumes 10^6 (750.57 x 1,000,000), the 2^20 reading is about 4.8 percent larger. The lower charts showed totals of Class A 0 and Class B 2, probably a shorter window; the card values are recorded. O3 (range and cache test) and O4 (kill-switch rehearsal) were deferred by the owner and stay null. O5: two budget alerts exist (10 USD default, 20 USD billing alert); informational_only_confirmed rests on https://developers.cloudflare.com/billing/manage/budget-alerts/ stating budget alerts are informational only (read 2026-12-07)."
   },
   "o2_usage_30d": {
-    "stored_bytes": null,
-    "class_a_ops": null,
-    "class_b_ops": null
+    "stored_bytes": 750570000,
+    "class_a_ops": 4,
+    "class_b_ops": 7
   },
   "o3_range_test": {
     "domain": null,
@@ -26,8 +26,8 @@
     "restored": null
   },
   "o5_budget_alert": {
-    "set": null,
-    "informational_only_confirmed": null
+    "set": true,
+    "informational_only_confirmed": true
   },
-  "state": "open"
+  "state": "partial"
 }
