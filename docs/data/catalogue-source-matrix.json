@@ -965,21 +965,21 @@
       "id": "G4",
       "name": "lookup proof",
       "state_at_phase_12_close": "open",
-      "recorded": "No cleared table is large enough to need static blocks. The OpenNGC local alias prototype is a laptop measurement. Revised only if owner measurements validate (plans 12-11 and 12-13).",
-      "owner_pending": "Real alias fan-out, fuzzy recall, long names and a multilevel block layout from an approved real table, after the rights replies."
+      "recorded": "No cleared table is large enough to need static blocks. The OpenNGC local alias prototype is a laptop measurement. The device measurements are recorded as not measured, so no phone evidence revises this gate and it stays open.",
+      "owner_pending": "Real alias fan-out, fuzzy recall, long names and a multilevel block layout from an approved real table, after the rights replies, then the named physical-device runs (D-05)."
     },
     {
       "id": "G5",
       "name": "runtime proof",
-      "state_at_phase_12_close": "open",
-      "recorded": "No measurement on a physical phone, no bucket usage reading and no R2 timing exists. Revised only if owner measurements validate (plans 12-11 and 12-13).",
-      "owner_pending": "Owner runs the named iOS and Android device measurements and the R2 dashboard and domain steps (D-05, D-06)."
+      "state_at_phase_12_close": "narrowed",
+      "recorded": "The owner recorded the Cloudflare bucket gate as partial on 2026-12-07: O1 (r2.dev disabled, no custom domain assigned), O2 (30-day dashboard cards: 750.57 MB stored, 4 Class A and 7 Class B operations) and O5 (budget alerts set, informational only) are recorded. O3 (production-domain range and cache test) and O4 (kill-switch rehearsal) were deferred. No measurement on a physical phone exists: the device measurements are recorded as not measured, no emulator figure is substituted and no R2 timing exists.",
+      "owner_pending": "Owner runs the named iOS and Android device measurements (D-05), the O3 range and cache test and the O4 kill-switch rehearsal (D-06). Upstream limits and free-allowance headroom under application traffic stay unmeasured."
     },
     {
       "id": "G6",
       "name": "core and pack proof",
       "state_at_phase_12_close": "open",
-      "recorded": "No installed core has been built or measured; sizes in the D0 report are proposals. Revised only if owner measurements validate (plans 12-11 and 12-13).",
+      "recorded": "No installed core has been built or measured on a device; sizes in the D0 report are proposals. The prototype core is a desktop artefact outside the repository and holds no bright stars. The device measurements are recorded as not measured, so the gate stays open.",
       "owner_pending": "Build one complete core and one large optional pack, measure installed and compressed bytes on devices and verify upgrade and rollback (Phase 15)."
     }
   ]
