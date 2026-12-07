@@ -1,5 +1,30 @@
 # Session handoff — 2026-10-11
 
+## Phase 12 catalogue contracts and source gates - 2026-12-07 (plans 12-01 to 12-15)
+
+Plan 12-15 ran the whole Phase 12 evidence chain once and recorded what each command printed. It changed documentation only, no app code. Every result below comes from a command run on 2026-12-07 at commit `9245e5b`, with no network request and no call to any production Worker, D1 or R2 endpoint. A check that did not run is listed under Not run, never as passed. The owner gates are summarised further down: device measurements, the bucket gate, the provider requests and the bright-star file are all still open.
+
+| Check | Result |
+| --- | --- |
+| `catalogue_matrix_check.py --check` | Exit 0: `ok   catalogue source matrix and rendered docs agree` (includes the forbidden-claims scan) |
+| `catalogue_matrix_check.py --check-mdx` | Exit 0: `ok   catalogue page tables match the matrix` |
+| `catalogue_identity_check.py --check` | Exit 0: `ok   identity vectors` (object IDs, aliases, limits, lookup, capabilities, source records, redirects, identity records) |
+| `catalogue_id_ledger.py --check --ledger docs/data/catalogue-id-ledger.jsonl` | Exit 0: `ok   id ledger (49 lines)` |
+| `catalogue_id_ledger.py --check-dart lib/features/catalog/data/legacy/legacy_id_table_data.dart` | Exit 0: `ok   legacy id table data (34 entries)` |
+| `catalogue_capacity_check.py --check` | Exit 0: `ok   capacity validator (fixtures)` |
+| `catalogue_capacity_check.py --budget docs/data/catalogue-budget-model.json` | Exit 0: `ok   budget model (assumed inputs flagged)`. The model rests on assumed inputs and states design-bounded exposure with a kill switch; usage alerts are not a spending cap |
+| `catalogue_capacity_check.py --measurements docs/data/catalogue-device-measurements.json --allow-missing` | Exit 0, state **not-measured**: the file does not exist |
+| `catalogue_capacity_check.py --bucket-gate docs/data/catalogue-bucket-gate.json` | Exit 0, state **partial**, no problems |
+| `catalogue_core_probe.py --check --inputs /tmp/astr-d0` | Exit 0: `ok   prototype core record reproduces`; `bright stars: not included (record); input absent`. The inputs were already staged by the owner on 2026-12-06; this run downloaded nothing |
+| `astr_catalogue_paths.py --check` | Exit 0: `ok   Python catalogue contracts and corruption checks` |
+| `dart run scripts/astr_catalogue_paths.dart` | Exit 0: `ok   dart passes the shared vectors (27 reads)` |
+| `flutter test --no-pub test/features/catalog test/app test/core/engine/database` | Exit 0: **464 passed, 0 failed**, `All tests passed!` |
+| `flutter test` (full suite) | Exit 0: **1,940 passed, 12 skipped, 0 failed**. The Phase 11 baseline was 1,696 passed and 12 skipped: 244 more passed, the same 12 skipped, no previously passing test fails |
+| `flutter analyze lib/features/catalog lib/app/router/app_router.dart test/features/catalog integration_test test_driver scripts` | Exit 1 on infos and warnings: **94 issues, 0 errors, 2 warnings, 92 infos**. **0** are in a file Phase 12 created. 7 infos are in `lib/app/router/app_router.dart` (`always_specify_types`), a file Phase 12 changed in two lines (one import, the `objectId` line); none sits on a changed line. The other 87 are in files Phase 12 did not touch (for example `scripts/generate_city_db.dart`, `scripts/astr_catalogue_paths.dart` and older catalogue tests). A bare repository analyze was not run, because it fails on the mirrored website sources and `archive/` |
+| `node website/scripts/sync-source.mjs --check` | Exit 0: `ok   97 source copies match the repository` |
+| Website chain (`tsc`, lint, webpack build, Turbopack build, `check`, `check -- --http prod`) | Recorded by plan 12-14 at `9245e5b` as all passed; **not rerun here**, because no website or mirrored file changed since (HEAD is that commit, `git status` is clean for `website/`, and the source-copy check above passes) |
+| Commit hygiene (`git log --name-only` over the 48 commits `b16e365..9245e5b`, then `git diff --cached --name-only`) | No path under `.planning/` and no root `CLAUDE.md` in any commit; no commit mixes `website/` paths with app paths; nothing was staged before this plan's own staging |
+
 ## Phase 11 science acceptance — 2026-12-04 (plan 11-13)
 
 Plan 11-13 checked the active app wiring, the published science and the runtime contract against the pinned references, using real runs. It changed documentation only, not app code. The [acceptance record](astronomy-replacement.md#phase-11-acceptance-record--2026-12-04) and the [operation limits](runtime-contracts.md#phase-11-operation-limits) hold the details. The [Planets and the sky](../website/content/planets-sky.mdx) page publishes the same limits.
