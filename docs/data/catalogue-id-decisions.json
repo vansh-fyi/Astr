@@ -1,0 +1,8 @@
+{
+  "approved_by": "owner",
+  "approved_on": "2026-12-07",
+  "id_shape": "13 Crockford Base32 characters; 62 random bits plus scope bit; first character 0-3 hosted, 4-7 device",
+  "ledger_head_sha256": "909af1b295eef3aea6da0e28182f4a1ebc8129fe52031bc62ff5424cdbac9dcf",
+  "lines": 49,
+  "scope_model": "two-scope"
+}

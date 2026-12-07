@@ -28,6 +28,7 @@ import re
 import secrets
 import sqlite3
 import sys
+from datetime import date
 from pathlib import Path
 
 from catalogue_identity_check import NAMESPACES, encode_object_id, parse_object_id
@@ -45,7 +46,8 @@ FIXTURE_PREFIX = "1FXT"
 KINDS = {"mint", "bind", "merge", "split", "retire"}
 FAMILIES = {"solarSystem", "star", "constellation", "deepSky"}
 ID_SHAPE = "13 Crockford Base32 characters; 62 random bits plus scope bit; first character 0-3 hosted, 4-7 device"
-GENESIS_FIELDS = {"seq", "id", "ns", "key", "kind", "minted_in", "target", "fixture", "prev"}
+SCOPE_MODELS = {"two-scope", "hosted-only"}
+GENESIS_FIELDS ={"seq", "id", "ns", "key", "kind", "minted_in", "target", "fixture", "prev"}
 
 # Family of every legacy seed slug. A new seed slug without an entry here is an error, so a
 # person has to decide its family; nothing is guessed.
@@ -307,6 +309,9 @@ def main():
     parser.add_argument("--check", action="store_true", help="verify a ledger")
     parser.add_argument("--commit-proposal", metavar="OUT", help="commit an approved proposal as the ledger")
     parser.add_argument("--ledger", metavar="PATH", help="ledger to read (default: the repository ledger)")
+    parser.add_argument("--scope-model", choices=sorted(SCOPE_MODELS), default="two-scope",
+                        help="owner's scope decision recorded by --commit-proposal (default: two-scope)")
+    parser.add_argument("--approved-on", metavar="YYYY-MM-DD", help="approval date (default: today)")
     args = parser.parse_args()
     if not (args.propose or args.table or args.check or args.commit_proposal):
         parser.error("one of --propose, --table, --check, --commit-proposal is required")
@@ -322,7 +327,8 @@ def main():
             out.write_bytes(b"\n".join(lines) + b"\n")
             print(f"wrote {len(lines)} proposal lines to {out}")
         if args.commit_proposal:
-            return commit_proposal(Path(args.commit_proposal).expanduser())
+            return commit_proposal(Path(args.commit_proposal).expanduser(), args.scope_model,
+                                   args.approved_on or date.today().isoformat())
         source = args.ledger or args.propose
         if args.table:
             if not source:
@@ -339,8 +345,41 @@ def main():
     return 0
 
 
-def commit_proposal(out):
-    raise LedgerError("--commit-proposal is added after the owner decision (plan 12-05 task 3)")
+def commit_proposal(out, scope_model, approved_on):
+    """Copy an approved, checked proposal into the repository ledger and write the decision record.
+
+    Refuses when the proposal fails --check, and refuses when the destination ledger already has
+    lines that are not a byte-for-byte prefix of the proposal, so appending is the only legal change.
+    """
+    if scope_model not in SCOPE_MODELS:
+        raise LedgerError(f"--scope-model must be one of {sorted(SCOPE_MODELS)} (the owner's decision)")
+    if not outside_repository(out):
+        raise LedgerError(f"proposal must live outside the repository ({out})")
+    check_ledger(out)
+    proposal = Path(out).read_bytes()
+    existing = LEDGER_PATH.read_bytes() if LEDGER_PATH.exists() else b""
+    if existing and not proposal.startswith(existing):
+        raise LedgerError("refusing to commit: the repository ledger is not a byte prefix of this proposal "
+                          "(the ledger is append-only and is never rewritten)")
+    record = {}
+    if DECISIONS_PATH.exists():
+        record = json.loads(DECISIONS_PATH.read_text(encoding="utf-8"))
+        if record.get("scope_model") != scope_model:
+            raise LedgerError(f"refusing to change the recorded scope model {record.get('scope_model')!r}")
+    lines = read_ledger_bytes(out)
+    record.update({
+        "scope_model": scope_model,
+        "approved_by": record.get("approved_by", "owner"),
+        "approved_on": record.get("approved_on", approved_on),
+        "lines": len(lines),
+        "ledger_head_sha256": hashlib.sha256(lines[-1]).hexdigest(),
+        "id_shape": ID_SHAPE,
+    })
+    LEDGER_PATH.parent.mkdir(parents=True, exist_ok=True)
+    LEDGER_PATH.write_bytes(proposal)
+    DECISIONS_PATH.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"committed {len(lines)} ledger lines; head {record['ledger_head_sha256']}")
+    return 0
 
 
 if __name__ == "__main__":
