@@ -34,14 +34,35 @@ enum ResolutionFreshness { current, stale, partial }
 final class CoverageScope extends Equatable {
   /// A typo-mode scope is never complete (a fuzzy search cannot prove absence)
   /// and a complete scope names at least one source release.
-  CoverageScope({
+  ///
+  /// Both rules are explicit checks that throw [ArgumentError], not `assert`,
+  /// so they still hold in a release build where asserts are stripped.
+  factory CoverageScope({
     required Set<String> sourceReleases,
+    required QueryMode mode,
+    required bool complete,
+    bool truncated = false,
+  }) {
+    if (complete && sourceReleases.isEmpty) {
+      throw ArgumentError.value(sourceReleases, 'sourceReleases', 'A complete scope must name at least one source release');
+    }
+    if (mode == QueryMode.typo && complete) {
+      throw ArgumentError.value(complete, 'complete', 'A typo-mode scope can never be complete');
+    }
+    return CoverageScope._(
+      sourceReleases: Set<String>.unmodifiable(sourceReleases),
+      mode: mode,
+      complete: complete,
+      truncated: truncated,
+    );
+  }
+
+  const CoverageScope._({
+    required this.sourceReleases,
     required this.mode,
     required this.complete,
-    this.truncated = false,
-  })  : sourceReleases = Set<String>.unmodifiable(sourceReleases),
-        assert(!complete || sourceReleases.isNotEmpty, 'A complete scope must name at least one source release'),
-        assert(!(mode == QueryMode.typo && complete), 'A typo-mode scope can never be complete');
+    required this.truncated,
+  });
 
   /// The source releases that were searched, such as `openngc-v20260501`.
   final Set<String> sourceReleases;
@@ -116,14 +137,13 @@ final class CatalogAmbiguous extends CatalogLookup {
     required AmbiguityReason reason,
     List<AliasNamespace> namespaceChoices = const <AliasNamespace>[],
   }) {
-    assert(
-      reason != AmbiguityReason.bareNumber || namespaceChoices.length >= 2,
-      'A bare-number answer must offer at least two namespace choices',
-    );
-    assert(
-      reason == AmbiguityReason.bareNumber || candidates.length >= 2,
-      'An ambiguous answer needs at least two candidates',
-    );
+    // Explicit throws, not `assert`, so the rules also hold in a release build.
+    if (reason == AmbiguityReason.bareNumber && namespaceChoices.length < 2) {
+      throw ArgumentError.value(namespaceChoices, 'namespaceChoices', 'A bare-number answer must offer at least two namespace choices');
+    }
+    if (reason != AmbiguityReason.bareNumber && candidates.length < 2) {
+      throw ArgumentError.value(candidates, 'candidates', 'An ambiguous answer needs at least two candidates');
+    }
     final bool truncated = candidates.length > CatalogueLimits.lookupCandidateCap;
     return CatalogAmbiguous._(
       candidates: List<CatalogCandidate>.unmodifiable(
@@ -166,8 +186,11 @@ final class CatalogNotFound extends CatalogLookup {
 
   final CoverageScope scope;
 
-  /// True only for a complete, untruncated scope.
-  bool get isConfirmedMiss => scope.complete && !scope.truncated;
+  /// True only for a complete, untruncated scope. A typo-mode scope or one
+  /// that names no source release is never proof, whatever its flags say, so
+  /// a scope built by any route cannot turn a fuzzy miss into proof of absence.
+  bool get isConfirmedMiss =>
+      scope.complete && !scope.truncated && scope.mode != QueryMode.typo && scope.sourceReleases.isNotEmpty;
 
   @override
   List<Object?> get props => <Object?>[scope];

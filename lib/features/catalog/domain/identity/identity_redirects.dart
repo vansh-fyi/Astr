@@ -32,10 +32,17 @@ final class MergedInto extends IdentityRedirect {
 /// A split is never resolved to one of its [targets]: the person chooses
 /// (the lookup answers [CatalogAmbiguous] with [AmbiguityReason.splitIdentity]).
 final class SplitInto extends IdentityRedirect {
-  /// Needs at least two targets; the list is stored unmodifiable.
-  SplitInto(List<ObjectId> targets)
-      : assert(targets.length >= 2, 'A split needs at least two targets'),
-        targets = List<ObjectId>.unmodifiable(targets);
+  /// Needs at least two targets, else throws [ArgumentError] (an explicit
+  /// check, not `assert`, so it holds in a release build). The list is stored
+  /// unmodifiable.
+  factory SplitInto(List<ObjectId> targets) {
+    if (targets.length < 2) {
+      throw ArgumentError.value(targets, 'targets', 'A split needs at least two targets');
+    }
+    return SplitInto._(List<ObjectId>.unmodifiable(targets));
+  }
+
+  const SplitInto._(this.targets);
 
   final List<ObjectId> targets;
 

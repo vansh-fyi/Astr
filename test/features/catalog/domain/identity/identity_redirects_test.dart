@@ -170,6 +170,11 @@ void main() {
   });
 
   group('IdentityRedirect', () {
+    test('a split needs at least two targets, checked even without asserts', () {
+      expect(() => SplitInto(const <ObjectId>[]), throwsArgumentError);
+      expect(() => SplitInto(<ObjectId>[ObjectId.parse('1FXT0000SPRTA')]), throwsArgumentError);
+    });
+
     test('a split keeps its targets unmodifiable', () {
       final SplitInto split = SplitInto(<ObjectId>[ObjectId.parse('1FXT0000SPRTA'), ObjectId.parse('1FXT0000SPRTB')]);
 

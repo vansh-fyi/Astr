@@ -139,11 +139,11 @@ void main() {
           reason: AmbiguityReason.bareNumber,
           namespaceChoices: const <AliasNamespace>[AliasNamespace.norad],
         ),
-        throwsA(isA<AssertionError>()),
+        throwsArgumentError,
       );
       expect(
         () => CatalogAmbiguous(candidates: <CatalogCandidate>[candidate(1)], reason: AmbiguityReason.sharedCommonName),
-        throwsA(isA<AssertionError>()),
+        throwsArgumentError,
       );
       expect(
         () => CatalogAmbiguous(
@@ -306,14 +306,14 @@ void main() {
     test('a complete scope must name a source release', () {
       expect(
         () => CoverageScope(sourceReleases: const <String>{}, mode: QueryMode.exact, complete: true),
-        throwsA(isA<AssertionError>()),
+        throwsArgumentError,
       );
     });
 
     test('a typo-mode scope is never complete', () {
       expect(
         () => CoverageScope(sourceReleases: const <String>{'x'}, mode: QueryMode.typo, complete: true),
-        throwsA(isA<AssertionError>()),
+        throwsArgumentError,
       );
     });
   });
