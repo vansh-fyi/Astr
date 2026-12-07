@@ -7,6 +7,7 @@ export const meta = {
     { id: "summary", title: "Three paths" },
     { id: "identity", title: "Identity and states" },
     { id: "contract", title: "Identity contract (Phase 12)" },
+    { id: "rights", title: "Coverage and rights matrix" },
     { id: "local", title: "Path 1: local index" },
     { id: "blocks", title: "Path 2: static blocks" },
     { id: "live", title: "Path 3: live lookups" },
@@ -95,6 +96,59 @@ A lookup by identifier or alias answers with exactly one of four states. There i
 The four states are cut out of the real file below. The shared base type is a sealed class in the same file, so a state added later fails to compile until every switch handles it.
 
 <SourceExcerpt file="lib/features/catalog/domain/identity/catalog_lookup.dart" symbols={["CatalogResolved", "CatalogAmbiguous", "CatalogNotFound", "CatalogUnavailable"]} />
+
+</DocSection>
+
+<DocSection id="rights" title="Coverage and rights matrix">
+
+The two tables below are generated from `docs/data/catalogue-source-matrix.json` by `python3 scripts/catalogue_matrix_check.py --write-mdx` and checked by `--check-mdx`, so the page cannot drift from the matrix. A row labelled prototype or candidate is not adopted, no gate from G1 to G6 is closed, and every unresolved permission is an explicit gate. A route of live-only means the device asks the provider directly and Astr holds no copy.
+
+{/* catalogue-matrix:mdx:begin */}
+<DocTable
+  caption="Rights register: one row per source, from the matrix."
+  head={["Source", "Release", "Stated licence", "Obligations", "Route", "Rights status", "Label", "Request"]}
+  rows={[
+    ["OpenNGC (`openngc`)", "v20260501", "OpenNGC is released under CC-BY-SA-4.0 license", "SA, credit", "core", "cleared-stated-licence", "prototype", "not-needed"],
+    ["Hipparcos main catalogue (`hipparcos-i239`)", "I/239 (CDS), retrieved 2026-12-06", "The Hipparcos and Tycho Catalogues are distributed under the CC BY-NC 3.0 IGO licence and the Terms and Conditions for the use of these data require users to acknowledge ESA using 'Credit: ESA'.", "NC, credit", "core", "cleared-under-ESA-NC-position", "prototype", "not-needed"],
+    ["Hipparcos-2 solution (`hipparcos-i311`)", "I/311 (CDS)", "none found for I/311: the ESA page names the Hipparcos and Tycho Catalogues and terms for this solution are not confirmed", "not-established", "not-used", "candidate-not-adopted", "candidate", "drafted-unsent"],
+    ["Gaia DR3 (gaiadr3.gaia_source) (`gaia-dr3`)", "2022-06-13", "Gaia data are distributed under the CC BY-NC 3.0 IGO license.", "NC, credit", "live-only", "cleared-under-ESA-NC-position", "reference", "not-needed"],
+    ["Gaia DR3 bright subset (`gaia-dr3-bright-subset`)", "2022-06-13 (parent release; no subset selected)", "Gaia data are distributed under the CC BY-NC 3.0 IGO license. (parent release terms)", "NC, credit", "not-used", "candidate-not-adopted", "candidate", "not-needed"],
+    ["AT-HYG (David Nash) (`at-hyg`)", "v4.0 of 2026-07-26", "Creative Commons Attribution-ShareAlike 4.0 International License", "SA, credit", "not-used", "candidate-not-adopted", "candidate", "not-needed"],
+    ["COBS comet observations (`cobs`)", "data policy page retrieved 2026-12-06", "Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License", "SA, NC, credit", "not-used", "candidate-not-adopted", "candidate", "not-needed"],
+    ["PGC2003 (CDS VII/237) (`pgc2003`)", "PGC2003", "none found: release-specific redistribution terms not read", "not-established", "live-only", "live-only-uncleared", "reference", "drafted-unsent"],
+    ["2MASS All-Sky Extended Source Catalog (fp_xsc) (`2mass-xsc`)", "All-Sky XSC", "none found: the IRSA acknowledgement page names no redistribution restriction", "not-established", "live-only", "live-only-uncleared", "reference", "drafted-unsent"],
+    ["DESI Legacy Surveys DR10.1 and DR9 (`legacy-surveys`)", "DR10.1 southern sweeps plus DR9 northern footprint", "none found for the catalogue; images are CC BY 4.0", "not-established", "live-only", "live-only-uncleared", "reference", "drafted-unsent"],
+    ["Pan-STARRS1 (`pan-starrs1`)", "PS1 archive", "none found: the archive page states no licence", "not-established", "live-only", "live-only-uncleared", "reference", "drafted-unsent"],
+    ["SDSS public releases (`sdss`)", "none selected", "none read: described as public domain in a secondary summary only; no primary licence was read", "not-established", "live-only", "live-only-uncleared", "reference", "drafted-unsent"],
+    ["JPL Small-Body Database API and Query (`jpl-sbdb`)", "API v1.3", "none found for redistribution; the SSD FAQ asks publishers for permission and the API fair-use policy governs live calls", "not-established", "live-only", "live-only-uncleared", "reference", "drafted-unsent"],
+    ["CelesTrak GP and SATCAT (`celestrak`)", "GP JSON/CSV and SATCAT", "none found for redistribution; the usage policy covers access only", "not-established", "live-only", "live-only-uncleared", "reference", "drafted-unsent"],
+    ["SsODNet Quaero (IMCCE) (`quaero-ssodnet`)", "official API, no release pin", "none found for derived indexes; the official API is described as intended for developer integrations and app limits are unverified", "not-established", "live-only", "live-only-uncleared", "candidate", "drafted-unsent"],
+    ["JPL planetary ephemeris kernel (DE442s) (`jpl-planetary-kernel`)", "de442s.bsp, 32,701,440 bytes (as recorded in NOTICE)", "NAIF permits redistribution of unmodified NAIF kernels (as recorded in NOTICE; rules at https://naif.jpl.nasa.gov/naif/rules.html)", "not-established", "not-used", "not-used", "reference", "not-needed"],
+    ["CDS VI/49 constellation boundaries (`cds-vi49-constellations`)", "VI/49 (Delporte via Davenhall and Leggett)", "none found: the licence text was not read", "not-established", "not-used", "candidate-not-adopted", "candidate", "not-needed"],
+  ]}
+/>
+
+<DocTable
+  caption="Coverage matrix: one row per family, one column per query mode; each cell is coverage status / rights status."
+  head={["Family", "Exact", "Name", "Alias", "Prefix", "Typo"]}
+  rows={[
+    ["`stars-bright-core`", "not-measured / cleared-under-ESA-NC-position", "demonstrated-on-sample / live-only-uncleared", "documented-not-tested / live-only-uncleared", "demonstrated-on-sample / live-only-uncleared", "unsupported-by-provider / live-only-uncleared"],
+    ["`stars-deep`", "demonstrated-on-sample / cleared-under-ESA-NC-position", "not-measured / cleared-under-ESA-NC-position", "not-measured / cleared-under-ESA-NC-position", "not-measured / cleared-under-ESA-NC-position", "not-measured / cleared-under-ESA-NC-position"],
+    ["`deep-sky-core`", "demonstrated-on-sample / cleared-stated-licence", "demonstrated-on-sample / cleared-stated-licence", "demonstrated-on-sample / cleared-stated-licence", "demonstrated-on-sample / cleared-stated-licence", "demonstrated-on-sample / cleared-stated-licence"],
+    ["`deep-sky-deep`", "not-measured / live-only-uncleared", "not-measured / live-only-uncleared", "not-measured / live-only-uncleared", "not-measured / live-only-uncleared", "not-measured / live-only-uncleared"],
+    ["`solar-system`", "not-measured / not-used", "not-measured / not-used", "not-measured / not-used", "not-measured / not-used", "not-measured / not-used"],
+    ["`small-bodies`", "demonstrated-on-sample / live-only-uncleared", "demonstrated-on-sample / live-only-uncleared", "documented-not-tested / live-only-uncleared", "demonstrated-on-sample / live-only-uncleared", "demonstrated-on-sample / live-only-uncleared"],
+    ["`artificial-satellites`", "demonstrated-on-sample / live-only-uncleared", "demonstrated-on-sample / live-only-uncleared", "not-measured / live-only-uncleared", "demonstrated-on-sample / live-only-uncleared", "not-measured / live-only-uncleared"],
+    ["`constellations`", "no-source-selected / candidate-not-adopted", "no-source-selected / candidate-not-adopted", "no-source-selected / candidate-not-adopted", "no-source-selected / candidate-not-adopted", "no-source-selected / candidate-not-adopted"],
+  ]}
+/>
+{/* catalogue-matrix:mdx:end */}
+
+The residual risks recorded in the matrix notes, quoted without change:
+
+- **ESA terms (Hipparcos main catalogue and Gaia DR3).** ESA's archive terms require a request before any use or application that directly or indirectly generates a financial gain; ESA may read indirect gain more broadly than no advertising, purchases or tips (for example donations elsewhere linked to Astr). Quotes were taken through a summarising fetch tool and the owner should spot-check the three ESA URLs (assumption A12). An optional written ESA confirmation is non-gating.
+- **AT-HYG.** Licence chain unresolved (assumption A8): AT-HYG relicenses a merge that includes Gaia DR3 and Hipparcos (CC BY-NC 3.0 IGO) as CC BY-SA 4.0, and this matrix does not relabel upstream terms. Candidate only. Asteria and Stellarium Web are not clearance.
+- **Constellation boundaries.** Licence text unread (assumption A11). Constellations stay no-source-selected until a source with a stated licence is chosen.
 
 </DocSection>
 
