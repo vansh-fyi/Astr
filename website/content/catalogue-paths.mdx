@@ -300,13 +300,38 @@ The raw numbers are in `docs/data/catalogue-paths-measurements.json`, copied int
 - **Production host:** Cloudflare reserves `r2.dev` for development, without custom-domain caching. Use a production custom domain and test its range/cache behaviour. [Cloudflare public buckets](https://developers.cloudflare.com/r2/buckets/public-buckets/).
 - **Proposal: the free allowance.** Staying at no cost depends on the files fitting inside the object-storage free allowance the zone data already shares, and on reads staying within it. The bill is not capped if it is exceeded.
 - **One identifier, one query per service.** The Gaia route was demonstrated with one source identifier. It is not a coverage test of the 1.8 billion rows.
-- **Not built.** No ingestion, no sharded name index, no pack format and no app code exist. This page is the logic and the evidence for choosing it.
+- **Unverified: the ESA quotes.** The ESA licence and financial-gain wording was taken through a summarising fetch tool, not read from the pages, and should be spot-checked by the owner (assumption A12).
+- **Unread: the constellation licence.** The licence text of the constellation boundary source (CDS VI/49) was not read, so constellations have no selected source (assumption A11).
+- **Unresolved: the AT-HYG licence chain.** AT-HYG relicenses a merge that includes Gaia DR3 and Hipparcos (CC BY-NC 3.0 IGO) as CC BY-SA 4.0. It is a candidate only and does not clear the upstream terms (assumption A8).
+- **Observed, not asserted: `3I/ATLAS`.** On 2026-12-06 the prototype normaliser and router returned the key `3I/ATLAS` routed to name candidates, because the comet pattern does not match this interstellar designation. It was observed once and is tracked for Phase 18.
+- **Measured on a desktop: the OpenNGC core.** The prototype core was built from OpenNGC v20260501: 14,033 rows, less 652 `Dup` rows and 10 `NonEx` rows, leaves 13,371 objects. It holds 65,089 distinct alias strings and 65,100 alias and object pairs, which are two different quantities. Over 2,000 queries each, the median exact lookup was 0.0039 ms and the median 50-row prefix lookup 0.0164 ms. Every timing here is labelled desktop-not-phone, and the core holds no bright stars (none were included, and nothing was substituted).
+- **Device measurements: not-measured.** The validator reports no physical-device run recorded, so the on-device budgets are not set. No emulator, simulator or desktop figure stands in for one.
+- **Cloudflare bucket gate: partial.** The owner recorded public access, 30-day usage and the budget alert. The range and cache test on a production domain and the kill-switch rehearsal were not done, so both are unproved.
+- **Source rights: gate G1 open, and no request was sent.** The nine permission requests are drafted and unsent. The matrix gates read G1 open, G2 narrowed, G3 narrowed, G4 open, G5 narrowed and G6 open; none is closed.
+- **Cost is a design-bounded exposure with a documented kill switch.** A Cloudflare budget alert is informational and is not a cap, and the kill switch limits further exposure but cannot refund charges already billed. The kill switch has not been rehearsed.
+- **Not built.** No ingestion, no sharded name index, no pack format and no app code for any of the three paths exist. The identity contract above is code and test vectors, not a path. This page is the logic and the evidence for choosing it.
 
 </DocSection>
 
 <DocSection id="implementation" title="Implementation">
 
-The prototype is a Python script, with a Dart port of its pure logic. Run `npm run check:catalogue` to execute both sets of offline contract vectors and corruption checks. This requires Python and Dart and makes no network requests. Website builds do not execute these tests; `npm run check` separately verifies source-copy consistency.
+The prototype is a Python script, with a Dart port of its pure logic. The Phase 12 contract is separate Dart code, and it is the contract the three paths will implement.
+
+The contract files, by path:
+
+- `lib/features/catalog/domain/identity/`: `object_id.dart`, `namespaced_alias.dart`, `catalog_lookup.dart`, `identity_redirects.dart`, `identity_record.dart`, `saved_object_reference.dart`, `capability.dart`, `source_record.dart`, `catalog_object.dart` and `catalogue_limits.dart`.
+- `lib/features/catalog/domain/repositories/i_catalog_lookup.dart`: the lookup interface, beside the unchanged `i_catalog_repository.dart`.
+- `lib/features/catalog/data/legacy/`: the seed adapter, the legacy identity table (generated from the ledger, never hand-edited) and the saved-reference migration.
+
+Two shared vector files are read by more than one implementation: `docs/data/catalogue-identity-vectors.json` by the Dart tests and `scripts/catalogue_identity_check.py`, and `docs/data/catalogue-paths-vectors.json` by the Dart and Python prototype. If one side drifts, both fail. Three offline commands check the contract and the evidence, and none makes a network request:
+
+- `python3 scripts/catalogue_matrix_check.py --check` validates the source matrix and the generated tables in the docs.
+- `python3 scripts/catalogue_identity_check.py --check` runs the identity vectors in Python.
+- `python3 scripts/catalogue_capacity_check.py --check` runs the capacity and bucket-gate validators against their fixtures.
+
+Run `npm run check:catalogue` to execute both sets of offline path vectors and corruption checks. This requires Python and Dart. Website builds do not execute these tests; `npm run check` separately verifies source-copy consistency.
+
+**React and TypeScript.** This phase adds no visible component and exposes no calculation, so no React component and no TypeScript port was added. The two shared JSON vector files are what a future PWA port would be verified against. This is a recorded default: whether the owner wants a TypeScript port of the normaliser or the identity vectors is a pending decision.
 
 The app's object detail lookup, cut out of the real file:
 
