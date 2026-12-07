@@ -117,6 +117,37 @@ void main() {
       expect((result as CatalogUnavailable).reason, FailureReason.malformedResponse);
     });
 
+    test('a split target that was merged since is followed and carries the surviving id', () async {
+      final CatalogLookup result = await run('split_with_merged_target');
+
+      expect(result, isA<CatalogAmbiguous>());
+      final CatalogAmbiguous ambiguous = result as CatalogAmbiguous;
+      expect(ambiguous.reason, AmbiguityReason.splitIdentity);
+      expect(ambiguous.candidates.map((CatalogCandidate c) => c.id.value), <String>['1FXT0000SPRTA', '1FXT0000SPRTB']);
+    });
+
+    test('a split that lists itself is unavailable (depthExceeded), not an endless loop', () async {
+      final CatalogLookup result = await run('split_that_lists_itself');
+
+      expect(result, isA<CatalogUnavailable>());
+      expect((result as CatalogUnavailable).reason, FailureReason.malformedResponse);
+      expect(result.message, RedirectFault.depthExceeded.name);
+    });
+
+    test('an outage while resolving a split target is the answer, not a malformed table', () async {
+      final RedirectingCatalogLookup flaky = RedirectingCatalogLookup(
+        _OfflineLookup(),
+        IdentityRedirectResolver(_MapTable(<ObjectId, IdentityRedirect>{
+          ObjectId.parse('1FXT0000SPRT0'): SplitInto(<ObjectId>[ObjectId.parse('1FXT0000SPRTA'), ObjectId.parse('1FXT0000SPRTB')]),
+        })),
+      );
+
+      final CatalogLookup result = await flaky.resolveId(ObjectId.parse('1FXT0000SPRT0'));
+
+      expect(result, isA<CatalogUnavailable>());
+      expect((result as CatalogUnavailable).reason, FailureReason.offline);
+    });
+
     test('a retired identity with no record is unavailable, never a plain miss', () async {
       final CatalogLookup result = await run('retired_without_record');
 

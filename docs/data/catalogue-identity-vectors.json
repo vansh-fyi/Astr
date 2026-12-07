@@ -1248,6 +1248,30 @@
         "synthetic": true
       },
       {
+        "from": "1FXT0000SPRM0",
+        "kind": "split",
+        "to": [
+          "1FXT0000SPRMA",
+          "1FXT0000SPRTB"
+        ],
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000SPRMA",
+        "kind": "merged",
+        "to": "1FXT0000SPRTA",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000SPRX0",
+        "kind": "split",
+        "to": [
+          "1FXT0000SPRX0",
+          "1FXT0000SPRTB"
+        ],
+        "synthetic": true
+      },
+      {
         "from": "1FXT0000CYC01",
         "kind": "merged",
         "to": "1FXT0000CYC02",
@@ -1336,6 +1360,25 @@
         "expect": "resolved",
         "object": "1FXT0000C0067",
         "status": "retired"
+      },
+      {
+        "id": "split_with_merged_target",
+        "call": "resolve_id",
+        "input": "1FXT0000SPRM0",
+        "expect": "ambiguous",
+        "reason": "splitIdentity",
+        "candidates": [
+          "1FXT0000SPRTA",
+          "1FXT0000SPRTB"
+        ]
+      },
+      {
+        "id": "split_that_lists_itself",
+        "call": "resolve_id",
+        "input": "1FXT0000SPRX0",
+        "expect": "unavailable",
+        "reason": "malformedResponse",
+        "fault": "depthExceeded"
       },
       {
         "id": "retired_without_record",

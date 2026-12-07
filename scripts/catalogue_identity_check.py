@@ -383,7 +383,7 @@ def redirect_answer(objects, table, case):
         return {"outcome": "resolved", "object": object_id, "status": by_id[object_id]["status"]} if object_id in by_id \
             else {"outcome": "not_found", "confirmed_miss": False}
 
-    def follow(object_id):
+    def follow(object_id, split_depth=0):
         resolution = resolve_redirect(table, object_id)
         if resolution["kind"] == "final":
             answer = inner_id(resolution["id"])
@@ -391,7 +391,20 @@ def redirect_answer(objects, table, case):
                 answer["hops"] = len(resolution["path"]) - 1
             return answer
         if resolution["kind"] == "split":
-            found = [t for t in resolution["targets"] if t in by_id]
+            # Every target is followed through the redirects (a merged or re-split target is not left
+            # stale); candidates carry the identity each target resolved to, deduplicated in order.
+            if split_depth + 1 > LIMITS["redirect_max_depth"]:
+                return {"outcome": "unavailable", "reason": "malformedResponse", "fault": "depthExceeded"}
+            found = []
+            for target in resolution["targets"]:
+                answer = follow(target, split_depth + 1)
+                if answer["outcome"] == "unavailable":
+                    return answer
+                if answer["outcome"] == "resolved":
+                    found.append(answer["object"])
+                elif answer["outcome"] == "ambiguous" and answer.get("reason") == "splitIdentity":
+                    found.extend(answer["candidates"])
+            found = list(dict.fromkeys(found))
             if len(found) < 2:
                 return {"outcome": "unavailable", "reason": "malformedResponse"}
             return {"outcome": "ambiguous", "reason": "splitIdentity", "candidates": found}

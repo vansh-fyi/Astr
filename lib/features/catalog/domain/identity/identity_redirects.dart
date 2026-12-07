@@ -194,13 +194,17 @@ final class RedirectingCatalogLookup implements ICatalogLookup {
   final IdentityRedirectResolver _resolver;
 
   @override
-  Future<CatalogLookup> resolveId(ObjectId id) async {
+  Future<CatalogLookup> resolveId(ObjectId id) => _resolveId(id, 0);
+
+  /// [splitDepth] counts how many splits were entered to reach [id], so a split
+  /// that (directly or through a merge) lists itself cannot recurse forever.
+  Future<CatalogLookup> _resolveId(ObjectId id, int splitDepth) async {
     final RedirectResolution resolution = _resolver.resolve(id);
     switch (resolution) {
       case RedirectFinal(id: final ObjectId finalId):
         return _inner.resolveId(finalId);
       case RedirectSplit(:final List<ObjectId> targets):
-        return _splitAnswer(targets);
+        return _splitAnswer(targets, splitDepth + 1);
       case RedirectRetired(id: final ObjectId retiredId):
         final CatalogLookup answer = await _inner.resolveId(retiredId);
         // Retirement is a stated fact, never a miss: only a resolved retired
@@ -228,12 +232,32 @@ final class RedirectingCatalogLookup implements ICatalogLookup {
     return resolveId(found);
   }
 
-  Future<CatalogLookup> _splitAnswer(List<ObjectId> targets) async {
-    final List<CatalogCandidate> candidates = <CatalogCandidate>[];
+  /// Resolves every split target through the redirects, so a target that was
+  /// merged, split again or retired since the split is followed. Candidates
+  /// carry the identity each target resolved to, and an inner outage for any
+  /// target is the answer (a transient failure is never a malformed table).
+  Future<CatalogLookup> _splitAnswer(List<ObjectId> targets, int splitDepth) async {
+    if (splitDepth > CatalogueLimits.redirectMaxDepth) {
+      return CatalogUnavailable(FailureReason.malformedResponse, message: RedirectFault.depthExceeded.name);
+    }
+    final Map<ObjectId, CatalogCandidate> candidates = <ObjectId, CatalogCandidate>{};
     for (final ObjectId target in targets) {
-      final CatalogLookup answer = await _inner.resolveId(target);
-      if (answer is CatalogResolved) {
-        candidates.add(CatalogCandidate(id: target, displayName: answer.object.displayName, family: answer.object.family));
+      final CatalogLookup answer = await _resolveId(target, splitDepth);
+      switch (answer) {
+        case CatalogResolved(:final CatalogObject object):
+          candidates.putIfAbsent(
+            object.id,
+            () => CatalogCandidate(id: object.id, displayName: object.displayName, family: object.family),
+          );
+        case CatalogAmbiguous(reason: AmbiguityReason.splitIdentity, candidates: final List<CatalogCandidate> nested):
+          for (final CatalogCandidate candidate in nested) {
+            candidates.putIfAbsent(candidate.id, () => candidate);
+          }
+        case CatalogUnavailable():
+          return answer;
+        case CatalogAmbiguous():
+        case CatalogNotFound():
+          break;
       }
     }
     if (candidates.length < 2) {
@@ -242,6 +266,6 @@ final class RedirectingCatalogLookup implements ICatalogLookup {
         message: 'a split identity needs at least two resolvable targets',
       );
     }
-    return CatalogAmbiguous(candidates: candidates, reason: AmbiguityReason.splitIdentity);
+    return CatalogAmbiguous(candidates: candidates.values.toList(), reason: AmbiguityReason.splitIdentity);
   }
 }
