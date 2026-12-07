@@ -6,6 +6,7 @@ export const meta = {
   sections: [
     { id: "summary", title: "Three paths" },
     { id: "identity", title: "Identity and states" },
+    { id: "contract", title: "Identity contract (Phase 12)" },
     { id: "local", title: "Path 1: local index" },
     { id: "blocks", title: "Path 2: static blocks" },
     { id: "live", title: "Path 3: live lookups" },
@@ -72,6 +73,28 @@ Results carry connectivity separately from completeness. The prototype states ar
 The screen keeps the object's identity facts (name, type, magnitude) while the place or date changes, and replaces only what depends on the observer. Search, listing and the recent list are unchanged.
 
 HTTP success alone never establishes coverage. Keep source, release, query mode, pagination and failure reasons alongside results. Offline connectivity is distinct from an unavailable upstream service. A confirmed empty answer applies only to the declared scope; only validated complete misses may be briefly cached. Corrupt responses, timeouts and unsupported queries never become absence. The full adapter and cache contract is in the catalogue specification.
+
+</DocSection>
+
+<DocSection id="contract" title="Identity contract (Phase 12)">
+
+Phase 12 delivered the contract the three paths will implement: object identity, lookup states, redirects, capabilities and a minimal saved record, as Dart code and shared test vectors behind the unchanged catalogue repository interface. **None of the three paths is built.** No screen changed, and the contract has so far been exercised only by tests against the bundled seed.
+
+A lookup by identifier or alias answers with exactly one of four states. There is deliberately no pending state: waiting is something the screen shows, not something a lookup returns.
+
+<DocTable
+  head={["Lookup state", "Meaning", "Never means"]}
+  rows={[
+    ["resolved", "exactly one object matched, with its source record and how current it is (current, stale or partial)", "that the data is complete or fresh: partial and stale are stated, not hidden"],
+    ["ambiguous", "more than one object could be meant, so none is chosen and the person picks (at most fifty candidates, with a flag when more existed)", "an identity: a suggestion is never an object, and a bare number is never guessed into a namespace"],
+    ["not found", "the searched scope holds no match, and the answer carries what was searched (source releases, query mode, complete, truncated)", "that the object does not exist, unless the scope was complete and not truncated; a typo-mode search is never complete"],
+    ["unavailable", "the lookup could not be answered: outage, timeout, rate limit, denial or a malformed payload, with the reason", "not found: an outage is never reported as absence"],
+  ]}
+/>
+
+The four states are cut out of the real file below. The shared base type is a sealed class in the same file, so a state added later fails to compile until every switch handles it.
+
+<SourceExcerpt file="lib/features/catalog/domain/identity/catalog_lookup.dart" symbols={["CatalogResolved", "CatalogAmbiguous", "CatalogNotFound", "CatalogUnavailable"]} />
 
 </DocSection>
 

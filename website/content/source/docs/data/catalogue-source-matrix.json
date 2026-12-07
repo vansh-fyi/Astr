@@ -1,0 +1,986 @@
+{
+  "schema": 1,
+  "as_of": "2026-12-06",
+  "label": "Phase 12 matrix. Prototype and candidate rows are not adopted.",
+  "vocab": {
+    "rights_status": [
+      "cleared-stated-licence",
+      "cleared-under-ESA-NC-position",
+      "live-only-uncleared",
+      "candidate-not-adopted",
+      "not-used"
+    ],
+    "route": [
+      "core",
+      "static-blocks",
+      "live-only",
+      "not-used"
+    ],
+    "coverage_status": [
+      "demonstrated-on-sample",
+      "documented-not-tested",
+      "not-measured",
+      "unsupported-by-provider",
+      "no-source-selected"
+    ],
+    "request_status": [
+      "not-needed",
+      "drafted-unsent",
+      "sent",
+      "replied"
+    ],
+    "status_label": [
+      "prototype",
+      "candidate",
+      "reference"
+    ],
+    "obligations": [
+      "SA",
+      "NC",
+      "credit",
+      "not-established"
+    ],
+    "modes": [
+      "exact",
+      "name",
+      "alias",
+      "prefix",
+      "typo"
+    ],
+    "gate_states": [
+      "open",
+      "narrowed"
+    ]
+  },
+  "sources": [
+    {
+      "id": "openngc",
+      "name": "OpenNGC",
+      "release": "v20260501",
+      "stated_licence": "OpenNGC is released under CC-BY-SA-4.0 license",
+      "evidence": [
+        {
+          "url": "https://raw.githubusercontent.com/mattiaverga/OpenNGC/v20260501/README.md",
+          "retrieved": "2026-12-06",
+          "note": "README line 15; a LICENSE file path at this tag returned HTTP 404"
+        },
+        {
+          "url": "https://github.com/mattiaverga/OpenNGC",
+          "retrieved": "2026-12-06",
+          "note": "repository page"
+        }
+      ],
+      "attribution_text": "OpenNGC by Mattia Verga, release v20260501 (https://github.com/mattiaverga/OpenNGC), licensed CC BY-SA 4.0.",
+      "obligations": [
+        "SA",
+        "credit"
+      ],
+      "route": "core",
+      "rights_status": "cleared-stated-licence",
+      "status_label": "prototype",
+      "request_status": "not-needed",
+      "pins": {
+        "NGC.csv": "840fe0c9ee1332e551b2e722a0e92726cd7b157914a3d2177602832aadd3aa9e",
+        "addendum.csv": "1d8f0914e643ada325a5a94d88d8fefad6a4937a2f77cc34f21483af22b11983"
+      },
+      "gate": "G3",
+      "note": "Prototype pin. 14,033 rows include 652 Dup and 10 NonEx rows that are not objects; reconciliation is planned in plan 12-03."
+    },
+    {
+      "id": "hipparcos-i239",
+      "name": "Hipparcos main catalogue",
+      "release": "I/239 (CDS), retrieved 2026-12-06",
+      "stated_licence": "The Hipparcos and Tycho Catalogues are distributed under the CC BY-NC 3.0 IGO licence and the Terms and Conditions for the use of these data require users to acknowledge ESA using 'Credit: ESA'.",
+      "evidence": [
+        {
+          "url": "https://www.cosmos.esa.int/web/hipparcos/catalogues",
+          "retrieved": "2026-12-06",
+          "note": "ESA Hipparcos catalogues page; sentence quoted in stated_licence"
+        },
+        {
+          "url": "https://www.cosmos.esa.int/web/esdc/terms-and-conditions",
+          "retrieved": "2026-12-06",
+          "note": "ESA archive terms: Data hosted in the ESA Space Science Archives are distributed under the CC BY-NC 3.0 IGO licence. Prior to any commercial use by the User of any Data or Data Product, including any use or application that directly or indirectly generates a financial gain, a detailed request for authorisation/licence shall be made."
+        }
+      ],
+      "attribution_text": "Credit: ESA",
+      "obligations": [
+        "NC",
+        "credit"
+      ],
+      "route": "core",
+      "rights_status": "cleared-under-ESA-NC-position",
+      "status_label": "prototype",
+      "request_status": "not-needed",
+      "request_ref": "ESA Gaia / Hipparcos (optional)",
+      "request_destination": "data.licences@esa.int",
+      "request_note": "Optional confirmation, non-gating (a written reply is not required for this use).",
+      "gate": "G3",
+      "note": "Chosen as the bright-star source for measurement. Derived packs keep the non-commercial terms and say so; never relabelled CC BY-SA. Alternatives (Yale BSC, USNO NOMAD) are unverified here.",
+      "residual_risk": "ESA's archive terms require a request before any use or application that directly or indirectly generates a financial gain; ESA may read indirect gain more broadly than no advertising, purchases or tips (for example donations elsewhere linked to Astr). Quotes were taken through a summarising fetch tool and the owner should spot-check the three ESA URLs (assumption A12). An optional written ESA confirmation is non-gating."
+    },
+    {
+      "id": "hipparcos-i311",
+      "name": "Hipparcos-2 solution",
+      "release": "I/311 (CDS)",
+      "stated_licence": "none found for I/311: the ESA page names the Hipparcos and Tycho Catalogues and terms for this solution are not confirmed",
+      "evidence": [
+        {
+          "url": "https://www.cosmos.esa.int/web/hipparcos/catalogues",
+          "retrieved": "2026-12-06",
+          "note": "does not name the Hipparcos-2 solution separately"
+        },
+        {
+          "doc": "docs/catalogue-source-questions.md ESA request: asks whether Hipparcos I/239 and Hipparcos-2 I/311 carry the same terms",
+          "retrieved": "2026-10-10"
+        }
+      ],
+      "attribution_text": "Not applicable: not adopted; nothing is hosted or derived.",
+      "obligations": [
+        "not-established"
+      ],
+      "route": "not-used",
+      "rights_status": "candidate-not-adopted",
+      "status_label": "candidate",
+      "request_status": "drafted-unsent",
+      "request_ref": "ESA Gaia / Hipparcos (optional)",
+      "request_destination": "data.licences@esa.int",
+      "gate": "G1",
+      "note": "Terms not confirmed. The question is drafted inside the ESA request and has not been sent.",
+      "request_note": "Question drafted inside the ESA request; not sent."
+    },
+    {
+      "id": "gaia-dr3",
+      "name": "Gaia DR3 (gaiadr3.gaia_source)",
+      "release": "2022-06-13",
+      "stated_licence": "Gaia data are distributed under the CC BY-NC 3.0 IGO license.",
+      "evidence": [
+        {
+          "url": "https://www.cosmos.esa.int/web/gaia-users/license",
+          "retrieved": "2026-12-06",
+          "note": "ESA Gaia licence page; sentence quoted in stated_licence"
+        },
+        {
+          "url": "https://www.cosmos.esa.int/web/esdc/terms-and-conditions",
+          "retrieved": "2026-12-06",
+          "note": "ESA archive terms: Data hosted in the ESA Space Science Archives are distributed under the CC BY-NC 3.0 IGO licence. Prior to any commercial use by the User of any Data or Data Product, including any use or application that directly or indirectly generates a financial gain, a detailed request for authorisation/licence shall be made."
+        }
+      ],
+      "attribution_text": "ESA/Gaia/DPAC (credit line as recorded in docs/catalogue-d0-report.md; confirm the exact wording against ESA's credit lines)",
+      "obligations": [
+        "NC",
+        "credit"
+      ],
+      "route": "live-only",
+      "rights_status": "cleared-under-ESA-NC-position",
+      "status_label": "reference",
+      "request_status": "not-needed",
+      "request_ref": "ESA Gaia / Hipparcos (optional)",
+      "request_destination": "data.licences@esa.int",
+      "request_note": "Optional confirmation, non-gating (a written reply is not required for this use).",
+      "gate": "G1",
+      "note": "Not hosted: about 65 GB at the reduced layout exceeds the free allowance and the licence does not allow commercial redistribution. Reached by live lookup, VizieR I/355/gaiadr3 first with the ESA archive as backup.",
+      "residual_risk": "ESA's archive terms require a request before any use or application that directly or indirectly generates a financial gain; ESA may read indirect gain more broadly than no advertising, purchases or tips (for example donations elsewhere linked to Astr). Quotes were taken through a summarising fetch tool and the owner should spot-check the three ESA URLs (assumption A12). An optional written ESA confirmation is non-gating."
+    },
+    {
+      "id": "gaia-dr3-bright-subset",
+      "name": "Gaia DR3 bright subset",
+      "release": "2022-06-13 (parent release; no subset selected)",
+      "stated_licence": "Gaia data are distributed under the CC BY-NC 3.0 IGO license. (parent release terms)",
+      "evidence": [
+        {
+          "url": "https://www.cosmos.esa.int/web/gaia-users/license",
+          "retrieved": "2026-12-06",
+          "note": "parent release licence; no subset has been defined"
+        }
+      ],
+      "attribution_text": "Not applicable: not adopted; nothing is hosted or derived.",
+      "obligations": [
+        "NC",
+        "credit"
+      ],
+      "route": "not-used",
+      "rights_status": "candidate-not-adopted",
+      "status_label": "candidate",
+      "request_status": "not-needed",
+      "gate": "G3",
+      "note": "Not selected for the Phase 12 core. A subset would keep the parent non-commercial terms."
+    },
+    {
+      "id": "at-hyg",
+      "name": "AT-HYG (David Nash)",
+      "release": "v4.0 of 2026-07-26",
+      "stated_licence": "Creative Commons Attribution-ShareAlike 4.0 International License",
+      "evidence": [
+        {
+          "url": "https://codeberg.org/astronexus/athyg",
+          "retrieved": "2026-12-06",
+          "note": "current home; upstream list includes Tycho-2, Gaia DR3, Hipparcos, Yale BSC, Gliese-Jahreiss, IAU names"
+        },
+        {
+          "url": "https://github.com/astronexus/ATHYG-Database",
+          "retrieved": "2026-12-06",
+          "note": "archived notice (2025-02-14), moved to Codeberg"
+        }
+      ],
+      "attribution_text": "Not applicable until adopted. Upstream author: David Nash (astronexus).",
+      "obligations": [
+        "SA",
+        "credit"
+      ],
+      "route": "not-used",
+      "rights_status": "candidate-not-adopted",
+      "status_label": "candidate",
+      "request_status": "not-needed",
+      "gate": "G1",
+      "note": "Licence chain unresolved (assumption A8): AT-HYG relicenses a merge that includes Gaia DR3 and Hipparcos (CC BY-NC 3.0 IGO) as CC BY-SA 4.0, and this matrix does not relabel upstream terms. Candidate only. Asteria and Stellarium Web are not clearance.",
+      "licence_chain_unresolved": true
+    },
+    {
+      "id": "cobs",
+      "name": "COBS comet observations",
+      "release": "data policy page retrieved 2026-12-06",
+      "stated_licence": "Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License",
+      "evidence": [
+        {
+          "url": "https://cobs.si/help/data_policy/",
+          "retrieved": "2026-12-06",
+          "note": "states no commercial use and derivatives under the same licence"
+        }
+      ],
+      "attribution_text": "Not applicable until adopted.",
+      "obligations": [
+        "SA",
+        "NC",
+        "credit"
+      ],
+      "route": "not-used",
+      "rights_status": "candidate-not-adopted",
+      "status_label": "candidate",
+      "request_status": "not-needed",
+      "gate": "G1",
+      "note": "Candidate only (D-02a). Share-alike plus non-commercial would bind any derived pack. Comparable apps are not clearance."
+    },
+    {
+      "id": "pgc2003",
+      "name": "PGC2003 (CDS VII/237)",
+      "release": "PGC2003",
+      "stated_licence": "none found: release-specific redistribution terms not read",
+      "evidence": [
+        {
+          "url": "https://heasarc.gsfc.nasa.gov/W3Browse/all/pgc2003.html",
+          "retrieved": "2026-10-10",
+          "note": "as cited in docs/catalogue-d0-report.md (evidence date)"
+        }
+      ],
+      "attribution_text": "Not applicable: nothing is hosted or derived from this source.",
+      "obligations": [
+        "not-established"
+      ],
+      "route": "live-only",
+      "rights_status": "live-only-uncleared",
+      "status_label": "reference",
+      "request_status": "drafted-unsent",
+      "request_ref": "Deep-source rights / exports",
+      "request_destination": "CDS (VII/237) and HEASARC",
+      "gate": "G1",
+      "note": "About one million galaxies. Needs the original CDS export (up to 12 aliases; HEASARC keeps four), release terms and deduplication before any pack."
+    },
+    {
+      "id": "2mass-xsc",
+      "name": "2MASS All-Sky Extended Source Catalog (fp_xsc)",
+      "release": "All-Sky XSC",
+      "stated_licence": "none found: the IRSA acknowledgement page names no redistribution restriction",
+      "evidence": [
+        {
+          "url": "https://irsa.ipac.caltech.edu/data/2MASS/docs/releases/allsky/doc/sec2_3.html",
+          "retrieved": "2026-10-10",
+          "note": "as cited in docs/catalogue-d0-report.md (evidence date)"
+        }
+      ],
+      "attribution_text": "Not applicable: nothing is hosted or derived from this source.",
+      "obligations": [
+        "not-established"
+      ],
+      "route": "live-only",
+      "rights_status": "live-only-uncleared",
+      "status_label": "reference",
+      "request_status": "drafted-unsent",
+      "request_ref": "Deep-source rights / exports",
+      "request_destination": "IRSA",
+      "gate": "G1",
+      "note": "An acknowledgement page alone does not clear a catalogue. Overlaps PGC and cannot be summed with it."
+    },
+    {
+      "id": "legacy-surveys",
+      "name": "DESI Legacy Surveys DR10.1 and DR9",
+      "release": "DR10.1 southern sweeps plus DR9 northern footprint",
+      "stated_licence": "none found for the catalogue; images are CC BY 4.0",
+      "evidence": [
+        {
+          "url": "https://www.legacysurvey.org/acknowledgment/",
+          "retrieved": "2026-10-10",
+          "note": "as cited in docs/catalogue-d0-report.md (evidence date)"
+        }
+      ],
+      "attribution_text": "Not applicable: nothing is hosted or derived from this source.",
+      "obligations": [
+        "not-established"
+      ],
+      "route": "live-only",
+      "rights_status": "live-only-uncleared",
+      "status_label": "reference",
+      "request_status": "drafted-unsent",
+      "request_ref": "Deep-source rights / exports",
+      "request_destination": "DESI Legacy Surveys team",
+      "gate": "G1",
+      "note": "The image licence never clears a catalogue. Footprint is partial."
+    },
+    {
+      "id": "pan-starrs1",
+      "name": "Pan-STARRS1",
+      "release": "PS1 archive",
+      "stated_licence": "none found: the archive page states no licence",
+      "evidence": [
+        {
+          "doc": "docs/catalogue-d0-report.md section 1 (Further deep coverage): Pan-STARRS1 states no licence on its archive page",
+          "retrieved": "2026-10-10"
+        }
+      ],
+      "attribution_text": "Not applicable: nothing is hosted or derived from this source.",
+      "obligations": [
+        "not-established"
+      ],
+      "route": "live-only",
+      "rights_status": "live-only-uncleared",
+      "status_label": "reference",
+      "request_status": "drafted-unsent",
+      "request_ref": "Deep-source rights / exports",
+      "request_destination": "MAST",
+      "gate": "G1",
+      "note": "Unresolved. The deep-source draft says to ask MAST.",
+      "request_note": "Draft says to ask MAST; not sent."
+    },
+    {
+      "id": "sdss",
+      "name": "SDSS public releases",
+      "release": "none selected",
+      "stated_licence": "none read: described as public domain in a secondary summary only; no primary licence was read",
+      "evidence": [
+        {
+          "doc": "docs/catalogue-d0-report.md section 1 (Further deep coverage): public domain per a secondary summary",
+          "retrieved": "2026-10-10"
+        }
+      ],
+      "attribution_text": "Not applicable: nothing is hosted or derived from this source.",
+      "obligations": [
+        "not-established"
+      ],
+      "route": "live-only",
+      "rights_status": "live-only-uncleared",
+      "status_label": "reference",
+      "request_status": "drafted-unsent",
+      "request_ref": "Deep-source rights / exports",
+      "request_destination": "SDSS collaboration (no dedicated draft yet)",
+      "gate": "G1",
+      "note": "Secondary source only. The deep-source draft names no SDSS request, so the owner must read the primary licence and add one if hosting is wanted.",
+      "request_note": "The deep-source draft names no SDSS request; recorded drafted-unsent through its generic deep-source wording only."
+    },
+    {
+      "id": "jpl-sbdb",
+      "name": "JPL Small-Body Database API and Query",
+      "release": "API v1.3",
+      "stated_licence": "none found for redistribution; the SSD FAQ asks publishers for permission and the API fair-use policy governs live calls",
+      "evidence": [
+        {
+          "url": "https://ssd.jpl.nasa.gov/faq.html",
+          "retrieved": "2026-10-10",
+          "note": "as cited in docs/catalogue-d0-report.md (evidence date)"
+        },
+        {
+          "url": "https://ssd-api.jpl.nasa.gov/doc/index.php",
+          "retrieved": "2026-10-10",
+          "note": "API access policy"
+        }
+      ],
+      "attribution_text": "Not applicable: nothing is hosted or derived; live calls follow the access policy.",
+      "obligations": [
+        "not-established"
+      ],
+      "route": "live-only",
+      "rights_status": "live-only-uncleared",
+      "status_label": "reference",
+      "request_status": "drafted-unsent",
+      "request_ref": "JPL Solar System Dynamics (only for bundled orbits)",
+      "request_destination": "JPL SSD contact page (confirm the current data/API contact)",
+      "gate": "G1",
+      "note": "Live identity and orbital solutions only. A bundled dated orbit set or name index needs permission first."
+    },
+    {
+      "id": "celestrak",
+      "name": "CelesTrak GP and SATCAT",
+      "release": "GP JSON/CSV and SATCAT",
+      "stated_licence": "none found for redistribution; the usage policy covers access only",
+      "evidence": [
+        {
+          "url": "https://celestrak.org/usage-policy.php",
+          "retrieved": "2026-10-10",
+          "note": "as cited in docs/catalogue-d0-report.md (evidence date)"
+        }
+      ],
+      "attribution_text": "Not applicable: nothing is hosted or derived; live calls follow the usage policy.",
+      "obligations": [
+        "not-established"
+      ],
+      "route": "live-only",
+      "rights_status": "live-only-uncleared",
+      "status_label": "reference",
+      "request_status": "drafted-unsent",
+      "request_ref": "CelesTrak (only for published elements)",
+      "request_destination": "CelesTrak webmaster page (confirm the current contact)",
+      "gate": "G1",
+      "note": "Device calls only: GP once per update, stop on any non-200. No element packs or SATCAT-derived indexes are published."
+    },
+    {
+      "id": "quaero-ssodnet",
+      "name": "SsODNet Quaero (IMCCE)",
+      "release": "official API, no release pin",
+      "stated_licence": "none found for derived indexes; the official API is described as intended for developer integrations and app limits are unverified",
+      "evidence": [
+        {
+          "url": "https://ssp.imcce.fr/webservices/ssodnet/api/quaero/",
+          "retrieved": "2026-10-10",
+          "note": "as cited in docs/catalogue-search-feasibility.md (evidence date)"
+        },
+        {
+          "url": "https://ssp.imcce.fr/webservices/ssodnet/",
+          "retrieved": "2026-10-10",
+          "note": "service overview"
+        }
+      ],
+      "attribution_text": "Not applicable: not adopted; nothing is hosted or derived.",
+      "obligations": [
+        "not-established"
+      ],
+      "route": "live-only",
+      "rights_status": "live-only-uncleared",
+      "status_label": "candidate",
+      "request_status": "drafted-unsent",
+      "request_ref": "Discovery-provider and alias-index questions (draft, not sent)",
+      "request_destination": "IMCCE SsODNet (confirm the current contact)",
+      "gate": "G1",
+      "note": "Discovery adapter candidate for small bodies. Derived alias indexes are uncleared (D-01); app limits, caching and attribution are unconfirmed."
+    },
+    {
+      "id": "jpl-planetary-kernel",
+      "name": "JPL planetary ephemeris kernel (DE442s)",
+      "release": "de442s.bsp, 32,701,440 bytes (as recorded in NOTICE)",
+      "stated_licence": "NAIF permits redistribution of unmodified NAIF kernels (as recorded in NOTICE; rules at https://naif.jpl.nasa.gov/naif/rules.html)",
+      "evidence": [
+        {
+          "doc": "NOTICE lines 63-68: bundled unmodified kernel, URL, size, SHA-256 and the NAIF redistribution statement",
+          "retrieved": "2026-12-06"
+        },
+        {
+          "doc": "docs/astronomy-replacement.md: NAIF use rules permit redistribution of unmodified kernels; review exact artifacts before adoption",
+          "retrieved": "2026-12-06"
+        }
+      ],
+      "attribution_text": "Not applicable to the catalogue: the kernel is an app asset recorded in NOTICE, not a catalogue source.",
+      "obligations": [
+        "not-established"
+      ],
+      "pins": {
+        "de442s.bsp": "54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c"
+      },
+      "route": "not-used",
+      "rights_status": "not-used",
+      "status_label": "reference",
+      "request_status": "not-needed",
+      "gate": "G3",
+      "note": "Not a catalogue hosting source. Satellite kernels and the solar-system identity source are not selected here."
+    },
+    {
+      "id": "cds-vi49-constellations",
+      "name": "CDS VI/49 constellation boundaries",
+      "release": "VI/49 (Delporte via Davenhall and Leggett)",
+      "stated_licence": "none found: the licence text was not read",
+      "evidence": [
+        {
+          "url": "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VI/49",
+          "retrieved": "2026-12-06",
+          "note": "search result only, licence text unread"
+        }
+      ],
+      "attribution_text": "Not applicable: not adopted; nothing is hosted or derived.",
+      "obligations": [
+        "not-established"
+      ],
+      "route": "not-used",
+      "rights_status": "candidate-not-adopted",
+      "status_label": "candidate",
+      "request_status": "not-needed",
+      "gate": "G3",
+      "note": "Licence text unread (assumption A11). Constellations stay no-source-selected until a source with a stated licence is chosen."
+    }
+  ],
+  "families": [
+    {
+      "id": "stars-bright-core",
+      "cells": {
+        "exact": {
+          "route": "core",
+          "coverage_status": "not-measured",
+          "rights_status": "cleared-under-ESA-NC-position",
+          "source_refs": [
+            "hipparcos-i239"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 1 (Bright stars): sample or export, bright-end completeness and alias sources still to do; no local Hipparcos index has been built or measured"
+        },
+        "name": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [],
+          "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: SIMBAD literal NAME Sirius returned one row (2026-10-10, probe simbad-exact in docs/data/catalogue-search-feasibility.json); a live provider probe, not the Hipparcos core"
+        },
+        "alias": {
+          "route": "live-only",
+          "coverage_status": "documented-not-tested",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, SIMBAD and Sesame: named stars and fixed-object aliases are documented; the prefix probe returned six aliases for three object IDs but alias coverage was not tested"
+        },
+        "prefix": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [],
+          "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: SIMBAD prefix NAME Siri%, TOP 6, returned six aliases for three internal object IDs (probe simbad-prefix in docs/data/catalogue-search-feasibility.json)"
+        },
+        "typo": {
+          "route": "live-only",
+          "coverage_status": "unsupported-by-provider",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [],
+          "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: SIMBAD literal NAME Siriuss did not match; literal equality gives no typo correction and no general typo guarantee is established"
+        }
+      }
+    },
+    {
+      "id": "stars-deep",
+      "cells": {
+        "exact": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "cleared-under-ESA-NC-position",
+          "source_refs": [
+            "gaia-dr3"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 3.2 Path 3: one Gaia DR3 source identifier through VizieR I/355/gaiadr3 with the ESA archive as backup; one identifier, not a coverage test. SIMBAD recognised 3 of 200 random Gaia DR3 identifiers, so it cannot stand in"
+        },
+        "name": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "cleared-under-ESA-NC-position",
+          "source_refs": [
+            "gaia-dr3"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, Gaia DR3 via VizieR and ESA: only one deep source identifier was demonstrated; no name lookup was measured"
+        },
+        "alias": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "cleared-under-ESA-NC-position",
+          "source_refs": [
+            "gaia-dr3"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, Gaia DR3 via VizieR and ESA: no alias lookup was measured"
+        },
+        "prefix": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "cleared-under-ESA-NC-position",
+          "source_refs": [
+            "gaia-dr3"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, Gaia DR3 via VizieR and ESA: not measured for numeric prefixes"
+        },
+        "typo": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "cleared-under-ESA-NC-position",
+          "source_refs": [
+            "gaia-dr3"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, Gaia DR3 via VizieR and ESA: not measured for digit errors"
+        }
+      }
+    },
+    {
+      "id": "deep-sky-core",
+      "cells": {
+        "exact": {
+          "route": "core",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "cleared-stated-licence",
+          "source_refs": [
+            "openngc"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, OpenNGC core: local alias lookup (laptop prototype on the v20260501 inputs, not a phone)"
+        },
+        "name": {
+          "route": "core",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "cleared-stated-licence",
+          "source_refs": [
+            "openngc"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 3.2 Path 1: real OpenNGC aliases including common names, 65,765 aliases, 2,000 queries (laptop prototype)"
+        },
+        "alias": {
+          "route": "core",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "cleared-stated-licence",
+          "source_refs": [
+            "openngc"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md offline index experiment: 65,277 normalised alias keys, 65,762 alias-object pairs (prototype)"
+        },
+        "prefix": {
+          "route": "core",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "cleared-stated-licence",
+          "source_refs": [
+            "openngc"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, OpenNGC core: local indexed prefix (laptop prototype, not a phone)"
+        },
+        "typo": {
+          "route": "core",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "cleared-stated-licence",
+          "source_refs": [
+            "openngc"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, OpenNGC core: one-edit local prototype passes tested cases; 68 comparisons against an independent edit-distance implementation"
+        }
+      }
+    },
+    {
+      "id": "deep-sky-deep",
+      "cells": {
+        "exact": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "pgc2003",
+            "2mass-xsc",
+            "legacy-surveys",
+            "pan-starrs1",
+            "sdss"
+          ],
+          "evidence_ref": "exact: live route coverage not demonstrated; docs/catalogue-d0-report.md section 1 and gate G2 list no sample, export or probe for PGC2003, 2MASS XSC, Legacy Surveys, Pan-STARRS1 or SDSS"
+        },
+        "name": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "pgc2003",
+            "2mass-xsc",
+            "legacy-surveys",
+            "pan-starrs1",
+            "sdss"
+          ],
+          "evidence_ref": "name: live route coverage not demonstrated; docs/catalogue-d0-report.md section 1 and gate G2 list no sample, export or probe for PGC2003, 2MASS XSC, Legacy Surveys, Pan-STARRS1 or SDSS"
+        },
+        "alias": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "pgc2003",
+            "2mass-xsc",
+            "legacy-surveys",
+            "pan-starrs1",
+            "sdss"
+          ],
+          "evidence_ref": "alias: live route coverage not demonstrated; docs/catalogue-d0-report.md section 1 and gate G2 list no sample, export or probe for PGC2003, 2MASS XSC, Legacy Surveys, Pan-STARRS1 or SDSS"
+        },
+        "prefix": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "pgc2003",
+            "2mass-xsc",
+            "legacy-surveys",
+            "pan-starrs1",
+            "sdss"
+          ],
+          "evidence_ref": "prefix: live route coverage not demonstrated; docs/catalogue-d0-report.md section 1 and gate G2 list no sample, export or probe for PGC2003, 2MASS XSC, Legacy Surveys, Pan-STARRS1 or SDSS"
+        },
+        "typo": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "pgc2003",
+            "2mass-xsc",
+            "legacy-surveys",
+            "pan-starrs1",
+            "sdss"
+          ],
+          "evidence_ref": "typo: live route coverage not demonstrated; docs/catalogue-d0-report.md section 1 and gate G2 list no sample, export or probe for PGC2003, 2MASS XSC, Legacy Surveys, Pan-STARRS1 or SDSS"
+        }
+      }
+    },
+    {
+      "id": "solar-system",
+      "cells": {
+        "exact": {
+          "route": "core",
+          "coverage_status": "not-measured",
+          "rights_status": "not-used",
+          "source_refs": [
+            "jpl-planetary-kernel"
+          ],
+          "evidence_ref": "docs/catalogue-spec.md section 2 (Solar system): the identity source for planets, dwarf planets and moons is not selected and no named probe exists for exact; the planetary kernel is an app asset recorded in NOTICE, not a catalogue source"
+        },
+        "name": {
+          "route": "core",
+          "coverage_status": "not-measured",
+          "rights_status": "not-used",
+          "source_refs": [
+            "jpl-planetary-kernel"
+          ],
+          "evidence_ref": "docs/catalogue-spec.md section 2 (Solar system): the identity source for planets, dwarf planets and moons is not selected and no named probe exists for name; the planetary kernel is an app asset recorded in NOTICE, not a catalogue source"
+        },
+        "alias": {
+          "route": "core",
+          "coverage_status": "not-measured",
+          "rights_status": "not-used",
+          "source_refs": [
+            "jpl-planetary-kernel"
+          ],
+          "evidence_ref": "docs/catalogue-spec.md section 2 (Solar system): the identity source for planets, dwarf planets and moons is not selected and no named probe exists for alias; the planetary kernel is an app asset recorded in NOTICE, not a catalogue source"
+        },
+        "prefix": {
+          "route": "core",
+          "coverage_status": "not-measured",
+          "rights_status": "not-used",
+          "source_refs": [
+            "jpl-planetary-kernel"
+          ],
+          "evidence_ref": "docs/catalogue-spec.md section 2 (Solar system): the identity source for planets, dwarf planets and moons is not selected and no named probe exists for prefix; the planetary kernel is an app asset recorded in NOTICE, not a catalogue source"
+        },
+        "typo": {
+          "route": "core",
+          "coverage_status": "not-measured",
+          "rights_status": "not-used",
+          "source_refs": [
+            "jpl-planetary-kernel"
+          ],
+          "evidence_ref": "docs/catalogue-spec.md section 2 (Solar system): the identity source for planets, dwarf planets and moons is not selected and no named probe exists for typo; the planetary kernel is an app asset recorded in NOTICE, not a catalogue source"
+        }
+      }
+    },
+    {
+      "id": "small-bodies",
+      "cells": {
+        "exact": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "jpl-sbdb"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 2: a read-only JPL SBDB request for C/2025 R3 returned the comet's identity and orbital solution (retrieved 2026-10-10)"
+        },
+        "name": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "quaero-ssodnet"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: Quaero comet panstarrs, limit 6, six candidates, reported total 393; candidate evidence only, Quaero is not adopted"
+        },
+        "alias": {
+          "route": "live-only",
+          "coverage_status": "documented-not-tested",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "jpl-sbdb",
+            "quaero-ssodnet"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix: JPL documents case-insensitive names and alternative designations and Quaero documents aliases; the SBDB comet response carried no alternate designations and alias coverage was not tested"
+        },
+        "prefix": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "quaero-ssodnet"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: Quaero comet pansta*, limit 6, six candidates, reported total 394; candidate evidence only"
+        },
+        "typo": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "quaero-ssodnet"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: Quaero comet panstars~1, limit 6, six candidates, reported total 394, all sample aliases include PANSTARRS; six samples do not prove arbitrary typo recall; candidate evidence only"
+        }
+      }
+    },
+    {
+      "id": "artificial-satellites",
+      "cells": {
+        "exact": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "celestrak"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 3.2 Path 3: CelesTrak GP for catalogue number 25544 in the recorded historical run, not the current reproduction procedure"
+        },
+        "name": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "celestrak"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: SATCAT NAME=ISS&MAX=6 returned seven object rows including 25544; the provider limit cannot be trusted as a client bound"
+        },
+        "alias": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "celestrak"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, CelesTrak SATCAT: international designators are documented and alternate-name handling still needs work"
+        },
+        "prefix": {
+          "route": "live-only",
+          "coverage_status": "demonstrated-on-sample",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "celestrak"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md bounded live evidence: the documented SATCAT name substring query worked for ISS; a substring match, not a prefix-only test"
+        },
+        "typo": {
+          "route": "live-only",
+          "coverage_status": "not-measured",
+          "rights_status": "live-only-uncleared",
+          "source_refs": [
+            "celestrak"
+          ],
+          "evidence_ref": "docs/catalogue-search-feasibility.md capability matrix, CelesTrak SATCAT: no fuzzy guarantee is established and typo handling was not measured"
+        }
+      }
+    },
+    {
+      "id": "constellations",
+      "cells": {
+        "exact": {
+          "route": "not-used",
+          "coverage_status": "no-source-selected",
+          "rights_status": "candidate-not-adopted",
+          "source_refs": [
+            "cds-vi49-constellations"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 1 (Constellations and asterisms): the exact table, rights and culturally specific names are still to be selected; CDS VI/49 licence text unread (assumption A11)"
+        },
+        "name": {
+          "route": "not-used",
+          "coverage_status": "no-source-selected",
+          "rights_status": "candidate-not-adopted",
+          "source_refs": [
+            "cds-vi49-constellations"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 1 (Constellations and asterisms): the exact table, rights and culturally specific names are still to be selected; CDS VI/49 licence text unread (assumption A11)"
+        },
+        "alias": {
+          "route": "not-used",
+          "coverage_status": "no-source-selected",
+          "rights_status": "candidate-not-adopted",
+          "source_refs": [
+            "cds-vi49-constellations"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 1 (Constellations and asterisms): the exact table, rights and culturally specific names are still to be selected; CDS VI/49 licence text unread (assumption A11)"
+        },
+        "prefix": {
+          "route": "not-used",
+          "coverage_status": "no-source-selected",
+          "rights_status": "candidate-not-adopted",
+          "source_refs": [
+            "cds-vi49-constellations"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 1 (Constellations and asterisms): the exact table, rights and culturally specific names are still to be selected; CDS VI/49 licence text unread (assumption A11)"
+        },
+        "typo": {
+          "route": "not-used",
+          "coverage_status": "no-source-selected",
+          "rights_status": "candidate-not-adopted",
+          "source_refs": [
+            "cds-vi49-constellations"
+          ],
+          "evidence_ref": "docs/catalogue-d0-report.md section 1 (Constellations and asterisms): the exact table, rights and culturally specific names are still to be selected; CDS VI/49 licence text unread (assumption A11)"
+        }
+      }
+    }
+  ],
+  "gates": [
+    {
+      "id": "G1",
+      "name": "source rights",
+      "state_at_phase_12_close": "open",
+      "recorded": "Rights register complete for 17 sources. Every uncleared source is live-only and its request is drafted and unsent. Nothing has been sent to any provider.",
+      "owner_pending": "Owner reviews and sends the drafts in docs/catalogue-source-questions.md from their own identity, then records each reply in the matrix. The optional ESA confirmation is non-gating."
+    },
+    {
+      "id": "G2",
+      "name": "deep-source completeness",
+      "state_at_phase_12_close": "narrowed",
+      "recorded": "Deep families are recorded live-only and live route coverage is not demonstrated. OpenNGC Dup and NonEx reconciliation is carried by plan 12-03.",
+      "owner_pending": "PGC2003, 2MASS XSC and deeper-survey exports, aliases, crossmatch and exclusions need their rights replies first (G1), then bounded samples."
+    },
+    {
+      "id": "G3",
+      "name": "final source selection",
+      "state_at_phase_12_close": "narrowed",
+      "recorded": "OpenNGC v20260501 is pinned by SHA-256; Hipparcos I/239 is chosen as the bright-star source for measurement; constellations have no source selected.",
+      "owner_pending": "Owner confirms the bright-star choice (AT-HYG stays a candidate) and selects a constellation source with a stated licence."
+    },
+    {
+      "id": "G4",
+      "name": "lookup proof",
+      "state_at_phase_12_close": "open",
+      "recorded": "No cleared table is large enough to need static blocks. The OpenNGC local alias prototype is a laptop measurement. The device measurements are recorded as not measured, so no phone evidence revises this gate and it stays open.",
+      "owner_pending": "Real alias fan-out, fuzzy recall, long names and a multilevel block layout from an approved real table, after the rights replies, then the named physical-device runs (D-05)."
+    },
+    {
+      "id": "G5",
+      "name": "runtime proof",
+      "state_at_phase_12_close": "narrowed",
+      "recorded": "The owner recorded the Cloudflare bucket gate as partial on 2026-12-07: O1 (r2.dev disabled, no custom domain assigned), O2 (30-day dashboard cards: 750.57 MB stored, 4 Class A and 7 Class B operations) and O5 (budget alerts set, informational only) are recorded. O3 (production-domain range and cache test) and O4 (kill-switch rehearsal) were deferred. No measurement on a physical phone exists: the device measurements are recorded as not measured, no emulator figure is substituted and no R2 timing exists.",
+      "owner_pending": "Owner runs the named iOS and Android device measurements (D-05), the O3 range and cache test and the O4 kill-switch rehearsal (D-06). Upstream limits and free-allowance headroom under application traffic stay unmeasured."
+    },
+    {
+      "id": "G6",
+      "name": "core and pack proof",
+      "state_at_phase_12_close": "open",
+      "recorded": "No installed core has been built or measured on a device; sizes in the D0 report are proposals. The prototype core is a desktop artefact outside the repository and holds no bright stars. The device measurements are recorded as not measured, so the gate stays open.",
+      "owner_pending": "Build one complete core and one large optional pack, measure installed and compressed bytes on devices and verify upgrade and rollback (Phase 15)."
+    }
+  ]
+}

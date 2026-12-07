@@ -1,0 +1,2483 @@
+{
+  "schema": 1,
+  "label": "Phase 12 shared vectors. Fixture IDs are not shipped IDs.",
+  "object_ids": [
+    {
+      "input": "0000000000000",
+      "valid": true,
+      "scope": "hosted"
+    },
+    {
+      "input": "3ZZZZZZZZZZZZ",
+      "valid": true,
+      "scope": "hosted"
+    },
+    {
+      "input": "4000000000000",
+      "valid": true,
+      "scope": "device"
+    },
+    {
+      "input": "7ZZZZZZZZZZZZ",
+      "valid": true,
+      "scope": "device"
+    },
+    {
+      "input": "8000000000000",
+      "valid": false,
+      "reason": "first character above 7 would need a 64th bit"
+    },
+    {
+      "input": "ZZZZZZZZZZZZZ",
+      "valid": false,
+      "reason": "first character above 7"
+    },
+    {
+      "input": "",
+      "valid": false,
+      "reason": "empty"
+    },
+    {
+      "input": {
+        "repeat": "0",
+        "count": 12
+      },
+      "valid": false,
+      "reason": "12 characters"
+    },
+    {
+      "input": {
+        "repeat": "0",
+        "count": 14
+      },
+      "valid": false,
+      "reason": "14 characters"
+    },
+    {
+      "input": "000000000000I",
+      "valid": false,
+      "reason": "I is not in the Crockford alphabet"
+    },
+    {
+      "input": "000000000000O",
+      "valid": false,
+      "reason": "O is not in the Crockford alphabet"
+    },
+    {
+      "input": "000000000000U",
+      "valid": false,
+      "reason": "U is not in the Crockford alphabet"
+    },
+    {
+      "input": "000000000000L",
+      "valid": false,
+      "reason": "L is not in the Crockford alphabet"
+    },
+    {
+      "input": "000000000000a",
+      "valid": false,
+      "reason": "lowercase is not canonical"
+    },
+    {
+      "input": "3zzzzzzzzzzzz",
+      "valid": false,
+      "reason": "lowercase of a valid ID is not canonical"
+    },
+    {
+      "input": " 0000000000000",
+      "valid": false,
+      "reason": "leading space, 14 characters"
+    },
+    {
+      "input": " 000000000000",
+      "valid": false,
+      "reason": "leading space inside the 13 character length"
+    },
+    {
+      "input": "0000000000000\n",
+      "valid": false,
+      "reason": "trailing newline, 14 characters"
+    },
+    {
+      "input": "000000000000\n",
+      "valid": false,
+      "reason": "trailing newline inside the 13 character length"
+    },
+    {
+      "input": "sirius",
+      "valid": false,
+      "reason": "legacy slug"
+    },
+    {
+      "input": {
+        "repeat": "０",
+        "count": 13
+      },
+      "valid": false,
+      "reason": "13 full-width digits"
+    },
+    {
+      "input": "000000000000🙂",
+      "valid": false,
+      "reason": "astral character; 13 code points but 14 UTF-16 code units"
+    }
+  ],
+  "aliases": [
+    {
+      "namespace": "messier",
+      "text": "M 31",
+      "key": "M31",
+      "normaliser_version": "prototype-1",
+      "valid": true,
+      "namespace_known": true
+    },
+    {
+      "namespace": "name",
+      "text": "Andromeda Galaxy",
+      "key": "ANDROMEDAGALAXY",
+      "normaliser_version": "prototype-1",
+      "valid": true,
+      "language": "en",
+      "namespace_known": true
+    },
+    {
+      "namespace": "gaia_dr3",
+      "text": "Gaia DR3 1234567890123456789",
+      "key": "GAIADR31234567890123456789",
+      "normaliser_version": "prototype-1",
+      "valid": true,
+      "namespace_known": true
+    },
+    {
+      "namespace": "future_ns",
+      "text": "Something New",
+      "key": "SOMETHINGNEW",
+      "normaliser_version": "prototype-1",
+      "valid": true,
+      "namespace_known": false
+    },
+    {
+      "namespace": "messier",
+      "text": {
+        "repeat": "a",
+        "count": 128
+      },
+      "key": "M31",
+      "normaliser_version": "prototype-1",
+      "valid": true,
+      "namespace_known": true
+    },
+    {
+      "namespace": "messier",
+      "text": "M 31",
+      "key": {
+        "repeat": "k",
+        "count": 128
+      },
+      "normaliser_version": "prototype-1",
+      "valid": true,
+      "namespace_known": true
+    },
+    {
+      "namespace": "messier",
+      "text": "",
+      "key": "M31",
+      "normaliser_version": "prototype-1",
+      "valid": false,
+      "reason": "empty text"
+    },
+    {
+      "namespace": "messier",
+      "text": "M 31",
+      "key": "",
+      "normaliser_version": "prototype-1",
+      "valid": false,
+      "reason": "empty key"
+    },
+    {
+      "namespace": "messier",
+      "text": {
+        "repeat": "a",
+        "count": 129
+      },
+      "key": "M31",
+      "normaliser_version": "prototype-1",
+      "valid": false,
+      "reason": "text over 128 UTF-8 bytes"
+    },
+    {
+      "namespace": "messier",
+      "text": "M 31",
+      "key": {
+        "repeat": "k",
+        "count": 129
+      },
+      "normaliser_version": "prototype-1",
+      "valid": false,
+      "reason": "key over 128 UTF-8 bytes"
+    },
+    {
+      "namespace": "messier",
+      "text": {
+        "repeat": "é",
+        "count": 65
+      },
+      "key": "M31",
+      "normaliser_version": "prototype-1",
+      "valid": false,
+      "reason": "65 two-byte characters are 130 UTF-8 bytes"
+    },
+    {
+      "namespace": "messier",
+      "text": "M 31",
+      "key": "M31",
+      "normaliser_version": "",
+      "valid": false,
+      "reason": "empty normaliser version"
+    },
+    {
+      "namespace": "",
+      "text": "M 31",
+      "key": "M31",
+      "normaliser_version": "prototype-1",
+      "valid": false,
+      "reason": "empty namespace wire"
+    }
+  ],
+  "limits": {
+    "recents_cap": 40,
+    "identity_record_max_bytes": 512,
+    "identity_record_max_aliases": 8,
+    "identity_record_alias_max_bytes": 48,
+    "identity_record_name_max_bytes": 64,
+    "identity_record_container_cap": 1000,
+    "redirect_max_depth": 8,
+    "lookup_candidate_cap": 50,
+    "alias_text_max_bytes": 128,
+    "alias_key_max_bytes": 128
+  },
+  "known_gaps": [
+    {
+      "input": "3I/ATLAS",
+      "observed": {
+        "key": "3I/ATLAS",
+        "route": "name_candidates"
+      },
+      "note": "observed once on 2026-12-06; not asserted; tracked for Phase 18. Produced by scripts/astr_catalogue_paths.py normalise and route_query; the prototype comet pattern does not match this interstellar designation, so it falls through to name_candidates."
+    }
+  ],
+  "capability_profiles": {
+    "label": "illustrative contract cases, not scientific claims; real per-family models arrive in Phase 16 (CAT-07)",
+    "capabilities": [
+      "position",
+      "riseSet",
+      "orbit",
+      "photometry",
+      "observingWindow"
+    ],
+    "absence_reasons": [
+      "noEphemeris",
+      "noPosition",
+      "noPhotometry",
+      "noOrbitSolution",
+      "notModelledYet",
+      "familyUnsupported",
+      "sourceLacksField"
+    ],
+    "profiles": {
+      "fixed_direction": {
+        "position": {
+          "status": "supported",
+          "validity": {
+            "note": "direction as stated by the source"
+          }
+        },
+        "riseSet": {
+          "status": "supported",
+          "validity": {
+            "note": "computed from the stated direction"
+          }
+        },
+        "orbit": {
+          "status": "unsupported",
+          "reason": "familyUnsupported",
+          "detail": "a deep-sky object has no orbit solution"
+        },
+        "photometry": {
+          "status": "unsupported",
+          "reason": "sourceLacksField",
+          "detail": "the prototype fixture carries no magnitude"
+        },
+        "observingWindow": {
+          "status": "unsupported",
+          "reason": "notModelledYet",
+          "detail": "observing windows arrive with the Phase 16 models"
+        }
+      },
+      "fixed_direction_centre_point": {
+        "position": {
+          "status": "supported",
+          "validity": {
+            "note": "centre point only"
+          }
+        },
+        "riseSet": {
+          "status": "supported",
+          "validity": {
+            "note": "centre point only"
+          }
+        },
+        "orbit": {
+          "status": "unsupported",
+          "reason": "familyUnsupported",
+          "detail": "a deep-sky object has no orbit solution"
+        },
+        "photometry": {
+          "status": "unsupported",
+          "reason": "sourceLacksField",
+          "detail": "the prototype fixture carries no magnitude"
+        },
+        "observingWindow": {
+          "status": "unsupported",
+          "reason": "notModelledYet",
+          "detail": "observing windows arrive with the Phase 16 models"
+        }
+      },
+      "identity_only": {
+        "position": {
+          "status": "unsupported",
+          "reason": "noPosition"
+        },
+        "riseSet": {
+          "status": "unsupported",
+          "reason": "noPosition"
+        },
+        "orbit": {
+          "status": "unsupported",
+          "reason": "noOrbitSolution"
+        },
+        "photometry": {
+          "status": "unsupported",
+          "reason": "noPhotometry"
+        },
+        "observingWindow": {
+          "status": "unsupported",
+          "reason": "notModelledYet"
+        }
+      }
+    }
+  },
+  "lookup": {
+    "objects": [
+      {
+        "id": "1FXT000000M31",
+        "family": "deepSky",
+        "subtype": "galaxy",
+        "name": "Andromeda Galaxy",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "messier",
+            "text": "M 31",
+            "key": "M31",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "ngc",
+            "text": "NGC 224",
+            "key": "NGC224",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "pgc",
+            "text": "PGC 002557",
+            "key": "PGC2557",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "name",
+            "text": "Andromeda Galaxy",
+            "key": "ANDROMEDAGALAXY",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "note": "OpenNGC NGC0224 (M=031, PGC 002557, common name Andromeda Galaxy)",
+        "profile": "fixed_direction",
+        "source_records": [
+          {
+            "namespace": "ngc",
+            "upstream_id": "NGC0224",
+            "release": "v20260501",
+            "url": "https://raw.githubusercontent.com/mattiaverga/OpenNGC/v20260501/database_files/NGC.csv",
+            "file": "NGC.csv",
+            "retrieved_at": "2026-12-06T00:00:00Z",
+            "retrieved_at_note": "the retrieval date is known; the time of day is not, so 00:00:00Z is a placeholder",
+            "sha256": "840fe0c9ee1332e551b2e722a0e92726cd7b157914a3d2177602832aadd3aa9e",
+            "licence_ref": "CC-BY-SA-4.0",
+            "attribution_ref": "openngc"
+          }
+        ]
+      },
+      {
+        "id": "1FXT0000C4703",
+        "family": "deepSky",
+        "subtype": "nebula",
+        "name": "Eagle Nebula",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "ic",
+            "text": "IC 4703",
+            "key": "IC4703",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "name",
+            "text": "Eagle Nebula",
+            "key": "EAGLENEBULA",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "note": "OpenNGC IC4703 (Neb); real ambiguous common name",
+        "profile": "fixed_direction",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
+      },
+      {
+        "id": "1FXT0000N6611",
+        "family": "deepSky",
+        "subtype": "nebula",
+        "name": "NGC 6611",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "ngc",
+            "text": "NGC 6611",
+            "key": "NGC6611",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "name",
+            "text": "Eagle Nebula",
+            "key": "EAGLENEBULA",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "note": "OpenNGC NGC6611 (Neb); shares the common name Eagle Nebula",
+        "profile": "fixed_direction",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
+      },
+      {
+        "id": "1FXT0000N4038",
+        "family": "deepSky",
+        "subtype": "galaxy",
+        "name": "NGC 4038",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "ngc",
+            "text": "NGC 4038",
+            "key": "NGC4038",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "pgc",
+            "text": "PGC 037967",
+            "key": "PGC37967",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "name",
+            "text": "Antennae Galaxies",
+            "key": "ANTENNAEGALAXIES",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "note": "OpenNGC NGC4038 (G); real ambiguous common name",
+        "profile": "fixed_direction",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
+      },
+      {
+        "id": "1FXT0000N4039",
+        "family": "deepSky",
+        "subtype": "galaxy",
+        "name": "NGC 4039",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "ngc",
+            "text": "NGC 4039",
+            "key": "NGC4039",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "pgc",
+            "text": "PGC 037969",
+            "key": "PGC37969",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "name",
+            "text": "Antennae Galaxies",
+            "key": "ANTENNAEGALAXIES",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "note": "OpenNGC NGC4039 (G); shares the common name Antennae Galaxies",
+        "profile": "fixed_direction",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
+      },
+      {
+        "id": "1FXT0000PANS1",
+        "family": "smallBody",
+        "subtype": "comet",
+        "name": "PAN-STARRS (synthetic 1)",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "name",
+            "text": "PAN-STARRS",
+            "key": "PAN-STARRS",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "synthetic": true,
+        "note": "Synthetic. PAN-STARRS is the reference ambiguous common name; no real comet data.",
+        "profile": "identity_only",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
+      },
+      {
+        "id": "1FXT0000PANS2",
+        "family": "smallBody",
+        "subtype": "comet",
+        "name": "PAN-STARRS (synthetic 2)",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "name",
+            "text": "PAN-STARRS",
+            "key": "PAN-STARRS",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "synthetic": true,
+        "note": "Synthetic. PAN-STARRS is the reference ambiguous common name; no real comet data.",
+        "profile": "identity_only",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
+      },
+      {
+        "id": "1FXT000000M45",
+        "family": "deepSky",
+        "subtype": "open_cluster",
+        "name": "Pleiades",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "messier",
+            "text": "M 45",
+            "key": "M45",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "name",
+            "text": "Pleiades",
+            "key": "PLEIADES",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "note": "OpenNGC addendum row Mel022 (M=045, common name Pleiades)",
+        "profile": "fixed_direction",
+        "source_records": [
+          {
+            "namespace": "ngc",
+            "upstream_id": "Mel022",
+            "release": "v20260501",
+            "url": "https://raw.githubusercontent.com/mattiaverga/OpenNGC/v20260501/database_files/addendum.csv",
+            "file": "addendum.csv",
+            "retrieved_at": "2026-12-06T00:00:00Z",
+            "retrieved_at_note": "the retrieval date is known; the time of day is not, so 00:00:00Z is a placeholder",
+            "sha256": "1d8f0914e643ada325a5a94d88d8fefad6a4937a2f77cc34f21483af22b11983",
+            "licence_ref": "CC-BY-SA-4.0",
+            "attribution_ref": "openngc"
+          }
+        ]
+      },
+      {
+        "id": "1FXT00C2025R3",
+        "family": "smallBody",
+        "subtype": "comet",
+        "name": "C/2025 R3 (PANSTARRS)",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "sbdb",
+            "text": "C/2025 R3",
+            "key": "C/2025R3",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "sbdb",
+            "text": "1004093",
+            "key": "1004093",
+            "normaliser_version": "prototype-1"
+          }
+        ],
+        "recorded_identity": true,
+        "metadata": {
+          "spkid": "1004093",
+          "solution_id": 33,
+          "retrieved": "2026-10-10"
+        },
+        "note": "Recorded identity: docs/catalogue-d0-report.md section 2. No orbital elements are stored.",
+        "profile": "identity_only",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
+      },
+      {
+        "id": "1FXT0C2025R3A",
+        "family": "smallBody",
+        "subtype": "comet",
+        "name": "C/2025 R3-A",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "sbdb",
+            "text": "C/2025 R3-A",
+            "key": "C/2025R3-A",
+            "normaliser_version": "prototype-1"
+          }
+        ],
+        "synthetic": true,
+        "recorded_identity": false,
+        "note": "Fragment fixture derived from the designation grammar; not an SBDB record.",
+        "profile": "identity_only",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
+      },
+      {
+        "id": "1FXT0C2025R3B",
+        "family": "smallBody",
+        "subtype": "comet",
+        "name": "C/2025 R3-B",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "sbdb",
+            "text": "C/2025 R3-B",
+            "key": "C/2025R3-B",
+            "normaliser_version": "prototype-1"
+          }
+        ],
+        "synthetic": true,
+        "recorded_identity": false,
+        "note": "Fragment fixture derived from the designation grammar; not an SBDB record.",
+        "profile": "identity_only",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
+      },
+      {
+        "id": "1FXT0000CNS01",
+        "family": "constellation",
+        "subtype": "constellation",
+        "name": "Constellation (synthetic)",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [],
+        "profile": "fixed_direction_centre_point",
+        "synthetic": true,
+        "note": "Synthetic. A constellation is represented by one centre point; no real boundary data and no source is selected (CDS VI/49 is not adopted).",
+        "source_records": [],
+        "provenance_note": "synthetic or recorded identity; no upstream record"
+      }
+    ],
+    "cases": [
+      {
+        "id": "m31_messier",
+        "query": {
+          "namespace": "messier",
+          "text": "M 31",
+          "key": "M31"
+        },
+        "expect": "resolved",
+        "object": "1FXT000000M31"
+      },
+      {
+        "id": "outage_timeout",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 7000",
+          "key": "NGC7000"
+        },
+        "simulate": "timeout",
+        "expect": "unavailable",
+        "reason": "timeout"
+      },
+      {
+        "id": "miss_incomplete",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 9999",
+          "key": "NGC9999"
+        },
+        "expect": "not_found",
+        "scope": {
+          "source_releases": [
+            "bundled-seed"
+          ],
+          "mode": "exact",
+          "complete": false,
+          "truncated": false
+        },
+        "confirmed_miss": false
+      },
+      {
+        "id": "ambiguous_eagle",
+        "query": {
+          "namespace": "name",
+          "text": "Eagle Nebula",
+          "key": "EAGLENEBULA"
+        },
+        "expect": "ambiguous",
+        "reason": "sharedCommonName",
+        "candidates": [
+          "1FXT0000C4703",
+          "1FXT0000N6611"
+        ]
+      },
+      {
+        "id": "ambiguous_antennae",
+        "query": {
+          "namespace": "name",
+          "text": "Antennae Galaxies",
+          "key": "ANTENNAEGALAXIES"
+        },
+        "expect": "ambiguous",
+        "reason": "sharedCommonName",
+        "candidates": [
+          "1FXT0000N4038",
+          "1FXT0000N4039"
+        ]
+      },
+      {
+        "id": "ambiguous_panstarrs",
+        "query": {
+          "namespace": "name",
+          "text": "PAN-STARRS",
+          "key": "PAN-STARRS"
+        },
+        "expect": "ambiguous",
+        "reason": "sharedCommonName",
+        "candidates": [
+          "1FXT0000PANS1",
+          "1FXT0000PANS2"
+        ]
+      },
+      {
+        "id": "panstarrs_distinct_key",
+        "query": {
+          "namespace": "name",
+          "text": "PANSTARRS",
+          "key": "PANSTARRS"
+        },
+        "expect": "not_found",
+        "scope": {
+          "source_releases": [
+            "openngc-v20260501"
+          ],
+          "mode": "name",
+          "complete": false,
+          "truncated": false
+        },
+        "confirmed_miss": false,
+        "note": "PANSTARRS and PAN-STARRS are distinct prototype-1 keys; neither folds into the other."
+      },
+      {
+        "id": "bare_number",
+        "query": {
+          "bare_number": "25544"
+        },
+        "expect": "ambiguous",
+        "reason": "bareNumber",
+        "namespace_choices": [
+          "norad",
+          "satcat",
+          "pgc",
+          "hip",
+          "gaia_dr3"
+        ],
+        "candidates": []
+      },
+      {
+        "id": "m31_ngc",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 224",
+          "key": "NGC224"
+        },
+        "expect": "resolved",
+        "object": "1FXT000000M31"
+      },
+      {
+        "id": "m31_pgc",
+        "query": {
+          "namespace": "pgc",
+          "text": "PGC 2557",
+          "key": "PGC2557"
+        },
+        "expect": "resolved",
+        "object": "1FXT000000M31"
+      },
+      {
+        "id": "m31_name",
+        "query": {
+          "namespace": "name",
+          "text": "Andromeda Galaxy",
+          "key": "ANDROMEDAGALAXY"
+        },
+        "expect": "resolved",
+        "object": "1FXT000000M31"
+      },
+      {
+        "id": "m45_messier",
+        "query": {
+          "namespace": "messier",
+          "text": "M 45",
+          "key": "M45"
+        },
+        "expect": "resolved",
+        "object": "1FXT000000M45"
+      },
+      {
+        "id": "m45_name",
+        "query": {
+          "namespace": "name",
+          "text": "Pleiades",
+          "key": "PLEIADES"
+        },
+        "expect": "resolved",
+        "object": "1FXT000000M45"
+      },
+      {
+        "id": "r3_designation",
+        "query": {
+          "namespace": "sbdb",
+          "text": "C/2025 R3",
+          "key": "C/2025R3"
+        },
+        "expect": "resolved",
+        "object": "1FXT00C2025R3"
+      },
+      {
+        "id": "r3_lowercase",
+        "query": {
+          "namespace": "sbdb",
+          "text": "c/2025 r3",
+          "key": "C/2025R3"
+        },
+        "expect": "resolved",
+        "object": "1FXT00C2025R3"
+      },
+      {
+        "id": "r3_no_slash",
+        "query": {
+          "namespace": "sbdb",
+          "text": "c2025r3",
+          "key": "C/2025R3"
+        },
+        "expect": "resolved",
+        "object": "1FXT00C2025R3"
+      },
+      {
+        "id": "r3_zero_padded",
+        "query": {
+          "namespace": "sbdb",
+          "text": "c2025 r03",
+          "key": "C/2025R3"
+        },
+        "expect": "resolved",
+        "object": "1FXT00C2025R3"
+      },
+      {
+        "id": "r3_spkid",
+        "query": {
+          "namespace": "sbdb",
+          "text": "1004093",
+          "key": "1004093"
+        },
+        "expect": "resolved",
+        "object": "1FXT00C2025R3"
+      },
+      {
+        "id": "r3_fragment_a",
+        "query": {
+          "namespace": "sbdb",
+          "text": "C/2025 R3-A",
+          "key": "C/2025R3-A"
+        },
+        "expect": "resolved",
+        "object": "1FXT0C2025R3A"
+      },
+      {
+        "id": "r3_fragment_b",
+        "query": {
+          "namespace": "sbdb",
+          "text": "C/2025 R3-B",
+          "key": "C/2025R3-B"
+        },
+        "expect": "resolved",
+        "object": "1FXT0C2025R3B"
+      },
+      {
+        "id": "miss_complete",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 99999999",
+          "key": "NGC99999999"
+        },
+        "expect": "not_found",
+        "scope": {
+          "source_releases": [
+            "openngc-v20260501"
+          ],
+          "mode": "exact",
+          "complete": true,
+          "truncated": false
+        },
+        "confirmed_miss": true
+      },
+      {
+        "id": "miss_truncated",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 99999998",
+          "key": "NGC99999998"
+        },
+        "expect": "not_found",
+        "scope": {
+          "source_releases": [
+            "openngc-v20260501"
+          ],
+          "mode": "exact",
+          "complete": true,
+          "truncated": true
+        },
+        "confirmed_miss": false
+      },
+      {
+        "id": "miss_typo",
+        "query": {
+          "namespace": "name",
+          "text": "Andromda Galxy",
+          "key": "ANDROMDAGALXY"
+        },
+        "expect": "not_found",
+        "scope": {
+          "source_releases": [
+            "openngc-v20260501"
+          ],
+          "mode": "typo",
+          "complete": false,
+          "truncated": false
+        },
+        "confirmed_miss": false
+      },
+      {
+        "id": "outage_offline",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 7001",
+          "key": "NGC7001"
+        },
+        "simulate": "offline",
+        "expect": "unavailable",
+        "reason": "offline"
+      },
+      {
+        "id": "outage_rate_limited",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 7002",
+          "key": "NGC7002"
+        },
+        "simulate": "rateLimited",
+        "expect": "unavailable",
+        "reason": "rateLimited"
+      },
+      {
+        "id": "outage_provider_unavailable",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 7003",
+          "key": "NGC7003"
+        },
+        "simulate": "providerUnavailable",
+        "expect": "unavailable",
+        "reason": "providerUnavailable"
+      },
+      {
+        "id": "outage_malformed_response",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 7004",
+          "key": "NGC7004"
+        },
+        "simulate": "malformedResponse",
+        "expect": "unavailable",
+        "reason": "malformedResponse"
+      }
+    ]
+  },
+  "redirects": {
+    "label": "Redirect suite. Fixture IDs start with 1FXT and are not shipped IDs. Rows marked synthetic have no upstream record; IC0011 and IC0067 are recorded OpenNGC identities with no source record committed.",
+    "objects": [
+      {
+        "id": "1FXT0000N0281",
+        "family": "deepSky",
+        "subtype": "nebula",
+        "name": "Pacman Nebula",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "ngc",
+            "text": "NGC 281",
+            "key": "NGC281",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "name",
+            "text": "Pacman Nebula",
+            "key": "PACMANNEBULA",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "profile": "fixed_direction",
+        "note": "OpenNGC NGC0281; survivor of the IC0011 Dup row (recorded identity, no source record committed).",
+        "source_records": [],
+        "provenance_note": "recorded or synthetic identity; no upstream record committed"
+      },
+      {
+        "id": "1FXT0000C0011",
+        "family": "deepSky",
+        "subtype": "nebula",
+        "name": "IC 11",
+        "status": "merged",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "ic",
+            "text": "IC 11",
+            "key": "IC11",
+            "normaliser_version": "prototype-1"
+          }
+        ],
+        "profile": "fixed_direction",
+        "note": "OpenNGC IC0011 is a Dup of NGC0281 (recorded identity, no source record committed).",
+        "source_records": [],
+        "provenance_note": "recorded or synthetic identity; no upstream record committed"
+      },
+      {
+        "id": "1FXT0000C0067",
+        "family": "deepSky",
+        "subtype": "unknown",
+        "name": "IC 67",
+        "status": "retired",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "ic",
+            "text": "IC 67",
+            "key": "IC67",
+            "normaliser_version": "prototype-1"
+          }
+        ],
+        "profile": "identity_only",
+        "note": "OpenNGC IC0067 is NonEx: the source states it does not exist. A stated fact, not a miss (recorded identity, no source record committed).",
+        "source_records": [],
+        "provenance_note": "recorded or synthetic identity; no upstream record committed"
+      },
+      {
+        "id": "1FXT0000SPRTA",
+        "family": "smallBody",
+        "subtype": "comet",
+        "name": "Split comet A (synthetic)",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [],
+        "profile": "identity_only",
+        "synthetic": true,
+        "note": "Synthetic target of a split.",
+        "source_records": [],
+        "provenance_note": "recorded or synthetic identity; no upstream record committed"
+      },
+      {
+        "id": "1FXT0000SPRTB",
+        "family": "smallBody",
+        "subtype": "comet",
+        "name": "Split comet B (synthetic)",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [],
+        "profile": "identity_only",
+        "synthetic": true,
+        "note": "Synthetic target of a split.",
+        "source_records": [],
+        "provenance_note": "recorded or synthetic identity; no upstream record committed"
+      },
+      {
+        "id": "1FXT0000CHN10",
+        "family": "deepSky",
+        "subtype": "galaxy",
+        "name": "Chain end (synthetic)",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "name",
+            "text": "Chain end (synthetic)",
+            "key": "CHAINEND(SYNTHETIC)",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "profile": "identity_only",
+        "synthetic": true,
+        "note": "Synthetic end of a 9-link merge chain.",
+        "source_records": [],
+        "provenance_note": "recorded or synthetic identity; no upstream record committed"
+      },
+      {
+        "id": "1FXT00000M101",
+        "family": "deepSky",
+        "subtype": "galaxy",
+        "name": "Pinwheel Galaxy",
+        "status": "active",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "messier",
+            "text": "M 101",
+            "key": "M101",
+            "normaliser_version": "prototype-1"
+          },
+          {
+            "namespace": "name",
+            "text": "Pinwheel Galaxy",
+            "key": "PINWHEELGALAXY",
+            "normaliser_version": "prototype-1",
+            "language": "en"
+          }
+        ],
+        "profile": "fixed_direction",
+        "synthetic": true,
+        "note": "Synthetic survivor of the historical M102 merge (no upstream record).",
+        "source_records": [],
+        "provenance_note": "recorded or synthetic identity; no upstream record committed"
+      },
+      {
+        "id": "1FXT00000M102",
+        "family": "deepSky",
+        "subtype": "galaxy",
+        "name": "Messier 102 (synthetic merged)",
+        "status": "merged",
+        "record_version": 1,
+        "aliases": [
+          {
+            "namespace": "messier",
+            "text": "M 102",
+            "key": "M102",
+            "normaliser_version": "prototype-1"
+          }
+        ],
+        "profile": "identity_only",
+        "synthetic": true,
+        "note": "Synthetic: M102 is a historical duplicate observation; no upstream record.",
+        "source_records": [],
+        "provenance_note": "recorded or synthetic identity; no upstream record committed"
+      }
+    ],
+    "table": [
+      {
+        "from": "1FXT0000C0011",
+        "kind": "merged",
+        "to": "1FXT0000N0281"
+      },
+      {
+        "from": "1FXT0000SPRT0",
+        "kind": "split",
+        "to": [
+          "1FXT0000SPRTA",
+          "1FXT0000SPRTB"
+        ],
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000C0067",
+        "kind": "retired",
+        "reason": "source states: does not exist"
+      },
+      {
+        "from": "1FXT0000CYC01",
+        "kind": "merged",
+        "to": "1FXT0000CYC02",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CYC02",
+        "kind": "merged",
+        "to": "1FXT0000CYC01",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT00000M102",
+        "kind": "merged",
+        "to": "1FXT00000M101",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN01",
+        "kind": "merged",
+        "to": "1FXT0000CHN02",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN02",
+        "kind": "merged",
+        "to": "1FXT0000CHN03",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN03",
+        "kind": "merged",
+        "to": "1FXT0000CHN04",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN04",
+        "kind": "merged",
+        "to": "1FXT0000CHN05",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN05",
+        "kind": "merged",
+        "to": "1FXT0000CHN06",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN06",
+        "kind": "merged",
+        "to": "1FXT0000CHN07",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN07",
+        "kind": "merged",
+        "to": "1FXT0000CHN08",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN08",
+        "kind": "merged",
+        "to": "1FXT0000CHN09",
+        "synthetic": true
+      },
+      {
+        "from": "1FXT0000CHN09",
+        "kind": "merged",
+        "to": "1FXT0000CHN10",
+        "synthetic": true
+      }
+    ],
+    "cases": [
+      {
+        "id": "merge_ic0011",
+        "call": "resolve_id",
+        "input": "1FXT0000C0011",
+        "expect": "resolved",
+        "object": "1FXT0000N0281",
+        "hops": 1
+      },
+      {
+        "id": "retired_ic0067",
+        "call": "resolve_id",
+        "input": "1FXT0000C0067",
+        "expect": "resolved",
+        "object": "1FXT0000C0067",
+        "status": "retired"
+      },
+      {
+        "id": "split_sprt0",
+        "call": "resolve_id",
+        "input": "1FXT0000SPRT0",
+        "expect": "ambiguous",
+        "reason": "splitIdentity",
+        "candidates": [
+          "1FXT0000SPRTA",
+          "1FXT0000SPRTB"
+        ]
+      },
+      {
+        "id": "cycle_two_nodes",
+        "call": "resolve_id",
+        "input": "1FXT0000CYC01",
+        "expect": "unavailable",
+        "reason": "malformedResponse",
+        "fault": "cycle"
+      },
+      {
+        "id": "chain_8_hops",
+        "call": "resolve_id",
+        "input": "1FXT0000CHN02",
+        "expect": "resolved",
+        "object": "1FXT0000CHN10",
+        "hops": 8
+      },
+      {
+        "id": "chain_9_hops",
+        "call": "resolve_id",
+        "input": "1FXT0000CHN01",
+        "expect": "unavailable",
+        "reason": "malformedResponse",
+        "fault": "depthExceeded"
+      },
+      {
+        "id": "merged_messier_alias",
+        "call": "resolve_alias",
+        "query": {
+          "namespace": "messier",
+          "text": "M 102",
+          "key": "M102"
+        },
+        "expect": "resolved",
+        "object": "1FXT00000M101"
+      },
+      {
+        "id": "retired_alias_stays_retired",
+        "call": "resolve_alias",
+        "query": {
+          "namespace": "ic",
+          "text": "IC 67",
+          "key": "IC67"
+        },
+        "expect": "resolved",
+        "object": "1FXT0000C0067",
+        "status": "retired"
+      },
+      {
+        "id": "active_id_unchanged",
+        "call": "resolve_id",
+        "input": "1FXT0000N0281",
+        "expect": "resolved",
+        "object": "1FXT0000N0281",
+        "hops": 0
+      },
+      {
+        "id": "unknown_alias_unchanged",
+        "call": "resolve_alias",
+        "query": {
+          "namespace": "ngc",
+          "text": "NGC 7000",
+          "key": "NGC7000"
+        },
+        "expect": "not_found",
+        "confirmed_miss": false
+      }
+    ]
+  },
+  "identity_records": {
+    "label": "Identity record suite (D-15). A record is a per-device note: five keys only, at most 512 bytes serialised, never packs or telemetry. Fixture ids start 1FXT (hosted) or 4FXT (device).",
+    "limits": {
+      "max_bytes": 512,
+      "max_aliases": 8,
+      "alias_max_bytes": 48,
+      "name_max_bytes": 64
+    },
+    "provider_namespaces": [
+      "sbdb",
+      "gaia_dr3",
+      "norad",
+      "satcat"
+    ],
+    "create_cases": [
+      {
+        "id": "hosted_valid",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "created",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "alias_count": 2,
+        "size": 144
+      },
+      {
+        "id": "worst_case_openngc",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy Group 25",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M 31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 224"
+            },
+            {
+              "ns": "pgc",
+              "text": "PGC 002557"
+            },
+            {
+              "ns": "name",
+              "text": "Andromeda Galaxy"
+            },
+            {
+              "ns": "name",
+              "text": "Great Andromeda Nebula (long form)"
+            },
+            {
+              "ns": "name",
+              "text": "Andromeda Spiral Galaxy of the Local Gr"
+            },
+            {
+              "ns": "hip",
+              "text": "HIP 12345"
+            },
+            {
+              "ns": "ic",
+              "text": "IC 1234"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 225"
+            },
+            {
+              "ns": "pgc",
+              "text": "PGC 0012345"
+            },
+            {
+              "ns": "name",
+              "text": "Extra name"
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 8,
+        "size": 410,
+        "max_size": 512
+      },
+      {
+        "id": "name_64_bytes_accepted",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": {
+            "repeat": "n",
+            "count": 64
+          },
+          "aliases": []
+        },
+        "expect": "created",
+        "alias_count": 0
+      },
+      {
+        "id": "name_65_bytes_rejected",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": {
+            "repeat": "n",
+            "count": 65
+          },
+          "aliases": []
+        },
+        "expect": "rejected",
+        "reason": "name_too_long"
+      },
+      {
+        "id": "name_bytes_not_characters",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": {
+            "repeat": "é",
+            "count": 33
+          },
+          "aliases": []
+        },
+        "expect": "rejected",
+        "reason": "name_too_long"
+      },
+      {
+        "id": "name_empty_rejected",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "",
+          "aliases": []
+        },
+        "expect": "rejected",
+        "reason": "name_empty"
+      },
+      {
+        "id": "alias_48_bytes_kept",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "name",
+              "text": {
+                "repeat": "a",
+                "count": 48
+              }
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 1
+      },
+      {
+        "id": "alias_49_bytes_dropped",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            },
+            {
+              "ns": "name",
+              "text": {
+                "repeat": "a",
+                "count": 49
+              }
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 1
+      },
+      {
+        "id": "alias_duplicate_dropped",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            },
+            {
+              "ns": "messier",
+              "text": "M31"
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 2
+      },
+      {
+        "id": "alias_cap_keeps_first_8",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC1"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC2"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC3"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC4"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC5"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC6"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC7"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC8"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC9"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC10"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC11"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC12"
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 8,
+        "first_alias": "NGC1",
+        "last_alias": "NGC8"
+      },
+      {
+        "id": "total_size_over_512_rejected",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": {
+            "repeat": "n",
+            "count": 64
+          },
+          "aliases": [
+            {
+              "ns": "legacy_sqlite_star",
+              "text": "111111111111111111111111111111111111111111111111"
+            },
+            {
+              "ns": "legacy_sqlite_star",
+              "text": "222222222222222222222222222222222222222222222222"
+            },
+            {
+              "ns": "legacy_sqlite_star",
+              "text": "333333333333333333333333333333333333333333333333"
+            },
+            {
+              "ns": "legacy_sqlite_star",
+              "text": "444444444444444444444444444444444444444444444444"
+            },
+            {
+              "ns": "legacy_sqlite_star",
+              "text": "555555555555555555555555555555555555555555555555"
+            },
+            {
+              "ns": "legacy_sqlite_star",
+              "text": "666666666666666666666666666666666666666666666666"
+            },
+            {
+              "ns": "legacy_sqlite_star",
+              "text": "777777777777777777777777777777777777777777777777"
+            },
+            {
+              "ns": "legacy_sqlite_star",
+              "text": "888888888888888888888888888888888888888888888888"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "record_too_large"
+      },
+      {
+        "id": "eight_39_byte_aliases_rejected",
+        "input": {
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy Group 25",
+          "aliases": [
+            {
+              "ns": "name",
+              "text": "111111111111111111111111111111111111111"
+            },
+            {
+              "ns": "name",
+              "text": "222222222222222222222222222222222222222"
+            },
+            {
+              "ns": "name",
+              "text": "333333333333333333333333333333333333333"
+            },
+            {
+              "ns": "name",
+              "text": "444444444444444444444444444444444444444"
+            },
+            {
+              "ns": "name",
+              "text": "555555555555555555555555555555555555555"
+            },
+            {
+              "ns": "name",
+              "text": "666666666666666666666666666666666666666"
+            },
+            {
+              "ns": "name",
+              "text": "777777777777777777777777777777777777777"
+            },
+            {
+              "ns": "name",
+              "text": "888888888888888888888888888888888888888"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "record_too_large",
+        "size": 598
+      },
+      {
+        "id": "device_without_provider_rejected",
+        "input": {
+          "id": "4FXT0000000A1",
+          "family": "smallBody",
+          "name": "Unnamed comet",
+          "aliases": []
+        },
+        "expect": "rejected",
+        "reason": "device_needs_provider_alias"
+      },
+      {
+        "id": "device_non_provider_alias_rejected",
+        "input": {
+          "id": "4FXT0000000A1",
+          "family": "smallBody",
+          "name": "Unnamed comet",
+          "aliases": [
+            {
+              "ns": "name",
+              "text": "Unnamed comet"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "device_needs_provider_alias"
+      },
+      {
+        "id": "device_with_provider_accepted",
+        "input": {
+          "id": "4FXT0000000A1",
+          "family": "smallBody",
+          "name": "C/2025 R3 (PANSTARRS)",
+          "aliases": [
+            {
+              "ns": "sbdb",
+              "text": "C/2025 R3"
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 1,
+        "json": {
+          "v": 1,
+          "id": "4FXT0000000A1",
+          "family": "smallBody",
+          "name": "C/2025 R3 (PANSTARRS)",
+          "aliases": [
+            {
+              "ns": "sbdb",
+              "text": "C/2025 R3"
+            }
+          ]
+        }
+      },
+      {
+        "id": "device_provider_gaia_dr3_accepted",
+        "input": {
+          "id": "4FXT0000000A1",
+          "family": "star",
+          "name": "Live object",
+          "aliases": [
+            {
+              "ns": "gaia_dr3",
+              "text": "12345"
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 1
+      },
+      {
+        "id": "device_provider_norad_accepted",
+        "input": {
+          "id": "4FXT0000000A1",
+          "family": "artificialSatellite",
+          "name": "Live object",
+          "aliases": [
+            {
+              "ns": "norad",
+              "text": "12345"
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 1
+      },
+      {
+        "id": "device_provider_satcat_accepted",
+        "input": {
+          "id": "4FXT0000000A1",
+          "family": "artificialSatellite",
+          "name": "Live object",
+          "aliases": [
+            {
+              "ns": "satcat",
+              "text": "12345"
+            }
+          ]
+        },
+        "expect": "created",
+        "alias_count": 1
+      },
+      {
+        "id": "bad_id_rejected",
+        "input": {
+          "id": "sirius",
+          "family": "star",
+          "name": "Sirius",
+          "aliases": []
+        },
+        "expect": "rejected",
+        "reason": "bad_id"
+      }
+    ],
+    "json_cases": [
+      {
+        "id": "json_valid",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "accepted"
+      },
+      {
+        "id": "json_unknown_key",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ],
+          "saved_at": "2026-12-07T00:00:00Z"
+        },
+        "expect": "rejected",
+        "reason": "unknown_key"
+      },
+      {
+        "id": "json_alias_unknown_key",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC224",
+              "key": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "unknown_key"
+      },
+      {
+        "id": "json_missing_key",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "missing_key"
+      },
+      {
+        "id": "json_wrong_type_name",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": 7,
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "wrong_type"
+      },
+      {
+        "id": "json_wrong_type_aliases",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": "NGC224"
+        },
+        "expect": "rejected",
+        "reason": "wrong_type"
+      },
+      {
+        "id": "json_bad_id",
+        "json": {
+          "v": 1,
+          "id": "sirius",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "bad_id"
+      },
+      {
+        "id": "json_wrong_version",
+        "json": {
+          "v": 2,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "bad_version"
+      },
+      {
+        "id": "json_unknown_family",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "planet",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "bad_family"
+      },
+      {
+        "id": "json_nine_aliases",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC1"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC2"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC3"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC4"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC5"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC6"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC7"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC8"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC9"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "too_many_aliases"
+      },
+      {
+        "id": "json_long_alias",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "name",
+              "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "alias_too_long"
+      },
+      {
+        "id": "json_long_name",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "name_too_long"
+      },
+      {
+        "id": "json_device_without_provider",
+        "json": {
+          "v": 1,
+          "id": "4FXT0000000A1",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "device_needs_provider_alias"
+      },
+      {
+        "id": "json_not_an_object",
+        "json": [
+          "v",
+          1
+        ],
+        "expect": "rejected",
+        "reason": "wrong_type"
+      },
+      {
+        "id": "json_duplicate_alias",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "Andromeda Galaxy",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "duplicate_alias"
+      },
+      {
+        "id": "json_empty_name",
+        "json": {
+          "v": 1,
+          "id": "1FXT000000M31",
+          "family": "deepSky",
+          "name": "",
+          "aliases": [
+            {
+              "ns": "messier",
+              "text": "M31"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC224"
+            }
+          ]
+        },
+        "expect": "rejected",
+        "reason": "name_empty"
+      }
+    ],
+    "read_cases": [
+      {
+        "id": "read_current",
+        "record": {
+          "id": "1FXT0000N0281",
+          "family": "deepSky",
+          "name": "Pacman Nebula",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC 281"
+            }
+          ]
+        },
+        "expect": "current"
+      },
+      {
+        "id": "read_merged",
+        "record": {
+          "id": "1FXT0000C0011",
+          "family": "deepSky",
+          "name": "IC 11",
+          "aliases": [
+            {
+              "ns": "ic",
+              "text": "IC 11"
+            }
+          ]
+        },
+        "expect": "rewritten",
+        "record_id": "1FXT0000N0281",
+        "name": "IC 11",
+        "aliases": [
+          {
+            "ns": "ic",
+            "text": "IC 11"
+          }
+        ]
+      },
+      {
+        "id": "read_merged_with_survivor",
+        "record": {
+          "id": "1FXT0000C0011",
+          "family": "deepSky",
+          "name": "IC 11",
+          "aliases": [
+            {
+              "ns": "ic",
+              "text": "IC 11"
+            }
+          ]
+        },
+        "survivor": {
+          "id": "1FXT0000N0281",
+          "family": "deepSky",
+          "name": "Pacman Nebula",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC 281"
+            },
+            {
+              "ns": "name",
+              "text": "Pacman Nebula"
+            }
+          ]
+        },
+        "expect": "rewritten",
+        "record_id": "1FXT0000N0281",
+        "name": "Pacman Nebula",
+        "aliases": [
+          {
+            "ns": "ngc",
+            "text": "NGC 281"
+          },
+          {
+            "ns": "name",
+            "text": "Pacman Nebula"
+          },
+          {
+            "ns": "ic",
+            "text": "IC 11"
+          }
+        ]
+      },
+      {
+        "id": "read_merged_union_capped",
+        "record": {
+          "id": "1FXT0000C0011",
+          "family": "deepSky",
+          "name": "IC 11",
+          "aliases": [
+            {
+              "ns": "ic",
+              "text": "IC 11"
+            }
+          ]
+        },
+        "survivor": {
+          "id": "1FXT0000N0281",
+          "family": "deepSky",
+          "name": "Pacman Nebula",
+          "aliases": [
+            {
+              "ns": "ngc",
+              "text": "NGC 1"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 2"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 3"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 4"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 5"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 6"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 7"
+            },
+            {
+              "ns": "ngc",
+              "text": "NGC 8"
+            }
+          ]
+        },
+        "expect": "rewritten",
+        "record_id": "1FXT0000N0281",
+        "name": "Pacman Nebula",
+        "aliases": [
+          {
+            "ns": "ngc",
+            "text": "NGC 1"
+          },
+          {
+            "ns": "ngc",
+            "text": "NGC 2"
+          },
+          {
+            "ns": "ngc",
+            "text": "NGC 3"
+          },
+          {
+            "ns": "ngc",
+            "text": "NGC 4"
+          },
+          {
+            "ns": "ngc",
+            "text": "NGC 5"
+          },
+          {
+            "ns": "ngc",
+            "text": "NGC 6"
+          },
+          {
+            "ns": "ngc",
+            "text": "NGC 7"
+          },
+          {
+            "ns": "ngc",
+            "text": "NGC 8"
+          }
+        ]
+      },
+      {
+        "id": "read_split",
+        "record": {
+          "id": "1FXT0000SPRT0",
+          "family": "smallBody",
+          "name": "Split comet",
+          "aliases": [
+            {
+              "ns": "name",
+              "text": "Split comet"
+            }
+          ]
+        },
+        "expect": "split",
+        "targets": [
+          "1FXT0000SPRTA",
+          "1FXT0000SPRTB"
+        ]
+      },
+      {
+        "id": "read_retired",
+        "record": {
+          "id": "1FXT0000C0067",
+          "family": "deepSky",
+          "name": "IC 67",
+          "aliases": [
+            {
+              "ns": "ic",
+              "text": "IC 67"
+            }
+          ]
+        },
+        "expect": "retired",
+        "name": "IC 67",
+        "reason": "source states: does not exist"
+      },
+      {
+        "id": "read_cycle",
+        "record": {
+          "id": "1FXT0000CYC01",
+          "family": "deepSky",
+          "name": "Cycle",
+          "aliases": []
+        },
+        "expect": "unreadable",
+        "fault": "cycle"
+      },
+      {
+        "id": "read_depth_exceeded",
+        "record": {
+          "id": "1FXT0000CHN01",
+          "family": "deepSky",
+          "name": "Chain",
+          "aliases": []
+        },
+        "expect": "unreadable",
+        "fault": "depthExceeded"
+      }
+    ]
+  }
+}
