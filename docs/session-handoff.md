@@ -25,6 +25,66 @@ Plan 12-15 ran the whole Phase 12 evidence chain once and recorded what each com
 | Website chain (`tsc`, lint, webpack build, Turbopack build, `check`, `check -- --http prod`) | Recorded by plan 12-14 at `9245e5b` as all passed; **not rerun here**, because no website or mirrored file changed since (HEAD is that commit, `git status` is clean for `website/`, and the source-copy check above passes) |
 | Commit hygiene (`git log --name-only` over the 48 commits `b16e365..9245e5b`, then `git diff --cached --name-only`) | No path under `.planning/` and no root `CLAUDE.md` in any commit; no commit mixes `website/` paths with app paths; nothing was staged before this plan's own staging |
 
+**Gates.** The states below are quoted from `docs/data/catalogue-source-matrix.json` and the validators above. No gate is closed, and the D0 release gate remains open.
+
+| Gate | State | What remains owner-gated |
+| --- | --- | --- |
+| G1 source rights | **open** | The rights register is complete for 17 sources: 9 have a request drafted and unsent, 8 need none. The owner reviews and sends the drafts in `docs/catalogue-source-questions.md`, then records each reply |
+| G2 deep-source completeness | **narrowed** | PGC2003, 2MASS XSC and deeper-survey exports need their rights replies first, then bounded samples. Live route coverage is not demonstrated |
+| G3 final source selection | **narrowed** | OpenNGC v20260501 is pinned by SHA-256 and Hipparcos I/239 is chosen for measurement. The owner confirms the bright-star choice (AT-HYG stays a candidate) and selects a constellation source with a stated licence |
+| G4 lookup proof | **open** | The alias prototype is a laptop measurement. A real alias fan-out, fuzzy recall and a block layout need an approved real table, then the named-device runs |
+| G5 runtime proof | **narrowed** | Bucket gate is partial: O1, O2 and O5 are recorded; O3 (range and cache test on a production domain) and O4 (kill-switch rehearsal) were deferred. No R2 timing and no phone measurement exist |
+| G6 core and pack proof | **open** | No installed core has been built or measured on a device. The sizes in the D0 report are proposals, and the prototype core is a desktop artefact outside the repository |
+
+**Owner-gate outcomes, as recorded.**
+
+- **Provider requests (G1).** The owner answered that none were sent. All 9 drafts are unsent; nothing was sent to any provider, and no reply exists.
+- **Device measurements (D-05).** Not measured: `docs/data/catalogue-device-measurements.json` does not exist, and no emulator or desktop figure was substituted. The owner named three phones (Galaxy S24 Ultra, vivo V29e, vivo Y200, all 256 GB UFS; no iPhone and no eMMC phone) as context taken from public product pages. They are not measurements. The on-device probe `integration_test/catalogue_capacity_probe_test.dart` is analysed but was never run on a device.
+- **Bucket gate (D-06).** Partial. O1: the `r2.dev` public development URL is disabled and no custom domain is assigned on the `astr-zones` bucket. O2: the last-30-days dashboard cards read 750.57 MB average storage, 4 Class A and 7 Class B operations (the unit of MB is not stated by the dashboard; 10^6 bytes is assumed). O5: two budget alerts are set (10 and 20 USD) and are informational only, not a cap. O3 and O4 are empty.
+- **Bright stars.** Not included. The owner supplied no `bright-stars.csv`, so the prototype core holds OpenNGC only and nothing was substituted.
+- **Cost.** The budget model uses assumed inputs. It describes design-bounded exposure with a documented kill switch that has not been rehearsed; it is not a guarantee of zero cost, and a kill switch cannot refund charges already billed. The budget lock stays open.
+
+**Success criteria (ROADMAP, Phase 12).**
+
+| Criterion | Evidence |
+| --- | --- |
+| 1. Every family and search mode has a coverage and rights status; unresolved permissions stay gates | `docs/data/catalogue-source-matrix.json` (17 rights rows, 8 family rows, gates G1 to G6) checked by `scripts/catalogue_matrix_check.py`; the D0 report tables and the page tables on `website/content/catalogue-paths.mdx` are generated from it |
+| 2. Device, storage, download and read measurements justify budgets and a zero-cost delivery design; alerts are not a cap | Validators in `scripts/catalogue_capacity_check.py` (fixtures, budget, measurements, bucket gate), `docs/data/catalogue-budget-model.json`, `docs/data/catalogue-bucket-gate.json` and the owner runbook `docs/catalogue-owner-gates.md`. The measurement half is **not met**: device state not-measured, bucket gate partial, budget lock open, so the budgets remain proposals |
+| 3. One catalogue contract covers identity, namespaces, aliases, provenance, ambiguity and capabilities; legacy migration preserves user metadata | `lib/features/catalog/domain/identity/` (object ID, namespaced alias, limits, lookup, capability, source record, redirects, identity record), `domain/repositories/i_catalog_lookup.dart`, `data/legacy/` (ID table, seed adapter, route key, `LegacyReferenceMigrator`), `catalog_lookup_provider.dart`, the tests under `test/features/catalog/domain/identity`, `test/features/catalog/data/legacy` and `test/features/catalog/presentation/providers/catalog_lookup_provider_test.dart`, and the genesis ledger `docs/data/catalogue-id-ledger.jsonl` |
+| 4. Cleared fixtures and contract documentation agree; prototypes and candidates stay labelled | `docs/data/catalogue-identity-vectors.json` read by both Dart and Python (`catalogue_identity_check.py`, `astr_catalogue_paths.*`), fixture IDs outside the shipped range, the [runtime contract section](runtime-contracts.md), `docs/catalogue-spec.md`, `docs/catalogue-d0-report.md` and the Catalogue lookup page, whose tables are checked against the matrix. The prototype core is labelled desktop and not shipped; AT-HYG and other candidates are not adopted |
+
+**Found.**
+
+- **OpenNGC v20260501.** 14,033 rows, 652 Dup, 10 NonEx, 13,371 objects (13,969 NGC rows and 64 addendum rows). 65,089 distinct alias strings and 65,100 alias and object pairs, at most 3 objects per alias. The prototype core is 3,518,464 bytes (1,003,934 gzipped), content SHA-256 `6e310dc3…`. Timings are desktop, not phone.
+- **Bright stars.** `bright_stars.included` is false: "no owner-supplied bright-star file; bright stars not included; nothing substituted". The owner supplies `bright-stars.csv` later if wanted.
+- **Genesis ledger.** 49 lines (34 mint, 15 bind), head SHA-256 `909af1b295eef3aea6da0e28182f4a1ebc8129fe52031bc62ff5424cdbac9dcf`. The owner approved the two-scope model on 2026-12-07: 13 Crockford Base32 characters, first character 0 to 3 for hosted objects and 4 to 7 for device-minted ones.
+- **3I/ATLAS.** Observed once on 2026-12-06: the prototype normaliser keeps the key `3I/ATLAS` and routes it to name candidates, not small bodies, because its comet pattern does not match. Recorded as a known gap, not asserted, and tracked for Phase 18.
+- **Pluto and Polaris.** Through the seed adapter, `pluto` (a dashboard object id the seed does not list) and Polaris (a star only the SQLite file lists) both answer an incomplete not-found, meaning missing coverage and never a confirmed absence.
+- **Saved references.** The inventory found no object reference persisted anywhere in the app (Hive boxes, settings, GetStorage keys, the SQLite locations table), so `LegacyReferenceMigrator` is the boundary for the later saved-objects feature.
+- **Identity record.** The plan's under-300-byte target is unreachable with its own shape (about 26 bytes of overhead per alias). The 512-byte cap is kept; the measured worst case is 410 bytes.
+
+**Not run.**
+
+- Physical-device measurements of any kind, including the capacity probe on a phone, and so every storage, time and read figure for a phone.
+- The Cloudflare steps O3 (range and cache test on a production domain) and O4 (kill-switch rehearsal); no call to a production endpoint was made.
+- Sending any provider request; the bright-star file; a constellation source.
+- The website chain was not rerun in this plan (see the table). The Catalogue lookup page at 200% root text was **not** viewed; plan 12-14 checked it at 1440 and 500 px only.
+- A bare `flutter analyze` of the whole repository, by design.
+- Release timing, memory and artifact inspection remain Phase 20. Phase 12 changed no app screen, so no Red Mode, reduced-motion, keyboard or screen-reader check applies to it.
+
+**Pending owner decisions (listed, not decided).**
+
+1. Whether to add a React and TypeScript port of the normaliser or the identity vectors. The recorded default is not applicable, with the shared JSON vectors as the contract.
+2. The bright-star source beyond the Hipparcos I/239 measurement (AT-HYG remains a candidate), and whether to supply the optional owner-run `bright-stars.csv`.
+3. The identity-record container cap and per-record bound proposals (A4).
+4. The budget headroom factors.
+5. The optional ESA confirmation (non-gating).
+6. Whether to add allowlist lines to `.gitignore` for the new docs and `docs/data` files that were force-added.
+
+Also open from earlier plans: whether `photometry` is the right capability name for the specification's brightness estimate (plan 12-07, owner confirmation), and the sending of the nine drafted requests.
+
+Phase 12 closes without waiting for provider replies, devices or Cloudflare steps. Phases 13 and 14 do not depend on the open gates.
+
 ## Phase 11 science acceptance — 2026-12-04 (plan 11-13)
 
 Plan 11-13 checked the active app wiring, the published science and the runtime contract against the pinned references, using real runs. It changed documentation only, not app code. The [acceptance record](astronomy-replacement.md#phase-11-acceptance-record--2026-12-04) and the [operation limits](runtime-contracts.md#phase-11-operation-limits) hold the details. The [Planets and the sky](../website/content/planets-sky.mdx) page publishes the same limits.
