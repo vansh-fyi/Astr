@@ -1242,6 +1242,12 @@
         "reason": "source states: does not exist"
       },
       {
+        "from": "1FXT0000RTRD0",
+        "kind": "retired",
+        "reason": "source states: does not exist",
+        "synthetic": true
+      },
+      {
         "from": "1FXT0000CYC01",
         "kind": "merged",
         "to": "1FXT0000CYC02",
@@ -1330,6 +1336,13 @@
         "expect": "resolved",
         "object": "1FXT0000C0067",
         "status": "retired"
+      },
+      {
+        "id": "retired_without_record",
+        "call": "resolve_id",
+        "input": "1FXT0000RTRD0",
+        "expect": "unavailable",
+        "reason": "malformedResponse"
       },
       {
         "id": "split_sprt0",

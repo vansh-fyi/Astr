@@ -9,7 +9,9 @@ import 'package:astr/features/catalog/domain/identity/catalog_lookup.dart';
 import 'package:astr/features/catalog/domain/identity/catalog_object.dart';
 import 'package:astr/features/catalog/domain/identity/catalogue_limits.dart';
 import 'package:astr/features/catalog/domain/identity/identity_redirects.dart';
+import 'package:astr/features/catalog/domain/identity/namespaced_alias.dart';
 import 'package:astr/features/catalog/domain/identity/object_id.dart';
+import 'package:astr/features/catalog/domain/repositories/i_catalog_lookup.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'identity_fixtures.dart';
@@ -115,6 +117,27 @@ void main() {
       expect((result as CatalogUnavailable).reason, FailureReason.malformedResponse);
     });
 
+    test('a retired identity with no record is unavailable, never a plain miss', () async {
+      final CatalogLookup result = await run('retired_without_record');
+
+      expect(result, isA<CatalogUnavailable>());
+      expect(result, isNot(isA<CatalogNotFound>()));
+      expect((result as CatalogUnavailable).reason, FailureReason.malformedResponse);
+    });
+
+    test('an outage while checking a retired identity stays an outage', () async {
+      final RedirectingCatalogLookup flaky = RedirectingCatalogLookup(
+        _OfflineLookup(),
+        IdentityRedirectResolver(_MapTable(<ObjectId, IdentityRedirect>{
+          ObjectId.parse('1FXT0000RTRD0'): const Retired('source states: does not exist'),
+        })),
+      );
+
+      final CatalogLookup result = await flaky.resolveId(ObjectId.parse('1FXT0000RTRD0'));
+
+      expect((result as CatalogUnavailable).reason, FailureReason.offline);
+    });
+
     test('a split with fewer than two resolvable targets is unavailable', () async {
       final RedirectingCatalogLookup bad = RedirectingCatalogLookup(
         VectorCatalogLookup(suite),
@@ -181,6 +204,14 @@ void main() {
       expect(() => split.targets.add(ObjectId.parse('1FXT0000SPRTA')), throwsUnsupportedError);
     });
   });
+}
+
+class _OfflineLookup implements ICatalogLookup {
+  @override
+  Future<CatalogLookup> resolveId(ObjectId id) async => const CatalogUnavailable(FailureReason.offline);
+
+  @override
+  Future<CatalogLookup> resolveAlias(NamespacedAlias alias) async => const CatalogUnavailable(FailureReason.offline);
 }
 
 class _MapTable implements IRedirectTable {

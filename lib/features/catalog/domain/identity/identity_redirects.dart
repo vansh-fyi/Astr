@@ -203,13 +203,16 @@ final class RedirectingCatalogLookup implements ICatalogLookup {
         return _splitAnswer(targets);
       case RedirectRetired(id: final ObjectId retiredId):
         final CatalogLookup answer = await _inner.resolveId(retiredId);
-        if (answer is CatalogResolved && answer.object.status != ObjectStatus.retired) {
-          return const CatalogUnavailable(
-            FailureReason.malformedResponse,
-            message: 'redirect table retires an object whose record is not retired',
-          );
-        }
-        return answer;
+        // Retirement is a stated fact, never a miss: only a resolved retired
+        // record answers it. An inner outage is passed on as the outage it is;
+        // anything else (a missing record, a record that is not retired) means
+        // the table and the catalogue disagree.
+        if (answer is CatalogResolved && answer.object.status == ObjectStatus.retired) return answer;
+        if (answer is CatalogUnavailable) return answer;
+        return const CatalogUnavailable(
+          FailureReason.malformedResponse,
+          message: 'redirect table retires an identity with no retired record',
+        );
       case RedirectInvalid(:final RedirectFault fault):
         return CatalogUnavailable(FailureReason.malformedResponse, message: fault.name);
     }

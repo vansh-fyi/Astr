@@ -396,10 +396,12 @@ def redirect_answer(objects, table, case):
                 return {"outcome": "unavailable", "reason": "malformedResponse"}
             return {"outcome": "ambiguous", "reason": "splitIdentity", "candidates": found}
         if resolution["kind"] == "retired":
+            # Retirement is a stated fact: only a resolved retired record answers it. A missing record
+            # or a non-retired one means the table and the catalogue disagree, never a plain miss.
             answer = inner_id(resolution["id"])
-            if answer["outcome"] == "resolved" and answer["status"] != "retired":
-                return {"outcome": "unavailable", "reason": "malformedResponse"}
-            return answer
+            if answer["outcome"] == "resolved" and answer["status"] == "retired":
+                return answer
+            return {"outcome": "unavailable", "reason": "malformedResponse"}
         return {"outcome": "unavailable", "reason": "malformedResponse", "fault": resolution["fault"]}
 
     if case["call"] == "resolve_id":
