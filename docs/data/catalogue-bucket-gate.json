@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "recorded_by": null,
+  "recorded_on": null,
+  "o1_public_access": {
+    "r2_dev_enabled": null,
+    "custom_domain": null,
+    "note": null
+  },
+  "o2_usage_30d": {
+    "stored_bytes": null,
+    "class_a_ops": null,
+    "class_b_ops": null
+  },
+  "o3_range_test": {
+    "domain": null,
+    "object_bytes": null,
+    "range_requests": null,
+    "cf_cache_status_seen": null,
+    "partial_content_206_ok": null,
+    "ttfb_ms_by_device": null
+  },
+  "o4_kill_switch": {
+    "rehearsed": null,
+    "seconds_to_disable": null,
+    "restored": null
+  },
+  "o5_budget_alert": {
+    "set": null,
+    "informational_only_confirmed": null
+  },
+  "state": "open"
+}

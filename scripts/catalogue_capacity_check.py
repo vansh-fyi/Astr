@@ -13,12 +13,19 @@ timing test (test/core/engine/database/performance_test.dart) and the plan
 be pasted into a results file. When no low-end reference phone was run, the file
 must say low_end_class "not-measured"; nothing is substituted.
 
+Bucket gate (--bucket-gate): validates the owner-filled record of the Cloudflare steps O1 to
+O5 (docs/data/catalogue-bucket-gate.json). The state is computed from the fields (open when
+every field is null, recorded when every field is filled, partial otherwise); a hand-typed
+"state" that disagrees with the computed one is rejected, so a deferred step cannot be
+mistaken for a recorded one. No agent fills this file; nothing here contacts Cloudflare.
+
 Run with --help. --check runs embedded in-memory fixtures only.
 """
 import argparse
 import copy
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -236,6 +243,7 @@ def run_checks():
         named = [p for p in problems if field_name in p]
         assert named, f"negative fixture '{name}' rejected without naming {field_name}: {problems}"
         print(f"reject {name}: {named[0]}")
+    bucket_gate_fixtures()
     print("ok   capacity validator (fixtures)")
 
 
@@ -317,6 +325,209 @@ def run_budget(path):
     return 0
 
 
+# ---- bucket gate (owner-filled record of the Cloudflare steps O1 to O5) ----
+
+MAX_RANGE_REQUESTS = 50  # the runbook caps the O3 range test at 50 reads
+GATE_STATES = ("open", "partial", "recorded")
+DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def check_bool(value):
+    return None if isinstance(value, bool) else f"must be a JSON boolean (true or false), got {value!r}"
+
+
+def check_count(value):
+    if isinstance(value, bool) or not isinstance(value, int):
+        return f"must be a non-negative integer, got {value!r}"
+    return None if value >= 0 else f"must be a non-negative integer, got {value!r}"
+
+
+def check_text(value):
+    return None if isinstance(value, str) and value.strip() != "" else f"must be a non-empty string, got {value!r}"
+
+
+def check_free_text(value):
+    return None if isinstance(value, str) else f"must be a string, got {value!r}"
+
+
+def check_range_requests(value):
+    problem = check_count(value)
+    if problem:
+        return problem
+    if value > MAX_RANGE_REQUESTS:
+        return f"must be at most {MAX_RANGE_REQUESTS} (the runbook caps the range test), got {value!r}"
+    return None
+
+
+def check_cache_status(value):
+    if check_text(value) is None:
+        return None
+    if isinstance(value, list) and value and all(check_text(v) is None for v in value):
+        return None
+    return f"must be a non-empty string or a non-empty list of strings, got {value!r}"
+
+
+def check_ttfb(value):
+    if not isinstance(value, dict) or not value:
+        return f"must be a non-empty object mapping a device name to a time in ms, got {value!r}"
+    for device, ms in value.items():
+        if not non_empty_str(device):
+            return "device names must be non-empty strings"
+        if not is_number(ms) or ms < 0:
+            return f"time for {device!r} must be a number greater than or equal to 0, got {ms!r}"
+    return None
+
+
+def check_informational(value):
+    problem = check_bool(value)
+    if problem:
+        return problem
+    return None if value is True else "must be true: budget alerts are informational only and never a cap"
+
+
+# block -> field -> value check. Every field is owner-filled, null until the owner records it.
+GATE_FIELDS = {
+    "o1_public_access": {"r2_dev_enabled": check_bool, "custom_domain": check_text, "note": check_free_text},
+    "o2_usage_30d": {"stored_bytes": check_count, "class_a_ops": check_count, "class_b_ops": check_count},
+    "o3_range_test": {"domain": check_text, "object_bytes": check_count, "range_requests": check_range_requests,
+                      "cf_cache_status_seen": check_cache_status, "partial_content_206_ok": check_bool,
+                      "ttfb_ms_by_device": check_ttfb},
+    "o4_kill_switch": {"rehearsed": check_bool, "seconds_to_disable": check_count, "restored": check_bool},
+    "o5_budget_alert": {"set": check_bool, "informational_only_confirmed": check_informational},
+}
+GATE_TOP_KEYS = ("schema", "recorded_by", "recorded_on", "state") + tuple(GATE_FIELDS)
+
+
+def gate_problems(doc):
+    """Return (computed_state, problems) for a bucket-gate record.
+
+    The state comes from the fields alone. A "state" that disagrees with it is a problem, so a
+    hand-typed "recorded" over unfilled steps (or "open" over filled ones) is rejected.
+    """
+    if not isinstance(doc, dict):
+        return "invalid", ["document must be a JSON object"]
+    problems = []
+    if doc.get("schema") != SCHEMA_VERSION or isinstance(doc.get("schema"), bool):
+        problems.append(f"schema must equal {SCHEMA_VERSION}, got {doc.get('schema')!r}")
+    for key in doc:
+        if key not in GATE_TOP_KEYS:
+            problems.append(f"unknown key {key!r}")
+    for key in GATE_TOP_KEYS:
+        if key not in doc:
+            problems.append(f"missing key {key!r}")
+
+    filled, total = 0, 0
+    for block, fields in GATE_FIELDS.items():
+        values = doc.get(block)
+        if not isinstance(values, dict):
+            problems.append(f"{block} must be an object")
+            continue
+        for key in values:
+            if key not in fields:
+                problems.append(f"{block}.{key} is not a known field")
+        for key, check in fields.items():
+            if key not in values:
+                problems.append(f"{block}.{key} is missing")
+                continue
+            total += 1
+            if values[key] is None:
+                continue
+            filled += 1
+            problem = check(values[key])
+            if problem:
+                problems.append(f"{block}.{key} {problem}")
+
+    computed = "open" if filled == 0 else "recorded" if filled == total else "partial"
+    if computed != "open":
+        by, on = doc.get("recorded_by"), doc.get("recorded_on")
+        if not non_empty_str(by):
+            problems.append("recorded_by must name the owner who recorded these results once any step is filled")
+        if not (isinstance(on, str) and DATE_PATTERN.match(on)):
+            problems.append(f"recorded_on must be a YYYY-MM-DD date once any step is filled, got {on!r}")
+    if doc.get("state") not in GATE_STATES:
+        problems.append(f"state must be one of {list(GATE_STATES)}, got {doc.get('state')!r}")
+    elif doc.get("state") != computed:
+        problems.append(f"state is {doc.get('state')!r} but the fields compute {computed!r}; "
+                        f"state is never typed by hand")
+    return ("invalid" if problems else computed), problems
+
+
+def emit_bucket_gate(path):
+    """Validate the bucket-gate record and print one JSON line; return the exit code."""
+    file = Path(path)
+    if not file.exists():
+        print(json.dumps({"state": "invalid", "problems": [f"{path} does not exist"]}))
+        return 1
+    try:
+        doc = json.loads(file.read_text())
+    except ValueError as err:
+        print(json.dumps({"state": "invalid", "problems": [f"{path} is not valid JSON: {err}"]}))
+        return 1
+    state, problems = gate_problems(doc)
+    print(json.dumps({"state": state, "problems": problems}))
+    return 1 if state == "invalid" else 0
+
+
+def fixture_gate(filled):
+    """An in-memory bucket-gate record: every field null, or every field filled with fixture values."""
+    values = {
+        "o1_public_access": {"r2_dev_enabled": False, "custom_domain": "fixture.example", "note": "fixture"},
+        "o2_usage_30d": {"stored_bytes": 750570756, "class_a_ops": 10, "class_b_ops": 20},
+        "o3_range_test": {"domain": "fixture.example", "object_bytes": 1048576, "range_requests": 50,
+                          "cf_cache_status_seen": ["MISS", "HIT"], "partial_content_206_ok": True,
+                          "ttfb_ms_by_device": {"fixture-phone": 120}},
+        "o4_kill_switch": {"rehearsed": True, "seconds_to_disable": 90, "restored": True},
+        "o5_budget_alert": {"set": True, "informational_only_confirmed": True},
+    }
+    doc = {"schema": SCHEMA_VERSION, "recorded_by": "fixture-owner" if filled else None,
+           "recorded_on": "2026-01-01" if filled else None,
+           "state": "recorded" if filled else "open"}
+    for block, fields in values.items():
+        doc[block] = dict(fields) if filled else {key: None for key in fields}
+    return doc
+
+
+def bucket_gate_fixtures():
+    """Positive and negative bucket-gate fixtures; raise AssertionError on any surprise."""
+    positives = {
+        "bucket gate, every field null": (fixture_gate(False), "open"),
+        "bucket gate, every field filled": (fixture_gate(True), "recorded"),
+    }
+    half = fixture_gate(True)
+    half["o3_range_test"] = {key: None for key in half["o3_range_test"]}
+    half["o4_kill_switch"] = {key: None for key in half["o4_kill_switch"]}
+    half["state"] = "partial"
+    positives["bucket gate, half filled"] = (half, "partial")
+    for name, (doc, expected) in positives.items():
+        state, problems = gate_problems(doc)
+        assert state == expected, f"positive fixture '{name}' classified {state} ({problems}), expected {expected}"
+        print(f"accept {name}: {state}")
+
+    typed = fixture_gate(True)
+    typed["state"] = "open"
+    typed_recorded = fixture_gate(False)
+    typed_recorded["state"] = "recorded"
+    too_many = fixture_gate(True)
+    too_many["o3_range_test"]["range_requests"] = MAX_RANGE_REQUESTS + 1
+    string_flag = fixture_gate(True)
+    string_flag["o1_public_access"]["r2_dev_enabled"] = "false"
+    alert_as_cap = fixture_gate(True)
+    alert_as_cap["o5_budget_alert"]["informational_only_confirmed"] = False
+    negatives = {
+        'complete data with "state": "open" typed by hand': (typed, "state"),
+        'unfilled data with "state": "recorded" typed by hand': (typed_recorded, "state"),
+        f"more than {MAX_RANGE_REQUESTS} range requests": (too_many, "range_requests"),
+        'string "false" for a flag': (string_flag, "r2_dev_enabled"),
+        "alert not confirmed as informational only": (alert_as_cap, "informational_only_confirmed"),
+    }
+    for name, (doc, field_name) in negatives.items():
+        state, problems = gate_problems(copy.deepcopy(doc))
+        assert state == "invalid", f"negative fixture '{name}' was not rejected (state {state})"
+        named = [p for p in problems if field_name in p]
+        assert named, f"negative fixture '{name}' rejected without naming {field_name}: {problems}"
+        print(f"reject {name}: {named[0]}")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="run the embedded fixtures (no files, no network)")
@@ -324,9 +535,11 @@ def main(argv=None):
     parser.add_argument("--allow-missing", action="store_true",
                         help="with --measurements: a missing file is state not-measured, exit 0")
     parser.add_argument("--budget", metavar="FILE", help="check the published-byte ceiling and read exposure model")
+    parser.add_argument("--bucket-gate", metavar="FILE",
+                        help="validate the owner-filled Cloudflare record (O1 to O5) and compute its state")
     args = parser.parse_args(argv)
-    if not (args.check or args.measurements or args.budget):
-        parser.error("give --check, --measurements FILE or --budget FILE")
+    if not (args.check or args.measurements or args.budget or args.bucket_gate):
+        parser.error("give --check, --measurements FILE, --budget FILE or --bucket-gate FILE")
     code = 0
     if args.check:
         run_checks()
@@ -334,6 +547,8 @@ def main(argv=None):
         code = max(code, emit_measurements(args.measurements, args.allow_missing))
     if args.budget:
         code = max(code, run_budget(args.budget))
+    if args.bucket_gate:
+        code = max(code, emit_bucket_gate(args.bucket_gate))
     return code
 
 
