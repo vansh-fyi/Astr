@@ -140,5 +140,31 @@ class HeadAnchor(unittest.TestCase):
             ledger.check_head_against_decisions(raw + [b"{}"], self.decisions(folder))
 
 
+class ExistingAssignments(unittest.TestCase):
+    """A rerun never reshuffles IDs: an unreadable proposal is an error, not an empty map."""
+
+    def test_missing_file_means_no_assignments(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(ledger.existing_assignments(Path(folder) / "none.jsonl"), {})
+
+    def test_readable_proposal_keeps_its_ids(self):
+        assignments = ledger.existing_assignments(ledger.LEDGER_PATH)
+        self.assertEqual(assignments[("legacy_seed", "sun")], genesis_ids(1)[0])
+
+    def test_truncated_or_blank_or_keyless_proposals_raise(self):
+        good = ledger.LEDGER_PATH.read_bytes()
+        bad = {
+            "truncated": good[:-1] + b'{"id": ',  # last line cut short, no final newline
+            "blank_line": good + b"\n",
+            "missing_key": b'{"id":"x"}\n',
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            for name, data in bad.items():
+                path = Path(folder) / f"{name}.jsonl"
+                path.write_bytes(data)
+                with self.subTest(name), self.assertRaises(ledger.LedgerError):
+                    ledger.existing_assignments(path)
+
+
 if __name__ == "__main__":
     unittest.main()

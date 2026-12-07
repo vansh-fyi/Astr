@@ -184,8 +184,10 @@ def existing_assignments(path):
         for line in read_ledger_bytes(path):
             record = json.loads(line)
             assignments.setdefault((record["ns"], record["key"]), record["id"])
-    except (LedgerError, ValueError, KeyError):
-        return {}
+    except (LedgerError, ValueError, KeyError) as error:
+        # Never fall back to "no assignments": the next --propose would mint a whole new random ID set
+        # over a proposal the owner may already have reviewed by ID.
+        raise LedgerError(f"existing proposal {path} is unreadable ({error!r}); fix it or move it aside") from error
     return assignments
 
 
