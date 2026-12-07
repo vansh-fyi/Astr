@@ -14,6 +14,7 @@ import '../../features/profile/presentation/providers/tos_provider.dart';
 import '../../features/profile/presentation/screens/add_location_screen.dart';
 import '../../features/profile/presentation/screens/locations_screen.dart';
 import '../../features/profile/presentation/screens/tos_screen.dart';
+import '../../features/sky_map/sky_map_screen.dart';
 import '../../features/splash/presentation/providers/initialization_provider.dart';
 import '../../features/splash/presentation/providers/startup_intro_provider.dart';
 import '../../features/splash/presentation/splash_screen.dart';
@@ -90,6 +91,10 @@ GoRouter goRouter(Ref ref) {
       GoRoute(
         path: '/add-location',
         builder: (BuildContext context, GoRouterState state) => const AddLocationScreen(),
+      ),
+      GoRoute(
+        path: '/sky-map',
+        builder: (BuildContext context, GoRouterState state) => const SkyMapScreen(),
       ),
       StatefulShellRoute.indexedStack(
         // Home appears as the startup screen fades out: a 300 ms fade, none

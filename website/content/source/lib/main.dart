@@ -25,6 +25,10 @@ void main() async {
   // Inter is bundled under the SIL OFL 1.1, which requires its notice to ship with it.
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(<String>['Inter'], await rootBundle.loadString('assets/fonts/Inter-OFL.txt'));
+    yield LicenseEntryWithLineBreaks(<String>['Sky map assets'],
+        await rootBundle.loadString('assets/sky_map/README.md'));
+    yield LicenseEntryWithLineBreaks(<String>['Constellation illustrations · Johan Meuris'],
+        await rootBundle.loadString('assets/sky_map/Free-Art-License-1.3.txt'));
   });
 
   if (kReleaseMode) {
@@ -99,4 +103,3 @@ void main() async {
     return stack;
   };
 }
-
