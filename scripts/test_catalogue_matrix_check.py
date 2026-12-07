@@ -64,5 +64,27 @@ class CellRules(unittest.TestCase):
         self.assertTrue(any("remove it from PENDING_OWNER_SOURCE_REFS" in p for p in found), found)
 
 
+class ClaimScan(unittest.TestCase):
+    def test_weak_words_do_not_excuse_a_claim(self):
+        for text in ("G1 is closed, no further work.", "D0 is complete if the owner replies.",
+                     "Before the next release D0 is complete.", "Version v1.0 is out and D0 is complete."):
+            with self.subTest(text):
+                self.assertTrue(check.scan_text(text))
+
+    def test_explicit_negators_still_excuse_a_claim(self):
+        for text in ("The D0 release gate remains open.", "Phase 12 does not close G1.",
+                     "There is no established zero-cost guarantee.", "It left G1 and G4 open and closed none."):
+            with self.subTest(text):
+                self.assertEqual(check.scan_text(text), [])
+
+    def test_a_dot_inside_a_version_or_abbreviation_keeps_the_negation(self):
+        self.assertEqual(check.scan_text("For v1.0 the claim that D0 is complete cannot be made."), [])
+        self.assertEqual(check.scan_text("G1 is closed is never written, e.g. in notes."), [])
+
+    def test_the_gate_and_cost_documents_are_scanned(self):
+        for rel in ("docs/catalogue-owner-gates.md", "docs/session-handoff.md", "docs/runtime-contracts.md"):
+            self.assertIn(rel, check.SCAN_FILES)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -456,17 +456,19 @@ def check_mdx(matrix):
 
 
 # Forbidden-claims scan (D0 completion, gate closure, guaranteed zero cost). A match is
-# ignored when its own sentence carries a negation or an "open" word, so "does not close",
-# "remains open" and "a claim that D0 is complete cannot" pass. Prose such as "D0 is
-# complete although every gate is open" would also pass; the scan is a tripwire for the
-# plain claims, not a proof of absence.
+# ignored only when its own sentence carries an explicit negator ("does not close", "remains
+# open", "cannot", "never"); weak words such as "no", "if", "before" or "until" do not excuse a
+# claim. Prose such as "D0 is complete although every gate is open" is still caught only when it
+# lacks a negator, so the scan is a tripwire for the plain claims, not a proof of absence.
 SCAN_FILES = (
     "docs/catalogue-d0-report.md", "docs/catalogue-spec.md", "docs/catalogue-search-feasibility.md",
     QUESTIONS, "docs/next-steps.md", "website/content/catalogue-paths.mdx",
+    "docs/catalogue-owner-gates.md", "docs/session-handoff.md", "docs/runtime-contracts.md",
 )
 NEGATION = re.compile(
-    r"\b(?:not|no|never|cannot|nor|until|remains?|still|open|unproved|unproven|without|unless|"
-    r"before|whether|if|neither|isn't|aren't|can't|won't)\b", re.I)
+    r"\b(?:not|never|cannot|nor|neither|none|nothing|without|unproved|unproven|isn't|aren't|can't|won't|"
+    r"no longer|(?:remains?|stays?|is|are|still)\s+(?:still\s+)?open|"
+    r"no\s+(?:[\w-]+\s+){0,3}?(?:guarantee[sd]?|claim))\b", re.I)
 FORBIDDEN = (
     ("D0 completion claim", re.compile(
         r"\bD0\b(?:\s+[\w-]+){0,3}?\s+(?:complete|completed|closed|done|finished|passed)\b", re.I)),
@@ -481,18 +483,32 @@ SEEDED_VIOLATIONS = (
     "D0 is now complete.",
     "Gate G1 is closed and the rights passed.",
     "Zero operating cost is guaranteed.",
+    "G1 is closed, no further work.",
+    "D0 is complete if the owner replies.",
+    "Before the next release D0 is complete.",
+    "Version v1.0 is out and D0 is complete.",
+    "We guarantee a zero cost until launch.",
 )
 SEEDED_CLEAN = (
     "The D0 release gate remains open.",
     "Phase 12 does not close G1.",
     "A strict zero-spend guarantee remains unproved.",
+    "For v1.0 the claim that D0 is complete cannot be made.",
+    "G1 is closed is never written here, e.g. in v1.0 notes.",
+    "There is no established zero-cost guarantee.",
+    "Phase 12 left G1 and G4 open and closed none.",
 )
+
+SENTENCE_END = re.compile(r"(?<!\be\.g)(?<!\bi\.e)(?<!\betc)[.!?](?=\s|$)|[;\n]")
 
 
 def sentence_at(text, index):
-    start = max(text.rfind(mark, 0, index) for mark in (".", "!", "?", "\n", ";")) + 1
-    ends = [pos for pos in (text.find(mark, index) for mark in (".", "!", "?", "\n", ";")) if pos != -1]
-    return text[start:min(ends) if ends else len(text)]
+    """The sentence around `index`; a dot inside v1.0, 0.5 or e.g. does not end it."""
+    start = 0
+    for match in SENTENCE_END.finditer(text, 0, index):
+        start = match.end()
+    end = SENTENCE_END.search(text, index)
+    return text[start:end.start() if end else len(text)]
 
 
 def scan_text(text):
