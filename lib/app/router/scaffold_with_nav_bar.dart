@@ -221,8 +221,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
           ),
           actionIcon: Ionicons.map,
           actionLabel: 'Sky map',
-          onAction: () =>
-              showAstrToast(context, 'The sky map is not available yet'),
+          onAction: () => context.push<void>('/sky-map'),
         ),
       ),
     );

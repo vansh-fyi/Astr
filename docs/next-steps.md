@@ -70,7 +70,7 @@ The planning state (`.planning/STATE.md`) says phase 3 (design system and home s
 
 The launch includes the dependable planner **and extensive catalogue discovery**, including obscure stars and deep-sky objects, comets, minor bodies and interstellar visitors. The scope also covers planets, natural satellites and publicly catalogued artificial satellites as specified in [the catalogue specification](catalogue-spec.md).
 
-The interactive star map is the next major phase. It must not cause catalogue breadth to be deferred. Online searchable coverage is distinct from bundled/downloaded coverage. The catalogue has no operating cost beyond the app-store fees and Astr is strictly non-commercial (no advertising, purchases, tips or donation links tied to it); where Astr does not host a source, the device asks the service that does.
+On 2026-12-08 the owner approved bringing the interactive star map into the current app. The catalogue breadth requirement still applies. Online searchable coverage is distinct from bundled/downloaded coverage. The catalogue has no operating cost beyond the app-store fees and Astr is strictly non-commercial (no advertising, purchases, tips or donation links tied to it); where Astr does not host a source, the device asks the service that does.
 
 The catalogue specification is authoritative for Phase D scope, contracts, staged delivery and outstanding source decisions. Its numerical budgets and architecture are proposals until benchmarked. It does not claim those systems exist today.
 
@@ -226,7 +226,7 @@ D0/D1 must precede final C4 implementation. D2 and D3 may proceed after contract
 
 The owner example `C/2025 R3` was verified against JPL as `C/2025 R3 (PANSTARRS)`, SPK ID `1004093`, and passes local designation-resolution checks. Production search and observing calculations still require implementation and validation. Source selection must include deep stellar and deep-sky coverage; a popular-object seed or OpenNGC alone does not satisfy the scope.
 
-The **interactive star map follows this launch**. Reuse IDs, spatial partitions, coordinates, packs and engine; projection, rendering, sensor pointing and map gestures are excluded from A–F.
+The interactive sky map may proceed in the current app with the owner’s 2026-12-08 approval. It uses a separate viewport catalogue while the full launch catalogue continues through the stages above.
 
 ## 8. Phase E: release qualification (tests also run in every stage)
 

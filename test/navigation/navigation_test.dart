@@ -1,6 +1,5 @@
 import 'package:astr/app/router/app_router.dart';
 import 'package:astr/core/data/data_envelope.dart';
-import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_nav.dart';
 import 'package:astr/core/design/astr_time.dart';
 import 'package:astr/core/error/failure.dart';
@@ -285,10 +284,13 @@ void main() {
     expect(find.text('Settings'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Sky map'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.widgetWithText(AstrToast, 'The sky map is not available yet'), findsOneWidget);
-    await tester.tap(find.text('The sky map is not available yet'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Sky map'), findsOneWidget);
+    expect(find.byType(AstrNavBar), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Close sky map'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     // Navigate to Catalog (label is "Objects" in nav bar)
     await tester.tap(find.text('Objects'));

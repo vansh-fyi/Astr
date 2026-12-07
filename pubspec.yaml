@@ -124,6 +124,9 @@ flutter:
     - assets/icons/galaxy/
     - assets/icons/nebula/
     - assets/icons/cluster/
+    - assets/sky_map/
+    - assets/sky_map/art/
+    - assets/sky_map/tiles/
     - assets/fonts/Inter-OFL.txt
     # JPL DE442s, unmodified; fetched by scripts/ephemeris/fetch_app_kernel.sh.
     - assets/ephemeris/de442s.bsp

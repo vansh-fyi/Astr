@@ -1,5 +1,76 @@
 package com.astr.app
 
+import android.hardware.GeomagneticField
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.view.Surface
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
+import kotlin.math.cos
+import kotlin.math.sin
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "astr/sky_orientation")
+            .setStreamHandler(SkyOrientation())
+    }
+
+    private inner class SkyOrientation : EventChannel.StreamHandler, SensorEventListener {
+        private val sensors = getSystemService(SENSOR_SERVICE) as SensorManager
+        private val matrix = FloatArray(9)
+        private val rotated = FloatArray(9)
+        private var stream: EventChannel.EventSink? = null
+        private var declination = 0.0
+        private var accuracy = SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM
+
+        override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+            val position = arguments as? List<*>
+            val latitude = (position?.getOrNull(0) as? Number)?.toFloat() ?: 0f
+            val longitude = (position?.getOrNull(1) as? Number)?.toFloat() ?: 0f
+            declination = Math.toRadians(
+                GeomagneticField(latitude, longitude, 0f, System.currentTimeMillis())
+                    .declination.toDouble()
+            )
+            val sensor = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+            if (sensor == null || !sensors.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)) {
+                events.error("unavailable", "A north-referenced orientation sensor is unavailable.", null)
+                return
+            }
+            accuracy = SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM
+            stream = events
+        }
+
+        override fun onCancel(arguments: Any?) {
+            sensors.unregisterListener(this)
+            stream = null
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor, value: Int) {
+            accuracy = value
+        }
+
+        override fun onSensorChanged(event: SensorEvent) {
+            SensorManager.getRotationMatrixFromVector(matrix, event.values)
+            val axes = when (window.decorView.display?.rotation) {
+                Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
+                Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
+                Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
+                else -> SensorManager.AXIS_X to SensorManager.AXIS_Y
+            }
+            SensorManager.remapCoordinateSystem(matrix, axes.first, axes.second, rotated)
+            val c = cos(declination)
+            val s = sin(declination)
+            fun east(axis: Int) = rotated[axis] * c + rotated[axis + 3] * s
+            fun north(axis: Int) = -rotated[axis] * s + rotated[axis + 3] * c
+            stream?.success(listOf(
+                -east(2), -north(2), -rotated[8].toDouble(),
+                east(1), north(1), rotated[7].toDouble(),
+                accuracy >= SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM
+            ))
+        }
+    }
+}

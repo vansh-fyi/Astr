@@ -1,0 +1,387 @@
+import 'dart:async';
+import 'dart:collection';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+
+import 'sky_catalogue.dart';
+import 'sky_geometry.dart';
+
+enum Pointing { manual, ready, following, unavailable }
+
+class SkyMapController extends ChangeNotifier {
+  SkyMapController(this.catalogue, this.bundle, this.controls)
+      : artwork = <String, SkyArtwork>{
+          for (final SkyPattern pattern in catalogue.patterns.values)
+            if (pattern.artwork(catalogue.bright) case final SkyArtwork art)
+              pattern.code: art,
+        };
+
+  final SkyCatalogue catalogue;
+  final AssetBundle bundle;
+  final VoidCallback controls;
+  final Map<String, SkyArtwork> artwork;
+  final Map<String, double> reveal = <String, double>{};
+  final LinkedHashMap<int, List<SkyStar>> _tiles =
+      LinkedHashMap<int, List<SkyStar>>();
+  final Set<int> _loading = <int>{};
+  final Set<int> _unreadable = <int>{};
+  final LinkedHashMap<String, ui.Image> images =
+      LinkedHashMap<String, ui.Image>();
+  final Set<String> _imageRequests = <String>{};
+  SkyFrame? frame;
+  SkyCamera camera = SkyCamera.level(const SkyVector(0, 1, 0.8));
+  SkyCamera? _devicePose;
+  SkyCamera? _gestureCamera;
+  SkyVector? _gestureAnchor;
+  bool _pinching = false;
+  double _gestureFov = 62 * degrees;
+  ui.Size size = ui.Size.zero;
+  double fov = 62 * degrees;
+  bool showArt = true;
+  bool animate = true;
+  Pointing pointing = Pointing.manual;
+  bool _armed = true;
+  DateTime? _raised;
+  String? focus;
+  String? _nextFocus;
+  Duration? _nextSince;
+  Duration? _previousFrame;
+  SkyStar? selected;
+  String? selectedPattern;
+  bool _lock = false;
+  bool _disposed = false;
+  int? _frameCallback;
+
+  bool get following => pointing == Pointing.following;
+  double get magnitudeLimit =>
+      (6.5 + 1.45 * math.log(62 * degrees / fov)).clamp(6.5, 11);
+  SkyProjection? get projection {
+    final SkyFrame? current = frame;
+    if (current == null || size.isEmpty) return null;
+    return SkyProjection(camera.inFrame(current), size, fov);
+  }
+
+  Iterable<SkyStar> get stars sync* {
+    yield* catalogue.bright.values;
+    if (magnitudeLimit <= 6.5) return;
+    final SkyProjection? view = projection;
+    if (view == null) return;
+    for (final SkyTile tile in catalogue.tiles) {
+      final List<SkyStar>? rows = _tiles[tile.index];
+      if (rows == null || !tile.inView(view)) continue;
+      for (final SkyStar star in rows) {
+        if (star.magnitude > magnitudeLimit) break;
+        yield star;
+      }
+    }
+  }
+
+  void updateFrame(SkyFrame? value) {
+    frame = value;
+    final SkyStar? star = selected;
+    if (_lock && star != null) _center(star);
+    invalidate();
+  }
+
+  void resize(ui.Size viewport) {
+    if (size == viewport) return;
+    size = viewport;
+    invalidate();
+  }
+
+  void updatePose(SkyCamera pose, {required bool accurate}) {
+    _devicePose = pose;
+    final double altitude = pose.forward.z;
+    if (following) {
+      camera = pose;
+      invalidate();
+    } else {
+      if (altitude < 0.16) {
+        _armed = true;
+        _raised = null;
+      }
+      if (altitude >= 0.38 && _armed && accurate) {
+        final DateTime now = DateTime.now();
+        _raised ??= now;
+        if (now.difference(_raised!) >= const Duration(milliseconds: 180)) {
+          follow();
+        }
+      } else if (altitude < 0.30) {
+        _raised = null;
+      }
+      if (pointing == Pointing.manual || pointing == Pointing.unavailable) {
+        _setPointing(Pointing.ready);
+      }
+    }
+  }
+
+  void noPose() {
+    _devicePose = null;
+    _setPointing(Pointing.unavailable);
+  }
+
+  void follow() {
+    final SkyCamera? pose = _devicePose;
+    if (pose == null) return;
+    _lock = false;
+    camera = pose;
+    _setPointing(Pointing.following);
+    invalidate();
+  }
+
+  void leaveFollow() {
+    _armed = false;
+    _raised = null;
+    _setPointing(_devicePose == null ? Pointing.manual : Pointing.ready);
+  }
+
+  void _setPointing(Pointing value) {
+    if (value == pointing) return;
+    pointing = value;
+    controls();
+  }
+
+  void startGesture(ui.Offset position) {
+    if (size.isEmpty) return;
+    _gestureCamera = camera;
+    _pinching = false;
+    _gestureFov = fov;
+    _gestureAnchor = SkyProjection(camera, size, fov).ray(position);
+  }
+
+  void moveGesture(ui.Offset position, double scale, int pointers) {
+    final SkyCamera? original = _gestureCamera;
+    final SkyVector? anchor = _gestureAnchor;
+    if (original == null || anchor == null) return;
+    fov = (_gestureFov / scale).clamp(0.7 * degrees, 115 * degrees);
+    if (pointers > 1) _pinching = true;
+    if (pointers == 1 && !_pinching) {
+      if (following) leaveFollow();
+      _lock = false;
+    }
+    if (!following) {
+      final SkyVector current =
+          SkyProjection(original, size, fov).ray(position);
+      camera = original.align(current, anchor);
+    }
+    invalidate();
+  }
+
+  void setArt({required bool value}) {
+    showArt = value;
+    controls();
+    invalidate();
+  }
+
+  void select(ui.Offset point) {
+    final SkyProjection? view = projection;
+    final SkyFrame? current = frame;
+    if (view == null || current == null) return;
+    SkyStar? nearest;
+    double score = 324;
+    for (final SkyStar star in stars) {
+      if (star.magnitude > math.min(magnitudeLimit, 8.5) ||
+          current.zenith.dot(star.direction) < 0) {
+        continue;
+      }
+      final ui.Offset? pixel = view.project(star.direction);
+      if (pixel == null) continue;
+      final double distance =
+          (point - pixel).distanceSquared + math.max(star.magnitude, 0) * 2;
+      if (distance < score) {
+        nearest = star;
+        score = distance;
+      }
+    }
+    _lock = false;
+    selected = nearest;
+    selectedPattern =
+        nearest == null ? catalogue.constellation(view.ray(point)) : null;
+    controls();
+    invalidate();
+  }
+
+  void clearSelection() {
+    selected = null;
+    selectedPattern = null;
+    _lock = false;
+    controls();
+    invalidate();
+  }
+
+  void centerSelection() {
+    final SkyStar? star = selected;
+    if (star == null) return;
+    leaveFollow();
+    _lock = true;
+    _center(star);
+    invalidate();
+  }
+
+  void _center(SkyStar star) {
+    final SkyFrame? current = frame;
+    if (current == null) return;
+    camera = SkyCamera.level(SkyVector(current.east.dot(star.direction),
+        current.north.dot(star.direction), current.zenith.dot(star.direction)));
+  }
+
+  void invalidate() {
+    if (_disposed || _frameCallback != null) return;
+    _frameCallback = SchedulerBinding.instance.scheduleFrameCallback(_update);
+  }
+
+  void _update(Duration stamp) {
+    _frameCallback = null;
+    final SkyProjection? view = projection;
+    if (view == null) {
+      notifyListeners();
+      return;
+    }
+
+    final String? code = _focusAt(view);
+    if (code != _nextFocus) {
+      _nextFocus = code;
+      _nextSince = stamp;
+    }
+    if (!animate ||
+        stamp - (_nextSince ?? stamp) >= const Duration(milliseconds: 90)) {
+      focus = _nextFocus;
+    }
+
+    final double step = animate
+        ? ((stamp - (_previousFrame ?? stamp)).inMicroseconds / 360000)
+            .clamp(0.0, 1.0)
+        : 1;
+    _previousFrame = stamp;
+    final Set<String> active = <String>{
+      if (focus != null) focus!,
+      if (selectedPattern != null) selectedPattern!,
+    };
+    if (active.contains('Pup') || active.contains('Vel')) active.add('Car');
+    if (active.contains('Ser')) active.add('Oph');
+    for (final String key in active) {
+      reveal.putIfAbsent(key, () => 0);
+    }
+    bool animating = focus != _nextFocus;
+    reveal
+      ..updateAll((String key, double opacity) {
+        final bool visible = active.contains(key);
+        final double next = (opacity + (visible ? step : -step)).clamp(0, 1);
+        if (next > 0 && next < 1 || visible && next == 0) animating = true;
+        if (visible && showArt) _loadArt(key);
+        return next;
+      })
+      ..removeWhere(
+          (String code, double alpha) => alpha == 0 && !active.contains(code));
+    _requestTiles(view);
+    notifyListeners();
+    if (animating) invalidate();
+  }
+
+  String? _focusAt(SkyProjection view) {
+    final SkyFrame? current = frame;
+    if (current == null || current.zenith.dot(view.camera.forward) < 0) {
+      return null;
+    }
+    final Set<String> codes = <String>{};
+    for (final double x in <double>[-5, 5]) {
+      for (final double y in <double>[-5, 5]) {
+        final String? code =
+            catalogue.constellation(view.ray(view.center + ui.Offset(x, y)));
+        if (code != null) codes.add(code);
+      }
+    }
+    if (codes.contains(focus)) return focus;
+    return catalogue.constellation(view.camera.forward);
+  }
+
+  void _requestTiles(SkyProjection view) {
+    if (magnitudeLimit <= 6.5 || _loading.length >= 4) return;
+    final List<SkyTile> wanted = catalogue.tiles
+        .where((SkyTile tile) =>
+            !_loading.contains(tile.index) &&
+            !_unreadable.contains(tile.index) &&
+            tile.inView(view))
+        .toList()
+      ..sort((SkyTile a, SkyTile b) => b.center
+          .dot(view.camera.forward)
+          .compareTo(a.center.dot(view.camera.forward)));
+    for (final SkyTile tile in wanted.take(48)) {
+      final List<SkyStar>? retained = _tiles.remove(tile.index);
+      if (retained != null) {
+        _tiles[tile.index] = retained;
+      } else if (_loading.length < 4) {
+        _loading.add(tile.index);
+        unawaited(_loadTile(tile));
+      }
+    }
+  }
+
+  Future<void> _loadTile(SkyTile tile) async {
+    try {
+      final List<SkyStar> rows = await catalogue.loadTile(bundle, tile);
+      if (_disposed) return;
+      _tiles[tile.index] = rows;
+      while (_tiles.length > 64) {
+        _tiles.remove(_tiles.keys.first);
+      }
+      // AssetBundle reports a missing bundled resource as FlutterError.
+      // ignore: avoid_catching_errors
+    } on FlutterError catch (error) {
+      _unreadable.add(tile.index);
+      debugPrint('Sky map tile ${tile.index}: $error');
+    } finally {
+      _loading.remove(tile.index);
+      invalidate();
+    }
+  }
+
+  void _loadArt(String code) {
+    final SkyArtwork? art = artwork[code];
+    if (art == null) return;
+    final ui.Image? existing = images.remove(code);
+    if (existing != null) {
+      images[code] = existing;
+      return;
+    }
+    if (_imageRequests.add(code)) unawaited(_decodeArt(code, art));
+  }
+
+  Future<void> _decodeArt(String code, SkyArtwork art) async {
+    try {
+      final ui.Image image = await catalogue.loadImage(bundle, art.file);
+      if (_disposed) {
+        image.dispose();
+        return;
+      }
+      images[code] = image;
+      while (images.length > 6) {
+        images.remove(images.keys.first)?.dispose();
+      }
+      _imageRequests.remove(code);
+      invalidate();
+    } on Exception catch (error) {
+      debugPrint('Sky map illustration ${art.file}: $error');
+      // AssetBundle reports a missing bundled resource as FlutterError.
+      // ignore: avoid_catching_errors
+    } on FlutterError catch (error) {
+      debugPrint('Sky map illustration ${art.file}: $error');
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    if (_frameCallback case final int id) {
+      SchedulerBinding.instance.cancelFrameCallbackWithId(id);
+    }
+    for (final ui.Image image in images.values) {
+      image.dispose();
+    }
+    super.dispose();
+  }
+}

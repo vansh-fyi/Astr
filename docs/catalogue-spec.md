@@ -296,6 +296,6 @@ Release fixtures must cover: exact comet designation and aliases; ambiguous PAN-
 
 Ship only with a published coverage manifest, verified pack rights, independent astronomy checks, no false empty results on service failure, recoverable updates, measured performance, and the allowance check. Unresolved accuracy for an entire required object family is a launch blocker, not something to hide behind a generic unavailable label.
 
-## 13. Next phase: interactive star map
+## 13. Interactive star map
 
-Reuse the catalogue IDs, spatial partitions, coordinate conventions, engine, packs and provenance. Projection and rendering, level-of-detail drawing, labels, gestures, sensor pointing, calibration and map-specific performance budgets belong to the next phase. Telescope control, imagery parity and a Stellarium-like renderer are not implied launch deliverables.
+Reuse the catalogue IDs, spatial partitions, coordinate conventions, engine, packs and provenance. The owner approved implementing the map in the current app on 2026-12-08. Its offline viewport pack is a distinct consumer of star data. Deep Gaia viewport coverage and physical-device performance qualification are open. Telescope control, imagery parity and a Stellarium-like renderer are not implied launch deliverables.

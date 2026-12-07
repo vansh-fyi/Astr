@@ -43,6 +43,8 @@
 		</array>
 		<key>CADisableMinimumFrameDurationOnPhone</key>
 		<true/>
+		<key>NSMotionUsageDescription</key>
+		<string>Astr uses device orientation to show the sky you point at.</string>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>Astr needs your location to calculate precise celestial positions for the stars and planets visible from where you are.</string>
 		<key>UIApplicationSupportsIndirectInputEvents</key>
