@@ -20,6 +20,7 @@ import 'package:astr/features/dashboard/domain/entities/light_pollution.dart';
 import 'package:astr/features/dashboard/domain/entities/weather.dart';
 import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
 import 'package:astr/features/dashboard/domain/repositories/i_light_pollution_service.dart';
+import 'package:astr/features/dashboard/presentation/providers/air_quality_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/home_facts_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
@@ -108,6 +109,9 @@ void main() {
         astrContextProvider.overrideWith(() => observer),
         visibilityProvider.overrideWith((Ref ref) => zone),
         if (weather != null) weatherProvider.overrideWith(weather),
+        // The hero never holds on air quality (D-05): reading it at all is a failure here.
+        airQualityInputStateProvider.overrideWith((Ref ref) => throw StateError('the hero must not read air quality')),
+        airQualityInputResultProvider.overrideWith((Ref ref) => throw StateError('the hero must not read air quality')),
       ],
       child: const MaterialApp(home: Scaffold(body: Center(child: HomeSkyHero()))),
     ));
@@ -347,5 +351,112 @@ void main() {
     expect(find.text('Reading the sky'), findsOneWidget);
     expect(find.textContaining('Best time'), findsNothing);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  group('causeLabel', () {
+    test('names haze when it limits the sky and keeps every other label', () {
+      expect(HomeSkyHero.causeLabel('haze'), 'Limited by haze');
+      expect(HomeSkyHero.causeLabel('cloud'), 'Limited by cloud');
+      expect(HomeSkyHero.causeLabel('moon'), 'Limited by the moon');
+      expect(HomeSkyHero.causeLabel('light'), 'Limited by light pollution');
+      expect(HomeSkyHero.causeLabel('none'), 'Nothing significant limits the sky');
+    });
+  });
+
+  group('partialNotes (D-04): the hero says when it assumed clear air, derived from the verdict alone', () {
+    SkyVerdict verdict({required int dark, required int defaulted}) => SkyVerdict(
+        state: SkyState.starrySkies,
+        cause: null,
+        windowStart: null,
+        windowEnd: null,
+        now: null,
+        darkHours: dark,
+        moonUpHours: 0,
+        aerosolDefaultedHours: defaulted);
+
+    test('every dark hour defaulted says haze is unavailable and clear air was assumed', () {
+      expect(HomeSkyHero.partialNotes(verdict(dark: 8, defaulted: 8)), <String>['Haze unavailable, assuming clear air']);
+    });
+
+    test('some dark hours defaulted says so', () {
+      for (final int defaulted in <int>[1, 3, 7]) {
+        expect(HomeSkyHero.partialNotes(verdict(dark: 8, defaulted: defaulted)),
+            <String>['Haze unavailable for some hours, assuming clear air'],
+            reason: '$defaulted of 8');
+      }
+    });
+
+    test('no defaulted hour says nothing', () {
+      expect(HomeSkyHero.partialNotes(verdict(dark: 8, defaulted: 0)), isEmpty);
+    });
+
+    test('a night with no dark hours says nothing', () {
+      expect(HomeSkyHero.partialNotes(verdict(dark: 0, defaulted: 0)), isEmpty);
+    });
+
+    test('a count above the dark hours is still all of them, never a crash', () {
+      expect(HomeSkyHero.partialNotes(verdict(dark: 4, defaulted: 5)), <String>['Haze unavailable, assuming clear air']);
+    });
+  });
+
+  group('the hero discloses an assumed clear sky in words and never holds on air quality (AIR-05, D-04, D-05)', () {
+    SkyVerdict withDefaulted(int defaulted, {SkyCause? cause}) => SkyVerdict(
+        state: SkyState.starrySkies,
+        cause: cause ?? const SkyCause('haze', 0.4, 0),
+        windowStart: null,
+        windowEnd: null,
+        now: null,
+        darkHours: 8,
+        moonUpHours: 0,
+        aerosolDefaultedHours: defaulted);
+
+    testWidgets('the haze cause reads Limited by haze, with no note when every hour had its haze value',
+        (WidgetTester tester) async {
+      final AstrSkyHero hero =
+          await pump(tester, (ObserverInputKey key) => CurrentInput<SkyVerdict>.ready(key, withDefaulted(0)));
+      expect(find.text('Limited by haze'), findsOneWidget);
+      expect(hero.notes, isEmpty);
+      expect(find.textContaining('Haze unavailable'), findsNothing);
+    });
+
+    testWidgets('all dark hours defaulted draws the note after the cause', (WidgetTester tester) async {
+      final AstrSkyHero hero =
+          await pump(tester, (ObserverInputKey key) => CurrentInput<SkyVerdict>.ready(key, withDefaulted(8)));
+      expect(hero.state, AstrHeroState.data);
+      expect(hero.notes, <String>['Haze unavailable, assuming clear air']);
+      expect(find.text('Haze unavailable, assuming clear air'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('Haze unavailable, assuming clear air')).dy,
+          greaterThan(tester.getTopLeft(find.text('Limited by haze')).dy));
+    });
+
+    testWidgets('some dark hours defaulted draws the other sentence', (WidgetTester tester) async {
+      final AstrSkyHero hero =
+          await pump(tester, (ObserverInputKey key) => CurrentInput<SkyVerdict>.ready(key, withDefaulted(3)));
+      expect(hero.notes, <String>['Haze unavailable for some hours, assuming clear air']);
+      expect(find.text('Haze unavailable for some hours, assuming clear air'), findsOneWidget);
+    });
+
+    testWidgets('the note carries no Retry: the hero never holds on or retries air quality', (WidgetTester tester) async {
+      final AstrSkyHero hero =
+          await pump(tester, (ObserverInputKey key) => CurrentInput<SkyVerdict>.ready(key, withDefaulted(8)));
+      expect(hero.onRetry, isNull);
+      expect(find.byType(AstrBusyAction), findsNothing);
+      expect(find.text('Retry'), findsNothing);
+    });
+
+    testWidgets('the hero builds from the verdict alone: air quality is never read', (WidgetTester tester) async {
+      // The harness makes any read of the air-quality providers throw; the hero still shows its verdict.
+      await pump(tester, (ObserverInputKey key) => CurrentInput<SkyVerdict>.ready(key, withDefaulted(8)));
+      expect(find.text('Starry skies'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a verdict with a missing input stays withheld exactly as before, with no air-quality note',
+        (WidgetTester tester) async {
+      final AstrSkyHero hero =
+          await pump(tester, (ObserverInputKey key) => withheld(key, <InputLimit>[weatherTime]));
+      expect(hero.state, AstrHeroState.unavailable);
+      expect(find.textContaining('Haze unavailable'), findsNothing);
+    });
   });
 }
