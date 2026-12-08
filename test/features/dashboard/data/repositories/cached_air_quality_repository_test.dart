@@ -299,8 +299,9 @@ void main() {
       now = now.add(const Duration(hours: 3));
       final DataEnvelope<AirQualityForecast> wide = await repo.refreshForecast(a);
       final (DateTime start, DateTime end) = weatherWindow(a, now);
-      expect(wide.payload!.hours.first.time, start);
-      expect(wide.payload!.hours.last.time, end.subtract(const Duration(hours: 1)));
+      expect(wide.payload!.hours.first.time.millisecondsSinceEpoch, start.millisecondsSinceEpoch);
+      expect(wide.payload!.hours.last.time.millisecondsSinceEpoch,
+          end.subtract(const Duration(hours: 1)).millisecondsSinceEpoch);
       expect(wide.payload!.hours.every((AirQualityHour h) => !h.time.isBefore(start) && h.time.isBefore(end)), isTrue);
     });
 
@@ -310,7 +311,7 @@ void main() {
       await repo.prune();
       final (DateTime start, DateTime end) = weatherWindow(a, now);
       final List<AirQualityHour> hours = repo.cachedForecast(a)!.payload!.hours;
-      expect(hours.first.time, start);
+      expect(hours.first.time.millisecondsSinceEpoch, start.millisecondsSinceEpoch);
       expect(hours.last.time.isBefore(end), isTrue);
       expect(hours, hasLength(96));
     });
@@ -407,7 +408,7 @@ void main() {
   });
 
   group('hours are validated per field and never zero-filled', () {
-    final DateTime t0 = DateTime.utc(2026, 10, 11, 0);
+    final DateTime t0 = DateTime.utc(2026, 10, 11);
     Future<List<AirQualityHour>> storeOf(List<AirQualityHour> response) async {
       when(() => source.fetchForecast(a)).thenAnswer((_) async => ok(response));
       await repo.refreshForecast(a);
@@ -540,7 +541,7 @@ void main() {
 
     test('the stored JSON carries the schema number, model, grid and null fields as null', () async {
       when(() => source.fetchForecast(a)).thenAnswer((_) async => ok(<AirQualityHour>[
-            hour(DateTime.utc(2026, 10, 11, 0), aqi: 12, aod: null),
+            hour(DateTime.utc(2026, 10, 11), aqi: 12, aod: null),
           ]));
       await repo.refreshForecast(a);
       final String json = box.get(hourKeys().single)!.jsonData;
