@@ -41,8 +41,7 @@ void main() {
     map.images['UMa'] = await catalogue.loadImage(rootBundle, art.file);
     map.reveal['UMa'] = 1;
     final SkyMapPainter painter = SkyMapPainter(map);
-    final List<int> light = <int>[];
-    for (final double alpha in <double>[0, 0.2, 0.5, 1]) {
+    Future<int> lightAtReveal(double alpha) async {
       map.artReveal['UMa'] = alpha;
       final ByteData frame = await _render(painter);
       int total = 0;
@@ -51,12 +50,27 @@ void main() {
           total += _lightAt(frame, x, y);
         }
       }
-      light.add(total);
+      return total;
     }
+
+    final List<int> light = <int>[
+      for (final double alpha in <double>[0, 0.2, 0.5, 1])
+        await lightAtReveal(alpha),
+    ];
     expect(light[1], greaterThan(light[0]));
     expect(light[2], greaterThan(light[1]));
     expect(light[3], greaterThan(light[2]));
     expect(light[1] - light[0], lessThan((light[3] - light[0]) / 3));
+
+    // Flip the horizon while keeping the artwork in the same screen position.
+    final SkyFrame inverted =
+        SkyFrame(_frame.east, _frame.north * -1, _frame.zenith * -1);
+    map
+      ..frame = inverted
+      ..camera = map.camera.inFrame(inverted);
+    final int belowBaseline = await lightAtReveal(0);
+    final int belowArtwork = await lightAtReveal(1);
+    expect(belowArtwork - belowBaseline, greaterThan(light[3] - light[0]));
   });
 
   test('an unnamed HIP star is pickable only when its zoom label is drawn',

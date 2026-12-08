@@ -523,10 +523,10 @@ class SkyMapPainter extends CustomPainter {
       }
     }
     if (vertices.isEmpty) return;
-    final double opacity = AstrCurves.orbitInOut.transform(alpha) *
-        zoomFade *
-        _skyBrightness(frame, art.direction(0.5, 0.5)) *
-        Mag.m3;
+    final double maxOpacity =
+        frame.zenith.dot(art.direction(0.5, 0.5)) >= 0 ? Mag.m4 : Mag.m3;
+    final double opacity =
+        AstrCurves.orbitInOut.transform(alpha) * zoomFade * maxOpacity;
     final ui.Vertices mesh = ui.Vertices(
       ui.VertexMode.triangles,
       vertices,
