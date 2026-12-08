@@ -265,6 +265,22 @@ export function AppCloudBarNarrow() {
   );
 }
 
+/**
+ * Docs only: the cloud bar with a recoverable air-quality failure and a Retry that works. Pressed, the foot is exactly
+ * its loading form (no note, no Retry) for TIME.f144, a stand-in for the answer, then the failure returns and it can be
+ * pressed again. `narrow` puts it in a column no wider than --container-f233.
+ */
+export function AppCloudAqiRetryExample({ narrow = false }: { narrow?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!busy) return;
+    const reply = window.setTimeout(() => setBusy(false), TIME.f144);
+    return () => window.clearTimeout(reply);
+  }, [busy]);
+  const bar = <AppCloudBar value={45} aqi={{ state: "unavailable", note: "Air quality unavailable", onRetry: () => setBusy(true), retryBusy: busy }} />;
+  return narrow ? <AppFrame width="f233">{bar}</AppFrame> : bar;
+}
+
 /** The moon artwork and label for a phase angle, with the app's bands (moon_mini_card.dart). */
 export function moonPhase(angle: number): { asset: string; label: string } {
   const a = ((angle % 360) + 360) % 360;

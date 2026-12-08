@@ -14,7 +14,7 @@ import { AppBusyAction } from "./app-feedback";
 import { AppPill } from "./app-foundations";
 import { MOON_RISE_MINUTES } from "@/lib/viz-data";
 import { AppObjectGraph, isPlotted, objectGraphNotes, objectGraphStatuses, type ObjectGraphState } from "./app-object-graph";
-import { AppStage, AppCloudBar, AppConditionsCard, AppEventTimes, AppFrame, AppHeroRegion, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type AppTimeValue, type SkyStateKey, moonPhase } from "./app-widgets";
+import { AppStage, AppCloudBar, type AppCloudAqi, AppConditionsCard, AppEventTimes, AppFrame, AppHeroRegion, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type AppTimeValue, type SkyStateKey, moonPhase } from "./app-widgets";
 
 type Opt = { value: string; label?: string };
 type Control =
@@ -87,7 +87,8 @@ const conditionsReact = (v: Values): string => {
   const state = t.state ? `\n  timesState="${t.state}"` : "";
   const note = t.note ? `\n  timesNote="${t.note}"` : "";
   const retry = t.retry ? `\n  onTimesRetry={retry}\n  timesRetryBusy={retrying}` : "";
-  return `<AppConditionsCard\n  title="Tonight"\n  subtitle="${conditionsSubtitle(v)}"\n  cloud={${v.cloud}}${times}${note}${retry}${state}\n/>`;
+  const aqi = v.aqi ? `\n  aqi={{ state: "data", value: 42 }}` : "";
+  return `<AppConditionsCard\n  title="Tonight"\n  subtitle="${conditionsSubtitle(v)}"\n  cloud={${v.cloud}}${aqi}${times}${note}${retry}${state}\n/>`;
 };
 const conditionsFlutter = (v: Values): string => {
   const t = conditionsTimes(v);
@@ -96,8 +97,32 @@ const conditionsFlutter = (v: Values): string => {
   // Dart quotes a string with an apostrophe in double quotes rather than escaping it.
   const note = t.note ? `\n  timesNote: ${t.note.includes("'") ? `"${t.note}"` : `'${t.note}'`},` : "";
   const retry = t.retry ? `\n  onTimesRetry: retry,\n  timesRetryBusy: retrying,` : "";
-  return `AstrConditionsCard(\n  title: 'Tonight',\n  subtitle: '${conditionsSubtitle(v)}',\n  cloud: ${v.cloud},${cells}${note}${retry}${state}\n)`;
+  const aqi = v.aqi ? `\n  aqi: AstrCloudAqi(state: AstrDataState.data, value: 42),` : "";
+  return `AstrConditionsCard(\n  title: 'Tonight',\n  subtitle: '${conditionsSubtitle(v)}',\n  cloud: ${v.cloud},${aqi}${cells}${note}${retry}${state}\n)`;
 };
+
+/**
+ * The example AQI foot for each choice (the cloud bar's `aqi`, `AstrCloudAqi`): off draws none. Data and stale show a
+ * value; stale and the two failures carry the plain note. Only a recoverable failure (unavailable) offers Retry, and
+ * only when the control asks for it: an unsupported date has none.
+ */
+type AqiExample = { state: AppDataState; value?: number; note?: string; retry: boolean };
+const AQI_NOTES = { stale: "Air quality updated 09:00", unavailable: "Air quality unavailable", unsupported: "Air quality not supported for this date" };
+const aqiExample = (v: Values): AqiExample | null => {
+  const value = Math.round(Number(v.aqiValue));
+  switch (v.aqi) {
+    case "data": return { state: "data", value, retry: false };
+    case "stale": return { state: "stale", value, note: AQI_NOTES.stale, retry: false };
+    case "loading": return { state: "loading", retry: false };
+    case "unavailable": return { state: "unavailable", note: AQI_NOTES.unavailable, retry: Boolean(v.aqiRetry) };
+    case "unsupported": return { state: "unavailable", note: AQI_NOTES.unsupported, retry: false };
+    default: return null;
+  }
+};
+const aqiReact = (a: AqiExample): string =>
+  `{{ state: "${a.state}"${a.value !== undefined ? `, value: ${a.value}` : ""}${a.note ? `, note: "${a.note}"` : ""}${a.retry ? ", onRetry: retryAqi, retryBusy: aqiRetrying" : ""} }}`;
+const aqiDart = (a: AqiExample): string =>
+  `AstrCloudAqi(state: AstrDataState.${a.state}${a.value !== undefined ? `, value: ${a.value}` : ""}${a.note ? `, note: '${a.note}'` : ""}${a.retry ? ", onRetry: retryAqi, retryBusy: aqiRetrying" : ""})`;
 
 /**
  * A pressed example Retry: true for TIME.f144 (a stand-in for the calculation, not a motion step), while the component
@@ -137,6 +162,7 @@ function ConditionsCardPreview({ v }: { v: Values }) {
       title="Tonight"
       subtitle={conditionsSubtitle(v)}
       cloud={Number(v.cloud)}
+      aqi={v.aqi ? { state: "data", value: 42 } : undefined}
       times={times}
       timesState={shown.state}
       timesNote={shown.note}
@@ -480,15 +506,29 @@ const textFieldAttrs = (v: Values): string => {
   return `${attrs([["label", p.label, ""], ["type", p.type, "text"], ["placeholder", p.placeholder, ""], ["glyph", p.glyph ?? "", ""], ["help", p.help ?? "", ""], ["error", p.error ?? "", ""], ["size", p.size ?? "", ""], ["tone", p.tone, "deep-space"]])}${p.multiline ? " multiline" : ""}${p.disabled ? " disabled" : ""}${textFieldClears(v) ? ` clearable defaultValue="${textFieldSample(v)}"` : ""}`;
 };
 
-function CloudBarPreview({ value, state, retryOffered, narrow }: { value: number; state: "data" | "loading" | "error"; retryOffered: boolean; narrow: boolean }) {
+function CloudBarPreview({ value, state, retryOffered, narrow, aqi }: { value: number; state: "data" | "loading" | "error"; retryOffered: boolean; narrow: boolean; aqi: AqiExample | null }) {
   const [retried, setRetried] = useState(false);
-  const bar = <AppCloudBar value={value} state={retried ? "data" : state} message="Weather unavailable" onRetry={retryOffered ? () => setRetried(true) : undefined} />;
+  // A pressed AQI Retry draws exactly the loading foot (no note, no Retry) until the example reply, then the failure returns.
+  const [aqiRetrying, setAqiRetrying] = useExampleRetry();
+  const foot: AppCloudAqi | undefined = aqi ? { state: aqi.state, value: aqi.value, note: aqi.note, onRetry: aqi.retry ? () => setAqiRetrying(true) : undefined, retryBusy: aqiRetrying } : undefined;
+  const bar = <AppCloudBar value={value} state={retried ? "data" : state} message="Weather unavailable" onRetry={retryOffered ? () => setRetried(true) : undefined} aqi={foot} />;
   return narrow ? <AppFrame width="f233">{bar}</AppFrame> : bar;
 }
 
 /** The cloud bar in a column no wider than AstrLayout.w233: the error group wraps and stays at the trailing edge. */
 const cloudBarNarrow = (code: string, narrow: unknown, dart: boolean): string =>
-  narrow ? (dart ? `SizedBox(\n  width: AstrLayout.w233,\n  child: ${code},\n)` : `<AppFrame width="f233">\n  ${code}\n</AppFrame>`) : code;
+  narrow ? (dart ? `SizedBox(\n  width: AstrLayout.w233,\n  child: ${code.replace(/\n/g, "\n  ")},\n)` : `<AppFrame width="f233">\n  ${code.replace(/\n/g, "\n  ")}\n</AppFrame>`) : code;
+
+/** The cloud bar's code for both tabs: one line as before, and one argument per line once the AQI foot is on. */
+const cloudBarCode = (v: Values, dart: boolean): string => {
+  const args = dart
+    ? v.state === "data" ? [`value: ${v.value}`] : v.state === "loading" ? ["value: null", "state: AstrCloudBarState.loading"] : ["value: null", "state: AstrCloudBarState.error", "message: 'Weather unavailable'", ...(v.retry ? ["onRetry: retry"] : [])]
+    : v.state === "data" ? [`value={${v.value}}`] : v.state === "loading" ? ["value={null}", 'state="loading"'] : ["value={null}", 'state="error"', 'message="Weather unavailable"', ...(v.retry ? ["onRetry={retry}"] : [])];
+  const aqi = aqiExample(v);
+  if (!aqi) return dart ? `AstrCloudBar(${args.join(", ")})` : `<AppCloudBar ${args.join(" ")} />`;
+  args.push(dart ? `aqi: ${aqiDart(aqi)}` : `aqi=${aqiReact(aqi)}`);
+  return dart ? `AstrCloudBar(\n${args.map((a) => `  ${a},`).join("\n")}\n)` : `<AppCloudBar\n${args.map((a) => `  ${a}`).join("\n")}\n/>`;
+};
 
 /** The hero inside Home's hero region: at least the golden minor share (38.2 percent) of the scrolling viewport, content centred. */
 const heroRegion = (code: string, region: unknown, dart: boolean): string =>
@@ -580,12 +620,16 @@ const CONFIGS: Record<string, Config> = {
       { kind: "segment", key: "state", label: "State", options: opts("data", "loading", "error") },
       { kind: "range", key: "value", label: "Cloud cover", min: 0, max: 100, unit: "%" },
       { kind: "toggle", key: "retry", label: "Retry offered" },
+      { kind: "segment", key: "aqi", label: "AQI", options: [{ value: "off", label: "Off" }, { value: "data", label: "Data" }, { value: "stale", label: "Stale" }, { value: "loading", label: "Loading" }, { value: "unavailable", label: "Unavailable" }, { value: "unsupported", label: "Date not supported" }] },
+      { kind: "range", key: "aqiValue", label: "US AQI", min: 0, max: 500 },
+      { kind: "toggle", key: "aqiRetry", label: "AQI Retry offered" },
       { kind: "toggle", key: "narrow", label: "Narrow column" },
     ],
-    initial: { state: "data", value: 45, retry: true, narrow: false },
-    preview: (v) => <CloudBarPreview key={`${v.state}-${v.retry}-${v.narrow}`} value={Number(v.value)} state={v.state as "data" | "loading" | "error"} retryOffered={Boolean(v.retry)} narrow={Boolean(v.narrow)} />,
-    react: (v) => cloudBarNarrow(v.state === "data" ? `<AppCloudBar value={${v.value}} />` : v.state === "loading" ? `<AppCloudBar value={null} state="loading" />` : `<AppCloudBar value={null} state="error" message="Weather unavailable"${v.retry ? " onRetry={retry}" : ""} />`, v.narrow, false),
-    flutter: (v) => cloudBarNarrow(v.state === "data" ? `AstrCloudBar(value: ${v.value})` : v.state === "loading" ? "AstrCloudBar(value: null, state: AstrCloudBarState.loading)" : `AstrCloudBar(value: null, state: AstrCloudBarState.error, message: 'Weather unavailable'${v.retry ? ", onRetry: retry" : ""})`, v.narrow, true),
+    initial: { state: "data", value: 45, retry: true, aqi: "data", aqiValue: 42, aqiRetry: true, narrow: false },
+    // A new choice starts a fresh example, so a pressed Retry does not carry over.
+    preview: (v) => <CloudBarPreview key={`${v.state}-${v.retry}-${v.aqi}-${v.aqiRetry}-${v.narrow}`} value={Number(v.value)} state={v.state as "data" | "loading" | "error"} retryOffered={Boolean(v.retry)} narrow={Boolean(v.narrow)} aqi={aqiExample(v)} />,
+    react: (v) => cloudBarNarrow(cloudBarCode(v, false), v.narrow, false),
+    flutter: (v) => cloudBarNarrow(cloudBarCode(v, true), v.narrow, true),
   },
   "visibility-card": {
     controls: [
@@ -615,10 +659,11 @@ const CONFIGS: Record<string, Config> = {
       { kind: "range", key: "cloud", label: "Cloud cover", min: 0, max: 100, unit: "%" },
       { kind: "segment", key: "times", label: "Times", options: [{ value: "data", label: "Both events" }, { value: "absent", label: "One crossing" }, { value: "whole-day", label: "Stays above" }, { value: "partial", label: "Indeterminate" }, { value: "two", label: "Two missing" }, { value: "unsupported", label: "Date not supported" }, { value: "height", label: "Height required" }, { value: "failed", label: "Failed, recoverable" }, { value: "failed-final", label: "Failed, not recoverable" }, { value: "loading", label: "Loading" }] },
       { kind: "segment", key: "date", label: "Date", options: [{ value: "today", label: "The place's today" }, { value: "other", label: "Another date" }] },
+      { kind: "toggle", key: "aqi", label: "AQI foot" },
     ],
-    initial: { night: "clear", cloud: 12, times: "data", date: "today" },
+    initial: { night: "clear", cloud: 12, times: "data", date: "today", aqi: false },
     // A new choice starts a fresh example, so a pressed Retry does not carry over.
-    preview: (v) => <ConditionsCardPreview key={`${v.night}-${v.times}-${v.date}`} v={v} />,
+    preview: (v) => <ConditionsCardPreview key={`${v.night}-${v.times}-${v.date}-${v.aqi}`} v={v} />,
     react: conditionsReact,
     flutter: conditionsFlutter,
   },

@@ -2,7 +2,7 @@ export const meta = {
   title: "Cloud bar",
   group: "Components",
   description:
-    "Cloud cover as a label, a percentage and an eight pixel track whose glowing fill animates to the new value in step f55.",
+    "Cloud cover as a label, a percentage and an eight pixel track whose glowing fill animates to the new value in step f55, with an optional US AQI foot under the track.",
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
@@ -13,12 +13,19 @@ export const meta = {
   ],
 };
 
-<DocSection id="preview" title="Preview" description="The first bar shows data. The second is the error with no Retry: the message stands alone at the trailing edge. The third is the compact error (a proposal, mirrored in Flutter as AstrCloudBar compact) in a column no wider than 233 (AstrLayout.w233, the --container-f233 token): it says just Unavailable (without the info glyph) and Retry is the icon tile, so the group fits on the label's line and still sits at the trailing edge.">
+<DocSection id="preview" title="Preview" description="The first bar shows data. The second is the error with no Retry: the message stands alone at the trailing edge. The third is the compact error (a proposal, mirrored in Flutter as AstrCloudBar compact) in a column no wider than 233 (AstrLayout.w233, the --container-f233 token): it says just Unavailable (without the info glyph) and Retry is the icon tile, so the group fits on the label's line and still sits at the trailing edge. The rest are the optional US AQI foot under the track, in its own states, which never change the percentage or the track: data at Good 42 and Unhealthy 162, stale with the time it was fetched, loading, unavailable with its tiny Retry (press it: the foot becomes the loading foot until the example answers), a date that is not supported (a note and no Retry), and the unavailable foot in a column no wider than 233.">
 
 <Gallery column>
   <AppCloudBar value={45} />
   <AppCloudBar value={null} state="error" message="Weather unavailable" />
   <AppCloudBarNarrow />
+  <AppCloudBar value={45} aqi={{ state: "data", value: 42 }} />
+  <AppCloudBar value={45} aqi={{ state: "data", value: 162 }} />
+  <AppCloudBar value={45} aqi={{ state: "stale", value: 42, note: "Air quality updated 09:00" }} />
+  <AppCloudBar value={45} aqi={{ state: "loading" }} />
+  <AppCloudAqiRetryExample />
+  <AppCloudBar value={45} aqi={{ state: "unavailable", note: "Air quality not supported for this date" }} />
+  <AppCloudAqiRetryExample narrow />
 </Gallery>
 
 </DocSection>
@@ -46,9 +53,34 @@ SizedBox(
 SizedBox(
   width: AstrLayout.w233,
   child: AstrCloudBar(value: null, state: AstrCloudBarState.error, onRetry: retry, compact: true),
-)`} />
+)
+// The US AQI foot under the track (AstrCloudAqi): data, stale, loading, unavailable. Without aqi the bar is unchanged.
+AstrCloudBar(value: 45, aqi: AstrCloudAqi(state: AstrDataState.data, value: 42))
+AstrCloudBar(
+  value: 45,
+  aqi: AstrCloudAqi(state: AstrDataState.stale, value: 42, note: 'Air quality updated 09:00'),
+)
+AstrCloudBar(value: 45, aqi: AstrCloudAqi(state: AstrDataState.loading))
+// A recoverable failure: one note and the tiny Retry; while it runs, retryBusy draws exactly the loading foot.
+AstrCloudBar(
+  value: 45,
+  aqi: AstrCloudAqi(
+    state: AstrDataState.unavailable,
+    note: 'Air quality unavailable',
+    onRetry: retryAqi,
+    retryBusy: aqiRetrying,
+  ),
+)
+// An unsupported date: the note and no Retry.
+AstrCloudBar(
+  value: 45,
+  aqi: AstrCloudAqi(state: AstrDataState.unavailable, note: 'Air quality not supported for this date'),
+)
+// The category, the label and the standard's name come from one place.
+AstrAqiCategory.fromUsAqi(162).label // Unhealthy
+AstrAqiCategory.standard // US AQI`} />
 
-<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrCloudBarState", "AstrCloudBar", "_AstrCompactCloudHead", "_AstrCloudHead", "_RenderAstrCloudHead", "_AstrCloudRetry"]} />
+<DartExcerpt file="content/flutter/astr_widgets.dart" symbols={["AstrCloudBarState", "AstrAqiCategory", "AstrCloudAqi", "AstrCloudBar", "_AstrCloudAqiFoot", "_AstrCompactCloudHead", "_AstrCloudHead", "_RenderAstrCloudHead", "_AstrCloudRetry"]} />
 
 <SourceExcerpt file="lib/features/dashboard/presentation/widgets/conditions_card.dart" symbols={["ConditionsCard"]} />
 
@@ -61,14 +93,27 @@ SizedBox(
 {/* Narrow column (a proposal): compact says Unavailable and Retry is the icon tile, so it fits on the label's line. */}
 <AppFrame width="f233">
   <AppCloudBar value={null} state="error" onRetry={retry} compact />
-</AppFrame>`} />
+</AppFrame>
+{/* The US AQI foot under the track: data, stale, loading, unavailable. Without aqi the bar is unchanged. */}
+<AppCloudBar value={45} aqi={{ state: "data", value: 42 }} />
+<AppCloudBar value={45} aqi={{ state: "stale", value: 42, note: "Air quality updated 09:00" }} />
+<AppCloudBar value={45} aqi={{ state: "loading" }} />
+{/* A recoverable failure: one note and the tiny Retry; while it runs, retryBusy draws exactly the loading foot. */}
+<AppCloudBar value={45} aqi={{ state: "unavailable", note: "Air quality unavailable", onRetry: retryAqi, retryBusy: aqiRetrying }} />
+{/* An unsupported date: the note and no Retry. */}
+<AppCloudBar value={45} aqi={{ state: "unavailable", note: "Air quality not supported for this date" }} />
+{/* The category, the label and the standard's name come from one place. */}
+aqiCategory(162).label {/* Unhealthy */}
+AQI_STANDARD {/* US AQI */}`} />
 
-<ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AppCloudBar"]} />
+<ReactExcerpt file="src/components/app/app-widgets.tsx" symbols={["AQI_STANDARD", "aqiCategory", "AppCloudAqiFoot", "AppCloudBar"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-cloudbar", ".app-cloudbar-head", ".app-cloudbar-track", ".app-cloudbar-fill", ".app-cloudbar-track.is-unavailable", ".app-cloudbar-problem", ".app-cloudbar-message", ".app-cloudbar-message > svg", ".app-cloudbar-error", ".app-cloudbar.is-compact .app-cloudbar-head", ".app-cloudbar.is-compact .app-cloudbar-problem", ".app-cloudbar-retry", ".app-spinner"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-cloudbar", ".app-cloudbar-head", ".app-cloudbar-track", ".app-cloudbar-fill", ".app-cloudbar-track.is-unavailable", ".app-cloudbar-problem", ".app-cloudbar-message", ".app-cloudbar-message > svg", ".app-cloudbar-error", ".app-cloudbar.is-compact .app-cloudbar-head", ".app-cloudbar.is-compact .app-cloudbar-problem", ".app-cloudbar-retry", ".app-cloudbar-aqi", ".app-cloudbar-aqi-badge", ".app-cloudbar-aqi-badge .app-zone-pill", ".app-cloudbar-aqi-loading", ".app-cloudbar-aqi-note", ".app-cloudbar-aqi-note > .app-zone-pill", ".app-cloudbar-aqi-note > .app-busy-action", ".app-spinner"]} />
 </CodeTabs>
 
 <DocNote>ConditionsCard compares the captured scientific input before showing cloud data. Changed input shows the shared spinner and empty track immediately; reduced motion holds the ring still. Same-input refreshes remain quiet. On failure the empty track remains at magnitude two, with the info-circle icon and factual message grouped in the muted Space Grey role, followed by the inline Retry action only when a callback is supplied. Retry is offered only for a recoverable failure: unsupported coverage is not a transient outage, so its message stands alone with no Retry word and no dimmed control (D-18). The decorative icon is f13, its gap to the message is f8, and the pair-to-Retry gap is f21: tighter within the pair, skipping a Fibonacci step between separate groups. The message group and the Retry form one trailing group that sits at the trailing (right) edge of the card in every case: beside the label when it fits, on its own right-aligned line when it wraps (the label stays at the leading edge), and at 200 percent text. With no callback the message alone is right-aligned. The web does this with margin-inline-start auto on the group, and the Flutter bar keeps the same rule: a group that wraps is never left at the leading edge. Long messages wrap naturally. Without a callback nothing Retry-shaped is drawn, and the bar is the same height as the data bar. Retry invokes the supplied callback; the app refreshes the selected location through WeatherNotifier.refresh. Retry has no minimum width, minimum height or filled hover/pressed chrome. Its text footprint does not change row geometry; long messages may wrap naturally. Web expands its pointer area transparently without affecting layout. Flutter uses the existing keyboard/semantics pressable at the natural inline text footprint, since its existing hit-target wrapper would enlarge layout. The playground demonstrates recovery using its selected example percentage; it does not fetch live weather. No exclamation icon or fabricated zero is shown. The web Glyph path is the Tabler Icons 3.56.0 outline <code>info-circle</code>, the same shape as TablerIcons.infoCircle in Flutter. <a href="/licenses/tabler-icons.txt">MIT licence and attribution</a>.</DocNote>
+
+<DocNote>The US AQI foot is optional (<code>aqi</code>, <code>AstrCloudAqi</code>) and is drawn only when it is supplied: without it the bar, its head, its error group, the compact form and every existing caller are exactly what they were. It sits under the track, in its own block at the leading edge, f8 below the track, so it never enters the head and never moves the percentage. The cloud percentage and the track keep their meaning, and <code>AstrCloudBarState</code> (data, loading, error) is not extended: the foot has its own state, <code>AstrDataState</code> (data, stale, loading, unavailable), and reads the same in every cloud state, including the cloud error and the compact error (D-03). The badge is the toned <a href="/components/pill">Pill</a>, not a second badge component. It always shows the number with the standard named, <code>US AQI 42</code>, with the tone taken from the category (Good is aurora green, Moderate and Unhealthy for Sensitive Groups are sodium airglow, Unhealthy, Very Unhealthy and Hazardous are oxygen airglow). The tint is supplementary: the number, the named standard and, in speech, the category (<code>US AQI 42, Good</code>) carry the meaning, so it survives the red overlay, and no tint ever carries an exclamation mark or a Retry. The five states: data shows the toned badge; stale keeps its tint, because the value is valid, and adds the note <em>Air quality updated 09:00</em> in the observed place&apos;s time; loading is a quiet US AQI pill and the shared spinner, one node that reads <em>US AQI loading</em>, the same height as the data badge so nothing jumps; unavailable is a quiet <code>US AQI --</code> that reads <em>US AQI unavailable</em>, with one quiet info pill under it, <em>Air quality unavailable</em>; and a date outside the supported range is the same quiet cell with the note <em>Air quality not supported for this date</em> and no Retry. The cell shows <code>--</code> and one info pill, never the word Unavailable (owner rule). Unavailable, stale and not supported are quiet grey, never oxygen airglow, which is reserved for the critical errors and the Unhealthy bands. Retry is the tiny icon tile (<code>AppBusyAction icon=&quot;replay&quot;</code>, <code>AstrBusyAction(icon: TablerIcons.rotate)</code>) beside the one note pill, only for a recoverable failure. Pressing it makes the screen set <code>retryBusy</code>, which draws exactly the loading foot with no note and no Retry, so it cannot be pressed twice; when the answer arrives it replaces the foot quietly. The hero never shows an air-quality Retry and never waits on air quality. At large text and in a narrow column the badge never wraps and never shrinks (it needs about 126 of about 191 free at <code>AstrLayout.w233</code> and 200 percent text), while the note pill wraps and grows in height rather than clipping, and the Retry stays beside it. Under the red overlay every tint collapses to one hue and the contract still holds. AQI is a health index shown for information; the sky state uses haze, not this number.</DocNote>
 
 </DocSection>
 
@@ -111,6 +156,69 @@ SizedBox(
     "boolean / bool",
     "false",
     "The short form for a narrow column (a proposal): the error says just Unavailable, with no info glyph and whatever message is supplied ignored, and Retry is the icon tile. The label, the group and the tile share one line that does not wrap: f3 after the label, f5 between the text and the tile. The data and loading states do not change."
+  ],
+  [
+    "aqi",
+    "aqi",
+    "object / AstrCloudAqi?",
+    "none",
+    "The US AQI foot under the track. Absent or null draws no foot, and the bar is identical to one without it. The conditions card passes it straight through to its cloud bar."
+  ],
+  [
+    "aqi.state",
+    "AstrCloudAqi.state",
+    "data, stale, loading, unavailable (AstrDataState)",
+    "required",
+    "The foot's own state, independent of the cloud state. AstrCloudBarState is not extended."
+  ],
+  [
+    "aqi.value",
+    "AstrCloudAqi.value",
+    "number / int?",
+    "none",
+    "US AQI, 0 to 500. Required for data and stale (asserted in Flutter); ignored for loading and unavailable. The category and tone come from it."
+  ],
+  [
+    "aqi.note",
+    "AstrCloudAqi.note",
+    "string / String?",
+    "none",
+    "The one quiet info pill under the badge: Air quality updated 09:00 (stale), Air quality unavailable, or Air quality not supported for this date. None draws no row. Not drawn while loading."
+  ],
+  [
+    "aqi.onRetry",
+    "AstrCloudAqi.onRetry",
+    "callback / VoidCallback?",
+    "none",
+    "The tiny Retry icon tile beside the note, only for a recoverable failure. An unsupported date supplies none. Shown only with the note."
+  ],
+  [
+    "aqi.retryBusy",
+    "AstrCloudAqi.retryBusy",
+    "boolean / bool",
+    "false",
+    "True draws exactly the loading foot, with no note and no Retry, so Retry cannot be pressed twice."
+  ],
+  [
+    "aqiCategory(value).key, .label, .tone",
+    "AstrAqiCategory.good, moderate, sensitive, unhealthy, veryUnhealthy, hazardous; label; tone",
+    "category",
+    "none",
+    "The one owner of the band table, the labels and the tones: Good 0 to 50, Moderate 51 to 100, Unhealthy for Sensitive Groups 101 to 150, Unhealthy 151 to 200, Very Unhealthy 201 to 300, Hazardous 301 and above (AirNow). The tones are aurora green, sodium airglow, sodium airglow, oxygen airglow, oxygen airglow, oxygen airglow."
+  ],
+  [
+    "aqiCategory(value)",
+    "AstrAqiCategory.fromUsAqi(int)",
+    "function",
+    "none",
+    "The category of a US AQI value; a value below 0 is Good. The edges 50/51, 100/101, 150/151, 200/201 and 300/301 are tested in the app."
+  ],
+  [
+    "AQI_STANDARD",
+    "AstrAqiCategory.standard",
+    "string / const String",
+    "US AQI",
+    "The one place the standard's name lives, read by the badge, the cells and the docs."
   ]
 ]}
 />
@@ -187,6 +295,36 @@ SizedBox(
     "--text-s-1",
     "AstrType.sNeg1",
     "AstrCloudBar: AstrType.sNeg1"
+  ],
+  [
+    "AQI foot gaps",
+    ".app-cloudbar-aqi: margin-top --spacing-f8 (track to foot); gap --spacing-f5 (badge to note); badge row gap --spacing-f5 --spacing-f8",
+    "AstrSpace.f8 (track to foot); AstrSpace.f5 (Column spacing and Wrap runSpacing); AstrSpace.f8 (Wrap spacing)",
+    "AstrCloudBar(aqi:) draws it; no screen passes aqi yet, ConditionsCard supplies it in the next plan"
+  ],
+  [
+    "AQI badge",
+    ".app-zone-pill.is-toned; --tone, --tone-ink; --mag-4; text step --text-s-2, bold; one line, never wraps or shrinks",
+    "AstrPill(tone:, spoken:); AstrAqiCategory.tone; Mag.m4; AstrText.micro",
+    "AstrCloudBar(aqi:): toned AstrPill; no screen passes aqi yet"
+  ],
+  [
+    "AQI note",
+    ".app-zone-pill.is-quiet.is-info; --spacing-f13 glyph, --spacing-f5 gap; wraps and grows",
+    "AstrPill(quiet: true, info: true); AstrSpace.f13, f5",
+    "AstrCloudBar(aqi:): quiet info AstrPill in a Flexible; no screen passes aqi yet"
+  ],
+  [
+    "AQI Retry",
+    ".app-busy-action; .app-tile.is-sm --spacing-f34 in .app-hit-target --spacing-f55",
+    "AstrBusyAction(icon: TablerIcons.rotate); AstrTileSize.sm (AstrSpace.f34), AstrSpace.f55 hit target",
+    "AstrCloudBar(aqi:): beside the note, only with onRetry; no screen passes aqi yet"
+  ],
+  [
+    "AQI loading mark",
+    ".app-cloudbar-aqi-loading: quiet pill, .app-spinner; gap --spacing-f8",
+    "AstrPill(quiet: true), AstrSpinner; AstrSpace.f8; one Semantics node, US AQI loading",
+    "AstrCloudBar(aqi:): same height as the data badge; no screen passes aqi yet"
   ]
 ]}
 />
