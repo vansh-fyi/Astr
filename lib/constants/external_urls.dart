@@ -3,10 +3,13 @@ class ExternalUrls {
   ExternalUrls._();
 
   /// Privacy policy (required by App Store & Play Store)
-  static const String privacyPolicy = 'https://astr.app/privacy';
+  static const String privacyPolicy = 'https://astr.vansh.fyi/privacy';
 
   /// Terms of service
-  static const String termsOfService = 'https://astr.app/terms';
+  static const String termsOfService = 'https://astr.vansh.fyi/terms';
+
+  /// Accreditation: credits for the data, catalogues, artwork and software Astr uses
+  static const String accreditation = 'https://astr.vansh.fyi/accreditation';
 
   /// Open-Meteo, the licence-required link beside displayed air-quality data
   /// (CAMS via Open-Meteo.com). A single constant: no URL is ever user-supplied.

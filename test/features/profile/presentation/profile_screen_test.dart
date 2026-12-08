@@ -23,6 +23,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Privacy Policy'), findsOneWidget);
     expect(find.text('Terms of Service'), findsOneWidget);
+    expect(find.text('Accreditation'), findsOneWidget);
     expect(find.text('Support Astr'), findsNothing);
     expect(find.text('Astr v1 (2)'), findsOneWidget);
     await tester.tap(find.byType(AstrGlassToggle));

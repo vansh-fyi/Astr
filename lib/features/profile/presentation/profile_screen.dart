@@ -55,6 +55,13 @@ class ProfileScreen extends ConsumerWidget {
                   trailingIcon: TablerIcons.chevronRight,
                   onPressed: () =>
                       launchUrl(Uri.parse(ExternalUrls.termsOfService))),
+              const SizedBox(height: AstrSpace.f8),
+              AstrListRow(
+                  title: 'Accreditation',
+                  icon: TablerIcons.award,
+                  trailingIcon: TablerIcons.chevronRight,
+                  onPressed: () =>
+                      launchUrl(Uri.parse(ExternalUrls.accreditation))),
               const SizedBox(height: AstrSpace.f21),
               FutureBuilder<PackageInfo>(
                   future: PackageInfo.fromPlatform(),
