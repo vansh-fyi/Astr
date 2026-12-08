@@ -31,10 +31,10 @@ class ScaffoldWithNavBar extends ConsumerWidget {
   static const Duration _dateRange = Duration(days: 10);
 
   static const List<AstrNavTab> _tabs = <AstrNavTab>[
-    AstrNavTab(label: 'Home', icon: TablerIcons.home),
-    AstrNavTab(label: 'Objects', icon: TablerIcons.planet),
-    AstrNavTab(label: 'Forecast', icon: TablerIcons.calendar),
-    AstrNavTab(label: 'Settings', icon: TablerIcons.settings),
+    AstrNavTab(label: 'Home', icon: TablerIcons.home, activeIcon: TablerIcons.homeFilled),
+    AstrNavTab(label: 'Objects', icon: TablerIcons.planet, activeIcon: TablerIcons.planet),
+    AstrNavTab(label: 'Forecast', icon: TablerIcons.calendar, activeIcon: TablerIcons.calendarFilled),
+    AstrNavTab(label: 'Settings', icon: TablerIcons.settings, activeIcon: TablerIcons.settingsFilled),
   ];
 
   /// Room the top bar takes under the status bar: its 34 controls and 5 above and below.
@@ -210,8 +210,11 @@ class ScaffoldWithNavBar extends ConsumerWidget {
         ),
       ),
       bottomNavigationBar: Padding(
-        padding: EdgeInsets.fromLTRB(AstrSpace.f13, AstrSpace.f34,
-            AstrSpace.f13, bottomInset + AstrNavBar.bottomGap),
+        // No padding above the bar: the widget keeps its own room for the map tile.
+        padding: EdgeInsets.only(
+            left: AstrSpace.f13,
+            right: AstrSpace.f13,
+            bottom: bottomInset + AstrNavBar.bottomGap),
         child: AstrNavBar(
           tabs: _tabs,
           currentIndex: navigationShell.currentIndex,
@@ -220,7 +223,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
             initialLocation: index == navigationShell.currentIndex,
           ),
           actionIcon: TablerIcons.map,
-          actionLabel: 'Sky map',
+          actionLabel: 'Sky Map',
           onAction: () => context.push<void>('/sky-map'),
         ),
       ),

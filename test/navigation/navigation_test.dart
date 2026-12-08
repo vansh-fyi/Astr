@@ -274,16 +274,16 @@ void main() {
     }
 
     // Verify Home Screen is displayed by default
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.bySemanticsLabel('Home'), findsOneWidget);
 
     // The shell is built from the documented nav components.
     expect(find.byType(AstrNavBar), findsOneWidget);
     expect(find.byType(AstrTopBar), findsOneWidget);
-    expect(find.bySemanticsLabel('Sky map'), findsOneWidget);
+    expect(find.bySemanticsLabel('Sky Map'), findsOneWidget);
     // Nav bar labels from ScaffoldWithNavBar
-    expect(find.text('Objects'), findsOneWidget);
-    expect(find.text('Forecast'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.bySemanticsLabel('Objects'), findsOneWidget);
+    expect(find.bySemanticsLabel('Forecast'), findsOneWidget);
+    expect(find.bySemanticsLabel('Settings'), findsOneWidget);
 
     const MethodChannel orientation = MethodChannel('astr/sky_orientation');
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -295,7 +295,7 @@ void main() {
     final Finder sky = find.byWidgetPredicate((Widget widget) =>
         widget is CustomPaint && widget.painter is SkyMapPainter);
     await tester.runAsync(() async {
-      await tester.tap(find.bySemanticsLabel('Sky map'));
+      await tester.tap(find.bySemanticsLabel('Sky Map'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       for (int i = 0; i < 50 && sky.evaluate().isEmpty; i++) {
@@ -329,14 +329,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     // Navigate to Catalog (label is "Objects" in nav bar)
-    await tester.tap(find.text('Objects'));
+    await tester.tap(find.bySemanticsLabel('Objects'));
     await tester.pump(const Duration(seconds: 1));
 
     // Verify Catalog Screen is displayed
     expect(find.text('Celestial Objects'), findsOneWidget);
 
     // Navigate to Forecast
-    await tester.tap(find.text('Forecast').first);
+    await tester.tap(find.bySemanticsLabel('Forecast').first);
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
 
@@ -345,7 +345,7 @@ void main() {
     expect(find.text('7-Day Outlook'), findsOneWidget);
 
     // Navigate to Settings (label is "Settings" in nav bar)
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.bySemanticsLabel('Settings'));
     await tester.pump(const Duration(seconds: 1));
 
     // Verify Profile Screen is displayed

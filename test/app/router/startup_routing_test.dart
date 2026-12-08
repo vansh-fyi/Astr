@@ -217,7 +217,7 @@ void main() {
     await _settle(tester);
     expect(_path(container), '/');
     expect(find.byType(AstrStartup), findsNothing);
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.bySemanticsLabel('Home'), findsOneWidget);
     await _end(tester, container);
   });
 
@@ -392,7 +392,7 @@ void main() {
     expect(_homeShell, findsNothing);
     await _settle(tester);
     expect(_path(container), '/');
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.bySemanticsLabel('Home'), findsOneWidget);
     await _end(tester, container);
   });
 
@@ -429,7 +429,7 @@ void main() {
     expect(_path(container), '/');
     final GoRouter first = container.read(goRouterProvider);
 
-    await tester.tap(find.text('Objects'));
+    await tester.tap(find.bySemanticsLabel('Objects'));
     await _settle(tester);
     expect(_path(container), '/catalog');
 

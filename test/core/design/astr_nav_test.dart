@@ -12,7 +12,6 @@ import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_layout.dart';
 import 'package:astr/core/design/astr_nav.dart';
 import 'package:astr/core/design/astr_spacing.dart';
-import 'package:astr/core/design/astr_time.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -243,10 +242,10 @@ void main() {
   testWidgets('bottom tabs mirror around the notch and keep their tap margins',
       (WidgetTester tester) async {
     const List<AstrNavTab> tabs = <AstrNavTab>[
-      AstrNavTab(label: 'Home', icon: Icons.home),
-      AstrNavTab(label: 'Objects in the catalogue', icon: Icons.star),
-      AstrNavTab(label: 'Forecast', icon: Icons.cloud),
-      AstrNavTab(label: 'Settings and preferences', icon: Icons.settings),
+      AstrNavTab(label: 'Home', icon: Icons.home, activeIcon: Icons.home),
+      AstrNavTab(label: 'Objects in the catalogue', icon: Icons.star, activeIcon: Icons.star),
+      AstrNavTab(label: 'Forecast', icon: Icons.cloud, activeIcon: Icons.cloud),
+      AstrNavTab(label: 'Settings and preferences', icon: Icons.settings, activeIcon: Icons.settings),
     ];
     final List<int> selections = <int>[];
     addTearDown(tester.view.resetPhysicalSize);
@@ -294,73 +293,152 @@ void main() {
     }
   });
 
-  group('AstrNavBar tab label timing', () {
-    Future<AnimatedDefaultTextStyle> label(WidgetTester tester, {required bool still}) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: MediaQuery(
-            data: MediaQueryData(disableAnimations: still),
-            child: Scaffold(
-              body: AstrNavBar(
-                tabs: const <AstrNavTab>[
-                  AstrNavTab(label: 'Home', icon: Icons.home),
-                  AstrNavTab(label: 'Objects', icon: Icons.star),
-                  AstrNavTab(label: 'Forecast', icon: Icons.cloud),
-                  AstrNavTab(label: 'Settings', icon: Icons.settings),
-                ],
-                currentIndex: 0,
-                onSelect: (_) {},
-              ),
-            ),
+  testWidgets('tabs are icon-only 55 tiles with no drawn label',
+      (WidgetTester tester) async {
+    const List<AstrNavTab> tabs = <AstrNavTab>[
+      AstrNavTab(label: 'Home', icon: Icons.home_outlined, activeIcon: Icons.home),
+      AstrNavTab(label: 'Objects', icon: Icons.star_outline, activeIcon: Icons.star),
+      AstrNavTab(label: 'Forecast', icon: Icons.cloud_outlined, activeIcon: Icons.cloud),
+      AstrNavTab(label: 'Settings', icon: Icons.settings_outlined, activeIcon: Icons.settings),
+    ];
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(377, 844);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topCenter,
+          child: AstrNavBar(
+            tabs: tabs,
+            currentIndex: 1,
+            onSelect: (int i) {},
+            actionIcon: Icons.map,
+            actionLabel: 'Sky Map',
           ),
         ),
-      );
-      return tester.widget<AnimatedDefaultTextStyle>(
-          find.ancestor(of: find.text('Home'), matching: find.byType(AnimatedDefaultTextStyle)).first);
+      ),
+    ));
+    expect(find.byType(AstrGlassTile), findsNWidgets(5));
+    final Finder objects = find.widgetWithIcon(AstrGlassTile, Icons.star);
+    final Finder home = find.widgetWithIcon(AstrGlassTile, Icons.home_outlined);
+    expect(objects, findsOneWidget);
+    expect(find.byIcon(Icons.star_outline), findsNothing);
+    expect(home, findsOneWidget);
+    expect(find.byIcon(Icons.home), findsNothing);
+    expect(tester.getSize(objects), const Size.square(AstrSpace.f55));
+    expect(tester.widget<Icon>(find.byIcon(Icons.star)).size, closeTo(AstrSpace.f55 * AstrLayout.minor, 0.001));
+    final AstrGlassTile active = tester.widget<AstrGlassTile>(objects);
+    expect(active.selected, isTrue);
+    expect(active.tone, AstrTone.deepSpace);
+    expect(tester.widget<AstrGlassTile>(home).selected, isFalse);
+    // No tab label is drawn; the names are the tiles' accessible labels.
+    for (final String name in <String>['Home', 'Objects', 'Forecast', 'Settings']) {
+      expect(find.text(name), findsNothing);
     }
+    expect(active.label, 'Objects');
+    expect(find.text('Sky Map'), findsNothing);
+  });
 
-    testWidgets('colour and glow take f21 on orbit out', (WidgetTester tester) async {
-      final AnimatedDefaultTextStyle text = await label(tester, still: false);
-      expect(text.duration, AstrTime.f21);
-      expect(text.curve, AstrCurves.orbitOut);
-    });
+  testWidgets('bottom bar geometry at 377: 21 pair gaps, 89 under the notch, a 55 map tile with a 34 icon',
+      (WidgetTester tester) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(377, 844);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topCenter,
+          child: AstrNavBar(
+            tabs: const <AstrNavTab>[
+              AstrNavTab(label: 'Home', icon: Icons.home_outlined, activeIcon: Icons.home),
+              AstrNavTab(label: 'Objects', icon: Icons.star_outline, activeIcon: Icons.star),
+              AstrNavTab(label: 'Forecast', icon: Icons.cloud_outlined, activeIcon: Icons.cloud),
+              AstrNavTab(label: 'Settings', icon: Icons.settings_outlined, activeIcon: Icons.settings),
+            ],
+            currentIndex: 0,
+            onSelect: (int i) {},
+            actionIcon: Icons.map,
+          ),
+        ),
+      ),
+    ));
+    Rect tile(IconData icon) => tester.getRect(find.widgetWithIcon(AstrGlassTile, icon));
+    final Rect home = tile(Icons.home);
+    final Rect objects = tile(Icons.star_outline);
+    final Rect forecast = tile(Icons.cloud_outlined);
+    final Rect settings = tile(Icons.settings_outlined);
+    final Rect map = tile(Icons.map);
+    expect(objects.left - home.right, AstrSpace.f21);
+    expect(settings.left - forecast.right, AstrSpace.f21);
+    expect(forecast.left - objects.right, AstrSpace.f89);
+    expect(home.left, closeTo(377 - settings.right, 0.001));
+    expect(map.size, const Size.square(AstrSpace.f55));
+    expect(tester.widget<Icon>(find.byIcon(Icons.map)).size, AstrSpace.f34);
+    expect(map.center.dx, closeTo(377 / 2, 0.001));
+    // The tile is centred on the bar's top edge, which is the overhang down, and
+    // lies wholly inside the widget's box so all of it takes taps.
+    expect(map.center.dy, closeTo(AstrNavBar.overhang, 0.001));
+    expect(map.top, greaterThanOrEqualTo(0));
+  });
 
-    testWidgets('reduced motion keeps colour and glow at f21 (nothing moves)', (WidgetTester tester) async {
-      final AnimatedDefaultTextStyle text = await label(tester, still: true);
-      expect(text.duration, AstrTime.f21);
-      expect(text.curve, AstrCurves.orbitOut);
-    });
+  testWidgets('the whole map tile takes taps, its upper half above the bar as well as its lower',
+      (WidgetTester tester) async {
+    int opened = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topCenter,
+          child: AstrNavBar(
+            tabs: const <AstrNavTab>[
+              AstrNavTab(label: 'Home', icon: Icons.home_outlined, activeIcon: Icons.home),
+              AstrNavTab(label: 'Objects', icon: Icons.star_outline, activeIcon: Icons.star),
+              AstrNavTab(label: 'Forecast', icon: Icons.cloud_outlined, activeIcon: Icons.cloud),
+              AstrNavTab(label: 'Settings', icon: Icons.settings_outlined, activeIcon: Icons.settings),
+            ],
+            currentIndex: 0,
+            onSelect: (int i) {},
+            actionIcon: Icons.map,
+            onAction: () => opened++,
+          ),
+        ),
+      ),
+    ));
+    final Rect map = tester.getRect(find.widgetWithIcon(AstrGlassTile, Icons.map));
+    expect(map.top, lessThan(AstrNavBar.overhang), reason: 'the tile stands above the bar');
+    for (final double dy in <double>[AstrSpace.f8, AstrSpace.f13, map.height - AstrSpace.f13, map.height - AstrSpace.f8]) {
+      await tester.tapAt(Offset(map.center.dx, map.top + dy));
+    }
+    expect(opened, 4);
+  });
 
-    testWidgets('changing the active tab lights the label within f21', (WidgetTester tester) async {
-      int current = 0;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: StatefulBuilder(
-              builder: (BuildContext context, StateSetter setState) => AstrNavBar(
-                tabs: const <AstrNavTab>[
-                  AstrNavTab(label: 'Home', icon: Icons.home),
-                  AstrNavTab(label: 'Objects', icon: Icons.star),
-                  AstrNavTab(label: 'Forecast', icon: Icons.cloud),
-                  AstrNavTab(label: 'Settings', icon: Icons.settings),
-                ],
-                currentIndex: current,
-                onSelect: (int i) => setState(() => current = i),
-              ),
+  testWidgets('tapping a tab selects it: its tile fills and its icon turns filled', (WidgetTester tester) async {
+    int current = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (BuildContext context, StateSetter setState) => AstrNavBar(
+              tabs: const <AstrNavTab>[
+                AstrNavTab(label: 'Home', icon: Icons.home_outlined, activeIcon: Icons.home),
+                AstrNavTab(label: 'Objects', icon: Icons.star_outline, activeIcon: Icons.star),
+                AstrNavTab(label: 'Forecast', icon: Icons.cloud_outlined, activeIcon: Icons.cloud),
+                AstrNavTab(label: 'Settings', icon: Icons.settings_outlined, activeIcon: Icons.settings),
+              ],
+              currentIndex: current,
+              onSelect: (int i) => setState(() => current = i),
             ),
           ),
         ),
-      );
-      final Finder objects = find.ancestor(of: find.text('Objects'), matching: find.byType(AnimatedDefaultTextStyle)).first;
-      final Color before = tester.widget<AnimatedDefaultTextStyle>(objects).style.color!;
-      await tester.tap(find.text('Objects'), warnIfMissed: false);
-      await tester.pump();
-      await tester.pump(); // the controller starts on the next frame
-      await tester.pump(AstrTime.f21);
-      await tester.pump(AstrTime.f21);
-      expect(tester.widget<AnimatedDefaultTextStyle>(objects).style.color, isNot(before));
-      await tester.pumpAndSettle();
-    });
+      ),
+    );
+    expect(find.byIcon(Icons.star_outline), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.star_outline));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.star), findsOneWidget);
+    expect(find.byIcon(Icons.home_outlined), findsOneWidget);
+    expect(tester.widget<AstrGlassTile>(find.widgetWithIcon(AstrGlassTile, Icons.star)).selected, isTrue);
   });
 
   group('AstrGlassButton snug', () {

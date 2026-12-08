@@ -7,21 +7,24 @@ import 'astr_layout.dart';
 import 'astr_opacity.dart';
 import 'astr_roles.dart';
 import 'astr_spacing.dart';
-import 'astr_time.dart';
 
 /// One tab of the bottom bar.
 class AstrNavTab {
-  const AstrNavTab({required this.label, required this.icon});
+  const AstrNavTab({required this.label, required this.icon, required this.activeIcon});
 
   final String label;
 
-  /// A filled glyph, so the tile's glow reads.
+  /// The outline glyph, drawn while the tab is not selected.
   final IconData icon;
+
+  /// The filled variant of the same glyph, drawn while the tab is selected.
+  final IconData activeIcon;
 }
 
 /// The bottom tab bar (`AppNavBar variant="bottom"`): a glass bar 89 tall and
 /// up to 377 wide with rounded corners and a notch for the centre action. Four
-/// tabs, the active one filled and its label lit; the action sits in the notch.
+/// tabs, each a 55 glass tile with only its icon, the active one filled with
+/// its filled icon; the action sits in the notch.
 class AstrNavBar extends StatelessWidget {
   const AstrNavBar({
     super.key,
@@ -46,6 +49,9 @@ class AstrNavBar extends StatelessWidget {
 
   static const double height = AstrSpace.f89;
 
+  /// The gap between Home and Objects, and between Forecast and Settings.
+  static const double pairGap = AstrSpace.f21;
+
   /// The gap between the bar's bottom edge and the view's bottom inset.
   static const double bottomGap = AstrSpace.f8;
 
@@ -53,8 +59,13 @@ class AstrNavBar extends StatelessWidget {
   /// passes behind the bar but stops 13 inside it, so nothing shows in the
   /// bar's lower band, the gap or the inset below it.
   static const double pageCutRise = AstrSpace.f13;
-  static const double _hitSlop =
-      AstrSize.touchTarget - AstrSize.controlCompact;
+
+  /// Room the widget keeps above the bar for the map tile, which stands 27.5
+  /// above the bar's top edge. It is part of the widget's own box, not an
+  /// overflow: a tap is only delivered inside the box, so a tile drawn outside it
+  /// would take taps on its lower half only. The area is transparent, and the
+  /// shell puts no padding above the bar for it.
+  static const double overhang = AstrSpace.f34;
 
   @override
   Widget build(BuildContext context) {
@@ -64,58 +75,81 @@ class AstrNavBar extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: AstrLayout.w377),
         child: SizedBox(
-          height: height,
+          height: overhang + height,
           child: Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
-              Positioned.fill(
-                child: ClipPath(
-                  clipper: const _AstrNotchClipper(),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: AstrSpace.f13, sigmaY: AstrSpace.f13),
-                    child: const CustomPaint(painter: _AstrNavBarPainter()),
-                  ),
-                ),
-              ),
-              Positioned.fill(
-                child: LayoutBuilder(
-                  builder: (BuildContext context, BoxConstraints box) {
-                    // Insets and clearance are measured from the drawn tiles.
-                    // Spend spare width on the hit margins before the side gaps.
-                    const double target = AstrSize.touchTarget;
-                    final double spare = box.maxWidth - tabs.length * target;
-                    final double clearance = spare.clamp(
-                        AstrSpace.f55, AstrSpace.f89 - _hitSlop);
-                    final double inset = ((spare - clearance) / 2)
-                        .clamp(0, AstrSpace.f21 - _hitSlop / 2);
-                    final double slot =
-                        ((box.maxWidth - clearance - inset * 2) / tabs.length)
-                            .clamp(0, target);
-                    Widget fit(int i) => SizedBox(width: slot, child: tab(i));
-                    return Padding(
-                      padding: EdgeInsets.symmetric(horizontal: inset),
-                      child: Row(
-                        children: <Widget>[
-                          fit(0),
-                          const Spacer(),
-                          fit(1),
-                          SizedBox(width: clearance),
-                          fit(2),
-                          const Spacer(),
-                          fit(3),
-                        ],
+              Positioned(
+                top: overhang,
+                left: 0,
+                right: 0,
+                height: height,
+                child: Stack(
+                  children: <Widget>[
+                    Positioned.fill(
+                      child: ClipPath(
+                        clipper: const _AstrNotchClipper(),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(
+                              sigmaX: AstrSpace.f13, sigmaY: AstrSpace.f13),
+                          child:
+                              const CustomPaint(painter: _AstrNavBarPainter()),
+                        ),
                       ),
-                    );
-                  },
+                    ),
+                    Positioned.fill(
+                      child: LayoutBuilder(
+                        builder: (BuildContext context, BoxConstraints box) {
+                          // The tiles are drawn 55 wide, so a tab is its own touch
+                          // target. Home and Objects, Forecast and Settings sit
+                          // [pairGap] apart; the notch takes the clearance between
+                          // Objects and Forecast, up to 89; the rest is the outer
+                          // margin. On a narrow bar the clearance shrinks first, to
+                          // 55, then the pair gaps, then the tiles.
+                          const double target = AstrSize.touchTarget;
+                          final double room =
+                              box.maxWidth - tabs.length * target;
+                          final double clearance = (room - pairGap * 2)
+                              .clamp(AstrSpace.f55, AstrSpace.f89);
+                          final double gap =
+                              ((room - clearance) / 2).clamp(0, pairGap);
+                          final double slot =
+                              ((box.maxWidth - clearance - gap * 2) /
+                                      tabs.length)
+                                  .clamp(0, target);
+                          Widget fit(int i) =>
+                              SizedBox(width: slot, child: tab(i));
+                          return Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: <Widget>[
+                              fit(0),
+                              SizedBox(width: gap),
+                              fit(1),
+                              SizedBox(width: clearance),
+                              fit(2),
+                              SizedBox(width: gap),
+                              fit(3),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (actionIcon != null)
                 Positioned(
-                  top: -AstrSpace.f55 / 2,
+                  top: overhang - AstrSpace.f55 / 2,
                   left: 0,
                   right: 0,
                   child: Center(
-                    child: AstrGlassTile(icon: actionIcon!, label: actionLabel, round: true, onPressed: onAction),
+                    child: AstrGlassTile(
+                      icon: actionIcon!,
+                      label: actionLabel,
+                      round: true,
+                      iconSize: AstrSpace.f34,
+                      onPressed: onAction,
+                    ),
                   ),
                 ),
             ],
@@ -126,8 +160,10 @@ class AstrNavBar extends StatelessWidget {
   }
 }
 
-/// A tab: a small tile over its micro label. The active tile fills with deep
-/// space two hundred and its label lights; the others stay space grey.
+/// A tab: a 55 glass tile holding only its icon, at the tile's own size (the
+/// edge times the golden minor, 21). The label is the tile's accessible name,
+/// not drawn. The active tab fills with deep space two hundred and draws the
+/// filled variant of its icon; the others stay space grey with the outline.
 class _AstrNavItem extends StatelessWidget {
   const _AstrNavItem({required this.tab, required this.active, required this.onTap});
 
@@ -137,52 +173,12 @@ class _AstrNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The whole tab selects, as `.app-navbar-tab` does on the web.
-    return Semantics(
+    return AstrGlassTile(
+      icon: active ? tab.activeIcon : tab.icon,
+      label: tab.label,
+      tone: active ? AstrTone.deepSpace : AstrTone.spaceGrey,
       selected: active,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AstrSize.touchTarget),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: AstrSpace.f3,
-            children: <Widget>[
-              AstrGlassTile(
-                icon: tab.icon,
-                label: tab.label,
-                size: AstrTileSize.sm,
-                tone: active ? AstrTone.deepSpace : AstrTone.spaceGrey,
-                selected: active,
-                onPressed: onTap,
-              ),
-              ExcludeSemantics(
-                child: AnimatedDefaultTextStyle(
-                  // Colour and glow have no distance, so they take step f21 and
-                  // keep it under reduced motion, as `.app-navbar-tab` does.
-                  duration: AstrTime.f21,
-                  curve: AstrCurves.orbitOut,
-                  style: AstrText.micro.copyWith(
-                    color: active ? AstrRoles.text : AstrRoles.muted,
-                    shadows: active
-                        ? <Shadow>[
-                            Shadow(
-                                color: AstrRoles.accent,
-                                blurRadius: AstrSpace.f13,
-                                offset: const Offset(0, AstrSpace.f1)),
-                            Shadow(color: AstrRoles.text.withValues(alpha: Mag.m3), blurRadius: AstrSpace.f1),
-                          ]
-                        : null,
-                  ),
-                  child: Text(tab.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      onPressed: onTap,
     );
   }
 }
