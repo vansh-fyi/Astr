@@ -687,7 +687,7 @@ class _RaisePhonePromptState extends State<_RaisePhonePrompt>
                               );
                             },
                             child: Icon(
-                              TablerIcons.circleChevronsUp,
+                              TablerIcons.chevronsUp,
                               size: AstrSpace.f34,
                               color: AstrRoles.accent,
                             ),
