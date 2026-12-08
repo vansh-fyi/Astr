@@ -94,6 +94,9 @@
   white-space: nowrap;
 }
 
+/* A toned pill (an optional tone: deep space, aurora green, sodium airglow, oxygen airglow): the stroke is the tone's stop, the fill that stop at magnitude four, the words the tone palette's 50. The tint is supplementary, the words carry the meaning. It is never set on a quiet pill, and it stays static. */
+.app-zone-pill.is-toned { background: color-mix(in srgb, var(--tone) var(--mag-4), transparent); border-color: var(--tone); color: var(--tone-ink); }
+.app-zone-pill.is-compact.is-toned { box-shadow: 0 0 0 var(--spacing-f1) var(--tone); }
 /* A quiet pill for a zone that is not known: the words carry the meaning, not the hue. */
 .app-zone-pill.is-quiet { background: var(--track); border-color: var(--hair-strong); color: var(--c-muted); }
 /* Compact: the pill at the end of a readout's head. Step -2 at its own leading (10 x 2 = 20, the head row's label line), no vertical padding, f5 across, and the hairline drawn outside the box so the border adds nothing to the height. */

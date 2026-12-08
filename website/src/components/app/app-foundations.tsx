@@ -2,7 +2,7 @@
 
 import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { AppButton, Glyph, type GlyphName } from "./app-icons";
-import { TONE_STOP, type Tone } from "./tokens";
+import { TONE_INK, TONE_STOP, type PillTone, type Tone } from "./tokens";
 import "./app-ui.css";
 
 export function AppTheme({ children }: { children: ReactNode }) {
@@ -43,13 +43,19 @@ export function AppSpinner({ still = false, shape = "ring", logo = "/astr-mark.p
  * words, which may wrap. The mark is hidden from assistive technology, so the words are read alone. `spoken` is what
  * assistive technology reads in place of short words that need their context, such as "Moon phase not supported for
  * this date" for "Not supported": the words are drawn and hidden from it, and `spoken` is read and not drawn.
+ * `tone` is optional and limited to deep-space (the default look), aurora-green, sodium-airglow and oxygen-airglow: the
+ * stroke is the tone's stop, the fill that stop at the magnitude-four step and the words the tone palette's 50. A quiet
+ * pill ignores it. The tint is supplementary: the words (and `spoken`, the full reading such as "US AQI 42, Good") carry
+ * the meaning, so it survives the red overlay. The toned pill is as static as any pill.
  */
-export function AppPill({ text, quiet = false, compact = false, info = false, id, spoken }: { text: string; quiet?: boolean; compact?: boolean; info?: boolean; id?: string; spoken?: string }) {
-  const classes = `app-ui app-zone-pill${quiet ? " is-quiet" : ""}${compact ? " is-compact" : ""}${info ? " is-info" : ""}`;
+export function AppPill({ text, quiet = false, compact = false, info = false, id, spoken, tone }: { text: string; quiet?: boolean; compact?: boolean; info?: boolean; id?: string; spoken?: string; tone?: PillTone }) {
+  const toned = tone !== undefined && !quiet;
+  const classes = `app-ui app-zone-pill${quiet ? " is-quiet" : ""}${toned ? " is-toned" : ""}${compact ? " is-compact" : ""}${info ? " is-info" : ""}`;
+  const style = toned ? { ["--tone" as string]: `var(--color-${TONE_STOP[tone]})`, ["--tone-ink" as string]: `var(--color-${TONE_INK[tone]})` } : undefined;
   const words = spoken ? <><span aria-hidden="true">{text}</span><span className="app-sr-only">{spoken}</span></> : text;
   return info
-    ? <span id={id} className={classes}><Glyph name="info-circle" /><span>{words}</span></span>
-    : <span id={id} className={classes}>{words}</span>;
+    ? <span id={id} className={classes} style={style}><Glyph name="info-circle" /><span>{words}</span></span>
+    : <span id={id} className={classes} style={style}>{words}</span>;
 }
 
 export function AppRatingBars({ lit, count = 5 }: { lit: number; count?: number }) {
