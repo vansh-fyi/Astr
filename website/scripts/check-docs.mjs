@@ -15,8 +15,10 @@ const GLOBALS = join(ROOT, "src/app/globals.css");
 const SCALE = join(ROOT, "src/app/scale.css");
 const EXPECTED_SHA =
   "3e3d60003ee84a7bface6a8ff088f03c592c141c875c80eb0b8cd79e2231ae1c";
-const PAGES = ["/", "/colour-stops", "/opacity-ladder", "/gradients", "/spacing", "/typography", "/layout", "/time", "/components", "/components/icon-tile", "/components/button", "/components/toggle", "/components/text-field", "/components/nav-bar", "/components/night-calendar", "/components/cloud-bar", "/components/sky-hero", "/components/visibility-card", "/components/moon-card", "/components/conditions-card", "/components/highlights", "/components/sky-state", "/components/conditions-graph", "/components/cloud-cover-graph", "/components/object-graph", "/sky-science", "/zone-scale", "/light-pollution", "/sky-brightness", "/sky-states", "/weather-clouds", "/planets-sky", "/graphs", "/offline", "/catalogue-paths", "/components/theme", "/components/pressable", "/components/focus-and-hit-targets", "/components/spinner", "/components/pill", "/components/rating-bars", "/components/screen", "/components/startup", "/components/list-row", "/components/choice-group", "/components/readout", "/components/status", "/components/toast", "/components/sheet", "/components/dialog", "/components/graph-primitives", "/components/graph-legend", "/components/graph-chrome", "/components/hourly-forecast", "/privacy", "/terms", "/accreditation"];
-const LABELS = ["Introduction", "Colour stops", "Opacity ladder", "Gradients", "Spacing", "Typography", "Layout and size", "Time", "Overview", "Icon tile", "Button", "Toggle", "Text field", "Nav bar", "Night calendar", "Cloud bar", "Sky hero", "Visibility card", "Moon card", "Conditions card", "Highlights feed", "Sky state background", "Conditions graph", "Cloud cover graph", "Object visibility graph", "Overview", "Zone scale", "Light pollution data", "Moonlight and sky brightness", "Sky states", "Weather and clouds", "Planets and the sky", "Graphs", "Offline and sync", "Catalogue lookup", "Theme", "Pressable", "Focus and hit targets", "Spinner", "Pill", "Rating bars", "Screen", "Startup", "List row", "Choice group", "Readout", "Status", "Toast", "Sheet", "Dialog", "Graph primitives", "Graph legend", "Graph chrome", "Hourly forecast", "Privacy Policy", "Terms of Service", "Accreditation"];
+const PAGES = ["/", "/colour-stops", "/opacity-ladder", "/gradients", "/spacing", "/typography", "/layout", "/time", "/components", "/components/icon-tile", "/components/button", "/components/toggle", "/components/text-field", "/components/nav-bar", "/components/night-calendar", "/components/cloud-bar", "/components/sky-hero", "/components/visibility-card", "/components/moon-card", "/components/conditions-card", "/components/highlights", "/components/sky-state", "/components/conditions-graph", "/components/cloud-cover-graph", "/components/object-graph", "/sky-science", "/zone-scale", "/light-pollution", "/sky-brightness", "/sky-states", "/weather-clouds", "/planets-sky", "/graphs", "/offline", "/catalogue-paths", "/components/theme", "/components/pressable", "/components/focus-and-hit-targets", "/components/spinner", "/components/pill", "/components/rating-bars", "/components/screen", "/components/startup", "/components/list-row", "/components/choice-group", "/components/readout", "/components/status", "/components/toast", "/components/sheet", "/components/dialog", "/components/graph-primitives", "/components/graph-legend", "/components/graph-chrome", "/components/hourly-forecast"];
+// Reached only by link, never listed in the sidebar; still checked over HTTP.
+const HIDDEN_PAGES = ["/privacy", "/terms", "/accreditation"];
+const LABELS = ["Introduction", "Colour stops", "Opacity ladder", "Gradients", "Spacing", "Typography", "Layout and size", "Time", "Overview", "Icon tile", "Button", "Toggle", "Text field", "Nav bar", "Night calendar", "Cloud bar", "Sky hero", "Visibility card", "Moon card", "Conditions card", "Highlights feed", "Sky state background", "Conditions graph", "Cloud cover graph", "Object visibility graph", "Overview", "Zone scale", "Light pollution data", "Moonlight and sky brightness", "Sky states", "Weather and clouds", "Planets and the sky", "Graphs", "Offline and sync", "Catalogue lookup", "Theme", "Pressable", "Focus and hit targets", "Spinner", "Pill", "Rating bars", "Screen", "Startup", "List row", "Choice group", "Readout", "Status", "Toast", "Sheet", "Dialog", "Graph primitives", "Graph legend", "Graph chrome", "Hourly forecast"];
 const PHI = (1 + Math.sqrt(5)) / 2;
 
 function fail(message) {
@@ -863,7 +865,7 @@ async function waitFor(base, child, log) {
 function checkPage(path, html) {
   const where = `${path}`;
   // The legal pages are prose with no code, so they have no code tabs; every other page must.
-  const LEGAL = ["/privacy", "/terms", "/accreditation"];
+  const LEGAL = HIDDEN_PAGES;
   for (const needle of ["Skip to content", ...(LEGAL.includes(path) ? [] : ['role="tablist"']), "<dialog", "On this page"])
     assert(html.includes(needle), `${where}: missing "${needle}"`);
   for (const bad of ["Application error", "NEXT_NOT_FOUND", "Unhandled Runtime Error", "Minified React error"])
@@ -965,7 +967,7 @@ async function httpChecks(mode) {
   let chromeRan = false;
   try {
     await waitFor(base, child, log);
-    for (const path of PAGES) {
+    for (const path of [...PAGES, ...HIDDEN_PAGES]) {
       const res = await fetch(base + path);
       assert(res.status === 200, `${path}: status ${res.status}`);
       checkPage(path, await res.text());
@@ -974,7 +976,7 @@ async function httpChecks(mode) {
     assert(icon.status === 200, `/icon.png: status ${icon.status}`);
     ok(`${mode}: all pages return 200 with the expected content, icon.png is 200`);
 
-    for (const path of PAGES) chromeRan = chromeConsoleCheck(base + path) || chromeRan;
+    for (const path of [...PAGES, ...HIDDEN_PAGES]) chromeRan = chromeConsoleCheck(base + path) || chromeRan;
     if (chromeRan) ok(`${mode}: headless Chrome console is clean`);
     else console.log(`skip ${mode}: Chrome not installed, console check skipped`);
 

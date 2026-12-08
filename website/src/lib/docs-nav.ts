@@ -114,15 +114,10 @@ export const DOCS_GROUPS = [
       { href: "/catalogue-paths", label: "Catalogue lookup" },
     ],
   },
-  {
-    name: "Legal",
-    links: [
-      { href: "/privacy", label: "Privacy Policy" },
-      { href: "/terms", label: "Terms of Service" },
-      { href: "/accreditation", label: "Accreditation" },
-    ],
-  },
 ] as const;
+
+// The Privacy Policy, Terms of Service and Accreditation pages (/privacy, /terms, /accreditation)
+// are deliberately not listed here: they are reached only by link, from the app and from each other.
 
 /** Flat list with each link's group, for search. */
 export const DOCS_LINKS = DOCS_GROUPS.flatMap((group) =>
