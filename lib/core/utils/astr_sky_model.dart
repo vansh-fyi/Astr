@@ -17,6 +17,8 @@ class SkyHour {
     required this.nelm,
     required this.usable,
     required this.utility,
+    required this.aerosolLoss,
+    required this.rEq,
   });
 
   /// The Sun is at or below -18 degrees.
@@ -34,13 +36,21 @@ class SkyHour {
   /// Effective sky brightness in mag/arcsec².
   final double sqm;
 
-  /// Naked-eye limiting magnitude for [sqm].
+  /// Naked-eye limiting magnitude: the limit for [sqm] less [aerosolLoss].
   final double nelm;
 
   final bool usable;
 
   /// Clear fraction times relative star count; 0 when not usable.
   final double utility;
+
+  /// Limiting-magnitude loss from aerosol above the reference atmosphere, in magnitudes (0 or more).
+  final double aerosolLoss;
+
+  /// Transparency-equivalent total ratio: what [rArt] plus [bMoon] would have to be for the sky to
+  /// give [nelm]. Exactly `rArt + bMoon` when [aerosolLoss] is 0. Bookkeeping so the zone ladder can
+  /// state the effect of haze on the stars. It is not light: [sqm] is never dimmed by extinction.
+  final double rEq;
 }
 
 /// What limits the sky, from [AstrSkyModel.why].
@@ -105,6 +115,12 @@ abstract final class AstrSkyModel {
 
   /// Limiting-magnitude loss below which a cause is not worth naming.
   static const double lossNoticeableMag = 0.25;
+
+  /// Aerosol optical depth at 550 nm of the clean-air reference atmosphere, and the value used when
+  /// the forecast has none. A proposal, not a measurement and not a typical value: real sites run
+  /// from about 0.03 upward, so it is an optimistic bound for hazy places. The moonlight baseline
+  /// and the stellar loss both sit at this value, so AOD equal to it changes nothing.
+  static const double aodReference = 0.05;
 
   /// d log10 N / d m, from commonly cited all-sky star counts (unverified).
   static const double starCountSlope = 0.48;
@@ -189,19 +205,30 @@ abstract final class AstrSkyModel {
       AstrZoneScale.referenceSqm -
       2.5 * _log10(1 + math.max(rArt, 0) + math.max(bMoon, 0) + math.max(bTwilight, 0));
 
+  /// Limiting-magnitude loss at the zenith from aerosol above [aodReference]: `1.0857 * (AOD - ref)`,
+  /// 0 at or below the reference. Only the excess is charged, because the zone scale and the
+  /// naked-eye fit already include a reference atmosphere. Negative AOD counts as 0.
+  static double aerosolLossMag(double aod550) => _tauToK * math.max(aod550 - aodReference, 0);
+
+  /// Exact inverse of `AstrZoneScale.nelmFromSqm`: the sky brightness whose limiting magnitude is [nelm].
+  static double sqmFromNelm(double nelm) =>
+      5 * (4.316 - _log10(math.pow(10, (7.93 - nelm) / 5).toDouble() - 1));
+
   /// Naked-eye star count relative to a natural sky.
   static double relativeStarCount(double nelm) =>
       math.pow(10, starCountSlope * (nelm - AstrZoneScale.nelmFromSqm(AstrZoneScale.referenceSqm))).toDouble();
 
-  /// Per-hour values. [cloud] is a fraction 0 to 1.
+  /// Per-hour values. [cloud] is a fraction 0 to 1. [aerosolLoss] (from [aerosolLossMag]) is taken
+  /// off the limiting magnitude only; `sqm` stays the physical sky brightness.
   static SkyHour hourQuality({
     required bool dark,
     required double cloud,
     required double rArt,
     required double bMoon,
+    double aerosolLoss = 0,
   }) {
     final double sqm = sqmEffective(rArt, bMoon: bMoon);
-    final double nelm = AstrZoneScale.nelmFromSqm(sqm);
+    final double nelm = AstrZoneScale.nelmFromSqm(sqm) - aerosolLoss;
     final bool usable = dark && cloud <= cloudUsableMax && nelm >= nelmUsableMin;
     final double utility = usable ? (1 - cloud) * relativeStarCount(nelm) : 0;
     return SkyHour(
@@ -213,6 +240,9 @@ abstract final class AstrSkyModel {
       nelm: nelm,
       usable: usable,
       utility: utility,
+      aerosolLoss: aerosolLoss,
+      // Identical to the no-aerosol result when the loss is 0, bit for bit.
+      rEq: aerosolLoss == 0 ? rArt + bMoon : AstrZoneScale.ratioFromSqm(sqmFromNelm(nelm)),
     );
   }
 
@@ -299,14 +329,14 @@ abstract final class AstrSkyModel {
     final double n = span.length.toDouble();
     final double cloud = span.fold<double>(0, (double a, SkyHour h) => a + h.cloud) / n;
     final double rArt = span.fold<double>(0, (double a, SkyHour h) => a + h.rArt) / n;
-    final double rEff = span.fold<double>(0, (double a, SkyHour h) => a + h.rArt + h.bMoon) / n;
+    final double rEff = span.fold<double>(0, (double a, SkyHour h) => a + h.rEq) / n;
     return NightSky(skyState(cloud: cloud, rArt: rArt, rEff: rEff), window);
   }
 
   /// State for the "right now" chip. Null when the Sun is not below -18 degrees.
   static SkyState? instantState(SkyHour hour) {
     if (!hour.dark) return null;
-    return skyState(cloud: hour.cloud, rArt: hour.rArt, rEff: hour.rArt + hour.bMoon);
+    return skyState(cloud: hour.cloud, rArt: hour.rArt, rEff: hour.rEq);
   }
 
   /// (dark hours with the moon up, dark hours with the moon down).
