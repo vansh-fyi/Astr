@@ -12,6 +12,7 @@ import '../../../astronomy/domain/entities/astronomy_outcome.dart';
 import '../../../catalog/domain/entities/celestial_object.dart';
 import '../../../catalog/presentation/providers/object_detail_notifier.dart';
 import '../../../catalog/presentation/providers/rise_set_provider.dart';
+import '../../../catalog/presentation/widgets/celestial_trivia_card.dart';
 import '../../../catalog/presentation/widgets/visibility_graph_widget.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
@@ -38,10 +39,21 @@ import 'conditions_card.dart';
 /// them.
 
 class CelestialDetailSheet extends ConsumerWidget {
-  const CelestialDetailSheet({super.key, required this.objectId, required this.title, required this.subtitle});
+  const CelestialDetailSheet({
+    super.key,
+    required this.objectId,
+    required this.title,
+    required this.subtitle,
+    this.details,
+    this.footer,
+    this.expandTrivia = false,
+  });
   final String objectId;
   final String title;
   final String subtitle;
+  final Widget? details;
+  final Widget? footer;
+  final bool expandTrivia;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -79,7 +91,9 @@ class CelestialDetailSheet extends ConsumerWidget {
       subtitle: subtitle,
       onClose: () => Navigator.pop(context),
       closeIcon: Ionicons.close,
+      footer: footer,
       children: <Widget>[
+        if (details case final Widget details) details,
         VisibilityGraphWidget(objectId: objectId),
         AstrEventTimes(
           state: sun == null || moon == null ? AstrDataState.loading : AstrDataState.data,
@@ -120,6 +134,12 @@ class CelestialDetailSheet extends ConsumerWidget {
                         onPressed: () => retryOwnTimes(ref, object)),
                 ]),
         ]),
+        CelestialTriviaCard(
+          initiallyExpanded: expandTrivia,
+          articleTitles: objectId == 'mercury'
+              ? const <String>['Mercury (planet)']
+              : <String>[title],
+        ),
       ],
     );
   }
