@@ -47,6 +47,7 @@ class SkyMapController extends ChangeNotifier {
       LinkedHashMap<String, ui.Image>();
   final Set<String> _imageRequests = <String>{};
   SkyFrame? frame;
+  bool _opened = false;
   SkyCamera camera = SkyCamera.level(const SkyVector(0, 1, 0.8));
   SkyCamera? _devicePose;
   SkyCamera? _gestureCamera;
@@ -120,6 +121,15 @@ class SkyMapController extends ChangeNotifier {
 
   void updateFrame(SkyFrame? value) {
     frame = value;
+    if (!_opened && value != null) {
+      _opened = true;
+      final SkyVector? artworkCenter = artwork['UMa']?.direction(0.5, 0.5);
+      final SkyVector? openingDirection = artworkCenter != null &&
+              catalogue.constellation(artworkCenter) == 'UMa'
+          ? artworkCenter
+          : catalogue.bright[54061]?.direction; // Dubhe
+      if (!following && openingDirection != null) _center(openingDirection);
+    }
     final SkyVector? target = targetDirection;
     if (_lock && target != null) _center(target);
     invalidate();

@@ -230,6 +230,41 @@ void main() {
     map.dispose();
   });
 
+  testWidgets('the opening sky centers Ursa Major at different observer sites',
+      (WidgetTester tester) async {
+    final DateTime now = DateTime.utc(2026, 12, 8);
+    final SkyCatalogue catalogue =
+        (await tester.runAsync(() => SkyCatalogue.open(rootBundle, now)))!;
+    for (final (double latitude, double longitude) site in <(double, double)>[
+      (30.3, 78.0),
+      (-34, 151)
+    ]) {
+      final SkyFrame frame = SkyFrame.at(now, site.$1, site.$2)!;
+      final SkyMapController map =
+          SkyMapController(catalogue, rootBundle, () {})
+            ..resize(const Size(390, 700))
+            ..updateFrame(null)
+            ..updateFrame(frame);
+      expect(catalogue.constellation(map.projection!.camera.forward), 'UMa');
+      if (site.$1 < 0) expect(map.camera.forward.z, lessThan(0));
+      const Offset center = Offset(195, 350);
+      map
+        ..startGesture(center)
+        ..moveGesture(center + const Offset(100, 0), 1, 1);
+      final SkyCamera panned = map.camera;
+      map.updateFrame(
+          SkyFrame.at(now.add(const Duration(seconds: 3)), site.$1, site.$2));
+      expect(map.camera, same(panned));
+
+      final SkyCamera phone = SkyCamera.level(SkyVector.north);
+      map
+        ..updatePose(phone, accurate: true)
+        ..follow();
+      expect(map.camera, same(phone));
+      map.dispose();
+    }
+  });
+
   testWidgets('constellation lines lead the slower artwork fade',
       (WidgetTester tester) async {
     final SkyCatalogue catalogue = (await tester.runAsync(
@@ -239,10 +274,10 @@ void main() {
     map.images['UMa'] = (await tester
         .runAsync(() => catalogue.loadImage(rootBundle, art.file)))!;
     map
-      ..camera = SkyCamera.level(art.direction(0.50, 0.50))
       ..resize(const Size(390, 700))
       ..updateFrame(
           const SkyFrame(SkyVector(1, 0, 0), SkyVector.north, SkyVector.up))
+      ..camera = SkyCamera.level(art.direction(0.50, 0.50))
       ..selectedPattern = 'UMa';
 
     await tester.pump();
@@ -274,10 +309,10 @@ void main() {
     const Offset finger = Offset(110, 570);
     final SkyArtwork art = controller.artwork['UMa']!;
     controller
-      ..camera = SkyCamera.level(art.direction(0.50, 0.50))
       ..resize(size)
       ..updateFrame(
-          const SkyFrame(SkyVector(1, 0, 0), SkyVector.north, SkyVector.up));
+          const SkyFrame(SkyVector(1, 0, 0), SkyVector.north, SkyVector.up))
+      ..camera = SkyCamera.level(art.direction(0.50, 0.50));
     final SkyVector before = controller.projection!.ray(finger);
     controller
       ..startGesture(finger)
