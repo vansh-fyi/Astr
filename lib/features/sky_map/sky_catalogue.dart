@@ -190,8 +190,11 @@ class SkyCatalogue {
   Future<List<SkyStar>> loadTile(AssetBundle bundle, SkyTile tile) async =>
       _decode(await bundle.load('${_assets}tiles/${tile.index}.bin'), _years);
 
-  Future<ui.Image> loadImage(AssetBundle bundle, String file) async {
-    final ByteData data = await bundle.load('${_assets}art/$file');
+  Future<ui.Image> loadImage(AssetBundle bundle, String file) =>
+      loadTexture(bundle, 'art/$file');
+
+  static Future<ui.Image> loadTexture(AssetBundle bundle, String file) async {
+    final ByteData data = await bundle.load('$_assets$file');
     final ui.Codec codec = await ui.instantiateImageCodec(
         data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
     try {

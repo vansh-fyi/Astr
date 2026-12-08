@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +20,8 @@ import '../astronomy/domain/repositories/i_astro_engine.dart';
 import '../astronomy/presentation/providers/astro_engine_provider.dart';
 import '../context/domain/entities/astr_context.dart';
 import '../context/presentation/providers/astr_context_provider.dart';
+import '../dashboard/presentation/providers/home_facts_provider.dart';
+import '../dashboard/presentation/widgets/celestial_detail_sheet.dart';
 import 'gaia_sky_tiles.dart';
 import 'sky_catalogue.dart';
 import 'sky_geometry.dart';
@@ -36,6 +39,19 @@ class SkyMapScreen extends ConsumerStatefulWidget {
 class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     with WidgetsBindingObserver {
   static const EventChannel _orientation = EventChannel('astr/sky_orientation');
+  static const double _auInKm = 149597870.7;
+  static const Map<CelestialBody, double> _bodyRadiiKm =
+      <CelestialBody, double>{
+    CelestialBody.sun: 695700,
+    CelestialBody.moon: 1737.4,
+    CelestialBody.mercury: 2439.7,
+    CelestialBody.venus: 6051.8,
+    CelestialBody.mars: 3389.5,
+    CelestialBody.jupiter: 69911,
+    CelestialBody.saturn: 58232,
+    CelestialBody.uranus: 25362,
+    CelestialBody.neptune: 24622,
+  };
   AssetBundle? _bundle;
   SkyMapController? _map;
   SkyMapPainter? _painter;
@@ -82,6 +98,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
         _painter = SkyMapPainter(map);
       });
       _syncFrame();
+      unawaited(map.loadSkyTextures());
       unawaited(_syncSensors());
     } on Object catch (error) {
       if (!mounted) return;
@@ -138,6 +155,9 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
       if (!mounted || generation != _bodyGeneration) return;
       final Map<CelestialBody, SkyVector> directions =
           <CelestialBody, SkyVector>{};
+      final Map<CelestialBody, double> radii = <CelestialBody, double>{};
+      SkyVector? sunPosition;
+      SkyVector? moonPosition;
       for (final CelestialPosition? position in positions) {
         final CelestialBody? body = position?.body;
         if (position == null ||
@@ -146,10 +166,32 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
             !position.azimuth.isFinite) {
           continue;
         }
-        directions[body] =
+        final SkyVector direction =
             frame.horizontalDirection(position.altitude, position.azimuth);
+        directions[body] = direction;
+        final double? radius = _bodyRadiiKm[body];
+        if (radius == null ||
+            !position.distance.isFinite ||
+            position.distance <= 0) {
+          continue;
+        }
+        radii[body] = math.atan(radius / (position.distance * _auInKm));
+        if (body == CelestialBody.sun) {
+          sunPosition = direction * position.distance;
+        }
+        if (body == CelestialBody.moon) {
+          moonPosition = direction * position.distance;
+        }
       }
-      _map?.updateBodies(directions);
+      double? illumination;
+      if (sunPosition != null && moonPosition != null) {
+        final double phaseCosine = (sunPosition - moonPosition)
+            .normalized
+            .dot(moonPosition.normalized * -1);
+        illumination = ((1 + phaseCosine) / 2).clamp(0, 1);
+      }
+      _map?.updateBodies(directions,
+          angularRadii: radii, illumination: illumination);
     } finally {
       if (mounted && generation == _bodyGeneration) _bodyRequestPending = false;
     }
@@ -192,6 +234,8 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
             accurate: accurate);
       }
     }, onError: (Object _) {
+      if (mounted && generation == _sensorGeneration) _map?.noPose();
+    }, onDone: () {
       if (mounted && generation == _sensorGeneration) _map?.noPose();
     });
   }
@@ -240,22 +284,47 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
         '${star.gaiaId == null ? 'V' : 'G'} magnitude ${star.magnitude.toStringAsFixed(2)}',
       if (pattern != null) 'IAU abbreviation ${pattern.code}',
     ];
+    final String detail = facts.join(' · ');
+    final String subtitle = star?.designation ??
+        switch (body) {
+          CelestialBody.sun => 'Star',
+          CelestialBody.moon => 'Natural satellite',
+          null => 'Constellation',
+          _ => 'Planet',
+        };
+    final AstrContext? observer = ref.read(astrContextProvider).asData?.value;
+    final bool showVisibility = body != null &&
+        observer != null &&
+        observerIsToday(observer, DateTime.now());
     unawaited(showAstrSheet<void>(
-        context: context,
-        builder: (BuildContext context) => SkyObjectSheet(
-              title: title,
-              subtitle: star?.designation ??
-                  (body == CelestialBody.sun
-                      ? 'Star'
-                      : body == CelestialBody.moon
-                          ? 'Natural satellite'
-                          : body != null
-                              ? 'Planet'
-                              : 'Constellation'),
-              facts: facts.join(' · '),
-              articleTitles: articles,
-              onTrack: direction == null ? null : map.centerSelection,
-            )));
+      context: context,
+      builder: (BuildContext context) {
+        if (showVisibility) {
+          return CelestialDetailSheet(
+            objectId: body.name,
+            title: title,
+            subtitle: subtitle,
+            details: Text(detail, style: AstrText.body),
+            expandTrivia: true,
+            footer: AstrGlassButton(
+              icon: Ionicons.locate,
+              label: 'Center and track',
+              onPressed: () {
+                map.centerSelection();
+                Navigator.of(context).pop();
+              },
+            ),
+          );
+        }
+        return SkyObjectSheet(
+          title: title,
+          subtitle: subtitle,
+          facts: detail,
+          articleTitles: articles,
+          onTrack: direction == null ? null : map.centerSelection,
+        );
+      },
+    ));
   }
 
   void _close() => context.canPop() ? context.pop() : context.go('/');
@@ -297,15 +366,23 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
           else
             LayoutBuilder(builder: (BuildContext context, BoxConstraints box) {
               map.resize(box.biggest);
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onScaleStart: (ScaleStartDetails event) =>
-                    map.startGesture(event.localFocalPoint),
-                onScaleUpdate: (ScaleUpdateDetails event) => map.moveGesture(
-                    event.localFocalPoint, event.scale, event.pointerCount),
-                onTapUp: (TapUpDetails event) =>
-                    _openObject(map, event.localPosition),
-                child: RepaintBoundary(child: CustomPaint(painter: _painter)),
+              return Listener(
+                onPointerDown: (PointerDownEvent event) =>
+                    map.pointerDown(event.pointer),
+                onPointerUp: (PointerUpEvent event) =>
+                    map.pointerUp(event.pointer),
+                onPointerCancel: (PointerCancelEvent event) =>
+                    map.pointerUp(event.pointer),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onScaleStart: (ScaleStartDetails event) =>
+                      map.startGesture(event.localFocalPoint),
+                  onScaleUpdate: (ScaleUpdateDetails event) => map.moveGesture(
+                      event.localFocalPoint, event.scale, event.pointerCount),
+                  onTapUp: (TapUpDetails event) =>
+                      _openObject(map, event.localPosition),
+                  child: RepaintBoundary(child: CustomPaint(painter: _painter)),
+                ),
               );
             }),
           SafeArea(
@@ -316,63 +393,69 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
                 children: <Widget>[
                   Row(children: <Widget>[
                     AstrGlassTile(
-                        icon: Ionicons.close,
-                        label: 'Close sky map',
-                        round: true,
-                        onPressed: _close),
+                      icon: Ionicons.chevron_back,
+                      label: 'Back to previous screen',
+                      size: AstrTileSize.sm,
+                      onPressed: _close,
+                    ),
                     const SizedBox(width: AstrSpace.f13),
                     Expanded(
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                          Text('Sky map', style: AstrText.title),
-                          if (place != null)
-                            Text(place,
-                                style: AstrText.labelSm,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis),
-                        ])),
-                    AstrGlassTile(
-                        icon: Ionicons.compass,
-                        label: 'Follow phone',
-                        round: true,
-                        selected: map?.following ?? false,
-                        onPressed:
-                            map == null || map.pointing == Pointing.unavailable
-                                ? null
-                                : map.following
-                                    ? map.leaveFollow
-                                    : map.follow),
-                    const SizedBox(width: AstrSpace.f8),
-                    AstrGlassTile(
-                        icon: Ionicons.image,
-                        label: 'Constellation art',
-                        round: true,
-                        selected: map?.showArt ?? false,
-                        onPressed: map == null
-                            ? null
-                            : () => map.setArt(value: !map.showArt)),
-                  ]),
-                  if (map?.pointing == Pointing.ready || !_accurate)
-                    Padding(
-                      padding: const EdgeInsets.only(top: AstrSpace.f8),
-                      child: Text(
-                          _accurate
-                              ? 'Raise your phone to follow the sky'
-                              : 'Compass accuracy is low. Move the phone in a figure eight.',
-                          style: AstrText.labelSm,
-                          textAlign: TextAlign.center),
+                      child: Semantics(
+                        customSemanticsActions: <CustomSemanticsAction,
+                            VoidCallback>{
+                          const CustomSemanticsAction(label: 'Sky map credits'):
+                              _credits,
+                        },
+                        child: GestureDetector(
+                          onLongPress: _credits,
+                          child: Column(children: <Widget>[
+                            Text('Sky Map', style: AstrText.title),
+                            if (place != null)
+                              Text(place,
+                                  style: AstrText.labelSm,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis),
+                          ]),
+                        ),
+                      ),
                     ),
+                    const SizedBox(width: AstrSpace.f13),
+                    AstrGlassTile(
+                      icon: map?.showArt ?? false
+                          ? Ionicons.git_network
+                          : Ionicons.git_network_outline,
+                      label: 'Show constellations',
+                      size: AstrTileSize.sm,
+                      selected: map?.showArt ?? false,
+                      onPressed: map == null
+                          ? null
+                          : () => map.setArt(value: !map.showArt),
+                    ),
+                  ]),
                   const Spacer(),
-                  Align(
-                    alignment: Alignment.bottomRight,
-                    child: AstrGlassTile(
-                        icon: Ionicons.information_circle,
-                        label: 'Sky map credits',
-                        round: true,
-                        size: AstrTileSize.sm,
-                        onPressed: _credits),
-                  ),
+                  if (map != null && site != null) ...<Widget>[
+                    if (_pointingHint(map) case final String hint)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AstrSpace.f8),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(hint,
+                              style: AstrText.labelSm,
+                              textAlign: TextAlign.center),
+                        ),
+                      ),
+                    Center(
+                        child: _SkyCompass(
+                      map: map,
+                      onPressed: () {
+                        map.follow();
+                        if (map.pointing == Pointing.unavailable) {
+                          unawaited(_syncSensors());
+                        }
+                      },
+                    )),
+                  ],
                 ],
               ),
             ),
@@ -380,6 +463,15 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
         ],
       ),
     );
+  }
+
+  String? _pointingHint(SkyMapController map) {
+    if (map.pointing == Pointing.unavailable) {
+      return 'Phone tracking unavailable';
+    }
+    if (!_accurate) return 'Move your phone in a figure eight to calibrate';
+    if (!map.following) return 'Raise your phone to follow the sky';
+    return null;
   }
 
   void _credits() {
@@ -393,5 +485,68 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     unawaited(_sensor?.cancel());
     _map?.dispose();
     super.dispose();
+  }
+}
+
+class _SkyCompass extends StatelessWidget {
+  const _SkyCompass({required this.map, required this.onPressed});
+
+  final SkyMapController map;
+  final VoidCallback onPressed;
+  static const List<String> _directions = <String>['N', 'E', 'S', 'W'];
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: AstrSpace.f89,
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: ListenableBuilder(
+                  listenable: map,
+                  builder: (BuildContext context, Widget? child) {
+                    return Stack(
+                      alignment: Alignment.center,
+                      children: <Widget>[
+                        for (int i = 0; i < 8; i++)
+                          Transform.translate(
+                            offset: Offset(
+                                  math.sin(i * math.pi / 4 - map.heading),
+                                  -math.cos(i * math.pi / 4 - map.heading),
+                                ) *
+                                AstrSpace.f34,
+                            child: i.isEven
+                                ? Text(_directions[i ~/ 2],
+                                    style: AstrText.labelSm)
+                                : DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: AstrRoles.muted,
+                                    ),
+                                    child: const SizedBox.square(
+                                        dimension: AstrSpace.f3),
+                                  ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+          AstrGlassTile(
+            icon: Ionicons.compass,
+            label: 'Align sky map with phone',
+            round: true,
+            size: AstrTileSize.sm,
+            selected: map.following,
+            onPressed: onPressed,
+          ),
+        ],
+      ),
+    );
   }
 }

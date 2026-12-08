@@ -1,0 +1,91 @@
+import 'dart:ui' as ui;
+
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
+import 'package:astr/features/sky_map/sky_catalogue.dart';
+import 'package:astr/features/sky_map/sky_geometry.dart';
+import 'package:astr/features/sky_map/sky_map_controller.dart';
+import 'package:astr/features/sky_map/sky_map_painter.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const ui.Size _size = ui.Size(360, 640);
+const SkyFrame _frame =
+    SkyFrame(SkyVector(1, 0, 0), SkyVector.north, SkyVector.up);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('the bundled Milky Way core projects to Sagittarius', () async {
+    final SkyMapController map =
+        _map(SkyVector.radec(266.405 * degrees, -28.936 * degrees));
+    addTearDown(map.dispose);
+    final SkyMapPainter painter = SkyMapPainter(map);
+    final ByteData baseline = await _render(painter);
+    map.milkyWayTexture = await _texture('milky_way.jpg');
+    final ByteData composite = await _render(painter);
+
+    expect(_lightAt(composite, 180, 320),
+        greaterThan(_lightAt(baseline, 180, 320) + 12));
+  });
+
+  test('a Moon below the horizon has its illuminated limb toward the Sun',
+      () async {
+    final SkyVector moon = const SkyVector(0, 1, -0.55).normalized;
+    final SkyMapController map = _map(moon);
+    addTearDown(map.dispose);
+    map
+      ..bodies = <CelestialBody, SkyVector>{
+        CelestialBody.moon: moon,
+        CelestialBody.sun: const SkyVector(0.7, 1, -0.55).normalized,
+      }
+      ..moonIllumination = 0.5
+      ..moonTexture = await _texture('moon_disc.webp');
+    final ByteData composite = await _render(SkyMapPainter(map));
+    final int litSide = _lightAt(composite, 184, 320);
+    final int darkSide = _lightAt(composite, 176, 320);
+    expect(litSide, greaterThan(darkSide + 20));
+  });
+}
+
+SkyMapController _map(SkyVector direction) => SkyMapController(
+    SkyCatalogue(
+        <int, SkyStar>{},
+        <SkyTile>[],
+        <String, SkyPattern>{},
+        <String, List<dynamic>>{},
+        <({double from, double to, double dec, String code})>[],
+        <String, dynamic>{},
+        0),
+    rootBundle,
+    () {})
+  ..size = _size
+  ..frame = _frame
+  ..camera = SkyCamera.level(direction);
+
+Future<ui.Image> _texture(String path) async {
+  final ByteData asset = await rootBundle.load('assets/sky_map/$path');
+  final ui.Codec codec = await ui.instantiateImageCodec(
+      asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes));
+  final ui.FrameInfo frame = await codec.getNextFrame();
+  codec.dispose();
+  return frame.image;
+}
+
+Future<ByteData> _render(SkyMapPainter painter) async {
+  final ui.PictureRecorder recorder = ui.PictureRecorder();
+  painter.paint(ui.Canvas(recorder), _size);
+  final ui.Picture drawing = recorder.endRecording();
+  final ui.Image image =
+      await drawing.toImage(_size.width.toInt(), _size.height.toInt());
+  final ByteData data = (await image.toByteData())!;
+  image.dispose();
+  drawing.dispose();
+  return data;
+}
+
+int _lightAt(ByteData data, int x, int y) {
+  final int pixel = (y * _size.width.toInt() + x) * 4;
+  return data.getUint8(pixel) +
+      data.getUint8(pixel + 1) +
+      data.getUint8(pixel + 2);
+}

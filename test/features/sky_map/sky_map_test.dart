@@ -155,6 +155,59 @@ void main() {
     }
   });
 
+  testWidgets('lifting a pinch finger keeps follow and the current zoom',
+      (WidgetTester tester) async {
+    final SkyCatalogue catalogue = (await tester.runAsync(
+        () => SkyCatalogue.open(rootBundle, DateTime.utc(2026, 12, 8))))!;
+    final SkyMapController map = SkyMapController(catalogue, rootBundle, () {});
+    const Offset center = Offset(195, 350);
+    const SkyFrame frame =
+        SkyFrame(SkyVector(1, 0, 0), SkyVector.north, SkyVector.up);
+    final SkyCamera north = SkyCamera.level(const SkyVector(0, 1, 0.5));
+    final SkyCamera east = SkyCamera.level(const SkyVector(1, 0, -0.4));
+    map
+      ..resize(const Size(390, 700))
+      ..updateFrame(frame)
+      ..updatePose(north, accurate: false)
+      ..follow();
+    expect(map.following, isFalse);
+    map.updatePose(north, accurate: true);
+    expect(map.following, isTrue);
+
+    map
+      ..pointerDown(1)
+      ..pointerDown(2)
+      ..startGesture(center)
+      ..moveGesture(center, 2, 2)
+      ..pointerUp(2)
+      ..startGesture(center)
+      ..moveGesture(center + const Offset(20, 0), 1, 1)
+      ..pointerUp(1);
+    expect(map.following, isTrue);
+    expect(map.fov, closeTo(31 * degrees, 1e-12));
+    map.updatePose(east, accurate: true);
+    await tester.pump();
+    expect(map.heading, closeTo(90 * degrees, 1e-12));
+
+    map
+      ..updateBodies(<CelestialBody, SkyVector>{
+        CelestialBody.moon: map.projection!.camera.forward,
+      })
+      ..select(center);
+    expect(map.selectedBody, CelestialBody.moon);
+
+    map
+      ..pointerDown(3)
+      ..startGesture(center)
+      ..moveGesture(center + const Offset(20, 0), 1, 1)
+      ..pointerUp(3);
+    expect(map.following, isFalse);
+    map.follow();
+    expect(map.following, isTrue);
+    expect(map.camera.forward.dot(east.forward), closeTo(1, 1e-12));
+    map.dispose();
+  });
+
   testWidgets(
       'zoom preserves its anchor and the offline Ursa Major scene paints',
       (WidgetTester tester) async {
@@ -185,6 +238,9 @@ void main() {
     final ui.Image image = (await tester
         .runAsync(() => catalogue.loadImage(rootBundle, art.file)))!;
     controller.images['UMa'] = image;
+    await tester.runAsync(controller.loadSkyTextures);
+    expect(controller.milkyWayTexture, isNotNull);
+    expect(controller.moonTexture, isNotNull);
     controller.selectedPattern = 'UMa';
     final String screenshot =
         Platform.environment['ASTR_SKY_MAP_SCREENSHOT'] ?? '';

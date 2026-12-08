@@ -286,9 +286,9 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Sky map'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Sky map'), findsOneWidget);
+    expect(find.text('Sky Map'), findsOneWidget);
     expect(find.byType(AstrNavBar), findsNothing);
-    await tester.tap(find.bySemanticsLabel('Close sky map'));
+    await tester.tap(find.bySemanticsLabel('Back to previous screen'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 

@@ -13,3 +13,9 @@ Build the star tiles from locally downloaded I/239 TSV files using `python3 scri
 
 - Star names and their Hipparcos cross-references are derived from the [IAU Working Group on Star Names cross-match by Cora Schneck](https://github.com/cyschneck/iau-star-names/tree/8bb9c7414e045675ab89490287f5785cdafc8372). The included MIT notice is in `Star-Names-MIT.txt`.
 - Deep zoom requests a bounded set of order-6 Gaia DR3 tiles in the G 11.5–15.5 range from the [ESA Gaia Archive](https://gea.esac.esa.int/archive/). Credit: ESA/Gaia/DPAC. Each request keeps up to 430 of the brightest matching rows per tile. The original Hipparcos map stays available offline and Gaia responses are cached on the device.
+
+## Sky and horizon
+
+- `milky_way.jpg` is the 1024 × 512 celestial-coordinate Milky Way background from [NASA’s Scientific Visualization Studio / Ernie Wright, Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/). Astr adjusts the black point and projects it using the same J2000 sky coordinates as its stars. The NASA release is in the public domain.
+- `moon_disc.webp` is the Earth-facing color disk reprojected from the order-zero lunar survey shipped in Stellarium Mobile 1.16.10. Lunar surface © Stellarium Labs S.R.L. / Ruslan Kabatsayev, based on [NASA’s CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Astr applies current illumination at render time.
+- The horizon is the calculated zero-altitude line for the observing location. Astr draws it and the surrounding sky gradient in Flutter, so there is no horizon image to replace.

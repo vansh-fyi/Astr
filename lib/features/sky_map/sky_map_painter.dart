@@ -14,18 +14,44 @@ import 'sky_geometry.dart';
 import 'sky_map_controller.dart';
 
 class SkyMapPainter extends CustomPainter {
-  SkyMapPainter(this.map) : super(repaint: map);
+  SkyMapPainter(this.map,
+      {this.labelInsets = const EdgeInsets.only(top: 95, bottom: 105)})
+      : super(repaint: map);
+
+  static const int _skyColumns = 18;
+  static const int _skyRows = 36;
+  static const int _skyVertexCount = _skyColumns * _skyRows * 6;
+  static final Float64List _identity = Matrix4.identity().storage;
+  static final double _polarFadeStart = math.sin(68 * degrees);
+  static final double _polarFadeEnd = math.sin(84 * degrees);
+  static final int _skyTint =
+      AstrRoles.text.withValues(alpha: Mag.m1).toARGB32();
+  static final int _groundTint =
+      AstrRoles.text.withValues(alpha: Mag.m2).toARGB32();
 
   final SkyMapController map;
+  final EdgeInsets labelInsets;
   final List<Float32List> _pointBatches =
-      List<Float32List>.generate(15, (int _) => Float32List(32768));
-  final List<int> _length = List<int>.filled(15, 0);
-  final Map<String, TextPainter> _labels = <String, TextPainter>{};
+      List<Float32List>.generate(30, (int _) => Float32List(1024));
+  final List<int> _length = List<int>.filled(30, 0);
+  final Map<({String text, Color color, bool pattern}), TextPainter> _labels =
+      <({String text, Color color, bool pattern}), TextPainter>{};
   final List<Rect> _reservedLabels = <Rect>[];
+  final Map<SkyStar, double> _constellationStars = <SkyStar, double>{};
+  final Float32List _skyPoints = Float32List(_skyVertexCount * 2);
+  final Float32List _skyTexels = Float32List(_skyVertexCount * 2);
+  final Int32List _skyColors = Int32List(_skyVertexCount);
+  final Float32List _skyU = Float32List((_skyColumns + 1) * (_skyRows + 1));
+  final Float32List _skyV = Float32List((_skyColumns + 1) * (_skyRows + 1));
+  final Int32List _skyTintGrid = Int32List((_skyColumns + 1) * (_skyRows + 1));
+  Size? _skyMeshSize;
+
+  Rect _labelBounds(Size size) => labelInsets.deflateRect(Offset.zero & size);
 
   @override
   void paint(Canvas canvas, Size size) {
     _reservedLabels.clear();
+    _constellationStars.clear();
     final Rect bounds = Offset.zero & size;
     final Paint paint = Paint();
     canvas.drawRect(bounds, paint..color = AstrRoles.ink);
@@ -37,15 +63,18 @@ class SkyMapPainter extends CustomPainter {
       ..save()
       ..clipRect(bounds);
     _skyGlow(canvas, view, frame, bounds);
+    _milkyWay(canvas, view, frame, bounds);
     _horizon(canvas, view, frame);
-    for (final MapEntry<String, double> entry in map.reveal.entries) {
-      final double alpha = entry.value;
-      if (alpha == 0) continue;
-      final SkyPattern? pattern = map.catalogue.patterns[entry.key];
-      if (pattern == null) continue;
-      if (map.showArt) _art(canvas, view, frame, entry.key, alpha);
-      _boundary(canvas, view, frame, pattern.code, alpha);
-      _pattern(canvas, view, frame, pattern, alpha);
+    if (map.showArt) {
+      for (final MapEntry<String, double> entry in map.reveal.entries) {
+        final double alpha = entry.value;
+        if (alpha == 0) continue;
+        final SkyPattern? pattern = map.catalogue.patterns[entry.key];
+        if (pattern == null) continue;
+        _art(canvas, view, frame, entry.key, alpha);
+        _boundary(canvas, view, pattern.code, alpha);
+        _pattern(canvas, view, frame, pattern, alpha);
+      }
     }
     _stars(canvas, view, frame, bounds);
     _bodies(canvas, view, frame, bounds);
@@ -56,8 +85,8 @@ class SkyMapPainter extends CustomPainter {
   void _skyGlow(
       Canvas canvas, SkyProjection view, SkyFrame frame, Rect bounds) {
     final SkyVector forward = view.camera.forward;
-    final SkyVector horizontal =
-        forward - frame.zenith * forward.dot(frame.zenith);
+    final double altitude = forward.dot(frame.zenith);
+    final SkyVector horizontal = forward - frame.zenith * altitude;
     final SkyVector meridian =
         horizontal.dot(horizontal) < 1e-8 ? frame.north : horizontal.normalized;
     final Offset? horizon = view.project(meridian);
@@ -67,8 +96,83 @@ class SkyMapPainter extends CustomPainter {
     canvas.drawRect(
         bounds,
         Paint()
-          ..shader = ui.Gradient.radial(horizon, radius,
-              <Color>[AstrColors.deepSpace[800]!, AstrRoles.ink]));
+          ..shader = ui.Gradient.radial(horizon, radius, <Color>[
+            AstrColors.deepSpace[800]!.withValues(alpha: Mag.m2),
+            AstrColors.deepSpace[950]!.withValues(alpha: 0),
+          ]));
+  }
+
+  double _skyBrightness(SkyFrame frame, SkyVector direction) =>
+      frame.zenith.dot(direction) >= 0 ? Mag.m0 : Mag.m1;
+
+  void _milkyWay(
+      Canvas canvas, SkyProjection view, SkyFrame frame, Rect bounds) {
+    final ui.Image? texture = map.milkyWayTexture;
+    if (texture == null) return;
+    final double stepX = bounds.width / _skyColumns;
+    final double stepY = bounds.height / _skyRows;
+    for (int y = 0; y <= _skyRows; y++) {
+      for (int x = 0; x <= _skyColumns; x++) {
+        final SkyVector ray = view.ray(Offset(x * stepX, y * stepY));
+        final int index = y * (_skyColumns + 1) + x;
+        _skyU[index] = 0.5 - math.atan2(ray.y, ray.x) / (2 * math.pi);
+        _skyV[index] = 0.5 - math.asin(ray.z.clamp(-1.0, 1.0)) / math.pi;
+        final bool aboveHorizon = frame.zenith.dot(ray) >= 0;
+        final double gain =
+            ((_polarFadeEnd - ray.z.abs()) / (_polarFadeEnd - _polarFadeStart))
+                .clamp(0.0, 1.0);
+        // Equirectangular texels converge at the celestial poles. The Milky
+        // Way is clear of both caps, so taper faint background there.
+        _skyTintGrid[index] = gain == 1
+            ? (aboveHorizon ? _skyTint : _groundTint)
+            : AstrRoles.text
+                .withValues(alpha: gain * (aboveHorizon ? Mag.m1 : Mag.m2))
+                .toARGB32();
+      }
+    }
+
+    int vertex = 0;
+    final bool resized = _skyMeshSize != view.size;
+    _skyMeshSize = view.size;
+    void append(int x, int y, double referenceU) {
+      final int grid = y * (_skyColumns + 1) + x;
+      final int pixel = vertex * 2;
+      final double u = _skyU[grid];
+      // Sampling repeats in right ascension. Keep seam-crossing triangles
+      // local to the wrap so they don't pull in the opposite side of the sky.
+      _skyTexels[pixel] = (u - (u - referenceU).round()) * texture.width;
+      _skyTexels[pixel + 1] = _skyV[grid] * texture.height;
+      _skyColors[vertex] = _skyTintGrid[grid];
+      if (resized) {
+        _skyPoints[pixel] = x * stepX;
+        _skyPoints[pixel + 1] = y * stepY;
+      }
+      vertex++;
+    }
+
+    for (int y = 0; y < _skyRows; y++) {
+      for (int x = 0; x < _skyColumns; x++) {
+        final double referenceU = _skyU[y * (_skyColumns + 1) + x];
+        append(x, y, referenceU);
+        append(x + 1, y, referenceU);
+        append(x, y + 1, referenceU);
+        append(x + 1, y, referenceU);
+        append(x + 1, y + 1, referenceU);
+        append(x, y + 1, referenceU);
+      }
+    }
+    final ui.Vertices mesh = ui.Vertices.raw(
+        ui.VertexMode.triangles, _skyPoints,
+        textureCoordinates: _skyTexels, colors: _skyColors);
+    canvas.drawVertices(
+        mesh,
+        BlendMode.modulate,
+        Paint()
+          ..shader = ui.ImageShader(
+              texture, TileMode.repeated, TileMode.clamp, _identity)
+          ..filterQuality = FilterQuality.low
+          ..blendMode = BlendMode.plus);
+    mesh.dispose();
   }
 
   void _stars(Canvas canvas, SkyProjection view, SkyFrame frame, Rect bounds) {
@@ -79,10 +183,15 @@ class SkyMapPainter extends CustomPainter {
         map.magnitudeLimit - (view.fieldOfView / degrees / 10).clamp(0.0, 3.5);
     final double cap = math.cos(view.capRadius + 0.035);
     final double maxMagnitude = map.magnitudeLimit;
+    final List<Color> colors = <Color>[
+      AstrRoles.accentInk,
+      AstrRoles.text,
+      AstrColors.sodiumAirglow[100]!,
+    ];
+    final Paint light = Paint();
     for (final SkyStar star in map.stars) {
       if (star.magnitude > maxMagnitude ||
-          view.camera.forward.dot(star.direction) < cap ||
-          frame.zenith.dot(star.direction) < 0) {
+          view.camera.forward.dot(star.direction) < cap) {
         continue;
       }
       final Offset? point = view.project(star.direction);
@@ -96,35 +205,66 @@ class SkyMapPainter extends CustomPainter {
         }
       }
       final int brightness =
-          ((maxMagnitude - star.magnitude) * 0.63).floor().clamp(0, 4);
+          (4.6 - (star.magnitude - (maxMagnitude - 6.5) * 0.12) * 0.61)
+              .floor()
+              .clamp(0, 4);
       final int tint = star.colour < 0.39
           ? 0
           : star.colour < 0.88
               ? 1
               : 2;
-      final int bin = brightness * 3 + tint;
+      final double altitudeGain = _skyBrightness(frame, star.direction);
+      final int bin = brightness * 3 + tint + (altitudeGain < 1 ? 15 : 0);
       final int n = _length[bin];
-      if (n + 1 >= _pointBatches[bin].length) continue;
-      _pointBatches[bin][n] = point.dx;
-      _pointBatches[bin][n + 1] = point.dy;
+      Float32List batch = _pointBatches[bin];
+      if (n == batch.length) {
+        if (n == 32768) continue;
+        batch = _pointBatches[bin] = Float32List(n * 2)..setRange(0, n, batch);
+      }
+      batch[n] = point.dx;
+      batch[n + 1] = point.dy;
       _length[bin] += 2;
+      final double constellation = _constellationStars[star] ?? 0;
+      if (star.magnitude < 3.2 || constellation > 0) {
+        final double brightness =
+            ((3.2 - star.magnitude) / 4.2).clamp(0.0, 1.0);
+        _glow(
+            canvas,
+            light,
+            point,
+            AstrSpace.f3 +
+                AstrSpace.f8 * brightness +
+                AstrSpace.f3 * constellation,
+            colors[tint],
+            (Mag.m1 * brightness + Mag.m2 * constellation).clamp(0, 1) *
+                altitudeGain);
+      }
     }
     final Paint paint = Paint()..strokeCap = StrokeCap.round;
-    final List<Color> colors = <Color>[
-      AstrRoles.accentInk,
-      AstrRoles.text,
-      Color.lerp(AstrRoles.text, AstrRoles.error, Mag.m5)!
-    ];
-    const List<double> width = <double>[1, 1, 1.35, 2, 2.8];
+    const List<double> width = <double>[1, 1, 1.35, 2.25, 3.5];
     const List<double> alpha = <double>[0.26, 0.45, 0.64, 0.82, 1];
     for (int bin = 0; bin < _length.length; bin++) {
       if (_length[bin] == 0) continue;
-      final int level = bin ~/ 3;
+      final int level = (bin % 15) ~/ 3;
       paint
         ..strokeWidth = width[level]
-        ..color = colors[bin % 3].withValues(alpha: alpha[level]);
+        ..color = colors[bin % 3]
+            .withValues(alpha: alpha[level] * (bin >= 15 ? Mag.m1 : Mag.m0));
       canvas.drawRawPoints(ui.PointMode.points,
           Float32List.sublistView(_pointBatches[bin], 0, _length[bin]), paint);
+    }
+    for (final MapEntry<SkyStar, double> member
+        in _constellationStars.entries) {
+      final Offset? point = view.project(member.key.direction);
+      if (point == null || !bounds.contains(point)) continue;
+      canvas.drawCircle(
+          point,
+          AstrSpace.f2,
+          light
+            ..shader = null
+            ..color = AstrRoles.accentInk.withValues(
+                alpha: member.value *
+                    _skyBrightness(frame, member.key.direction)));
     }
     names.sort((({SkyStar star, Offset at, String name}) a,
         ({SkyStar star, Offset at, String name}) b) {
@@ -134,20 +274,24 @@ class SkyMapPainter extends CustomPainter {
     });
     final List<Rect> occupied = <Rect>[
       ..._reservedLabels,
-      for (final SkyVector direction in map.bodies.values)
-        if (frame.zenith.dot(direction) >= 0)
-          if (view.project(direction) case final Offset point)
-            Rect.fromCenter(
-                center: point + const Offset(0, AstrSpace.f8),
-                width: AstrSpace.f55,
-                height: AstrSpace.f21),
+      for (final MapEntry<CelestialBody, SkyVector> body in map.bodies.entries)
+        if (view.project(body.value) case final Offset point)
+          Rect.fromCenter(
+              center:
+                  point + Offset(0, _bodyRadius(view, body.key) + AstrSpace.f8),
+              width: AstrSpace.f55,
+              height: AstrSpace.f21),
     ];
+    final Rect labelBounds = _labelBounds(view.size);
     for (final ({SkyStar star, Offset at, String name}) candidate
         in names.take(240)) {
-      final TextPainter label = _label(candidate.name, AstrRoles.text);
+      final TextPainter label = _label(
+          candidate.name,
+          AstrRoles.text.withValues(
+              alpha: _skyBrightness(frame, candidate.star.direction)));
       final Offset at = candidate.at + const Offset(AstrSpace.f5, AstrSpace.f3);
       final Rect area = (at & label.size).inflate(AstrSpace.f3);
-      if (area.intersect(bounds) != area || occupied.any(area.overlaps)) {
+      if (area.intersect(labelBounds) != area || occupied.any(area.overlaps)) {
         continue;
       }
       occupied.add(area);
@@ -156,17 +300,15 @@ class SkyMapPainter extends CustomPainter {
     }
   }
 
-  void _boundary(Canvas canvas, SkyProjection view, SkyFrame frame, String code,
-      double opacity) {
+  void _boundary(
+      Canvas canvas, SkyProjection view, String code, double opacity) {
     final Rect bounds = (Offset.zero & view.size).inflate(AstrSpace.f5);
     final Paint paint = Paint()
-      ..color = AstrRoles.error.withValues(alpha: Mag.m4 * opacity)
+      ..color = AstrRoles.error.withValues(alpha: Mag.m7 * opacity)
       ..strokeWidth = AstrSpace.f1;
     double gap = 0;
     for (final (SkyVector a, SkyVector b) in map.catalogue.edges(code)) {
-      if (frame.zenith.dot(a) < 0 ||
-          frame.zenith.dot(b) < 0 ||
-          view.camera.forward.dot(a) < -0.55 ||
+      if (view.camera.forward.dot(a) < -0.55 ||
           view.camera.forward.dot(b) < -0.55) {
         continue;
       }
@@ -194,42 +336,78 @@ class SkyMapPainter extends CustomPainter {
 
   void _pattern(Canvas canvas, SkyProjection view, SkyFrame frame,
       SkyPattern pattern, double alpha) {
-    final Paint line = Paint()
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = AstrSpace.f1;
     SkyVector centroid = const SkyVector(0, 0, 0);
     int count = 0;
-    final double reveal = Curves.easeInOut.transform(math.min(1, alpha * 1.6));
+    final Path main = Path();
+    final Path secondary = Path();
     for (final List<dynamic> group in pattern.lines) {
-      final bool thin = group.first == 'thin';
-      line.color = AstrRoles.accentInk
-          .withValues(alpha: alpha * (thin ? Mag.m4 : Mag.m2));
+      final Path path = group.first == 'thin' ? secondary : main;
       SkyVector? prior;
+      int edge = 0;
       for (final int hip in group.whereType<int>()) {
-        final SkyVector? position = map.catalogue.bright[hip]?.direction;
-        if (position == null) {
+        final SkyStar? star = map.catalogue.bright[hip];
+        if (star == null) {
           prior = null;
           continue;
         }
+        final SkyVector position = star.direction;
         centroid = centroid + position;
         count++;
+        final double stagger = 0.12 + 0.1 * (edge % 4);
+        final double reveal = Curves.easeInOut
+            .transform(((alpha - stagger) / 0.55).clamp(0.0, 1.0));
+        final double shine = Curves.easeOut.transform(
+            ((alpha - (prior == null ? 0 : stagger + 0.24)) / 0.38)
+                .clamp(0.0, 1.0));
+        _constellationStars.update(
+            star, (double value) => math.max(value, shine),
+            ifAbsent: () => shine);
         if (prior != null) {
-          final SkyVector end =
-              (prior * (1 - reveal) + position * reveal).normalized;
-          _arc(canvas, view, prior, end, line, frame.zenith, gap: true);
+          if (reveal > 0) _arc(path, view, prior, position, reveal, gap: true);
+          edge++;
         }
         prior = position;
       }
     }
     if (count == 0) return;
     final SkyVector direction = centroid.normalized;
+    final double brightness = _skyBrightness(frame, direction);
+    final Paint line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = AstrSpace.f3
+      ..color =
+          AstrRoles.accentInk.withValues(alpha: alpha * brightness * Mag.m3)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, AstrSpace.f2);
+    canvas.drawPath(main, line);
+    line
+      ..strokeWidth = AstrSpace.f1
+      ..maskFilter = null;
+    canvas
+      ..drawPath(
+          main,
+          line
+            ..color = AstrRoles.accentInk
+                .withValues(alpha: alpha * brightness * Mag.m1))
+      ..drawPath(
+          secondary,
+          line
+            ..color = AstrRoles.accentInk
+                .withValues(alpha: alpha * brightness * Mag.m3));
     final Offset? at = view.project(direction);
+    final double labelOpacity = ((alpha - 0.3) / 0.5).clamp(0, 1);
     if (at != null &&
         (Offset.zero & view.size).contains(at) &&
-        frame.zenith.dot(direction) > 0 &&
-        alpha > 0.42) {
-      _text(canvas, pattern.name, at + const Offset(0, AstrSpace.f13),
-          AstrRoles.accentInk);
+        labelOpacity > 0) {
+      _text(
+          canvas,
+          pattern.name.toUpperCase(),
+          at + const Offset(0, AstrSpace.f13),
+          AstrRoles.accentInk
+              .withValues(alpha: brightness * labelOpacity * Mag.m1),
+          _labelBounds(view.size),
+          pattern: true);
     }
   }
 
@@ -251,8 +429,7 @@ class SkyMapPainter extends CustomPainter {
         final double u = x / subdivisions;
         final double v = y / subdivisions;
         final SkyVector direction = art.direction(u, v);
-        final Offset? projected = frame.zenith.dot(direction) >= 0 &&
-                view.camera.forward.dot(direction) > -0.55
+        final Offset? projected = view.camera.forward.dot(direction) > -0.55
             ? view.project(direction)
             : null;
         points.add(projected);
@@ -281,14 +458,13 @@ class SkyMapPainter extends CustomPainter {
     if (vertices.isEmpty) return;
     final ui.Vertices mesh = ui.Vertices(ui.VertexMode.triangles, vertices,
         textureCoordinates: texels);
-    final double intensity = alpha * zoomFade * 0.68;
+    final double intensity = Curves.easeIn.transform(alpha) *
+        zoomFade *
+        _skyBrightness(frame, art.direction(0.5, 0.5)) *
+        Mag.m3;
     final Paint paint = Paint()
-      ..shader = ui.ImageShader(
-          image,
-          TileMode.clamp,
-          TileMode.clamp,
-          Float64List.fromList(
-              <double>[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]))
+      ..shader =
+          ui.ImageShader(image, TileMode.clamp, TileMode.clamp, _identity)
       ..filterQuality = FilterQuality.low
       ..blendMode = BlendMode.plus
       ..colorFilter = ColorFilter.matrix(<double>[
@@ -317,70 +493,88 @@ class SkyMapPainter extends CustomPainter {
     mesh.dispose();
   }
 
-  void _arc(Canvas canvas, SkyProjection view, SkyVector a, SkyVector b,
-      Paint paint, SkyVector? horizon,
+  void _arc(
+      Path path, SkyProjection view, SkyVector a, SkyVector b, double reveal,
       {bool gap = false}) {
     Offset? previous;
     for (int i = 0; i <= 8; i++) {
-      final double progress = i / 8;
+      final double progress = reveal * i / 8;
       final double t = gap ? 0.035 + progress * 0.93 : progress;
       final SkyVector position = (a * (1 - t) + b * t).normalized;
-      final Offset? projected =
-          (horizon == null || horizon.dot(position) >= 0) &&
-                  view.camera.forward.dot(position) > -0.55
-              ? view.project(position)
-              : null;
-      if (projected != null && previous != null) {
-        canvas.drawLine(previous, projected, paint);
+      final Offset? projected = view.camera.forward.dot(position) > -0.55
+          ? view.project(position)
+          : null;
+      if (projected != null) {
+        if (previous == null) {
+          path.moveTo(projected.dx, projected.dy);
+        } else {
+          path.lineTo(projected.dx, projected.dy);
+        }
       }
       previous = projected;
     }
   }
 
   void _horizon(Canvas canvas, SkyProjection view, SkyFrame frame) {
+    final double altitude =
+        math.asin(view.camera.forward.dot(frame.zenith).clamp(-1.0, 1.0));
+    if (altitude.abs() > view.capRadius + 5 * degrees) return;
     final Paint paint = Paint()
       ..color = AstrRoles.hairStrong
-      ..strokeWidth = AstrSpace.f1;
+      ..strokeWidth = AstrSpace.f1
+      ..style = PaintingStyle.stroke;
     SkyVector at(double az) =>
         frame.toSky(SkyVector(math.sin(az), math.cos(az), 0));
+    final Path path = Path();
     for (int i = 0; i < 72; i++) {
-      _arc(canvas, view, at(i * 5 * degrees), at((i + 1) * 5 * degrees), paint,
-          null);
+      _arc(path, view, at(i * 5 * degrees), at((i + 1) * 5 * degrees), 1);
     }
+    canvas.drawPath(path, paint);
+    final Rect labelBounds = _labelBounds(view.size);
     const List<String> directions = <String>['N', 'E', 'S', 'W'];
     for (int i = 0; i < directions.length; i++) {
       final SkyVector direction = at(i * math.pi / 2);
       final Offset? point = view.project(direction);
       if (point != null && (Offset.zero & view.size).contains(point)) {
         _text(canvas, directions[i], point + const Offset(0, AstrSpace.f13),
-            AstrRoles.muted);
+            AstrRoles.muted, labelBounds);
       }
     }
   }
 
   void _bodies(Canvas canvas, SkyProjection view, SkyFrame frame, Rect bounds) {
-    final Paint paint = Paint();
     final List<Rect> labels = <Rect>[..._reservedLabels];
+    final Rect labelBounds = _labelBounds(view.size);
     for (final MapEntry<CelestialBody, SkyVector> entry in map.bodies.entries) {
-      if (frame.zenith.dot(entry.value) < 0) continue;
-      final Offset? point = view.project(entry.value);
-      if (point == null || !bounds.contains(point)) continue;
       final CelestialBody body = entry.key;
-      final double radius = switch (body) {
-        CelestialBody.sun || CelestialBody.moon => AstrSpace.f5,
-        CelestialBody.venus || CelestialBody.jupiter => AstrSpace.f3,
-        _ => AstrSpace.f2,
-      };
+      final double radius = _bodyRadius(view, body);
+      final Offset? point = view.project(entry.value);
+      if (point == null || !bounds.inflate(radius).contains(point)) continue;
+      final double brightness = _skyBrightness(frame, entry.value);
       final Color color = switch (body) {
-        CelestialBody.sun ||
-        CelestialBody.mars =>
-          Color.lerp(AstrRoles.text, AstrRoles.error, Mag.m1)!,
+        CelestialBody.sun => AstrColors.sodiumAirglow[50]!,
+        CelestialBody.moon => AstrRoles.text,
+        CelestialBody.mars => AstrColors.oxygenAirglow[200]!,
         _ => AstrRoles.accentInk,
       };
-      canvas
-        ..drawCircle(point, radius + AstrSpace.f3,
-            paint..color = color.withValues(alpha: Mag.m4))
-        ..drawCircle(point, radius, paint..color = color);
+      final double bloom = switch (body) {
+        CelestialBody.sun => Mag.m0,
+        CelestialBody.moon => Mag.m2 * (map.moonIllumination ?? 1),
+        _ => Mag.m2,
+      };
+      _glow(
+          canvas,
+          Paint(),
+          point,
+          body == CelestialBody.sun ? radius * 2.8 : radius + AstrSpace.f5,
+          color,
+          brightness * bloom);
+      if (body == CelestialBody.moon) {
+        _moon(canvas, view, point, entry.value, radius, brightness);
+      } else {
+        canvas.drawCircle(point, radius,
+            Paint()..color = color.withValues(alpha: brightness));
+      }
       if (body == CelestialBody.saturn) {
         canvas.drawOval(
             Rect.fromCenter(
@@ -390,17 +584,110 @@ class SkyMapPainter extends CustomPainter {
               ..color = color);
       }
       final Offset at = point + Offset(0, radius + AstrSpace.f8);
-      final TextPainter label = _label(body.displayName, AstrRoles.text);
+      final TextPainter label = _label(
+          body.displayName, AstrRoles.text.withValues(alpha: brightness));
       final Rect area =
           Rect.fromCenter(center: at, width: label.width, height: label.height)
               .inflate(AstrSpace.f2);
-      if (area.intersect(bounds) == area &&
+      if (area.intersect(labelBounds) == area &&
           (map.selectedBody == body || !labels.any(area.overlaps))) {
         label.paint(
             canvas, area.center - Offset(label.width / 2, label.height / 2));
         labels.add(area);
       }
     }
+  }
+
+  double _bodyRadius(SkyProjection view, CelestialBody body) {
+    final double minimum = switch (body) {
+      CelestialBody.sun => AstrSpace.f13,
+      CelestialBody.moon => AstrSpace.f8,
+      CelestialBody.venus || CelestialBody.jupiter => AstrSpace.f3,
+      _ => AstrSpace.f2,
+    };
+    final double angularRadius = map.bodyAngularRadii[body] ?? 0;
+    return (2 * view.scale * math.tan(angularRadius / 2))
+        .clamp(minimum, AstrSpace.f144);
+  }
+
+  void _moon(Canvas canvas, SkyProjection view, Offset point,
+      SkyVector direction, double radius, double brightness) {
+    final Rect disk = Rect.fromCircle(center: point, radius: radius);
+    final double? phase = map.moonIllumination;
+    final ui.Image? texture = map.moonTexture;
+    canvas.drawCircle(
+        point,
+        radius,
+        Paint()
+          ..color = Color.lerp(AstrRoles.ink, AstrRoles.text, Mag.m5)!
+              .withValues(alpha: brightness));
+    if (phase != null && phase <= 0.001) return;
+    canvas
+      ..save()
+      ..clipPath(Path()..addOval(disk));
+    final SkyVector? sun = map.bodies[CelestialBody.sun];
+    if (phase != null && sun != null && phase < 0.999) {
+      final SkyVector tangent = sun - direction * sun.dot(direction);
+      final Offset? towardSun =
+          view.project((direction + tangent * 0.01).normalized);
+      final double angle =
+          towardSun == null ? 0 : (towardSun - point).direction;
+      final double terminator = (1 - 2 * phase.clamp(0.0, 1.0)) * radius;
+      final double control = terminator * 4 / 3;
+      final Path illuminated = Path()
+        ..arcTo(Rect.fromCircle(center: Offset.zero, radius: radius),
+            -math.pi / 2, math.pi, true)
+        ..cubicTo(control, radius, control, -radius, 0, -radius)
+        ..close();
+      final Matrix4 rotation = Matrix4.identity()
+        ..setEntry(0, 0, math.cos(angle))
+        ..setEntry(0, 1, -math.sin(angle))
+        ..setEntry(1, 0, math.sin(angle))
+        ..setEntry(1, 1, math.cos(angle))
+        ..setEntry(0, 3, point.dx)
+        ..setEntry(1, 3, point.dy);
+      canvas.clipPath(illuminated.transform(rotation.storage));
+    }
+    if (texture == null) {
+      canvas.drawCircle(point, radius,
+          Paint()..color = AstrRoles.text.withValues(alpha: brightness));
+    } else {
+      final SkyVector north = SkyVector.up - direction * direction.z;
+      final Offset? towardNorth =
+          view.project((direction + north * 0.01).normalized);
+      if (towardNorth != null && (towardNorth - point).distanceSquared > 1e-8) {
+        canvas
+          ..translate(point.dx, point.dy)
+          ..rotate((towardNorth - point).direction + math.pi / 2)
+          ..translate(-point.dx, -point.dy);
+      }
+      canvas.drawImageRect(
+          texture,
+          Rect.fromLTWH(
+              0, 0, texture.width.toDouble(), texture.height.toDouble()),
+          disk,
+          Paint()
+            ..filterQuality = FilterQuality.medium
+            ..color = AstrRoles.text.withValues(alpha: brightness));
+    }
+    canvas.restore();
+  }
+
+  void _glow(Canvas canvas, Paint paint, Offset point, double radius,
+      Color color, double brightness) {
+    canvas.drawCircle(
+        point,
+        radius,
+        paint
+          ..shader = ui.Gradient.radial(point, radius, <Color>[
+            color.withValues(alpha: brightness),
+            color.withValues(alpha: brightness * Mag.m2),
+            color.withValues(alpha: 0),
+          ], const <double>[
+            0.12,
+            0.43,
+            1
+          ]));
   }
 
   void _target(Canvas canvas, SkyProjection view, Rect bounds) {
@@ -431,27 +718,38 @@ class SkyMapPainter extends CustomPainter {
       ..drawLine(tip, base - perpendicular * AstrSpace.f5, paint);
   }
 
-  void _text(Canvas canvas, String value, Offset at, Color color) {
-    final TextPainter label = _label(value, color);
+  void _text(Canvas canvas, String value, Offset at, Color color, Rect clip,
+      {bool pattern = false}) {
+    final TextPainter label = _label(value, color, pattern: pattern);
     final Rect bounds =
         Rect.fromCenter(center: at, width: label.width, height: label.height);
     final Rect reserved = bounds.inflate(AstrSpace.f3);
-    if (_reservedLabels.any(reserved.overlaps)) return;
+    if (reserved.intersect(clip) != reserved ||
+        _reservedLabels.any(reserved.overlaps)) {
+      return;
+    }
     _reservedLabels.add(reserved);
     label.paint(canvas, bounds.topLeft);
   }
 
-  TextPainter _label(String value, Color color) {
-    final TextPainter? cached = _labels.remove(value);
-    if (cached != null) return _labels[value] = cached;
+  TextPainter _label(String value, Color color, {bool pattern = false}) {
+    final ({String text, Color color, bool pattern}) key =
+        (text: value, color: color, pattern: pattern);
+    final TextPainter? cached = _labels.remove(key);
+    if (cached != null) return _labels[key] = cached;
     if (_labels.length >= 300) _labels.remove(_labels.keys.first)?.dispose();
-    return _labels[value] = TextPainter(
+    return _labels[key] = TextPainter(
         text: TextSpan(
-            text: value, style: AstrText.labelSm.copyWith(color: color)),
+            text: value,
+            style: pattern
+                ? AstrText.labelMd
+                    .copyWith(color: color, letterSpacing: AstrSpace.f2)
+                : AstrText.labelSm.copyWith(color: color)),
         textDirection: TextDirection.ltr)
       ..layout();
   }
 
   @override
-  bool shouldRepaint(SkyMapPainter oldDelegate) => oldDelegate.map != map;
+  bool shouldRepaint(SkyMapPainter oldDelegate) =>
+      oldDelegate.map != map || oldDelegate.labelInsets != labelInsets;
 }

@@ -49,7 +49,11 @@ class SkyMapController extends ChangeNotifier {
   SkyCamera? _devicePose;
   SkyCamera? _gestureCamera;
   SkyVector? _gestureAnchor;
+  final Set<int> _pointers = <int>{};
   bool _pinching = false;
+  bool _followRequested = false;
+  bool _poseAccurate = false;
+  double heading = 0;
   double _gestureFov = 62 * degrees;
   ui.Size size = ui.Size.zero;
   double fov = 62 * degrees;
@@ -65,6 +69,10 @@ class SkyMapController extends ChangeNotifier {
   SkyStar? selected;
   CelestialBody? selectedBody;
   Map<CelestialBody, SkyVector> bodies = <CelestialBody, SkyVector>{};
+  Map<CelestialBody, double> bodyAngularRadii = <CelestialBody, double>{};
+  double? moonIllumination;
+  ui.Image? moonTexture;
+  ui.Image? milkyWayTexture;
   SkyVector? get targetDirection => bodies[selectedBody] ?? selected?.direction;
   String? selectedPattern;
   bool _lock = false;
@@ -112,8 +120,14 @@ class SkyMapController extends ChangeNotifier {
     invalidate();
   }
 
-  void updateBodies(Map<CelestialBody, SkyVector> positions) {
+  void updateBodies(
+    Map<CelestialBody, SkyVector> positions, {
+    Map<CelestialBody, double> angularRadii = const <CelestialBody, double>{},
+    double? illumination,
+  }) {
     bodies = positions;
+    bodyAngularRadii = angularRadii;
+    moonIllumination = illumination;
     final SkyVector? target = targetDirection;
     if (_lock && target != null) _center(target);
     invalidate();
@@ -127,6 +141,11 @@ class SkyMapController extends ChangeNotifier {
 
   void updatePose(SkyCamera pose, {required bool accurate}) {
     _devicePose = pose;
+    _poseAccurate = accurate;
+    if (_followRequested && accurate) {
+      follow();
+      return;
+    }
     final double altitude = pose.forward.z;
     if (following) {
       camera = pose;
@@ -136,13 +155,13 @@ class SkyMapController extends ChangeNotifier {
         _armed = true;
         _raised = null;
       }
-      if (altitude >= 0.38 && _armed && accurate) {
+      if (altitude >= 0.38 && _armed && accurate && _pointers.isEmpty) {
         final DateTime now = DateTime.now();
         _raised ??= now;
         if (now.difference(_raised!) >= const Duration(milliseconds: 180)) {
           follow();
         }
-      } else if (altitude < 0.30) {
+      } else if (altitude < 0.30 || !accurate || _pointers.isNotEmpty) {
         _raised = null;
       }
       if (pointing == Pointing.manual || pointing == Pointing.unavailable) {
@@ -153,19 +172,22 @@ class SkyMapController extends ChangeNotifier {
 
   void noPose() {
     _devicePose = null;
+    _poseAccurate = false;
     _setPointing(Pointing.unavailable);
   }
 
   void follow() {
     final SkyCamera? pose = _devicePose;
-    if (pose == null) return;
+    _followRequested = pose == null || !_poseAccurate;
+    if (_followRequested) return;
     _lock = false;
-    camera = pose;
+    camera = pose!;
     _setPointing(Pointing.following);
     invalidate();
   }
 
   void leaveFollow() {
+    _followRequested = false;
     _armed = false;
     _raised = null;
     _setPointing(_devicePose == null ? Pointing.manual : Pointing.ready);
@@ -177,10 +199,19 @@ class SkyMapController extends ChangeNotifier {
     controls();
   }
 
+  void pointerDown(int pointer) {
+    _pointers.add(pointer);
+    if (_pointers.length > 1) _pinching = true;
+  }
+
+  void pointerUp(int pointer) {
+    _pointers.remove(pointer);
+    if (_pointers.isEmpty) _pinching = false;
+  }
+
   void startGesture(ui.Offset position) {
     if (size.isEmpty) return;
     _gestureCamera = camera;
-    _pinching = false;
     _gestureFov = fov;
     _gestureAnchor = SkyProjection(camera, size, fov).ray(position);
   }
@@ -189,9 +220,12 @@ class SkyMapController extends ChangeNotifier {
     final SkyCamera? original = _gestureCamera;
     final SkyVector? anchor = _gestureAnchor;
     if (original == null || anchor == null) return;
-    fov = (_gestureFov / scale).clamp(0.08 * degrees, 115 * degrees);
-    if (pointers > 1) _pinching = true;
-    if (pointers == 1 && !_pinching) {
+    if (pointers == 1 && _pinching) return;
+    if (pointers > 1 && _pointers.isNotEmpty) _pinching = true;
+    if (pointers != 1 && scale.isFinite && scale > 0) {
+      fov = (_gestureFov / scale).clamp(0.08 * degrees, 115 * degrees);
+    }
+    if (pointers == 1) {
       if (following) leaveFollow();
       _lock = false;
     }
@@ -211,13 +245,11 @@ class SkyMapController extends ChangeNotifier {
 
   void select(ui.Offset point) {
     final SkyProjection? view = projection;
-    final SkyFrame? current = frame;
-    if (view == null || current == null) return;
+    if (view == null) return;
     SkyStar? nearest;
     CelestialBody? nearestBody;
     double score = 324;
     for (final MapEntry<CelestialBody, SkyVector> entry in bodies.entries) {
-      if (current.zenith.dot(entry.value) < 0) continue;
       final ui.Offset? pixel = view.project(entry.value);
       if (pixel == null) continue;
       final double distance = (point - pixel).distanceSquared;
@@ -236,10 +268,7 @@ class SkyMapController extends ChangeNotifier {
       return;
     }
     for (final SkyStar star in stars) {
-      if (star.magnitude > magnitudeLimit ||
-          current.zenith.dot(star.direction) < 0) {
-        continue;
-      }
+      if (star.magnitude > magnitudeLimit) continue;
       final ui.Offset? pixel = view.project(star.direction);
       if (pixel == null) continue;
       final double distance =
@@ -253,9 +282,7 @@ class SkyMapController extends ChangeNotifier {
     selected = nearest;
     selectedBody = null;
     final SkyVector ray = view.ray(point);
-    selectedPattern = nearest == null && current.zenith.dot(ray) >= 0
-        ? catalogue.constellation(ray)
-        : null;
+    selectedPattern = nearest == null ? catalogue.constellation(ray) : null;
     controls();
     invalidate();
   }
@@ -298,7 +325,11 @@ class SkyMapController extends ChangeNotifier {
       return;
     }
 
-    final String? code = _focusAt(view);
+    final SkyVector direction = camera.forward;
+    if (direction.x * direction.x + direction.y * direction.y > 0.01) {
+      heading = math.atan2(direction.x, direction.y);
+    }
+    final String? code = showArt ? _focusAt(view) : null;
     if (code != _nextFocus) {
       _nextFocus = code;
       _nextSince = stamp;
@@ -309,13 +340,13 @@ class SkyMapController extends ChangeNotifier {
     }
 
     final double step = animate
-        ? ((stamp - (_previousFrame ?? stamp)).inMicroseconds / 360000)
-            .clamp(0.0, 1.0)
+        ? ((stamp - (_previousFrame ?? stamp)).inMicroseconds / 400000)
+            .clamp(0.0, 0.125)
         : 1;
     _previousFrame = stamp;
     final Set<String> active = <String>{
-      if (focus != null) focus!,
-      if (selectedPattern != null) selectedPattern!,
+      if (showArt && focus != null) focus!,
+      if (showArt && selectedPattern != null) selectedPattern!,
     };
     if (active.contains('Pup') || active.contains('Vel')) active.add('Car');
     if (active.contains('Ser')) active.add('Oph');
@@ -340,10 +371,6 @@ class SkyMapController extends ChangeNotifier {
   }
 
   String? _focusAt(SkyProjection view) {
-    final SkyFrame? current = frame;
-    if (current == null || current.zenith.dot(view.camera.forward) < 0) {
-      return null;
-    }
     final Set<String> codes = <String>{};
     for (final double x in <double>[-5, 5]) {
       for (final double y in <double>[-5, 5]) {
@@ -385,11 +412,8 @@ class SkyMapController extends ChangeNotifier {
       _gaiaWanted = <int>{};
       return;
     }
-    final SkyVector zenith = frame!.zenith;
     final Set<int> cells = <int>{};
-    void add(SkyVector ray) {
-      if (zenith.dot(ray) >= 0) cells.add(GaiaSkyTiles.tileFor(ray));
-    }
+    void add(SkyVector ray) => cells.add(GaiaSkyTiles.tileFor(ray));
 
     add(view.camera.forward);
     for (int y = 0; y <= 4; y++) {
@@ -493,6 +517,33 @@ class SkyMapController extends ChangeNotifier {
     }
   }
 
+  Future<void> loadSkyTextures() async {
+    await Future.wait(<Future<void>>[
+      _loadTexture(
+          'milky_way.jpg', (ui.Image image) => milkyWayTexture = image),
+      _loadTexture('moon_disc.webp', (ui.Image image) => moonTexture = image),
+    ]);
+  }
+
+  Future<void> _loadTexture(
+      String filename, void Function(ui.Image image) assign) async {
+    try {
+      final ui.Image image = await SkyCatalogue.loadTexture(bundle, filename);
+      if (_disposed) {
+        image.dispose();
+        return;
+      }
+      assign(image);
+      invalidate();
+    } on Exception catch (error) {
+      debugPrint('Sky map texture $filename: $error');
+      // AssetBundle reports missing resources as FlutterError.
+      // ignore: avoid_catching_errors
+    } on FlutterError catch (error) {
+      debugPrint('Sky map texture $filename: $error');
+    }
+  }
+
   @override
   void dispose() {
     _disposed = true;
@@ -504,6 +555,8 @@ class SkyMapController extends ChangeNotifier {
     for (final ui.Image image in images.values) {
       image.dispose();
     }
+    moonTexture?.dispose();
+    milkyWayTexture?.dispose();
     super.dispose();
   }
 }
