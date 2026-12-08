@@ -7,6 +7,14 @@ Everything is expressed in natural units: 1.0 is the natural zenith sky brightne
   r       artificial brightness / natural brightness (the Astr zone quantity, see astr_zone.py)
   b_moon  scattered moonlight / natural brightness
   total   1 + r + b_moon
+
+Aerosols (proposal, see the spec): an hour may carry aerosol_loss, the limiting-magnitude loss from aerosol
+optical depth above AOD_REFERENCE. It lowers nelm only; the sky brightness (sqm) is never dimmed by extinction.
+Each hour dict therefore has these extra keys:
+  aerosol_loss  limiting-magnitude loss in mag (0 when there is none)
+  r_eq          transparency-equivalent total ratio: what r_art + b_moon would have to be for the sky to give this
+                nelm. Equal to r_art + b_moon exactly when aerosol_loss is 0. Bookkeeping, not light.
+nelm already includes aerosol_loss.
 """
 
 import math
@@ -23,6 +31,10 @@ WINDOW_SHARE_MIN = 0.618       # share of the dark hours a best window must cove
 LOSS_NOTICEABLE_MAG = 0.25     # limiting-magnitude loss below which a cause is not worth naming
 STAR_COUNT_SLOPE = 0.48        # d log10 N / d m, from commonly cited all-sky counts (unverified)
 SUN_ALTITUDE_DARK = -18.0      # degrees, astronomical night
+
+# --- Aerosols (AOD at 550 nm) ---
+AOD_REFERENCE = 0.05           # proposal: clean-air reference atmosphere and the missing-data default; not a typical value
+AOD_TESTED_MAX = 0.5           # proposal (unverified): above this the Krisciunas-Schaefer fit and the haze response are not trusted
 
 # --- Extinction (k_V in mag per airmass) ---
 RAYLEIGH_K_SEA_LEVEL = 0.1057  # 1.0857 * 0.0973 (unverified individually)
@@ -89,19 +101,36 @@ def sqm_effective(r_art, b_moon=0.0, b_twilight=0.0):
     return REFERENCE_SQM - 2.5 * math.log10(1.0 + max(r_art, 0.0) + max(b_moon, 0.0) + max(b_twilight, 0.0))
 
 
+def aerosol_loss_mag(aod550):
+    """Limiting-magnitude loss at the zenith from aerosol above AOD_REFERENCE: TAU_TO_K * (AOD - ref), 0 below it."""
+    return TAU_TO_K * max(aod550 - AOD_REFERENCE, 0.0)
+
+
+def sqm_from_nelm(nelm):
+    """Exact inverse of nelm_from_sqm: the sky brightness whose limiting magnitude is nelm."""
+    return 5.0 * (4.316 - math.log10(10.0 ** ((7.93 - nelm) / 5.0) - 1.0))
+
+
+def aerosol_in_tested_range(aod550):
+    """True when AOD is at or below AOD_TESTED_MAX (flagged, never clamped)."""
+    return aod550 <= AOD_TESTED_MAX
+
+
 def relative_star_count(nelm):
     """Number of naked-eye stars relative to a natural sky (NELM at 22.0 mag/arcsec^2)."""
     return 10.0 ** (STAR_COUNT_SLOPE * (nelm - nelm_from_sqm(REFERENCE_SQM)))
 
 
-def hour_quality(dark, cloud, r_art, b_moon):
-    """Per-hour values. cloud is a fraction 0..1. Returns a dict."""
+def hour_quality(dark, cloud, r_art, b_moon, aerosol_loss=0.0):
+    """Per-hour values. cloud is a fraction 0..1. aerosol_loss (mag) is taken off nelm only. Returns a dict."""
     sqm = sqm_effective(r_art, b_moon)
-    nelm = nelm_from_sqm(sqm)
+    nelm = nelm_from_sqm(sqm) - aerosol_loss
     usable = bool(dark) and cloud <= CLOUD_USABLE_MAX and nelm >= NELM_USABLE_MIN
     utility = (1.0 - cloud) * relative_star_count(nelm) if usable else 0.0
+    r_eq = r_art + b_moon if aerosol_loss == 0.0 else ratio_from_sqm(sqm_from_nelm(nelm))
     return {"dark": bool(dark), "cloud": cloud, "r_art": r_art, "b_moon": b_moon,
-            "sqm": sqm, "nelm": nelm, "usable": usable, "utility": utility}
+            "sqm": sqm, "nelm": nelm, "usable": usable, "utility": utility,
+            "aerosol_loss": aerosol_loss, "r_eq": r_eq}
 
 
 def best_window(hours, min_hours=MIN_WINDOW_HOURS):
@@ -153,12 +182,13 @@ def sky_state(cloud, r_art, r_eff):
 
 
 def window_state(hours, window):
-    """Sky state for a window: mean cloud, and mean total brightness (so a moon hour counts in luminance)."""
+    """Sky state for a window: mean cloud, and mean transparency-equivalent total ratio r_eq (so a moon hour counts
+    in luminance and a hazy hour counts as the equivalent brighter sky)."""
     start, end = window
     span = hours[start:end]
     cloud = sum(h["cloud"] for h in span) / len(span)
     r_art = sum(h["r_art"] for h in span) / len(span)
-    r_eff = sum(h["r_art"] + h["b_moon"] for h in span) / len(span)
+    r_eff = sum(h["r_eq"] for h in span) / len(span)
     return sky_state(cloud, r_art, r_eff)
 
 
@@ -184,7 +214,7 @@ def night_state(hours):
         return window_state(hours, window), window
     cloud = sum(h["cloud"] for h in dark) / len(dark)
     r_art = sum(h["r_art"] for h in dark) / len(dark)
-    r_eff = sum(h["r_art"] + h["b_moon"] for h in dark) / len(dark)
+    r_eff = sum(h["r_eq"] for h in dark) / len(dark)
     return sky_state(cloud, r_art, r_eff), None
 
 
@@ -192,28 +222,35 @@ def instant_state(hour):
     """State for the 'right now' chip. None when the Sun is not below -18 degrees (day or twilight)."""
     if not hour["dark"]:
         return None
-    return sky_state(hour["cloud"], hour["r_art"], hour["r_art"] + hour["b_moon"])
+    return sky_state(hour["cloud"], hour["r_art"], hour["r_eq"])
 
 
-def why(cloud, r_art, r_eff):
-    """What limits the sky: a dict with primary ('cloud', 'moon', 'light' or 'none') and the losses.
+def why(cloud, r_art, r_eff, aerosol_loss=0.0, r_eq=None):
+    """What limits the sky: a dict with primary ('cloud', 'haze', 'moon', 'light' or 'none') and the losses.
 
-    light_loss and moon_loss are limiting-magnitude losses in magnitudes: light pollution against a natural
-    sky, and the moon on top of the artificial sky. Cloud is named when it makes the state cloudy or caps it.
+    light_loss, moon_loss and haze_loss are limiting-magnitude losses in magnitudes: light pollution against a
+    natural sky, the moon on top of the artificial sky, and aerosol above AOD_REFERENCE (aerosol_loss).
+    Cloud is named when it makes the state cloudy or caps it, then haze (a loss of at least LOSS_NOTICEABLE_MAG
+    that is larger than both the moon and light losses), then moon, then light.
+    The state is evaluated with r_eq when given (transparency-equivalent ratio), else r_eff.
     """
-    state = sky_state(cloud, r_art, r_eff)
-    capped = state == "cloudy" or state != sky_state(0.0, r_art, r_eff)
+    r_state = r_eff if r_eq is None else r_eq
+    state = sky_state(cloud, r_art, r_state)
+    capped = state == "cloudy" or state != sky_state(0.0, r_art, r_state)
     nelm_natural = nelm_from_sqm(REFERENCE_SQM)
     nelm_art = nelm_from_sqm(sqm_effective(r_art))
     nelm_all = nelm_from_sqm(sqm_effective(r_eff))
     light_loss = nelm_natural - nelm_art
     moon_loss = nelm_art - nelm_all
+    haze_loss = aerosol_loss
     if capped:
         primary = "cloud"
+    elif haze_loss >= LOSS_NOTICEABLE_MAG and haze_loss > moon_loss and haze_loss > light_loss:
+        primary = "haze"
     elif moon_loss >= LOSS_NOTICEABLE_MAG and moon_loss > light_loss:
         primary = "moon"
     elif light_loss >= LOSS_NOTICEABLE_MAG:
         primary = "light"
     else:
         primary = "none"
-    return {"primary": primary, "light_loss": light_loss, "moon_loss": moon_loss}
+    return {"primary": primary, "light_loss": light_loss, "moon_loss": moon_loss, "haze_loss": haze_loss}
