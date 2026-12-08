@@ -347,6 +347,7 @@ class AstrGlassTile extends StatelessWidget {
     this.size = AstrTileSize.md,
     this.selected = false,
     this.round = false,
+    this.iconSize,
     this.onPressed,
   });
 
@@ -360,6 +361,9 @@ class AstrGlassTile extends StatelessWidget {
 
   /// A fully rounded tile (`.app-tile.is-round`), as the nav bar's centre action.
   final bool round;
+
+  /// The glyph's size; null is the tile edge times the golden minor.
+  final double? iconSize;
   final VoidCallback? onPressed;
 
   @override
@@ -411,7 +415,7 @@ class AstrGlassTile extends StatelessWidget {
                 ),
                 child: Icon(
                   icon,
-                  size: size.edge * AstrLayout.minor,
+                  size: iconSize ?? size.edge * AstrLayout.minor,
                   color: selected ? _ink : c,
                   shadows: selected
                       ? null

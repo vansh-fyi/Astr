@@ -683,21 +683,19 @@
 .app-navbar { position: relative; width: min(100%, var(--container-f377)); margin-inline: auto; }
 .app-navbar.is-bottom > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .app-navbar-items {
-  --nav-hit-slop: calc(var(--spacing-f55) - var(--spacing-f34));
-  --nav-spare: calc(100% - var(--spacing-f55) * 4);
-  --nav-clearance: clamp(var(--spacing-f55), var(--nav-spare), calc(var(--spacing-f89) - var(--nav-hit-slop)));
+  --nav-room: calc(100% - var(--spacing-f55) * 4);
+  --nav-clearance: clamp(var(--spacing-f55), calc(var(--nav-room) - var(--spacing-f21) * 2), var(--spacing-f89));
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
-  padding-inline: clamp(0rem, calc((var(--nav-spare) - var(--nav-clearance)) / 2), calc(var(--spacing-f21) - var(--nav-hit-slop) / 2));
+  justify-content: center;
 }
-/* Equal tab slots keep the visible centers independent of label width. */
+/* Home and Objects, Forecast and Settings sit 21 apart, shrinking to 0 on a narrow bar after the clearance has shrunk to 55. */
 .app-navbar-items > :nth-child(2),
-.app-navbar-items > :nth-child(5) { margin-inline-start: auto; }
-/* Percentages in flex-basis resolve against the padded row, so bound the
-   clearance from its content width after padding has used the spare width. */
-.app-navbar-gap { flex: 0 0 clamp(var(--spacing-f55), calc(100% - var(--spacing-f55) * 4), calc(var(--spacing-f89) - var(--nav-hit-slop))); }
+.app-navbar-items > :nth-child(5) { margin-inline-start: clamp(0rem, calc((var(--nav-room) - var(--nav-clearance)) / 2), var(--spacing-f21)); }
+/* The notch's clearance between Objects and Forecast: 89 at most, 55 at least. */
+.app-navbar-gap { flex: 0 0 var(--nav-clearance); }
 .app-navbar-action { position: absolute; left: 50%; top: calc(var(--spacing-f55) / -2); transform: translateX(-50%); }
 .app-navbar-action:hover { transform: translate(-50%, calc(var(--spacing-f3) * -1)); }
 /* The header has no bar of its own: each control is its own glass and sits on the sky, at the column's edges. */
@@ -737,11 +735,8 @@
 .app-hour:active { box-shadow: var(--highlight), 0 var(--spacing-f8) var(--spacing-f21) calc(var(--spacing-f8) * -1) var(--c-accent); }
 @media (prefers-reduced-motion: reduce) { .app-button:active, .app-tile:active, .app-navbar-action:active { transform: none; } .app-navbar-action:active { transform: translateX(-50%); } }
 
-/* Nav bar tabs are icon tiles with their label under them. */
+/* Nav bar tabs are bare 55 glass tiles holding only their icon, 21 (the tile edge times the golden minor); the selected tab fills with its tone and draws the filled icon. The centre action keeps the tile and draws a 34 icon. */
 .app-tile.is-round { border-radius: var(--radius-full); }
-.app-navbar-tab { flex: 0 1 var(--spacing-f55); min-width: 0; min-height: var(--spacing-f55); display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: var(--spacing-f3); cursor: pointer; }
-.app-navbar-tab .app-micro { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c-muted); transition: color var(--time-f21) var(--ease-orbit-out); }
-.app-navbar-tab[data-active] .app-micro,
-.app-navbar-tab:has(.app-tile:active) .app-micro { color: var(--c-text); text-shadow: 0 var(--spacing-f1) var(--spacing-f13) var(--c-accent), 0 0 var(--spacing-f1) color-mix(in srgb, var(--c-text) var(--mag-3), transparent); }
-.app-navbar-tab .app-tile { --tone: var(--color-space-grey-300); }
-.app-navbar-tab[data-active] .app-tile { --tone: var(--color-deep-space-200); }
+.app-navbar-tab { flex: 0 1 var(--spacing-f55); min-width: 0; --tone: var(--color-space-grey-300); }
+.app-navbar-tab[data-active] { --tone: var(--color-deep-space-200); }
+.app-navbar-action svg { width: var(--spacing-f34); height: var(--spacing-f34); }

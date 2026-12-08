@@ -38,10 +38,10 @@ The date button opens the [Night calendar](/components/night-calendar). The cale
 <CodeTabs labels={["React", "Flutter"]} second={<>
 <CodeBlock lang="dart" filename="Usage" code={`AstrNavBar(
   tabs: const <AstrNavTab>[
-    AstrNavTab(label: 'Home', icon: TablerIcons.home),
-    AstrNavTab(label: 'Objects', icon: TablerIcons.planet),
-    AstrNavTab(label: 'Forecast', icon: TablerIcons.calendar),
-    AstrNavTab(label: 'Settings', icon: TablerIcons.settings),
+    AstrNavTab(label: 'Home', icon: TablerIcons.home, activeIcon: TablerIcons.homeFilled),
+    AstrNavTab(label: 'Objects', icon: TablerIcons.planet, activeIcon: TablerIcons.planet),
+    AstrNavTab(label: 'Forecast', icon: TablerIcons.calendar, activeIcon: TablerIcons.calendarFilled),
+    AstrNavTab(label: 'Settings', icon: TablerIcons.settings, activeIcon: TablerIcons.settingsFilled),
   ],
   currentIndex: 0,
   onSelect: (int i) {},
@@ -71,10 +71,10 @@ AstrTopBar(
 
 <ReactExcerpt file="src/components/app/app-nav-bar.tsx" symbols={["barPath", "AppNavBar", "NavItem"]} />
 
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-navbar", ".app-navbar.is-bottom > svg", ".app-navbar-items", ".app-navbar-gap", ".app-tile.is-round", ".app-navbar-tab", ".app-navbar-tab[data-active] .app-micro", ".app-navbar-action", ".app-navbar.is-top", ".app-navbar-date", ".app-navbar-loc", ".app-button.is-rounded", ".app-button.is-rounded.is-sm"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-navbar", ".app-navbar.is-bottom > svg", ".app-navbar-items", ".app-navbar-gap", ".app-tile.is-round", ".app-navbar-tab", ".app-navbar-action svg", ".app-navbar-action", ".app-navbar.is-top", ".app-navbar-date", ".app-navbar-loc", ".app-button.is-rounded", ".app-button.is-rounded.is-sm"]} />
 </CodeTabs>
 
-<DocNote>The Flutter tab starts with <code>AstrNavBar</code> and <code>AstrTopBar</code> from <code>astr_nav.dart</code>, which draw the same shapes as the web bar from the same tokens. The tabs and the centre action are glass tiles; inactive tabs use the neutral space grey tone. The bottom tabs sit in equal-width touch slots. Home and Settings mirror each other at the edges, and Objects and Forecast mirror each other beside the notch. Labels can truncate without moving any icon. The top bar draws no bar of its own: the location button, the logo and the date stepper sit on the sky, each its own glass, the location and date buttons rounded rectangles with the corner of the tiles beside them (<code>rounded: true</code> on <code>AstrGlassButton</code>, <code>--radius-f13</code>, the tile edge times <code>AstrLayout.minor</code>; the pill stays the button default), at the edges of the 377 column. The location button and the arrows-and-date group are the same fixed width, built from tokens: two <code>AstrSize.controlCompact</code> arrow tiles, the date button at <code>AstrSpace.f55</code> and two <code>AstrSpace.f3</code> gaps, whatever the place name or the date says. Because the two flanks are equal, the logo (<code>AstrSpace.f34</code>, unchanged) sits on the exact centre of the column. A place name that does not fit ends in an ellipsis on one line; the full name stays in the control's accessible label and in the location sheet. The control height is unchanged: compact controls are drawn at <code>AstrSize.controlCompact</code> (34), and this system has no smaller control size. The top bar's drawn 34 controls still lack the 55 hit area, and narrowing the date button and the group gap does not correct that: the flank is 129 wide, so three 55 targets (165) cannot sit in it without overlapping. It stays an open item for the owner. "One scale lower" is therefore applied to the widths and gaps the docs leave free: the date button from 89 to 55 and the group gap from 5 to 3, each one step down the spacing scale. That reading was requested by the owner (Phase 10 UAT, G-10-4) and is a proposal for owner review. The place-and-freshness caption was removed at the owner's request on 2026-10-12. The bottom bar sits <code>AstrNavBar.bottomGap</code> (8) above the view's bottom inset, and the shell clips each page 13 above the bar's bottom edge (<code>AstrNavBar.pageCutRise</code>, <code>AstrSpace.f13</code>): content still passes under the glass bar, but nothing shows in the bar's lower band, the gap or the inset beneath it (owner decision, 6 December 2026). The app source below them is the shell that uses them: it only wires the selection, the date range and the tabs.</DocNote>
+<DocNote>The Flutter tab starts with <code>AstrNavBar</code> and <code>AstrTopBar</code> from <code>astr_nav.dart</code>, which draw the same shapes as the web bar from the same tokens. The tabs and the centre action are glass tiles. Each tab is a 55 tile holding only its icon, drawn at 21, with no drawn label (the label is the tile's accessible name): an inactive tab is the outline icon in the neutral space grey tone, and the selected tab fills with deep space two hundred and draws the filled variant of the same icon. Each tab takes two glyphs, <code>icon</code> and <code>activeIcon</code>; Tabler has no filled planet, so the Objects tab passes the same glyph for both and shows the selection by the filled tile alone. The tiles are drawn 55 wide, so each is its own touch target. Home and Objects, and Forecast and Settings, sit 21 apart (<code>AstrNavBar.pairGap</code>), the notch takes 89 between Objects and Forecast, and the rest is the outer margin, 13 at the 377 column. On a narrow bar the notch gap shrinks first, to 55, then the pair gaps, then the tiles. The centre action is a round 55 tile with a 34 icon (<code>iconSize</code> on <code>AstrGlassTile</code>), centred on the bar's top edge. Flutter delivers a tap only inside a widget's own box, so <code>AstrNavBar</code> keeps <code>AstrNavBar.overhang</code> (<code>AstrSpace.f34</code>) of transparent room above the bar for the half of the tile that stands up out of it, and the shell puts no padding above the bar; a tile drawn outside the box took taps on its lower half only (owner report, 8 December 2026). The top bar draws no bar of its own: the location button, the logo and the date stepper sit on the sky, each its own glass, the location and date buttons rounded rectangles with the corner of the tiles beside them (<code>rounded: true</code> on <code>AstrGlassButton</code>, <code>--radius-f13</code>, the tile edge times <code>AstrLayout.minor</code>; the pill stays the button default), at the edges of the 377 column. The location button and the arrows-and-date group are the same fixed width, built from tokens: two <code>AstrSize.controlCompact</code> arrow tiles, the date button at <code>AstrSpace.f55</code> and two <code>AstrSpace.f3</code> gaps, whatever the place name or the date says. Because the two flanks are equal, the logo (<code>AstrSpace.f34</code>, unchanged) sits on the exact centre of the column. A place name that does not fit ends in an ellipsis on one line; the full name stays in the control's accessible label and in the location sheet. The control height is unchanged: compact controls are drawn at <code>AstrSize.controlCompact</code> (34), and this system has no smaller control size. The top bar's drawn 34 controls still lack the 55 hit area, and narrowing the date button and the group gap does not correct that: the flank is 129 wide, so three 55 targets (165) cannot sit in it without overlapping. It stays an open item for the owner. "One scale lower" is therefore applied to the widths and gaps the docs leave free: the date button from 89 to 55 and the group gap from 5 to 3, each one step down the spacing scale. That reading was requested by the owner (Phase 10 UAT, G-10-4) and is a proposal for owner review. The place-and-freshness caption was removed at the owner's request on 2026-10-12. The bottom bar sits <code>AstrNavBar.bottomGap</code> (8) above the view's bottom inset, and the shell clips each page 13 above the bar's bottom edge (<code>AstrNavBar.pageCutRise</code>, <code>AstrSpace.f13</code>): content still passes under the glass bar, but nothing shows in the bar's lower band, the gap or the inset beneath it (owner decision, 6 December 2026). The app source below them is the shell that uses them: it only wires the selection, the date range and the tabs.</DocNote>
 
 </DocSection>
 
@@ -164,20 +164,20 @@ AstrTopBar(
   ],
   [
     "Tab",
-    "an icon tile (--spacing-f34) with its label (--text-s-2) under it",
-    "AstrGlassTile(size: AstrTileSize.sm)",
+    "a 55 glass tile (--spacing-f55) holding only its icon, 21 (the tile edge times --phi-inverse-squared); the label is the accessible name and is not drawn",
+    "AstrGlassTile(size: AstrTileSize.md)",
     "same, through AstrNavBar"
   ],
   [
     "Active tab",
-    "tile selected in deep-space-200, label lit with a deep-space-200 glow",
-    "selected: true, AstrTone.deepSpace",
+    "tile selected in deep-space-200 with the filled variant of the icon in ink",
+    "selected: true, AstrTone.deepSpace, icon: tab.activeIcon",
     "same, through AstrNavBar"
   ],
   [
     "Inactive tab",
-    "tile in space-grey-300",
-    "AstrTone.spaceGrey",
+    "tile in space-grey-300 with the outline icon",
+    "icon: tab.icon, AstrTone.spaceGrey",
     "same, through AstrNavBar"
   ],
   [
@@ -188,8 +188,8 @@ AstrTopBar(
   ],
   [
     "Centre action",
-    "a round tile, --spacing-f55",
-    "AstrGlassTile(round: true)",
+    "a round tile, --spacing-f55, centred on the bar's top edge, with a --spacing-f34 icon",
+    "AstrGlassTile(round: true, iconSize: AstrSpace.f34)",
     "same, through AstrNavBar"
   ],
   [
@@ -230,9 +230,9 @@ AstrTopBar(
   ],
   [
     "Tab spacing",
-    "Equal --spacing-f55 touch slots. An --spacing-f21 outer inset and --spacing-f89 centre clearance are measured from the drawn tiles. The layout subtracts the invisible hit margins and uses available width for the two equal side gaps.",
-    "AstrSize.touchTarget, AstrSize.controlCompact, AstrSpace.f21, AstrSpace.f89",
-    "AstrNavBar mirrors the tab centres at every width. Narrow bars use the outer inset first, then tighten the centre clearance."
+    "The tiles are drawn --spacing-f55 wide, so each is its own touch target. Home and Objects, and Forecast and Settings, sit --spacing-f21 apart; the notch takes --spacing-f89 between Objects and Forecast; the rest of the width is the outer margin (--spacing-f13 at 377).",
+    "AstrSize.touchTarget, AstrNavBar.pairGap (AstrSpace.f21), AstrSpace.f89",
+    "AstrNavBar mirrors the tab centres at every width. Narrow bars shrink the clearance first, to --spacing-f55, then the two pair gaps, then the tiles."
   ],
   [
     "Calendar dates",
@@ -248,9 +248,8 @@ AstrTopBar(
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes. The milliseconds are read from the Time tokens.">
 
 <DocTiming
-  note="The action tiles of both bars follow the [Icon tile](/components/icon-tile) page. The Flutter label also animates its glow shadows, on the same step and curve; the web switches its text shadow at once. Flutter takes the same steps and curves through `AstrTime` and `AstrCurves`."
+  note="The action tiles of both bars follow the [Icon tile](/components/icon-tile) page. Flutter takes the same steps and curves through `AstrTime` and `AstrCurves`."
   rows={[
-    { moves: "A tab label changes colour", step: "f21", curve: "orbit-out" },
     { moves: "An action tile lifts on hover and squeezes on press, and releases", step: "f13", curve: "orbit-out" },
     { moves: "An action tile's glow, border and fill", step: "f21", curve: "orbit-out" },
   ]}

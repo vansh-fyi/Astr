@@ -33,15 +33,27 @@ const GLYPHS: Record<GlyphName, readonly string[]> = {
   check: ["M5 12l5 5l10 -10"],
 };
 
+/** Tabler Icons 3.56.0 filled, for the selected state of a tab (the same release, MIT). Only the glyphs a bar fills. */
+const FILLED: Partial<Record<GlyphName, readonly string[]>> = {
+  home: ["M12.707 2.293l9 9c.63 .63 .184 1.707 -.707 1.707h-1v6a3 3 0 0 1 -3 3h-1v-7a3 3 0 0 0 -2.824 -2.995l-.176 -.005h-2a3 3 0 0 0 -3 3v7h-1a3 3 0 0 1 -3 -3v-6h-1c-.89 0 -1.337 -1.077 -.707 -1.707l9 -9a1 1 0 0 1 1.414 0m.293 11.707a1 1 0 0 1 1 1v7h-4v-7a1 1 0 0 1 .883 -.993l.117 -.007z"],
+  calendar: ["M16 2a1 1 0 0 1 .993 .883l.007 .117v1h1a3 3 0 0 1 2.995 2.824l.005 .176v12a3 3 0 0 1 -2.824 2.995l-.176 .005h-12a3 3 0 0 1 -2.995 -2.824l-.005 -.176v-12a3 3 0 0 1 2.824 -2.995l.176 -.005h1v-1a1 1 0 0 1 1.993 -.117l.007 .117v1h6v-1a1 1 0 0 1 1 -1zm3 7h-14v9.625c0 .705 .386 1.286 .883 1.366l.117 .009h12c.513 0 .936 -.53 .993 -1.215l.007 -.16v-9.625z"],
+  settings: ["M14.647 4.081a.724 .724 0 0 0 1.08 .448c2.439 -1.485 5.23 1.305 3.745 3.744a.724 .724 0 0 0 .447 1.08c2.775 .673 2.775 4.62 0 5.294a.724 .724 0 0 0 -.448 1.08c1.485 2.439 -1.305 5.23 -3.744 3.745a.724 .724 0 0 0 -1.08 .447c-.673 2.775 -4.62 2.775 -5.294 0a.724 .724 0 0 0 -1.08 -.448c-2.439 1.485 -5.23 -1.305 -3.745 -3.744a.724 .724 0 0 0 -.447 -1.08c-2.775 -.673 -2.775 -4.62 0 -5.294a.724 .724 0 0 0 .448 -1.08c-1.485 -2.439 1.305 -5.23 3.744 -3.745a.722 .722 0 0 0 1.08 -.447c.673 -2.775 4.62 -2.775 5.294 0zm-2.647 4.919a3 3 0 1 0 0 6a3 3 0 0 0 0 -6"],
+};
+
 /** Every path carries its own fill none: a stylesheet fill on the svg is inherited, and an attribute on the path beats
- * inheritance, so no rule can fill a glyph. Colour is the stroke, currentColor unless a rule says otherwise. */
-export const Glyph = ({ name }: { name: GlyphName }) => (
-  <svg className="app-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {GLYPHS[name].map((d) => (
-      <path key={d} d={d} fill="none" />
-    ))}
-  </svg>
-);
+ * inheritance, so no rule can fill a glyph. Colour is the stroke, currentColor unless a rule says otherwise.
+ * `filled` draws the solid variant instead (fill currentColor, no stroke), for a selected tab; a glyph with no filled
+ * variant keeps its outline. */
+export const Glyph = ({ name, filled }: { name: GlyphName; filled?: boolean }) => {
+  const solid = filled ? FILLED[name] : undefined;
+  return (
+    <svg className={solid ? "app-glyph is-filled" : "app-glyph"} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {(solid ?? GLYPHS[name]).map((d) => (
+        <path key={d} d={d} fill={solid ? "currentColor" : "none"} stroke={solid ? "none" : undefined} />
+      ))}
+    </svg>
+  );
+};
 
 export type TileTone = Tone | "space-grey";
 const toneVar = (tone: TileTone): string =>

@@ -56,7 +56,7 @@ export const meta = {
 
 <DocNote>AstrGlassTile is used by navigation, screen headers and highlights. Its interaction states come from <a href="/components/pressable">AstrPressable</a>, including keyboard focus and reduced motion. Compact tiles need a <a href="/components/focus-and-hit-targets">55 hit target</a>.</DocNote>
 
-<DocNote>Glyphs are Tabler Icons (MIT), outline only, with stroke 2 on a 24 grid and round caps and joins. They are never filled: a selected or pressed state changes the colour and the glow, never the glyph. The web draws Tabler Icons 3.56.0 path data; Flutter uses TablerIcons from tabler_icons_plus 3.56.0. <a href="/licenses/tabler-icons.txt">MIT licence and provenance</a>. Owner decision, 8 December 2026.</DocNote>
+<DocNote>Glyphs are Tabler Icons (MIT): outline, with stroke 2 on a 24 grid and round caps and joins. A selected or pressed tile changes the colour and the glow, not the glyph. The one exception is the nav bar's tabs, which draw the filled Tabler variant of their glyph when selected (see the [Nav bar](/components/nav-bar) page). The web draws Tabler Icons 3.56.0 path data; Flutter uses TablerIcons from tabler_icons_plus 3.56.0. <a href="/licenses/tabler-icons.txt">MIT licence and provenance</a>. Owner decision, 8 December 2026.</DocNote>
 
 </DocSection>
 
@@ -127,6 +127,13 @@ export const meta = {
     "boolean",
     "false",
     "A fully rounded tile, as the nav bar's centre action. The web tile has the .is-round style but no prop."
+  ],
+  [
+    "none (the nav bar sets the svg size in CSS)",
+    "iconSize",
+    "double?",
+    "the tile edge times 0.382",
+    "The glyph's size, a spacing token. The nav bar's centre action draws a 34 glyph in its 55 tile."
   ]
 ]}
 />

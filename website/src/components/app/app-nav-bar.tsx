@@ -31,8 +31,8 @@ const notchPath = (w: number): string => {
 };
 
 /**
- * The app's two navigation bars. "bottom" is the tab bar with a notch for the centre action: four tabs, the active
- * one lit with a glow under its label, and the map action in the notch. "top" is the header: the location button, the
+ * The app's two navigation bars. "bottom" is the tab bar with a notch for the centre action: four icon tiles, the
+ * active one filled with its filled icon, and the map action in the notch. "top" is the header: the location button, the
  * logo and the date stepper, each its own glass on the sky, with no bar behind them. The two flanks are the same fixed
  * width, so the logo sits on the exact centre, and a place name that does not fit ends in an ellipsis.
  */
@@ -111,11 +111,16 @@ export function AppNavBar({
 
 function NavItem({ tab, active, onSelect }: { tab: { id: NavTab; label: string; glyph: GlyphName }; active: boolean; onSelect: (t: NavTab) => void }) {
   return (
-    <div className="app-navbar-tab" data-active={active || undefined} onClick={() => onSelect(tab.id)}>
-      <button type="button" className="app-ui app-tile is-sm" aria-label={tab.label} aria-current={active ? "page" : undefined} aria-pressed={active}>
-        <Glyph name={tab.glyph} />
-      </button>
-      <span className="app-micro" aria-hidden="true">{tab.label}</span>
-    </div>
+    <button
+      type="button"
+      className="app-ui app-tile app-navbar-tab"
+      data-active={active || undefined}
+      aria-label={tab.label}
+      aria-current={active ? "page" : undefined}
+      aria-pressed={active}
+      onClick={() => onSelect(tab.id)}
+    >
+      <Glyph name={tab.glyph} filled={active} />
+    </button>
   );
 }
