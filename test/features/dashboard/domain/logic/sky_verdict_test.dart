@@ -1,6 +1,7 @@
 // SkyVerdictCalculator: hourly inputs into the sky model, with no invented
 // inputs. See docs/astr_sky_synthesis.md §8–9 and docs/runtime-contracts.md.
 import 'package:astr/core/engine/models/sky_state.dart';
+import 'package:astr/core/utils/astr_sky_model.dart';
 import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,13 +10,25 @@ void main() {
   final DateTime midnight = DateTime.utc(2026, 10, 12, 0, 30);
 
   /// Twelve hours from 18:00: twilight at the ends, dark from 20:00 to 04:00.
-  List<SkyHourInput> night({double cloud = 5, double moonAltitude = -30, double? missingAt}) => <SkyHourInput>[
+  ///
+  /// [aod] is the aerosol optical depth of every hour and [aodAt] overrides it per hour index (null for
+  /// a missing value); [moonAt] overrides the Moon altitude per hour index.
+  List<SkyHourInput> night({
+    double cloud = 5,
+    double moonAltitude = -30,
+    double? missingAt,
+    double? aod,
+    double? Function(int)? aodAt,
+    double Function(int)? moonAt,
+  }) =>
+      <SkyHourInput>[
         for (int i = 0; i < 12; i++)
           SkyHourInput(
             time: t0.add(Duration(hours: i)),
             sunAltitude: i >= 2 && i < 10 ? -30 : -10,
-            moonAltitude: moonAltitude,
+            moonAltitude: moonAt?.call(i) ?? moonAltitude,
             cloudPercent: missingAt == i.toDouble() ? null : cloud,
+            aod550: aodAt != null ? aodAt(i) : aod,
           ),
       ];
 
@@ -127,6 +140,194 @@ void main() {
       expect(v.state, SkyState.starrySkies, reason: 'mean cloud 0.34 over all five hours caps the Milky Way');
       // The window alone (mean cloud 0.1) would have said nothing limits the sky.
       expect(v.cause!.primary, 'cloud');
+    });
+  });
+
+  group('aerosols (AIR-03, D-04, D-06): hazy hours lower the limiting magnitude and can be the named cause', () {
+    const List<SkyState> bestToWorst = <SkyState>[
+      SkyState.milkyWayVisible,
+      SkyState.starrySkies,
+      SkyState.planetsVisible,
+      SkyState.fewStars,
+    ];
+    int rank(SkyState? s) => bestToWorst.indexOf(s!);
+
+    SkyVerdict at(double? aod, {double radiance = 0, double illumination = 0, double moon = -30, double cloud = 5}) =>
+        run(night(aod: aod, moonAltitude: moon, cloud: cloud), radiance: radiance, illumination: illumination).$1!;
+
+    test('measured AOD at the reference equals a missing AOD, except for the defaulted-hour count', () {
+      final SkyVerdict measured = at(AstrSkyModel.aodReference);
+      final SkyVerdict missing = at(null);
+      expect(missing.state, measured.state);
+      expect(missing.cause!.primary, measured.cause!.primary);
+      expect(missing.windowStart, measured.windowStart);
+      expect(missing.windowEnd, measured.windowEnd);
+      expect(missing.now, measured.now);
+      expect(missing.darkHours, measured.darkHours);
+      expect(measured.aerosolDefaultedHours, 0);
+      expect(missing.aerosolDefaultedHours, missing.darkHours);
+      expect(missing.darkHours, 8);
+    });
+
+    test('a hazy moonless night at a dark site is worse than the clear one and names haze', () {
+      final SkyVerdict clear = at(AstrSkyModel.aodReference);
+      final SkyVerdict hazy = at(0.60);
+      expect(clear.state, SkyState.milkyWayVisible);
+      expect(clear.cause!.primary, 'none');
+      expect(rank(hazy.state), greaterThan(rank(clear.state)));
+      expect(hazy.cause!.primary, 'haze');
+      expect(hazy.cause!.hazeLoss, closeTo(AstrSkyModel.aerosolLossMag(0.60), 1e-9));
+      expect(hazy.cause!.hazeLoss, greaterThanOrEqualTo(AstrSkyModel.lossNoticeableMag));
+      expect(hazy.cause!.moonLoss, 0);
+      expect(hazy.cause!.lightLoss, 0);
+      expect(hazy.now, hazy.state, reason: 'the right-now chip uses the same transparency-equivalent ratio');
+      expect(hazy.aerosolDefaultedHours, 0);
+    });
+
+    test('a haze loss below 0.25 mag is not worth naming', () {
+      final SkyVerdict light = at(0.15); // 1.0857 * 0.10 = 0.109 mag
+      expect(light.cause!.hazeLoss, lessThan(AstrSkyModel.lossNoticeableMag));
+      expect(light.cause!.primary, 'none');
+      expect(light.state, SkyState.milkyWayVisible);
+    });
+
+    test('haze is named only when its loss exceeds the moon loss', () {
+      // Bright full Moon at 60 degrees: a moon loss near 3 mag against a haze loss near 0.6.
+      final SkyVerdict v = at(0.60, moon: 60, illumination: 1);
+      expect(v.cause!.hazeLoss, greaterThanOrEqualTo(AstrSkyModel.lossNoticeableMag));
+      expect(v.cause!.moonLoss, greaterThan(v.cause!.hazeLoss));
+      expect(v.cause!.primary, 'moon');
+    });
+
+    test('a city radiance night keeps cause light, even when hazy', () {
+      final SkyVerdict v = at(0.60, radiance: 120);
+      expect(v.cause!.primary, 'light');
+      expect(<SkyState>[SkyState.fewStars, SkyState.tooMuchLight], contains(v.state));
+    });
+
+    test('a clouded night keeps cause cloud, even when hazy', () {
+      final SkyVerdict v = at(0.60, cloud: 95);
+      expect(v.state, SkyState.cloudy);
+      expect(v.cause!.primary, 'cloud');
+    });
+
+    test('the baseline zone is untouched: the light loss comes from the radiance alone', () {
+      final double atReference = at(AstrSkyModel.aodReference, radiance: 10).cause!.lightLoss;
+      final double missing = at(null, radiance: 10).cause!.lightLoss;
+      final double hazy = at(0.60, radiance: 10).cause!.lightLoss;
+      expect(atReference, greaterThan(1.0), reason: 'a real zone loss, not a zero compared with zero');
+      expect(missing, closeTo(atReference, 1e-12));
+      expect(hazy, closeTo(atReference, 1e-12));
+    });
+
+    for (final (String label, double moon, double illumination) in <(String, double, double)>[
+      ('moon down', -30, 0),
+      ('moon up at 20 degrees', 20, 1),
+      ('moon up at 60 degrees', 60, 1),
+    ]) {
+      test('$label: the verdict is not better at AOD 0.15 or 0.60 than at the reference 0.05', () {
+        final SkyVerdict base = at(0.05, moon: moon, illumination: illumination);
+        final SkyVerdict mid = at(0.15, moon: moon, illumination: illumination);
+        final SkyVerdict hazy = at(0.60, moon: moon, illumination: illumination);
+        expect(rank(mid.state), greaterThanOrEqualTo(rank(base.state)));
+        expect(rank(hazy.state), greaterThanOrEqualTo(rank(mid.state)));
+        expect(rank(hazy.now), greaterThanOrEqualTo(rank(base.now)));
+        // A window that exists at the reference can only get shorter or vanish under haze.
+        int length(SkyVerdict v) => v.windowStart == null ? 0 : v.windowEnd!.difference(v.windowStart!).inHours;
+        expect(length(mid), lessThanOrEqualTo(length(base)));
+        expect(length(hazy), lessThanOrEqualTo(length(mid)));
+      });
+    }
+
+    test('moon down: haze alone moves the state from the Milky Way to starry skies', () {
+      expect(at(0.05).state, SkyState.milkyWayVisible);
+      expect(at(0.15).state, SkyState.milkyWayVisible);
+      expect(at(0.60).state, SkyState.starrySkies);
+    });
+
+    test('moon up at 20 degrees: a modest haze takes the state from planets to few stars', () {
+      expect(at(0.05, moon: 20, illumination: 1).state, SkyState.planetsVisible);
+      expect(at(0.15, moon: 20, illumination: 1).state, SkyState.fewStars);
+    });
+
+    test('a bright high moon: the clear night keeps its window and hazy hours remove it', () {
+      final SkyVerdict clear = at(0.05, moon: 60, illumination: 1);
+      final SkyVerdict hazy = at(0.15, moon: 60, illumination: 1);
+      expect(clear.windowStart, t0.add(const Duration(hours: 2)));
+      expect(clear.windowEnd, t0.add(const Duration(hours: 10)));
+      expect(hazy.windowStart, isNull);
+      expect(hazy.windowEnd, isNull);
+      expect(rank(hazy.state), greaterThanOrEqualTo(rank(clear.state)));
+      expect(hazy.cause!.primary, 'moon', reason: 'with no window the whole night speaks, and the moon loss leads');
+    });
+
+    test('hazy hours near a high moon drop out of the window and shorten it', () {
+      // The Moon is up for the last two dark hours only.
+      double moonAt(int i) => i >= 8 ? 60 : -30;
+      List<SkyHourInput> hours(double aod) => night(aod: aod, moonAt: moonAt);
+      SkyVerdict v(double aod) => run(hours(aod), illumination: 1).$1!;
+
+      final SkyVerdict clear = v(0.05);
+      final SkyVerdict hazy = v(0.15);
+      expect(clear.windowStart, t0.add(const Duration(hours: 2)));
+      expect(clear.windowEnd, t0.add(const Duration(hours: 10)));
+      expect(hazy.windowStart, t0.add(const Duration(hours: 2)));
+      expect(hazy.windowEnd, t0.add(const Duration(hours: 8)), reason: 'the two moonlit hours fall below the usable limit');
+      expect(hazy.moonUpHours, 2);
+      expect(hazy.aerosolDefaultedHours, 0);
+    });
+
+    test('the aerosol response is not clamped above the tested range', () {
+      expect(AstrSkyModel.aerosolInTestedRange(1.2), isFalse);
+      final SkyVerdict tested = at(AstrSkyModel.aodTestedMax);
+      final SkyVerdict beyond = at(1.2);
+      expect(beyond.cause!.hazeLoss, closeTo(AstrSkyModel.aerosolLossMag(1.2), 1e-9));
+      expect(beyond.cause!.hazeLoss, greaterThan(tested.cause!.hazeLoss));
+      expect(rank(beyond.state), greaterThan(rank(tested.state)));
+    });
+
+    group('aerosolDefaultedHours', () {
+      test('none defaulted: every dark hour measured', () {
+        final SkyVerdict v = run(night(aod: 0.2)).$1!;
+        expect(v.aerosolDefaultedHours, 0);
+        expect(v.darkHours, 8);
+      });
+
+      test('some defaulted: only the dark hours without a usable value are counted', () {
+        final SkyVerdict v = run(night(aodAt: (int i) => i == 4 || i == 5 || i == 6 ? null : 0.2)).$1!;
+        expect(v.aerosolDefaultedHours, 3);
+        expect(v.darkHours, 8);
+      });
+
+      test('all defaulted: equals the dark hours', () {
+        final SkyVerdict v = run(night()).$1!;
+        expect(v.aerosolDefaultedHours, v.darkHours);
+      });
+
+      test('a twilight hour with a missing AOD is not counted', () {
+        // Hours 0, 1, 10 and 11 are twilight; only they lack a value.
+        final SkyVerdict v = run(night(aodAt: (int i) => i >= 2 && i < 10 ? 0.2 : null)).$1!;
+        expect(v.aerosolDefaultedHours, 0);
+      });
+
+      test('a non-finite or negative AOD counts as missing and uses the reference', () {
+        final List<double?> bad = <double?>[double.nan, double.infinity, double.negativeInfinity, -0.1];
+        final SkyVerdict v = run(night(aodAt: (int i) => i >= 2 && i < 6 ? bad[i - 2] : AstrSkyModel.aodReference)).$1!;
+        expect(v.aerosolDefaultedHours, 4);
+        final SkyVerdict reference = run(night(aod: AstrSkyModel.aodReference)).$1!;
+        expect(v.state, reference.state);
+        expect(v.cause!.primary, reference.cause!.primary);
+        expect(v.windowStart, reference.windowStart);
+        expect(v.windowEnd, reference.windowEnd);
+      });
+
+      test('with no astronomical night nothing is defaulted', () {
+        final List<SkyHourInput> summer = <SkyHourInput>[
+          for (int i = 0; i < 6; i++)
+            SkyHourInput(time: t0.add(Duration(hours: i)), sunAltitude: -12, moonAltitude: -30, cloudPercent: 0),
+        ];
+        expect(run(summer).$1!.aerosolDefaultedHours, 0);
+      });
     });
   });
 }

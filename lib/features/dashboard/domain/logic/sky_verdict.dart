@@ -53,7 +53,9 @@ class SkyVerdict {
   final SkyState? state;
 
   /// What limits the sky over the window, or over all dark hours without one. That is also the case
-  /// when the best window covers less than [AstrSkyModel.windowShareMin] of the dark hours.
+  /// when the best window covers less than [AstrSkyModel.windowShareMin] of the dark hours. It can be
+  /// `haze` when the aerosol loss reaches [AstrSkyModel.lossNoticeableMag] and exceeds the moon and
+  /// light losses (the baseline zone loss still comes from the radiance alone).
   final SkyCause? cause;
 
   /// The best window, UTC, or null when no run of usable hours is long enough or the best run
@@ -71,9 +73,12 @@ class SkyVerdict {
   /// Dark hours with the moon above the horizon.
   final int moonUpHours;
 
-  /// Dark hours whose aerosol optical depth was missing and computed with
-  /// [AstrSkyModel.aodReference] instead. Never 0 by accident: a screen shows the verdict as partial
-  /// when this is above 0.
+  /// How many of the [darkHours] were computed on the default aerosol optical depth,
+  /// [AstrSkyModel.aodReference], because the forecast had no usable value for them (missing, not
+  /// finite or negative). The default equals clean air and is not typical, so the verdict is an
+  /// optimistic bound for those hours and the screens disclose it. 0 means every dark hour was
+  /// measured; equal to [darkHours] means none was. Twilight hours are never counted, and the
+  /// provider reports the verdict as partial when this is above 0.
   final int aerosolDefaultedHours;
 
   bool get hasAstronomicalNight => darkHours > 0;
