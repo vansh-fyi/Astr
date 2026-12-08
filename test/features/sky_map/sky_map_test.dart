@@ -265,7 +265,7 @@ void main() {
     }
   });
 
-  testWidgets('constellation lines lead the slower artwork fade',
+  testWidgets('constellation lines lead the 840 ms artwork fade',
       (WidgetTester tester) async {
     final SkyCatalogue catalogue = (await tester.runAsync(
         () => SkyCatalogue.open(rootBundle, DateTime.utc(2026, 12, 8))))!;
@@ -289,7 +289,7 @@ void main() {
     }
     expect(map.reveal['UMa'], 1);
     expect(map.artReveal['UMa'], inExclusiveRange(0, 0.75));
-    for (int i = 0; i < 26; i++) {
+    for (int i = 0; i < 14; i++) {
       await tester.pump(const Duration(milliseconds: 40));
     }
     expect(map.artReveal['UMa'], 1);

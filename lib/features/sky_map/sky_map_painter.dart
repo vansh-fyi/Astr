@@ -460,11 +460,10 @@ class SkyMapPainter extends CustomPainter {
       }
     }
     if (vertices.isEmpty) return;
-    const double peakOpacity = (Mag.m3 + Mag.m4) / 2;
     final double opacity = AstrCurves.orbitInOut.transform(alpha) *
         zoomFade *
         _skyBrightness(frame, art.direction(0.5, 0.5)) *
-        peakOpacity;
+        Mag.m3;
     final ui.Vertices mesh = ui.Vertices(
       ui.VertexMode.triangles,
       vertices,

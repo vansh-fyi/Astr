@@ -384,8 +384,7 @@ class SkyMapController extends ChangeNotifier {
         .inMicroseconds
         .clamp(0, AstrTime.f13.inMicroseconds);
     final double step = animate ? elapsed / AstrTime.f55.inMicroseconds : 1;
-    final Duration artFade = AstrTime.f89 + AstrTime.f55;
-    final double artStep = animate ? elapsed / artFade.inMicroseconds : 1;
+    final double artStep = animate ? elapsed / AstrTime.f89.inMicroseconds : 1;
     _previousFrame = stamp;
     final Set<String> active = <String>{
       if (showArt && focus != null) focus!,
