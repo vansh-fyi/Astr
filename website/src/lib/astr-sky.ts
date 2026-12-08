@@ -2,7 +2,7 @@
  * Astr sky synthesis v1.0, TypeScript port. It computes the tables and calculators on these pages.
  * The Python and Dart references are the implementations; all three are held to the same test vectors.
  */
-import { REFERENCE_SQM, nelmFromSqm, zoneFromRatio } from "./astr-zone";
+import { REFERENCE_SQM, nelmFromSqm, ratioFromSqm, zoneFromRatio } from "./astr-zone";
 
 export const CLOUD_USABLE_MAX = 0.7;
 export const CLOUD_MILKY_WAY_MAX = 0.3;
@@ -13,6 +13,11 @@ export const WINDOW_SHARE_MIN = 0.618;
 export const LOSS_NOTICEABLE_MAG = 0.25;
 export const STAR_COUNT_SLOPE = 0.48;
 export const SUN_ALTITUDE_DARK = -18;
+
+/** Proposal: the clean-air reference atmosphere and the missing-data default for AOD at 550 nm. Not a typical value. */
+export const AOD_REFERENCE = 0.05;
+/** Proposal, unverified: above this AOD the Krisciunas and Schaefer fit and the haze response are outside tested territory. */
+export const AOD_TESTED_MAX = 0.5;
 
 const RAYLEIGH_K_SEA_LEVEL = 0.1057;
 const OZONE_K = 0.016;
@@ -81,6 +86,15 @@ export function angularSeparationDeg(alt1: number, az1: number, alt2: number, az
 export const sqmEffective = (rArt: number, bMoon = 0, bTwilight = 0): number =>
   REFERENCE_SQM - 2.5 * Math.log10(1 + Math.max(rArt, 0) + Math.max(bMoon, 0) + Math.max(bTwilight, 0));
 
+/** Limiting-magnitude loss at the zenith from aerosol above AOD_REFERENCE: 1.0857 times the excess, 0 below it. */
+export const aerosolLossMag = (aod550: number): number => TAU_TO_K * Math.max(aod550 - AOD_REFERENCE, 0);
+
+/** Exact inverse of nelmFromSqm: the sky brightness whose limiting magnitude is nelm. */
+export const sqmFromNelm = (nelm: number): number => 5 * (4.316 - Math.log10(10 ** ((7.93 - nelm) / 5) - 1));
+
+/** True when AOD is at or below AOD_TESTED_MAX. Flagged, never clamped. */
+export const aerosolInTestedRange = (aod550: number): boolean => aod550 <= AOD_TESTED_MAX;
+
 export const relativeStarCount = (nelm: number): number =>
   10 ** (STAR_COUNT_SLOPE * (nelm - nelmFromSqm(REFERENCE_SQM)));
 
@@ -90,16 +104,23 @@ export interface SkyHour {
   rArt: number;
   bMoon: number;
   sqm: number;
+  /** Limiting magnitude, already including aerosolLoss. */
   nelm: number;
   usable: boolean;
   utility: number;
+  /** Limiting-magnitude loss from aerosol above the reference, in mag. 0 when there is none. */
+  aerosolLoss: number;
+  /** Transparency-equivalent total ratio. Equal to rArt + bMoon exactly when aerosolLoss is 0. Bookkeeping, not light. */
+  rEq: number;
 }
 
-export function hourQuality(dark: boolean, cloud: number, rArt: number, bMoon: number): SkyHour {
+/** aerosolLoss (mag) is taken off the limiting magnitude only; the sky brightness is never dimmed by extinction. */
+export function hourQuality(dark: boolean, cloud: number, rArt: number, bMoon: number, aerosolLoss = 0): SkyHour {
   const sqm = sqmEffective(rArt, bMoon);
-  const nelm = nelmFromSqm(sqm);
+  const nelm = nelmFromSqm(sqm) - aerosolLoss;
   const usable = dark && cloud <= CLOUD_USABLE_MAX && nelm >= NELM_USABLE_MIN;
-  return { dark, cloud, rArt, bMoon, sqm, nelm, usable, utility: usable ? (1 - cloud) * relativeStarCount(nelm) : 0 };
+  const rEq = aerosolLoss === 0 ? rArt + bMoon : ratioFromSqm(sqmFromNelm(nelm));
+  return { dark, cloud, rArt, bMoon, sqm, nelm, usable, utility: usable ? (1 - cloud) * relativeStarCount(nelm) : 0, aerosolLoss, rEq };
 }
 
 export function bestWindow(hours: SkyHour[], minHours = MIN_WINDOW_HOURS): [number, number] | null {
@@ -147,33 +168,48 @@ export function nightState(hours: SkyHour[]): { state: SkyStateName; window: [nu
     state: skyState(
       mean(span.map((h) => h.cloud)),
       mean(span.map((h) => h.rArt)),
-      mean(span.map((h) => h.rArt + h.bMoon)),
+      mean(span.map((h) => h.rEq)),
     ),
     window,
   };
 }
 
 export const instantState = (h: SkyHour): SkyStateName | null =>
-  h.dark ? skyState(h.cloud, h.rArt, h.rArt + h.bMoon) : null;
+  h.dark ? skyState(h.cloud, h.rArt, h.rEq) : null;
 
-export type SkyCause = "cloud" | "moon" | "light" | "none";
+export type SkyCause = "cloud" | "haze" | "moon" | "light" | "none";
 
-export function why(cloud: number, rArt: number, rEff: number): { primary: SkyCause; lightLoss: number; moonLoss: number } {
-  const state = skyState(cloud, rArt, rEff);
-  const capped = state === "cloudy" || state !== skyState(0, rArt, rEff);
+/**
+ * What limits the sky. Cloud first (when it makes the state cloudy or caps it), then haze (a loss of at least
+ * LOSS_NOTICEABLE_MAG that is larger than both the moon and light losses), then moon, then light.
+ * The state is evaluated with rEq when given (transparency-equivalent ratio), else rEff.
+ */
+export function why(
+  cloud: number,
+  rArt: number,
+  rEff: number,
+  aerosolLoss = 0,
+  rEq?: number,
+): { primary: SkyCause; lightLoss: number; moonLoss: number; hazeLoss: number } {
+  const rState = rEq ?? rEff;
+  const state = skyState(cloud, rArt, rState);
+  const capped = state === "cloudy" || state !== skyState(0, rArt, rState);
   const nelmNatural = nelmFromSqm(REFERENCE_SQM);
   const nelmArt = nelmFromSqm(sqmEffective(rArt));
   const nelmAll = nelmFromSqm(sqmEffective(rEff));
   const lightLoss = nelmNatural - nelmArt;
   const moonLoss = nelmArt - nelmAll;
+  const hazeLoss = aerosolLoss;
   const primary: SkyCause = capped
     ? "cloud"
-    : moonLoss >= LOSS_NOTICEABLE_MAG && moonLoss > lightLoss
-      ? "moon"
-      : lightLoss >= LOSS_NOTICEABLE_MAG
-        ? "light"
-        : "none";
-  return { primary, lightLoss, moonLoss };
+    : hazeLoss >= LOSS_NOTICEABLE_MAG && hazeLoss > moonLoss && hazeLoss > lightLoss
+      ? "haze"
+      : moonLoss >= LOSS_NOTICEABLE_MAG && moonLoss > lightLoss
+        ? "moon"
+        : lightLoss >= LOSS_NOTICEABLE_MAG
+          ? "light"
+          : "none";
+  return { primary, lightLoss, moonLoss, hazeLoss };
 }
 
 export function moonHours(dark: boolean[], moonAltitudes: number[]): [number, number] {
