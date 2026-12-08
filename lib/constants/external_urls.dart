@@ -8,4 +8,8 @@ class ExternalUrls {
   /// Terms of service
   static const String termsOfService = 'https://astr.app/terms';
 
+  /// Open-Meteo, the licence-required link beside displayed air-quality data
+  /// (CAMS via Open-Meteo.com). A single constant: no URL is ever user-supplied.
+  static const String openMeteo = 'https://open-meteo.com/';
+
 }

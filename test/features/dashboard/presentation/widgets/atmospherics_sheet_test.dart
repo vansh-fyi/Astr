@@ -495,9 +495,10 @@ void main() {
     await settle(tester);
     // SEEING is still the hourly list's column title, but no readout carries it.
     expect(find.descendant(of: find.byType(AstrReadout), matching: find.text('SEEING')), findsNothing);
+    // The four weather and zone readouts come first; AIR QUALITY and HAZE follow them (Phase 13).
     expect(
         tester.widgetList<AstrReadout>(find.byType(AstrReadout)).map((AstrReadout r) => r.label),
-        <String>['VISIBILITY', 'DARKNESS', 'HUMIDITY', 'TEMP']);
+        <String>['VISIBILITY', 'DARKNESS', 'HUMIDITY', 'TEMP', 'AIR QUALITY', 'HAZE']);
     expect(find.text('15°C'), findsOneWidget);
     // The rows name seeing in words, one per night hour.
     final List<AstrHour> hours = tester.widget<AstrHourlyList>(find.byType(AstrHourlyList)).hours;
@@ -1247,14 +1248,16 @@ void main() {
       await settle(tester);
     });
 
-    testWidgets('no air-quality cell ever draws the word Unavailable', (WidgetTester tester) async {
-      for (final CurrentInput<AirQualityReading> input in <CurrentInput<AirQualityReading>>[
-        failed(),
-        failed(unsupported: true),
-        ready(reading(aqi: null)),
-        ready(reading(aod: null)),
-      ]) {
-        await open(tester, input);
+    final Map<String, CurrentInput<AirQualityReading> Function()> unavailableShapes =
+        <String, CurrentInput<AirQualityReading> Function()>{
+      'a recoverable failure': failed,
+      'an unsupported date': () => failed(unsupported: true),
+      'a missing AQI': () => ready(reading(aqi: null)),
+      'a missing AOD': () => ready(reading(aod: null)),
+    };
+    for (final MapEntry<String, CurrentInput<AirQualityReading> Function()> shape in unavailableShapes.entries) {
+      testWidgets('no air-quality cell draws the word Unavailable for ${shape.key}', (WidgetTester tester) async {
+        await open(tester, shape.value());
         for (final String label in <String>['AIR QUALITY', 'HAZE']) {
           expect(
             find.descendant(
@@ -1264,8 +1267,8 @@ void main() {
             reason: label,
           );
         }
-      }
-    });
+      });
+    }
 
     testWidgets('the explanation row says what the AQI is for and how haze reaches the sky, in full',
         (WidgetTester tester) async {
@@ -1317,19 +1320,20 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the source row is shown when only one value is displayed, and never when none is',
-        (WidgetTester tester) async {
-      await open(tester, ready(reading(aqi: null)));
-      expect(hasRow('Air quality data'), isTrue);
-      await open(tester, ready(reading(aod: null)));
-      expect(hasRow('Air quality data'), isTrue);
-      await open(tester, failed());
-      expect(hasRow('Air quality data'), isFalse);
-      await open(tester, failed(unsupported: true));
-      expect(hasRow('Air quality data'), isFalse);
-      await open(tester, null);
-      expect(hasRow('Air quality data'), isFalse);
-    });
+    final Map<String, (CurrentInput<AirQualityReading>? Function(), bool)> sourceShown =
+        <String, (CurrentInput<AirQualityReading>? Function(), bool)>{
+      'a missing AQI alone': (() => ready(reading(aqi: null)), true),
+      'a missing AOD alone': (() => ready(reading(aod: null)), true),
+      'a recoverable failure': (failed, false),
+      'an unsupported date': (() => failed(unsupported: true), false),
+      'loading': (() => null, false),
+    };
+    for (final MapEntry<String, (CurrentInput<AirQualityReading>? Function(), bool)> c in sourceShown.entries) {
+      testWidgets('the source row ${c.value.$2 ? 'is shown' : 'is not shown'} for ${c.key}', (WidgetTester tester) async {
+        await open(tester, c.value.$1());
+        expect(hasRow('Air quality data'), c.value.$2);
+      });
+    }
 
     testWidgets('the valid time carries a date when the hour is not on the selected date', (WidgetTester tester) async {
       await open(
