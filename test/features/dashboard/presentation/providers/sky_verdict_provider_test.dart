@@ -11,6 +11,13 @@
 // missing input becomes a new Moon, a Moon below the horizon or a clipped
 // night; a new place, date or height is a new key, and a late reply for a
 // superseded key is never shown under the current one.
+//
+// Phase 13 (13-04; AIR-02, AIR-03, D-04, D-05, D-07): per-hour aerosol optical depth comes from the
+// air-quality forecast, read as an AsyncValue and never awaited. Pending, failed, unsupported or
+// partly covered air quality never withholds or fails the verdict: the uncovered dark hours take the
+// default optical depth, are counted in aerosolDefaultedHours, and make the verdict partial; the
+// verdict recomputes under the same key when air quality arrives. Offline: air quality is a scripted
+// envelope, the live Open-Meteo API and the Worker are never contacted.
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
@@ -18,6 +25,7 @@ import 'package:astr/core/engine/models/sky_state.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/core/providers/astronomy_observer_site_provider.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/core/utils/astr_sky_model.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
@@ -32,11 +40,13 @@ import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/domain/entities/observer_elevation.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
+import 'package:astr/features/dashboard/domain/entities/air_quality_forecast.dart';
 import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
 import 'package:astr/features/dashboard/domain/entities/light_pollution.dart';
 import 'package:astr/features/dashboard/domain/entities/weather_forecast.dart';
 import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
 import 'package:astr/features/dashboard/domain/repositories/i_light_pollution_service.dart';
+import 'package:astr/features/dashboard/presentation/providers/air_quality_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/darkness_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/home_facts_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
@@ -180,6 +190,32 @@ void main() {
         reason: reason,
       );
 
+  /// Air quality for the scripted night: one stored hour per UTC hour from 17:00 for [count] hours, so
+  /// every hour of the 18:00 to 06:00 night is covered by default. [aodAt] gives each hour's AOD
+  /// (null for none) and [only] keeps just the hours it accepts.
+  DataEnvelope<AirQualityForecast> airQuality({
+    double? Function(DateTime hour)? aodAt,
+    bool Function(DateTime hour)? only,
+    int count = 14,
+    Availability availability = Availability.available,
+  }) =>
+      DataEnvelope<AirQualityForecast>(
+        availability: availability,
+        payload: AirQualityForecast(
+          grid: const AirQualityGrid(latitude: 51.5, longitude: 0, elevationM: 30),
+          hours: <AirQualityHour>[
+            for (int i = 0; i < count; i++)
+              if (only?.call(DateTime.utc(2026, 10, 11, 17).add(Duration(hours: i))) ?? true)
+                AirQualityHour(
+                  time: DateTime.utc(2026, 10, 11, 17).add(Duration(hours: i)),
+                  usAqi: 400,
+                  aod550: aodAt != null ? aodAt(DateTime.utc(2026, 10, 11, 17).add(Duration(hours: i))) : AstrSkyModel.aodReference,
+                ),
+          ],
+        ),
+        provenance: tProv,
+      );
+
   VisibilityState zoneAt(GeoLocation place, {LightPollution? value, Availability availability = Availability.available,
           FailureReason? reason}) =>
       VisibilityState(lightPollution: value ?? tDark, availability: availability, reason: reason, location: place);
@@ -215,6 +251,10 @@ void main() {
       weatherForecastProvider.overrideWith((Ref ref) async => forecast ?? weather()),
       weatherSupportedWindowProvider.overrideWithValue((GeoLocation _) => supported ?? tWindow),
       observerClockProvider.overrideWithValue(() => clock ?? DateTime.utc(2026, 10, 11, 21)),
+      // Air quality is not what these cases are about: it covers the night at the clear-air reference,
+      // so their expectations are those of a fully measured night. Cases about air quality pass their
+      // own override in [extra], which wins.
+      airQualityForecastProvider.overrideWith((Ref ref) async => airQuality()),
       qualifiedObservingEphemerisProvider.overrideWithValue(sky),
       astroEngineProvider.overrideWithValue(engine),
       qualifiedAstroEngineProvider.overrideWithValue(engine),
@@ -234,6 +274,7 @@ void main() {
     DateTime? clock,
     TypedSky? sky,
     PhaseEngine? engine,
+    List<Override> extra = const <Override>[],
   }) async {
     final TypedSky typed = (sky ?? TypedSky())..night = night ?? sky?.night;
     final ProviderContainer container = containerFor(
@@ -243,7 +284,8 @@ void main() {
         forecast: forecast,
         elevationKnown: elevationKnown,
         supported: supported,
-        clock: clock);
+        clock: clock,
+        extra: extra);
     await container.read(astrContextProvider.future);
     // The shared selection carries the elevation once it resolves.
     await container.read(observerElevationProvider.future);
@@ -677,5 +719,216 @@ void main() {
 
     expect(await askedAt(DateTime.utc(2026, 10, 11, 21, 2)), DateTime.utc(2026, 10, 11, 21, 30));
     expect(await askedAt(DateTime.utc(2026, 10, 11, 21, 58)), DateTime.utc(2026, 10, 11, 21, 30));
+  });
+
+  group('air quality feeds the verdict without holding it (13-04: AIR-02, AIR-03, D-04, D-05, D-07)', () {
+    /// The scripted night is dark from 20:00 to 04:00 UTC (eight hours).
+    bool isDark(DateTime hour) => hour.hour >= 20 || hour.hour < 4;
+
+    Override aq(DataEnvelope<AirQualityForecast> envelope) =>
+        airQualityForecastProvider.overrideWith((Ref ref) async => envelope);
+
+    test('the verdict key carries the aerosol-aware model string', () async {
+      final ProviderContainer container = containerFor(sky: TypedSky(), engine: PhaseEngine());
+      await container.read(astrContextProvider.future);
+      await pump();
+      expect(container.read(skyVerdictInputKeyProvider)!.model, 'sky-verdict-3');
+    });
+
+    test('air quality covering the night: every dark hour is measured and the verdict is available', () async {
+      final CurrentInput<SkyVerdict> result =
+          await verdict(extra: <Override>[aq(airQuality(aodAt: (DateTime _) => 0.20))]);
+      expect(result.value, isNotNull);
+      expect(result.limits, isEmpty);
+      expect(result.value!.aerosolDefaultedHours, 0);
+      expect(result.availability, Availability.available);
+    });
+
+    test("each night hour takes that hour's own stored AOD, never a neighbour's", () async {
+      // AOD 0.05 + 0.04 per dark hour from 20:00: the mean loss over the eight-hour window is
+      // 1.0857 * 0.04 * 3.5 = 0.152 mag, which a single shared or shifted value could not give.
+      final CurrentInput<SkyVerdict> result = await verdict(extra: <Override>[
+        aq(airQuality(aodAt: (DateTime h) => isDark(h) ? 0.05 + 0.04 * ((h.hour - 20) % 24) : 0.05)),
+      ]);
+      expect(result.value!.aerosolDefaultedHours, 0);
+      expect(result.value!.windowStart, DateTime.utc(2026, 10, 11, 20));
+      expect(result.value!.cause!.hazeLoss, closeTo(1.0857 * 0.04 * 3.5, 1e-9));
+    });
+
+    test('hazy stored air makes the night worse than the clear-air reference', () async {
+      final CurrentInput<SkyVerdict> clear = await verdict();
+      final CurrentInput<SkyVerdict> hazy =
+          await verdict(extra: <Override>[aq(airQuality(aodAt: (DateTime _) => 0.60))]);
+      const List<SkyState> bestToWorst = <SkyState>[
+        SkyState.milkyWayVisible,
+        SkyState.starrySkies,
+        SkyState.planetsVisible,
+        SkyState.fewStars,
+      ];
+      expect(bestToWorst.indexOf(hazy.value!.state!), greaterThan(bestToWorst.indexOf(clear.value!.state!)));
+      expect(hazy.value!.cause!.primary, 'haze');
+      expect(hazy.availability, Availability.available);
+    });
+
+    test('the AQI never reaches the verdict: a different AQI gives the same answer', () async {
+      DataEnvelope<AirQualityForecast> withAqi(int aqi) {
+        final DataEnvelope<AirQualityForecast> base = airQuality(aodAt: (DateTime _) => 0.30);
+        return DataEnvelope<AirQualityForecast>(
+          availability: base.availability,
+          provenance: tProv,
+          payload: AirQualityForecast(
+            grid: base.payload!.grid,
+            hours: <AirQualityHour>[
+              for (final AirQualityHour h in base.payload!.hours) AirQualityHour(time: h.time, usAqi: aqi, aod550: h.aod550),
+            ],
+          ),
+        );
+      }
+
+      final CurrentInput<SkyVerdict> good = await verdict(extra: <Override>[aq(withAqi(10))]);
+      final CurrentInput<SkyVerdict> hazardous = await verdict(extra: <Override>[aq(withAqi(500))]);
+      expect(hazardous.value!.state, good.value!.state);
+      expect(hazardous.value!.cause!.hazeLoss, good.value!.cause!.hazeLoss);
+      expect(hazardous.value!.aerosolDefaultedHours, good.value!.aerosolDefaultedHours);
+    });
+
+    test('air quality still pending gives a partial verdict at once, without waiting', () async {
+      // A future that never completes: the verdict must not be waiting on it.
+      final CurrentInput<SkyVerdict> result = await verdict(extra: <Override>[
+        airQualityForecastProvider.overrideWith((Ref ref) => Completer<DataEnvelope<AirQualityForecast>>().future),
+      ]).timeout(const Duration(seconds: 10));
+      expect(result.value, isNotNull, reason: '${result.limits}');
+      expect(result.limits, isEmpty);
+      expect(result.value!.aerosolDefaultedHours, result.value!.darkHours);
+      expect(result.value!.darkHours, 8);
+      expect(result.availability, Availability.partial);
+    });
+
+    test('failed and unsupported air quality give a partial verdict with no limit, never a failure', () async {
+      final List<(String, Override)> sources = <(String, Override)>[
+        ('thrown error', airQualityForecastProvider.overrideWith((Ref ref) async => throw StateError('no box'))),
+        ('provider unavailable',
+            aq(const DataEnvelope<AirQualityForecast>.failed(FailureReason.providerUnavailable))),
+        ('offline', aq(const DataEnvelope<AirQualityForecast>.failed(FailureReason.offline))),
+        ('unsupported',
+            aq(const DataEnvelope<AirQualityForecast>.failed(FailureReason.unsupportedRequest,
+                availability: Availability.missingCoverage))),
+      ];
+      for (final (String label, Override override) in sources) {
+        final CurrentInput<SkyVerdict> result = await verdict(extra: <Override>[override]);
+        expect(result.value, isNotNull, reason: label);
+        expect(result.limits, isEmpty, reason: label);
+        expect(result.hasError, isFalse, reason: label);
+        expect(result.value!.aerosolDefaultedHours, 8, reason: label);
+        expect(result.availability, Availability.partial, reason: label);
+        expect(result.value!.state, SkyState.milkyWayVisible, reason: '$label: defaulted hours are never cleaner than clean');
+      }
+    });
+
+    test('an hour with no AOD (AQI only) or no stored hour takes the default, one hour at a time', () async {
+      // Stored hours stop after 23:00 UTC, and 21:00 has an AQI but no AOD.
+      final CurrentInput<SkyVerdict> result = await verdict(extra: <Override>[
+        aq(airQuality(only: (DateTime h) => h.hour >= 17 && h.hour <= 23, aodAt: (DateTime h) => h.hour == 21 ? null : 0.2)),
+      ]);
+      // Dark hours 20, 21, 22, 23 are stored (21 without AOD); 00, 01, 02 and 03 are not stored.
+      expect(result.value!.aerosolDefaultedHours, 5);
+      expect(result.value!.darkHours, 8);
+      expect(result.availability, Availability.partial);
+      expect(result.limits, isEmpty);
+    });
+
+    test('a hole in the forecast does not borrow a neighbouring hour', () async {
+      // Hours 22:00 and 23:00 UTC are absent while their neighbours say 0.60: they are defaulted.
+      final CurrentInput<SkyVerdict> result = await verdict(extra: <Override>[
+        aq(airQuality(only: (DateTime h) => h.hour != 22 && h.hour != 23, aodAt: (DateTime _) => 0.60)),
+      ]);
+      expect(result.value!.aerosolDefaultedHours, 2);
+    });
+
+    test('air quality arriving later recomputes the same key quietly', () async {
+      final Completer<DataEnvelope<AirQualityForecast>> arrival = Completer<DataEnvelope<AirQualityForecast>>();
+      final ProviderContainer container = containerFor(sky: TypedSky(), engine: PhaseEngine(), extra: <Override>[
+        airQualityForecastProvider.overrideWith((Ref ref) => arrival.future),
+      ]);
+      final List<CurrentInput<SkyVerdict>> seen = <CurrentInput<SkyVerdict>>[];
+      container.listen(skyVerdictStateProvider, (_, CurrentInput<SkyVerdict> next) => seen.add(next));
+      await container.read(astrContextProvider.future);
+      await container.read(observerElevationProvider.future);
+      await pump();
+      final CurrentInput<SkyVerdict> before = container.read(skyVerdictStateProvider);
+      expect(before.value!.aerosolDefaultedHours, 8);
+      expect(before.availability, Availability.partial);
+
+      seen.clear();
+      arrival.complete(airQuality(aodAt: (DateTime _) => 0.60));
+      await pump();
+      final CurrentInput<SkyVerdict> after = container.read(skyVerdictStateProvider);
+      expect(after.key, before.key, reason: 'the same key: a quiet replacement, not a new selection');
+      expect(after.value!.aerosolDefaultedHours, 0);
+      expect(after.availability, Availability.available);
+      expect(after.value!.cause!.primary, 'haze');
+      expect(seen.where((CurrentInput<SkyVerdict> v) => v.value == null), isEmpty,
+          reason: 'the verdict is never withdrawn while air quality arrives');
+    });
+
+    test('a new place is pending in the same frame, whatever air quality is doing', () async {
+      final FixedContext context = FixedContext(tObserver);
+      final ProviderContainer container = containerFor(sky: TypedSky(), engine: PhaseEngine(), context: context, extra: <Override>[
+        airQualityForecastProvider.overrideWith((Ref ref) => Completer<DataEnvelope<AirQualityForecast>>().future),
+      ]);
+      await container.read(astrContextProvider.future);
+      await container.read(observerElevationProvider.future);
+      await pump();
+      expect(container.read(skyVerdictStateProvider).value, isNotNull);
+
+      context.select(AstrContext(selectedDate: tObserver.selectedDate, location: tOther));
+      final CurrentInput<SkyVerdict> other = container.read(skyVerdictStateProvider);
+      expect(other.value, isNull);
+      expect(other.isLoading, isTrue);
+      expect(other.key!.latitude, tOther.latitude);
+    });
+
+    test('stale weather still wins as stale, with or without air quality', () async {
+      final CurrentInput<SkyVerdict> covered = await verdict(
+        forecast: weather(availability: Availability.stale, reason: FailureReason.offline),
+        extra: <Override>[aq(airQuality())],
+      );
+      final CurrentInput<SkyVerdict> missing = await verdict(
+        forecast: weather(availability: Availability.stale, reason: FailureReason.offline),
+        extra: <Override>[aq(const DataEnvelope<AirQualityForecast>.failed(FailureReason.providerUnavailable))],
+      );
+      expect(covered.availability, Availability.stale);
+      expect(missing.availability, Availability.stale);
+      expect(missing.value, isNotNull);
+    });
+
+    test('weather and zone limits are unchanged by air quality', () async {
+      final CurrentInput<SkyVerdict> result = await verdict(
+        forecast: weather(count: 6),
+        extra: <Override>[aq(airQuality())],
+      );
+      expect(result.value, isNull);
+      expect(result.limits, const <InputLimit>[InputLimit(GuidanceInput.weather, InputLimitation.notCovered, retryable: true)]);
+      final CurrentInput<SkyVerdict> noAq = await verdict(
+        forecast: weather(count: 6),
+        extra: <Override>[aq(const DataEnvelope<AirQualityForecast>.failed(FailureReason.providerUnavailable))],
+      );
+      expect(noAq.limits, result.limits, reason: 'a failed air quality adds no limit of its own');
+    });
+
+    test('unknown height and defaulted AOD together are still just partial', () async {
+      final CurrentInput<SkyVerdict> result = await verdict(
+        elevationKnown: false,
+        extra: <Override>[aq(const DataEnvelope<AirQualityForecast>.failed(FailureReason.providerUnavailable))],
+      );
+      expect(result.availability, Availability.partial);
+      expect(result.value, isNotNull);
+    });
+
+    test('unknown height with fully measured AOD stays partial', () async {
+      final CurrentInput<SkyVerdict> result = await verdict(elevationKnown: false, extra: <Override>[aq(airQuality())]);
+      expect(result.availability, Availability.partial);
+      expect(result.value!.aerosolDefaultedHours, 0);
+    });
   });
 }
