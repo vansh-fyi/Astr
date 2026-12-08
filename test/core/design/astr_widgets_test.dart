@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:astr/core/design/astr_colors.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_layout.dart';
@@ -1652,6 +1653,656 @@ void main() {
         AstrRoles.accent.withValues(alpha: Mag.m4),
         AstrRoles.accent.withValues(alpha: 0),
       ]);
+    });
+  });
+
+  // UI-SPEC contract 1: the optional tone on AstrPill.
+  group('AstrPill tone', () {
+    ShapeDecoration pillDecoration(WidgetTester tester, Finder pill) => tester
+        .widget<Container>(
+            find.descendant(of: pill, matching: find.byType(Container)))
+        .decoration! as ShapeDecoration;
+
+    final Map<AstrTone, Color> palette50 = <AstrTone, Color>{
+      AstrTone.auroraGreen: AstrColors.auroraGreen[50]!,
+      AstrTone.sodiumAirglow: AstrColors.sodiumAirglow[50]!,
+      AstrTone.oxygenAirglow: AstrColors.oxygenAirglow[50]!,
+    };
+
+    for (final AstrTone tone in palette50.keys) {
+      testWidgets(
+          '${tone.name}: the 400 stop as stroke, that stop at Mag.m4 as fill, palette 50 as words',
+          (WidgetTester tester) async {
+        await tester.pumpWidget(_host(AstrPill('US AQI 42', tone: tone)));
+        final ShapeDecoration d = pillDecoration(tester, find.byType(AstrPill));
+        expect((d.shape as StadiumBorder).side.color, tone.color);
+        expect(d.color, tone.color.withValues(alpha: Mag.m4));
+        final TextStyle style =
+            tester.widget<Text>(find.text('US AQI 42')).style!;
+        expect(style.color, palette50[tone]);
+        expect(style.fontWeight, FontWeight.w700);
+      });
+    }
+
+    testWidgets(
+        'quiet wins over a tone: the track fill, hairStrong edge and muted words',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrPill('US AQI --',
+          quiet: true, tone: AstrTone.oxygenAirglow)));
+      final ShapeDecoration d = pillDecoration(tester, find.byType(AstrPill));
+      expect(d.color, AstrRoles.track);
+      expect((d.shape as StadiumBorder).side.color, AstrRoles.hairStrong);
+      expect(tester.widget<Text>(find.text('US AQI --')).style!.color,
+          AstrRoles.muted);
+    });
+
+    testWidgets(
+        'no tone and deepSpace look as before: the accent edge, accent fill and accent ink',
+        (WidgetTester tester) async {
+      for (final AstrTone? tone in <AstrTone?>[null, AstrTone.deepSpace]) {
+        await tester.pumpWidget(_host(AstrPill('Zone 3', tone: tone)));
+        final ShapeDecoration d = pillDecoration(tester, find.byType(AstrPill));
+        expect(d.color, AstrRoles.accent.withValues(alpha: Mag.m4),
+            reason: '$tone');
+        expect((d.shape as StadiumBorder).side.color, AstrRoles.accent,
+            reason: '$tone');
+        expect(tester.widget<Text>(find.text('Zone 3')).style!.color,
+            AstrRoles.accentInk,
+            reason: '$tone');
+      }
+    });
+
+    test('a tone the pill does not allow fails the assert', () {
+      for (final AstrTone tone in <AstrTone>[
+        AstrTone.auroraPink,
+        AstrTone.spaceGrey
+      ]) {
+        expect(() => AstrPill('x', tone: tone), throwsAssertionError,
+            reason: tone.name);
+      }
+    });
+
+    testWidgets(
+        'a toned pill stays one line and reads its spoken label, so meaning is in words',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_host(const AstrPill('US AQI 42',
+          tone: AstrTone.auroraGreen, spoken: 'US AQI 42, Good')));
+      final Text text = tester.widget<Text>(find.text('US AQI 42'));
+      expect(text.maxLines, 1);
+      expect(text.softWrap, isFalse);
+      expect(find.bySemanticsLabel('US AQI 42, Good'), findsOneWidget);
+      semantics.dispose();
+    });
+  });
+
+  // UI-SPEC contract 2: the AQI foot of the cloud bar.
+  group('AstrCloudBar AQI foot', () {
+    const double w233 = AstrLayout.w233;
+
+    Widget bar({
+      AstrCloudAqi? aqi,
+      AstrCloudBarState state = AstrCloudBarState.data,
+      VoidCallback? onRetry,
+      String? message,
+      bool compact = false,
+      double width = AstrLayout.w377,
+      double scale = 1,
+    }) =>
+        _host(
+          // A bar's height comes from its content, as in a scrolling screen.
+          SingleChildScrollView(
+            child: SizedBox(
+              width: width,
+              child: AstrCloudBar(
+                value: state == AstrCloudBarState.data ? 35 : null,
+                state: state,
+                onRetry: onRetry,
+                message: message,
+                compact: compact,
+                aqi: aqi,
+              ),
+            ),
+          ),
+          still: true,
+          textScale: scale,
+        );
+
+    final Finder retry = find.byType(AstrBusyAction);
+    final Finder anyAqiBadge = find.byWidgetPredicate(
+        (Widget w) => w is AstrPill && w.text.startsWith('US AQI'));
+
+    testWidgets(
+        'data Good 42: a toned badge, read as US AQI 42, Good, with no note and no Retry',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+          bar(aqi: const AstrCloudAqi(state: AstrDataState.data, value: 42)));
+      final Finder badge = find.widgetWithText(AstrPill, 'US AQI 42');
+      expect(badge, findsOneWidget);
+      expect(tester.widget<AstrPill>(badge).tone, AstrTone.auroraGreen);
+      expect(find.bySemanticsLabel('US AQI 42, Good'), findsOneWidget);
+      expect(retry, findsNothing);
+      expect(find.byType(AstrSpinner), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets(
+        'data Unhealthy 162: oxygen airglow, read as US AQI 162, Unhealthy',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+          bar(aqi: const AstrCloudAqi(state: AstrDataState.data, value: 162)));
+      expect(
+          tester
+              .widget<AstrPill>(find.widgetWithText(AstrPill, 'US AQI 162'))
+              .tone,
+          AstrTone.oxygenAirglow);
+      expect(find.bySemanticsLabel('US AQI 162, Unhealthy'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets(
+        'stale keeps the value and its words, and draws the note in an info pill',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(bar(
+          aqi: const AstrCloudAqi(
+              state: AstrDataState.stale,
+              value: 42,
+              note: 'Air quality is 13 h old')));
+      expect(find.widgetWithText(AstrPill, 'US AQI 42'), findsOneWidget);
+      expect(find.bySemanticsLabel('US AQI 42, Good'), findsOneWidget);
+      final Finder note =
+          find.widgetWithText(AstrPill, 'Air quality is 13 h old');
+      expect(note, findsOneWidget);
+      expect(tester.widget<AstrPill>(note).quiet, isTrue);
+      expect(tester.widget<AstrPill>(note).info, isTrue);
+      expect(retry, findsNothing, reason: 'no onRetry, no Retry');
+      semantics.dispose();
+    });
+
+    testWidgets(
+        'loading: one node read US AQI loading, once, with the spinner and no note or Retry',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(bar(
+          aqi: AstrCloudAqi(
+              state: AstrDataState.loading, note: 'ignored', onRetry: () {})));
+      expect(find.bySemanticsLabel('US AQI loading'), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading'), findsNothing,
+          reason: 'the spinner is folded into the one phrase');
+      expect(find.byType(AstrSpinner), findsOneWidget);
+      expect(find.text('ignored'), findsNothing);
+      expect(retry, findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets(
+        'unavailable with a note and Retry: a quiet US AQI --, read as US AQI unavailable',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      int retries = 0;
+      await tester.pumpWidget(bar(
+          aqi: AstrCloudAqi(
+              state: AstrDataState.unavailable,
+              note: 'Air quality unavailable',
+              onRetry: () => retries++)));
+      final Finder badge = find.widgetWithText(AstrPill, 'US AQI --');
+      expect(badge, findsOneWidget);
+      expect(tester.widget<AstrPill>(badge).quiet, isTrue);
+      expect(find.bySemanticsLabel('US AQI unavailable'), findsOneWidget);
+      expect(find.text('Unavailable'), findsNothing,
+          reason: 'the cell shows --, never the word');
+      expect(find.text('Air quality unavailable'), findsOneWidget);
+      expect(retry, findsOneWidget);
+      await tester.tap(retry);
+      expect(retries, 1);
+      semantics.dispose();
+    });
+
+    testWidgets('unsupported: the note and no Retry when onRetry is null',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(bar(
+          aqi: const AstrCloudAqi(
+              state: AstrDataState.unavailable,
+              note: 'Air quality is not covered here')));
+      expect(find.text('Air quality is not covered here'), findsOneWidget);
+      expect(find.widgetWithText(AstrPill, 'US AQI --'), findsOneWidget);
+      expect(retry, findsNothing);
+    });
+
+    testWidgets('Retry needs the note: onRetry alone draws no Retry',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(bar(
+          aqi: AstrCloudAqi(state: AstrDataState.unavailable, onRetry: () {})));
+      expect(retry, findsNothing);
+    });
+
+    testWidgets(
+        'retryBusy draws exactly the loading foot, with no note and no Retry',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+          bar(aqi: const AstrCloudAqi(state: AstrDataState.loading)));
+      final Size loadingBar = tester.getSize(find.byType(AstrCloudBar));
+      final Size loadingBadge = tester.getSize(find.byType(AstrSpinner));
+
+      await tester.pumpWidget(bar(
+          aqi: AstrCloudAqi(
+              state: AstrDataState.unavailable,
+              note: 'Air quality unavailable',
+              onRetry: () {},
+              retryBusy: true)));
+      expect(find.bySemanticsLabel('US AQI loading'), findsOneWidget);
+      expect(find.byType(AstrSpinner), findsOneWidget);
+      expect(find.text('Air quality unavailable'), findsNothing);
+      expect(retry, findsNothing);
+      expect(find.widgetWithText(AstrPill, 'US AQI --'), findsNothing);
+      expect(tester.getSize(find.byType(AstrCloudBar)), loadingBar);
+      expect(tester.getSize(find.byType(AstrSpinner)), loadingBadge);
+
+      // A busy data foot is the same loading form too.
+      await tester.pumpWidget(bar(
+          aqi: const AstrCloudAqi(
+              state: AstrDataState.data, value: 42, retryBusy: true)));
+      expect(find.bySemanticsLabel('US AQI loading'), findsOneWidget);
+      expect(find.widgetWithText(AstrPill, 'US AQI 42'), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets(
+        'the loading, data and unavailable badges are as tall, so nothing jumps',
+        (WidgetTester tester) async {
+      final Map<String, AstrCloudAqi> feet = <String, AstrCloudAqi>{
+        'data': const AstrCloudAqi(state: AstrDataState.data, value: 42),
+        'loading': const AstrCloudAqi(state: AstrDataState.loading),
+        'unavailable': const AstrCloudAqi(state: AstrDataState.unavailable),
+      };
+      for (final double scale in <double>[1, 2]) {
+        final Map<String, double> heights = <String, double>{};
+        for (final MapEntry<String, AstrCloudAqi> foot in feet.entries) {
+          await tester.pumpWidget(bar(aqi: foot.value, scale: scale));
+          heights[foot.key] = tester.getSize(find.byType(AstrCloudBar)).height;
+        }
+        expect(heights['loading'], heights['data'],
+            reason: 'scale $scale: $heights');
+        expect(heights['unavailable'], heights['data'],
+            reason: 'scale $scale: $heights');
+      }
+    });
+
+    testWidgets(
+        'a null aqi draws the bar as it was: no badge, and an aqi only adds the foot under the track',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(bar());
+      expect(anyAqiBadge, findsNothing);
+      expect(find.byType(AstrSpinner), findsNothing);
+      final Size before = tester.getSize(find.byType(AstrCloudBar));
+      final Rect percent = tester.getRect(find.text('35%'));
+      final Rect fill = tester.getRect(find.byType(FractionallySizedBox));
+      final Rect cloudLabel = tester.getRect(find.text('Cloud Cover'));
+
+      await tester.pumpWidget(
+          bar(aqi: const AstrCloudAqi(state: AstrDataState.data, value: 42)));
+      final Size after = tester.getSize(find.byType(AstrCloudBar));
+      expect(after.width, before.width);
+      expect(after.height, greaterThan(before.height));
+      expect(tester.getRect(find.text('35%')).size, percent.size);
+      expect(tester.getRect(find.text('Cloud Cover')).size, cloudLabel.size);
+      expect(tester.getRect(find.byType(FractionallySizedBox)).size, fill.size);
+      // The foot sits under the track, leading-aligned.
+      expect(
+          tester.getTopLeft(find.widgetWithText(AstrPill, 'US AQI 42')).dy,
+          greaterThan(
+              tester.getRect(find.byType(FractionallySizedBox)).bottom));
+      expect(tester.getTopLeft(find.widgetWithText(AstrPill, 'US AQI 42')).dx,
+          tester.getTopLeft(find.text('Cloud Cover')).dx);
+    });
+
+    testWidgets(
+        'the percentage and the track keep their offsets from the top of the bar with or without aqi',
+        (WidgetTester tester) async {
+      Future<List<double>> offsets(AstrCloudAqi? aqi) async {
+        await tester.pumpWidget(bar(aqi: aqi));
+        final double top = tester.getTopLeft(find.byType(AstrCloudBar)).dy;
+        final double left = tester.getTopLeft(find.byType(AstrCloudBar)).dx;
+        return <double>[
+          tester.getTopLeft(find.text('35%')).dy - top,
+          tester.getTopLeft(find.text('35%')).dx - left,
+          tester.getTopLeft(find.byType(FractionallySizedBox)).dy - top,
+          tester.getSize(find.byType(FractionallySizedBox)).width,
+          tester.getSize(find.byType(FractionallySizedBox)).height,
+        ];
+      }
+
+      final List<double> plain = await offsets(null);
+      expect(
+          await offsets(
+              const AstrCloudAqi(state: AstrDataState.data, value: 42)),
+          plain);
+      expect(await offsets(const AstrCloudAqi(state: AstrDataState.loading)),
+          plain);
+      expect(
+          await offsets(const AstrCloudAqi(
+              state: AstrDataState.unavailable,
+              note: 'Air quality unavailable')),
+          plain);
+    });
+
+    testWidgets('a data or stale aqi without a value fails the assert',
+        (WidgetTester tester) async {
+      expect(
+          () => AstrCloudAqi(state: AstrDataState.data), throwsAssertionError);
+      expect(
+          () => AstrCloudAqi(state: AstrDataState.stale), throwsAssertionError);
+      expect(() => const AstrCloudAqi(state: AstrDataState.loading),
+          returnsNormally);
+    });
+
+    group('the foot reads the same in every cloud state', () {
+      const AstrCloudAqi foot =
+          AstrCloudAqi(state: AstrDataState.data, value: 42);
+      final Map<String, Widget Function()> cloudStates =
+          <String, Widget Function()>{
+        'data': () => bar(aqi: foot),
+        'loading': () => bar(aqi: foot, state: AstrCloudBarState.loading),
+        'error': () => bar(
+            aqi: foot,
+            state: AstrCloudBarState.error,
+            message: 'Weather unavailable',
+            onRetry: () {}),
+        'error without Retry': () =>
+            bar(aqi: foot, state: AstrCloudBarState.error),
+        'compact error with Retry': () => bar(
+            aqi: foot,
+            state: AstrCloudBarState.error,
+            compact: true,
+            onRetry: () {}),
+        'compact error': () =>
+            bar(aqi: foot, state: AstrCloudBarState.error, compact: true),
+      };
+
+      testWidgets(
+          'same badge, same size, same leading edge, and no AQI Retry from the cloud Retry',
+          (WidgetTester tester) async {
+        final SemanticsHandle semantics = tester.ensureSemantics();
+        Size? badgeSize;
+        double? badgeLeft;
+        double? barLeft;
+        for (final MapEntry<String, Widget Function()> entry
+            in cloudStates.entries) {
+          await tester.pumpWidget(entry.value());
+          final Finder badge = find.widgetWithText(AstrPill, 'US AQI 42');
+          expect(badge, findsOneWidget, reason: entry.key);
+          expect(tester.widget<AstrPill>(badge).tone, AstrTone.auroraGreen,
+              reason: entry.key);
+          expect(find.bySemanticsLabel('US AQI 42, Good'), findsOneWidget,
+              reason: entry.key);
+          expect(retry, findsNothing,
+              reason: '${entry.key}: the foot has no note, so no AQI Retry');
+          badgeSize ??= tester.getSize(badge);
+          expect(tester.getSize(badge), badgeSize, reason: entry.key);
+          final double left = tester.getTopLeft(badge).dx -
+              tester.getTopLeft(find.byType(AstrCloudBar)).dx;
+          badgeLeft ??= left;
+          expect(left, badgeLeft, reason: entry.key);
+          barLeft ??= tester.getTopLeft(find.byType(AstrCloudBar)).dx;
+          expect(tester.takeException(), isNull, reason: entry.key);
+        }
+        semantics.dispose();
+      });
+
+      testWidgets(
+          'the AQI note and Retry are independent of the cloud error and its Retry',
+          (WidgetTester tester) async {
+        int aqiRetries = 0;
+        int cloudRetries = 0;
+        final AstrCloudAqi failed = AstrCloudAqi(
+            state: AstrDataState.unavailable,
+            note: 'Air quality unavailable',
+            onRetry: () => aqiRetries++);
+        for (final bool compact in <bool>[false, true]) {
+          await tester.pumpWidget(bar(
+              aqi: failed,
+              state: AstrCloudBarState.error,
+              message: 'Weather unavailable',
+              compact: compact,
+              onRetry: () => cloudRetries++));
+          expect(find.text('Air quality unavailable'), findsOneWidget,
+              reason: 'compact $compact');
+          expect(retry, findsOneWidget,
+              reason:
+                  'compact $compact: only the AQI Retry is an AstrBusyAction');
+          await tester.tap(retry);
+          expect(aqiRetries, compact ? 2 : 1);
+          expect(cloudRetries, 0,
+              reason: 'pressing the AQI Retry never presses the cloud Retry');
+        }
+      });
+
+      testWidgets(
+          'the cloud error group, label and track keep their place with an aqi in the error and compact error',
+          (WidgetTester tester) async {
+        Future<List<double>> head(AstrCloudAqi? aqi,
+            {required bool compact}) async {
+          await tester.pumpWidget(bar(
+              aqi: aqi,
+              state: AstrCloudBarState.error,
+              message: 'Weather unavailable',
+              compact: compact,
+              onRetry: () {}));
+          final double top = tester.getTopLeft(find.byType(AstrCloudBar)).dy;
+          final Finder msg =
+              find.text(compact ? 'Unavailable' : 'Weather unavailable');
+          return <double>[
+            tester.getTopLeft(find.text('Cloud Cover')).dy - top,
+            tester.getTopLeft(msg).dy - top,
+            tester.getTopRight(msg).dx,
+          ];
+        }
+
+        for (final bool compact in <bool>[false, true]) {
+          final List<double> plain = await head(null, compact: compact);
+          expect(
+              await head(
+                  const AstrCloudAqi(state: AstrDataState.data, value: 42),
+                  compact: compact),
+              plain,
+              reason: 'compact $compact');
+        }
+      });
+    });
+
+    testWidgets(
+        'at AstrLayout.w233 and 200 percent text the foot lays out without overflow, the badge on one line',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(bar(
+          aqi: const AstrCloudAqi(state: AstrDataState.data, value: 162),
+          width: w233,
+          scale: 2));
+      expect(tester.takeException(), isNull);
+      final Finder badge = find.widgetWithText(AstrPill, 'US AQI 162');
+      final double badgeWidth = tester.getSize(badge).width;
+      // The bar pads f21 each side.
+      final double free =
+          tester.getSize(find.byType(AstrCloudBar)).width - 2 * AstrSpace.f21;
+      // ignore: avoid_print
+      print(
+          'measured at w233 and 200 percent: badge width ${badgeWidth.toStringAsFixed(1)}, free width ${free.toStringAsFixed(1)}');
+      expect(badgeWidth, lessThanOrEqualTo(free));
+      // One line: as tall as a shorter badge, and never wrapped.
+      final Text text = tester.widget<Text>(find.text('US AQI 162'));
+      expect(text.maxLines, 1);
+      expect(text.softWrap, isFalse);
+      final double oneLine = tester.getSize(find.text('US AQI 162')).height;
+      await tester.pumpWidget(bar(
+          aqi: const AstrCloudAqi(state: AstrDataState.data, value: 1),
+          width: w233,
+          scale: 2));
+      expect(oneLine, tester.getSize(find.text('US AQI 1')).height);
+      expect(find.bySemanticsLabel('US AQI 1, Good'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets(
+        'at AstrLayout.w233 and 200 percent text a long note wraps and grows, with Retry beside it, no overflow',
+        (WidgetTester tester) async {
+      const String longNote =
+          'Air quality unavailable for this place right now';
+      await tester.pumpWidget(bar(
+          aqi: AstrCloudAqi(
+              state: AstrDataState.unavailable, note: longNote, onRetry: () {}),
+          width: w233,
+          scale: 2));
+      expect(tester.takeException(), isNull);
+      expect(find.text(longNote), findsOneWidget);
+      expect(retry, findsOneWidget);
+      final Finder note = find.widgetWithText(AstrPill, longNote);
+      final double wrapped = tester.getSize(note).height;
+
+      await tester.pumpWidget(bar(
+          aqi: const AstrCloudAqi(
+              state: AstrDataState.unavailable, note: 'Short'),
+          width: w233,
+          scale: 2));
+      expect(
+          wrapped,
+          greaterThan(
+              tester.getSize(find.widgetWithText(AstrPill, 'Short')).height),
+          reason: 'the long note wraps onto more lines and the pill grows');
+      expect(tester.takeException(), isNull);
+
+      // The same states hold at the widest and at normal text.
+      for (final double width in <double>[AstrLayout.w377, w233]) {
+        for (final double scale in <double>[1, 2]) {
+          await tester.pumpWidget(bar(
+              aqi: AstrCloudAqi(
+                  state: AstrDataState.stale,
+                  value: 301,
+                  note: longNote,
+                  onRetry: () {}),
+              width: width,
+              scale: scale));
+          expect(tester.takeException(), isNull,
+              reason: 'width $width scale $scale');
+        }
+      }
+    });
+
+    testWidgets('AstrConditionsCard passes the foot through to its cloud bar',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(
+          const SizedBox(
+            width: AstrLayout.w377,
+            child: AstrConditionsCard(
+              title: 'Tonight',
+              subtitle: 'Paris',
+              cloud: 35,
+              aqi: AstrCloudAqi(state: AstrDataState.data, value: 42),
+            ),
+          ),
+          still: true));
+      expect(find.widgetWithText(AstrPill, 'US AQI 42'), findsOneWidget);
+      await tester.pumpWidget(_host(
+          const SizedBox(
+            width: AstrLayout.w377,
+            child: AstrConditionsCard(
+                title: 'Tonight', subtitle: 'Paris', cloud: 35),
+          ),
+          still: true));
+      expect(anyAqiBadge, findsNothing);
+    });
+  });
+
+  // UI-SPEC contract 5: the hero draws notes in the data state.
+  group('AstrSkyHero data-state notes', () {
+    Widget hero(AstrSkyHero child, {double scale = 1}) => MaterialApp(
+        home: MediaQuery(
+            data: MediaQueryData(
+                textScaler: TextScaler.linear(scale), disableAnimations: true),
+            child: Scaffold(
+                body: SingleChildScrollView(child: Center(child: child)))));
+
+    testWidgets(
+        'each note is a plain line after Best time and the note, with no icon, pill or Retry',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(hero(AstrSkyHero(
+        title: 'Starry skies',
+        cause: 'Limited by haze',
+        bestTime: 'Best time: 21:00 - 02:00',
+        note: 'Showing the previous place',
+        notes: const <String>[
+          'Haze unavailable, assuming clear air',
+          'Moon data is partial'
+        ],
+        onRetry: () {},
+      )));
+      final List<double> tops = <double>[
+        for (final String t in <String>[
+          'Limited by haze',
+          'Best time: 21:00 - 02:00',
+          'Showing the previous place',
+          'Haze unavailable, assuming clear air',
+          'Moon data is partial',
+        ])
+          tester.getTopLeft(find.text(t)).dy,
+      ];
+      for (int i = 1; i < tops.length; i++) {
+        expect(tops[i], greaterThan(tops[i - 1]),
+            reason: 'line $i follows line ${i - 1}');
+      }
+      expect(
+          tester
+              .widget<Text>(find.text('Haze unavailable, assuming clear air'))
+              .style,
+          AstrText.labelSm);
+      expect(find.byType(AstrPill), findsNothing);
+      expect(find.byType(AstrBusyAction), findsNothing,
+          reason: 'Retry is for the unavailable state only');
+      expect(find.byType(Icon), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('notes draw without a Best time, and none draws nothing extra',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(hero(const AstrSkyHero(
+          title: 'Starry skies',
+          cause: 'Limited by haze',
+          notes: <String>['Haze unavailable, assuming clear air'])));
+      expect(find.text('Haze unavailable, assuming clear air'), findsOneWidget);
+      await tester.pumpWidget(hero(
+          const AstrSkyHero(title: 'Starry skies', cause: 'Limited by haze')));
+      expect(find.text('Haze unavailable, assuming clear air'), findsNothing);
+    });
+
+    testWidgets('the loading hero ignores notes, as before',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(hero(const AstrSkyHero(
+          state: AstrHeroState.loading, notes: <String>['A note'])));
+      expect(find.text('A note'), findsNothing);
+    });
+
+    testWidgets('long notes reflow at 200 percent text without overflow',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(hero(
+          const AstrSkyHero(
+              title: 'Starry skies',
+              cause: 'Limited by haze',
+              notes: <String>[
+                'Air quality is unavailable, so the sky is read assuming clear air.',
+              ]),
+          scale: 2));
+      expect(tester.takeException(), isNull);
+      expect(
+          find.text(
+              'Air quality is unavailable, so the sky is read assuming clear air.'),
+          findsOneWidget);
     });
   });
 }

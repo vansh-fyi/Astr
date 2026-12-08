@@ -1,5 +1,6 @@
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_glass.dart';
+import 'package:astr/core/design/astr_layout.dart';
 import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/widgets/red_mode_overlay.dart';
@@ -74,6 +75,50 @@ void main() {
             .flagsCollection.isSelected,
         isTrue);
     expect(find.bySemanticsLabel('3 of 5'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  // The toned AQI badge is tinted by category, and the red overlay removes
+  // hue: the number, the standard's name and the spoken category carry the
+  // meaning (UI-SPEC accessibility, D-01).
+  testWidgets(
+      'Red Mode keeps the toned AQI badge readable: the words are drawn and the category is spoken',
+      (WidgetTester tester) async {
+    final SemanticsHandle semantics = tester.ensureSemantics();
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(
+            body: RedModeOverlay(
+                enabled: true,
+                child: SingleChildScrollView(
+                    child: Column(children: <Widget>[
+                  AstrPill('US AQI 42',
+                      tone: AstrTone.auroraGreen, spoken: 'US AQI 42, Good'),
+                  AstrPill('US AQI 162',
+                      tone: AstrTone.oxygenAirglow,
+                      spoken: 'US AQI 162, Unhealthy'),
+                  SizedBox(
+                      width: AstrLayout.w377,
+                      child: AstrCloudBar(
+                          value: 35,
+                          aqi: AstrCloudAqi(
+                              state: AstrDataState.stale,
+                              value: 120,
+                              note: 'Air quality is 13 h old'))),
+                ]))))));
+    expect(find.byType(ColorFiltered), findsOneWidget);
+    expect(find.text('US AQI 42'), findsOneWidget);
+    expect(find.text('US AQI 162'), findsOneWidget);
+    expect(find.bySemanticsLabel('US AQI 42, Good'), findsOneWidget);
+    expect(find.bySemanticsLabel('US AQI 162, Unhealthy'), findsOneWidget);
+    // The cloud bar foot speaks its category and states its age in words.
+    expect(find.text('US AQI 120'), findsOneWidget);
+    expect(find.bySemanticsLabel('US AQI 120, Unhealthy for Sensitive Groups'),
+        findsOneWidget);
+    expect(find.text('Air quality is 13 h old'), findsOneWidget);
     semantics.dispose();
   });
 }
