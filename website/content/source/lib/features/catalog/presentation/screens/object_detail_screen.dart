@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:ionicons/ionicons.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_list.dart';
@@ -46,7 +46,7 @@ class ObjectDetailScreen extends ConsumerWidget {
         header: AstrScreenHeader(
             title: object?.name ?? '',
             onBack: () => context.pop(),
-            backIcon: Ionicons.chevron_back),
+            backIcon: TablerIcons.chevronLeft),
         body: body);
   }
 

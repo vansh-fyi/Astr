@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:ionicons/ionicons.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../core/design/astr_calendar.dart';
 import '../../core/design/astr_feedback.dart';
@@ -38,8 +38,8 @@ class NightPickerSheet extends StatelessWidget {
             today: today,
             first: first,
             last: last,
-            previousIcon: Ionicons.chevron_back,
-            nextIcon: Ionicons.chevron_forward,
+            previousIcon: TablerIcons.chevronLeft,
+            nextIcon: TablerIcons.chevronRight,
             onSelect: (DateTime day) => onSelect(observingNightInstant(day)),
           ),
         ],

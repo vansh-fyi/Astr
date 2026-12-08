@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:ionicons/ionicons.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_glass.dart';
@@ -54,7 +54,7 @@ class LocationSheet extends ConsumerWidget {
         title: 'Location',
         subtitle: 'Saved places',
         onClose: () => Navigator.pop(context),
-        closeIcon: Ionicons.close,
+        closeIcon: TablerIcons.x,
         // The footer keeps its own height. Past the minor share of the screen
         // (very large text with a long place name, or a short screen) it
         // scrolls inside itself, so the header and list never overflow.
@@ -103,7 +103,7 @@ class LocationSheet extends ConsumerWidget {
                             title: place.name,
                             subtitle:
                                 '${place.latitude.toStringAsFixed(4)}, ${place.longitude.toStringAsFixed(4)}',
-                            icon: Ionicons.location,
+                            icon: TablerIcons.mapPin,
                             selected: !activeFix &&
                                 current != null &&
                                 _same(current.location, place),

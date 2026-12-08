@@ -1,7 +1,6 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:ionicons/ionicons.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_list.dart';
@@ -90,7 +89,7 @@ class CelestialDetailSheet extends ConsumerWidget {
       title: title,
       subtitle: subtitle,
       onClose: () => Navigator.pop(context),
-      closeIcon: Ionicons.close,
+      closeIcon: TablerIcons.x,
       footer: footer,
       children: <Widget>[
         if (details case final Widget details) details,
@@ -130,7 +129,7 @@ class CelestialDetailSheet extends ConsumerWidget {
                   if (ownRetryable && object != null)
                     AstrBusyAction(
                         label: 'Retry',
-                        icon: CupertinoIcons.arrow_counterclockwise,
+                        icon: TablerIcons.rotate,
                         onPressed: () => retryOwnTimes(ref, object)),
                 ]),
         ]),

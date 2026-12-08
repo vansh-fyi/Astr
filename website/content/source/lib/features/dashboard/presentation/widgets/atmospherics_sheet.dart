@@ -1,9 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:ionicons/ionicons.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_glass.dart';
 import '../../../../core/design/astr_graph.dart';
@@ -159,7 +158,7 @@ class AtmosphericsSheet extends ConsumerWidget {
                 label: 'DARKNESS',
                 value: dark.mpsas.toStringAsFixed(1),
                 detail: dark.label,
-                icon: Ionicons.moon_outline,
+                icon: TablerIcons.moon,
                 meter: ((dark.mpsas - _darkMin) / (_darkMax - _darkMin)).clamp(0, 1));
 
     // The zone of this place, as Home's visibility card words it: the Astr zone
@@ -182,10 +181,10 @@ class AtmosphericsSheet extends ConsumerWidget {
       title: 'Atmospherics',
       subtitle: 'Current viewing conditions',
       onClose: () => Navigator.pop(context),
-      closeIcon: Ionicons.close,
+      closeIcon: TablerIcons.x,
       trailing: <Widget>[
         AstrGlassTile(
-            icon: Ionicons.refresh,
+            icon: TablerIcons.refresh,
             label: 'Refresh',
             tone: AstrTone.spaceGrey,
             size: AstrTileSize.sm,
@@ -218,7 +217,7 @@ class AtmosphericsSheet extends ConsumerWidget {
                   if (note.retry case final GraphRetry retry)
                     AstrBusyAction(
                         label: 'Retry',
-                        icon: CupertinoIcons.arrow_counterclockwise,
+                        icon: TablerIcons.rotate,
                         onPressed: () => retry == GraphRetry.night ? retryNight(ref) : retryMoonCurve(ref)),
                 ]),
         ]),
@@ -235,9 +234,9 @@ class AtmosphericsSheet extends ConsumerWidget {
         AstrReadoutGrid(children: <Widget>[
           visibilityReadout,
           darknessReadout,
-          weatherReadout('HUMIDITY', w?.humidity == null ? null : '${w!.humidity!.round()}%', Ionicons.water_outline),
+          weatherReadout('HUMIDITY', w?.humidity == null ? null : '${w!.humidity!.round()}%', TablerIcons.droplet),
           weatherReadout(
-              'TEMP', w?.temperatureC == null ? null : '${w!.temperatureC!.round()}°C', Ionicons.thermometer_outline),
+              'TEMP', w?.temperatureC == null ? null : '${w!.temperatureC!.round()}°C', TablerIcons.temperature),
         ]),
         if (weather.hasError)
           AstrStatus(
