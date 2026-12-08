@@ -56,9 +56,9 @@ class SkyHour {
 /// What limits the sky, from [AstrSkyModel.why].
 @immutable
 class SkyCause {
-  const SkyCause(this.primary, this.lightLoss, this.moonLoss);
+  const SkyCause(this.primary, this.lightLoss, this.moonLoss, [this.hazeLoss = 0]);
 
-  /// `cloud`, `moon`, `light` or `none`.
+  /// `cloud`, `haze`, `moon`, `light` or `none`.
   final String primary;
 
   /// Limiting-magnitude loss from artificial light against a natural sky.
@@ -66,6 +66,9 @@ class SkyCause {
 
   /// Limiting-magnitude loss from the moon on top of the artificial sky.
   final double moonLoss;
+
+  /// Limiting-magnitude loss from aerosol above [AstrSkyModel.aodReference].
+  final double hazeLoss;
 }
 
 /// A run of hourly samples, `[start, end)`.
@@ -121,6 +124,11 @@ abstract final class AstrSkyModel {
   /// from about 0.03 upward, so it is an optimistic bound for hazy places. The moonlight baseline
   /// and the stellar loss both sit at this value, so AOD equal to it changes nothing.
   static const double aodReference = 0.05;
+
+  /// Aerosol optical depth above which the Krisciunas-Schaefer moonlight fit and the haze response
+  /// are outside tested territory. A proposal, unverified. A result above it is flagged with
+  /// [aerosolInTestedRange], never clamped.
+  static const double aodTestedMax = 0.5;
 
   /// d log10 N / d m, from commonly cited all-sky star counts (unverified).
   static const double starCountSlope = 0.48;
@@ -210,6 +218,9 @@ abstract final class AstrSkyModel {
   /// naked-eye fit already include a reference atmosphere. Negative AOD counts as 0.
   static double aerosolLossMag(double aod550) => _tauToK * math.max(aod550 - aodReference, 0);
 
+  /// True when [aod550] is at or below [aodTestedMax].
+  static bool aerosolInTestedRange(double aod550) => aod550 <= aodTestedMax;
+
   /// Exact inverse of `AstrZoneScale.nelmFromSqm`: the sky brightness whose limiting magnitude is [nelm].
   static double sqmFromNelm(double nelm) =>
       5 * (4.316 - _log10(math.pow(10, (7.93 - nelm) / 5).toDouble() - 1));
@@ -293,18 +304,31 @@ abstract final class AstrSkyModel {
     return state;
   }
 
-  /// What limits the sky. Cloud is named when it makes the state cloudy or caps it.
-  static SkyCause why({required double cloud, required double rArt, required double rEff}) {
-    final SkyState state = skyState(cloud: cloud, rArt: rArt, rEff: rEff);
-    final bool capped = state == SkyState.cloudy || state != skyState(cloud: 0, rArt: rArt, rEff: rEff);
+  /// What limits the sky. Cloud is named when it makes the state cloudy or caps it, then haze (an
+  /// [aerosolLoss] of at least [lossNoticeableMag] that is larger than both the moon and light losses),
+  /// then moon, then light. The state is judged with [rEq] (the transparency-equivalent ratio) when
+  /// given, else [rEff]. The haze rule is a proposal until validated.
+  static SkyCause why({
+    required double cloud,
+    required double rArt,
+    required double rEff,
+    double aerosolLoss = 0,
+    double? rEq,
+  }) {
+    final double rState = rEq ?? rEff;
+    final SkyState state = skyState(cloud: cloud, rArt: rArt, rEff: rState);
+    final bool capped = state == SkyState.cloudy || state != skyState(cloud: 0, rArt: rArt, rEff: rState);
     final double nelmNatural = AstrZoneScale.nelmFromSqm(AstrZoneScale.referenceSqm);
     final double nelmArt = AstrZoneScale.nelmFromSqm(sqmEffective(rArt));
     final double nelmAll = AstrZoneScale.nelmFromSqm(sqmEffective(rEff));
     final double lightLoss = nelmNatural - nelmArt;
     final double moonLoss = nelmArt - nelmAll;
+    final double hazeLoss = aerosolLoss;
     String primary;
     if (capped) {
       primary = 'cloud';
+    } else if (hazeLoss >= lossNoticeableMag && hazeLoss > moonLoss && hazeLoss > lightLoss) {
+      primary = 'haze';
     } else if (moonLoss >= lossNoticeableMag && moonLoss > lightLoss) {
       primary = 'moon';
     } else if (lightLoss >= lossNoticeableMag) {
@@ -312,7 +336,7 @@ abstract final class AstrSkyModel {
     } else {
       primary = 'none';
     }
-    return SkyCause(primary, lightLoss, moonLoss);
+    return SkyCause(primary, lightLoss, moonLoss, hazeLoss);
   }
 
   /// State for a night of hourly samples, or null when there is no astronomical night.

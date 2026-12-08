@@ -109,5 +109,115 @@ class SkyModelTest(unittest.TestCase):
                     self.assertGreaterEqual(order.index(moon), order.index(dark))
 
 
+class AerosolModelTest(unittest.TestCase):
+    def test_constants(self):
+        c = V["aerosol_constants"]
+        self.assertEqual(s.AOD_REFERENCE, c["aod_reference"])
+        self.assertEqual(s.AOD_TESTED_MAX, c["aod_tested_max"])
+
+    def test_aerosol_loss_mag(self):
+        t = V["aerosol_loss_mag"]
+        for c in t["cases"]:
+            self.assertAlmostEqual(s.aerosol_loss_mag(c["aod550"]), c["loss"], delta=t["tolerance"], msg=str(c))
+        self.assertEqual(s.aerosol_loss_mag(0.03), 0.0)
+        self.assertEqual(s.aerosol_loss_mag(0.05), 0.0)
+        self.assertEqual(s.aerosol_loss_mag(-1.0), 0.0)
+
+    def test_sqm_from_nelm(self):
+        t = V["sqm_from_nelm"]
+        for c in t["cases"]:
+            self.assertAlmostEqual(s.sqm_from_nelm(c["nelm"]), c["sqm"], delta=t["tolerance"], msg=str(c))
+        for q in t["round_trip"]["sqm"]:
+            self.assertAlmostEqual(s.sqm_from_nelm(s.nelm_from_sqm(q)), q, delta=t["round_trip"]["tolerance"])
+
+    def test_extinction_with_aerosol(self):
+        t = V["extinction_k_v_aerosol"]
+        for c in t["cases"]:
+            self.assertAlmostEqual(s.extinction_k_v(c["aod550"], c["elevation_m"]), c["k"], delta=t["tolerance"], msg=str(c))
+
+    def test_iac_reference_check_is_clear_sky_only(self):
+        c = V["iac_check"]
+        self.assertIn("clear sky only", c["description"])
+        self.assertIn("0.130", c["description"])
+        self.assertLessEqual(abs(s.extinction_k_v(c["aod550"], c["elevation_m"]) - c["measured_k"]), c["tolerance"])
+
+    def test_aerosol_hours(self):
+        t = V["aerosol_hours"]
+        for c in t["cases"]:
+            h = s.hour_quality(c["dark"], c["cloud"], c["r_art"], c["b_moon"], s.aerosol_loss_mag(c["aod550"]))
+            e = c["expected"]
+            self.assertAlmostEqual(h["aerosol_loss"], e["aerosol_loss"], delta=t["tolerance"], msg=c["name"])
+            self.assertAlmostEqual(h["nelm"], e["nelm"], delta=t["tolerance"], msg=c["name"])
+            self.assertAlmostEqual(h["r_eq"], e["r_eq"], delta=t["tolerance"], msg=c["name"])
+            self.assertEqual(h["usable"], e["usable"], c["name"])
+            self.assertEqual(s.instant_state(h), e["state"], c["name"])
+            if c.get("same_as_no_aerosol"):
+                base = s.hour_quality(c["dark"], c["cloud"], c["r_art"], c["b_moon"])
+                self.assertEqual(h, base, c["name"])
+
+    def test_no_aerosol_loss_keeps_r_eq_exact_and_nelm_falls_by_the_loss(self):
+        h0 = s.hour_quality(True, 0.1, 0.9, 0.3)
+        self.assertEqual(h0["r_eq"], 0.9 + 0.3)
+        self.assertEqual(h0["aerosol_loss"], 0.0)
+        h1 = s.hour_quality(True, 0.1, 0.9, 0.3, 0.4)
+        self.assertAlmostEqual(h0["nelm"] - h1["nelm"], 0.4, delta=1e-12)
+        self.assertEqual(h1["sqm"], h0["sqm"], "extinction never dims the sky brightness")
+        self.assertGreater(h1["r_eq"], h0["r_eq"])
+
+    def test_haze_can_flip_usable(self):
+        self.assertTrue(s.hour_quality(True, 0.1, 0.1, 40.0, 0.0)["usable"])
+        self.assertFalse(s.hour_quality(True, 0.1, 0.1, 40.0, 1.0)["usable"])
+
+    def test_aerosol_in_tested_range(self):
+        self.assertTrue(s.aerosol_in_tested_range(0.5))
+        self.assertFalse(s.aerosol_in_tested_range(0.51))
+
+    def test_moon_sensitivity_rows(self):
+        t = V["aerosol_moon_sensitivity"]
+        for r in t["rows"]:
+            k = s.extinction_k_v(r["aod550"], r["elevation_m"])
+            b = s.moon_ratio(0, r["moon_zenith"], r["moon_zenith"], r["phase_angle"], k)
+            self.assertAlmostEqual(b, r["b_moon"], delta=t["tolerance"], msg=str(r))
+
+    def test_moon_sensitivity_is_non_monotone_and_must_not_be_clamped(self):
+        t = V["aerosol_moon_sensitivity"]
+        for series in t["non_monotone_series"]:
+            rows = sorted((r for r in t["rows"] if r["moon_zenith"] == series["moon_zenith"]
+                           and r["phase_angle"] == series["phase_angle"]), key=lambda r: r["aod550"])
+            values = [r["b_moon"] for r in rows]
+            steps = [b - a for a, b in zip(values, values[1:])]
+            self.assertTrue(any(d > 0 for d in steps), "b_moon should rise with AOD at first")
+            self.assertTrue(any(d < 0 for d in steps), "b_moon should then fall with AOD")
+
+    def test_aerosol_why(self):
+        t = V["aerosol_why"]
+        for c in t["cases"]:
+            w = s.why(c["cloud"], c["r_art"], c["r_eff"], c["aerosol_loss"], c["r_eq"])
+            self.assertEqual(w["primary"], c["primary"], c["name"])
+            self.assertAlmostEqual(w["light_loss"], c["light_loss"], delta=t["tolerance"], msg=c["name"])
+            self.assertAlmostEqual(w["moon_loss"], c["moon_loss"], delta=t["tolerance"], msg=c["name"])
+            self.assertAlmostEqual(w["haze_loss"], c["haze_loss"], delta=t["tolerance"], msg=c["name"])
+
+    def test_why_without_aerosol_arguments_is_unchanged(self):
+        w = s.why(0.1, 0.0, 20.0)
+        self.assertEqual(w["primary"], "moon")
+        self.assertEqual(w["haze_loss"], 0.0)
+
+    def test_aerosol_night_state(self):
+        for c in V["aerosol_night_state"]["cases"]:
+            hours = [s.hour_quality(h["dark"], h["cloud"], h["r_art"], h["b_moon"], s.aerosol_loss_mag(h["aod550"]))
+                     for h in c["hours"]]
+            res = s.night_state(hours)
+            if c["state"] is None:
+                self.assertIsNone(res, c["name"])
+                continue
+            self.assertEqual(res[0], c["state"], c["name"])
+            self.assertEqual(None if res[1] is None else list(res[1]), c["window"], c["name"])
+
+    def test_existing_keys_are_present(self):
+        for key in ("anchor", "scattering_airmass", "extinction_k_v", "night_state", "why", "moon_hours"):
+            self.assertIn(key, V)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

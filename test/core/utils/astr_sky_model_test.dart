@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:astr/core/design/astr_layout.dart';
 import 'package:astr/core/engine/models/sky_state.dart';
 import 'package:astr/core/utils/astr_sky_model.dart';
+import 'package:astr/core/utils/astr_zone_scale.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -211,6 +212,178 @@ void main() {
         expect(w.lightLoss, closeTo(n(c['light_loss']), n(t['tolerance'])));
         expect(w.moonLoss, closeTo(n(c['moon_loss']), n(t['tolerance'])));
       }
+    });
+
+    group('aerosols', () {
+      SkyHour aerosolHour(Map<String, dynamic> c) => AstrSkyModel.hourQuality(
+            dark: c['dark'] as bool,
+            cloud: n(c['cloud']),
+            rArt: n(c['r_art']),
+            bMoon: n(c['b_moon']),
+            aerosolLoss: AstrSkyModel.aerosolLossMag(n(c['aod550'])),
+          );
+
+      test('constants are the proposals the vectors assert', () {
+        final Map<String, dynamic> c = v['aerosol_constants'] as Map<String, dynamic>;
+        expect(AstrSkyModel.aodReference, n(c['aod_reference']));
+        expect(AstrSkyModel.aodTestedMax, n(c['aod_tested_max']));
+      });
+
+      test('aerosol loss is the excess over the reference, clamped at zero', () {
+        final Map<String, dynamic> t = v['aerosol_loss_mag'] as Map<String, dynamic>;
+        for (final Map<String, dynamic> c in cases(t['cases'])) {
+          expect(AstrSkyModel.aerosolLossMag(n(c['aod550'])), closeTo(n(c['loss']), n(t['tolerance'])), reason: '$c');
+        }
+        expect(AstrSkyModel.aerosolLossMag(0.03), 0);
+        expect(AstrSkyModel.aerosolLossMag(AstrSkyModel.aodReference), 0);
+        expect(AstrSkyModel.aerosolLossMag(-1), 0);
+      });
+
+      test('sqmFromNelm inverts nelmFromSqm', () {
+        final Map<String, dynamic> t = v['sqm_from_nelm'] as Map<String, dynamic>;
+        for (final Map<String, dynamic> c in cases(t['cases'])) {
+          expect(AstrSkyModel.sqmFromNelm(n(c['nelm'])), closeTo(n(c['sqm']), n(t['tolerance'])), reason: '$c');
+        }
+        final Map<String, dynamic> rt = t['round_trip'] as Map<String, dynamic>;
+        for (final Object? q in rt['sqm'] as List<dynamic>) {
+          expect(AstrSkyModel.sqmFromNelm(AstrZoneScale.nelmFromSqm(n(q))), closeTo(n(q), n(rt['tolerance'])));
+        }
+      });
+
+      test('extinction with aerosol', () {
+        final Map<String, dynamic> t = v['extinction_k_v_aerosol'] as Map<String, dynamic>;
+        for (final Map<String, dynamic> c in cases(t['cases'])) {
+          expect(
+            AstrSkyModel.extinctionKV(aod550: n(c['aod550']), elevationM: n(c['elevation_m'])),
+            closeTo(n(c['k']), n(t['tolerance'])),
+            reason: '$c',
+          );
+        }
+      });
+
+      test('IAC whole-formula reference check, clear sky only', () {
+        final Map<String, dynamic> c = v['iac_check'] as Map<String, dynamic>;
+        expect(c['description'], contains('clear sky only'));
+        expect(c['description'], contains('0.130'));
+        expect(
+          AstrSkyModel.extinctionKV(aod550: n(c['aod550']), elevationM: n(c['elevation_m'])),
+          closeTo(n(c['measured_k']), n(c['tolerance'])),
+        );
+      });
+
+      test('aerosol hours', () {
+        final Map<String, dynamic> t = v['aerosol_hours'] as Map<String, dynamic>;
+        for (final Map<String, dynamic> c in cases(t['cases'])) {
+          final SkyHour h = aerosolHour(c);
+          final Map<String, dynamic> e = c['expected'] as Map<String, dynamic>;
+          expect(h.aerosolLoss, closeTo(n(e['aerosol_loss']), n(t['tolerance'])), reason: '${c['name']}');
+          expect(h.nelm, closeTo(n(e['nelm']), n(t['tolerance'])), reason: '${c['name']}');
+          expect(h.rEq, closeTo(n(e['r_eq']), n(t['tolerance'])), reason: '${c['name']}');
+          expect(h.usable, e['usable'], reason: '${c['name']}');
+          expect(AstrSkyModel.instantState(h), state(e['state']), reason: '${c['name']}');
+          if (c['same_as_no_aerosol'] == true) {
+            final SkyHour base = AstrSkyModel.hourQuality(
+              dark: c['dark'] as bool,
+              cloud: n(c['cloud']),
+              rArt: n(c['r_art']),
+              bMoon: n(c['b_moon']),
+            );
+            expect(h.nelm, base.nelm, reason: '${c['name']}');
+            expect(h.rEq, base.rEq, reason: '${c['name']}');
+            expect(h.usable, base.usable, reason: '${c['name']}');
+          }
+        }
+      });
+
+      test('without aerosol loss rEq is exactly rArt + bMoon and sqm is never dimmed', () {
+        final SkyHour h0 = AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.9, bMoon: 0.3);
+        expect(h0.rEq, 0.9 + 0.3);
+        expect(h0.aerosolLoss, 0);
+        final SkyHour h1 = AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.9, bMoon: 0.3, aerosolLoss: 0.4);
+        expect(h0.nelm - h1.nelm, closeTo(0.4, 1e-12));
+        expect(h1.sqm, h0.sqm);
+        expect(h1.rEq, greaterThan(h0.rEq));
+        expect(AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.1, bMoon: 40).usable, isTrue);
+        expect(AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.1, bMoon: 40, aerosolLoss: 1).usable, isFalse);
+      });
+
+      test('the tested range is flagged, not clamped', () {
+        expect(AstrSkyModel.aerosolInTestedRange(AstrSkyModel.aodTestedMax), isTrue);
+        expect(AstrSkyModel.aerosolInTestedRange(AstrSkyModel.aodTestedMax + 0.01), isFalse);
+        expect(AstrSkyModel.aerosolLossMag(1), closeTo(1.0857 * 0.95, 1e-9));
+      });
+
+      test('moon sensitivity rows', () {
+        final Map<String, dynamic> t = v['aerosol_moon_sensitivity'] as Map<String, dynamic>;
+        for (final Map<String, dynamic> r in cases(t['rows'])) {
+          expect(
+            AstrSkyModel.moonRatio(
+              obsZenithDeg: 0,
+              moonZenithDeg: n(r['moon_zenith']),
+              separationDeg: n(r['moon_zenith']),
+              phaseAngleDeg: n(r['phase_angle']),
+              kV: AstrSkyModel.extinctionKV(aod550: n(r['aod550']), elevationM: n(r['elevation_m'])),
+            ),
+            closeTo(n(r['b_moon']), n(t['tolerance'])),
+            reason: '$r',
+          );
+        }
+      });
+
+      test('moon response is non-monotone in AOD and must not be clamped', () {
+        final Map<String, dynamic> t = v['aerosol_moon_sensitivity'] as Map<String, dynamic>;
+        for (final Map<String, dynamic> series in cases(t['non_monotone_series'])) {
+          final List<Map<String, dynamic>> rows = cases(t['rows'])
+              .where((Map<String, dynamic> r) =>
+                  n(r['moon_zenith']) == n(series['moon_zenith']) && n(r['phase_angle']) == n(series['phase_angle']))
+              .toList()
+            ..sort((Map<String, dynamic> a, Map<String, dynamic> b) => n(a['aod550']).compareTo(n(b['aod550'])));
+          final List<double> values = rows.map((Map<String, dynamic> r) => n(r['b_moon'])).toList();
+          final List<double> steps = <double>[for (int i = 1; i < values.length; i++) values[i] - values[i - 1]];
+          expect(steps.any((double d) => d > 0), isTrue, reason: 'b_moon rises with AOD at first');
+          expect(steps.any((double d) => d < 0), isTrue, reason: 'b_moon then falls with AOD');
+        }
+      });
+
+      test('why names haze after cloud and before moon and light', () {
+        final Map<String, dynamic> t = v['aerosol_why'] as Map<String, dynamic>;
+        for (final Map<String, dynamic> c in cases(t['cases'])) {
+          final SkyCause w = AstrSkyModel.why(
+            cloud: n(c['cloud']),
+            rArt: n(c['r_art']),
+            rEff: n(c['r_eff']),
+            aerosolLoss: n(c['aerosol_loss']),
+            rEq: n(c['r_eq']),
+          );
+          expect(w.primary, c['primary'], reason: '${c['name']}');
+          expect(w.lightLoss, closeTo(n(c['light_loss']), n(t['tolerance'])), reason: '${c['name']}');
+          expect(w.moonLoss, closeTo(n(c['moon_loss']), n(t['tolerance'])), reason: '${c['name']}');
+          expect(w.hazeLoss, closeTo(n(c['haze_loss']), n(t['tolerance'])), reason: '${c['name']}');
+        }
+      });
+
+      test('why without aerosol arguments is unchanged and the old constructor still compiles', () {
+        final SkyCause w = AstrSkyModel.why(cloud: 0.1, rArt: 0, rEff: 20);
+        expect(w.primary, 'moon');
+        expect(w.hazeLoss, 0);
+        const SkyCause legacy = SkyCause('light', 1.2, 0);
+        expect(legacy.hazeLoss, 0);
+      });
+
+      test('aerosol night state', () {
+        final Map<String, dynamic> t = v['aerosol_night_state'] as Map<String, dynamic>;
+        for (final Map<String, dynamic> c in cases(t['cases'])) {
+          final List<SkyHour> hours = cases(c['hours']).map(aerosolHour).toList();
+          final NightSky? res = AstrSkyModel.nightState(hours);
+          if (c['state'] == null) {
+            expect(res, isNull, reason: '${c['name']}');
+            continue;
+          }
+          expect(res!.state, state(c['state']), reason: '${c['name']}');
+          final List<dynamic>? w = c['window'] as List<dynamic>?;
+          expect(res.window, w == null ? isNull : SkyWindow(w[0] as int, w[1] as int), reason: '${c['name']}');
+        }
+      });
     });
 
     test('moon hours', () {

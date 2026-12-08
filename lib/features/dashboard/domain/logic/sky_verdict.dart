@@ -146,6 +146,8 @@ abstract final class SkyVerdictCalculator {
         cloud: mean((SkyHour h) => h.cloud),
         rArt: meanArt,
         rEff: meanArt + mean((SkyHour h) => h.bMoon),
+        aerosolLoss: mean((SkyHour h) => h.aerosolLoss),
+        rEq: mean((SkyHour h) => h.rEq),
       );
     }
 
