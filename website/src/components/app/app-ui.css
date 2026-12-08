@@ -687,11 +687,12 @@
   --nav-clearance: clamp(var(--spacing-f55), calc(var(--nav-room) - var(--spacing-f21) * 2), var(--spacing-f89));
   position: absolute;
   inset: 0;
+  padding-inline: var(--spacing-f13);
   display: flex;
   align-items: center;
   justify-content: center;
 }
-/* Home and Objects, Forecast and Settings sit 21 apart, shrinking to 0 on a narrow bar after the clearance has shrunk to 55. */
+/* The outer tiles keep 13 from the bar's edge, so the percentages above are of the width inside it. Home and Objects, Forecast and Settings sit 21 apart, shrinking to 0 on a narrow bar after the clearance has shrunk to 55. */
 .app-navbar-items > :nth-child(2),
 .app-navbar-items > :nth-child(5) { margin-inline-start: clamp(0rem, calc((var(--nav-room) - var(--nav-clearance)) / 2), var(--spacing-f21)); }
 /* The notch's clearance between Objects and Forecast: 89 at most, 55 at least. */
