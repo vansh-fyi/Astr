@@ -1,0 +1,29 @@
+/*
+ * Header prose that mentions transition: opacity 200ms ease-in and cubic-bezier(0.1, 0.2, 0.3, 0.4).
+ * Comments are stripped, so none of this may fail the guard.
+ */
+.app-a {
+  transition: opacity var(--time-f13) var(--ease-orbit-out), transform calc(var(--time-f55) * 2) var(--ease-orbit-in-out);
+  /* transition-duration: 300ms; commented out, must be ignored */
+  animation: app-spin var(--time-f144) linear infinite;
+  transition-delay: calc(var(--time-f21) * 3);
+}
+.app-b {
+  animation-name: app-fade;
+  animation-duration: var(--time-f89);
+  animation-timing-function: var(--ease-spring);
+  animation-iteration-count: 2;
+  transition: none;
+}
+@keyframes app-spin {
+  0% { transform: rotate(0deg); }
+  40.23% { transform: rotate(180deg); }
+  to { transform: rotate(360deg); }
+}
+/* motion-allow: reduced-motion reset, the spec says the final state shows at once */
+.app-c { transition-duration: 0.01ms !important; }
+.app-d {
+  /* motion-allow: legacy page demo kept for the owner's review */
+  animation: app-fade 2s ease-in;
+}
+.app-e { content: "transition: 5s"; }

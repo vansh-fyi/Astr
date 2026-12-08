@@ -62,7 +62,7 @@ const RANK: Record<sky.SkyStateName, number> = { milkyWayVisible: 5, starrySkies
 const RANK_MAG = [8, 6, 5, 4, 3, 2];
 const isDark = (hour: number): boolean => hour >= 21 && hour <= 28;
 
-function mean(hours: sky.SkyHour[], key: "cloud" | "bMoon", window: [number, number] | null): number {
+function mean(hours: sky.SkyHour[], key: "cloud" | "bMoon" | "aerosolLoss" | "rEq", window: [number, number] | null): number {
   const span = window ? hours.slice(window[0], window[1]) : hours.filter((h) => h.dark);
   return span.reduce((a, h) => a + h[key], 0) / span.length;
 }
@@ -76,8 +76,10 @@ export function AppNightStrip() {
   const hours = Array.from({ length: 12 }, (_, i) => sky.hourQuality(isDark(18 + i), CLOUD_HOURLY[i] / 100, r, moonRatioAt(NIGHT_START + i * 60, illum)));
   const night = sky.nightState(hours);
   const instant = sky.instantState(hours[nowHour - 18]);
-  const why = night ? sky.why(mean(hours, "cloud", night.window), r, r + mean(hours, "bMoon", night.window)) : null;
-  const CAUSE = { cloud: "cloud", moon: "the moon", light: "light pollution", none: "nothing significant" } as const;
+  const why = night
+    ? sky.why(mean(hours, "cloud", night.window), r, r + mean(hours, "bMoon", night.window), mean(hours, "aerosolLoss", night.window), mean(hours, "rEq", night.window))
+    : null;
+  const CAUSE = { cloud: "cloud", haze: "haze (aerosols)", moon: "the moon", light: "light pollution", none: "nothing significant" } as const;
   const hh = (h: number): string => String(h % 24).padStart(2, "0");
 
   return (
@@ -100,7 +102,7 @@ export function AppNightStrip() {
       <ol className="app-hours">
         {hours.map((h, i) => {
           const hour = 18 + i;
-          const state = h.dark ? sky.skyState(h.cloud, h.rArt, h.rArt + h.bMoon) : null;
+          const state = h.dark ? sky.skyState(h.cloud, h.rArt, h.rEq) : null;
           const inWindow = Boolean(night?.window && i >= night.window[0] && i < night.window[1]);
           return (
             <li key={hour}>

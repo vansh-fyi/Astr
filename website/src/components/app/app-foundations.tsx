@@ -2,7 +2,7 @@
 
 import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { AppButton, Glyph, type GlyphName } from "./app-icons";
-import { TONE_STOP, type Tone } from "./tokens";
+import { TONE_INK, TONE_STOP, type PillTone, type Tone } from "./tokens";
 import "./app-ui.css";
 
 export function AppTheme({ children }: { children: ReactNode }) {
@@ -43,13 +43,19 @@ export function AppSpinner({ still = false, shape = "ring", logo = "/astr-mark.p
  * words, which may wrap. The mark is hidden from assistive technology, so the words are read alone. `spoken` is what
  * assistive technology reads in place of short words that need their context, such as "Moon phase not supported for
  * this date" for "Not supported": the words are drawn and hidden from it, and `spoken` is read and not drawn.
+ * `tone` is optional and limited to deep-space (the default look), aurora-green, sodium-airglow and oxygen-airglow: the
+ * stroke is the tone's stop, the fill that stop at the magnitude-four step and the words the tone palette's 50. A quiet
+ * pill ignores it. The tint is supplementary: the words (and `spoken`, the full reading such as "US AQI 42, Good") carry
+ * the meaning, so it survives the red overlay. The toned pill is as static as any pill.
  */
-export function AppPill({ text, quiet = false, compact = false, info = false, id, spoken }: { text: string; quiet?: boolean; compact?: boolean; info?: boolean; id?: string; spoken?: string }) {
-  const classes = `app-ui app-zone-pill${quiet ? " is-quiet" : ""}${compact ? " is-compact" : ""}${info ? " is-info" : ""}`;
+export function AppPill({ text, quiet = false, compact = false, info = false, id, spoken, tone }: { text: string; quiet?: boolean; compact?: boolean; info?: boolean; id?: string; spoken?: string; tone?: PillTone }) {
+  const toned = tone !== undefined && !quiet;
+  const classes = `app-ui app-zone-pill${quiet ? " is-quiet" : ""}${toned ? " is-toned" : ""}${compact ? " is-compact" : ""}${info ? " is-info" : ""}`;
+  const style = toned ? { ["--tone" as string]: `var(--color-${TONE_STOP[tone]})`, ["--tone-ink" as string]: `var(--color-${TONE_INK[tone]})` } : undefined;
   const words = spoken ? <><span aria-hidden="true">{text}</span><span className="app-sr-only">{spoken}</span></> : text;
   return info
-    ? <span id={id} className={classes}><Glyph name="info-circle" /><span>{words}</span></span>
-    : <span id={id} className={classes}>{words}</span>;
+    ? <span id={id} className={classes} style={style}><Glyph name="info-circle" /><span>{words}</span></span>
+    : <span id={id} className={classes} style={style}>{words}</span>;
 }
 
 export function AppRatingBars({ lit, count = 5 }: { lit: number; count?: number }) {
@@ -75,11 +81,16 @@ export function AppSectionHeader({ label, trailing }: { label: string; trailing?
   return <div className="app-section-header"><h4>{label}</h4>{trailing}</div>;
 }
 
-/** List row. A selected row is marked by the tone edge and wash and reported as selected (aria-pressed); `selectedLabel` is an optional pill, none by default. */
-export function AppListRow({ title, subtitle, glyph, trailing, selected, selectedLabel, disabled, tone = "deep-space", onClick }: {
-  title: string; subtitle?: string; glyph?: GlyphName; trailing?: ReactNode; selected?: boolean; selectedLabel?: string; disabled?: boolean; tone?: Tone; onClick?: () => void;
+/**
+ * List row. A selected row is marked by the tone edge and wash and reported as selected (aria-pressed); `selectedLabel` is an optional pill, none by default.
+ * The subtitle shows up to `subtitleMaxLines` lines, two by default; null shows every line, for a sentence that must never be cut at large text.
+ */
+export function AppListRow({ title, subtitle, subtitleMaxLines = 2, glyph, trailing, selected, selectedLabel, disabled, tone = "deep-space", onClick }: {
+  title: string; subtitle?: string; subtitleMaxLines?: number | null; glyph?: GlyphName; trailing?: ReactNode; selected?: boolean; selectedLabel?: string; disabled?: boolean; tone?: Tone; onClick?: () => void;
 }) {
-  const body = <>{glyph && <span className="app-row-mark"><Glyph name={glyph} /></span>}<span className="app-row-copy"><span className="app-heading">{title}</span>{subtitle && <span className="app-label-sm">{subtitle}</span>}</span>{(trailing || (selected && selectedLabel)) && <span className="app-row-end">{trailing}{selected && selectedLabel && <AppPill text={selectedLabel} />}</span>}</>;
+  const subtitleClass = subtitleMaxLines === null ? "app-label-sm is-full" : "app-label-sm";
+  const subtitleStyle = subtitleMaxLines !== null && subtitleMaxLines !== 2 ? { ["--subtitle-lines" as string]: subtitleMaxLines } : undefined;
+  const body = <>{glyph && <span className="app-row-mark"><Glyph name={glyph} /></span>}<span className="app-row-copy"><span className="app-heading">{title}</span>{subtitle && <span className={subtitleClass} style={subtitleStyle}>{subtitle}</span>}</span>{(trailing || (selected && selectedLabel)) && <span className="app-row-end">{trailing}{selected && selectedLabel && <AppPill text={selectedLabel} />}</span>}</>;
   return onClick
     ? <AppPressable className="app-list-row" tone={tone} aria-pressed={selected} disabled={disabled} onClick={onClick}>{body}</AppPressable>
     : <div className="app-ui app-list-row" style={{ ["--tone" as string]: `var(--color-${TONE_STOP[tone]})` }} data-selected={selected || undefined} aria-disabled={disabled || undefined}>{body}</div>;
@@ -98,15 +109,18 @@ export type ReadoutState = "data" | "loading" | "stale" | "unavailable";
 /**
  * Readout. `badge` is a compact pill at the end of the head and `bars` (0 to 5) are rating bars in place of the meter track;
  * both show only in the data and stale states, so loading and unavailable show neither.
+ * `placeholder` is an opt-in for the unavailable state: with it set (such as "--") the value slot draws that string at the
+ * title step, the badge stays, and no detail, meter or bars are drawn. Without it the unavailable look is the word Unavailable and the detail.
  */
-export function AppReadout({ label, value, detail, badge, meter, bars, state = "data" }: { label: string; value?: string; detail?: string; badge?: string; meter?: number; bars?: number; state?: ReadoutState }) {
+export function AppReadout({ label, value, detail, badge, meter, bars, state = "data", placeholder }: { label: string; value?: string; detail?: string; badge?: string; meter?: number; bars?: number; state?: ReadoutState; placeholder?: string }) {
   const id = useId();
   const known = state === "data" || state === "stale";
+  const dashed = state === "unavailable" && placeholder !== undefined;
   const labelSpan = <span id={id} className="app-label-sm">{label}</span>;
   return <div className="app-ui app-readout-cell" aria-labelledby={id}>
-    {known && badge ? <div className="app-readout-head">{labelSpan}<AppPill text={badge} compact /></div> : labelSpan}
-    {state === "loading" ? <AppSpinner /> : <span className="app-title">{known ? value : "Unavailable"}</span>}
-    {state !== "loading" && (detail || state === "stale") && <span className="app-label-sm">{detail ?? "Stale"}</span>}
+    {(known || dashed) && badge ? <div className="app-readout-head">{labelSpan}<AppPill text={badge} compact /></div> : labelSpan}
+    {state === "loading" ? <AppSpinner /> : <span className="app-title">{known ? value : dashed ? placeholder : "Unavailable"}</span>}
+    {state !== "loading" && !dashed && (detail || state === "stale") && <span className="app-label-sm">{detail ?? "Stale"}</span>}
     {known && bars !== undefined ? <AppRatingBars lit={bars} /> : known && meter !== undefined && <div className="app-readout-meter" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={1} aria-valuenow={Math.max(0, Math.min(1, meter))}><i style={{ width: `${Math.max(0, Math.min(1, meter)) * 100}%` }} /></div>}
   </div>;
 }

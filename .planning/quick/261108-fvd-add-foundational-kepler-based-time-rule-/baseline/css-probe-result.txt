@@ -1,0 +1,8 @@
+BUILD1 EXIT 0
+ok   --ease-spring in 2545ce5b19827f7d.css: 101 numbers, worst difference 0
+ok   --ease-spring-soft in 2545ce5b19827f7d.css: 100 numbers, worst difference 0
+PROBE1 EXIT 0
+BUILD2 EXIT 0
+ok   --ease-spring in 07n0bc2b5x9y2.css: 101 numbers, worst difference 0
+ok   --ease-spring-soft in 07n0bc2b5x9y2.css: 100 numbers, worst difference 0
+PROBE2 EXIT 0

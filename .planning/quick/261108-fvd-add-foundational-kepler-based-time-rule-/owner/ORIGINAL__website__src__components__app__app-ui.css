@@ -1,0 +1,630 @@
+/*
+ * The app's components for the web. Every value is a design-system token: colour from the stops in
+ * globals.css at --mag-* opacity steps, spacing, sizes and radii from the Fibonacci tokens in scale.css, type
+ * from the phi steps. Nothing here is a hex, an rgb() or a pixel number: check-docs.mjs fails on all three.
+ * Glow belongs to buttons and tiles; cards and graphs are plain glass.
+ */
+/* The vars are on :root too so the docs chrome can share the card material. */
+:root, .app-ui {
+  --c-ink: var(--color-space-grey-950);
+  --c-text: var(--color-space-grey-50);
+  --c-muted: var(--color-space-grey-300);
+  --c-accent: var(--color-deep-space-200);
+  --c-accent-ink: var(--color-deep-space-50);
+  --c-error: var(--color-oxygen-airglow-400);
+  --hair: color-mix(in srgb, var(--c-text) var(--mag-6), transparent);
+  --hair-strong: color-mix(in srgb, var(--c-text) var(--mag-5), transparent);
+  --highlight: inset 0 var(--spacing-f1) 0 color-mix(in srgb, var(--c-text) var(--mag-5), transparent);
+  --sheen: linear-gradient(160deg, color-mix(in srgb, var(--c-text) var(--mag-5), transparent), color-mix(in srgb, var(--c-text) var(--mag-8), transparent));
+  --fill: color-mix(in srgb, var(--c-ink) var(--mag-1), transparent);
+  --track: color-mix(in srgb, var(--color-space-grey-500) var(--mag-4), transparent);
+  --glow: 0 0 var(--spacing-f1) color-mix(in srgb, var(--c-text) var(--mag-3), transparent), 0 var(--spacing-f1) var(--spacing-f13) var(--c-accent);
+  font-family: var(--font-satoshi), var(--font-inter), system-ui, sans-serif;
+  color: var(--c-text);
+}
+
+.app-stage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-f21);
+  align-items: flex-start;
+  justify-content: center;
+  padding: var(--spacing-f34);
+  border-radius: var(--radius-f21);
+  background: var(--c-ink);
+  border: var(--spacing-f1) solid var(--hair);
+}
+.app-stage.is-column { flex-direction: column; align-items: stretch; }
+
+.app-label-sm { font-size: var(--text-s-2); line-height: var(--text-s-2--line-height); letter-spacing: var(--text-s-2--letter-spacing); font-weight: 500; color: var(--c-muted); }
+.app-label-md { font-size: var(--text-s-1); line-height: var(--text-s-1--line-height); letter-spacing: var(--text-s-1--letter-spacing); font-weight: 500; color: var(--c-text); }
+.app-heading { font-size: var(--text-s0); line-height: var(--text-s0--line-height); font-weight: 500; color: var(--c-text); }
+.app-title { font-size: var(--text-s1); line-height: var(--text-s1--line-height); letter-spacing: var(--text-s1--letter-spacing); font-weight: 500; color: var(--c-text); }
+
+/* Glass card: sheen, hairline edge and an inset highlight. No glow. */
+.app-card {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: var(--spacing-f13);
+  border-radius: var(--radius-f21);
+  border: var(--spacing-f1) solid var(--hair-strong);
+  background: var(--sheen), var(--fill);
+  box-shadow: var(--highlight);
+  backdrop-filter: blur(var(--spacing-f13));
+  overflow: hidden;
+}
+.app-card.is-mini { width: var(--spacing-f144); height: calc(var(--spacing-f144) + var(--spacing-f21)); flex: none; }
+/* Two mini cards sharing a row (Home): equal halves of the free width, 13 apart, up to 377. */
+.app-card-pair { display: flex; gap: var(--spacing-f13); width: min(100%, var(--container-f377)); }
+.app-card-pair > .app-card.is-mini { flex: 1 1 0; width: auto; min-width: 0; }
+.app-card.is-conditions { width: min(100%, var(--container-f377)); gap: var(--spacing-f13); }
+.app-card-head { display: flex; justify-content: space-between; align-items: center; gap: var(--spacing-f8); }
+
+/* Highlights feed: tonight's brightest objects on the plain card. Each row's
+   icon tile is the pressable part and carries hover, pressed, focus and
+   disabled; the card and the rows never glow. */
+.app-card.is-highlights { width: min(100%, var(--container-f377)); gap: var(--spacing-f13); }
+.app-highlights-list { display: grid; gap: var(--spacing-f8); margin: 0; padding: 0; list-style: none; }
+.app-highlight { display: flex; align-items: center; gap: var(--spacing-f13); min-height: var(--spacing-f55); }
+.app-highlight-text { display: grid; min-width: 0; }
+.app-highlight-text > .app-heading { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-highlights-note { margin: 0; }
+
+.app-zone-pill {
+  padding: var(--spacing-f3) var(--spacing-f8);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--c-accent) var(--mag-4), transparent);
+  border: var(--spacing-f1) solid var(--c-accent);
+  font-size: var(--text-s-2);
+  line-height: var(--text-s-2--line-height);
+  letter-spacing: var(--text-s-2--letter-spacing);
+  font-weight: 700;
+  color: var(--c-accent-ink);
+  white-space: nowrap;
+}
+
+/* A quiet pill for a zone that is not known: the words carry the meaning, not the hue. */
+.app-zone-pill.is-quiet { background: var(--track); border-color: var(--hair-strong); color: var(--c-muted); }
+
+.app-rating { display: flex; gap: var(--spacing-f5); width: 100%; }
+.app-rating i { display: block; flex: 1; height: var(--spacing-f5); border-radius: var(--radius-full); background: var(--track); }
+.app-rating i.on { background: var(--c-accent); box-shadow: var(--glow); }
+
+/* Sky hero: the night's state, why, and its chips. The words carry every state, so it survives the red overlay. */
+.app-hero { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-f8); text-align: center; }
+.app-hero-title { font-size: var(--text-s4); line-height: var(--text-s4--line-height); letter-spacing: var(--text-s4--letter-spacing); font-weight: 700; color: var(--c-text); text-wrap: balance; }
+.app-hero-cause { font-size: var(--text-s0); line-height: var(--text-s0--line-height); font-weight: 500; color: var(--c-muted); }
+/* The region a hero sits in on Home: at least the golden major share of the scrolling viewport (layout.mdx, the golden section), content centred. */
+.app-hero-region { display: flex; align-items: center; justify-content: center; width: 100%; min-height: calc(100% * var(--phi-inverse)); }
+/* A docs frame with a fixed measure: --container-f233 wide shows the wrapped case, --container-f610 tall gives a hero region its share. */
+.app-frame { box-sizing: border-box; display: flex; flex-direction: column; width: 100%; margin-inline: auto; overflow: hidden; border-radius: var(--radius-f13); border: var(--spacing-f1) dashed var(--hair); }
+.app-frame.is-w233 { max-width: var(--container-f233); }
+.app-frame.is-h610 { height: var(--container-f610); }
+.app-frame > .app-hero-region { border-bottom: var(--spacing-f1) dashed var(--hair); }
+.app-frame > .app-hero-region + * { margin-top: var(--spacing-f55); }
+
+/* Cloud bar */
+.app-cloudbar {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--spacing-f13) var(--spacing-f21) var(--spacing-f21);
+  border-radius: var(--radius-f13);
+  border: var(--spacing-f1) solid var(--hair);
+  background: var(--sheen), var(--fill);
+  box-shadow: var(--highlight);
+}
+.app-cloudbar-head { display: flex; flex-wrap: wrap; gap: var(--spacing-f5) var(--spacing-f13); justify-content: space-between; align-items: center; }
+.app-cloudbar-track { margin-top: var(--spacing-f8); height: var(--spacing-f8); border-radius: var(--radius-full); background: var(--track); }
+.app-cloudbar-fill { height: 100%; border-radius: var(--radius-full); background: var(--c-accent); box-shadow: var(--glow); transition: width 1s cubic-bezier(0.215, 0.61, 0.355, 1); }
+.app-cloudbar-track.is-unavailable { opacity: var(--mag-2); }
+.app-cloudbar-problem { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--spacing-f21); margin-inline-start: auto; }
+.app-cloudbar-message { display: inline-flex; align-items: center; min-width: 0; gap: var(--spacing-f8); color: var(--c-muted); }
+.app-cloudbar-message > svg { width: var(--spacing-f13); height: var(--spacing-f13); flex-shrink: 0; fill: currentColor; }
+.app-cloudbar-error { font-size: var(--text-s-1); line-height: var(--text-s-1--line-height); letter-spacing: var(--text-s-1--letter-spacing); color: var(--c-muted); }
+.app-cloudbar-retry { position: relative; display: inline; font: inherit; font-size: var(--text-s-1); line-height: var(--text-s-1--line-height); letter-spacing: var(--text-s-1--letter-spacing); color: var(--c-text); text-decoration: underline; padding: 0; border: none; background: transparent; cursor: pointer; }
+.app-cloudbar-retry::after { content: ""; position: absolute; top: 50%; left: 50%; width: 100%; height: 100%; min-width: var(--spacing-f55); min-height: var(--spacing-f55); transform: translate(-50%, -50%); }
+.app-cloudbar-retry:enabled:hover { text-decoration-thickness: var(--spacing-f2); }
+.app-cloudbar-retry:enabled:active { color: var(--c-muted); }
+.app-cloudbar-retry:focus-visible { outline: var(--spacing-f2) solid var(--c-text); outline-offset: var(--spacing-f3); }
+.app-cloudbar-retry:disabled { opacity: var(--mag-2); cursor: not-allowed; }
+.app-spinner { width: var(--spacing-f13); height: var(--spacing-f13); box-sizing: border-box; border-radius: var(--radius-full); border: var(--spacing-f2) solid var(--c-accent); border-right-color: transparent; animation: app-spin 1s linear infinite; }
+.app-spinner.is-star { width: var(--spacing-f21); height: var(--spacing-f21); border: 0; border-radius: 0; color: var(--c-accent); }
+.app-spinner.is-star > svg { display: block; width: var(--spacing-f21); height: var(--spacing-f21); fill: currentColor; }
+@keyframes app-spin { to { transform: rotate(360deg); } }
+
+/* Startup: the brand over the deep space 300 extinction sky at magnitude three, then the star and the real step. */
+.app-startup { position: relative; isolation: isolate; width: 100%; height: 100%; overflow-y: auto; background-color: var(--color-deep-space-950); color: var(--c-text); }
+.app-startup-sky { position: absolute; inset: 0; z-index: -1; --grad-color: var(--color-deep-space-300); opacity: var(--mag-3); pointer-events: none; }
+.app-startup-body { min-height: 100%; box-sizing: border-box; padding: var(--spacing-f21); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--spacing-f34); text-align: center; }
+.app-startup-brand { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-f13); }
+/* The mark box keeps the logo size, so the dip and the ring never move the layout. The ring is centred on it. */
+.app-startup-mark { position: relative; display: flex; align-items: center; justify-content: center; width: var(--spacing-f89); height: var(--spacing-f89); }
+/* Logo in (300 ms), tap dip to the mark size (150 ms), spring back with one overshoot (600 ms, easeOutBack). */
+.app-startup-logo { display: block; width: var(--spacing-f89); height: var(--spacing-f89); border-radius: var(--radius-f21);
+  animation: app-startup-in 0.3s ease-out both, app-startup-dip 0.15s ease-out 0.3s both, app-startup-spring 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0.45s both; }
+/* The pulse: grows from the logo size to the container limit while it fades along the Mag ladder, over 1 s from 450 ms. */
+.app-startup-ring { position: absolute; left: 50%; top: 50%; translate: -50% -50%; box-sizing: border-box; width: var(--spacing-f89); height: var(--spacing-f89);
+  border: var(--spacing-f2) solid transparent; border-radius: var(--radius-full); pointer-events: none;
+  animation: app-startup-ring-grow 1s ease-out 0.45s both, app-startup-ring-fade 1s linear 0.45s both; }
+.app-startup-name { margin: 0; font-family: var(--font-satoshi), sans-serif; font-size: var(--text-s4); line-height: var(--text-s4--line-height); letter-spacing: var(--text-s4--letter-spacing); font-weight: 700; color: var(--c-text); animation: app-startup-in 0.3s ease-out 0.45s both; }
+.app-startup-status { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-f8); width: 100%; max-width: var(--container-f377); }
+.app-startup-status > .app-body { color: var(--c-muted); overflow-wrap: break-word; }
+/* The star and the real status show from 750 ms while the app is not ready, and fade away once it is. */
+.app-startup-wait { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-f8); width: 100%; transition: opacity 0.3s ease-out; }
+.app-startup-wait-in { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-f8); width: 100%; animation: app-startup-in 0.3s ease-out 0.75s both; }
+.app-startup.is-ready .app-startup-wait { opacity: 0; }
+.app-startup-frame { width: min(100%, var(--container-f377)); height: var(--container-f610); margin-inline: auto; border-radius: var(--radius-f21); overflow: hidden; }
+.app-startup-frame.is-short { height: var(--container-f233); }
+/* The docs example: the frame, and Replay under it. */
+.app-startup-demo { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-f13); width: 100%; }
+/* The exit: once the sequence has run and the app is ready, the whole screen fades over 300 ms. */
+.app-startup.is-leaving { animation: app-startup-out 0.3s ease-out both; }
+/* Still and reduced motion show the final brand at once: no ring, no dip, no fade, no exit. */
+.app-startup.is-still .app-startup-logo, .app-startup.is-still .app-startup-name, .app-startup.is-still .app-startup-wait-in { animation: none; }
+.app-startup.is-still .app-startup-ring { display: none; }
+.app-startup.is-still .app-startup-wait { transition: none; }
+@keyframes app-startup-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes app-startup-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes app-startup-dip { from { width: var(--spacing-f89); height: var(--spacing-f89); border-radius: var(--radius-f21); } to { width: var(--spacing-f55); height: var(--spacing-f55); border-radius: var(--radius-f13); } }
+@keyframes app-startup-spring { from { width: var(--spacing-f55); height: var(--spacing-f55); border-radius: var(--radius-f13); } to { width: var(--spacing-f89); height: var(--spacing-f89); border-radius: var(--radius-f21); } }
+@keyframes app-startup-ring-grow { from { width: var(--spacing-f89); height: var(--spacing-f89); } to { width: var(--container-f233); height: var(--container-f233); } }
+@keyframes app-startup-ring-fade { 0% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-2), transparent); } 11.11% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-3), transparent); } 22.22% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-4), transparent); } 33.33% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-5), transparent); } 44.44% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-6), transparent); } 55.56% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-7), transparent); } 66.67% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-8), transparent); } 77.78% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-9), transparent); } 88.89% { border-color: color-mix(in srgb, var(--c-accent) var(--mag-10), transparent); } 100% { border-color: transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .app-startup-logo, .app-startup-name, .app-startup-wait-in, .app-startup.is-leaving { animation: none; }
+  .app-startup-ring { display: none; }
+  .app-startup-wait { transition: none; }
+}
+@media (prefers-reduced-motion: reduce) { .app-spinner { animation: none; } .app-cloudbar-fill { transition: none; } }
+
+.app-cells { display: flex; gap: var(--spacing-f8); }
+.app-cell {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  min-height: var(--spacing-f55);
+  padding-block: var(--spacing-f5);
+  border-radius: var(--radius-f13);
+  border: var(--spacing-f1) solid var(--hair);
+  background: var(--sheen), var(--fill);
+  box-shadow: var(--highlight);
+  box-sizing: border-box;
+}
+
+/* Visibility card: header row, centred label with the SQM under it, rating bars at the foot. */
+.app-vis-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--spacing-f2); }
+.app-vis-label { white-space: nowrap; }
+
+/* Moon card */
+.app-moon-body { flex: 1; display: grid; place-items: center; }
+.app-moon-img { width: var(--spacing-f89); height: var(--spacing-f89); object-fit: contain; }
+.app-moon-name { text-align: center; }
+
+/* Sky state tile: the backdrop at half opacity under a wash of the accent. */
+.app-state {
+  position: relative;
+  overflow: hidden;
+  flex: 1 1 var(--spacing-f144);
+  min-height: var(--spacing-f144);
+  border-radius: var(--radius-f21);
+  background: var(--c-ink);
+  border: var(--spacing-f1) solid var(--hair-strong);
+  box-shadow: var(--highlight);
+}
+.app-state img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: var(--mag-1); }
+.app-state::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--c-accent) var(--mag-4), transparent), transparent); pointer-events: none; }
+.app-state > div { position: absolute; left: var(--spacing-f13); right: var(--spacing-f13); bottom: var(--spacing-f13); z-index: 1; }
+
+/* Graphs */
+.app-graph { position: relative; width: 100%; }
+.app-graph svg { display: block; width: 100%; overflow: visible; }
+.app-graph text { font-family: inherit; }
+.app-legend { display: flex; flex-wrap: wrap; gap: var(--spacing-f8) var(--spacing-f21); margin-top: var(--spacing-f13); }
+.app-legend span { display: inline-flex; align-items: center; gap: var(--spacing-f8); font-size: var(--text-s-2); line-height: var(--text-s-2--line-height); letter-spacing: var(--text-s-2--letter-spacing); color: var(--c-muted); }
+.app-legend i { width: var(--spacing-f8); height: var(--spacing-f8); border-radius: var(--radius-full); display: block; }
+
+.app-pulse { transform-box: fill-box; transform-origin: center; animation: app-pulse 2s ease-in-out infinite; }
+@keyframes app-pulse { 0%, 100% { transform: scale(0.7); opacity: 1; } 55% { transform: scale(1.9); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .app-pulse { animation: none; } }
+
+/* Object graph: a glass plot, an hour axis and an optional horizon strip. */
+.app-og { width: 100%; }
+.app-og-head { display: flex; justify-content: space-between; align-items: center; padding: var(--spacing-f8) var(--spacing-f13); font-size: var(--text-s1); font-weight: 700; }
+.app-og-plot { position: relative; border-radius: var(--radius-f21); border: var(--spacing-f1) solid var(--hair-strong); background-color: color-mix(in srgb, var(--c-text) var(--mag-6), transparent); overflow: hidden; touch-action: pan-y; }
+.app-og-plot svg { display: block; width: 100%; }
+.app-og-plot text, .app-og-horizon text { font-family: inherit; }
+.app-og-axis { display: flex; justify-content: space-between; padding: var(--spacing-f8) var(--spacing-f13) 0; font-size: var(--text-s-1); font-weight: 500; color: var(--c-muted); }
+.app-og-tip { position: absolute; top: var(--spacing-f8); padding: var(--spacing-f8); display: grid; gap: var(--spacing-f2); border-radius: var(--radius-f8); background: color-mix(in srgb, var(--c-ink) var(--mag-1), transparent); border: var(--spacing-f1) solid var(--hair-strong); font-size: var(--text-s-1); pointer-events: none; }
+.app-og-horizon { margin-top: var(--spacing-f13); border-radius: var(--radius-f13); border: var(--spacing-f1) solid var(--hair); background: color-mix(in srgb, var(--c-text) var(--mag-7), transparent); overflow: hidden; }
+.app-og-horizon svg { display: block; width: 100%; }
+
+/*
+ * Tile and button. A tile holds one glyph on a tinted glass square with a bloom of its colour along the bottom
+ * edge. A button is filled with its colour by default; glass and outline are the quieter variants. The colour
+ * is one of the system's colour stops, passed as --tone.
+ */
+.app-tile {
+  --tone: var(--color-deep-space-200);
+  --tile-size: var(--spacing-f55);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--tile-size);
+  aspect-ratio: 1;
+  border-radius: calc(var(--tile-size) * var(--phi-inverse-squared));
+  border: var(--spacing-f1) solid color-mix(in srgb, var(--tone) var(--mag-3), transparent);
+  color: var(--tone);
+  cursor: pointer;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 50% 115%, color-mix(in srgb, var(--tone) var(--mag-1), transparent), transparent 65%),
+    linear-gradient(160deg, color-mix(in srgb, var(--tone) var(--mag-4), var(--c-ink)), color-mix(in srgb, var(--tone) var(--mag-6), var(--c-ink)));
+  box-shadow: var(--highlight), 0 var(--spacing-f13) var(--spacing-f34) calc(var(--spacing-f13) * -1) color-mix(in srgb, var(--tone) var(--mag-1), transparent);
+  transition: transform 0.4s cubic-bezier(0.215, 0.61, 0.355, 1), box-shadow 0.4s;
+}
+.app-tile svg { width: calc(var(--tile-size) * var(--phi-inverse-squared)); height: calc(var(--tile-size) * var(--phi-inverse-squared)); fill: currentColor; filter: drop-shadow(0 0 var(--spacing-f8) color-mix(in srgb, var(--tone) var(--mag-1), transparent)); }
+.app-tile:hover { transform: translateY(calc(var(--spacing-f3) * -1)); }
+.app-tile:focus-visible { outline: var(--spacing-f2) solid var(--tone); outline-offset: var(--spacing-f3); }
+.app-tile[aria-pressed="true"] { background: var(--tone); color: var(--c-ink); box-shadow: var(--highlight), 0 var(--spacing-f13) var(--spacing-f34) calc(var(--spacing-f8) * -1) var(--tone); }
+.app-tile[aria-pressed="true"] svg { filter: none; }
+.app-tile[disabled] { opacity: var(--mag-2); cursor: not-allowed; transform: none; }
+.app-tile.is-sm { --tile-size: var(--spacing-f34); }
+.app-tile.is-lg { --tile-size: var(--spacing-f89); }
+
+.app-button {
+  --tone: var(--color-deep-space-200);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-f8);
+  height: var(--spacing-f55);
+  padding: 0 var(--spacing-f21);
+  border-radius: var(--radius-full);
+  border: var(--spacing-f1) solid color-mix(in srgb, var(--c-text) var(--mag-3), var(--tone));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c-text) var(--mag-3), var(--tone)), var(--tone));
+  color: var(--c-ink);
+  font-family: inherit;
+  font-size: var(--text-s0);
+  line-height: var(--text-s0--line-height);
+  letter-spacing: var(--text-s0--letter-spacing);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--highlight), 0 var(--spacing-f8) var(--spacing-f21) calc(var(--spacing-f8) * -1) var(--tone);
+  transition: transform 0.4s cubic-bezier(0.215, 0.61, 0.355, 1), box-shadow 0.4s;
+}
+.app-button { white-space: nowrap; }
+.app-button.is-wrap { white-space: normal; height: auto; min-height: var(--spacing-f55); padding-block: var(--spacing-f8); text-align: center; }
+.app-button.is-wrap.is-sm { height: auto; padding-block: var(--spacing-f8); }
+.app-button svg { width: var(--spacing-f21); height: var(--spacing-f21); fill: currentColor; }
+.app-button:hover { transform: translateY(calc(var(--spacing-f2) * -1)); box-shadow: var(--highlight), 0 var(--spacing-f13) var(--spacing-f21) calc(var(--spacing-f5) * -1) var(--tone); }
+.app-button:focus-visible { outline: var(--spacing-f2) solid var(--tone); outline-offset: var(--spacing-f3); }
+.app-button.is-glass {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tone) var(--mag-3), var(--c-ink)), color-mix(in srgb, var(--tone) var(--mag-5), var(--c-ink)));
+  border-color: color-mix(in srgb, var(--tone) var(--mag-2), transparent);
+  color: var(--c-text);
+  font-weight: 500;
+}
+.app-button.is-glass svg { fill: var(--tone); }
+/* Small quiet buttons are controls, often many in a row: no outer glow. */
+.app-button.is-glass.is-sm, .app-button.is-outline.is-sm { box-shadow: var(--highlight); }
+.app-button.is-glass.is-sm:hover { box-shadow: var(--highlight); }
+.app-button.is-outline { background: transparent; border-color: var(--tone); color: var(--tone); box-shadow: none; font-weight: 500; }
+/* Stroke icons (a menu, a magnifier) keep their outline instead of being filled. */
+.app-ui svg[fill="none"] { fill: none; }
+
+/* Toggle state of a quiet button: pressed or selected fills with the tone, like the default button. */
+.app-button.is-glass[aria-pressed="true"],
+.app-button.is-glass[aria-selected="true"] {
+  box-shadow: var(--highlight), 0 var(--spacing-f8) var(--spacing-f21) calc(var(--spacing-f8) * -1) var(--tone);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c-text) var(--mag-3), var(--tone)), var(--tone));
+  border-color: color-mix(in srgb, var(--c-text) var(--mag-3), var(--tone));
+  color: var(--c-ink);
+  font-weight: 700;
+}
+.app-button.is-block { display: flex; width: 100%; justify-content: flex-start; }
+.app-button.is-glass[aria-selected="true"] svg, .app-button.is-glass[aria-pressed="true"] svg { fill: var(--c-ink); }
+.app-button.is-sm { height: var(--spacing-f34); padding: 0 var(--spacing-f13); font-size: var(--text-s-1); line-height: var(--text-s-1--line-height); letter-spacing: var(--text-s-1--letter-spacing); }
+/* Snug: a control fixed narrower than its label wants, such as the top bar's date pill, steps its side padding down to --spacing-f5. */
+.app-button.is-snug { padding-inline: var(--spacing-f5); }
+.app-button[disabled] { opacity: var(--mag-2); cursor: not-allowed; transform: none; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .app-tile, .app-button { transition: none; } .app-tile:hover, .app-button:hover { transform: none; } }
+
+/* Docs page furniture for the variant listing and the playground. */
+.app-variants { display: grid; gap: var(--spacing-f21); margin-block: var(--spacing-f21); align-items: start; }
+.app-source { margin-block: var(--spacing-f13); }
+.app-source > summary { cursor: pointer; font-weight: 500; padding-block: var(--spacing-f8); }
+.app-pg { display: grid; gap: var(--spacing-f13); margin-block: var(--spacing-f21); }
+.app-pg-controls { display: grid; gap: var(--spacing-f8); }
+.app-pg-row { display: grid; grid-template-columns: var(--spacing-f144) 1fr; gap: var(--spacing-f13); align-items: center; }
+.app-pg-row > span, .app-pg-row > label { font-size: var(--text-s-1); opacity: var(--mag-1); }
+.app-pg-range { display: flex; align-items: center; gap: var(--spacing-f13); }
+.app-pg-range input { flex: 1; max-width: var(--container-f377); }
+.app-pg-range output { min-width: var(--spacing-f55); font-variant-numeric: tabular-nums; }
+.app-pg .app-stage { min-height: var(--spacing-f144); align-content: center; }
+@container (max-width: 38rem) { .app-pg-row { grid-template-columns: 1fr; } }
+
+/* Science charts: a glass plot, readout cells, hour cells and the zone ladder. */
+.app-sci { flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; }
+.app-sci-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f21); }
+.app-chart { border-radius: var(--radius-f13); border: var(--spacing-f1) solid var(--hair); background: var(--sheen), var(--fill); box-shadow: var(--highlight); overflow: hidden; }
+.app-chart svg { display: block; width: 100%; }
+.app-chart svg text { font-family: inherit; }
+.app-chart-key { margin: 0; font-size: var(--text-s-1); line-height: var(--text-s-1--line-height); color: var(--c-muted); }
+.app-readout { display: grid; align-items: start; grid-template-columns: repeat(auto-fit, minmax(var(--spacing-f144), 1fr)); gap: var(--spacing-f8); margin: 0; }
+.app-readout > div { display: grid; align-content: start; gap: var(--spacing-f2); padding: var(--spacing-f8) var(--spacing-f13); border-radius: var(--radius-f13); border: var(--spacing-f1) solid var(--hair); background: var(--sheen), var(--fill); box-shadow: var(--highlight); }
+.app-readout dt, .app-readout dd { margin: 0; padding: 0; }
+.app-hours { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--spacing-f34), 1fr)); gap: var(--spacing-f3); }
+.app-hour { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; justify-items: center; gap: var(--spacing-f3); padding: var(--spacing-f8) var(--spacing-f3); border-radius: var(--radius-f13); border: var(--spacing-f1) solid var(--hair); background: var(--sheen), var(--fill); box-shadow: var(--highlight); }
+.app-hour i { display: block; width: 100%; height: var(--spacing-f21); border-radius: var(--radius-f5); background: var(--c-accent); }
+.app-hour[data-window] { border-color: var(--c-accent); }
+.app-hour[aria-pressed="true"] { background: color-mix(in srgb, var(--c-accent) var(--mag-4), transparent); }
+.app-hour:focus-visible { outline: var(--spacing-f2) solid var(--c-accent); outline-offset: var(--spacing-f2); }
+.app-ladder { position: relative; height: var(--spacing-f55); border-radius: var(--radius-f13); border: var(--spacing-f1) solid var(--hair); background: var(--sheen), var(--fill); overflow: hidden; }
+.app-ladder-band { position: absolute; top: 0; bottom: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--c-accent) var(--band), transparent); border-left: var(--spacing-f1) solid var(--hair); }
+.app-ladder-ticks { position: relative; height: var(--spacing-f89); }
+.app-ladder-tick { position: absolute; top: 0; display: grid; justify-items: center; gap: var(--spacing-f2); transform: translateX(-50%); }
+.app-ladder-tick i { display: block; width: var(--spacing-f1); height: var(--spacing-f8); background: var(--c-muted); }
+.app-ladder-tick.is-compare { top: var(--spacing-f55); }
+.app-ladder-tick.is-compare i { background: var(--c-accent); }
+
+/* Toggle: a switch. The track is a golden rectangle (55 by 34), the thumb the Fibonacci step 21. */
+.app-toggle {
+  --tone: var(--color-deep-space-200);
+  --track-w: var(--spacing-f55);
+  --track-h: var(--spacing-f34);
+  --thumb: var(--spacing-f21);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-f13);
+  cursor: pointer;
+}
+.app-toggle.is-sm { --track-w: var(--spacing-f34); --track-h: var(--spacing-f21); --thumb: var(--spacing-f13); }
+.app-toggle input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.app-toggle-track {
+  position: relative;
+  flex: none;
+  width: var(--track-w);
+  height: var(--track-h);
+  border-radius: var(--radius-full);
+  border: var(--spacing-f1) solid var(--hair-strong);
+  background: var(--sheen), var(--fill);
+  box-shadow: var(--highlight);
+  transition: background 0.3s, border-color 0.3s, box-shadow 0.3s;
+  box-sizing: border-box;
+}
+.app-toggle-thumb {
+  position: absolute;
+  top: 50%;
+  left: calc((var(--track-h) - var(--thumb)) / 2 - var(--spacing-f1));
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: var(--radius-full);
+  background: var(--c-muted);
+  transform: translateY(-50%);
+  transition: left 0.3s cubic-bezier(0.215, 0.61, 0.355, 1), background 0.3s;
+}
+.app-toggle input:checked + .app-toggle-track {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c-text) var(--mag-3), var(--tone)), var(--tone));
+  border-color: color-mix(in srgb, var(--c-text) var(--mag-3), var(--tone));
+  box-shadow: var(--highlight), 0 var(--spacing-f8) var(--spacing-f21) calc(var(--spacing-f8) * -1) var(--tone);
+}
+.app-toggle input:checked + .app-toggle-track .app-toggle-thumb {
+  left: calc(var(--track-w) - var(--thumb) - (var(--track-h) - var(--thumb)) / 2 - var(--spacing-f1));
+  background: var(--c-ink);
+}
+.app-toggle input:focus-visible + .app-toggle-track { outline: var(--spacing-f2) solid var(--tone); outline-offset: var(--spacing-f3); }
+.app-toggle input:disabled + .app-toggle-track { opacity: var(--mag-2); }
+.app-toggle:has(input:disabled) { cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .app-toggle-track, .app-toggle-thumb { transition: none; } }
+
+/* Text field: label, glass control, help line. Focus is the tone on the border. */
+.app-field {
+  --tone: var(--color-deep-space-200);
+  display: grid;
+  gap: var(--spacing-f5);
+  min-width: 0;
+  width: min(100%, var(--container-f377));
+}
+.app-field-control {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-f8);
+  min-height: var(--spacing-f55);
+  padding: 0 var(--spacing-f13);
+  border-radius: var(--radius-f13);
+  border: var(--spacing-f1) solid var(--hair-strong);
+  background: var(--sheen), var(--fill);
+  box-shadow: var(--highlight);
+  box-sizing: border-box;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+.app-field.is-sm .app-field-control { min-height: var(--spacing-f34); padding: 0 var(--spacing-f8); border-radius: var(--radius-f8); }
+.app-field-control:focus-within {
+  border-color: var(--tone);
+  box-shadow: var(--highlight), 0 0 0 var(--spacing-f3) color-mix(in srgb, var(--tone) var(--mag-3), transparent);
+}
+.app-field input,
+.app-field textarea {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  font-family: var(--font-inter), sans-serif;
+  font-size: var(--text-s0);
+  line-height: var(--text-s0--line-height);
+  letter-spacing: var(--text-s0--letter-spacing);
+  color: var(--c-text);
+}
+.app-field.is-sm input, .app-field.is-sm textarea { font-size: var(--text-s-1); line-height: var(--text-s-1--line-height); letter-spacing: var(--text-s-1--letter-spacing); }
+.app-field textarea { min-height: var(--spacing-f89); padding: var(--spacing-f13) 0; resize: vertical; align-self: stretch; }
+.app-field input::placeholder,
+.app-field textarea::placeholder { color: color-mix(in srgb, var(--c-muted) var(--mag-1), transparent); }
+.app-field svg { flex: none; width: var(--spacing-f21); height: var(--spacing-f21); fill: var(--c-muted); }
+.app-field.is-sm svg { width: var(--spacing-f13); height: var(--spacing-f13); }
+.app-field-help { margin: 0; }
+.app-field.is-error .app-field-control { border-color: var(--c-error); }
+.app-field.is-error .app-field-control:focus-within { box-shadow: var(--highlight), 0 0 0 var(--spacing-f3) color-mix(in srgb, var(--c-error) var(--mag-3), transparent); }
+.app-field.is-error .app-field-help { color: var(--c-error); }
+.app-field:has(input:disabled, textarea:disabled) { opacity: var(--mag-2); }
+@media (prefers-reduced-motion: reduce) { .app-field-control { transition: none; } }
+
+/* Nav bar: the bottom tab bar with a notch, and the top bar. */
+.app-micro { font-size: var(--text-s-2); line-height: var(--text-s-2--line-height); letter-spacing: var(--text-s-2--letter-spacing); font-weight: 500; color: inherit; }
+
+/* Shared foundations: the same sizes, glass and state language as Flutter. */
+.app-ground { background: var(--color-deep-space-950); color: var(--c-text); width: 100%; border-radius: var(--radius-f21); }
+.app-body { font-family: var(--font-inter), sans-serif; font-size: var(--text-s0); line-height: var(--text-s0--line-height); letter-spacing: var(--text-s0--letter-spacing); margin: 0; }
+.app-screen { display: flex; flex-direction: column; min-width: 0; width: 100%; }
+.app-screen-body { padding: var(--spacing-f21); display: grid; gap: var(--spacing-f21); }
+.app-screen-header { display: flex; align-items: center; gap: var(--spacing-f8); padding: var(--spacing-f13) var(--spacing-f21); }
+.app-screen-header-copy { flex: 1; min-width: 0; }
+.app-screen-header h3 { margin: 0; font-size: var(--text-s3); line-height: var(--text-s3--line-height); letter-spacing: var(--text-s3--letter-spacing); font-weight: 700; }
+.app-screen-header p { margin: 0; color: var(--c-muted); }
+.app-section-header { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f8); margin: 0; }
+.app-section-header h4 { margin: 0; font-size: var(--text-s-2); line-height: var(--text-s-2--line-height); letter-spacing: var(--text-s-2--letter-spacing); font-weight: 500; color: var(--c-muted); }
+.app-hit-target { display: inline-flex; align-items: center; justify-content: center; min-width: var(--spacing-f55); min-height: var(--spacing-f55); }
+.app-focus-ring { display: inline-flex; border-radius: var(--radius-f13); }
+.app-focus-ring.is-visible { outline: var(--spacing-f2) solid var(--c-accent); outline-offset: var(--spacing-f3); }
+.app-pressable { --tone: var(--c-accent); font: inherit; color: inherit; cursor: pointer; border: var(--spacing-f1) solid var(--hair); border-radius: var(--radius-f13); background: var(--sheen), var(--fill); padding: var(--spacing-f8) var(--spacing-f13); min-height: var(--spacing-f55); min-width: var(--spacing-f55); transition: transform 0.4s cubic-bezier(0.215, 0.61, 0.355, 1), box-shadow 0.4s; }
+.app-pressable:focus-visible { outline: var(--spacing-f2) solid var(--tone); outline-offset: var(--spacing-f3); }
+.app-pressable:disabled { opacity: var(--mag-2); cursor: not-allowed; }
+.app-pressable:enabled:active { transform: scale(0.97); transition-duration: 0.1s; box-shadow: 0 var(--spacing-f8) var(--spacing-f21) calc(var(--spacing-f8) * -1) var(--tone); }
+@media (hover: hover) and (pointer: fine) {
+  .app-pressable:enabled:hover { transform: translateY(calc(var(--spacing-f2) * -1)); box-shadow: 0 var(--spacing-f8) var(--spacing-f21) calc(var(--spacing-f8) * -1) var(--tone); }
+  .app-pressable:enabled:active { transform: scale(0.97); }
+}
+.app-list-row { display: flex; align-items: center; gap: var(--spacing-f13); width: 100%; box-sizing: border-box; text-align: start; min-height: var(--spacing-f55); padding: var(--spacing-f8) var(--spacing-f13); border: var(--spacing-f1) solid var(--hair); border-radius: var(--radius-f13); background: var(--sheen), var(--fill); }
+.app-list-row[aria-pressed="true"], .app-list-row[data-selected="true"] { border-color: var(--tone); background: linear-gradient(color-mix(in srgb, var(--tone) var(--mag-4), transparent), color-mix(in srgb, var(--tone) var(--mag-4), transparent)), var(--sheen), var(--fill); }
+.app-list-row[aria-disabled="true"] { opacity: var(--mag-2); }
+.app-spinner.is-still { animation: none; }
+.app-row-copy { display: grid; flex: 1; min-width: 0; }
+.app-row-copy > span { overflow-wrap: anywhere; }
+.app-row-end { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--spacing-f5) var(--spacing-f13); max-width: calc(100% * var(--phi-inverse)); }
+.app-row-mark { flex: none; width: var(--spacing-f55); height: var(--spacing-f55); display: grid; place-items: center; color: var(--tone, var(--c-accent)); }
+.app-row-mark svg { width: var(--spacing-f21); height: var(--spacing-f21); fill: currentColor; }
+.app-choice-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f8); max-width: 100%; }
+.app-choice-group.is-scroll { flex-wrap: nowrap; overflow-x: auto; }
+.app-choice-group.is-scroll > * { flex: none; }
+.app-readout-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--spacing-f144)), 1fr)); gap: var(--spacing-f8); width: 100%; }
+.app-readout-cell { display: flex; flex-direction: column; gap: var(--spacing-f2); min-width: 0; border-radius: var(--radius-f13); border: var(--spacing-f1) solid var(--hair); background: var(--sheen), var(--fill); padding: var(--spacing-f8) var(--spacing-f13); overflow-wrap: anywhere; }
+.app-readout-meter { height: var(--spacing-f5); border-radius: var(--radius-full); background: var(--track); overflow: hidden; }
+.app-readout-meter > i { display: block; height: 100%; background: var(--c-accent); box-shadow: var(--glow); }
+.app-status { display: grid; justify-items: center; gap: var(--spacing-f8); padding: var(--spacing-f21); max-width: var(--container-f377); text-align: center; }
+.app-status p { margin: 0; }
+/* A local busy action (status, sky hero): the button is disabled while the action runs; the In progress note is for assistive technology only. */
+.app-busy-action { display: inline-flex; position: relative; }
+/* One scale wider than the compact button (spacing.mdx: f55 to f89), a proposal for owner review. */
+.app-busy-action .app-button { min-width: var(--spacing-f89); justify-content: center; }
+.app-busy-note { position: absolute; width: var(--spacing-f1); height: var(--spacing-f1); overflow: hidden; clip-path: inset(var(--spacing-f1)); white-space: nowrap; }
+.app-error-mark { color: var(--c-error); font-weight: 700; }
+.app-toast { display: flex; align-items: center; gap: var(--spacing-f8); max-width: var(--container-f377); padding: var(--spacing-f13) var(--spacing-f21); border-radius: calc(var(--radius-f34) * 2); border: var(--spacing-f1) solid var(--hair-strong); background: var(--sheen), var(--fill); backdrop-filter: blur(var(--spacing-f13)); }
+.app-toast-message { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.app-modal { margin: auto; color: var(--c-text); font-family: var(--font-satoshi), sans-serif; border: var(--spacing-f1) solid var(--hair-strong); border-radius: var(--radius-f21); background: var(--sheen), var(--fill); backdrop-filter: blur(var(--spacing-f13)); padding: var(--spacing-f21); width: min(calc(100% - var(--spacing-f21) * 2), var(--container-f377)); box-sizing: border-box; }
+.app-modal::backdrop { background: var(--fill); }
+.app-modal-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f8); }
+.app-modal-head h3 { margin: 0; font-size: var(--text-s1); line-height: var(--text-s1--line-height); letter-spacing: var(--text-s1--letter-spacing); font-weight: 500; }
+.app-modal-body { display: grid; gap: var(--spacing-f21); margin-top: var(--spacing-f13); }
+.app-modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--spacing-f8); }
+.app-dialog { max-height: calc(100% - var(--spacing-f21) * 2); overflow-y: auto; }
+.app-dialog .app-modal-head h3 { font-size: var(--text-s2); line-height: var(--text-s2--line-height); letter-spacing: var(--text-s2--letter-spacing); font-weight: 700; }
+.app-dialog .app-modal-body { gap: var(--spacing-f13); }
+.app-dialog .app-modal-body p { margin: 0; }
+.app-dialog .app-modal-actions > .app-button { flex: 1 0 0; min-width: fit-content; }
+/* Stacked actions: always one column, secondary above primary, full width of the dialog. */
+.app-dialog.is-stacked .app-modal-actions { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+.app-dialog.is-stacked .app-modal-actions > .app-button { flex: none; }
+/* Tall share: the major share times one plus the minor share (layout.mdx, the golden section). */
+.app-sheet { margin: auto auto 0; max-height: calc(100% * var(--phi-inverse) * (1 + var(--phi-inverse-squared))); border-bottom: 0; border-radius: var(--radius-f21) var(--radius-f21) 0 0; padding: var(--spacing-f13) var(--spacing-f21) var(--spacing-f34); }
+.app-sheet[data-snap="minor"] { height: calc(100% * var(--phi-inverse-squared)); }
+.app-sheet[data-snap="major"] { height: calc(100% * var(--phi-inverse)); }
+.app-sheet[data-snap="tall"] { height: calc(100% * var(--phi-inverse) * (1 + var(--phi-inverse-squared))); }
+.app-sheet[open] { display: flex; flex-direction: column; }
+.app-sheet-handle { flex: none; width: var(--spacing-f34); height: var(--spacing-f3); background: var(--track); border-radius: var(--radius-full); margin: 0 auto var(--spacing-f13); }
+.app-sheet .app-modal-body { overflow-y: auto; min-height: 0; }
+/* Footer: fixed under the scrolling body, hairline above; the sheet gives up its own bottom padding so the footer carries f34. */
+.app-sheet.has-footer { padding-bottom: 0; }
+.app-sheet.has-footer .app-modal-body { padding-bottom: var(--spacing-f13); }
+.app-sheet-footer { flex: none; display: flex; gap: var(--spacing-f8); border-top: var(--spacing-f1) solid var(--hair-strong); margin: 0 calc(var(--spacing-f21) * -1); padding: var(--spacing-f13) var(--spacing-f21) var(--spacing-f34); }
+.app-sheet-footer > .app-button { flex: 1 0 0; min-width: fit-content; }
+.app-hourly-list { width: 100%; border: var(--spacing-f1) solid var(--hair); border-radius: var(--radius-f13); background: var(--sheen), var(--fill); overflow: hidden; }
+.app-hourly-head { padding: var(--spacing-f8) var(--spacing-f13); }
+.app-hourly-list table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.app-hourly-list th, .app-hourly-list td { padding: var(--spacing-f8); text-align: start; border-top: var(--spacing-f1) solid var(--hair); font-size: var(--text-s-2); line-height: var(--text-s-2--line-height); letter-spacing: var(--text-s-2--letter-spacing); font-weight: 500; }
+.app-hourly-list tr[aria-current="time"] { background: color-mix(in srgb, var(--c-accent) var(--mag-4), transparent); }
+.app-graph-chrome { width: 100%; min-width: 0; }
+.app-graph-chrome .app-og-plot { height: calc(var(--spacing-f144) + var(--spacing-f89)); }
+.app-graph-chrome .app-og-tip { position: static; width: fit-content; margin: var(--spacing-f8) auto; }
+.app-og-head { gap: var(--spacing-f8); min-width: 0; }
+.app-og-head > .app-title { font-weight: 700; min-width: 0; }
+.app-og-head .app-legend { margin: 0; min-width: 0; }
+.app-list-row[aria-disabled="true"] { cursor: not-allowed; }
+.app-hourly-list tbody th, .app-hourly-list tbody td { font-size: var(--text-s-1); line-height: var(--text-s-1--line-height); letter-spacing: var(--text-s-1--letter-spacing); }
+.app-hourly-list td { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+  .app-pressable { transition: none; }
+  .app-pressable:enabled:hover, .app-pressable:enabled:active { transform: none; }
+}
+.app-navbar { position: relative; width: min(100%, var(--container-f377)); margin-inline: auto; }
+.app-navbar.is-bottom > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.app-navbar-items { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 var(--spacing-f21); }
+/* Home and Settings hold the edges; Objects and Forecast sit beside the notch. */
+.app-navbar-items > :nth-child(2),
+.app-navbar-items > :nth-child(5) { margin-inline-start: auto; }
+.app-navbar-gap { flex: 0 0 var(--spacing-f89); }
+.app-navbar-action { position: absolute; left: 50%; top: calc(var(--spacing-f55) / -2); transform: translateX(-50%); }
+.app-navbar-action:hover { transform: translate(-50%, calc(var(--spacing-f3) * -1)); }
+/* The header has no bar of its own: each control is its own glass and sits on the sky, at the column's edges. */
+/* Two equal fixed flanks around the logo, so the logo sits on the exact centre of the column. A flank is two 34 arrow tiles,
+   the date pill (--spacing-f55) and two --spacing-f3 gaps, whatever the place name or the date says. */
+.app-navbar.is-top { --flank: calc(var(--spacing-f34) * 2 + var(--spacing-f55) + var(--spacing-f3) * 2); display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f8); }
+.app-navbar-logo { flex: none; width: var(--spacing-f34); height: var(--spacing-f34); border-radius: var(--radius-f8); }
+.app-navbar-date { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f3); flex: 0 1 var(--flank); min-width: 0; }
+.app-navbar-date > .app-button { width: var(--spacing-f55); }
+/* A long place name ends in an ellipsis on one line; the pill keeps the flank's width. */
+.app-navbar-loc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-navbar.is-top > .app-button { flex: 0 1 var(--flank); width: var(--flank); min-width: 0; }
+
+/*
+ * Pressed state. Hover lifts and glows; pressing settles back down (a small squeeze) and keeps the glow, so a press
+ * always answers with light. Quiet buttons that do not glow at rest glow while they are pressed.
+ */
+.app-button:active,
+.app-tile:active,
+.app-toggle:active .app-toggle-track { transition-duration: 0.1s; }
+.app-button:active {
+  transform: scale(0.97);
+  box-shadow: var(--highlight), 0 var(--spacing-f13) var(--spacing-f21) calc(var(--spacing-f5) * -1) var(--tone);
+}
+.app-button.is-glass.is-sm:active,
+.app-button.is-outline.is-sm:active {
+  box-shadow: var(--highlight), 0 var(--spacing-f8) var(--spacing-f21) calc(var(--spacing-f8) * -1) var(--tone);
+}
+.app-button.is-outline:active { background: color-mix(in srgb, var(--tone) var(--mag-5), transparent); }
+.app-button.is-glass[aria-pressed="true"]:active,
+.app-button.is-glass[aria-selected="true"]:active {
+  box-shadow: var(--highlight), 0 var(--spacing-f13) var(--spacing-f21) calc(var(--spacing-f5) * -1) var(--tone);
+}
+.app-tile:active {
+  transform: scale(0.97);
+  box-shadow: var(--highlight), 0 var(--spacing-f13) var(--spacing-f34) calc(var(--spacing-f8) * -1) var(--tone);
+}
+.app-navbar-action:active { transform: translate(-50%, 0) scale(0.97); }
+.app-toggle:active .app-toggle-track { box-shadow: var(--highlight), 0 var(--spacing-f8) var(--spacing-f21) calc(var(--spacing-f8) * -1) var(--tone); }
+.app-hour:active { box-shadow: var(--highlight), 0 var(--spacing-f8) var(--spacing-f21) calc(var(--spacing-f8) * -1) var(--c-accent); }
+@media (prefers-reduced-motion: reduce) { .app-button:active, .app-tile:active, .app-navbar-action:active { transform: none; } .app-navbar-action:active { transform: translateX(-50%); } }
+
+/* Nav bar tabs are icon tiles with their label under them. */
+.app-tile.is-round { border-radius: var(--radius-full); }
+.app-navbar-tab { display: grid; justify-items: center; gap: var(--spacing-f3); cursor: pointer; }
+.app-navbar-tab .app-micro { color: var(--c-muted); transition: color 0.3s; }
+.app-navbar-tab[data-active] .app-micro,
+.app-navbar-tab:has(.app-tile:active) .app-micro { color: var(--c-text); text-shadow: 0 var(--spacing-f1) var(--spacing-f13) var(--c-accent), 0 0 var(--spacing-f1) color-mix(in srgb, var(--c-text) var(--mag-3), transparent); }
+.app-navbar-tab .app-tile { --tone: var(--color-space-grey-300); }
+.app-navbar-tab[data-active] .app-tile { --tone: var(--color-deep-space-200); }
+@media (prefers-reduced-motion: reduce) { .app-navbar-tab .app-micro { transition: none; } }

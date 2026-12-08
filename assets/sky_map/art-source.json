@@ -1,6 +1,7 @@
 {
   "bundledIllustrations": {
-    "source": "Astr owner-supplied PNG exports",
+    "source": "Astr blue line-art adaptations of Johan Meuris’s Western sky culture illustrations for Stellarium",
+    "license": "Free Art License 1.3",
     "imagesSha256": {
       "art/andromeda.webp": "84f7d2fe4ffcc9cdc188136ccc35e3f9324fce460dbbd9b53ca444e98d408985",
       "art/antlia.webp": "2a27a3aebfaab3a0cb9482cf3b8a8de780dd026365824b5db3f16e2dc836f08e",
@@ -89,7 +90,7 @@
       "art/vulpecula.webp": "150d373eb80f057051135099613b5b8a3a01dcf33e7ce5c6bc3c6662afa0c8f1"
     }
   },
-  "previousIllustrationReference": {
+  "originalIllustrations": {
     "commit": "2d80ce70984c14bba7da2d31a0f9b27e292861c9",
     "imagesSha256": {
       "illustrations/andromeda.webp": "8cf9d504368991d7b6eb942816fb02f2091e7d8afc368b7965aec2e4d783442e",

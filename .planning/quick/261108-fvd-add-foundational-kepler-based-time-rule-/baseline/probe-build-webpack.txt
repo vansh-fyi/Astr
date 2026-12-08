@@ -1,0 +1,83 @@
+
+> astr-website@0.1.0 prebuild
+> node scripts/fetch-fonts.mjs --if-missing
+
+
+> astr-website@0.1.0 build
+> next build --webpack
+
+▲ Next.js 16.3.5 (webpack)
+✓ Running next.config.ts took 90ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 2.1s
+  Running TypeScript ...
+  Finished TypeScript in 1485ms ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/55) ...
+  Generating static pages using 7 workers (13/55) 
+  Generating static pages using 7 workers (27/55) 
+  Generating static pages using 7 workers (41/55) 
+✓ Generating static pages using 7 workers (55/55) in 560ms
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /apple-icon.png
+├ ○ /catalogue-paths
+├ ○ /colour-stops
+├ ○ /components
+├ ○ /components/button
+├ ○ /components/choice-group
+├ ○ /components/cloud-bar
+├ ○ /components/cloud-cover-graph
+├ ○ /components/conditions-card
+├ ○ /components/conditions-graph
+├ ○ /components/dialog
+├ ○ /components/focus-and-hit-targets
+├ ○ /components/graph-chrome
+├ ○ /components/graph-legend
+├ ○ /components/graph-primitives
+├ ○ /components/highlights
+├ ○ /components/hourly-forecast
+├ ○ /components/icon-tile
+├ ○ /components/list-row
+├ ○ /components/moon-card
+├ ○ /components/nav-bar
+├ ○ /components/object-graph
+├ ○ /components/pill
+├ ○ /components/pressable
+├ ○ /components/rating-bars
+├ ○ /components/readout
+├ ○ /components/screen
+├ ○ /components/sheet
+├ ○ /components/sky-hero
+├ ○ /components/sky-state
+├ ○ /components/spinner
+├ ○ /components/status
+├ ○ /components/text-field
+├ ○ /components/theme
+├ ○ /components/toast
+├ ○ /components/toggle
+├ ○ /components/visibility-card
+├ ○ /gradients
+├ ○ /graphs
+├ ○ /icon.png
+├ ○ /layout
+├ ○ /light-pollution
+├ ○ /offline
+├ ○ /opacity-ladder
+├ ○ /planets-sky
+├ ○ /sky-brightness
+├ ○ /sky-science
+├ ○ /sky-states
+├ ○ /spacing
+├ ○ /typography
+├ ○ /weather-clouds
+└ ○ /zone-scale
+
+
+○  (Static)  prerendered as static content
+

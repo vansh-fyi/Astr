@@ -57,20 +57,22 @@ chosen the dialog returns. It appears only while the main screen is the one in
 front, and it shares the one-dialog-at-a-time queue with the reminder below.
 Unrelated loading does not hide the location control.
 
-The location sheet itself is a scrollable list of saved places and two fixed
-buttons of the same size: **Enter location manually**, then **Choose last known
+The location sheet starts with a **Current Location** row above the saved places.
+The row shows device coordinates or **Location Unavailable**. Selecting it from
+another place requests a fresh device fix. A failed request keeps the sheet open
+for retry and keeps any selected place. The footer has two buttons of the same size: **Enter location manually**, then **Choose last known
 Location**. The second appears only when a stored fix exists, with a line above the
 pair naming that place and when it was recorded (**Recorded just now**,
 **Recorded 1 minute ago**, **Recorded 3 minutes ago**, hours and days likewise, or
 **Age unknown**). Unknown age remains unknown after it is selected. It is never
-labelled a newly acquired current fix. The sheet has no row for the device fix and
-no disclosure of the previous selection.
+labelled a newly acquired current fix.
 
 The shared observer exposes acquisition state separately from the selected sky
 context. A previous context carries its real place, observing instant and recorded
 time; a failed acquisition never replaces it with an invented current location.
-Riverpod may retain that previous payload through an error, so its GPS origin is
-marked last-known and the shell covers the old content with local recovery.
+When a failed attempt requires a place choice, Riverpod may retain the previous
+payload through the error. Its GPS origin is marked last-known, and the shell
+covers the old content with local recovery.
 The location sheet no longer shows that previous place and date (the acquisition
 state still keeps them). Choosing a manual or last-known place invalidates pending fix and name results.
 

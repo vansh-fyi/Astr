@@ -1,0 +1,179 @@
+{
+  "checked_at": "2026-10-31",
+  "milestone": "v1.1",
+  "status": "approved_ready_for_phase_planning",
+  "requirements": 38,
+  "assigned_exactly_once": 38,
+  "unmapped": 0,
+  "duplicate_owners": 0,
+  "phases": [
+    {
+      "phase": 10,
+      "name": "Current baseline and runtime consistency",
+      "requirements": [
+        "DOC-01",
+        "DOC-02",
+        "DOC-03",
+        "RUN-01",
+        "RUN-02"
+      ],
+      "success_criteria": 4,
+      "documentation_and_code_scope": true,
+      "direct_design_fixes_with_docs_and_checks": true,
+      "source_backed_react_flutter_examples_where_applicable": true
+    },
+    {
+      "phase": 11,
+      "name": "Astronomy contract completion",
+      "requirements": [
+        "AST-01",
+        "AST-02"
+      ],
+      "success_criteria": 4,
+      "documentation_and_code_scope": true,
+      "direct_design_fixes_with_docs_and_checks": true,
+      "source_backed_react_flutter_examples_where_applicable": true
+    },
+    {
+      "phase": 12,
+      "name": "Catalogue source feasibility and repository contracts",
+      "requirements": [
+        "CAT-01",
+        "CAT-02"
+      ],
+      "success_criteria": 4,
+      "documentation_and_code_scope": true,
+      "direct_design_fixes_with_docs_and_checks": true,
+      "source_backed_react_flutter_examples_where_applicable": true
+    },
+    {
+      "phase": 13,
+      "name": "Air quality in sky state and Atmospherics",
+      "requirements": [
+        "AIR-01",
+        "AIR-02",
+        "AIR-03",
+        "AIR-04",
+        "AIR-05"
+      ],
+      "success_criteria": 5,
+      "documentation_and_code_scope": true,
+      "direct_design_fixes_with_docs_and_checks": true,
+      "source_backed_react_flutter_examples_where_applicable": true
+    },
+    {
+      "phase": 14,
+      "name": "Rebuilt and validated zone release",
+      "requirements": [
+        "ZREL-01",
+        "ZREL-02",
+        "ZREL-03",
+        "ZREL-04"
+      ],
+      "success_criteria": 5,
+      "documentation_and_code_scope": true,
+      "direct_design_fixes_with_docs_and_checks": true,
+      "source_backed_react_flutter_examples_where_applicable": true
+    },
+    {
+      "phase": 15,
+      "name": "Catalogue artifacts and owned caches",
+      "requirements": [
+        "CAT-05",
+        "CAT-06"
+      ],
+      "success_criteria": 4,
+      "documentation_and_code_scope": true,
+      "direct_design_fixes_with_docs_and_checks": true,
+      "source_backed_react_flutter_examples_where_applicable": true
+    },
+    {
+      "phase": 16,
+      "name": "Per-family observing support",
+      "requirements": [
+        "CAT-07"
+      ],
+      "success_criteria": 4,
+      "documentation_and_code_scope": true,
+      "direct_design_fixes_with_docs_and_checks": true,
+      "source_backed_react_flutter_examples_where_applicable": true
+    },
+    {
+      "phase": 17,
+      "name": "ISS tracking in Objects",
+      "requirements": [
+        "ISS-01",
+        "ISS-02",
+        "ISS-03",
+        "ISS-04"
+      ],
+      "success_criteria": 5,
+      "documentation_and_code_scope": true,
+      "direct_design_fixes_with_docs_and_checks": true,
+      "source_backed_react_flutter_examples_where_applicable": true
+    },
+    {
+      "phase": 18,
+      "name": "Extensive catalogue discovery and observing details",
+      "requirements": [
+        "CAT-03",
+        "CAT-04",
+        "CAT-08"
+      ],
+      "success_criteria": 5,
+      "documentation_and_code_scope": true,
+      "direct_design_fixes_with_docs_and_checks": true,
+      "source_backed_react_flutter_examples_where_applicable": true
+    },
+    {
+      "phase": 19,
+      "name": "Forecast and migrated-screen acceptance",
+      "requirements": [
+        "UX-01",
+        "UX-02",
+        "UX-03"
+      ],
+      "success_criteria": 4,
+      "documentation_and_code_scope": true,
+      "direct_design_fixes_with_docs_and_checks": true,
+      "source_backed_react_flutter_examples_where_applicable": true
+    },
+    {
+      "phase": 20,
+      "name": "Physical-device release qualification",
+      "requirements": [
+        "QUAL-01",
+        "QUAL-02",
+        "QUAL-03"
+      ],
+      "success_criteria": 4,
+      "documentation_and_code_scope": true,
+      "direct_design_fixes_with_docs_and_checks": true,
+      "source_backed_react_flutter_examples_where_applicable": true
+    },
+    {
+      "phase": 21,
+      "name": "Privacy, release packaging and store submission",
+      "requirements": [
+        "SHIP-01",
+        "SHIP-02",
+        "SHIP-03",
+        "SHIP-04"
+      ],
+      "success_criteria": 5,
+      "documentation_and_code_scope": true,
+      "direct_design_fixes_with_docs_and_checks": true,
+      "source_backed_react_flutter_examples_where_applicable": true
+    }
+  ],
+  "implementation_started": false,
+  "commits_or_staging": false,
+  "validation": "Planning structure only; app tests, builds and device checks not run.",
+  "design_fixes_directly_during_verify_work": true,
+  "separate_design_reverification_required": false,
+  "react_flutter_documentation_parity_required": true,
+  "pwa_implementation_in_scope": false,
+  "owner_approved_at": "2026-10-31",
+  "next_phase": 10,
+  "research_choice": "Reuse existing research; details during phase planning"
+}

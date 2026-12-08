@@ -59,6 +59,7 @@ export function ZoneCalculator() {
 
 const CAUSE: Record<sky.SkyCause, string> = {
   cloud: "Cloud",
+  haze: "Haze (aerosols)",
   moon: "The moon",
   light: "Light pollution",
   none: "Nothing significant",
@@ -86,9 +87,10 @@ export function SkyCalculator() {
       })
     : 0;
   const c = cloud / 100;
-  const sqm = sky.sqmEffective(r, b);
-  const state = sky.skyState(c, r, r + b);
-  const cause = sky.why(c, r, r + b);
+  const hour = sky.hourQuality(true, c, r, b, sky.aerosolLossMag(aod));
+  const sqm = hour.sqm;
+  const state = sky.skyState(c, r, hour.rEq);
+  const cause = sky.why(c, r, r + b, hour.aerosolLoss, hour.rEq);
   return (
     <DemoFrame
       controls={
@@ -109,9 +111,10 @@ export function SkyCalculator() {
         <div><dt>Extinction k_V</dt><dd>{f(kV, 3)}</dd></div>
         <div><dt>Moonlight</dt><dd>{f(b)} × natural</dd></div>
         <div><dt>Sky brightness</dt><dd>{f(sqm)} mag/arcsec²</dd></div>
-        <div><dt>Limiting magnitude</dt><dd>{f(zone.nelmFromSqm(sqm))}</dd></div>
+        <div><dt>Limiting magnitude</dt><dd>{f(hour.nelm)}</dd></div>
         <div><dt>Light pollution cost</dt><dd>{f(cause.lightLoss)} mag</dd></div>
         <div><dt>Moon cost</dt><dd>{f(cause.moonLoss)} mag</dd></div>
+        <div><dt>Haze cost</dt><dd>{f(cause.hazeLoss)} mag</dd></div>
       </dl>
     </DemoFrame>
   );

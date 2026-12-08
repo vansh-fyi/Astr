@@ -4,16 +4,16 @@ milestone: v1.1
 current_phase: 13
 current_phase_name: Air quality in sky state and Atmospherics
 status: executing
-stopped_at: Completed 13-01-PLAN.md
-last_updated: "2026-12-08T14:32:09.651Z"
+stopped_at: Completed 13-07-PLAN.md
+last_updated: "2026-12-08T14:40:28.643Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 13 execution started
-state_head: ca410e87cee66167ed72895d4a3f2668b49e698f
+state_head: 1878e88fca49665e6f99a0b523dbcfc32fa01db3
 progress:
   total_phases: 12
   completed_phases: 2
   total_plans: 52
-  completed_plans: 42
+  completed_plans: 43
 milestone_name: Launch Completion
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 13 (Air quality in sky state and Atmospherics) — EXECUTING
-Plan: 2 of 11
+Plan: 3 of 11
 Status: Ready to execute
 Last activity: 2026-12-08 — Phase 13 execution started
 Next step: Discuss or plan Phase 12.
@@ -101,6 +101,7 @@ Next step: Discuss or plan Phase 12.
 | Phase 12 P12 | 12 min | 2 tasks | 7 files |
 | Phase 12 P13 | 7 min | 3 tasks | 6 files |
 | Phase 13 P01 | 5 min | 2 tasks | 10 files |
+| Phase 13 P07 | 35 min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -189,6 +190,7 @@ Recent decisions affecting current work:
 - [Phase 12]: 12-13: budget lock stays open (device state not-measured); G5 narrowed (bucket gate partial), G4 and G6 open, none closed — Validators computed the states: device not-measured, bucket partial; locked numbers need measured physical-device runs
 - [Phase 13]: aodReference 0.05 is the clean-air reference and missing-data default (proposal, not typical); stellar loss charges only the excess and moonlight uses real k per hour
 - [Phase 13]: aodTestedMax 0.5 flags results outside tested territory, never clamps (unverified proposal); haze cause ordered cloud, haze, moon, light
+- [Phase 13]: Plan 13-07: pill tone, readout placeholder and list-row subtitleMaxLines added website first; web list rows now clamp the subtitle to two lines by default to match Flutter
 
 ### Pending Todos
 
@@ -228,8 +230,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-08T14:32:09.550Z
-Stopped at: Completed 13-01-PLAN.md
+Last session: 2026-12-08T14:40:28.542Z
+Stopped at: Completed 13-07-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.

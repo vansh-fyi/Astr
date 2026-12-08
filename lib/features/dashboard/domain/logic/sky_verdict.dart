@@ -12,6 +12,7 @@ class SkyHourInput {
     required this.sunAltitude,
     required this.moonAltitude,
     required this.cloudPercent,
+    this.aod550,
   });
 
   /// Start of the hour, UTC.
@@ -25,6 +26,12 @@ class SkyHourInput {
 
   /// Forecast cloud cover in percent; null when the forecast has no value.
   final double? cloudPercent;
+
+  /// Aerosol optical depth at 550 nm for the hour; null when the forecast has no value. A null,
+  /// negative or non-finite value is computed with [AstrSkyModel.aodReference] and counted in
+  /// [SkyVerdict.aerosolDefaultedHours]. There is deliberately no air-quality-index input: that is a
+  /// health scale and never enters the sky model.
+  final double? aod550;
 }
 
 /// The night's verdict from the sky model (docs/astr_sky_synthesis.md §8–9).
@@ -38,6 +45,7 @@ class SkyVerdict {
     required this.now,
     required this.darkHours,
     required this.moonUpHours,
+    this.aerosolDefaultedHours = 0,
   });
 
   /// The night state; null when there is no astronomical night (the Sun never
@@ -62,6 +70,11 @@ class SkyVerdict {
 
   /// Dark hours with the moon above the horizon.
   final int moonUpHours;
+
+  /// Dark hours whose aerosol optical depth was missing and computed with
+  /// [AstrSkyModel.aodReference] instead. Never 0 by accident: a screen shows the verdict as partial
+  /// when this is above 0.
+  final int aerosolDefaultedHours;
 
   bool get hasAstronomicalNight => darkHours > 0;
 }
@@ -90,8 +103,10 @@ abstract final class SkyVerdictCalculator {
       return (null, SkyVerdictGap.weatherHours);
     }
     final double rArt = AstrZoneScale.legacyRatioFromRadiance(radiance);
-    final double kV = AstrSkyModel.extinctionKV(elevationM: elevationM ?? 0);
     final double phase = AstrSkyModel.phaseAngleFromIllumination(moonIllumination.clamp(0, 1));
+
+    bool aodMissing(SkyHourInput h) => h.aod550 == null || !h.aod550!.isFinite || h.aod550! < 0;
+    double aodOf(SkyHourInput h) => aodMissing(h) ? AstrSkyModel.aodReference : h.aod550!;
 
     final List<SkyHour> model = <SkyHour>[
       for (final SkyHourInput h in hours)
@@ -99,16 +114,22 @@ abstract final class SkyVerdictCalculator {
           dark: h.sunAltitude <= AstrSkyModel.sunAltitudeDark,
           cloud: h.cloudPercent!.clamp(0, 100) / 100,
           rArt: rArt,
-          // Looking at the zenith, the separation from the moon is its zenith angle.
+          // Looking at the zenith, the separation from the moon is its zenith angle. The extinction
+          // is per hour, from that hour's AOD (the reference when missing).
           bMoon: AstrSkyModel.moonRatio(
             obsZenithDeg: 0,
             moonZenithDeg: 90 - h.moonAltitude,
             separationDeg: 90 - h.moonAltitude,
             phaseAngleDeg: phase,
-            kV: kV,
+            kV: AstrSkyModel.extinctionKV(aod550: aodOf(h), elevationM: elevationM ?? 0),
           ),
+          aerosolLoss: AstrSkyModel.aerosolLossMag(aodOf(h)),
         ),
     ];
+    int aerosolDefaulted = 0;
+    for (int i = 0; i < hours.length; i++) {
+      if (model[i].dark && aodMissing(hours[i])) aerosolDefaulted++;
+    }
 
     final NightSky? night = AstrSkyModel.nightState(model);
     // A null window also means the whole-night fallback: the best run was too short a share of the
@@ -125,6 +146,8 @@ abstract final class SkyVerdictCalculator {
         cloud: mean((SkyHour h) => h.cloud),
         rArt: meanArt,
         rEff: meanArt + mean((SkyHour h) => h.bMoon),
+        aerosolLoss: mean((SkyHour h) => h.aerosolLoss),
+        rEq: mean((SkyHour h) => h.rEq),
       );
     }
 
@@ -151,6 +174,7 @@ abstract final class SkyVerdictCalculator {
         now: nowState,
         darkHours: model.where((SkyHour h) => h.dark).length,
         moonUpHours: moonUp,
+        aerosolDefaultedHours: aerosolDefaulted,
       ),
       null,
     );

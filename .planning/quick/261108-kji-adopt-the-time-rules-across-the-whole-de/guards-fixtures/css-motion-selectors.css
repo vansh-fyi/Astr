@@ -1,0 +1,6 @@
+.app-mine { transition: opacity var(--time-f13) var(--ease-orbit-out); }
+.app-theirs { transition: opacity 200ms ease-in; }
+@media (prefers-reduced-motion: reduce) {
+  .app-theirs { animation: none; }
+  .app-mine { transition-duration: 1s; }
+}

@@ -1,0 +1,240 @@
+== 1/8 tsc
+== 2/8 lint
+
+> astr-website@0.1.0 lint
+> eslint
+
+== 3/8 sync source copies
+copied 91 files into content/source
+== 4/8 sync --check (copies equal the repository files)
+ok   91 source copies match the repository (0 originals not present)
+== 5/8 build (webpack)
+
+> astr-website@0.1.0 prebuild
+> node scripts/fetch-fonts.mjs --if-missing
+
+
+> astr-website@0.1.0 build
+> next build --webpack
+
+▲ Next.js 16.3.5 (webpack)
+✓ Running next.config.ts took 62ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1851ms
+  Running TypeScript ...
+  Finished TypeScript in 902ms ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/56) ...
+  Generating static pages using 7 workers (14/56) 
+  Generating static pages using 7 workers (28/56) 
+  Generating static pages using 7 workers (42/56) 
+✓ Generating static pages using 7 workers (56/56) in 538ms
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /apple-icon.png
+├ ○ /catalogue-paths
+├ ○ /colour-stops
+├ ○ /components
+├ ○ /components/button
+├ ○ /components/choice-group
+├ ○ /components/cloud-bar
+├ ○ /components/cloud-cover-graph
+├ ○ /components/conditions-card
+├ ○ /components/conditions-graph
+├ ○ /components/dialog
+├ ○ /components/focus-and-hit-targets
+├ ○ /components/graph-chrome
+├ ○ /components/graph-legend
+├ ○ /components/graph-primitives
+├ ○ /components/highlights
+├ ○ /components/hourly-forecast
+├ ○ /components/icon-tile
+├ ○ /components/list-row
+├ ○ /components/moon-card
+├ ○ /components/nav-bar
+├ ○ /components/object-graph
+├ ○ /components/pill
+├ ○ /components/pressable
+├ ○ /components/rating-bars
+├ ○ /components/readout
+├ ○ /components/screen
+├ ○ /components/sheet
+├ ○ /components/sky-hero
+├ ○ /components/sky-state
+├ ○ /components/spinner
+├ ○ /components/status
+├ ○ /components/text-field
+├ ○ /components/theme
+├ ○ /components/toast
+├ ○ /components/toggle
+├ ○ /components/visibility-card
+├ ○ /gradients
+├ ○ /graphs
+├ ○ /icon.png
+├ ○ /layout
+├ ○ /light-pollution
+├ ○ /offline
+├ ○ /opacity-ladder
+├ ○ /planets-sky
+├ ○ /sky-brightness
+├ ○ /sky-science
+├ ○ /sky-states
+├ ○ /spacing
+├ ○ /time
+├ ○ /typography
+├ ○ /weather-clouds
+└ ○ /zone-scale
+
+
+○  (Static)  prerendered as static content
+
+== 6/8 build:turbo
+
+> astr-website@0.1.0 prebuild:turbo
+> node scripts/fetch-fonts.mjs --if-missing
+
+
+> astr-website@0.1.0 build:turbo
+> next build --turbopack
+
+▲ Next.js 16.3.5 (Turbopack)
+✓ Running next.config.ts took 12ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1196ms
+  Running TypeScript ...
+  Finished TypeScript in 712ms ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/56) ...
+  Generating static pages using 7 workers (14/56) 
+  Generating static pages using 7 workers (28/56) 
+  Generating static pages using 7 workers (42/56) 
+✓ Generating static pages using 7 workers (56/56) in 521ms
+Turbopack build encountered 1 warning:
+./src/lib/web-source.ts:11:23
+Warning: Dynamic filesystem access causes tracing of the whole project
+  [90m 9 |[0m   [36mif[0m (![33mALLOWED[0m.some((prefix) => path.startsWith(prefix)) || path.includes([32m".."[0m))
+  [90m10 |[0m     [36mthrow[0m [36mnew[0m [33mError[0m([32m`[0m${path[32m} is not a quotable website source`[0m);
+[33m[1m>[0m [90m11 |[0m   [36mreturn[0m readFileSync(join(process.cwd(), path), [32m"utf8"[0m);
+  [90m   |[0m                       [33m[1m^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m12 |[0m }
+  [90m13 |[0m
+  [90m14 |[0m [90m/** Declarations from a TypeScript file, by name. A missing name fails the build. */[0m
+
+Static analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+This is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+This can slow down deployments or lead to failures when size limits are exceeded.
+To resolve this, you can
+- make sure the path is statically scoped to some subfolder, for example path.join(process.cwd(), 'data', bar), or
+- only use them in development, or
+- opt out by adding an ignore comment to the highlighted call: path.join(/*turbopackIgnore: true*/ ...), or
+- remove them.
+
+Import trace:
+  Server Component:
+    ./src/lib/web-source.ts
+    ./src/components/app/source.tsx
+    ./src/mdx-components.tsx
+    ./content/graphs.mdx.tsx
+    ./src/app/graphs/page.tsx
+
+
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /apple-icon.png
+├ ○ /catalogue-paths
+├ ○ /colour-stops
+├ ○ /components
+├ ○ /components/button
+├ ○ /components/choice-group
+├ ○ /components/cloud-bar
+├ ○ /components/cloud-cover-graph
+├ ○ /components/conditions-card
+├ ○ /components/conditions-graph
+├ ○ /components/dialog
+├ ○ /components/focus-and-hit-targets
+├ ○ /components/graph-chrome
+├ ○ /components/graph-legend
+├ ○ /components/graph-primitives
+├ ○ /components/highlights
+├ ○ /components/hourly-forecast
+├ ○ /components/icon-tile
+├ ○ /components/list-row
+├ ○ /components/moon-card
+├ ○ /components/nav-bar
+├ ○ /components/object-graph
+├ ○ /components/pill
+├ ○ /components/pressable
+├ ○ /components/rating-bars
+├ ○ /components/readout
+├ ○ /components/screen
+├ ○ /components/sheet
+├ ○ /components/sky-hero
+├ ○ /components/sky-state
+├ ○ /components/spinner
+├ ○ /components/status
+├ ○ /components/text-field
+├ ○ /components/theme
+├ ○ /components/toast
+├ ○ /components/toggle
+├ ○ /components/visibility-card
+├ ○ /gradients
+├ ○ /graphs
+├ ○ /icon.png
+├ ○ /layout
+├ ○ /light-pollution
+├ ○ /offline
+├ ○ /opacity-ladder
+├ ○ /planets-sky
+├ ○ /sky-brightness
+├ ○ /sky-science
+├ ○ /sky-states
+├ ○ /spacing
+├ ○ /time
+├ ○ /typography
+├ ○ /weather-clouds
+└ ○ /zone-scale
+
+
+○  (Static)  prerendered as static content
+
+== 7/8 check
+
+> astr-website@0.1.0 check
+> node scripts/check-docs.mjs
+
+ok   globals.css sha256 matches the recorded original
+ok   website/globals.css no longer exists
+ok   globals.css is byte-identical to the original in git history
+ok   globals.css: 66 stops, 11 --mag steps, 2 utilities, @theme static
+ok   docs.css: no raw pixel sizes outside media and container queries
+ok   app components: tokens only, no raw hex, rgb() or pixel values
+ok   docs interface: controls use the button and tile components, cards use the card material, old charts removed
+ok   scale.css: Fibonacci spacing, radii, widths and breakpoints, phi-derived type, no colour; Dart mirrors match
+ok   time family: --time-f*, --ease-orbit-*, --ease-spring* and tokens.ts equal time-fit.json; thresholds derive from measured maxima; no Dart mirror needed
+ok   time port: reproduces time-fit.json at 21 points within 1e-9; every fit meets its derived threshold
+ok   time.mdx: meta, every declared section, one code-tabs block quoting the derivation script
+ok   content/*.mdx: meta, section ids and one CodeTabs each
+ok   formula needles present in MDX and in code
+ok   no Satoshi font files are tracked by git
+ok   91 source copies match the repository (0 originals not present)
+ok   content/data: zone impact sums to its record count, validation set is 25 places with 22 matches
+ok   vectors: moonlight anchor 19.855, zone ladder edges, skyglow constants the prose depends on
+ok   Dart files confined to content/flutter, no sepcare residue
+== 8/8 check --http prod (local next start on port 3107, not a remote site)
+
+> astr-website@0.1.0 check
+> node scripts/check-docs.mjs --http prod
+
+ok   prod: all pages return 200 with the expected content, icon.png is 200
+ok   prod: headless Chrome console is clean
+ok   prod: server log is clean
+RESULT: all website gates passed.

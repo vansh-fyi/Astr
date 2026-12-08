@@ -1195,5 +1195,960 @@
         "moon_loss": 0.8750168659173916
       }
     ]
+  },
+  "aerosol_constants": {
+    "description": "Proposals, asserted by every implementation. aod_reference is the clean-air reference atmosphere and the missing-data default (not a typical value; real sites run from about 0.03 upward). aod_tested_max is the AOD above which the Krisciunas-Schaefer fit and the haze response are outside tested territory (unverified); it is flagged, never clamped.",
+    "aod_reference": 0.05,
+    "aod_tested_max": 0.5
+  },
+  "aerosol_loss_mag": {
+    "description": "Limiting-magnitude loss at the zenith: 1.0857 * max(AOD - aod_reference, 0).",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "aod550": 0.03,
+        "loss": 0.0
+      },
+      {
+        "aod550": 0.05,
+        "loss": 0.0
+      },
+      {
+        "aod550": 0.1,
+        "loss": 0.05428500000000001
+      },
+      {
+        "aod550": 0.3,
+        "loss": 0.271425
+      },
+      {
+        "aod550": 1.0,
+        "loss": 1.031415
+      }
+    ]
+  },
+  "sqm_from_nelm": {
+    "description": "Exact inverse of nelm_from_sqm. round_trip: sqm_from_nelm(nelm_from_sqm(sqm)) returns sqm.",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "nelm": 6.624711410308956,
+        "sqm": 22.0
+      },
+      {
+        "nelm": 6.384481628898438,
+        "sqm": 21.5
+      },
+      {
+        "nelm": 5.818387477411248,
+        "sqm": 20.5
+      },
+      {
+        "nelm": 4.772297735930498,
+        "sqm": 19.0
+      },
+      {
+        "nelm": 3.9680555741943446,
+        "sqm": 18.0
+      },
+      {
+        "nelm": 6.0,
+        "sqm": 20.79997557458062
+      },
+      {
+        "nelm": 5.0,
+        "sqm": 19.302134051847233
+      },
+      {
+        "nelm": 4.0,
+        "sqm": 18.038141875960445
+      }
+    ],
+    "round_trip": {
+      "tolerance": 1e-09,
+      "sqm": [
+        22.0,
+        21.5,
+        20.5,
+        19.0,
+        18.0
+      ]
+    }
+  },
+  "extinction_k_v_aerosol": {
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "aod550": 0.05,
+        "elevation_m": 0,
+        "k": 0.175985
+      },
+      {
+        "aod550": 0.3,
+        "elevation_m": 0,
+        "k": 0.44741
+      },
+      {
+        "aod550": 0.1,
+        "elevation_m": 2400,
+        "k": 0.20346101269814656
+      }
+    ]
+  },
+  "iac_check": {
+    "description": "Whole-formula reference check, valid for clear sky only (AOD about 0.03) and silent about haze: the model k at AOD 0.03 and 2400 m against the IAC measured median V-band night-time extinction at Roque de los Muchachos, 0.130 mag per airmass. Source: IAC, Atmospheric extinction and aerosol optical depth (iac.es). It supports the extinction formula only at clean-sky AOD; it is not a hazy-sky validation.",
+    "aod550": 0.03,
+    "elevation_m": 2400,
+    "measured_k": 0.13,
+    "tolerance": 0.005
+  },
+  "aerosol_hours": {
+    "description": "Each case builds hour_quality(dark, cloud, r_art, b_moon, aerosol_loss=aerosol_loss_mag(aod550)). b_moon is the scattered moonlight computed at that hour's AOD for the stated moon geometry (observer at the zenith, sea level); expected.state is instant_state of the hour (null when not dark). same_as_no_aerosol cases must equal hour_quality without the aerosol argument, bit for bit.",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "name": "zone 3 moonless, AOD at the reference",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.9,
+        "b_moon": 0.0,
+        "aod550": 0.05,
+        "expected": {
+          "aerosol_loss": 0.0,
+          "nelm": 6.281997829142869,
+          "usable": true,
+          "r_eq": 0.9,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "zone 3 moonless, AOD 0.15",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.9,
+        "b_moon": 0.0,
+        "aod550": 0.15,
+        "expected": {
+          "aerosol_loss": 0.10857,
+          "nelm": 6.173427829142868,
+          "usable": true,
+          "r_eq": 1.283980653382863,
+          "state": "starrySkies"
+        }
+      },
+      {
+        "name": "zone 1 moonless, AOD 0.30",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 0.0,
+        "aod550": 0.3,
+        "expected": {
+          "aerosol_loss": 0.271425,
+          "nelm": 6.305922218815681,
+          "usable": true,
+          "r_eq": 0.8225169761278697,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "zone 1 moonless, AOD 0.60",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 0.0,
+        "aod550": 0.6,
+        "expected": {
+          "aerosol_loss": 0.597135,
+          "nelm": 5.980212218815681,
+          "usable": true,
+          "r_eq": 2.114647877579382,
+          "state": "starrySkies"
+        }
+      },
+      {
+        "name": "zone 1 moonless, AOD 0.03 (below the reference, no gain)",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 0.0,
+        "aod550": 0.03,
+        "same_as_no_aerosol": true,
+        "expected": {
+          "aerosol_loss": 0.0,
+          "nelm": 6.577347218815681,
+          "usable": true,
+          "r_eq": 0.1,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "zone 1 full moon 40 degrees, AOD 0.60 is unusable",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 38.960429049356115,
+        "aod550": 0.6,
+        "moon": "full moon at 40 degrees altitude, sea level",
+        "expected": {
+          "aerosol_loss": 0.597135,
+          "nelm": 3.3652251543875575,
+          "usable": false,
+          "r_eq": 74.98159023417534,
+          "state": "fewStars"
+        }
+      },
+      {
+        "name": "zone 1 half moon 40 degrees, AOD 0.30",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 3.701259833603351,
+        "aod550": 0.3,
+        "moon": "half moon (phase angle 90) at 40 degrees altitude, sea level",
+        "expected": {
+          "aerosol_loss": 0.271425,
+          "nelm": 5.418265842791514,
+          "usable": true,
+          "r_eq": 5.993244959436807,
+          "state": "planetsVisible"
+        }
+      },
+      {
+        "name": "zone 1 full moon 40 degrees, AOD at the reference equals the no-aerosol hour",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 26.30777835641868,
+        "aod550": 0.05,
+        "moon": "full moon at 40 degrees altitude, sea level",
+        "same_as_no_aerosol": true,
+        "expected": {
+          "aerosol_loss": 0.0,
+          "nelm": 4.302661787920122,
+          "usable": true,
+          "r_eq": 26.40777835641868,
+          "state": "fewStars"
+        }
+      },
+      {
+        "name": "not dark, AOD 0.30 has no state",
+        "dark": false,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 0.0,
+        "aod550": 0.3,
+        "expected": {
+          "aerosol_loss": 0.271425,
+          "nelm": 6.305922218815681,
+          "usable": false,
+          "r_eq": 0.8225169761278697,
+          "state": null
+        }
+      }
+    ]
+  },
+  "aerosol_moon_sensitivity": {
+    "description": "Scattered moonlight b_moon (natural units) against AOD for a moon at the stated zenith angle and phase angle, observer at the zenith, sea level, separation equal to the moon zenith angle. The response is non-monotone in AOD by physics (haze first adds air to scatter from, then removes more moonlight than it scatters); the 10 degree altitude full-moon series rises then falls and is kept as a regression that fails if someone clamps it. Rows above aod_tested_max are outside tested territory and are flagged, not clamped. Zenith 80 / phase 0 is the 10 degree altitude full moon.",
+    "tolerance": 1e-09,
+    "non_monotone_series": [
+      {
+        "moon_zenith": 80,
+        "phase_angle": 0.0
+      }
+    ],
+    "rows": [
+      {
+        "moon_zenith": 20,
+        "phase_angle": 0.0,
+        "aod550": 0.0,
+        "elevation_m": 0,
+        "b_moon": 45.2467618779257
+      },
+      {
+        "moon_zenith": 20,
+        "phase_angle": 0.0,
+        "aod550": 0.05,
+        "elevation_m": 0,
+        "b_moon": 60.55028145539557
+      },
+      {
+        "moon_zenith": 20,
+        "phase_angle": 0.0,
+        "aod550": 0.15,
+        "elevation_m": 0,
+        "b_moon": 83.90070337882692
+      },
+      {
+        "moon_zenith": 20,
+        "phase_angle": 0.0,
+        "aod550": 0.3,
+        "elevation_m": 0,
+        "b_moon": 104.8141559701761
+      },
+      {
+        "moon_zenith": 20,
+        "phase_angle": 0.0,
+        "aod550": 0.6,
+        "elevation_m": 0,
+        "b_moon": 114.97615336392406
+      },
+      {
+        "moon_zenith": 20,
+        "phase_angle": 0.0,
+        "aod550": 1.0,
+        "elevation_m": 0,
+        "b_moon": 99.08299918296136
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 0.0,
+        "aod550": 0.0,
+        "elevation_m": 0,
+        "b_moon": 20.10802122466793
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 0.0,
+        "aod550": 0.05,
+        "elevation_m": 0,
+        "b_moon": 26.30777835641868
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 0.0,
+        "aod550": 0.15,
+        "elevation_m": 0,
+        "b_moon": 34.842231659637825
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 0.0,
+        "aod550": 0.3,
+        "elevation_m": 0,
+        "b_moon": 40.674182692395746
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 0.0,
+        "aod550": 0.6,
+        "elevation_m": 0,
+        "b_moon": 38.960429049356115
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 0.0,
+        "aod550": 1.0,
+        "elevation_m": 0,
+        "b_moon": 28.022347651954473
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 90.0,
+        "aod550": 0.0,
+        "elevation_m": 0,
+        "b_moon": 1.829785047064295
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 90.0,
+        "aod550": 0.05,
+        "elevation_m": 0,
+        "b_moon": 2.3939491071852785
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 90.0,
+        "aod550": 0.15,
+        "elevation_m": 0,
+        "b_moon": 3.1705653074875397
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 90.0,
+        "aod550": 0.3,
+        "elevation_m": 0,
+        "b_moon": 3.701259833603351
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 90.0,
+        "aod550": 0.6,
+        "elevation_m": 0,
+        "b_moon": 3.5453120774641635
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 90.0,
+        "aod550": 1.0,
+        "elevation_m": 0,
+        "b_moon": 2.549971085880935
+      },
+      {
+        "moon_zenith": 70,
+        "phase_angle": 0.0,
+        "aod550": 0.0,
+        "elevation_m": 0,
+        "b_moon": 12.63869167181536
+      },
+      {
+        "moon_zenith": 70,
+        "phase_angle": 0.0,
+        "aod550": 0.05,
+        "elevation_m": 0,
+        "b_moon": 15.690506764764626
+      },
+      {
+        "moon_zenith": 70,
+        "phase_angle": 0.0,
+        "aod550": 0.15,
+        "elevation_m": 0,
+        "b_moon": 18.711076925936712
+      },
+      {
+        "moon_zenith": 70,
+        "phase_angle": 0.0,
+        "aod550": 0.3,
+        "elevation_m": 0,
+        "b_moon": 18.662580387665503
+      },
+      {
+        "moon_zenith": 70,
+        "phase_angle": 0.0,
+        "aod550": 0.6,
+        "elevation_m": 0,
+        "b_moon": 13.049583770330363
+      },
+      {
+        "moon_zenith": 70,
+        "phase_angle": 0.0,
+        "aod550": 1.0,
+        "elevation_m": 0,
+        "b_moon": 6.169323471833327
+      },
+      {
+        "moon_zenith": 80,
+        "phase_angle": 0.0,
+        "aod550": 0.0,
+        "elevation_m": 0,
+        "b_moon": 9.839650621713352
+      },
+      {
+        "moon_zenith": 80,
+        "phase_angle": 0.0,
+        "aod550": 0.05,
+        "elevation_m": 0,
+        "b_moon": 11.477837598244571
+      },
+      {
+        "moon_zenith": 80,
+        "phase_angle": 0.0,
+        "aod550": 0.15,
+        "elevation_m": 0,
+        "b_moon": 12.084063020132145
+      },
+      {
+        "moon_zenith": 80,
+        "phase_angle": 0.0,
+        "aod550": 0.3,
+        "elevation_m": 0,
+        "b_moon": 9.998216275115016
+      },
+      {
+        "moon_zenith": 80,
+        "phase_angle": 0.0,
+        "aod550": 0.6,
+        "elevation_m": 0,
+        "b_moon": 4.810838430160087
+      },
+      {
+        "moon_zenith": 80,
+        "phase_angle": 0.0,
+        "aod550": 1.0,
+        "elevation_m": 0,
+        "b_moon": 1.3817390209335128
+      }
+    ]
+  },
+  "aerosol_why": {
+    "description": "why(cloud, r_art, r_eff, aerosol_loss, r_eq). primary is cloud, then haze (haze_loss at least 0.25 mag and greater than both moon_loss and light_loss), then moon, then light, then none. haze_loss equals aerosol_loss. r_eq is the transparency-equivalent total ratio of the hour. A proposal until validated.",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "name": "haze is the cause over a dark moonless site",
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "r_eff": 0.1,
+        "aerosol_loss": 0.597135,
+        "r_eq": 2.114647877579382,
+        "primary": "haze",
+        "light_loss": 0.04736419149327542,
+        "moon_loss": 0.0,
+        "haze_loss": 0.597135
+      },
+      {
+        "name": "cloud outranks haze",
+        "cloud": 0.8,
+        "r_art": 0.1,
+        "r_eff": 0.1,
+        "aerosol_loss": 0.597135,
+        "r_eq": 2.114647877579382,
+        "primary": "cloud",
+        "light_loss": 0.04736419149327542,
+        "moon_loss": 0.0,
+        "haze_loss": 0.597135
+      },
+      {
+        "name": "haze below the noticeable cut is not named",
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "r_eff": 0.1,
+        "aerosol_loss": 0.21714000000000003,
+        "r_eq": 0.6556430061140208,
+        "primary": "none",
+        "light_loss": 0.04736419149327542,
+        "moon_loss": 0.0,
+        "haze_loss": 0.21714000000000003
+      },
+      {
+        "name": "moon outranks smaller haze",
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "r_eff": 20.1,
+        "aerosol_loss": 0.271425,
+        "r_eq": 27.800620535927912,
+        "primary": "moon",
+        "light_loss": 0.04736419149327542,
+        "moon_loss": 2.04705492467863,
+        "haze_loss": 0.271425
+      },
+      {
+        "name": "light outranks smaller haze",
+        "cloud": 0.1,
+        "r_art": 20.0,
+        "r_eff": 20.0,
+        "aerosol_loss": 0.271425,
+        "r_eq": 27.66822899963424,
+        "primary": "light",
+        "light_loss": 2.090340011199748,
+        "moon_loss": 0.0,
+        "haze_loss": 0.271425
+      },
+      {
+        "name": "moon, no aerosol",
+        "cloud": 0.1,
+        "r_art": 0.0,
+        "r_eff": 20.0,
+        "aerosol_loss": 0.0,
+        "r_eq": 20.0,
+        "primary": "moon",
+        "light_loss": 0.0,
+        "moon_loss": 2.090340011199748,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "light, no aerosol",
+        "cloud": 0.1,
+        "r_art": 30.0,
+        "r_eff": 30.0,
+        "aerosol_loss": 0.0,
+        "r_eq": 30.0,
+        "primary": "light",
+        "light_loss": 2.4312291949700455,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "none, clear and clean",
+        "cloud": 0.1,
+        "r_art": 0.0,
+        "r_eff": 0.0,
+        "aerosol_loss": 0.0,
+        "r_eq": 0.0,
+        "primary": "none",
+        "light_loss": 0.0,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "haze just above the noticeable cut",
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "r_eff": 0.1,
+        "aerosol_loss": 0.2501,
+        "r_eq": 0.7555073607159737,
+        "primary": "haze",
+        "light_loss": 0.04736419149327542,
+        "moon_loss": 0.0,
+        "haze_loss": 0.2501
+      }
+    ]
+  },
+  "aerosol_night_state": {
+    "description": "Each hour is an object with dark, cloud, r_art, b_moon and aod550 (b_moon computed at that hour's AOD for a full moon at 40 degrees altitude, observer at the zenith, sea level, where a moon is up). The night is night_state of hour_quality(..., aerosol_loss_mag(aod550)); window is [start, end) or null. Haze can shorten or remove the best window by making moon hours unusable.",
+    "cases": [
+      {
+        "name": "moonless dark night, clean air: one long window",
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          }
+        ],
+        "state": "milkyWayVisible",
+        "window": [
+          0,
+          8
+        ]
+      },
+      {
+        "name": "moonless dark night, haze AOD 0.60: same window, worse state",
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          }
+        ],
+        "state": "starrySkies",
+        "window": [
+          0,
+          8
+        ]
+      },
+      {
+        "name": "late full moon, clean air: every hour usable",
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 26.30777835641868,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 26.30777835641868,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 26.30777835641868,
+            "aod550": 0.05
+          }
+        ],
+        "state": "planetsVisible",
+        "window": [
+          0,
+          8
+        ]
+      },
+      {
+        "name": "late full moon, haze AOD 0.60: haze makes the moon hours unusable and shortens the window",
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          }
+        ],
+        "state": "starrySkies",
+        "window": [
+          0,
+          5
+        ]
+      },
+      {
+        "name": "full moon all night, haze AOD 0.60: no usable hour, state from every dark hour",
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          }
+        ],
+        "state": "fewStars",
+        "window": null
+      },
+      {
+        "name": "not dark at all has no verdict",
+        "hours": [
+          {
+            "dark": false,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.3
+          },
+          {
+            "dark": false,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.3
+          },
+          {
+            "dark": false,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.3
+          },
+          {
+            "dark": false,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.3
+          }
+        ],
+        "state": null,
+        "window": null
+      }
+    ]
   }
 }

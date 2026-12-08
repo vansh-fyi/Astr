@@ -71,5 +71,61 @@ export function assertAstrVectors(): void {
     close(w.moonLoss, c.moon_loss, s.why.tolerance, "moon loss");
   }
   for (const c of s.moon_hours.cases) eq(JSON.stringify(sky.moonHours(c.dark, c.moon_altitude)), JSON.stringify([c.up, c.down]), "moon hours");
+
+  // Aerosols (AOD at 550 nm): the same cases Python (AerosolModelTest) and Dart run.
+  eq(sky.AOD_REFERENCE, s.aerosol_constants.aod_reference, "aerosol constant aod_reference");
+  eq(sky.AOD_TESTED_MAX, s.aerosol_constants.aod_tested_max, "aerosol constant aod_tested_max");
+  for (const c of s.aerosol_loss_mag.cases) close(sky.aerosolLossMag(c.aod550), c.loss, s.aerosol_loss_mag.tolerance, `aerosol loss(${c.aod550})`);
+  eq(sky.aerosolLossMag(0.03), 0, "aerosol loss below the reference");
+  eq(sky.aerosolLossMag(0.05), 0, "aerosol loss at the reference");
+  eq(sky.aerosolLossMag(-1), 0, "aerosol loss for a negative AOD");
+  for (const c of s.sqm_from_nelm.cases) close(sky.sqmFromNelm(c.nelm), c.sqm, s.sqm_from_nelm.tolerance, `sqm from nelm(${c.nelm})`);
+  for (const q of s.sqm_from_nelm.round_trip.sqm) close(sky.sqmFromNelm(zone.nelmFromSqm(q)), q, s.sqm_from_nelm.round_trip.tolerance, `sqm round trip(${q})`);
+  for (const c of s.extinction_k_v_aerosol.cases) close(sky.extinctionKV(c.aod550, c.elevation_m), c.k, s.extinction_k_v_aerosol.tolerance, `extinction with aerosol(${c.aod550}, ${c.elevation_m})`);
+  const iac: J = s.iac_check;
+  eq(String(iac.description).includes("clear sky only"), true, "iac_check states clear sky only");
+  eq(String(iac.description).includes("0.130"), true, "iac_check cites the measured 0.130");
+  close(sky.extinctionKV(iac.aod550, iac.elevation_m), iac.measured_k, iac.tolerance, "IAC extinction check");
+  eq(sky.aerosolInTestedRange(0.5), true, "tested range at its limit");
+  eq(sky.aerosolInTestedRange(0.51), false, "tested range above its limit");
+  for (const c of s.aerosol_hours.cases) {
+    const h = sky.hourQuality(c.dark, c.cloud, c.r_art, c.b_moon, sky.aerosolLossMag(c.aod550));
+    const e = c.expected;
+    close(h.aerosolLoss, e.aerosol_loss, s.aerosol_hours.tolerance, `aerosol hour loss: ${c.name}`);
+    close(h.nelm, e.nelm, s.aerosol_hours.tolerance, `aerosol hour nelm: ${c.name}`);
+    close(h.rEq, e.r_eq, s.aerosol_hours.tolerance, `aerosol hour r_eq: ${c.name}`);
+    eq(h.usable, e.usable, `aerosol hour usable: ${c.name}`);
+    eq(sky.instantState(h), e.state, `aerosol hour state: ${c.name}`);
+    if (c.same_as_no_aerosol) eq(JSON.stringify(h), JSON.stringify(sky.hourQuality(c.dark, c.cloud, c.r_art, c.b_moon)), `aerosol hour equals no aerosol: ${c.name}`);
+  }
+  const moonRows: J[] = s.aerosol_moon_sensitivity.rows;
+  for (const r of moonRows) {
+    const k = sky.extinctionKV(r.aod550, r.elevation_m);
+    close(sky.moonRatio({ obsZenithDeg: 0, moonZenithDeg: r.moon_zenith, separationDeg: r.moon_zenith, phaseAngleDeg: r.phase_angle, kV: k }), r.b_moon, s.aerosol_moon_sensitivity.tolerance, `moon sensitivity ${JSON.stringify(r)}`);
+  }
+  for (const series of s.aerosol_moon_sensitivity.non_monotone_series) {
+    const values = moonRows
+      .filter((r) => r.moon_zenith === series.moon_zenith && r.phase_angle === series.phase_angle)
+      .sort((a, b) => a.aod550 - b.aod550)
+      .map((r) => r.b_moon as number);
+    const steps = values.slice(1).map((v, i) => v - values[i]);
+    eq(steps.some((d) => d > 0), true, "moon response rises with AOD at first");
+    eq(steps.some((d) => d < 0), true, "moon response then falls with AOD");
+  }
+  for (const c of s.aerosol_why.cases) {
+    const w = sky.why(c.cloud, c.r_art, c.r_eff, c.aerosol_loss, c.r_eq);
+    eq(w.primary, c.primary, `aerosol why: ${c.name}`);
+    close(w.lightLoss, c.light_loss, s.aerosol_why.tolerance, `aerosol light loss: ${c.name}`);
+    close(w.moonLoss, c.moon_loss, s.aerosol_why.tolerance, `aerosol moon loss: ${c.name}`);
+    close(w.hazeLoss, c.haze_loss, s.aerosol_why.tolerance, `aerosol haze loss: ${c.name}`);
+  }
+  eq(sky.why(0.1, 0, 20).primary, "moon", "why without aerosol arguments");
+  eq(sky.why(0.1, 0, 20).hazeLoss, 0, "why without aerosol arguments has no haze loss");
+  for (const c of s.aerosol_night_state.cases) {
+    const hours = c.hours.map((h: J) => sky.hourQuality(h.dark, h.cloud, h.r_art, h.b_moon, sky.aerosolLossMag(h.aod550)));
+    const res = sky.nightState(hours);
+    eq(res ? res.state : null, c.state, `aerosol night: ${c.name}`);
+    eq(JSON.stringify(res?.window ?? null), JSON.stringify(c.window), `aerosol window: ${c.name}`);
+  }
   checked = true;
 }

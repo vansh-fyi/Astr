@@ -7,6 +7,7 @@
 export type StopName =
   | "space-grey-50" | "space-grey-300" | "space-grey-500" | "space-grey-950"
   | "deep-space-50" | "deep-space-200" | "deep-space-300" | "deep-space-950"
+  | "aurora-green-50" | "aurora-pink-50" | "sodium-airglow-50" | "oxygen-airglow-50"
   | "aurora-green-400" | "aurora-pink-400" | "sodium-airglow-400" | "oxygen-airglow-400";
 
 /** A colour stop, optionally at a --mag-* opacity step (1 is 63%, 5 is 10%, 10 is 1%). */
@@ -44,6 +45,18 @@ export const TONE_STOP: Record<Tone, StopName> = {
   "sodium-airglow": "sodium-airglow-400",
   "oxygen-airglow": "oxygen-airglow-400",
 };
+
+/** The stop the words of a toned pill use: the tone palette's 50 (deep space 50 is the accent ink). */
+export const TONE_INK: Record<Tone, StopName> = {
+  "deep-space": "deep-space-50",
+  "aurora-green": "aurora-green-50",
+  "aurora-pink": "aurora-pink-50",
+  "sodium-airglow": "sodium-airglow-50",
+  "oxygen-airglow": "oxygen-airglow-50",
+};
+
+/** The tones a pill may take: the default look and the three that carry a category. Named by colour, never by hue. */
+export type PillTone = Extract<Tone, "deep-space" | "aurora-green" | "sodium-airglow" | "oxygen-airglow">;
 
 export const TONE_LABEL: Record<Tone, string> = {
   "deep-space": "Deep space",

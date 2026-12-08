@@ -31,7 +31,9 @@ is generic unavailability, never evidence of a GPS timeout or disabled services.
 `observerAcquisitionProvider` exposes `ObserverAcquisitionState`: phase
 (`unresolved`, `acquiring`, `resolved`, `fallbackChoiceRequired`), attempt origin
 (`automatic`, `explicitCurrent`), generation, typed failure, optional stored fix,
-and separately identified `previousContext`/`previousRecordedAt`.
+and separately identified `previousContext`/`previousRecordedAt`. For the
+location picker, it also exposes the latest device fix from this session. A failed
+device lookup clears that fix. Selecting another place does not replace it.
 `refreshLocation(origin: ...)` preserves manual time; only a genuine return
 changes it. Home pull-to-refresh refreshes weather for a manually selected
 place without reacquiring GPS or changing the night. For a device or last-known
@@ -123,8 +125,8 @@ early read cannot miss a stored Ignore. Only `explicitCurrentAttempt()` clears i
 by writing `ignored: false`, never by deleting the key. `AstrContextNotifier` issues
 that command at the start of an attempt whose origin is `explicitCurrent` (the
 recovery dialog's **Try again**, Home pull-to-refresh, resetting after deleting
-the selected place; the location sheet no longer has a device-fix row); automatic opens, resumes and genuine-return resets
-never do. A choice made before the stored value has loaded wins over it. If a write
+the selected place, and the location sheet’s **Current Location** row when it
+requests a fix). Automatic opens, resumes and genuine-return resets never do. A choice made before the stored value has loaded wins over it. If a write
 fails, the choice still holds in memory for the session and `persistenceLimited`
 reports that restart durability is not certified; an unreadable store is a
 limitation, not a stored choice. Saved locations and last-location metadata are
@@ -132,9 +134,12 @@ never touched. Controlled-clock tests cover these rules
 (`test/features/context/gps_reminder_test.dart`); they are not device evidence.
 
 **Location sheet and place-recovery dialog (quick 261107-vnt-06, UAT G-10-8 and G-10-7).**
-The location sheet (`LocationSheet`) is a scrollable list of saved places and a
-fixed footer, and nothing else: no row for the device fix, no failure block, no
-Previous-selection block, no last-known block and no section header. The list marks
+The location sheet (`LocationSheet`) puts **Current Location** above the saved
+places. It shows device coordinates when available, **Finding your location…**
+during acquisition, and **Location Unavailable** without a device fix. Tapping
+an active device row closes the sheet. Otherwise, tapping requests a fresh fix
+and closes the sheet on success. A failed sheet attempt keeps the sheet open for
+retry and preserves an already resolved selection and its observing time. The list marks
 the selected place with the tone edge and wash (when the active place is that saved
 place and not a current fix; no Selected pill), shows a Pinned pill (and no Stale pill: staleness
 is a debug and report notion, not user-facing), opens place options on long press, and shows
@@ -167,15 +172,16 @@ and behind routes covering the navigation shell. The place-recovery host shares
 the dialog queue with the
 GPS-off reminder, so only one is open and the reminder waits (the shell does not
 count as current under a dialog). The shell no longer draws inline status text for
-this state, so nothing overlaps the Home cards. The only entry points to an
-explicit current-location attempt are now Home pull-to-refresh, this dialog's
-**Try again**, and the reset after deleting the selected place.
+this state, so nothing overlaps the Home cards. An explicit current-location
+attempt can start from Home pull-to-refresh on a device or last-known selection,
+this dialog's **Try again**, the reset after deleting the selected place, or the
+location sheet's **Current Location** row when it requests a fresh fix.
 
 Copy superseded for these surfaces by the owner's UAT words: the Phase 10 copy-table
 rows **Use last-known location** (now **Choose last known Location**) and
-**Use current location** (the sheet no longer has the action; **Try again** in the
-dialog); the sheet's former row **Add location manually** is now the footer's
-**Enter location manually**.
+**Use current location** (now **Current Location** in the sheet and **Try again**
+in the recovery dialog). The sheet's former row **Add location manually** is now
+the footer's **Enter location manually**.
 Failure titles and details are unchanged.
 
 One app-wide observer selection serves Home, Forecast and object detail. A resolved selection contains coordinates, elevation with provenance, IANA timezone, selection origin, current-time/manual-time mode, selected UTC instant, civil observing date and the corresponding UTC observing interval. Preserve instants as instants; never reconstruct date fields to pretend a timezone conversion occurred. Night interval calculation uses the science specification, including no-darkness and polar cases.

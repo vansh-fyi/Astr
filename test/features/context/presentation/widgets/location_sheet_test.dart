@@ -1,7 +1,3 @@
-// The location sheet is a scrollable list of saved places and a fixed footer
-// of two equal buttons (website/content/components/sheet.mdx, UAT G-10-8).
-// It has no row for the device fix, no failure or previous-selection blocks,
-// no last-known block and no section header.
 import 'dart:async';
 
 import 'package:astr/core/design/astr_feedback.dart';
@@ -10,6 +6,8 @@ import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_spacing.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/error/failure.dart';
+import 'package:astr/core/services/i_location_service.dart';
+import 'package:astr/core/services/location_service_provider.dart';
 import 'package:astr/features/context/data/last_location_store.dart';
 import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
@@ -20,7 +18,9 @@ import 'package:astr/features/profile/presentation/providers/user_locations_prov
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart';
 import 'package:go_router/go_router.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
 
 import '../../../profile/presentation/widgets/location_options_sheet_test.dart'
     show LocationsSpy, place;
@@ -55,11 +55,25 @@ class StoredFix implements LastLocationStore {
 
 final DateTime tNow = DateTime.utc(2026, 11, 7, 21);
 
+class DeviceLocationStub implements ILocationService {
+  final List<Completer<Either<Failure, GeoLocation>>> attempts =
+      <Completer<Either<Failure, GeoLocation>>>[];
+
+  @override
+  Future<Either<Failure, GeoLocation>> getCurrentLocation() {
+    final Completer<Either<Failure, GeoLocation>> attempt =
+        Completer<Either<Failure, GeoLocation>>();
+    attempts.add(attempt);
+    return attempt.future;
+  }
+}
+
 void main() {
   late FixedObserver observer;
 
-  Future<void> open(WidgetTester tester, Future<AstrContext> result,
+  Future<void> open(WidgetTester tester, Future<AstrContext>? result,
       {LastLocation? last,
+      ILocationService? gps,
       double width = 390,
       double height = 844,
       double textScale = 1,
@@ -68,7 +82,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    observer = FixedObserver(result);
+    if (result != null) observer = FixedObserver(result);
     final GoRouter router = GoRouter(routes: <RouteBase>[
       GoRoute(
           path: '/',
@@ -85,7 +99,8 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(ProviderScope(
         overrides: <Override>[
-          astrContextProvider.overrideWith(() => observer),
+          if (result != null) astrContextProvider.overrideWith(() => observer),
+          if (gps != null) locationServiceProvider.overrideWithValue(gps),
           observerClockProvider.overrideWithValue(() => tNow),
           lastLocationStoreProvider.overrideWithValue(
               last == null ? EmptyLastLocationStore() : StoredFix(last)),
@@ -109,14 +124,20 @@ void main() {
       location: const GeoLocation(latitude: 1, longitude: 2),
       origin: SelectionOrigin.manual));
 
-  LastLocation lastKnown({String name = 'Ridge', Duration? age}) => LastLocation(
-      GeoLocation(latitude: 4, longitude: 5, name: name),
-      age == null ? null : tNow.subtract(age));
+  LastLocation lastKnown({String name = 'Ridge', Duration? age}) =>
+      LastLocation(GeoLocation(latitude: 4, longitude: 5, name: name),
+          age == null ? null : tNow.subtract(age));
 
-  testWidgets('the list marks the selected place by edge, wash and semantics, with no words; only Pinned is a pill',
+  testWidgets(
+      'the list marks the selected place by edge, wash and semantics, with no words; only Pinned is a pill',
       (WidgetTester tester) async {
     final SemanticsHandle semantics = tester.ensureSemantics();
-    final UserLocation pinned = place.copyWith(id: 'pinned', name: 'Pinned Ridge', latitude: 4, longitude: 5, isPinned: true);
+    final UserLocation pinned = place.copyWith(
+        id: 'pinned',
+        name: 'Pinned Ridge',
+        latitude: 4,
+        longitude: 5,
+        isPinned: true);
     // The fixture is long unviewed, so staleness exists; it is just not drawn.
     expect(UserLocationsNotifier.isStale(place), isTrue);
     await open(tester, manualAtHill(), places: <UserLocation>[place, pinned]);
@@ -131,13 +152,17 @@ void main() {
     final Finder ridge = find.widgetWithText(AstrListRow, 'Pinned Ridge');
     expect(tester.widget<AstrListRow>(hill).selected, isTrue);
     expect(tester.widget<AstrListRow>(ridge).selected, isFalse);
-    expect(tester.getSemantics(find.text('Hill')), containsSemantics(isSelected: true, isButton: true));
+    expect(tester.getSemantics(find.text('Hill')),
+        containsSemantics(isSelected: true, isButton: true));
     expect(tester.getSemantics(find.text('Pinned Ridge')),
         containsSemantics(isSelected: false, hasSelectedState: false));
     BoxDecoration cellOf(Finder row) => tester
-        .widget<AnimatedContainer>(find.descendant(of: row, matching: find.byType(AnimatedContainer)).first)
+        .widget<AnimatedContainer>(find
+            .descendant(of: row, matching: find.byType(AnimatedContainer))
+            .first)
         .decoration! as BoxDecoration;
-    expect((cellOf(hill).border! as Border).top.color, isNot((cellOf(ridge).border! as Border).top.color));
+    expect((cellOf(hill).border! as Border).top.color,
+        isNot((cellOf(ridge).border! as Border).top.color));
     expect((cellOf(hill).gradient! as LinearGradient).colors,
         isNot((cellOf(ridge).gradient! as LinearGradient).colors));
     semantics.dispose();
@@ -150,28 +175,37 @@ void main() {
         Future<AstrContext>.value(AstrContext(
             selectedDate: DateTime(2025),
             location: const GeoLocation(latitude: 1, longitude: 2))));
+    final Finder current = find.widgetWithText(AstrListRow, 'Current Location');
+    final Finder hill = find.widgetWithText(AstrListRow, 'Hill');
+    expect(tester.getTopLeft(current).dy, lessThan(tester.getTopLeft(hill).dy));
+    expect(find.descendant(of: current, matching: find.text('1.0000, 2.0000')),
+        findsOneWidget);
+    expect(tester.widget<AstrListRow>(current).selected, isTrue);
+    expect(tester.widget<AstrListRow>(hill).selected, isFalse);
     expect(find.text('Hill'), findsOneWidget);
     expect(find.text('Selected'), findsNothing);
   });
 
   testWidgets(
-      'no device-fix row, failure block, previous selection, last-known block or section header',
+      'a failed fix labels the current row unavailable without showing old coordinates',
       (WidgetTester tester) async {
     final Completer<AstrContext> pending = Completer<AstrContext>();
     await open(tester, pending.future, last: lastKnown(age: Duration.zero));
+    expect(find.text('Finding your location…'), findsOneWidget);
     pending.completeError(LocationSelectionRequired(
-        const PermissionFailure('Denied'),
-        lastKnown(age: Duration.zero),
+        const PermissionFailure('Denied'), lastKnown(age: Duration.zero),
         previousContext: AstrContext(
             selectedDate: DateTime(2025),
             location: const GeoLocation(latitude: 9, longitude: 9, name: 'Old'),
             origin: SelectionOrigin.manual)));
     await tester.pump();
     await tester.pump();
+    expect(
+        find.widgetWithText(AstrListRow, 'Current Location'), findsOneWidget);
+    expect(find.text('Location Unavailable'), findsOneWidget);
     for (final String gone in <String>[
-      'Current Location',
       'Use device location',
-      'Finding your location',
+      'Finding your location…',
       'Location access is off for Astr',
       'Couldn’t find your location',
       'Choose location',
@@ -187,6 +221,57 @@ void main() {
     expect(find.byType(AstrStatus), findsNothing);
     expect(find.text('Old'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Current Location retries GPS and switches from a saved place',
+      (WidgetTester tester) async {
+    tzdata.initializeTimeZones();
+    final DeviceLocationStub gps = DeviceLocationStub();
+    const GeoLocation firstFix =
+        GeoLocation(latitude: 10, longitude: 20, name: 'First fix');
+    const GeoLocation newFix =
+        GeoLocation(latitude: 30, longitude: 40, name: 'New fix');
+    await open(tester, null, gps: gps);
+    gps.attempts.single.complete(const Right<Failure, GeoLocation>(firstFix));
+    await tester.pump();
+    final ProviderContainer container =
+        ProviderScope.containerOf(tester.element(find.byType(LocationSheet)));
+    await tester.tap(find.text('Hill'));
+    await tester.pumpAndSettle();
+    final AstrContextNotifier notifier =
+        container.read(astrContextProvider.notifier);
+    final DateTime manualDate = DateTime(2026, 11, 8, 21);
+    notifier.updateDate(manualDate);
+    final AstrContext manual = container.read(astrContextProvider).requireValue;
+    expect(manual.origin, SelectionOrigin.manual);
+
+    await tester.tap(find.text('Open location'));
+    await tester.pumpAndSettle();
+    final Finder current = find.text('Current Location');
+    expect(find.text('10.0000, 20.0000'), findsOneWidget);
+    await tester.tap(current);
+    await tester.pump();
+    expect(find.text('Finding your location…'), findsOneWidget);
+    await tester.tap(current);
+    expect(gps.attempts, hasLength(2));
+    gps.attempts.last
+        .complete(const Left<Failure, GeoLocation>(TimeoutFailure('No fix')));
+    await tester.pumpAndSettle();
+    expect(find.text('Location Unavailable'), findsOneWidget);
+    expect(find.text('10.0000, 20.0000'), findsNothing);
+    expect(container.read(astrContextProvider).requireValue, manual);
+
+    await tester.tap(current);
+    expect(gps.attempts, hasLength(3));
+    gps.attempts.last.complete(const Right<Failure, GeoLocation>(newFix));
+    await tester.pumpAndSettle();
+    expect(find.byType(LocationSheet), findsNothing);
+    final AstrContext selected =
+        container.read(astrContextProvider).requireValue;
+    expect(selected.isCurrentLocation, isTrue);
+    expect(selected.location, newFix);
+    expect(selected.isCurrentTime, isFalse);
+    expect(selected.selectedDate.isAtSameMomentAs(manual.selectedDate), isTrue);
   });
 
   testWidgets('with no stored fix only Enter location manually shows',
@@ -212,23 +297,20 @@ void main() {
     expect(tester.getSize(manual), tester.getSize(previous));
     expect(tester.getSize(manual).width, 390 - AstrSpace.f21 * 2,
         reason: 'full width inside the sheet footer');
-    expect(tester.getTopLeft(manual).dy < tester.getTopLeft(previous).dy,
-        isTrue,
-        reason: 'Enter location manually above Choose last known Location');
     expect(
-        tester.getTopLeft(previous).dy - tester.getBottomLeft(manual).dy,
+        tester.getTopLeft(manual).dy < tester.getTopLeft(previous).dy, isTrue,
+        reason: 'Enter location manually above Choose last known Location');
+    expect(tester.getTopLeft(previous).dy - tester.getBottomLeft(manual).dy,
         AstrSpace.f8);
     expect(manual.evaluate().single.widget, isA<AstrGlassButton>());
-    expect(
-        (manual.evaluate().single.widget as AstrGlassButton).variant,
+    expect((manual.evaluate().single.widget as AstrGlassButton).variant,
         AstrButtonVariant.filled);
-    expect(
-        (previous.evaluate().single.widget as AstrGlassButton).variant,
+    expect((previous.evaluate().single.widget as AstrGlassButton).variant,
         AstrButtonVariant.glass);
     final Finder caption = find.text('Ridge · Recorded 3 minutes ago');
     expect(caption, findsOneWidget);
-    expect(tester.getBottomLeft(caption).dy < tester.getTopLeft(manual).dy,
-        isTrue,
+    expect(
+        tester.getBottomLeft(caption).dy < tester.getTopLeft(manual).dy, isTrue,
         reason: 'the caption sits above the pair');
   });
 
@@ -249,7 +331,8 @@ void main() {
     }
   });
 
-  testWidgets('Enter location manually closes the sheet and opens the add route',
+  testWidgets(
+      'Enter location manually closes the sheet and opens the add route',
       (WidgetTester tester) async {
     final Completer<AstrContext> pending = Completer<AstrContext>();
     await open(tester, pending.future);
@@ -297,8 +380,7 @@ void main() {
             location: const GeoLocation(latitude: 1, longitude: 2))),
         last: lastKnown(name: name),
         textScale: 2);
-    final Text caption =
-        tester.widget<Text>(find.text('$name · Age unknown'));
+    final Text caption = tester.widget<Text>(find.text('$name · Age unknown'));
     expect(caption.maxLines, isNull);
     expect(caption.overflow, isNull);
     expect(find.text('Choose last known Location'), findsOneWidget);

@@ -1,0 +1,45 @@
+PASS original refuses forbidden path lib/x.dart
+PASS stage refuses forbidden path lib/x.dart
+PASS original refuses forbidden path website/content/flutter/a.dart
+PASS stage refuses forbidden path website/content/flutter/a.dart
+PASS original refuses forbidden path AGENTS.md
+PASS stage refuses forbidden path AGENTS.md
+PASS original refuses forbidden path .planning/q.md
+PASS stage refuses forbidden path .planning/q.md
+PASS original refuses forbidden path web/AGENTS.md
+PASS stage refuses forbidden path web/AGENTS.md
+PASS index untouched after forbidden attempts
+PASS original ok
+PASS original refuses overwrite
+PASS snapshot ok
+PASS snapshot refuses a second time
+PASS snapshot is read only
+PASS snapshot t1 tok ok
+PASS abort on unrecorded added line
+PASS index untouched after unrecorded added line
+PASS abort on owner line added after snapshot
+PASS index untouched after owner line
+PASS abort on unrecorded removed line
+PASS index untouched after removed line
+PASS abort when a recorded line appears more often than recorded
+PASS index untouched after multiset case
+PASS stage ok
+PASS staged file only
+PASS staged adds exactly the three recorded lines
+PASS staged blob holds no owner line
+PASS working tree untouched by stage
+PASS committed ok
+PASS audit ok
+PASS audit refuses tampered edit record
+PASS audit ok again
+PASS snapshot refuses when the working sha moved
+PASS snapshot accepts with the explicit flag
+PASS replay edits need --replay
+PASS index untouched (replay missing flag)
+PASS replay stage ok
+PASS replayed line equals HEAD plus only the token
+PASS replay aborts when tokens differ across sides
+PASS index untouched (replay token mismatch)
+PASS owner line still in the working tree
+
+SELF-TEST PASSED

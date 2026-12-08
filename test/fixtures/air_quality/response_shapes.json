@@ -1,0 +1,55 @@
+{
+  "europe_aod_null": {
+    "latitude": 51.5,
+    "longitude": -0.2,
+    "generationtime_ms": 0.2,
+    "utc_offset_seconds": 0,
+    "timezone": "Europe/London",
+    "timezone_abbreviation": "GMT",
+    "elevation": 47.0,
+    "hourly_units": { "time": "unixtime", "us_aqi": "USAQI", "aerosol_optical_depth": "" },
+    "hourly": {
+      "time": [1796688000, 1796691600, 1796695200, 1796698800, 1796702400, 1796706000, 1796709600, 1796713200],
+      "us_aqi": [23, 31, 40, 52, 64, 71, 79, 66],
+      "aerosol_optical_depth": [null, null, null, null, null, null, null, null]
+    },
+    "_fixture": "Values are synthetic in the response shape probed on 2026-12-08; cams_europe returns AOD null for every hour while its unit stays the empty string."
+  },
+  "http_400_no_data": {
+    "reason": "No data is available for this location",
+    "error": true,
+    "_fixture": "Values are synthetic in the response shape probed on 2026-12-08; the body Open-Meteo sends with HTTP 400 when the domain has no data for the coordinates."
+  },
+  "edge_independent_nulls": {
+    "latitude": 51.5,
+    "longitude": -0.2,
+    "generationtime_ms": 0.2,
+    "utc_offset_seconds": 0,
+    "timezone": "Europe/London",
+    "timezone_abbreviation": "GMT",
+    "elevation": 47.0,
+    "hourly_units": { "time": "unixtime", "us_aqi": "USAQI", "aerosol_optical_depth": "" },
+    "hourly": {
+      "time": [1796688000, 1796691600, 1796695200, 1796698800, 1796702400, 1796706000],
+      "us_aqi": [40, null, 45, null, null, 50],
+      "aerosol_optical_depth": [0.12, 0.15, null, null, 0.2, null]
+    },
+    "_fixture": "Values are synthetic in the response shape probed on 2026-12-08; hour 1 has AOD only, hours 2 and 5 have AQI only, hour 3 has neither and is dropped by the datasource."
+  },
+  "half_hour_zone": {
+    "latitude": 22.5,
+    "longitude": 88.3,
+    "generationtime_ms": 0.2,
+    "utc_offset_seconds": 19800,
+    "timezone": "Asia/Kolkata",
+    "timezone_abbreviation": "GMT+5:30",
+    "elevation": 9.0,
+    "hourly_units": { "time": "unixtime", "us_aqi": "USAQI", "aerosol_optical_depth": "" },
+    "hourly": {
+      "time": [1796689800, 1796693400, 1796697000, 1796700600, 1796704200, 1796707800],
+      "us_aqi": [150, 152, 160, 171, 180, 175],
+      "aerosol_optical_depth": [0.9, 0.95, 1.0, 1.05, 1.1, 1.0]
+    },
+    "_fixture": "Values are synthetic in the response shape probed on 2026-12-08; with timezone auto a +05:30 zone returns hourly marks at :30 UTC."
+  }
+}

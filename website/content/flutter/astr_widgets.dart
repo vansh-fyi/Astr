@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
+import 'astr_colors.dart';
 import 'astr_glass.dart';
 import 'astr_layout.dart';
 import 'astr_opacity.dart';
@@ -587,10 +588,28 @@ class _AstrCardHead extends StatelessWidget {
   }
 }
 
+/// The stop the words of a toned [AstrPill] use: the tone palette's 50 (deep
+/// space 50 is the accent ink). Only the tones a pill may take are mapped.
+Color _pillToneInk(AstrTone tone) => switch (tone) {
+      AstrTone.auroraGreen => AstrColors.auroraGreen[50]!,
+      AstrTone.sodiumAirglow => AstrColors.sodiumAirglow[50]!,
+      AstrTone.oxygenAirglow => AstrColors.oxygenAirglow[50]!,
+      _ => AstrRoles.accentInk,
+    };
+
 /// A short tag in a pill (`.app-zone-pill`), such as a zone: the accent at
 /// magnitude four with its edge and accent ink text at step -2, bold. [quiet]
 /// (`.is-quiet`) is for a value that is not known: the track fill, the strong
 /// hairline and muted text, so the words carry the meaning, not the hue.
+/// [tone] (`.is-toned`) is optional and limited to [AstrTone.deepSpace] (the
+/// default look), [AstrTone.auroraGreen], [AstrTone.sodiumAirglow] and
+/// [AstrTone.oxygenAirglow]: the stroke is the tone's colour
+/// ([AstrTone.color], its 400 stop), the fill that colour at [Mag.m4] and the
+/// words the tone palette's 50 stop. Null keeps today's look exactly, and
+/// [quiet] wins over [tone]. The tint is supplementary: the words carry the
+/// meaning, and [spoken] supplies the full reading, such as "US AQI 42, Good",
+/// so the pill survives the red overlay. A toned pill is as static as any
+/// pill: no hover, press or focus.
 /// [info] (`.is-info`) is a plain statement about the content above it, such
 /// as "Moonset unavailable today": the info mark before the words, which wrap
 /// at large text so the pill grows in height. Several statements share one
@@ -600,10 +619,21 @@ class _AstrCardHead extends StatelessWidget {
 /// for this date" for "Not supported"; it is never drawn.
 class AstrPill extends StatelessWidget {
   const AstrPill(this.text,
-      {super.key, this.quiet = false, this.compact = false, this.info = false, this.spoken});
+      {super.key, this.quiet = false, this.compact = false, this.info = false, this.spoken, this.tone})
+      : assert(
+          tone == null ||
+              tone == AstrTone.deepSpace ||
+              tone == AstrTone.auroraGreen ||
+              tone == AstrTone.sodiumAirglow ||
+              tone == AstrTone.oxygenAirglow,
+          'A pill takes deepSpace, auroraGreen, sodiumAirglow or oxygenAirglow',
+        );
 
   final String text;
   final bool quiet;
+
+  /// The optional tint; see the class comment. Ignored when [quiet].
+  final AstrTone? tone;
 
   /// Heard instead of [text]; null to hear [text] itself.
   final String? spoken;
@@ -620,17 +650,19 @@ class AstrPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final TextStyle style =
-        AstrText.micro.copyWith(fontWeight: FontWeight.w700, color: quiet ? AstrRoles.muted : AstrRoles.accentInk);
+    final AstrTone? toned = quiet ? null : tone;
+    final Color edge = quiet ? AstrRoles.hairStrong : (toned?.color ?? AstrRoles.accent);
+    final Color ink = quiet ? AstrRoles.muted : (toned == null ? AstrRoles.accentInk : _pillToneInk(toned));
+    final TextStyle style = AstrText.micro.copyWith(fontWeight: FontWeight.w700, color: ink);
     final BorderSide side = BorderSide(
-      color: quiet ? AstrRoles.hairStrong : AstrRoles.accent,
+      color: edge,
       strokeAlign: compact ? BorderSide.strokeAlignOutside : BorderSide.strokeAlignInside,
     );
     return Container(
       padding: EdgeInsets.symmetric(horizontal: compact ? AstrSpace.f5 : AstrSpace.f8, vertical: compact ? 0 : AstrSpace.f3),
       decoration: ShapeDecoration(
         shape: StadiumBorder(side: side),
-        color: quiet ? AstrRoles.track : AstrRoles.accent.withValues(alpha: Mag.m4),
+        color: quiet ? AstrRoles.track : edge.withValues(alpha: Mag.m4),
       ),
       child: info
           ? Row(

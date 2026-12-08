@@ -18,15 +18,7 @@ import '../../domain/entities/astr_context.dart';
 import '../../domain/entities/geo_location.dart';
 import '../providers/astr_context_provider.dart';
 
-/// The location sheet: a scrollable list of saved places over a fixed footer of
-/// two equal buttons (website/content/components/sheet.mdx, UAT G-10-8).
-///
-/// Nothing else lives here. A failed device lookup is the shell's place-recovery
-/// dialog (`LocationRecoveryHost`), not a block in this sheet, and the device
-/// fix has no row: an explicit current-location attempt comes from Home
-/// pull-to-refresh and that dialog's Try again. **Choose last known Location**
-/// exists only while a stored fix exists, with a caption naming its place and
-/// recorded age.
+/// The device location and saved places above the manual and last-known actions.
 class LocationSheet extends ConsumerWidget {
   const LocationSheet({super.key});
 
@@ -41,7 +33,25 @@ class LocationSheet extends ConsumerWidget {
     final AstrContext? current =
         observer.hasError || observer.isLoading ? null : observer.valueOrNull;
     final bool activeFix = current?.isCurrentLocation ?? false;
+    final bool acquiring =
+        acquisition.phase == ObserverAcquisitionPhase.acquiring;
+    final GeoLocation? deviceFix =
+        activeFix ? current!.location : acquisition.deviceFix;
     final LastLocation? last = acquisition.lastKnown;
+
+    Future<void> selectCurrentLocation() async {
+      if (!activeFix) {
+        await ref.read(astrContextProvider.notifier).selectCurrentLocation();
+        if (!context.mounted || ModalRoute.isCurrentOf(context) != true) return;
+        final AsyncValue<AstrContext> result = ref.read(astrContextProvider);
+        if (result.isLoading ||
+            result.hasError ||
+            result.valueOrNull?.isCurrentLocation != true) {
+          return;
+        }
+      }
+      Navigator.pop(context);
+    }
 
     void enterManually() {
       final GoRouter router = GoRouter.of(context);
@@ -52,7 +62,6 @@ class LocationSheet extends ConsumerWidget {
 
     return AstrSheet(
         title: 'Location',
-        subtitle: 'Saved places',
         onClose: () => Navigator.pop(context),
         closeIcon: TablerIcons.x,
         // The footer keeps its own height. Past the minor share of the screen
@@ -93,6 +102,19 @@ class LocationSheet extends ConsumerWidget {
                             }),
                     ]))),
         children: <Widget>[
+          AstrListRow(
+            title: 'Current Location',
+            subtitle: acquiring
+                ? 'Finding your location…'
+                : deviceFix == null
+                    ? 'Location Unavailable'
+                    : '${deviceFix.latitude.toStringAsFixed(4)}, ${deviceFix.longitude.toStringAsFixed(4)}',
+            icon: TablerIcons.currentLocation,
+            trailingIcon:
+                !acquiring && deviceFix == null ? TablerIcons.refresh : null,
+            selected: activeFix,
+            onPressed: acquiring ? null : selectCurrentLocation,
+          ),
           ref.watch(userLocationsNotifierProvider).when(
               data: (List<UserLocation> locations) => locations.isEmpty
                   ? const AstrStatus(

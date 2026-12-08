@@ -1,0 +1,55 @@
+[
+ {
+  "old": "  transition: background 0.3s, border-color 0.3s, box-shadow 0.3s;",
+  "new": "  transition: background var(--time-f21) var(--ease-orbit-out), border-color var(--time-f21) var(--ease-orbit-out), box-shadow var(--time-f21) var(--ease-orbit-out);",
+  "reason": "M-005, A-02: toggle track colour and glow f21 on orbit-out"
+ },
+ {
+  "old": "  transition: left 0.3s cubic-bezier(0.215, 0.61, 0.355, 1), background 0.3s;",
+  "new": "  transition: left var(--time-f21) var(--ease-orbit-in-out), background var(--time-f21) var(--ease-orbit-out);",
+  "reason": "M-004, M-005, A-04: toggle thumb travels 21 units in f21 on orbit-in-out, colour f21 on orbit-out"
+ },
+ {
+  "old": "@media (prefers-reduced-motion: reduce) { .app-toggle-track, .app-toggle-thumb { transition: none; } }",
+  "new": "/* The compact toggle's thumb travels 13 units, not 21: one step per size (A-04). */\n.app-toggle.is-sm .app-toggle-thumb { transition: left var(--time-f13) var(--ease-orbit-in-out), background var(--time-f21) var(--ease-orbit-out); }\n/* Reduced motion: the thumb jumps, the colour and glow keep their f21 transition. */\n@media (prefers-reduced-motion: reduce) { .app-toggle-thumb, .app-toggle.is-sm .app-toggle-thumb { transition: background var(--time-f21) var(--ease-orbit-out); } }",
+  "reason": "M-004, A-04, A-02: compact thumb f13; reduced motion removes the thumb travel and keeps colour and glow"
+ },
+ {
+  "old": "  transition: border-color 0.3s, box-shadow 0.3s;",
+  "new": "  transition: border-color var(--time-f21) var(--ease-orbit-out), box-shadow var(--time-f21) var(--ease-orbit-out);",
+  "reason": "M-006, A-02, A-05: text field focus border and glow f21 on orbit-out"
+ },
+ {
+  "old": "@media (prefers-reduced-motion: reduce) { .app-field-control { transition: none; } }\n",
+  "new": "",
+  "reason": "M-006, A-02: the guard removed colour and glow feedback and nothing moves in the field; deleted so the f21 transition holds under reduced motion"
+ },
+ {
+  "old": ".app-navbar-tab .app-micro { color: var(--c-muted); transition: color 0.3s; }",
+  "new": ".app-navbar-tab .app-micro { color: var(--c-muted); transition: color var(--time-f21) var(--ease-orbit-out); }",
+  "reason": "M-007, A-02: nav bar tab label colour f21 on orbit-out"
+ },
+ {
+  "old": "@media (prefers-reduced-motion: reduce) { .app-navbar-tab .app-micro { transition: none; } }\n",
+  "new": "",
+  "reason": "M-007, A-02: the guard removed a colour transition only; deleted so the f21 transition holds under reduced motion"
+ },
+ {
+  "old": ".app-pressable { --tone: var(--c-accent); font: inherit; color: inherit; cursor: pointer; border: var(--spacing-f1) solid var(--hair); border-radius: var(--radius-f13); background: var(--sheen), var(--fill); padding: var(--spacing-f8) var(--spacing-f13); min-height: var(--spacing-f55); min-width: var(--spacing-f55); transition: transform 0.4s cubic-bezier(0.215, 0.61, 0.355, 1), box-shadow 0.4s; }",
+  "new": ".app-pressable { --tone: var(--c-accent); font: inherit; color: inherit; cursor: pointer; border: var(--spacing-f1) solid var(--hair); border-radius: var(--radius-f13); background: var(--sheen), var(--fill); padding: var(--spacing-f8) var(--spacing-f13); min-height: var(--spacing-f55); min-width: var(--spacing-f55); transition: transform var(--time-f13) var(--ease-orbit-out), box-shadow var(--time-f21) var(--ease-orbit-out); }",
+  "owner_line": true,
+  "reason": "M-001, M-002 OWNER-LINE: the whole .app-pressable rule is the owner's; retimed in the working tree only (lift and squeeze f13, glow f21, orbit-out)"
+ },
+ {
+  "old": ".app-pressable:enabled:active { transform: scale(0.97); transition-duration: 0.1s; box-shadow: 0 var(--spacing-f8) var(--spacing-f21) calc(var(--spacing-f8) * -1) var(--tone); }",
+  "new": ".app-pressable:enabled:active { transform: scale(0.97); box-shadow: 0 var(--spacing-f8) var(--spacing-f21) calc(var(--spacing-f8) * -1) var(--tone); }",
+  "owner_line": true,
+  "reason": "M-003 OWNER-LINE: the pressed-state duration override is deleted in the owner's pressed rule (working tree only)"
+ },
+ {
+  "old": "  .app-pressable { transition: none; }",
+  "new": "  .app-pressable { transition: box-shadow var(--time-f21) var(--ease-orbit-out); }",
+  "owner_line": true,
+  "reason": "M-001, A-02 OWNER-LINE: the owner's reduced-motion guard for the pressable keeps the glow transition and drops the transform transition (working tree only)"
+ }
+]

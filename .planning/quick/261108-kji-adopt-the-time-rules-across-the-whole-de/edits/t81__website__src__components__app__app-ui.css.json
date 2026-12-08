@@ -1,0 +1,22 @@
+[
+ {
+  "old": "  transition: transform 0.4s cubic-bezier(0.215, 0.61, 0.355, 1), box-shadow 0.4s;",
+  "new": "  transition: transform var(--time-f13) var(--ease-orbit-out), box-shadow var(--time-f21) var(--ease-orbit-out);",
+  "reason": "M-001, M-002: tile (.app-tile) hover lift and squeeze f13, glow f21, orbit-out (A-01, A-02)"
+ },
+ {
+  "old": "  transition: transform 0.4s cubic-bezier(0.215, 0.61, 0.355, 1), box-shadow 0.4s;",
+  "new": "  transition: transform var(--time-f13) var(--ease-orbit-out), box-shadow var(--time-f21) var(--ease-orbit-out);",
+  "reason": "M-001, M-002: button (.app-button) hover lift and squeeze f13, glow f21, orbit-out (A-01, A-02)"
+ },
+ {
+  "old": "@media (prefers-reduced-motion: reduce) { .app-tile, .app-button { transition: none; } .app-tile:hover, .app-button:hover { transform: none; } }",
+  "new": "@media (prefers-reduced-motion: reduce) { .app-tile, .app-button { transition: box-shadow var(--time-f21) var(--ease-orbit-out); } .app-tile:hover, .app-button:hover { transform: none; } }",
+  "reason": "M-001, M-002, A-02: lift and squeeze removed under reduced motion, glow keeps its f21 duration"
+ },
+ {
+  "old": ".app-button:active,\n.app-tile:active,\n.app-toggle:active .app-toggle-track { transition-duration: 0.1s; }\n",
+  "new": "",
+  "reason": "M-003, A-01: the pressed-state duration override is deleted; the base rows carry f13 for movement and f21 for glow"
+ }
+]

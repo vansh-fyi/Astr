@@ -1,0 +1,3 @@
+/* comment with a stray } and { inside */
+.a { content: "} {"; color: red; }
+@media (min-width: 10px) { .b { color: blue; } }

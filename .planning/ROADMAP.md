@@ -224,12 +224,12 @@ Plans:
 **Existing-plan mapping:** B2 and R data integration; C2/C3 component extension
 **Depends on:** Phases 10 and 11; no dependency on catalogue publication
 **Requirements:** AIR-01, AIR-02, AIR-03, AIR-04, AIR-05
-**Plans:** 1/11 plans executed
+**Plans:** 2/11 plans executed
 
 Plans:
 **Wave 1**
 - [x] 13-01-PLAN.md — Tracer (recorded CAMS response drives the verdict) and the aerosol reference: Python, vectors, Dart parity
-- [ ] 13-07-PLAN.md — Website components: toned pill, readout placeholder, list-row subtitle lines
+- [x] 13-07-PLAN.md — Website components: toned pill, readout placeholder, list-row subtitle lines
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 13-02-PLAN.md — Air-quality source: entities, full response validation, IAirQualitySource with provenance
