@@ -1,0 +1,111 @@
+export const meta = {
+  title: "Privacy Policy",
+  group: "Legal",
+  description:
+    "What Astr uses your location and device for, which services it contacts, what stays on your phone, and what Astr never collects.",
+  sections: [
+    { id: "summary", title: "In short" },
+    { id: "device", title: "What stays on your device" },
+    { id: "network", title: "What leaves your device" },
+    { id: "permissions", title: "Permissions" },
+    { id: "never", title: "What Astr does not do" },
+    { id: "control", title: "Your choices and deleting data" },
+    { id: "children", title: "Children" },
+    { id: "changes", title: "Changes to this policy" },
+  ],
+};
+
+Effective 8 December 2026. This page describes the Astr app for iOS and Android. It was written from what the app
+does today and is updated when that changes.
+
+<DocSection id="summary" title="In short">
+
+Astr has no accounts, no advertising, no analytics and no crash-reporting service. It uses your location to work out
+how good the sky is where you are, and it fetches weather, air quality and light-pollution data from the services
+listed below, which means those services receive the coordinates of a place whenever Astr asks them about it.
+Everything else is calculated, and kept, on your phone.
+
+</DocSection>
+
+<DocSection id="device" title="What stays on your device">
+
+<DocTable
+  head={["Data", "Used for", "Where it lives"]}
+  rows={[
+    ["Your current location", "Sky position, rise and set times, weather and zone lookups", "Read when needed; the last location may be remembered on the device"],
+    ["Locations you save or choose", "Quick switching between places", "App storage on your device"],
+    ["Weather, air quality and zone data", "Working offline and avoiding repeat requests", "Cache on your device, with an expiry"],
+    ["Settings such as Red Mode", "Remembering your choices", "App storage on your device"],
+    ["Device motion (orientation)", "Pointing the sky map at the sky you are facing", "Read live on the device and not stored or sent"],
+  ]}
+/>
+
+None of this is sent to Astr, because Astr has no server that stores personal data.
+
+</DocSection>
+
+<DocSection id="network" title="What leaves your device">
+
+When the app needs data about a place, it makes a request to a third-party service. The request carries the
+coordinates of that place, or a cell code derived from them, and, as with any internet request, the service sees your
+network address.
+
+<DocTable
+  head={["Service", "Why", "What it receives"]}
+  rows={[
+    ["Open-Meteo (weather)", "Hourly cloud cover, humidity, temperature and more", "Latitude and longitude of the place"],
+    ["Open-Meteo (air quality, from CAMS)", "Air quality index and haze", "Latitude and longitude of the place"],
+    ["Open-Meteo (geocoding)", "Searching for a place by name", "The text you type"],
+    ["OpenStreetMap Nominatim", "Turning coordinates into a place name", "Latitude and longitude of the place"],
+    ["Astr zone service (Cloudflare Workers)", "The light-pollution zone for a place", "A hexagonal cell code that covers roughly the place, not your exact position"],
+    ["ESA Gaia archive", "Extra faint stars when you zoom the sky map deeply", "The patch of sky in view, not your location"],
+  ]}
+/>
+
+Each service handles requests under its own terms and privacy policy, which Astr does not control. See the
+[accreditation page](/accreditation) for who they are.
+
+</DocSection>
+
+<DocSection id="permissions" title="Permissions">
+
+- **Location.** Used to calculate what is visible from where you are. The app asks while you use it. It can also be
+  declared for periodic updates; at the time of writing the scheduled background task does not fetch anything.
+- **Motion and orientation.** Used by the sky map. Read on the device only.
+- **Notifications.** Declared on Android for notices from the app itself. Astr does not send marketing or
+  promotional notifications.
+- **Internet.** Needed for the requests listed above.
+
+You can refuse or withdraw any permission in your phone's settings. Without location you can still pick a place by
+hand.
+
+</DocSection>
+
+<DocSection id="never" title="What Astr does not do">
+
+- It does not create an account or ask for your name, email address or phone number.
+- It does not show advertising or sell or share data for advertising.
+- It does not include analytics, tracking or crash-reporting software.
+- It does not build a profile of you or follow you between apps or websites.
+
+</DocSection>
+
+<DocSection id="control" title="Your choices and deleting data">
+
+Delete a saved location in the app to remove it. Uninstalling the app removes everything it stored on your device.
+Because Astr holds no personal data on a server, there is nothing further for it to delete. Requests already made to
+the third-party services above are subject to those services' own retention.
+
+</DocSection>
+
+<DocSection id="children" title="Children">
+
+Astr is not directed at children and does not knowingly collect personal information from anyone.
+
+</DocSection>
+
+<DocSection id="changes" title="Changes to this policy">
+
+If the app starts to collect or send something new, this page is updated first and the effective date above changes.
+
+</DocSection>

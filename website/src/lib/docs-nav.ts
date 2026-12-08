@@ -114,6 +114,14 @@ export const DOCS_GROUPS = [
       { href: "/catalogue-paths", label: "Catalogue lookup" },
     ],
   },
+  {
+    name: "Legal",
+    links: [
+      { href: "/privacy", label: "Privacy Policy" },
+      { href: "/terms", label: "Terms of Service" },
+      { href: "/accreditation", label: "Accreditation" },
+    ],
+  },
 ] as const;
 
 /** Flat list with each link's group, for search. */

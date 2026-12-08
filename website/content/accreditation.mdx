@@ -1,0 +1,94 @@
+export const meta = {
+  title: "Accreditation",
+  group: "Legal",
+  description:
+    "The people and organisations whose data, catalogues, artwork, software and typefaces Astr uses, with their licences.",
+  sections: [
+    { id: "weather", title: "Weather and air quality" },
+    { id: "sky", title: "Star map and catalogues" },
+    { id: "positions", title: "Positions and calculations" },
+    { id: "light", title: "Light pollution" },
+    { id: "places", title: "Places" },
+    { id: "software", title: "Software, type and icons" },
+    { id: "more", title: "Full notices" },
+  ],
+};
+
+Astr stands on other people's work. This page credits it. Licences are as stated by each source; where Astr has
+adapted something, the entry says so.
+
+<DocSection id="weather" title="Weather and air quality">
+
+- **Weather data by [Open-Meteo.com](https://open-meteo.com/)**, licensed
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Subject to Open-Meteo's
+  [terms of use](https://open-meteo.com/en/terms).
+- **Air quality and aerosol optical depth** from the Copernicus Atmosphere Monitoring Service (CAMS), delivered through
+  [Open-Meteo.com](https://open-meteo.com/en/docs/air-quality-api) under CC BY 4.0. The exact attribution sentence
+  Copernicus requires for these products has not yet been verified against its terms and is confirmed before release
+  (**unverified**).
+
+</DocSection>
+
+<DocSection id="sky" title="Star map and catalogues">
+
+- **Stars.** The Hipparcos Main Catalogue (I/239), credit ESA, through the
+  [CDS catalogue record](https://cdsarc.cds.unistra.fr/viz-bin/Cat?cat=I%2F239&target=readme), under CC BY-NC 3.0 IGO.
+  Astr's packed form selects fields and groups rows by brightness and position.
+- **Faint stars.** Gaia DR3, credit ESA/Gaia/DPAC, from the [ESA Gaia Archive](https://gea.esac.esa.int/archive/),
+  under [CC BY-NC 3.0 IGO](https://www.cosmos.esa.int/web/gaia-users/license).
+- **Star names.** The IAU Working Group on Star Names cross-match by Cora Schneck (MIT).
+- **Constellation illustrations.** Original artwork © Johan Meuris for Stellarium's Western sky culture, adapted by
+  Astr into line art and distributed under the [Free Art License 1.3](https://artlibre.org/licence/lal/en/).
+- **Constellation names, lines and artwork placement** by the [Stellarium](https://stellarium.org/) team, CC BY-SA as
+  stated by the upstream project.
+- **Constellation boundaries.** Nancy G. Roman, 1987, [CDS VI/42](https://cdsarc.cds.unistra.fr/viz-bin/cat/VI/42),
+  distributed with Astropy.
+- **Milky Way background.** [NASA Scientific Visualization Studio](https://svs.gsfc.nasa.gov/4851/) and Ernie Wright,
+  Deep Star Maps 2020, public domain; adjusted by Astr.
+- **Moon image.** Lunar surface © Stellarium Labs S.R.L. / Ruslan Kabatsayev, based on
+  [NASA's CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), CC BY 4.0.
+
+</DocSection>
+
+<DocSection id="positions" title="Positions and calculations">
+
+- **Planet and Moon positions.** The DE442s ephemeris from NASA/JPL's Navigation and Ancillary Information Facility
+  ([NAIF](https://naif.jpl.nasa.gov/)), used unmodified.
+- **Earth orientation.** A port of functions from [ERFA](https://github.com/liberfa/erfa) (NumFOCUS Foundation), which
+  is derived from the IAU's SOFA library. This port is not SOFA and is not endorsed by the IAU or the SOFA Board.
+- **Visual magnitudes.** Formulas ported from [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT).
+- **Spatial indexing.** [H3](https://h3geo.org/) by Uber (Apache-2.0).
+
+</DocSection>
+
+<DocSection id="light" title="Light pollution">
+
+The Astr light-pollution zones are derived from the VIIRS Nighttime Lights (VNL) v2 annual composite for 2024 by the
+[Earth Observation Group](https://eogdata.mines.edu/products/vnl/), Payne Institute for Public Policy, Colorado School
+of Mines.
+
+</DocSection>
+
+<DocSection id="places" title="Places">
+
+Place names come from [OpenStreetMap](https://www.openstreetmap.org/copyright) through Nominatim (© OpenStreetMap
+contributors), and place search comes from the Open-Meteo geocoding service.
+
+</DocSection>
+
+<DocSection id="software" title="Software, type and icons">
+
+- **Typefaces.** Satoshi by the Indian Type Foundry (ITF Free Font License) and Inter by the Inter Project Authors
+  (SIL Open Font License 1.1).
+- **Icons.** [Tabler Icons](https://github.com/tabler/tabler-icons) by Paweł Kuna (MIT).
+- **Packages.** The Dart and Flutter packages Astr is built with keep their own licences, which the app lists on its
+  licences page.
+
+</DocSection>
+
+<DocSection id="more" title="Full notices">
+
+The complete licence texts and notices are in the `NOTICE` file in the Astr repository. If something is missing or
+misattributed here, that file and the source's own licence are authoritative.
+
+</DocSection>
