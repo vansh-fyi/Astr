@@ -740,7 +740,7 @@ class _RaisePhonePromptState extends State<_RaisePhonePrompt>
                               );
                             },
                             child: Icon(
-                              TablerIcons.chevronsUp,
+                              TablerIcons.arrowBigUpLines,
                               size: AstrSpace.f34,
                               color: AstrRoles.accent,
                             ),
