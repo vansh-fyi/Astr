@@ -1,6 +1,6 @@
 # Astr Sky Synthesis: Specification
 
-**Version:** 1.0 (draft for owner review)
+**Version:** 1.1 (draft for owner review)
 **Status:** The method and the moonlight model are settled. The threshold values marked **(proposal)** are
 starting points to tune. Decisions D1 (zone ladder) and D2 (hero shows the best window plus a "right now" chip)
 are applied.
@@ -51,9 +51,12 @@ The Sun's twilight contribution is not modelled in v1. The model is gated to ast
 | Sun altitude | ephemeris | `dark` = at or below -18° |
 | Moon altitude, azimuth, illuminated fraction | ephemeris | `b_moon` |
 | Total cloud cover | forecast (Open-Meteo `cloud_cover`) | cloud fraction `c` = percent / 100 |
-| Aerosol optical depth at 550 nm | forecast (CAMS via Open-Meteo Air Quality) or none | extinction `k_V` |
+| Aerosol optical depth at 550 nm (AOD) | forecast (CAMS through Open-Meteo Air Quality, domain `cams_global`) or the documented default 0.05 **(proposal)** | extinction `k_V` for moonlight, and the stellar loss (§5) |
 | Elevation | forecast response or elevation model | extinction `k_V` |
 | `r` | zone data: `ratio_from_sqm(cell.sqm)`, or `r` directly after calibration | artificial light |
+
+US AQI is fetched from the same service for display only. It is a health index, it is **not an input** to this layer,
+and nothing below reads it (§5, aerosols).
 
 Each sample stands for one hour. Cloud cover is **not calculated by Astr**: it is a model output, a grid-cell
 fraction of sky covered (about 11 km cells), so it says how much of the sky is covered, not whether a given
@@ -91,17 +94,109 @@ the moon and the object.
 **Caveats.** The fit is in the V band while an SQM meter is broader. It ignores moonlight reflected from
 clouds, airglow variation, the zodiacal light, and the sky's dependence on the observer's altitude.
 
-## 5. Extinction
+## 5. Extinction and aerosols
 
     k_V = 0.1057 (P / P0) + 0.016 + 1.0857 AOD_550
 
 The first term is Rayleigh scattering scaled by station pressure (`P / P0` from the international standard
 atmosphere at the station elevation), the second ozone, the third aerosol (`1.0857 = 2.5 log10 e` converts an
-optical depth to magnitudes). With no aerosol data, use `AOD = 0.05` **(proposal)**.
+optical depth to magnitudes: light through a column of optical depth `tau` is dimmed by `e^(-tau)`, which is
+`2.5 log10(e) tau` magnitudes per airmass). The IAC page on atmospheric extinction and aerosol optical depth states
+that the optical depth is often used as equivalent to the extinction and that aerosol scattering is the most
+variable component under clear skies ([IAC](https://iac.es/en/observatorios-de-canarias/sky-quality/sky-quality-parameters/atmospheric-extinction-and-aerosol-optical-depth)).
+Using the 550 nm value as the V-band value is an approximation **(unverified** over the whole band).
 
 The two constants are not individually verified **(unverified)**. As a whole-formula check, a site at 2400 m with
 an AOD of 0.03 gives `k_V = 0.127`, against a measured median of 0.130 mag per airmass for the Roque de los
-Muchachos observatory on clear nights ([IAC](https://iac.es/en/observatorios-de-canarias/sky-quality/sky-quality-parameters/atmospheric-extinction-and-aerosol-optical-depth)).
+Muchachos observatory on clear nights (IAC, as above). This check is **clear sky only**: it supports the formula at
+an AOD of about 0.03 and says nothing about haze. It is not a hazy-sky validation.
+
+### Aerosols (Phase 13)
+
+AOD reaches the verdict by two separate physical paths. Moonlight is light the air scatters toward the observer.
+Starlight is light the air takes away on its way to the eye. Both use `k_V`, but they are different physics, so
+using `k_V` in both is not counting it twice.
+
+1. **Moonlight.** The real `k_V`, with the hour's AOD included, goes into the Krisciunas and Schaefer (1991) term
+   of §4 (PASP 103, 1033), so a night with the Moon up responds to haze.
+2. **Stars.** At the zenith the limiting magnitude loses `1.0857` times the optical depth above a reference
+   atmosphere, and only the excess is charged:
+
+       AOD_ref       = 0.05                                           (proposal)
+       aerosol_loss  = 1.0857 max(AOD - AOD_ref, 0)                   (mag; the function aerosol_loss_mag)
+       NELM_eff      = NELM(SQM_eff) - aerosol_loss    (§2 defined NELM_eff before this loss;
+                                                        from here on it includes it, as in the code)
+
+   Why only the excess: the zone is defined for a clear night with a standard atmosphere, and the NELM fit is
+   empirical over observers under whatever air they had, so charging the full `1.0857 AOD` would count the
+   reference atmosphere twice. Below the reference nothing is gained (the loss is 0), so a clean site is never
+   scored better than the reference. The reference value and the choice to charge only the excess are **proposals**,
+   not measurements.
+
+**Sky brightness is not dimmed.** `SQM_eff` stays the physical sky brightness, because a sky meter does not read
+fainter because of extinction. Haze is taken off at the limiting magnitude only.
+
+**How the loss reaches the state ladder.** The six states (§8) are zone bands of the ratio `r + b_moon`, so the loss
+is expressed as the ratio a sky would need to give the same limiting magnitude. Invert the NELM relation of §2
+(the function `sqm_from_nelm`), then convert the brightness back to a ratio:
+
+    SQM_eq = 5 (4.316 - log10(10^((7.93 - NELM_eff) / 5) - 1))
+    r_eq   = max(10^(0.4 (22.0 - SQM_eq)) - 1, 0)
+
+`r_eq` is bookkeeping, not light. It lets the zone ladder, the usable-hour test, the utility and the cause rule run
+unchanged, and `r_eq = r + b_moon` exactly when `aerosol_loss` is 0.
+
+**The baseline moved.** Before Phase 13 the app computed the moonlight term with `k_V` at AOD 0 (the calculator
+called `extinctionKV` without AOD), so a hazy night and a clear night were scored alike and the stars were never
+dimmed. Moonlight now uses the real AOD, and the default AOD 0.05 when there is no forecast. That raises moon-up
+results even in clean air, because the reference atmosphere has `k_V = 0.176` and not `0.122` at sea level. The shift
+below is read from the reference vectors (`aerosol_moon_sensitivity`, AOD 0 against AOD 0.05, sea level, observer at
+the zenith, separation equal to the Moon's zenith angle, zone 1 with `r = 0.1`):
+
+| Moon | `b_moon` at AOD 0 | at AOD 0.05 | Ratio | Limiting magnitude lost |
+|---|---|---|---|---|
+| Full, zenith angle 20 degrees (70 degrees altitude) | 45.2 | 60.6 | 1.34 | 0.27 |
+| Full, zenith angle 50 degrees | 20.1 | 26.3 | 1.31 | 0.22 |
+| Full, zenith angle 70 degrees | 12.6 | 15.7 | 1.24 | 0.17 |
+| Full, zenith angle 80 degrees (10 degrees altitude) | 9.84 | 11.5 | 1.17 | 0.11 |
+| Half (phase angle 90), zenith angle 50 degrees | 1.83 | 2.39 | 1.31 | 0.11 |
+
+With the Moon down the baseline is unchanged: the stellar loss is exactly 0 at the reference, so a night with no
+forecast and a night at the reference read the same. This is a documented baseline change, not a bug. No existing
+verdict or model expectation moved (plans 13-01 and 13-04 record it); the vectors that test the model functions
+directly are unchanged when no aerosol argument is given.
+
+**The Moon response is not monotone.** For a low Moon, scattered moonlight can fall as haze deepens: haze first
+adds air to scatter from, then removes more moonlight on the way than it scatters (the two exponentials in
+`B_moon`). The full Moon at 10 degrees altitude rises and then falls; it is kept as a regression row
+(`non_monotone_series`) that fails if anyone clamps it. It is also where the empirical fit is least trustworthy
+(the fit used 33 V-band measurements, and the extinction range of those measurements was not read for this
+document, **unverified** for hazy air).
+
+**Haze as a cause.** `why` (§8) returns `haze_loss`, equal to `aerosol_loss`. Haze is named when it is at least
+0.25 mag and larger than both the Moon's and the light pollution's loss, after cloud and before the Moon and light
+**(proposal)**. The 0.25 mag cut is the one the other causes use.
+
+**Tested range.** An AOD above `AOD_TESTED_MAX = 0.5` is outside tested territory **(proposal, unverified)**. The
+result is flagged (`aerosol_in_tested_range`) and never clamped.
+
+**Missing AOD.** With no forecast for an hour the model uses `AOD_ref = 0.05` and the verdict counts the hours that
+used it (`aerosolDefaultedHours` of the dark hours), so the screens can say the result is **partial**. The default
+is a **clean-air reference** and an **optimistic bound for hazy places**, not a typical value and not a measurement:
+the few places probed during research often ran above 0.05 (**unverified**: a handful of probes, not a survey).
+A missing AOD is never silently clean air and never zero. Whether to show the note while the first forecast for a
+place is still loading is a presentation question for the owner.
+
+**Elevated sites.** The forecast AOD is that of the whole atmospheric column. At a mountain site most aerosol lies
+below the observer, so the column value overstates what lies above the site, and so does the loss. No altitude
+correction is adopted (an exponential scale-height correction is a known approach but is **unverified** here); the
+limit is stated instead.
+
+**AQI is not used.** The US AQI is a health index shown for information. It is display only: it is not used in the
+sky calculation, it is not an optical depth, and there is no mapping from AQI to optical depth and no zone
+multiplier. AQI summarises near-surface pollutant concentrations for health, and a high AQI does not say how clear
+the air is above the observer. Only AOD changes transparency, the sky state and the best window (owner decision of
+2026-12-08, D-07).
 
 ## 6. Darkness
 
@@ -117,6 +212,10 @@ For each hour, with `c` the cloud fraction:
     usable  = dark  and  c <= 0.70  and  NELM_eff >= 3.5                       (proposal)
     utility = (1 - c) * 10^(0.48 (NELM_eff - NELM_natural))     when usable, else 0
 
+Here `NELM_eff` includes the haze loss: it is the §2 value minus `aerosol_loss` (§5), and equals the §2 value when
+there is no aerosol term. An hour made unusable by haze (for example a moonlit hour under an AOD that pushes
+`NELM_eff` below 3.5) therefore shortens or removes the best window, and `utility` falls with the same reduced value.
+
 `utility` is the expected number of naked-eye stars you can see relative to a natural clear sky: the clear fraction
 times the star-count ratio. The slope 0.48 is the logarithmic slope of commonly cited all-sky star counts
 **(unverified: recompute from the catalogue once the corpus exists)**.
@@ -131,7 +230,8 @@ proposal.
 ## 8. The six states
 
 The state is a function of the cloud fraction `c`, the artificial ratio `r`, and `r_eff = r + b_moon`. The moon
-pushes the sky into a worse **effective zone**, using the zone ladder from the zone spec.
+pushes the sky into a worse **effective zone**, using the zone ladder from the zone spec. With an aerosol loss
+(§5) the ratio used is `r_eq`, the transparency-equivalent ratio, which equals `r + b_moon` when the loss is 0.
 
 | Order | Condition | State |
 |---|---|---|
@@ -157,16 +257,19 @@ disagree on a moonless night.
 
 ### What is limiting the sky
 
-`why(c, r, r_eff)` returns the reason, so the app can say why and not only what:
+`why(c, r, r_eff, aerosol_loss, r_eq)` returns the reason, so the app can say why and not only what:
 
 | Primary cause | When |
 |---|---|
 | `cloud` | the state is Cloudy, or cloud capped the state |
+| `haze` | otherwise, the aerosol loss (`haze_loss`) is at least 0.25 mag and larger than both `moon_loss` and `light_loss` **(proposal)** |
 | `moon` | otherwise, the moon costs at least 0.25 mag of limiting magnitude and more than light pollution does |
 | `light` | otherwise, light pollution costs at least 0.25 mag against a natural sky |
 | `none` | otherwise |
 
-`light_loss` and `moon_loss` are the limiting-magnitude losses in magnitudes. The 0.25 mag cut is a proposal.
+`light_loss`, `moon_loss` and `haze_loss` are the limiting-magnitude losses in magnitudes; `haze_loss` is returned
+with them and equals `aerosol_loss`. The 0.25 mag cut and the order (cloud, haze, moon, light) are proposals. Over a
+night the verdict reports the mean `haze_loss` and mean `r_eq` of the cause span.
 
 ## 9. The night, the hero state and the "right now" chip (D2)
 
@@ -247,6 +350,24 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
 - The artificial ratio `r` comes from satellite data, so its error carries through (zone spec §7).
 - The star-count slope and the extinction constants are not individually verified.
 - Thresholds marked proposal are starting points to tune against observer reports.
+- Haze is a loss at the zenith only. It is not modelled as a change of the sky brightness, as a function of altitude
+  above the horizon, or as scattered skyglow.
+- The reference AOD 0.05, the choice to charge only the excess, the 0.25 mag cut that names haze and the tested range
+  0.5 are proposals; the tested range is also unverified. The default 0.05 is a clean-air reference and an optimistic
+  bound for hazy places, not a typical value.
+- Column AOD overstates the aerosol above a high site. No correction is adopted.
+- The Krisciunas and Schaefer fit is least trustworthy at high extinction and near the full Moon, exactly where haze
+  changes moonlight most.
+- The best-window share (§9) can make a hazy night with the Moon up for only part of it read better than the same
+  night in clean air: haze removes the moonlit hours from the window and the night state is then taken from the
+  moon-free hours. This is the existing window design acting on the new unusable hours (measured in plan 13-04); it is
+  an open question for the owner whether an hour made unusable by haze should drag the state.
+- The legacy Darkness readout (`DarknessCalculator`) and Prime View (`PrimeViewCalculator`) do not include aerosols.
+  They are marked Replace in §12 and are replaced in Phase 19; until then the verdict's window and Best time carry the
+  aerosol effect and those two do not.
+- A missing AOD is computed on the default and disclosed as a partial verdict; whether the disclosure is shown while
+  the first forecast for a place is still loading is a presentation choice, not settled here.
+- US AQI is shown for information and is not used in the calculation.
 
 ## 14. Validation plan (proposal)
 
@@ -257,8 +378,34 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
 3. **States.** Compare the state with observers' descriptions (Milky Way visible or not) where reports include
    them; tune the cloud cuts and the 0.25 mag cause cut.
 4. **Cloud.** Compare forecast cover with satellite cloud masks for the sampled nights.
+5. **Haze.** Compare the modelled limiting-magnitude loss and the moonlight response with observers' reports and
+   sky-meter readings on hazy and clear nights with a measured AOD. **Not done.**
+
+**Evidence in hand for the aerosol model (Phase 13).**
+
+- **Published reference check, clear sky only.** The vector key `iac_check` compares the model `k_V` at AOD 0.03 and
+  2400 m (0.127) with the IAC measured median of 0.130 mag per airmass at Roque de los Muchachos, with tolerance
+  0.005. It supports the extinction formula at an AOD of about 0.03. It is silent about haze and is **not** a
+  hazy-sky validation.
+- **Regression vectors, shared by Python, Dart and the website's TypeScript port.** They show the implementations
+  agree, not that the model matches the sky. Keys: `aerosol_constants`, `aerosol_loss_mag`, `sqm_from_nelm`,
+  `extinction_k_v_aerosol`, `iac_check`, `aerosol_hours`, `aerosol_moon_sensitivity` (the non-monotone full Moon at
+  10 degrees altitude), `aerosol_why` and `aerosol_night_state` (clear and hazy, Moon up and Moon down, window
+  shortened or removed). Existing keys are unchanged.
+- **Not part of this phase:** measured sky data (SQM or station readings). The haze response, the 0.05 reference and
+  the 0.5 tested range remain unvalidated by observation.
 
 ## 15. Changelog
+
+- **1.1 (2026-12-08):** Aerosol model (§5). AOD at 550 nm from the CAMS forecast enters moonlight through the real
+  `k_V` and the stars through a limiting-magnitude loss of `1.0857 max(AOD - 0.05, 0)`; `SQM_eff` is never dimmed;
+  the transparency-equivalent ratio `r_eq` carries the loss into the state ladder. Haze is a cause (§8) and
+  `haze_loss` is returned. Missing AOD uses the default 0.05 and is counted and disclosed. Tested range 0.5 flags and
+  never clamps. **Baseline shift:** the moonlight term moves from AOD 0 to AOD 0.05 (reference `k_V` 0.176, not 0.122,
+  at sea level); with the Moon up the scattered moonlight is 1.17 to 1.34 times larger at the sampled full-Moon
+  geometries (table in §5) and the moonless baseline is unchanged. US AQI is display only. New vector keys:
+  `aerosol_constants`, `aerosol_loss_mag`, `sqm_from_nelm`, `extinction_k_v_aerosol`, `iac_check`, `aerosol_hours`,
+  `aerosol_moon_sensitivity`, `aerosol_why`, `aerosol_night_state`. The verdict key model string is `sky-verdict-3`.
 
 - **1.0 (2026-10-09):** First specification. Krisciunas & Schaefer moonlight model with a published anchor,
   extinction from pressure and aerosol, usable hours, best window, six states as effective zones, cause output, and
