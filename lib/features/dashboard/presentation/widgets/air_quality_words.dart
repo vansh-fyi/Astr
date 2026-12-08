@@ -5,6 +5,7 @@ import '../../../../core/providers/observer_input_provider.dart';
 import '../../../../core/utils/astr_sky_model.dart';
 import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/domain/entities/observer_timezone.dart';
+import '../../data/repositories/cached_air_quality_repository.dart';
 import '../providers/air_quality_provider.dart';
 
 /// The one statement under the Atmospherics readouts: its [text], in order
@@ -139,17 +140,22 @@ abstract final class AirQualityWords {
     bool retry = false;
     final AirQualityReading? reading = input.value;
     if (reading != null) {
+      // A refresh inside the repository's fresh window makes no request, so Retry would do
+      // nothing visible (review WR-02): it is offered for a hole only once a request can run.
+      final DateTime? fetched = reading.fetchedAt;
+      final Duration? age = fetched == null ? null : now.difference(fetched);
+      final bool refreshable = age == null || age.isNegative || age >= CachedAirQualityRepository.refreshInterval;
       if (reading.stale) parts.add(staleNote(location, reading.fetchedAt, now));
       if (reading.usAqi == null) {
         parts.add(_aqiMissing);
-        retry = true;
+        retry = refreshable;
       }
       if (!aodUsable(reading.aod550)) {
         parts.add(_hazeMissing);
-        retry = true;
+        retry = retry || refreshable;
       } else if (defaultedDarkHours > 0) {
         parts.add('Haze unavailable for some hours, assuming clear air');
-        retry = true;
+        retry = retry || refreshable;
       }
     } else if (input.hasError) {
       final Object? error = input.error;

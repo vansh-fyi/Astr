@@ -1143,7 +1143,7 @@ void main() {
 
     testWidgets('a missing AQI alone shows -- with its badge, the statement and a Retry; HAZE is unchanged',
         (WidgetTester tester) async {
-      await open(tester, ready(reading(aqi: null)));
+      await open(tester, ready(reading(aqi: null, fetchedAt: DateTime.utc(2025, 1, 1, 5))));
       final AstrReadout air = readout(tester, 'AIR QUALITY');
       expect((air.state, air.placeholder, air.badge), (AstrDataState.unavailable, '--', 'US AQI'));
       expect(readout(tester, 'HAZE').state, AstrDataState.data);
@@ -1154,7 +1154,7 @@ void main() {
 
     testWidgets('a missing AOD alone shows -- with its badge and says clear air was assumed; AIR QUALITY is unchanged',
         (WidgetTester tester) async {
-      await open(tester, ready(reading(aod: null)));
+      await open(tester, ready(reading(aod: null, fetchedAt: DateTime.utc(2025, 1, 1, 5))));
       final AstrReadout haze = readout(tester, 'HAZE');
       expect((haze.state, haze.placeholder, haze.badge), (AstrDataState.unavailable, '--', 'AOD'));
       expect(readout(tester, 'AIR QUALITY').state, AstrDataState.data);

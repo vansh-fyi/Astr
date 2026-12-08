@@ -126,8 +126,8 @@ abstract final class AstrSkyModel {
   static const double aodReference = 0.05;
 
   /// Aerosol optical depth above which the Krisciunas-Schaefer moonlight fit and the haze response
-  /// are outside tested territory. A proposal, unverified. A result above it is flagged with
-  /// [aerosolInTestedRange], never clamped.
+  /// are outside tested territory. A proposal, unverified. A value above it is never clamped. [aerosolInTestedRange]
+  /// tells a caller; today only the HAZE readout says `Above tested range`, and the verdict does not.
   static const double aodTestedMax = 0.5;
 
   /// d log10 N / d m, from commonly cited all-sky star counts (unverified).

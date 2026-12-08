@@ -18,6 +18,8 @@ void main() {
   // A half-hour zone: India is UTC+5:30 all year.
   const GeoLocation delhi = GeoLocation(latitude: 28.6, longitude: 77.2);
   final DateTime now = DateTime.utc(2025, 1, 5, 10);
+  // Fetched 5 hours ago: outside the 3 hour fresh window, so a refresh can make a request.
+  final DateTime old = DateTime.utc(2025, 1, 5, 5);
 
   AirQualityReading reading({int? aqi = 42, double? aod = 0.1, bool stale = false, DateTime? fetchedAt}) =>
       AirQualityReading(
@@ -214,13 +216,19 @@ void main() {
     });
 
     test('a missing AQI alone says air quality is unavailable and offers Retry', () {
-      final AirQualityStatement s = say(ready(reading(aqi: null)))!;
+      final AirQualityStatement s = say(ready(reading(aqi: null, fetchedAt: old)))!;
       expect(s.text, 'Air quality unavailable');
       expect(s.canRetry, isTrue);
     });
 
+    test('a hole in data inside the 3 hour fresh window offers no Retry, which would do nothing (WR-02)', () {
+      expect(say(ready(reading(aqi: null)))!.canRetry, isFalse);
+      expect(say(ready(reading(aod: null)))!.canRetry, isFalse);
+      expect(say(ready(reading()), defaulted: 2)!.canRetry, isFalse);
+    });
+
     test('a missing AOD alone says haze is unavailable and names the assumed reference', () {
-      final AirQualityStatement s = say(ready(reading(aod: null)))!;
+      final AirQualityStatement s = say(ready(reading(aod: null, fetchedAt: old)))!;
       expect(s.text, 'Haze unavailable, assuming clear air (AOD 0.05) for the selected hour');
       expect(s.canRetry, isTrue);
     });
@@ -231,7 +239,7 @@ void main() {
     });
 
     test('a present AOD with some dark hours defaulted discloses those hours', () {
-      final AirQualityStatement s = say(ready(reading()), defaulted: 2)!;
+      final AirQualityStatement s = say(ready(reading(fetchedAt: old)), defaulted: 2)!;
       expect(s.text, 'Haze unavailable for some hours, assuming clear air');
       expect(s.canRetry, isTrue);
     });
