@@ -155,7 +155,7 @@ Wrapped up as a verified checkpoint at the owner's request. Resume implementatio
 - Rebuild and validate the zone database before launch. Missing coverage must never imply pristine sky (superseded 2026-11-07 for the zone table: an absent cell is implicit Zone 1; a failed or unreadable lookup still never implies pristine sky). Legacy rollback does not waive launch validation.
 - Shared location/time defaults to fresh current context on genuine open/resume; fallback to a stored location requires explicit selection. Manual selection wins over late asynchronous results.
 - Weather retains today ±2 local days for the selected location and two recent other locations; extras expire after six days without a visit. Foreground refresh is every 30 minutes.
-- Catalogue scope, 20-object Recents, source-rights and zero-operating-cost gates remain as documented. Do not reopen settled product decisions. No GSD workflow was requested.
+- Catalogue scope, 40-object Recents, source-rights and zero-operating-cost gates remain as documented. Do not reopen settled product decisions. No GSD workflow was requested.
 
 ## Initial checkpoint history (superseded by later implementation below)
 
