@@ -53,6 +53,7 @@ class SkyMapController extends ChangeNotifier {
   bool _pinching = false;
   bool _followRequested = false;
   bool _poseAccurate = false;
+  double heading = 0;
   double _gestureFov = 62 * degrees;
   ui.Size size = ui.Size.zero;
   double fov = 62 * degrees;
@@ -349,6 +350,10 @@ class SkyMapController extends ChangeNotifier {
       return;
     }
 
+    final SkyVector direction = camera.forward;
+    if (direction.x * direction.x + direction.y * direction.y > 0.01) {
+      heading = math.atan2(direction.x, direction.y);
+    }
     final String? code = showArt ? _focusAt(view) : null;
     if (code != _nextFocus) {
       _nextFocus = code;

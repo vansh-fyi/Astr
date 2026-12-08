@@ -24,10 +24,12 @@ class SkyMapPainter extends CustomPainter {
   static final Float64List _identity = Matrix4.identity().storage;
   static final double _polarFadeStart = math.sin(68 * degrees);
   static final double _polarFadeEnd = math.sin(84 * degrees);
+  static final Color _milkyWayTint =
+      Color.lerp(AstrRoles.text, AstrColors.deepSpace[950], Mag.m3)!;
   static final int _skyTint =
-      AstrRoles.text.withValues(alpha: Mag.m1).toARGB32();
+      _milkyWayTint.withValues(alpha: Mag.m2).toARGB32();
   static final int _groundTint =
-      AstrRoles.text.withValues(alpha: Mag.m2).toARGB32();
+      _milkyWayTint.withValues(alpha: Mag.m3).toARGB32();
 
   final SkyMapController map;
   final EdgeInsets labelInsets;
@@ -125,8 +127,8 @@ class SkyMapPainter extends CustomPainter {
         // Way is clear of both caps, so taper faint background there.
         _skyTintGrid[index] = gain == 1
             ? (aboveHorizon ? _skyTint : _groundTint)
-            : AstrRoles.text
-                .withValues(alpha: gain * (aboveHorizon ? Mag.m1 : Mag.m2))
+            : _milkyWayTint
+                .withValues(alpha: gain * (aboveHorizon ? Mag.m2 : Mag.m3))
                 .toARGB32();
       }
     }
@@ -695,9 +697,9 @@ class SkyMapPainter extends CustomPainter {
     if (target == null) return;
     final Offset? point = view.project(target);
     final Paint paint = Paint()
-      ..color = AstrRoles.accent
+      ..color = AstrRoles.accentInk
       ..style = PaintingStyle.stroke
-      ..strokeWidth = AstrSpace.f1;
+      ..strokeWidth = AstrSpace.f2;
     final Offset direction =
         Offset(view.right.dot(target), -view.camera.up.dot(target));
     // Either turn direction reaches a target directly behind the phone.
@@ -723,11 +725,30 @@ class SkyMapPainter extends CustomPainter {
         ? guide.bottom - view.center.dy
         : view.center.dy - guide.top;
     final double travel = math.min(dx / normal.dx.abs(), dy / normal.dy.abs());
-    final Offset tip = view.center + normal * travel;
-    final Offset base = tip - normal * AstrSpace.f13;
+    final Offset center = view.center + normal * travel;
+    final Offset tip = center + normal * AstrSpace.f8;
+    final Path arrow = Path()
+      ..moveTo(tip.dx, tip.dy)
+      ..relativeLineTo(-normal.dx * AstrSpace.f21, -normal.dy * AstrSpace.f21)
+      ..moveTo(tip.dx, tip.dy)
+      ..lineTo(center.dx + perpendicular.dx * AstrSpace.f8,
+          center.dy + perpendicular.dy * AstrSpace.f8)
+      ..moveTo(tip.dx, tip.dy)
+      ..lineTo(center.dx - perpendicular.dx * AstrSpace.f8,
+          center.dy - perpendicular.dy * AstrSpace.f8);
     canvas
-      ..drawLine(tip, base + perpendicular * AstrSpace.f5, paint)
-      ..drawLine(tip, base - perpendicular * AstrSpace.f5, paint);
+      ..drawCircle(center, AstrSpace.f21,
+          Paint()..color = AstrColors.deepSpace[950]!.withValues(alpha: Mag.m1))
+      ..drawCircle(center, AstrSpace.f21,
+          paint..color = AstrRoles.accent.withValues(alpha: Mag.m1))
+      ..drawPath(
+        arrow,
+        paint
+          ..color = AstrRoles.accentInk
+          ..strokeWidth = AstrSpace.f3
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
   }
 
   void _text(Canvas canvas, String value, Offset at, Color color, Rect clip,

@@ -490,15 +490,9 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
                         ),
                       ),
                     Center(
-                      child: AstrHitTarget(
+                      child: _SkySearchCompass(
+                        map: map,
                         onPressed: () => unawaited(_searchSky(map)),
-                        child: AstrGlassTile(
-                          icon: Ionicons.search_outline,
-                          label: 'Search sky map',
-                          round: true,
-                          size: AstrTileSize.sm,
-                          onPressed: () => unawaited(_searchSky(map)),
-                        ),
                       ),
                     ),
                   ],
@@ -540,6 +534,72 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     unawaited(_sensor?.cancel());
     _map?.dispose();
     super.dispose();
+  }
+}
+
+class _SkySearchCompass extends StatelessWidget {
+  const _SkySearchCompass({required this.map, required this.onPressed});
+
+  final SkyMapController map;
+  final VoidCallback onPressed;
+  static const List<String> _directions = <String>['N', 'E', 'S', 'W'];
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: AstrSpace.f89,
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: ListenableBuilder(
+                  listenable: map,
+                  builder: (BuildContext context, Widget? child) {
+                    return Stack(
+                      alignment: Alignment.center,
+                      children: <Widget>[
+                        for (int i = 0; i < 8; i++)
+                          Transform.translate(
+                            offset: Offset(
+                                  math.sin(i * math.pi / 4 - map.heading),
+                                  -math.cos(i * math.pi / 4 - map.heading),
+                                ) *
+                                AstrSpace.f34,
+                            child: i.isEven
+                                ? Text(_directions[i ~/ 2],
+                                    style: AstrText.labelSm)
+                                : DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: AstrRoles.muted,
+                                    ),
+                                    child: const SizedBox.square(
+                                        dimension: AstrSpace.f3),
+                                  ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+          AstrHitTarget(
+            onPressed: onPressed,
+            child: AstrGlassTile(
+              icon: Ionicons.search_outline,
+              label: 'Search sky map',
+              round: true,
+              size: AstrTileSize.sm,
+              selected: map.following,
+              onPressed: onPressed,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

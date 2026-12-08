@@ -187,7 +187,7 @@ void main() {
     expect(map.fov, closeTo(31 * degrees, 1e-12));
     map.updatePose(east, accurate: true);
     await tester.pump();
-    expect(map.camera.forward.dot(east.forward), closeTo(1, 1e-12));
+    expect(map.heading, closeTo(90 * degrees, 1e-12));
 
     map
       ..updateBodies(<CelestialBody, SkyVector>{
