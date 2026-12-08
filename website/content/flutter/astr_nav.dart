@@ -52,6 +52,10 @@ class AstrNavBar extends StatelessWidget {
   /// The gap between Home and Objects, and between Forecast and Settings.
   static const double pairGap = AstrSpace.f21;
 
+  /// The least space between the bar's side edge and the outer tile. At the full
+  /// 377 it is exactly what is left (377 - 220 - 42 - 89 = 26, 13 a side).
+  static const double sideMargin = AstrSpace.f13;
+
   /// The gap between the bar's bottom edge and the view's bottom inset.
   static const double bottomGap = AstrSpace.f8;
 
@@ -104,18 +108,18 @@ class AstrNavBar extends StatelessWidget {
                           // target. Home and Objects, Forecast and Settings sit
                           // [pairGap] apart; the notch takes the clearance between
                           // Objects and Forecast, up to 89; the rest is the outer
-                          // margin. On a narrow bar the clearance shrinks first, to
-                          // 55, then the pair gaps, then the tiles.
+                          // margin, never under [sideMargin]. On a narrow bar the
+                          // clearance shrinks first, to 55, then the pair gaps,
+                          // then the tiles.
                           const double target = AstrSize.touchTarget;
-                          final double room =
-                              box.maxWidth - tabs.length * target;
+                          final double inner = box.maxWidth - sideMargin * 2;
+                          final double room = inner - tabs.length * target;
                           final double clearance = (room - pairGap * 2)
                               .clamp(AstrSpace.f55, AstrSpace.f89);
                           final double gap =
                               ((room - clearance) / 2).clamp(0, pairGap);
                           final double slot =
-                              ((box.maxWidth - clearance - gap * 2) /
-                                      tabs.length)
+                              ((inner - clearance - gap * 2) / tabs.length)
                                   .clamp(0, target);
                           Widget fit(int i) =>
                               SizedBox(width: slot, child: tab(i));

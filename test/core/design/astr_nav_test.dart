@@ -293,6 +293,34 @@ void main() {
     }
   });
 
+  testWidgets('on a 334 bar (a 360 phone) the outer tiles keep 13 from the edge', (WidgetTester tester) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(334, 844);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: AstrNavBar(
+          tabs: const <AstrNavTab>[
+            AstrNavTab(label: 'Home', icon: Icons.home_outlined, activeIcon: Icons.home),
+            AstrNavTab(label: 'Objects', icon: Icons.star_outline, activeIcon: Icons.star),
+            AstrNavTab(label: 'Forecast', icon: Icons.cloud_outlined, activeIcon: Icons.cloud),
+            AstrNavTab(label: 'Settings', icon: Icons.settings_outlined, activeIcon: Icons.settings),
+          ],
+          currentIndex: 0,
+          onSelect: (int i) {},
+        ),
+      ),
+    ));
+    final Rect home = tester.getRect(find.widgetWithIcon(AstrGlassTile, Icons.home));
+    final Rect settings = tester.getRect(find.widgetWithIcon(AstrGlassTile, Icons.settings_outlined));
+    final Rect objects = tester.getRect(find.widgetWithIcon(AstrGlassTile, Icons.star_outline));
+    final Rect forecast = tester.getRect(find.widgetWithIcon(AstrGlassTile, Icons.cloud_outlined));
+    expect(home.left, AstrNavBar.sideMargin);
+    expect(334 - settings.right, AstrNavBar.sideMargin);
+    expect(forecast.left - objects.right, AstrSpace.f55);
+  });
+
   testWidgets('tabs are icon-only 55 tiles with no drawn label',
       (WidgetTester tester) async {
     const List<AstrNavTab> tabs = <AstrNavTab>[
@@ -374,6 +402,7 @@ void main() {
     expect(settings.left - forecast.right, AstrSpace.f21);
     expect(forecast.left - objects.right, AstrSpace.f89);
     expect(home.left, closeTo(377 - settings.right, 0.001));
+    expect(home.left, AstrNavBar.sideMargin);
     expect(map.size, const Size.square(AstrSpace.f55));
     expect(tester.widget<Icon>(find.byIcon(Icons.map)).size, AstrSpace.f34);
     expect(map.center.dx, closeTo(377 / 2, 0.001));
