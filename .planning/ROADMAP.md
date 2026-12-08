@@ -224,7 +224,7 @@ Plans:
 **Existing-plan mapping:** B2 and R data integration; C2/C3 component extension
 **Depends on:** Phases 10 and 11; no dependency on catalogue publication
 **Requirements:** AIR-01, AIR-02, AIR-03, AIR-04, AIR-05
-**Plans:** 2/11 plans executed
+**Plans:** 4/11 plans executed
 
 Plans:
 **Wave 1**
@@ -232,8 +232,8 @@ Plans:
 - [x] 13-07-PLAN.md — Website components: toned pill, readout placeholder, list-row subtitle lines
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 13-02-PLAN.md — Air-quality source: entities, full response validation, IAirQualitySource with provenance
-- [ ] 13-05-PLAN.md — Website: TypeScript aerosol port under the shared vectors and the sky-science derivation pages
+- [x] 13-02-PLAN.md — Air-quality source: entities, full response validation, IAirQualitySource with provenance
+- [x] 13-05-PLAN.md — Website: TypeScript aerosol port under the shared vectors and the sky-science derivation pages
 - [ ] 13-08-PLAN.md — Website components: cloud-bar AQI foot, conditions card, hero data-state notes
 
 **Wave 3** *(blocked on Wave 2 completion)*
