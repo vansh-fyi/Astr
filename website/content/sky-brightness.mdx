@@ -7,6 +7,7 @@ export const meta = {
     { id: "units", title: "One unit for everything" },
     { id: "moonlight", title: "Moonlight" },
     { id: "extinction", title: "Extinction" },
+    { id: "aerosols", title: "Haze and the baseline" },
     { id: "darkness", title: "Darkness" },
     { id: "examples", title: "Worked examples" },
     { id: "try", title: "Try it" },
@@ -27,12 +28,15 @@ Light adds as luminance, not as magnitudes. So every contribution is expressed i
     ["$b_{\\text{moon}}$", "scattered moonlight over natural brightness", "none"],
     ["$1 + r + b_{\\text{moon}}$", "total brightness, in natural units", "none"],
     ["$\\text{SQM}_{\\text{eff}}$", "effective sky brightness with the moon added", "mag/arcsec²"],
-    ["$\\text{NELM}_{\\text{eff}}$", "the naked-eye limiting magnitude that follows from it", "magnitude"],
+    ["$\\text{NELM}_{\\text{eff}}$", "the naked-eye limiting magnitude that follows from it, less the haze loss $\\Delta_{\\text{haze}}$", "magnitude"],
     ["$\\alpha$", "moon phase angle, 0 at full moon and 180 at new", "degrees"],
     ["$\\rho$", "angle between the moon and the part of the sky looked at", "degrees"],
     ["$Z,\\ Z_m$", "zenith distance of the sky position, and of the moon", "degrees"],
     ["$k_V$", "extinction coefficient in the V band: how much the air dims light", "mag per airmass"],
-    ["$\\tau_{550}$", "aerosol optical depth at 550 nm", "none"],
+    ["$\\tau_{550}$", "aerosol optical depth at 550 nm (AOD)", "none"],
+    ["$\\tau_{\\text{ref}}$", "the clean-air reference optical depth, 0.05 (a proposal); also the default when there is no forecast", "none"],
+    ["$\\Delta_{\\text{haze}}$", "limiting magnitude lost to aerosol above the reference, at the zenith", "magnitude"],
+    ["$r_{\\text{eq}}$", "transparency-equivalent total ratio: the $r + b_{\\text{moon}}$ a sky would need to give the same limiting magnitude (bookkeeping, not light)", "none"],
     ["$P / P_0$", "station pressure over sea-level pressure", "none"],
     ["$i$", "illuminated fraction of the moon, 0 to 1", "none"],
   ]}
@@ -74,11 +78,59 @@ The air dims light on its way through. The moonlight model needs the V-band exti
 
 $$ k_V = 0.1057\,\frac{P}{P_0} + 0.016 + 1.0857\,\tau_{550} $$
 
-The first term is Rayleigh scattering scaled by station pressure (from the international standard atmosphere at the station's elevation), the second is ozone, and the third is aerosol, where $\tau_{550}$ is the aerosol optical depth at 550 nm and 1.0857 is $2.5\log_{10}e$, which converts an optical depth to magnitudes. With no aerosol data, use $\tau = 0.05$ (a proposal).
+The first term is Rayleigh scattering scaled by station pressure (from the international standard atmosphere at the station's elevation), the second is ozone, and the third is aerosol, where $\tau_{550}$ is the aerosol optical depth at 550 nm and 1.0857 is $2.5\log_{10}e$, which converts an optical depth to magnitudes.
+
+**Aerosol optical depth as extinction.** Light through a column of optical depth $\tau$ is dimmed by the factor $e^{-\tau}$, which in magnitudes is
+
+$$ k_{\text{aer}} = 2.5\log_{10}\!\left(e^{\tau}\right) = 2.5\log_{10}(e)\,\tau = 1.0857\,\tau $$
+
+per airmass. The Instituto de Astrofísica de Canarias (IAC) page on atmospheric extinction and aerosol optical depth states that the aerosol optical depth is often used as equivalent to the extinction, and that scattering by aerosols is the most variable component under clear skies. Astr uses $\tau_{550}$ as the V-band value because the V band is centred near 550 nm (**unverified** as an approximation over the whole band).
+
+With no aerosol data, the app computes with $\tau_{\text{ref}} = 0.05$ and says so on the screens. That value is a **proposal** and a **clean-air reference**: an optimistic bound for hazy places, not a typical value and not a measurement. Real sites run from about 0.03 upward, and the forecast values at the few places probed during research were often above 0.05 (**unverified**: a handful of probes, not a survey).
 
 <ExtinctionTable />
 
-The two constants are not individually verified (**unverified**). As a check on the whole formula, a site at 2400 m with an optical depth of 0.03 gives 0.127, against a measured median of 0.130 for the Roque de los Muchachos observatory on clear nights.
+The two constants are not individually verified (**unverified**). As a check on the whole formula, at the Roque de los Muchachos observatory on clear nights, <IacCheck /> (IAC). This check is **clear sky only**: it supports the formula at an optical depth of about 0.03 and says nothing about haze. It is not a hazy-sky validation.
+
+</DocSection>
+
+<DocSection id="aerosols" title="Haze and the baseline">
+
+Aerosol optical depth reaches the sky verdict by two separate physical paths. Moonlight is light that the air scatters toward you. Starlight is light that the air takes away on its way to your eye. The two paths use the same $k_V$, but they are different physics, so using it in both is not counting it twice.
+
+**Path 1: moonlight.** The real $k_V$, with $\tau_{550}$ included, goes into the Krisciunas and Schaefer (1991) term above (PASP 103, 1033), so a night with the moon up responds to haze.
+
+**Path 2: starlight.** Stars lose limiting magnitude equal to $1.0857$ times the optical depth above a reference atmosphere, at the zenith:
+
+$$ \Delta_{\text{haze}} = 1.0857\,\max\!\left(\tau_{550} - \tau_{\text{ref}},\ 0\right) \qquad \text{NELM}_{\text{eff}} = \text{NELM}\!\left(\text{SQM}_{\text{eff}}\right) - \Delta_{\text{haze}} $$
+
+Only the excess over $\tau_{\text{ref}}$ is charged. The zone is defined for a clear night with a standard atmosphere, and the NELM fit is empirical over observers under whatever air they had, so charging the full $1.0857\,\tau_{550}$ would count the reference atmosphere twice. Below the reference nothing is gained: the loss is zero, so a clean site is never scored better than the reference (a proposal; the gain it removes is at most about 0.03 mag at the cleanest sites seen). The reference $\tau_{\text{ref}} = 0.05$ and the choice to charge only the excess are **proposals**, not measurements.
+
+**Sky brightness is not dimmed.** $\text{SQM}_{\text{eff}}$ stays the physical sky brightness, because a sky meter does not read fainter because of extinction. Haze is taken off at the limiting magnitude only.
+
+**How the loss reaches the state ladder.** The six states are zone bands of the ratio $r + b_{\text{moon}}$, so the haze loss is expressed as the ratio a sky would need to give the same limiting magnitude. Invert the NELM relation, then convert the brightness back to a ratio:
+
+$$ \text{SQM}_{\text{eq}} = 5\left(4.316 - \log_{10}\!\left(10^{\,(7.93 - \text{NELM}_{\text{eff}})/5} - 1\right)\right) \qquad r_{\text{eq}} = \max\!\left(10^{\,0.4\,(22.0 - \text{SQM}_{\text{eq}})} - 1,\ 0\right) $$
+
+This is bookkeeping, not light. It lets the zone ladder, the usable-hour test, the utility and the cause rule run unchanged, and $r_{\text{eq}} = r + b_{\text{moon}}$ exactly when $\Delta_{\text{haze}} = 0$.
+
+<AerosolLossTable />
+
+**The baseline moved.** Before this model, the moonlight term used $k_V$ with $\tau_{550} = 0$, so a hazy night and a clear night were scored alike and the stars were never dimmed. Moonlight now uses the real optical depth, and the reference $\tau_{\text{ref}} = 0.05$ when there is no forecast. That raises moon-up results even in clean air. The last column is the size of the shift, computed by the port:
+
+<AerosolMoonTable />
+
+This is a documented baseline change, not a bug. With the moon down, the baseline is unchanged: the stellar loss is exactly zero at the reference, so a night with no forecast and a night at the reference read the same.
+
+**The moon response is not monotone.** For a low moon, scattered moonlight can fall as haze deepens: haze first adds air to scatter from, then removes more moonlight on the way than it scatters. This follows from the two exponentials in the formula. It is kept as a regression vector (the full moon at 10° altitude, which rises and then falls) that fails if anyone clamps it. It is also where the empirical fit is least trustworthy: the fit used 33 V-band photometric measurements and agrees with data at the 8% to 23% level away from the full moon, and the extinction range of those measurements was not read for this page (**unverified** for hazy air).
+
+**Tested range.** An optical depth above 0.5 is outside tested territory (a **proposal**, and **unverified**): the result is flagged in the explanation and never clamped. The demonstrations on these pages stop at 0.5, and the table rows above it are marked.
+
+**Elevated sites.** The forecast optical depth is that of the entire atmosphere. At a mountain site most aerosol lies below the observer, so the column value overstates what lies above the site, and so does the haze loss. No altitude correction is adopted (an exponential scale-height correction is a known approach but is **unverified** here), and the limit is stated instead.
+
+**What checks the model.** The Python, Dart and TypeScript implementations pass one shared set of vectors, and this site's build fails if the port disagrees. That shows the three agree, not that the model matches the sky. The only reference measurement is the IAC check above, at clear-sky optical depth. There is no hazy-sky validation yet.
+
+**AQI is not used.** The US AQI is a health index shown for information and is not used in the sky calculation: there is no mapping from AQI to optical depth and no zone multiplier. AQI summarises near-surface pollutant concentrations for health, and it is not an optical depth. Only $\tau_{550}$ changes transparency, the sky state and the best window.
 
 </DocSection>
 
@@ -113,6 +165,11 @@ A high full moon takes a pristine site to about the limiting magnitude of a zone
 - Moonlight reflected from clouds, airglow variation, the zodiacal light and the observer's altitude are ignored.
 - The artificial ratio $r$ comes from satellite data, so its error carries through.
 - The Rayleigh and ozone constants are not individually verified.
+- Haze is a loss at the zenith only. It is not modelled as a change of the sky brightness, as a function of altitude above the horizon, or as scattered skyglow.
+- The reference optical depth 0.05, the choice to charge only the excess and the 0.25 magnitude cut that names haze as a cause are proposals. The tested range of 0.5 is a proposal and unverified.
+- Column optical depth overstates the aerosol above a high site. No correction is adopted.
+- The Krisciunas and Schaefer fit is least trustworthy at high extinction and near the full moon, which is exactly where haze changes moonlight most.
+- The IAC check is clear sky only. There is no hazy-sky validation.
 
 </DocSection>
 
@@ -121,6 +178,7 @@ A high full moon takes a pristine site to about the limiting magnitude of a zone
 1. **Moonlight.** Compare the effective sky brightness with Globe at Night and sky-meter network readings taken with the moon up (the data record date and time, so the moon can be computed), in dark and suburban strata. Report bias and error in mag/arcsec².
 2. **Limiting magnitude.** Compare the model's limiting magnitude with observers' reports for the same nights.
 3. **Cloud.** Compare forecast cover with satellite cloud masks for the sampled nights.
+4. **Haze.** Compare the modelled limiting-magnitude loss and the moonlight response with observers' reports and sky-meter readings on hazy and clear nights with a measured optical depth. Not done.
 
 </DocSection>
 
@@ -128,9 +186,9 @@ A high full moon takes a pristine site to about the limiting magnitude of a zone
 
 Excerpts of the real files, cut out by name, copied into the site and checked against the repository on every build.
 
-<CodeTabs labels={["Python", "Dart"]} second={<SourceExcerpt file="lib/core/utils/astr_sky_model.dart" symbols={["pressureRatio", "extinctionKV", "scatteringAirmass", "phaseAngleFromIllumination", "moonBrightnessV", "moonRatio", "angularSeparationDeg", "sqmEffective"]} />}>
+<CodeTabs labels={["Python", "Dart"]} second={<SourceExcerpt file="lib/core/utils/astr_sky_model.dart" symbols={["pressureRatio", "extinctionKV", "scatteringAirmass", "phaseAngleFromIllumination", "moonBrightnessV", "moonRatio", "angularSeparationDeg", "sqmEffective", "aerosolLossMag", "aerosolInTestedRange", "sqmFromNelm"]} />}>
 
-<SourceExcerpt file="scripts/astr_sky.py" symbols={["pressure_ratio", "extinction_k_v", "scattering_airmass", "phase_angle_from_illumination", "moon_brightness_v", "moon_ratio", "angular_separation_deg", "sqm_effective"]} />
+<SourceExcerpt file="scripts/astr_sky.py" symbols={["pressure_ratio", "extinction_k_v", "scattering_airmass", "phase_angle_from_illumination", "moon_brightness_v", "moon_ratio", "angular_separation_deg", "sqm_effective", "aerosol_loss_mag", "aerosol_in_tested_range", "sqm_from_nelm"]} />
 
 </CodeTabs>
 

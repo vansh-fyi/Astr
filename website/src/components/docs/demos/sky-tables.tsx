@@ -227,13 +227,29 @@ export function MoonGrid({ kV = 0.15, cloud = 0.1 }: { kV?: number; cloud?: numb
   );
 }
 
+const iacCheck = (): { aod550: number; elevation_m: number; measured_k: number } =>
+  JSON.parse(readSource("test/fixtures/astr_sky_model.vectors.json")).iac_check;
+
+/** The IAC whole-formula check as a sentence fragment, from the shared vectors and the TypeScript port. Clear sky only. */
+export function IacCheck() {
+  assertAstrVectors();
+  const iac = iacCheck();
+  return (
+    <>
+      an aerosol optical depth of {iac.aod550} at {iac.elevation_m} m gives {f(sky.extinctionKV(iac.aod550, iac.elevation_m), 3)}, against a
+      measured median of {f(iac.measured_k, 3)} mag per airmass
+    </>
+  );
+}
+
 export function ExtinctionTable() {
   assertAstrVectors();
+  const iac = iacCheck();
   const cases: [string, number, number][] = [
     ["Sea level, clean", 0.02, 0],
     ["Sea level, hazy", 0.1, 0],
     ["Sea level, polluted", 0.3, 0],
-    ["1000 m, typical", 0.05, 1000],
+    ["1000 m, clean-air reference", 0.05, 1000],
     ["2400 m, clear (La Palma)", 0.03, 2400],
     ["4000 m, clear", 0.02, 4000],
   ];
@@ -241,8 +257,9 @@ export function ExtinctionTable() {
     <div className="docs-table-wrap">
       <table className="docs-table">
         <caption>
-          The measured median V-band extinction at the Roque de los Muchachos observatory (2400 m) on clear nights is
-          0.130 mag per airmass (IAC), against 0.127 from this formula.
+          The measured median V-band extinction at the Roque de los Muchachos observatory (2400 m) on clear nights is{" "}
+          {f(iac.measured_k, 3)} mag per airmass (IAC), against {f(sky.extinctionKV(iac.aod550, iac.elevation_m), 3)} from this
+          formula at an optical depth of {iac.aod550}. That check holds for clear sky only.
         </caption>
         <thead>
           <tr>
@@ -383,6 +400,126 @@ export function ValidationTable() {
               <td>{r.expected === r.got ? "" : (r.cause ?? "")}</td>
             </tr>
           ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const MOON_CASES: [string, number, number][] = [
+  ["Full moon, 70° up", 70, 1],
+  ["Full moon, 40° up", 40, 1],
+  ["Half moon, 40° up", 40, 0.5],
+  ["Full moon, 20° up", 20, 1],
+  ["Full moon, 10° up", 10, 1],
+];
+const MOON_AODS = [0, sky.AOD_REFERENCE, 0.15, 0.3, 0.6, 1];
+
+/** Scattered moonlight for the zenith sky at sea level: moon altitude, illuminated fraction and aerosol optical depth in. */
+const moonAt = (altitudeDeg: number, illumination: number, aod550: number): number =>
+  sky.moonRatio({
+    obsZenithDeg: 0,
+    moonZenithDeg: 90 - altitudeDeg,
+    separationDeg: 90 - altitudeDeg,
+    phaseAngleDeg: sky.phaseAngleFromIllumination(illumination),
+    kV: sky.extinctionKV(aod550, 0),
+  });
+
+/** Moonlight against aerosol optical depth: the baseline move from 0 to the reference, and the non-monotone response. */
+export function AerosolMoonTable() {
+  assertAstrVectors();
+  return (
+    <div className="docs-table-wrap">
+      <table className="docs-table">
+        <caption>
+          Scattered moonlight b_moon in natural units for the zenith sky at sea level, computed by the port. The first column is
+          the baseline before the aerosol model (optical depth 0); the second is the reference now used. Columns above{" "}
+          {sky.AOD_TESTED_MAX} are outside the tested range and shown only to expose the shape of the response.
+        </caption>
+        <thead>
+          <tr>
+            <th>Moon</th>
+            {MOON_AODS.map((a) => (
+              <th key={a}>
+                AOD {a}
+                {a > sky.AOD_TESTED_MAX ? " (outside tested range)" : ""}
+              </th>
+            ))}
+            <th>Change, 0 to {sky.AOD_REFERENCE}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {MOON_CASES.map(([name, alt, illum]) => {
+            const row = MOON_AODS.map((a) => moonAt(alt, illum, a));
+            return (
+              <tr key={name}>
+                <td>{name}</td>
+                {row.map((b, i) => (
+                  <td key={MOON_AODS[i]}>{f(b, b < 10 ? 2 : 1)}</td>
+                ))}
+                <td>+{f((row[1] / row[0] - 1) * 100, 0)}%</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const LOSS_AODS = [0.03, 0.05, 0.1, 0.15, 0.3, 0.5, 0.6];
+const LOSS_CASES: [string, number, [number, number] | null][] = [
+  ["Zone 1 (r = 0.1), no moon", 0.1, null],
+  ["Zone 3 (r = 0.9), no moon", 0.9, null],
+  ["Zone 1, full moon 40° up", 0.1, [1, 40]],
+];
+
+/** Haze loss, and the state it leaves, against aerosol optical depth. Every cell is hourQuality with the aerosol loss. */
+export function AerosolLossTable() {
+  assertAstrVectors();
+  const cloud = 0.1;
+  const cut = sky.AOD_REFERENCE + sky.LOSS_NOTICEABLE_MAG / sky.aerosolLossMag(sky.AOD_REFERENCE + 1);
+  return (
+    <div className="docs-table-wrap">
+      <table className="docs-table">
+        <caption>
+          Cloud {cloud * 100}%, zenith, sea level. Each cell is the state and the effective limiting magnitude NELM_eff, with
+          the moon computed at that optical depth. Haze reaches the {sky.LOSS_NOTICEABLE_MAG} mag cut for naming a cause at an
+          optical depth of {f(cut, 2)}. Rows above {sky.AOD_TESTED_MAX} are outside the tested range.
+        </caption>
+        <thead>
+          <tr>
+            <th>AOD at 550 nm</th>
+            <th>Haze loss, mag</th>
+            {LOSS_CASES.map(([name]) => (
+              <th key={name}>{name}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {LOSS_AODS.map((a) => {
+            const loss = sky.aerosolLossMag(a);
+            return (
+              <tr key={a}>
+                <td>
+                  {a}
+                  {a > sky.AOD_TESTED_MAX ? " (outside tested range)" : ""}
+                </td>
+                <td>{f(loss, 2)}</td>
+                {LOSS_CASES.map(([name, r, moon]) => {
+                  const b = moon ? moonAt(moon[1], moon[0], a) : 0;
+                  const h = sky.hourQuality(true, cloud, r, b, loss);
+                  const state = sky.instantState(h);
+                  return (
+                    <td key={name}>
+                      {state ? SHORT[state] : "none"}, {f(h.nelm, 2)}
+                      {h.usable ? "" : ", unusable"}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

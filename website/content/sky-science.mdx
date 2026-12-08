@@ -64,7 +64,7 @@ export const meta = {
   rows={[
     ["VIIRS Nighttime Lights (Earth Observation Group, Colorado School of Mines)", "light pollution", "many products are CC BY 4.0, cite Elvidge et al. 2021; the exact 2024 product is to be confirmed"],
     ["Open-Meteo", "weather", "CC BY 4.0; the free tier is for non-commercial use, which the app is"],
-    ["Open-Meteo Air Quality (CAMS)", "aerosols (planned)", "credit CAMS"],
+    ["Open-Meteo Air Quality (CAMS)", "aerosol optical depth at 550 nm (in use); the US AQI is also fetched, for display only", "credit CAMS, the Copernicus Atmosphere Monitoring Service, as served by Open-Meteo under its CC BY 4.0 terms and the same non-commercial free tier; the exact attribution wording is to be confirmed (**unverified**)"],
     ["JPL DE442s (through NAIF)", "positions of the Sun, Moon and planets", "NAIF permits redistribution of unmodified kernels; shipped unmodified"],
     ["ERFA 2.0.1, Astronomy Engine 2.1.19", "Earth orientation; planet magnitudes", "BSD 3-clause; MIT"],
     ["JPL Small-Body Database, Minor Planet Center", "orbits (planned)", "US government data and public orbit files; confirm each statement"],
@@ -75,6 +75,8 @@ export const meta = {
     ["Falchi et al. 2016 atlas, Lorenz atlas", "comparison only", "Falchi is CC BY-NC; never used to fit or redistributed"],
   ]}
 />
+
+Aerosol optical depth is the only air-quality value that enters the sky calculation, and the AQI never does. The derivation, the baseline it changes and the limits are in [Moonlight and sky brightness](/sky-brightness#aerosols). The AQI is a health index shown for information and is not used in the sky calculation.
 
 </DocSection>
 
