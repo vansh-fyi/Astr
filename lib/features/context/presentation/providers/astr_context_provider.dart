@@ -51,6 +51,7 @@ class ObserverAcquisitionState {
     required this.generation,
     this.failure,
     this.lastKnown,
+    this.deviceFix,
     this.previousContext,
     this.previousRecordedAt,
   });
@@ -59,6 +60,7 @@ class ObserverAcquisitionState {
   final int generation;
   final Failure? failure;
   final LastLocation? lastKnown;
+  final GeoLocation? deviceFix;
   final AstrContext? previousContext;
   final DateTime? previousRecordedAt;
 }
@@ -80,6 +82,7 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
   }
 
   AstrContext? _selection;
+  GeoLocation? _deviceFix;
   Completer<AstrContext>? _initial;
   Timer? _clockTimer;
   Future<void> _writes = Future<void>.value();
@@ -132,7 +135,8 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
   }
 
   Future<void> _acquire(
-      {LocationAttemptOrigin origin = LocationAttemptOrigin.automatic}) async {
+      {LocationAttemptOrigin origin = LocationAttemptOrigin.automatic,
+      AstrContext? keepOnFailure}) async {
     final int generation = ++_generation;
     final int placeGeneration = ++_placeGeneration;
     _attemptOrigin = origin;
@@ -145,23 +149,34 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
       ref.read(gpsReminderProvider).explicitCurrentAttempt();
     }
     final ILocationService service = ref.read(locationServiceProvider);
+    void fail(Failure failure, StackTrace stack) {
+      _deviceFix = null;
+      if (keepOnFailure != null) {
+        _previousContext = null;
+        _previousRecordedAt = null;
+        _publish(keepOnFailure);
+        return;
+      }
+      final LocationSelectionRequired error = LocationSelectionRequired(
+          failure, lastKnown,
+          previousContext: _previousContext,
+          previousRecordedAt: _previousRecordedAt);
+      _selection = null;
+      if (_initial case final Completer<AstrContext> initial
+          when !initial.isCompleted) {
+        initial.completeError(error, stack);
+      }
+      state = AsyncValue<AstrContext>.error(error, stack);
+    }
+
     try {
       final Either<Failure, GeoLocation> result =
           await service.getCurrentLocation();
       if (_disposed || generation != _generation) return;
       _acquiring = false;
-      result.fold((Failure failure) {
-        final LocationSelectionRequired error = LocationSelectionRequired(
-            failure, lastKnown,
-            previousContext: _previousContext,
-            previousRecordedAt: _previousRecordedAt);
-        _selection = null;
-        if (_initial case final Completer<AstrContext> initial
-            when !initial.isCompleted) {
-          initial.completeError(error, StackTrace.current);
-        }
-        state = AsyncValue<AstrContext>.error(error, StackTrace.current);
-      }, (GeoLocation location) {
+      result.fold((Failure failure) => fail(failure, StackTrace.current),
+          (GeoLocation location) {
+        _deviceFix = location;
         final AstrContext? previous = _selection ?? _previousContext;
         final bool currentTime =
             _resetToCurrentTime || (previous?.isCurrentTime ?? true);
@@ -184,23 +199,28 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
     } catch (error, stack) {
       if (_disposed || generation != _generation) return;
       _acquiring = false;
-      final LocationSelectionRequired failure = LocationSelectionRequired(
-          const LocationFailure('Current location is unavailable.'), lastKnown,
-          previousContext: _previousContext,
-          previousRecordedAt: _previousRecordedAt);
-      _selection = null;
-      if (_initial case final Completer<AstrContext> initial
-          when !initial.isCompleted) {
-        initial.completeError(failure, stack);
-      }
-      state = AsyncValue<AstrContext>.error(failure, stack);
+      fail(const LocationFailure('Current location is unavailable.'), stack);
     } finally {
       if (generation == _generation) _acquiring = false;
     }
   }
 
   Future<void> refreshLocation(
-      {LocationAttemptOrigin origin = LocationAttemptOrigin.automatic}) async {
+          {LocationAttemptOrigin origin = LocationAttemptOrigin.automatic}) =>
+      _refreshLocation(origin: origin);
+
+  /// A failed attempt from the location picker lets the user keep observing
+  /// from the place they already selected while the picker offers a retry.
+  Future<void> selectCurrentLocation() async {
+    if (_acquiring) return;
+    await _refreshLocation(
+        origin: LocationAttemptOrigin.explicitCurrent,
+        keepOnFailure: _selection);
+  }
+
+  Future<void> _refreshLocation(
+      {required LocationAttemptOrigin origin,
+      AstrContext? keepOnFailure}) async {
     // Old data is not a newly selected current fix.
     _previousContext = _selection ?? _previousContext;
     _previousRecordedAt = _recordedAt ?? _previousRecordedAt;
@@ -213,7 +233,7 @@ class AstrContextNotifier extends AsyncNotifier<AstrContext> {
               : previous.origin));
     }
     state = const AsyncValue<AstrContext>.loading();
-    await _acquire(origin: origin);
+    await _acquire(origin: origin, keepOnFailure: keepOnFailure);
   }
 
   /// D-01 genuine return: reset both place and time to current. The attempt
@@ -368,6 +388,7 @@ final Provider<ObserverAcquisitionState> observerAcquisitionProvider =
     generation: owner._generation,
     failure: error?.failure,
     lastKnown: error?.lastKnown ?? owner.lastKnown,
+    deviceFix: owner._deviceFix,
     previousContext: error?.previousContext ?? owner._previousContext,
     previousRecordedAt: error?.previousRecordedAt ?? owner._previousRecordedAt,
   );
