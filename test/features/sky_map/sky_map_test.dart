@@ -193,7 +193,7 @@ void main() {
       ..updateBodies(<CelestialBody, SkyVector>{
         CelestialBody.moon: map.projection!.camera.forward,
       })
-      ..select(center);
+      ..select(CelestialBody.moon);
     expect(map.selectedBody, CelestialBody.moon);
 
     map
@@ -372,7 +372,7 @@ void main() {
     final SkyVector moon = view.ray(view.center);
     controller
       ..updateBodies(<CelestialBody, SkyVector>{CelestialBody.moon: moon})
-      ..select(view.center);
+      ..select(CelestialBody.moon);
     expect(controller.selectedBody, CelestialBody.moon);
     controller.centerSelection();
     final SkyVector moved = controller.frame!.horizontalDirection(50, 15);

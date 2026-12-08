@@ -14,6 +14,8 @@ import 'sky_catalogue.dart';
 import 'sky_geometry.dart';
 import 'sky_map_controller.dart';
 
+typedef _StarLabel = ({SkyStar star, Offset at, String name, bool designation});
+
 class SkyMapPainter extends CustomPainter {
   SkyMapPainter(this.map,
       {this.labelInsets = const EdgeInsets.only(top: 95, bottom: 105)})
@@ -34,12 +36,18 @@ class SkyMapPainter extends CustomPainter {
 
   final SkyMapController map;
   final EdgeInsets labelInsets;
+  bool showGuidance = true;
   final List<Float32List> _pointBatches =
       List<Float32List>.generate(30, (int _) => Float32List(1024));
   final List<int> _length = List<int>.filled(30, 0);
   final Map<({String text, Color color, bool pattern}), TextPainter> _labels =
       <({String text, Color color, bool pattern}), TextPainter>{};
   final List<Rect> _reservedLabels = <Rect>[];
+  final List<({Rect area, Object target})> _labelHits =
+      <({Rect area, Object target})>[];
+  final List<({Offset center, double radius, Object target})> _markerHits =
+      <({Offset center, double radius, Object target})>[];
+  Rect? _guidanceHit;
   final Map<SkyStar, double> _constellationStars = <SkyStar, double>{};
   final Float32List _skyPoints = Float32List(_skyVertexCount * 2);
   final Float32List _skyTexels = Float32List(_skyVertexCount * 2);
@@ -51,9 +59,31 @@ class SkyMapPainter extends CustomPainter {
 
   Rect _labelBounds(Size size) => labelInsets.deflateRect(Offset.zero & size);
 
+  bool hitsGuidance(Offset point) => _guidanceHit?.contains(point) ?? false;
+
+  Object? objectAt(Offset point) {
+    for (final ({Rect area, Object target}) hit in _labelHits.reversed) {
+      if (hit.area.contains(point)) return hit.target;
+    }
+    Object? closest;
+    double best = double.infinity;
+    for (final ({Offset center, double radius, Object target}) hit
+        in _markerHits) {
+      final double distance = (hit.center - point).distanceSquared;
+      if (distance <= hit.radius * hit.radius && distance < best) {
+        best = distance;
+        closest = hit.target;
+      }
+    }
+    return closest;
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     _reservedLabels.clear();
+    _labelHits.clear();
+    _markerHits.clear();
+    _guidanceHit = null;
     _constellationStars.clear();
     final Rect bounds = Offset.zero & size;
     final Paint paint = Paint();
@@ -82,7 +112,7 @@ class SkyMapPainter extends CustomPainter {
     }
     _stars(canvas, view, frame, bounds);
     _bodies(canvas, view, frame, bounds);
-    _target(canvas, view, bounds);
+    if (showGuidance) _target(canvas, view, bounds);
     canvas.restore();
   }
 
@@ -181,8 +211,8 @@ class SkyMapPainter extends CustomPainter {
 
   void _stars(Canvas canvas, SkyProjection view, SkyFrame frame, Rect bounds) {
     _length.fillRange(0, _length.length, 0);
-    final List<({SkyStar star, Offset at, String name})> names =
-        <({SkyStar star, Offset at, String name})>[];
+    final List<_StarLabel> names = <_StarLabel>[];
+    final bool showDesignations = view.fieldOfView <= 12 * degrees;
     final double labelLimit =
         map.magnitudeLimit - (view.fieldOfView / degrees / 10).clamp(0.0, 3.5);
     final double cap = math.cos(view.capRadius + 0.035);
@@ -200,13 +230,24 @@ class SkyMapPainter extends CustomPainter {
       }
       final Offset? point = view.project(star.direction);
       if (point == null || !bounds.contains(point)) continue;
-      if (star.magnitude <= labelLimit || star == map.selected) {
-        final String? name = map.catalogue.nameOf(star);
-        if (name != null ||
-            view.fieldOfView < 24 * degrees ||
-            star == map.selected) {
-          names.add((star: star, at: point, name: name ?? star.mapDesignation));
-        }
+      final bool selected = star == map.selected;
+      final bool brightEnough = star.magnitude <= labelLimit;
+      final String? name =
+          selected || brightEnough ? map.catalogue.nameOf(star) : null;
+      final bool canLabelDesignation =
+          showDesignations && star.magnitude <= labelLimit - 1;
+      if (name == null
+          ? canLabelDesignation || showDesignations && selected
+          : selected || brightEnough) {
+        names.add((
+          star: star,
+          at: point,
+          name: name ?? star.mapDesignation,
+          designation: name == null
+        ));
+      }
+      if (name != null && (selected || brightEnough)) {
+        _markerHits.add((center: point, radius: AstrSpace.f5, target: star));
       }
       final int brightness =
           (4.6 - (star.magnitude - (maxMagnitude - 6.5) * 0.12) * 0.61)
@@ -270,10 +311,11 @@ class SkyMapPainter extends CustomPainter {
                 alpha: member.value *
                     _skyBrightness(frame, member.key.direction)));
     }
-    names.sort((({SkyStar star, Offset at, String name}) a,
-        ({SkyStar star, Offset at, String name}) b) {
+    names.sort((_StarLabel a, _StarLabel b) {
+      if (a.star == b.star) return 0;
       if (a.star == map.selected) return -1;
       if (b.star == map.selected) return 1;
+      if (a.designation != b.designation) return a.designation ? 1 : -1;
       return a.star.magnitude.compareTo(b.star.magnitude);
     });
     final List<Rect> occupied = <Rect>[
@@ -287,11 +329,16 @@ class SkyMapPainter extends CustomPainter {
               height: AstrSpace.f21),
     ];
     final Rect labelBounds = _labelBounds(view.size);
-    for (final ({SkyStar star, Offset at, String name}) candidate
-        in names.take(240)) {
+    int designations = 0;
+    for (final _StarLabel candidate in names.take(240)) {
+      if (candidate.designation &&
+          designations >= 8 &&
+          candidate.star != map.selected) {
+        continue;
+      }
       final TextPainter label = _label(
           candidate.name,
-          AstrRoles.text.withValues(
+          (candidate.designation ? AstrRoles.muted : AstrRoles.text).withValues(
               alpha: _skyBrightness(frame, candidate.star.direction)));
       final Offset at = candidate.at + const Offset(AstrSpace.f5, AstrSpace.f3);
       final Rect area = (at & label.size).inflate(AstrSpace.f3);
@@ -300,6 +347,21 @@ class SkyMapPainter extends CustomPainter {
       }
       occupied.add(area);
       label.paint(canvas, at);
+      _labelHits.add((area: area, target: candidate.star));
+      if (candidate.designation) {
+        designations++;
+        canvas.drawCircle(
+            candidate.at,
+            AstrSpace.f1,
+            Paint()
+              ..color = AstrRoles.text.withValues(
+                  alpha: _skyBrightness(frame, candidate.star.direction)));
+        _markerHits.add((
+          center: candidate.at,
+          radius: AstrSpace.f5,
+          target: candidate.star
+        ));
+      }
       if (occupied.length >= 48) break;
     }
   }
@@ -411,7 +473,8 @@ class SkyMapPainter extends CustomPainter {
           AstrRoles.accentInk
               .withValues(alpha: brightness * labelOpacity * Mag.m1),
           _labelBounds(view.size),
-          pattern: true);
+          pattern: true,
+          target: pattern);
     }
   }
 
@@ -570,6 +633,8 @@ class SkyMapPainter extends CustomPainter {
               ..style = PaintingStyle.stroke
               ..color = color);
       }
+      _markerHits
+          .add((center: point, radius: radius + AstrSpace.f3, target: body));
       final Offset at = point + Offset(0, radius + AstrSpace.f8);
       final TextPainter label = _label(
           body.displayName, AstrRoles.text.withValues(alpha: brightness));
@@ -581,6 +646,7 @@ class SkyMapPainter extends CustomPainter {
         label.paint(
             canvas, area.center - Offset(label.width / 2, label.height / 2));
         labels.add(area);
+        _labelHits.add((area: area, target: body));
       }
     }
   }
@@ -700,6 +766,7 @@ class SkyMapPainter extends CustomPainter {
     );
     if (point != null && guide.contains(point)) {
       canvas.drawCircle(point, AstrSpace.f8, paint);
+      _guidanceHit = Rect.fromCircle(center: point, radius: AstrSpace.f8);
       return;
     }
     if (!guide.contains(view.center)) return;
@@ -711,6 +778,7 @@ class SkyMapPainter extends CustomPainter {
         : view.center.dy - guide.top;
     final double travel = math.min(dx / normal.dx.abs(), dy / normal.dy.abs());
     final Offset center = view.center + normal * travel;
+    _guidanceHit = Rect.fromCircle(center: center, radius: AstrSpace.f21);
     final Offset tip = center + normal * AstrSpace.f8;
     final Path arrow = Path()
       ..moveTo(tip.dx, tip.dy)
@@ -737,7 +805,7 @@ class SkyMapPainter extends CustomPainter {
   }
 
   void _text(Canvas canvas, String value, Offset at, Color color, Rect clip,
-      {bool pattern = false}) {
+      {bool pattern = false, Object? target}) {
     final TextPainter label = _label(value, color, pattern: pattern);
     final Rect bounds =
         Rect.fromCenter(center: at, width: label.width, height: label.height);
@@ -748,6 +816,7 @@ class SkyMapPainter extends CustomPainter {
     }
     _reservedLabels.add(reserved);
     label.paint(canvas, bounds.topLeft);
+    if (target != null) _labelHits.add((area: reserved, target: target));
   }
 
   TextPainter _label(String value, Color color, {bool pattern = false}) {

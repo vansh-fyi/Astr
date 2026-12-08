@@ -63,6 +63,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   Future<SkySearchIndex>? _search;
   bool _searchOpen = false;
   bool _showRaisePrompt = true;
+  bool _controlsVisible = true;
   Timer? _clock;
   StreamSubscription<dynamic>? _sensor;
   bool _foreground = true;
@@ -281,7 +282,22 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   }
 
   void _openObject(SkyMapController map, Offset point) {
-    map.select(point);
+    final SkyMapPainter? painter = _painter;
+    if (painter?.hitsGuidance(point) ?? false) {
+      map.clearSelection();
+      return;
+    }
+    final Object? target = painter?.objectAt(point);
+    if (target == null) {
+      setState(() {
+        _controlsVisible = !_controlsVisible;
+        _showRaisePrompt = false;
+        painter?.showGuidance = _controlsVisible;
+      });
+      map.invalidate();
+      return;
+    }
+    if (!map.select(target)) return;
     final SkyStar? star = map.selected;
     final CelestialBody? body = map.selectedBody;
     final SkyPattern? pattern = map.catalogue.patterns[map.selectedPattern];
@@ -377,6 +393,14 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
         builder: (BuildContext context) => SkySearchSheet(index: index),
       );
       if (!mounted || target == null) return;
+      final Object? object = target.body ?? target.star ?? target.pattern;
+      if (map.tracking &&
+          (object == null
+              ? map.guidedTargetName == target.name
+              : map.matchesSelection(object))) {
+        map.clearSelection();
+        return;
+      }
       map.guideTo(
         name: target.name,
         body: target.body,
@@ -457,75 +481,76 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
                 ),
               );
             }),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(AstrSpace.f13),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Row(children: <Widget>[
-                    AstrGlassTile(
-                      icon: TablerIcons.chevronLeft,
-                      label: 'Back to previous screen',
-                      size: AstrTileSize.sm,
-                      onPressed: _close,
-                    ),
-                    const SizedBox(width: AstrSpace.f13),
-                    Expanded(
-                      child: Semantics(
-                        customSemanticsActions: <CustomSemanticsAction,
-                            VoidCallback>{
-                          const CustomSemanticsAction(label: 'Sky map credits'):
-                              _credits,
-                        },
-                        child: GestureDetector(
-                          onLongPress: _credits,
-                          child: Column(children: <Widget>[
-                            Text('Sky Map', style: AstrText.title),
-                            if (place != null)
-                              Text(place,
-                                  style: AstrText.labelSm,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis),
-                          ]),
-                        ),
+          if (_controlsVisible || map?.frame == null)
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(AstrSpace.f13),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(children: <Widget>[
+                      AstrGlassTile(
+                        icon: TablerIcons.chevronLeft,
+                        label: 'Back to previous screen',
+                        size: AstrTileSize.sm,
+                        onPressed: _close,
                       ),
-                    ),
-                    const SizedBox(width: AstrSpace.f13),
-                    AstrGlassTile(
-                      icon: TablerIcons.hierarchy,
-                      label: 'Show constellations',
-                      size: AstrTileSize.sm,
-                      selected: map?.showArt ?? false,
-                      onPressed: map == null
-                          ? null
-                          : () => map.setArt(value: !map.showArt),
-                    ),
-                  ]),
-                  const Spacer(),
-                  if (map != null && site != null) ...<Widget>[
-                    if (_pointingHint(map) case final String hint)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AstrSpace.f8),
+                      const SizedBox(width: AstrSpace.f13),
+                      Expanded(
                         child: Semantics(
-                          liveRegion: true,
-                          child: Text(hint,
-                              style: AstrText.labelSm,
-                              textAlign: TextAlign.center),
+                          customSemanticsActions: <CustomSemanticsAction,
+                              VoidCallback>{
+                            const CustomSemanticsAction(
+                                label: 'Sky map credits'): _credits,
+                          },
+                          child: GestureDetector(
+                            onLongPress: _credits,
+                            child: Column(children: <Widget>[
+                              Text('Sky Map', style: AstrText.title),
+                              if (place != null)
+                                Text(place,
+                                    style: AstrText.labelSm,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis),
+                            ]),
+                          ),
                         ),
                       ),
-                    Center(
-                      child: _SkySearchCompass(
-                        map: map,
-                        onPressed: () => unawaited(_searchSky(map)),
+                      const SizedBox(width: AstrSpace.f13),
+                      AstrGlassTile(
+                        icon: TablerIcons.hierarchy,
+                        label: 'Show constellations',
+                        size: AstrTileSize.sm,
+                        selected: map?.showArt ?? false,
+                        onPressed: map == null
+                            ? null
+                            : () => map.setArt(value: !map.showArt),
                       ),
-                    ),
+                    ]),
+                    const Spacer(),
+                    if (map != null && site != null) ...<Widget>[
+                      if (_pointingHint(map) case final String hint)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: AstrSpace.f8),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(hint,
+                                style: AstrText.labelSm,
+                                textAlign: TextAlign.center),
+                          ),
+                        ),
+                      Center(
+                        child: _SkySearchCompass(
+                          map: map,
+                          onPressed: () => unawaited(_searchSky(map)),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
           if (_showRaisePrompt && map?.frame != null && site != null)
             _RaisePhonePrompt(
               onDone: () => setState(() => _showRaisePrompt = false),

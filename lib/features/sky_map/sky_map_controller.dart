@@ -263,50 +263,30 @@ class SkyMapController extends ChangeNotifier {
     invalidate();
   }
 
-  void select(ui.Offset point) {
-    final SkyProjection? view = projection;
-    if (view == null) return;
+  bool matchesSelection(Object target) => switch (target) {
+        final CelestialBody body => selectedBody == body,
+        final SkyStar star => selected?.designation == star.designation,
+        final SkyPattern pattern => selectedPattern == pattern.code,
+        _ => false,
+      };
+
+  bool get tracking => _lock || guidedTargetName != null;
+
+  /// Returns whether the tapped target should open an object sheet.
+  bool select(Object target) {
+    if (matchesSelection(target)) {
+      clearSelection();
+      return false;
+    }
     guidedTargetName = null;
     _fixedTarget = null;
-    SkyStar? nearest;
-    CelestialBody? nearestBody;
-    double score = 324;
-    for (final MapEntry<CelestialBody, SkyVector> entry in bodies.entries) {
-      final ui.Offset? pixel = view.project(entry.value);
-      if (pixel == null) continue;
-      final double distance = (point - pixel).distanceSquared;
-      if (distance < score) {
-        score = distance;
-        nearestBody = entry.key;
-      }
-    }
-    if (nearestBody != null) {
-      _lock = false;
-      selected = null;
-      selectedBody = nearestBody;
-      selectedPattern = null;
-      controls();
-      invalidate();
-      return;
-    }
-    for (final SkyStar star in stars) {
-      if (star.magnitude > magnitudeLimit) continue;
-      final ui.Offset? pixel = view.project(star.direction);
-      if (pixel == null) continue;
-      final double distance =
-          (point - pixel).distanceSquared + math.max(star.magnitude, 0) * 2;
-      if (distance < score) {
-        nearest = star;
-        score = distance;
-      }
-    }
     _lock = false;
-    selected = nearest;
-    selectedBody = null;
-    final SkyVector ray = view.ray(point);
-    selectedPattern = nearest == null ? catalogue.constellation(ray) : null;
+    selected = target is SkyStar ? target : null;
+    selectedBody = target is CelestialBody ? target : null;
+    selectedPattern = target is SkyPattern ? target.code : null;
     controls();
     invalidate();
+    return true;
   }
 
   void guideTo({

@@ -59,6 +59,32 @@ void main() {
     expect(light[1] - light[0], lessThan((light[3] - light[0]) / 3));
   });
 
+  test('an unnamed HIP star is pickable only when its zoom label is drawn',
+      () async {
+    final SkyVector direction = const SkyVector(0, 1, 0.4).normalized;
+    final SkyMapController map = _map(direction);
+    addTearDown(map.dispose);
+    final SkyStar faint = SkyStar(1234, 6, direction, 0.5);
+    map.catalogue.bright[faint.hip] = faint;
+    final SkyMapPainter painter = SkyMapPainter(map);
+    const ui.Offset center = ui.Offset(180, 320);
+    final ByteData wide = await _render(painter);
+    expect(painter.objectAt(center), isNull);
+
+    map.fov = 8 * degrees;
+    final ByteData zoomed = await _render(painter);
+    expect(_lightAt(zoomed, 180, 320), greaterThan(_lightAt(wide, 180, 320)));
+    expect(painter.objectAt(center), same(faint));
+    expect(painter.objectAt(const ui.Offset(165, 320)), isNull);
+
+    expect(map.select(faint), isTrue);
+    map.centerSelection();
+    expect(map.tracking, isTrue);
+    expect(map.select(faint), isFalse);
+    expect(map.tracking, isFalse);
+    expect(map.targetDirection, isNull);
+  });
+
   test('guidance arrow moves with the camera and marks an acquired target',
       () async {
     final SkyMapController map = _map(SkyVector.north);
@@ -67,6 +93,11 @@ void main() {
     const SkyVector east = SkyVector(1, 0, 0);
     map.guideTo(name: 'Target', direction: east);
     final ByteData arrow = await _render(painter);
+    expect(painter.hitsGuidance(const ui.Offset(326, 320)), isTrue);
+    painter.showGuidance = false;
+    await _render(painter);
+    expect(painter.hitsGuidance(const ui.Offset(326, 320)), isFalse);
+    painter.showGuidance = true;
     expect(
         _lightAt(arrow, 321, 321), greaterThan(_lightAt(arrow, 38, 321) + 30));
 

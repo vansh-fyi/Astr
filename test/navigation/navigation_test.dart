@@ -30,10 +30,12 @@ import 'package:astr/features/forecast/domain/entities/daily_forecast.dart';
 import 'package:astr/features/forecast/presentation/providers/forecast_provider.dart';
 import 'package:astr/features/profile/presentation/providers/settings_provider.dart';
 import 'package:astr/features/profile/presentation/providers/tos_provider.dart';
+import 'package:astr/features/sky_map/sky_map_painter.dart';
 import 'package:astr/features/splash/domain/entities/launch_result.dart';
 import 'package:astr/features/splash/presentation/providers/initialization_provider.dart';
 import 'package:astr/features/splash/presentation/providers/smart_launch_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
@@ -283,11 +285,45 @@ void main() {
     expect(find.text('Forecast'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Sky map'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    const MethodChannel orientation = MethodChannel('astr/sky_orientation');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      orientation,
+      (MethodCall _) async => null,
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(orientation, null));
+    final Finder sky = find.byWidgetPredicate((Widget widget) =>
+        widget is CustomPaint && widget.painter is SkyMapPainter);
+    await tester.runAsync(() async {
+      await tester.tap(find.bySemanticsLabel('Sky map'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      for (int i = 0; i < 50 && sky.evaluate().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump();
+      }
+    });
     expect(find.text('Sky Map'), findsOneWidget);
     expect(find.byType(AstrNavBar), findsNothing);
+    expect(sky, findsOneWidget);
+    final SkyMapPainter painter =
+        tester.widget<CustomPaint>(sky).painter! as SkyMapPainter;
+    final Size skySize = tester.getSize(sky);
+    final Offset skyOrigin = tester.getTopLeft(sky);
+    final Offset dark = List<Offset>.generate(
+      12,
+      (int i) => Offset(skySize.width * (i + 1) / 13, skySize.height / 2),
+    ).firstWhere((Offset point) => painter.objectAt(point) == null);
+    await tester.tapAt(skyOrigin + dark);
+    await tester.pump();
+    expect(find.text('Sky Map'), findsNothing);
+    expect(find.bySemanticsLabel('Back to previous screen'), findsNothing);
+    expect(find.bySemanticsLabel('Search sky map'), findsNothing);
+    expect(sky, findsOneWidget);
+    await tester.tapAt(skyOrigin + dark);
+    await tester.pump();
+    expect(find.text('Sky Map'), findsOneWidget);
+    expect(find.bySemanticsLabel('Search sky map'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Back to previous screen'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
