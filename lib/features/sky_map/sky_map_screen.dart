@@ -12,12 +12,15 @@ import '../../core/design/astr_feedback.dart';
 import '../../core/design/astr_glass.dart';
 import '../../core/design/astr_roles.dart';
 import '../../core/design/astr_spacing.dart';
+import '../../core/design/astr_time.dart';
 import '../../core/providers/astronomy_observer_site_provider.dart';
 import '../astronomy/domain/entities/astronomy_observer_site.dart';
 import '../astronomy/domain/entities/celestial_body.dart';
 import '../astronomy/domain/entities/celestial_position.dart';
 import '../astronomy/domain/repositories/i_astro_engine.dart';
 import '../astronomy/presentation/providers/astro_engine_provider.dart';
+import '../catalog/domain/entities/celestial_object.dart';
+import '../catalog/presentation/providers/catalog_repository_provider.dart';
 import '../context/domain/entities/astr_context.dart';
 import '../context/presentation/providers/astr_context_provider.dart';
 import '../dashboard/presentation/providers/home_facts_provider.dart';
@@ -28,6 +31,7 @@ import 'sky_geometry.dart';
 import 'sky_map_controller.dart';
 import 'sky_map_painter.dart';
 import 'sky_object_sheet.dart';
+import 'sky_search.dart';
 
 class SkyMapScreen extends ConsumerStatefulWidget {
   const SkyMapScreen({super.key});
@@ -55,6 +59,9 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   AssetBundle? _bundle;
   SkyMapController? _map;
   SkyMapPainter? _painter;
+  Future<SkySearchIndex>? _search;
+  bool _searchOpen = false;
+  bool _showRaisePrompt = true;
   Timer? _clock;
   StreamSubscription<dynamic>? _sensor;
   bool _foreground = true;
@@ -327,6 +334,43 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     ));
   }
 
+  Future<SkySearchIndex> _buildSearch(SkyCatalogue catalogue) async {
+    final List<CelestialObject> objects =
+        (await ref.read(catalogRepositoryProvider).getAllObjects())
+            .getOrElse((_) => const <CelestialObject>[]);
+    return SkySearchIndex(catalogue, deepSky: objects);
+  }
+
+  Future<void> _searchSky(SkyMapController map) async {
+    if (_searchOpen) return;
+    _searchOpen = true;
+    try {
+      final SkySearchIndex index =
+          await (_search ??= _buildSearch(map.catalogue));
+      if (!mounted) return;
+      final SkySearchTarget? target = await showAstrSheet<SkySearchTarget>(
+        context: context,
+        builder: (BuildContext context) => SkySearchSheet(index: index),
+      );
+      if (!mounted || target == null) return;
+      map.guideTo(
+        name: target.name,
+        body: target.body,
+        star: target.star,
+        pattern: target.pattern,
+        direction: target.direction,
+      );
+      if (map.pointing == Pointing.unavailable) unawaited(_syncSensors());
+      try {
+        await index.remember(target);
+      } on Exception catch (error) {
+        debugPrint('Sky map search history: $error');
+      }
+    } finally {
+      _searchOpen = false;
+    }
+  }
+
   void _close() => context.canPop() ? context.pop() : context.go('/');
 
   @override
@@ -446,20 +490,26 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
                         ),
                       ),
                     Center(
-                        child: _SkyCompass(
-                      map: map,
-                      onPressed: () {
-                        map.follow();
-                        if (map.pointing == Pointing.unavailable) {
-                          unawaited(_syncSensors());
-                        }
-                      },
-                    )),
+                      child: AstrHitTarget(
+                        onPressed: () => unawaited(_searchSky(map)),
+                        child: AstrGlassTile(
+                          icon: Ionicons.search_outline,
+                          label: 'Search sky map',
+                          round: true,
+                          size: AstrTileSize.sm,
+                          onPressed: () => unawaited(_searchSky(map)),
+                        ),
+                      ),
+                    ),
                   ],
                 ],
               ),
             ),
           ),
+          if (_showRaisePrompt && map?.frame != null && site != null)
+            _RaisePhonePrompt(
+              onDone: () => setState(() => _showRaisePrompt = false),
+            ),
         ],
       ),
     );
@@ -467,10 +517,15 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
 
   String? _pointingHint(SkyMapController map) {
     if (map.pointing == Pointing.unavailable) {
-      return 'Phone tracking unavailable';
+      final String? target = map.guidedTargetName;
+      return target == null ? 'Phone tracking unavailable' : 'Target: $target';
     }
     if (!_accurate) return 'Move your phone in a figure eight to calibrate';
-    if (!map.following) return 'Raise your phone to follow the sky';
+    if (map.guidedTargetName case final String name) {
+      return map.following
+          ? 'Tracking $name'
+          : 'Raise your phone to find $name';
+    }
     return null;
   }
 
@@ -488,64 +543,115 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   }
 }
 
-class _SkyCompass extends StatelessWidget {
-  const _SkyCompass({required this.map, required this.onPressed});
+class _RaisePhonePrompt extends StatefulWidget {
+  const _RaisePhonePrompt({required this.onDone});
 
-  final SkyMapController map;
-  final VoidCallback onPressed;
-  static const List<String> _directions = <String>['N', 'E', 'S', 'W'];
+  final VoidCallback onDone;
+
+  @override
+  State<_RaisePhonePrompt> createState() => _RaisePhonePromptState();
+}
+
+class _RaisePhonePromptState extends State<_RaisePhonePrompt>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _animation = AnimationController(
+    vsync: this,
+    duration: AstrTime.f144,
+    animationBehavior: AnimationBehavior.preserve,
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    _animation.addStatusListener(_onStatus);
+    unawaited(_animation.forward());
+  }
+
+  void _onStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) widget.onDone();
+  }
+
+  @override
+  void dispose() {
+    _animation.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.square(
-      dimension: AstrSpace.f89,
-      child: Stack(
-        alignment: Alignment.center,
-        children: <Widget>[
-          Positioned.fill(
-            child: IgnorePointer(
-              child: ExcludeSemantics(
-                child: ListenableBuilder(
-                  listenable: map,
-                  builder: (BuildContext context, Widget? child) {
-                    return Stack(
-                      alignment: Alignment.center,
-                      children: <Widget>[
-                        for (int i = 0; i < 8; i++)
-                          Transform.translate(
-                            offset: Offset(
-                                  math.sin(i * math.pi / 4 - map.heading),
-                                  -math.cos(i * math.pi / 4 - map.heading),
-                                ) *
-                                AstrSpace.f34,
-                            child: i.isEven
-                                ? Text(_directions[i ~/ 2],
-                                    style: AstrText.labelSm)
-                                : DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: AstrRoles.muted,
-                                    ),
-                                    child: const SizedBox.square(
-                                        dimension: AstrSpace.f3),
-                                  ),
+    final bool reducedMotion = MediaQuery.disableAnimationsOf(context);
+    return IgnorePointer(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AstrSpace.f21),
+          child: AnimatedBuilder(
+            animation: _animation,
+            builder: (BuildContext context, Widget? child) {
+              final double t = _animation.value;
+              return Opacity(
+                opacity: reducedMotion ? 1 : ((1 - t) / 0.14).clamp(0, 1),
+                child: child,
+              );
+            },
+            child: AstrGlassCard(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AstrSpace.f8,
+                children: <Widget>[
+                  ExcludeSemantics(
+                    child: SizedBox.square(
+                      dimension: AstrSpace.f89,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: <Widget>[
+                          Icon(
+                            Ionicons.phone_portrait_outline,
+                            size: AstrSpace.f55,
+                            color: AstrRoles.muted,
                           ),
-                      ],
-                    );
-                  },
-                ),
+                          AnimatedBuilder(
+                            animation: _animation,
+                            builder: (BuildContext context, Widget? child) {
+                              const Interval rise = Interval(0, 0.86,
+                                  curve: AstrCurves.orbitInOut);
+                              final double progress =
+                                  rise.transform(_animation.value);
+                              return Transform.translate(
+                                offset: Offset(
+                                    0,
+                                    reducedMotion
+                                        ? 0
+                                        : AstrSpace.f34 * (1 - 2 * progress)),
+                                child: child,
+                              );
+                            },
+                            child: Icon(
+                              Ionicons.arrow_up_outline,
+                              size: AstrSpace.f34,
+                              color: AstrRoles.accent,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      'Raise your phone to follow the sky',
+                      style: AstrText.heading
+                          .copyWith(fontWeight: FontWeight.bold),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-          AstrGlassTile(
-            icon: Ionicons.compass,
-            label: 'Align sky map with phone',
-            round: true,
-            size: AstrTileSize.sm,
-            selected: map.following,
-            onPressed: onPressed,
-          ),
-        ],
+        ),
       ),
     );
   }

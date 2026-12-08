@@ -28,6 +28,23 @@ void main() {
         greaterThan(_lightAt(baseline, 180, 320) + 12));
   });
 
+  test('guidance arrow moves with the camera and marks an acquired target',
+      () async {
+    final SkyMapController map = _map(SkyVector.north);
+    addTearDown(map.dispose);
+    final SkyMapPainter painter = SkyMapPainter(map);
+    const SkyVector east = SkyVector(1, 0, 0);
+    map.guideTo(name: 'Target', direction: east);
+    final ByteData arrow = await _render(painter);
+    expect(
+        _lightAt(arrow, 321, 321), greaterThan(_lightAt(arrow, 38, 321) + 30));
+
+    map.camera = SkyCamera.level(east);
+    final ByteData marker = await _render(painter);
+    expect(_lightAt(marker, 180, 312),
+        greaterThan(_lightAt(marker, 321, 321) + 30));
+  });
+
   test('a Moon below the horizon has its illuminated limb toward the Sun',
       () async {
     final SkyVector moon = const SkyVector(0, 1, -0.55).normalized;

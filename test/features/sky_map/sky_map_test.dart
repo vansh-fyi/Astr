@@ -187,7 +187,7 @@ void main() {
     expect(map.fov, closeTo(31 * degrees, 1e-12));
     map.updatePose(east, accurate: true);
     await tester.pump();
-    expect(map.heading, closeTo(90 * degrees, 1e-12));
+    expect(map.camera.forward.dot(east.forward), closeTo(1, 1e-12));
 
     map
       ..updateBodies(<CelestialBody, SkyVector>{
@@ -205,6 +205,28 @@ void main() {
     map.follow();
     expect(map.following, isTrue);
     expect(map.camera.forward.dot(east.forward), closeTo(1, 1e-12));
+    map.dispose();
+  });
+
+  testWidgets('search guidance preserves the calibrated live camera',
+      (WidgetTester tester) async {
+    final SkyCatalogue catalogue = (await tester.runAsync(
+        () => SkyCatalogue.open(rootBundle, DateTime.utc(2026, 12, 8))))!;
+    final SkyMapController map = SkyMapController(catalogue, rootBundle, () {});
+    const SkyVector mars = SkyVector(-1, 0, 0);
+    final SkyCamera initial = SkyCamera.level(SkyVector.north);
+    final SkyCamera changed = SkyCamera.level(const SkyVector(1, 0, 0));
+    map
+      ..updatePose(initial, accurate: true)
+      ..follow()
+      ..updateBodies(<CelestialBody, SkyVector>{CelestialBody.mars: mars})
+      ..guideTo(name: 'Mars', body: CelestialBody.mars);
+    expect(map.following, isTrue);
+    expect(map.camera, same(initial));
+    expect(map.targetDirection, same(mars));
+    map.updatePose(changed, accurate: true);
+    expect(map.camera, same(changed));
+    expect(map.targetDirection, same(mars));
     map.dispose();
   });
 

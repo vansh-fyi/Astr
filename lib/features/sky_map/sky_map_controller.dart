@@ -53,7 +53,6 @@ class SkyMapController extends ChangeNotifier {
   bool _pinching = false;
   bool _followRequested = false;
   bool _poseAccurate = false;
-  double heading = 0;
   double _gestureFov = 62 * degrees;
   ui.Size size = ui.Size.zero;
   double fov = 62 * degrees;
@@ -73,7 +72,10 @@ class SkyMapController extends ChangeNotifier {
   double? moonIllumination;
   ui.Image? moonTexture;
   ui.Image? milkyWayTexture;
-  SkyVector? get targetDirection => bodies[selectedBody] ?? selected?.direction;
+  SkyVector? _fixedTarget;
+  String? guidedTargetName;
+  SkyVector? get targetDirection =>
+      bodies[selectedBody] ?? selected?.direction ?? _fixedTarget;
   String? selectedPattern;
   bool _lock = false;
   bool _disposed = false;
@@ -246,6 +248,8 @@ class SkyMapController extends ChangeNotifier {
   void select(ui.Offset point) {
     final SkyProjection? view = projection;
     if (view == null) return;
+    guidedTargetName = null;
+    _fixedTarget = null;
     SkyStar? nearest;
     CelestialBody? nearestBody;
     double score = 324;
@@ -287,7 +291,27 @@ class SkyMapController extends ChangeNotifier {
     invalidate();
   }
 
+  void guideTo({
+    required String name,
+    CelestialBody? body,
+    SkyStar? star,
+    SkyPattern? pattern,
+    SkyVector? direction,
+  }) {
+    _lock = false;
+    guidedTargetName = name;
+    selectedBody = body;
+    selected = star;
+    selectedPattern = pattern?.code;
+    _fixedTarget = direction;
+    if (!following) follow();
+    controls();
+    invalidate();
+  }
+
   void clearSelection() {
+    guidedTargetName = null;
+    _fixedTarget = null;
     selected = null;
     selectedBody = null;
     selectedPattern = null;
@@ -325,10 +349,6 @@ class SkyMapController extends ChangeNotifier {
       return;
     }
 
-    final SkyVector direction = camera.forward;
-    if (direction.x * direction.x + direction.y * direction.y > 0.01) {
-      heading = math.atan2(direction.x, direction.y);
-    }
     final String? code = showArt ? _focusAt(view) : null;
     if (code != _nextFocus) {
       _nextFocus = code;

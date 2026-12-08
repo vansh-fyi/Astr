@@ -698,19 +698,31 @@ class SkyMapPainter extends CustomPainter {
       ..color = AstrRoles.accent
       ..style = PaintingStyle.stroke
       ..strokeWidth = AstrSpace.f1;
-    if (point != null && bounds.deflate(AstrSpace.f13).contains(point)) {
+    final Offset direction =
+        Offset(view.right.dot(target), -view.camera.up.dot(target));
+    // Either turn direction reaches a target directly behind the phone.
+    final Offset normal = direction.distanceSquared < 1e-8
+        ? const Offset(1, 0)
+        : direction / direction.distance;
+    final Offset perpendicular = Offset(-normal.dy, normal.dx);
+    final Rect guide = Rect.fromLTRB(
+      AstrSpace.f34,
+      labelInsets.top + AstrSpace.f13,
+      bounds.right - AstrSpace.f34,
+      bounds.bottom - labelInsets.bottom,
+    );
+    if (point != null && guide.contains(point)) {
       canvas.drawCircle(point, AstrSpace.f8, paint);
       return;
     }
-    final Offset direction =
-        Offset(view.right.dot(target), -view.camera.up.dot(target));
-    if (direction.distanceSquared < 1e-8) return;
-    final Offset normal = direction / direction.distance;
-    final Offset perpendicular = Offset(-normal.dy, normal.dx);
-    final Offset half =
-        view.center - const Offset(AstrSpace.f34, AstrSpace.f55);
-    final double travel =
-        math.min(half.dx / normal.dx.abs(), half.dy / normal.dy.abs());
+    if (!guide.contains(view.center)) return;
+    final double dx = normal.dx >= 0
+        ? guide.right - view.center.dx
+        : view.center.dx - guide.left;
+    final double dy = normal.dy >= 0
+        ? guide.bottom - view.center.dy
+        : view.center.dy - guide.top;
+    final double travel = math.min(dx / normal.dx.abs(), dy / normal.dy.abs());
     final Offset tip = view.center + normal * travel;
     final Offset base = tip - normal * AstrSpace.f13;
     canvas
