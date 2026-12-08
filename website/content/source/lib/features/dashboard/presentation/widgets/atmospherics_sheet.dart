@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
-import '../../../../constants/external_urls.dart';
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_glass.dart';
 import '../../../../core/design/astr_graph.dart';
@@ -12,7 +11,6 @@ import '../../../../core/design/astr_spacing.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../../../core/engine/prime_view_calculator.dart';
 import '../../../../core/providers/observer_input_provider.dart';
-import '../../../../utils/url_utils.dart';
 import '../../../astronomy/domain/entities/astronomy_outcome.dart';
 import '../../../astronomy/domain/entities/observing_night.dart';
 import '../../../catalog/domain/entities/graph_point.dart';
@@ -62,17 +60,12 @@ import 'hourly_forecast_list.dart';
 /// and HAZE (AOD at 550 nm and what it does to the stars), each its own cell
 /// that fails alone: a missing one shows `--` with its badge, and one quiet
 /// statement under the grid says why, with Retry only when a new attempt can
-/// help. An explanation row says the AQI is for information and that the sky
-/// state uses haze, and a pressable source row names CAMS via Open-Meteo.com
-/// with the valid and updated times (AIR-05). The statement also discloses
+/// help. The statement also discloses
 /// when the verdict assumed clear air for some dark hours. Neither value
 /// reaches the legacy Darkness readout or Prime View (a documented limit,
 /// Phase 19).
 class AtmosphericsSheet extends ConsumerWidget {
-  const AtmosphericsSheet({super.key, this.openLink = openUrl});
-
-  /// Opens the attribution link. A seam for tests; the app uses [openUrl].
-  final Future<bool> Function(Uri) openLink;
+  const AtmosphericsSheet({super.key});
 
   // graphs.mdx: the darkness bar maps 17 to 22 mag/arcsec².
   static const double _darkMin = 17;
@@ -237,27 +230,6 @@ class AtmosphericsSheet extends ConsumerWidget {
                 detail: AirQualityWords.hazeDetail(aod),
                 state: airShown);
 
-    // The attribution row, only beside a displayed air-quality value.
-    AstrListRow? source;
-    if (observer != null && aq != null && (aqi != null || aod != null)) {
-      final String? valid = AirQualityWords.validLabel(observer.location, aq.hourStart, observer.selectedDate);
-      final String? updated = aq.fetchedAt == null ? null : AirQualityWords.updatedLabel(observer.location, aq.fetchedAt!, clock);
-      source = AstrListRow(
-        title: 'Air quality data',
-        subtitle: <String>[
-          'CAMS via Open-Meteo.com',
-          if (valid != null) 'Valid $valid',
-          if (updated != null) 'Updated $updated',
-        ].join(' · '),
-        subtitleMaxLines: null,
-        trailingIcon: TablerIcons.externalLink,
-        semanticLabel: 'Air quality data from CAMS via Open-Meteo.com'
-            '${valid == null ? '' : ', valid $valid'}${updated == null ? '' : ', updated $updated'}.'
-            ' Opens the Open-Meteo website.',
-        onPressed: () => unawaited(_openSource()),
-      );
-    }
-
     return AstrSheet(
       title: 'Atmospherics',
       subtitle: 'Current viewing conditions',
@@ -336,16 +308,6 @@ class AtmosphericsSheet extends ConsumerWidget {
                   AstrBusyAction(
                       label: 'Retry', icon: TablerIcons.rotate, onPressed: () => unawaited(retryAirQuality(ref))),
               ]),
-        const AstrListRow(
-          icon: TablerIcons.infoCircle,
-          tone: AstrTone.spaceGrey,
-          title: 'Air and the sky',
-          subtitle: '${AstrAqiCategory.standard} is a health index, shown for information only. '
-              'The sky state uses haze (aerosols), which dims stars and scatters moonlight. '
-              'At high sites the haze value can read too high.',
-          subtitleMaxLines: null,
-        ),
-        if (source != null) source,
         if (weather.hasError)
           AstrStatus(
               kind: AstrStatusKind.unavailable,
@@ -365,16 +327,6 @@ class AtmosphericsSheet extends ConsumerWidget {
           const AstrStatus(kind: AstrStatusKind.unavailable, title: 'Hourly forecast unavailable'),
       ],
     );
-  }
-
-  /// Opens the Open-Meteo site, the licence-required link beside the air-quality data. A link
-  /// that cannot open is not an error the screen can mend, so it is logged and left.
-  Future<void> _openSource() async {
-    try {
-      await openLink(Uri.parse(ExternalUrls.openMeteo));
-    } on Object catch (error) {
-      debugPrint('[AtmosphericsSheet] could not open the Open-Meteo site: $error');
-    }
   }
 
   /// The one note under the graph, or null when nothing is missing. Without
