@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:ionicons/ionicons.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_widgets.dart';
@@ -70,7 +70,7 @@ class HighlightsFeed extends ConsumerWidget {
         for (final TonightHighlight h in tonight.items)
           AstrHighlight(
             icon:
-                h.body == CelestialBody.moon ? Ionicons.moon : Ionicons.planet,
+                h.body == CelestialBody.moon ? TablerIcons.moon : TablerIcons.planet,
             name: h.body.displayName,
             detail: detail(h, local),
             onPressed: () => showAstrSheet<void>(

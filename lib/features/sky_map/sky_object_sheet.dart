@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:ionicons/ionicons.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../core/design/astr_feedback.dart';
 import '../../core/design/astr_glass.dart';
@@ -29,12 +29,12 @@ class SkyObjectSheet extends StatelessWidget {
   Widget build(BuildContext context) => AstrSheet(
         title: title,
         subtitle: subtitle,
-        closeIcon: Ionicons.close,
+        closeIcon: TablerIcons.x,
         onClose: () => Navigator.of(context).pop(),
         footer: onTrack == null
             ? null
             : AstrGlassButton(
-                icon: Ionicons.locate,
+                icon: TablerIcons.currentLocation,
                 label: 'Center and track',
                 onPressed: () {
                   onTrack!();

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:ionicons/ionicons.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../core/design/astr_feedback.dart';
 import '../../core/design/astr_layout.dart';
@@ -31,10 +31,10 @@ class ScaffoldWithNavBar extends ConsumerWidget {
   static const Duration _dateRange = Duration(days: 10);
 
   static const List<AstrNavTab> _tabs = <AstrNavTab>[
-    AstrNavTab(label: 'Home', icon: Ionicons.home),
-    AstrNavTab(label: 'Objects', icon: Ionicons.planet),
-    AstrNavTab(label: 'Forecast', icon: Ionicons.calendar),
-    AstrNavTab(label: 'Settings', icon: Ionicons.settings),
+    AstrNavTab(label: 'Home', icon: TablerIcons.home),
+    AstrNavTab(label: 'Objects', icon: TablerIcons.planet),
+    AstrNavTab(label: 'Forecast', icon: TablerIcons.calendar),
+    AstrNavTab(label: 'Settings', icon: TablerIcons.settings),
   ];
 
   /// Room the top bar takes under the status bar: its 34 controls and 5 above and below.
@@ -121,7 +121,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
                 last:
                     DateTime(now.year, now.month, now.day + _dateRange.inDays),
                 today: now,
-                closeIcon: Ionicons.close,
+                closeIcon: TablerIcons.x,
                 // The sheet emits the evening instant of the chosen night.
                 onSelect: (DateTime picked) {
                   ref.read(astrContextProvider.notifier).updateDate(picked);
@@ -180,9 +180,9 @@ class ScaffoldWithNavBar extends ConsumerWidget {
                   location: locationLabel(observer),
                   date: DateFormat('MMM d').format(displayedNight),
                   logo: const AssetImage('assets/icons/astr/logo.png'),
-                  locationIcon: Ionicons.location,
-                  previousIcon: Ionicons.chevron_back,
-                  nextIcon: Ionicons.chevron_forward,
+                  locationIcon: TablerIcons.mapPin,
+                  previousIcon: TablerIcons.chevronLeft,
+                  nextIcon: TablerIcons.chevronRight,
                   onLocation: () => showObserverPickerSheet<void>(
                       context: context,
                       ref: ref,
@@ -219,7 +219,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
             index,
             initialLocation: index == navigationShell.currentIndex,
           ),
-          actionIcon: Ionicons.map,
+          actionIcon: TablerIcons.map,
           actionLabel: 'Sky map',
           onAction: () => context.push<void>('/sky-map'),
         ),

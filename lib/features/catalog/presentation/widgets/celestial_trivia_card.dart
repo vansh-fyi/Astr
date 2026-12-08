@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:ionicons/ionicons.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/design/astr_feedback.dart';
@@ -137,7 +137,7 @@ class _CelestialTriviaCardState extends State<CelestialTriviaCard> {
           child: AstrGlassButton(
             label: 'Wikipedia · CC BY-SA 4.0',
             semanticLabel: 'Read the full Wikipedia article, CC BY-SA 4.0',
-            icon: Ionicons.open_outline,
+            icon: TablerIcons.externalLink,
             compact: true,
             variant: AstrButtonVariant.glass,
             onPressed: openArticle,
@@ -164,7 +164,7 @@ class _CelestialTriviaCardState extends State<CelestialTriviaCard> {
                   AstrHitTarget(
                     onPressed: _toggle,
                     child: AstrGlassTile(
-                      icon: Ionicons.information_circle_outline,
+                      icon: TablerIcons.infoCircle,
                       label: _expanded ? 'Hide trivia' : 'Show trivia',
                       selected: _expanded,
                       size: AstrTileSize.sm,

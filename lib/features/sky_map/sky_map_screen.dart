@@ -6,7 +6,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:ionicons/ionicons.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../core/design/astr_feedback.dart';
 import '../../core/design/astr_glass.dart';
@@ -314,7 +314,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
             details: Text(detail, style: AstrText.body),
             expandTrivia: true,
             footer: AstrGlassButton(
-              icon: Ionicons.locate,
+              icon: TablerIcons.currentLocation,
               label: 'Center and track',
               onPressed: () {
                 map.centerSelection();
@@ -437,7 +437,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
                 children: <Widget>[
                   Row(children: <Widget>[
                     AstrGlassTile(
-                      icon: Ionicons.chevron_back,
+                      icon: TablerIcons.chevronLeft,
                       label: 'Back to previous screen',
                       size: AstrTileSize.sm,
                       onPressed: _close,
@@ -466,9 +466,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
                     ),
                     const SizedBox(width: AstrSpace.f13),
                     AstrGlassTile(
-                      icon: map?.showArt ?? false
-                          ? Ionicons.git_network
-                          : Ionicons.git_network_outline,
+                      icon: TablerIcons.hierarchy,
                       label: 'Show constellations',
                       size: AstrTileSize.sm,
                       selected: map?.showArt ?? false,
@@ -589,7 +587,7 @@ class _SkySearchCompass extends StatelessWidget {
           AstrHitTarget(
             onPressed: onPressed,
             child: AstrGlassTile(
-              icon: Ionicons.search_outline,
+              icon: TablerIcons.search,
               label: 'Search sky map',
               round: true,
               size: AstrTileSize.sm,
@@ -668,7 +666,7 @@ class _RaisePhonePromptState extends State<_RaisePhonePrompt>
                         alignment: Alignment.center,
                         children: <Widget>[
                           Icon(
-                            Ionicons.phone_portrait_outline,
+                            TablerIcons.deviceMobile,
                             size: AstrSpace.f55,
                             color: AstrRoles.muted,
                           ),
@@ -689,7 +687,7 @@ class _RaisePhonePromptState extends State<_RaisePhonePrompt>
                               );
                             },
                             child: Icon(
-                              Ionicons.arrow_up_outline,
+                              TablerIcons.arrowUp,
                               size: AstrSpace.f34,
                               color: AstrRoles.accent,
                             ),

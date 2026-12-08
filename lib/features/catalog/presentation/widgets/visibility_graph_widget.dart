@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_glass.dart';
@@ -185,7 +186,7 @@ class _VisibilityGraphWidgetState extends ConsumerState<VisibilityGraphWidget> {
                     if (note.retry)
                       AstrBusyAction(
                           label: 'Retry',
-                          icon: CupertinoIcons.arrow_counterclockwise,
+                          icon: TablerIcons.rotate,
                           onPressed: () =>
                               retryVisibilityMoonCurve(ref, widget.objectId)),
                   ]),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:ionicons/ionicons.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_glass.dart';
 import '../../../../core/design/astr_list.dart';
@@ -21,11 +21,11 @@ Future<void> showLocationOptions(
                 subtitle:
                     '${location.latitude.toStringAsFixed(4)}, ${location.longitude.toStringAsFixed(4)}',
                 onClose: () => Navigator.pop(sheetContext),
-                closeIcon: Ionicons.close,
+                closeIcon: TablerIcons.x,
                 children: <Widget>[
                   AstrListRow(
                       title: 'Edit',
-                      icon: Ionicons.create,
+                      icon: TablerIcons.pencil,
                       onPressed: () {
                         Navigator.pop(sheetContext);
                         context.push('/settings/locations/add',
@@ -34,9 +34,7 @@ Future<void> showLocationOptions(
                   if (showPin)
                     AstrListRow(
                         title: location.isPinned ? 'Unpin' : 'Pin',
-                        icon: location.isPinned
-                            ? Ionicons.pin
-                            : Ionicons.pin_outline,
+                        icon: TablerIcons.pin,
                         onPressed: () async {
                           Navigator.pop(sheetContext);
                           try {
@@ -60,7 +58,7 @@ Future<void> showLocationOptions(
                         }),
                   AstrListRow(
                       title: 'Delete',
-                      icon: Ionicons.trash,
+                      icon: TablerIcons.trash,
                       tone: AstrTone.oxygenAirglow,
                       onPressed: () async {
                         Navigator.pop(sheetContext);

@@ -181,36 +181,35 @@ See docs/catalogue-d0-report.md for the source-by-source investigation.
 Dart and Flutter packages keep their own licences; the app shows them through Flutter's licence page.
 
 --------------------------------------------------------------------------------
-Cupertino Icons — circled-info and star glyphs
+Tabler Icons
 
-The shared web info-circle outline is extracted from the already-used cupertino_icons 1.0.8
-CupertinoIcons.ttf U+F44C, matching Flutter CupertinoIcons.info_circle. The original outline
-is centred and y-flipped into the existing 24-unit SVG registry; no new icon is drawn.
-The startup spinner star is extracted the same way from U+F822, matching Flutter
-CupertinoIcons.star_fill.
-Font SHA-256: 67c44fe9183b002e79dde7f6977e2988661c9a3e4a3c5fce968787efdbed823c
-Source: https://github.com/flutter/packages/tree/main/third_party/packages/cupertino_icons
+The web glyphs are path data from Tabler Icons 3.56.0 by Pawel Kuna (MIT). The Flutter app
+uses the same release through tabler_icons_plus 3.56.0 (publisher deveji.com, MIT). Flutter
+subsets icon fonts at build time, so only the glyphs the app references ship.
+Sources: https://github.com/tabler/tabler-icons and https://pub.dev/packages/tabler_icons_plus
 
-The MIT License (MIT)
+MIT License
 
-Copyright (c) 2016 Vladimir Kharlampidi
+Copyright (c) 2026 Deveji
+Copyright (c) 2020-2026 Paweł Kuna
 
-Permission is hereby granted, free of charge, to any person obtaining a copy of
-this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software is furnished to do so,
-subject to the following conditions:
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
-FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
-COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
-IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
-CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 Astr sky map assets
 See assets/sky_map/README.md for ESA catalogue credit, the Roman boundary table,

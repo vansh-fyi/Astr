@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:ionicons/ionicons.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 void main() {
   testWidgets('collapsed trivia fetches once and reopens a completed preview',
@@ -31,7 +31,7 @@ void main() {
       ),
     );
 
-    final Finder icon = find.byIcon(Ionicons.information_circle_outline);
+    final Finder icon = find.byIcon(TablerIcons.infoCircle);
     expect(requests, isEmpty);
     expect(find.text('Loading Wikipedia description'), findsNothing);
 

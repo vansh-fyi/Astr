@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:hive_ce/hive.dart';
-import 'package:ionicons/ionicons.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../core/design/astr_feedback.dart';
 import '../../core/design/astr_glass.dart';
@@ -54,9 +54,9 @@ class SkySearchIndex {
                   _ => 'Planet',
                 },
                 icon: switch (body) {
-                  CelestialBody.sun => Ionicons.sunny_outline,
-                  CelestialBody.moon => Ionicons.moon_outline,
-                  _ => Ionicons.planet_outline,
+                  CelestialBody.sun => TablerIcons.sun,
+                  CelestialBody.moon => TablerIcons.moon,
+                  _ => TablerIcons.planet,
                 },
                 body: body,
               ),
@@ -70,7 +70,7 @@ class SkySearchIndex {
                 id: pattern.code,
                 name: pattern.name,
                 subtitle: 'Constellation',
-                icon: Ionicons.git_network_outline,
+                icon: TablerIcons.hierarchy,
                 alias: pattern.code,
                 pattern: pattern,
                 direction: center,
@@ -81,7 +81,7 @@ class SkySearchIndex {
               name: catalogue.nameOf(star) ?? star.designation,
               subtitle:
                   catalogue.nameOf(star) == null ? 'Star' : star.designation,
-              icon: Ionicons.star_outline,
+              icon: TablerIcons.star,
               alias: star.designation,
               star: star,
               direction: star.direction,
@@ -106,9 +106,9 @@ class SkySearchIndex {
     final double? ra = object.ra;
     final double? dec = object.dec;
     final IconData? icon = switch (object.type) {
-      CelestialType.galaxy => Ionicons.planet_outline,
-      CelestialType.nebula => Ionicons.cloud_outline,
-      CelestialType.cluster => Ionicons.sparkles_outline,
+      CelestialType.galaxy => TablerIcons.planet,
+      CelestialType.nebula => TablerIcons.cloud,
+      CelestialType.cluster => TablerIcons.sparkles,
       _ => null,
     };
     if (ra == null ||
@@ -234,14 +234,14 @@ class _SkySearchSheetState extends State<SkySearchSheet> {
       child: AstrSheet(
         title: 'Search the sky',
         onClose: () => Navigator.of(context).pop(),
-        closeIcon: Ionicons.close,
+        closeIcon: TablerIcons.x,
         children: <Widget>[
           AstrGlassTextField(
             label: 'Search celestial objects',
             hintText: 'Name or catalogue ID',
-            icon: Ionicons.search_outline,
+            icon: TablerIcons.search,
             clearable: true,
-            clearIcon: Ionicons.close,
+            clearIcon: TablerIcons.x,
             onChanged: (String text) => setState(() => _query = text),
           ),
           if (empty) Text('Recents', style: AstrText.heading),
@@ -253,7 +253,7 @@ class _SkySearchSheetState extends State<SkySearchSheet> {
               icon: result.icon,
               title: result.name,
               subtitle: result.subtitle,
-              trailingIcon: Ionicons.locate_outline,
+              trailingIcon: TablerIcons.currentLocation,
               onPressed: () => Navigator.of(context).pop(result),
             ),
         ],

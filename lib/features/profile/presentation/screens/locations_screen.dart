@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:ionicons/ionicons.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_glass.dart';
 import '../../../../core/design/astr_list.dart';
@@ -23,12 +23,12 @@ class LocationsScreen extends ConsumerWidget {
         header: AstrScreenHeader(
             title: 'Locations',
             onBack: () => context.pop(),
-            backIcon: Ionicons.chevron_back,
+            backIcon: TablerIcons.chevronLeft,
             actions: <Widget>[
               AstrHitTarget(
                   onPressed: add,
                   child: AstrGlassTile(
-                      icon: Ionicons.add,
+                      icon: TablerIcons.plus,
                       label: 'Add location',
                       size: AstrTileSize.sm,
                       onPressed: add))
@@ -55,7 +55,7 @@ class LocationsScreen extends ConsumerWidget {
                           showLocationOptions(context, ref, location);
                       return AstrListRow(
                           title: location.name,
-                          icon: Ionicons.location,
+                          icon: TablerIcons.mapPin,
                           subtitle:
                               '${location.latitude.toStringAsFixed(4)}, ${location.longitude.toStringAsFixed(4)}',
                           trailing: Row(
@@ -72,7 +72,7 @@ class LocationsScreen extends ConsumerWidget {
                                 AstrHitTarget(
                                     onPressed: options,
                                     child: AstrGlassTile(
-                                        icon: Ionicons.ellipsis_horizontal,
+                                        icon: TablerIcons.dots,
                                         label: 'Options for ${location.name}',
                                         size: AstrTileSize.sm,
                                         onPressed: options))

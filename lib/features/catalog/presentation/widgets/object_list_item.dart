@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:ionicons/ionicons.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import '../../../../core/design/astr_list.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../../../core/providers/observer_input_provider.dart';
@@ -44,7 +44,7 @@ class ObjectListItem extends ConsumerWidget {
         trailing: object.magnitude == null
             ? null
             : AstrPill('Mag ${object.magnitude!.toStringAsFixed(1)}'),
-        trailingIcon: Ionicons.chevron_forward,
+        trailingIcon: TablerIcons.chevronRight,
         onPressed: onTap);
   }
 

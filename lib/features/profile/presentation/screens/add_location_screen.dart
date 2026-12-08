@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/src/either.dart';
 import 'package:go_router/go_router.dart';
-import 'package:ionicons/ionicons.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_glass.dart';
@@ -255,7 +255,7 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
           title:
               widget.locationToEdit == null ? 'Add Location' : 'Edit Location',
           onBack: () => context.pop(),
-          backIcon: Ionicons.chevron_back),
+          backIcon: TablerIcons.chevronLeft),
       body: SingleChildScrollView(
           padding: AstrScreen.scrollPadding(context),
           child: Column(
@@ -265,7 +265,7 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
                 AstrGlassTextField(
                     label: 'Search',
                     hintText: 'Search city, town, or place...',
-                    icon: Ionicons.search,
+                    icon: TablerIcons.search,
                     controller: _searchController,
                     keyboardType: TextInputType.text,
                     onChanged: _onSearchChanged),
@@ -288,7 +288,7 @@ class _AddLocationScreenState extends ConsumerState<AddLocationScreen> {
                 if (!_showManualEntry && _searchResults.isEmpty)
                   AstrGlassButton(
                       label: 'Enter coordinates manually',
-                      icon: Ionicons.create_outline,
+                      icon: TablerIcons.pencil,
                       variant: AstrButtonVariant.outline,
                       onPressed: () => setState(() => _showManualEntry = true)),
                 if (_showManualEntry) ...<Widget>[

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:ionicons/ionicons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../constants/external_urls.dart';
 import '../../../core/design/astr_glass.dart';
@@ -28,7 +28,7 @@ class ProfileScreen extends ConsumerWidget {
               AstrListRow(
                   title: 'Red Mode',
                   subtitle: 'Preserve night vision',
-                  icon: Ionicons.eye,
+                  icon: TablerIcons.eye,
                   trailing: AstrHitTarget(
                       onPressed: toggle,
                       child: AstrGlassToggle(
@@ -38,21 +38,21 @@ class ProfileScreen extends ConsumerWidget {
               const SizedBox(height: AstrSpace.f21),
               AstrListRow(
                   title: 'Locations',
-                  icon: Ionicons.location,
-                  trailingIcon: Ionicons.chevron_forward,
+                  icon: TablerIcons.mapPin,
+                  trailingIcon: TablerIcons.chevronRight,
                   onPressed: () => context.push('/settings/locations')),
               const SizedBox(height: AstrSpace.f21),
               AstrListRow(
                   title: 'Privacy Policy',
-                  icon: Ionicons.shield_checkmark_outline,
-                  trailingIcon: Ionicons.chevron_forward,
+                  icon: TablerIcons.shieldCheck,
+                  trailingIcon: TablerIcons.chevronRight,
                   onPressed: () =>
                       launchUrl(Uri.parse(ExternalUrls.privacyPolicy))),
               const SizedBox(height: AstrSpace.f8),
               AstrListRow(
                   title: 'Terms of Service',
-                  icon: Ionicons.document_text_outline,
-                  trailingIcon: Ionicons.chevron_forward,
+                  icon: TablerIcons.fileText,
+                  trailingIcon: TablerIcons.chevronRight,
                   onPressed: () =>
                       launchUrl(Uri.parse(ExternalUrls.termsOfService))),
               const SizedBox(height: AstrSpace.f21),

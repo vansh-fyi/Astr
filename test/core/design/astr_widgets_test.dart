@@ -18,9 +18,9 @@ import 'package:astr/core/design/astr_time.dart';
 import 'package:astr/core/design/astr_type.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/widgets/red_mode_overlay.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 Widget _host(Widget child, {bool still = false, double textScale = 1}) =>
     MaterialApp(
@@ -58,7 +58,7 @@ void main() {
             state: AstrCloudBarState.error,
             message: 'Weather unavailable',
             onRetry: () {}))));
-    final Finder icon = find.byIcon(CupertinoIcons.info_circle);
+    final Finder icon = find.byIcon(TablerIcons.infoCircle);
     expect(icon, findsOneWidget);
     expect(tester.getSize(icon), const Size.square(AstrSpace.f13));
     expect(
@@ -274,7 +274,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('Unavailable'), findsOneWidget);
         expect(find.text('Weather unavailable'), findsNothing);
-        expect(find.byIcon(CupertinoIcons.info_circle), findsNothing);
+        expect(find.byIcon(TablerIcons.infoCircle), findsNothing);
         expect(find.text('Retry'), findsNothing);
         final Finder tile = find.byType(AstrGlassTile);
         expect(tile, findsOneWidget);
@@ -345,7 +345,7 @@ void main() {
       expect(find.byType(AstrGlassTile), findsNothing);
       expect(find.byType(AstrPressable), findsNothing);
       expect(find.bySemanticsLabel(RegExp('Retry')), findsNothing);
-      expect(find.byIcon(CupertinoIcons.info_circle), findsNothing);
+      expect(find.byIcon(TablerIcons.infoCircle), findsNothing);
       final Rect card = tester.getRect(find.byType(AstrCloudBar));
       expect(tester.getRect(find.text('Unavailable')).right,
           card.right - inset);
@@ -468,7 +468,7 @@ void main() {
           message: 'Weather unavailable',
           onRetry: () {})));
       expect(find.text('Weather unavailable'), findsOneWidget);
-      expect(find.byIcon(CupertinoIcons.info_circle), findsOneWidget);
+      expect(find.byIcon(TablerIcons.infoCircle), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
       expect(find.byType(AstrGlassTile), findsNothing);
       expect(find.text('Unavailable'), findsNothing);
@@ -798,7 +798,7 @@ void main() {
       final SemanticsHandle semantics = tester.ensureSemantics();
       await tester.pumpWidget(_host(const AstrPill('Moonset unavailable today', quiet: true, info: true)));
       final Finder mark = find.descendant(of: find.byType(AstrPill), matching: find.byType(Icon));
-      expect(tester.widget<Icon>(mark).icon, CupertinoIcons.info_circle);
+      expect(tester.widget<Icon>(mark).icon, TablerIcons.infoCircle);
       expect(tester.widget<Icon>(mark).size, AstrSpace.f13);
       expect(tester.widget<Icon>(mark).color, AstrRoles.muted, reason: "the mark takes the text's colour");
       expect(tester.getTopRight(mark).dx, lessThan(tester.getTopLeft(find.text('Moonset unavailable today')).dx),
@@ -1497,7 +1497,7 @@ void main() {
       expect(presses, 1);
       expect(tester.getSize(find.byType(AstrGlassButton)).width, greaterThanOrEqualTo(AstrSpace.f89));
       await tester.pumpWidget(_host(AstrBusyAction(
-          label: 'Retry', icon: CupertinoIcons.arrow_counterclockwise, onPressed: () => presses++)));
+          label: 'Retry', icon: TablerIcons.rotate, onPressed: () => presses++)));
       expect(find.text('Retry'), findsNothing, reason: 'an icon, named Retry');
       expect(tester.getSize(find.byType(AstrGlassTile)), const Size(AstrSpace.f34, AstrSpace.f34));
       expect(tester.getSize(find.byType(AstrBusyAction)), const Size(AstrSize.touchTarget, AstrSize.touchTarget));
@@ -1575,7 +1575,7 @@ void main() {
     testWidgets('the documented gaps and the track stay as they were when wrapped',
         (WidgetTester tester) async {
       await pumpBar(tester, AstrLayout.w233, retry: () {});
-      final Finder icon = find.byIcon(CupertinoIcons.info_circle);
+      final Finder icon = find.byIcon(TablerIcons.infoCircle);
       expect(tester.getSize(icon), const Size.square(AstrSpace.f13));
       expect(tester.getTopLeft(find.text('Weather unavailable')).dx - tester.getTopRight(icon).dx,
           AstrSpace.f8);
