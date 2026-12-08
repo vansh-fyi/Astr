@@ -55,6 +55,7 @@ final Provider<CachedAirQualityRepository> airQualityRepositoryProvider =
     },
   );
   ref.onDispose(repository.dispose);
+  // ignore: cascade_invocations
   ref.listen<AsyncValue<AstrContext>>(astrContextProvider, (AsyncValue<AstrContext>? previous, AsyncValue<AstrContext> next) {
     final GeoLocation? location = next.asData?.value.location;
     final GeoLocation? old = previous?.asData?.value.location;
@@ -137,13 +138,47 @@ class AirQualityEligibility {
     required DateTime now,
     (DateTime, DateTime)? supported,
   }) {
-    return (null, null);
+    const AirQualityUnavailableFailure unsupported = AirQualityUnavailableFailure(
+      unsupported: true,
+      retryable: false,
+      message: 'Air quality is not available for this time or place.',
+    );
+    const AirQualityUnavailableFailure recoverable = AirQualityUnavailableFailure(
+      message: 'Air quality is not available for this hour yet.',
+    );
+    final DateTime t = instant.toUtc();
+    if (supported != null && (t.isBefore(supported.$1) || !t.isBefore(supported.$2))) {
+      return (null, unsupported);
+    }
+    if (envelope.reason == FailureReason.unsupportedRequest ||
+        envelope.availability == Availability.missingCoverage ||
+        envelope.availability == Availability.confirmedAbsence) {
+      return (null, unsupported);
+    }
+    final AirQualityForecast? forecast = envelope.payload;
+    if (forecast == null) return (null, recoverable);
+    final AirQualityHour? hour = CachedAirQualityRepository.hourAt(forecast, t);
+    if (hour == null || (hour.usAqi == null && hour.aod550 == null)) return (null, recoverable);
+    final DateTime? fetchedAt = envelope.provenance?.fetchedAt;
+    final bool old = fetchedAt == null ||
+        now.toUtc().difference(fetchedAt).isNegative ||
+        now.toUtc().difference(fetchedAt) >= CachedAirQualityRepository.staleAfter;
+    return (
+      AirQualityReading(
+        hourStart: hour.time,
+        usAqi: hour.usAqi,
+        aod550: hour.aod550,
+        fetchedAt: fetchedAt,
+        stale: envelope.availability == Availability.stale || old,
+      ),
+      null,
+    );
   }
 
   /// The AOD for the hour holding [instant], for the sky verdict; null when the hour or the field is
   /// missing (the verdict then defaults and discloses it, D-05).
   static double? aod550At(AirQualityForecast? forecast, DateTime instant) =>
-      null;
+      CachedAirQualityRepository.hourAt(forecast, instant)?.aod550;
 }
 
 /// The air quality hour's identity: the place and the UTC hour of the selected time. Minute ticks and
@@ -189,13 +224,21 @@ final StateProvider<bool> airQualityRetryingProvider = StateProvider<bool>((Ref 
 /// other key is pending in the same frame, so one place's reading never appears under another.
 final Provider<CurrentInput<AirQualityReading>> airQualityInputStateProvider =
     Provider<CurrentInput<AirQualityReading>>((Ref ref) {
-  return const CurrentInput<AirQualityReading>.pending(null);
+  final ObserverInputKey? key = ref.watch(airQualityInputKeyProvider);
+  final AsyncValue<CurrentInput<AirQualityReading>> result = ref.watch(airQualityInputResultProvider);
+  final bool retrying = ref.watch(airQualityRetryingProvider);
+  if ((result.isLoading || retrying) && !(result.valueOrNull?.hasValue ?? false)) {
+    return CurrentInput<AirQualityReading>.pending(key);
+  }
+  return settledForKey(result, key);
 });
 
 /// Whether Retry can help [input]. No `InputLimit` exists for air quality, so [CurrentInput.retryable]
 /// cannot say it: an unsupported failure is not retryable, any other error is.
 bool airQualityCanRetry(CurrentInput<AirQualityReading> input) {
-  return false;
+  if (!input.hasError) return false;
+  final Object? error = input.error;
+  return error is! AirQualityUnavailableFailure || error.retryable;
 }
 
 /// The user's Retry for a failed hour. See [retryAirQualityIn].
@@ -206,4 +249,21 @@ Future<void> retryAirQuality(WidgetRef ref) =>
 /// Retry is already running. The state draws its Loading variant until the new result settles. An
 /// explicit refresh skips only a transport wait, never a provider-side backoff, and never the 3 hour
 /// due gate.
-Future<void> retryAirQualityIn(ProviderContainer container) async {}
+Future<void> retryAirQualityIn(ProviderContainer container) async {
+  if (container.read(airQualityInputResultProvider).isLoading) return;
+  if (container.read(airQualityRetryingProvider)) return;
+  final AstrContext? context = container.read(astrContextProvider).asData?.value;
+  if (context == null) return;
+  final StateController<bool> retrying = container.read(airQualityRetryingProvider.notifier)..state = true;
+  try {
+    await container.read(airQualityRepositoryProvider).refreshLocation(context.location, explicit: true);
+    container
+      ..invalidate(airQualityForecastProvider)
+      ..invalidate(airQualityInputResultProvider);
+    await container.read(airQualityInputResultProvider.future);
+  } on Object {
+    // The state shows the failure; Retry never throws into the screen.
+  } finally {
+    retrying.state = false;
+  }
+}

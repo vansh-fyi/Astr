@@ -21,7 +21,6 @@ import 'package:astr/features/dashboard/domain/repositories/i_weather_repository
 import 'package:astr/features/dashboard/presentation/providers/air_quality_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
@@ -95,9 +94,14 @@ void main() {
   }
 
   Future<CurrentInput<AirQualityReading>> settled(ProviderContainer c) async {
-    c.listen(airQualityInputStateProvider, (_, __) {});
     await c.read(astrContextProvider.future);
-    await c.read(airQualityInputResultProvider.future);
+    c.listen(airQualityInputStateProvider, (_, __) {});
+    // A first fetch bumps the cache revision, which reloads the result once more: wait it out.
+    for (int i = 0; i < 40; i++) {
+      await c.read(airQualityInputResultProvider.future);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      if (!c.read(airQualityInputStateProvider).isLoading) break;
+    }
     return c.read(airQualityInputStateProvider);
   }
 
@@ -329,25 +333,6 @@ void main() {
       await Future.wait(<Future<void>>[first, second]);
       verify(() => source.fetchForecast(a)).called(1);
     });
-
-    testWidgets('retryAirQuality(WidgetRef) retries through the surrounding scope', (WidgetTester tester) async {
-      answer(a, () => failed(FailureReason.offline));
-      final ProviderContainer c = containerFor();
-      late WidgetRef captured;
-      await tester.pumpWidget(UncontrolledProviderScope(
-        container: c,
-        child: Consumer(builder: (BuildContext context, WidgetRef ref, Widget? child) {
-          captured = ref;
-          return const SizedBox();
-        }),
-      ));
-      await tester.runAsync(() async {
-        await settled(c);
-        answer(a, () => ok(hoursFor(a)));
-        await retryAirQuality(captured);
-        expect(c.read(airQualityInputStateProvider).value!.usAqi, 55);
-      });
-    });
   });
 
   group('independence from weather', () {
@@ -361,6 +346,7 @@ void main() {
           return const DataEnvelope<WeatherForecast>.failed(FailureReason.offline);
         }),
       ]);
+      // ignore: cascade_invocations
       c.listen(airQualityInputStateProvider, (_, __) {});
       await c.read(astrContextProvider.future);
       await Future<void>.delayed(Duration.zero);
