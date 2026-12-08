@@ -21,6 +21,93 @@ enum AstrDataState { data, stale, loading, unavailable }
 /// The cloud bar's states (`state` on `AppCloudBar`).
 enum AstrCloudBarState { data, loading, error }
 
+/// The six US AQI categories (`aqiCategory` on the web), the one owner of the
+/// band table, the labels, the tones and the standard's name. The bands are
+/// AirNow's: Good 0 to 50, Moderate 51 to 100, Unhealthy for Sensitive Groups
+/// 101 to 150, Unhealthy 151 to 200, Very Unhealthy 201 to 300 and Hazardous
+/// 301 and above (see https://www.airnow.gov/aqi/aqi-basics/). It lives in the
+/// design system because the mirrored design files cannot import from
+/// `lib/features`.
+///
+/// The [tone] is supplementary: the number, the named [standard] and the
+/// [label] (spoken) carry the meaning, so the tint survives the red overlay.
+/// Tones are named by colour: aurora green, sodium airglow and oxygen airglow.
+enum AstrAqiCategory {
+  good,
+  moderate,
+  sensitive,
+  unhealthy,
+  veryUnhealthy,
+  hazardous;
+
+  /// The name of the standard, drawn in the badge and read in prose (D-01).
+  static const String standard = 'US AQI';
+
+  /// The category of a US AQI value; a value below 0 is [good].
+  static AstrAqiCategory fromUsAqi(int value) {
+    if (value <= 50) return AstrAqiCategory.good;
+    if (value <= 100) return AstrAqiCategory.moderate;
+    if (value <= 150) return AstrAqiCategory.sensitive;
+    if (value <= 200) return AstrAqiCategory.unhealthy;
+    if (value <= 300) return AstrAqiCategory.veryUnhealthy;
+    return AstrAqiCategory.hazardous;
+  }
+
+  /// The full AirNow name.
+  String get label => switch (this) {
+        AstrAqiCategory.good => 'Good',
+        AstrAqiCategory.moderate => 'Moderate',
+        AstrAqiCategory.sensitive => 'Unhealthy for Sensitive Groups',
+        AstrAqiCategory.unhealthy => 'Unhealthy',
+        AstrAqiCategory.veryUnhealthy => 'Very Unhealthy',
+        AstrAqiCategory.hazardous => 'Hazardous',
+      };
+
+  /// The tone of the badge, one of the three a toned [AstrPill] may carry
+  /// besides deep space.
+  AstrTone get tone => switch (this) {
+        AstrAqiCategory.good => AstrTone.auroraGreen,
+        AstrAqiCategory.moderate || AstrAqiCategory.sensitive => AstrTone.sodiumAirglow,
+        AstrAqiCategory.unhealthy || AstrAqiCategory.veryUnhealthy || AstrAqiCategory.hazardous =>
+          AstrTone.oxygenAirglow,
+      };
+}
+
+/// The AQI foot of [AstrCloudBar] (`aqi` on `AppCloudBar`). Its [state] is its
+/// own, independent of [AstrCloudBarState]: the foot reads the same in every
+/// cloud state. [value] (US AQI, 0 to 500) is required for
+/// [AstrDataState.data] and [AstrDataState.stale] and ignored otherwise.
+@immutable
+class AstrCloudAqi {
+  const AstrCloudAqi({
+    required this.state,
+    this.value,
+    this.note,
+    this.onRetry,
+    this.retryBusy = false,
+  }) : assert(
+          (state != AstrDataState.data && state != AstrDataState.stale) || value != null,
+          'A data or stale AQI needs a value',
+        );
+
+  final AstrDataState state;
+
+  /// US AQI, 0 to 500.
+  final int? value;
+
+  /// The one info pill under the badge (stale or unavailable); null draws
+  /// none. Not drawn while loading.
+  final String? note;
+
+  /// The tiny Retry icon beside the note, only for a recoverable failure;
+  /// null draws no Retry. Shown only with the note.
+  final VoidCallback? onRetry;
+
+  /// The Retry is running: the foot draws exactly its loading form, with no
+  /// note and no Retry, so it cannot be pressed twice.
+  final bool retryBusy;
+}
+
 /// The shape of the loading mark (`shape` on `AppSpinner`).
 enum AstrSpinnerShape {
   /// The ordinary loading mark: a 13 ring with a gap.
@@ -257,6 +344,7 @@ class AstrCloudBar extends StatelessWidget {
     this.message,
     this.onRetry,
     this.compact = false,
+    this.aqi,
   });
 
   /// Cloud cover in percent, 0 to 100.
@@ -273,6 +361,12 @@ class AstrCloudBar extends StatelessWidget {
   /// supplied [message] is ignored) and Retry is the icon tile. Only the error
   /// state differs.
   final bool compact;
+
+  /// The US AQI foot under the track, leading-aligned, in its own states
+  /// (see [AstrCloudAqi]). Null draws no foot, and the bar is exactly what it
+  /// was. The percentage, the track, the head and the error group keep their
+  /// meaning in every case.
+  final AstrCloudAqi? aqi;
 
   @override
   Widget build(BuildContext context) {
@@ -354,8 +448,89 @@ class AstrCloudBar extends StatelessWidget {
                     ),
             ),
           ),
+          if (aqi case final AstrCloudAqi foot) ...<Widget>[
+            const SizedBox(height: AstrSpace.f8),
+            Align(alignment: AlignmentDirectional.centerStart, child: _AstrCloudAqiFoot(aqi: foot)),
+          ],
         ],
       ),
+    );
+  }
+}
+
+/// The AQI foot (`.app-cloudbar-aqi`): row 1 is the badge, row 2 the note and
+/// its Retry, [AstrSpace.f5] under it. The badge never wraps and never shrinks
+/// (it is a value); the note pill wraps and grows rather than clipping.
+///
+/// data and stale: a toned [AstrPill] of the standard and the value, the tone
+/// from [AstrAqiCategory], read as "US AQI 42, Good". loading (and a running
+/// Retry): a quiet pill of the standard and the shared [AstrSpinner], one
+/// node reading "US AQI loading", as tall as the data badge. unavailable: a
+/// quiet "US AQI --" read as "US AQI unavailable". The cell shows `--`, never
+/// the word Unavailable.
+class _AstrCloudAqiFoot extends StatelessWidget {
+  const _AstrCloudAqiFoot({required this.aqi});
+
+  final AstrCloudAqi aqi;
+
+  @override
+  Widget build(BuildContext context) {
+    // A running Retry is the loading form, exactly: no second busy look.
+    final bool loading = aqi.state == AstrDataState.loading || aqi.retryBusy;
+    final int? value = aqi.value;
+    final bool known = !loading && value != null && (aqi.state == AstrDataState.data || aqi.state == AstrDataState.stale);
+    final String? note = loading ? null : aqi.note;
+    final Widget badge;
+    if (loading) {
+      badge = Semantics(
+        container: true,
+        label: '${AstrAqiCategory.standard} loading',
+        excludeSemantics: true,
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: AstrSpace.f8,
+          children: <Widget>[
+            AstrPill(AstrAqiCategory.standard, quiet: true),
+            AstrSpinner(),
+          ],
+        ),
+      );
+    } else if (known) {
+      final AstrAqiCategory category = AstrAqiCategory.fromUsAqi(value);
+      badge = AstrPill(
+        '${AstrAqiCategory.standard} $value',
+        tone: category.tone,
+        spoken: '${AstrAqiCategory.standard} $value, ${category.label}',
+      );
+    } else {
+      badge = const AstrPill(
+        '${AstrAqiCategory.standard} --',
+        quiet: true,
+        spoken: '${AstrAqiCategory.standard} unavailable',
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      spacing: AstrSpace.f5,
+      children: <Widget>[
+        Wrap(
+          spacing: AstrSpace.f8,
+          runSpacing: AstrSpace.f5,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[badge],
+        ),
+        if (note != null)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: AstrSpace.f5,
+            children: <Widget>[
+              Flexible(child: AstrPill(note, quiet: true, info: true)),
+              if (aqi.onRetry case final VoidCallback retry)
+                AstrBusyAction(label: 'Retry', icon: TablerIcons.rotate, onPressed: retry),
+            ],
+          ),
+      ],
     );
   }
 }
@@ -1208,6 +1383,7 @@ class AstrConditionsCard extends StatelessWidget {
     this.cloudState = AstrCloudBarState.data,
     this.cloudMessage,
     this.onCloudRetry,
+    this.aqi,
     this.sunrise,
     this.sunset,
     this.moonrise,
@@ -1227,6 +1403,9 @@ class AstrConditionsCard extends StatelessWidget {
   final AstrCloudBarState cloudState;
   final String? cloudMessage;
   final VoidCallback? onCloudRetry;
+
+  /// The US AQI foot, passed to the cloud bar as is; null draws none.
+  final AstrCloudAqi? aqi;
   final AstrTimeValue? sunrise;
   final AstrTimeValue? sunset;
   final AstrTimeValue? moonrise;
@@ -1269,7 +1448,7 @@ class AstrConditionsCard extends StatelessWidget {
             AstrGlassButton(label: 'Explore', compact: true, onPressed: onExplore),
           ],
         ),
-        AstrCloudBar(value: cloud, state: cloudState, message: cloudMessage, onRetry: onCloudRetry),
+        AstrCloudBar(value: cloud, state: cloudState, message: cloudMessage, onRetry: onCloudRetry, aqi: aqi),
         AstrEventTimes(
           sunrise: sunrise,
           sunset: sunset,

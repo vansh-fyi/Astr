@@ -5,24 +5,97 @@ import "./app-ui.css";
 import { AppButton, AppIconTile, Glyph, type GlyphName } from "./app-icons";
 import { AppSpinner, AppPill, AppRatingBars } from "./app-foundations";
 import { AppBusyAction, AppStatus } from "./app-feedback";
-import { TIME } from "./tokens";
+import { TIME, type PillTone } from "./tokens";
 
 /** The dark app surface that every widget sits on. */
 export function AppStage({ children, column }: { children: ReactNode; column?: boolean }) {
   return <div className={`app-ui app-stage${column ? " is-column" : ""}`}>{children}</div>;
 }
 
+/** The one place the air-quality standard is named (D-01); the badge, the cells and the docs read it from here. */
+export const AQI_STANDARD = "US AQI";
+
+/** The six US AQI categories (AirNow bands), in order. `AstrAqiCategory` is the Flutter twin. */
+export type AqiCategoryKey = "good" | "moderate" | "sensitive" | "unhealthy" | "veryUnhealthy" | "hazardous";
+
+/**
+ * The one owner of the US AQI band table, its labels and its tones (AirNow, 2024 breakpoints): Good 0 to 50, Moderate
+ * 51 to 100, Unhealthy for Sensitive Groups 101 to 150, Unhealthy 151 to 200, Very Unhealthy 201 to 300, Hazardous 301
+ * and above. A value below 0 is Good. The tone is supplementary: the number, the named standard and (spoken) the
+ * category carry the meaning, so the tint survives the red overlay.
+ */
+export function aqiCategory(value: number): { key: AqiCategoryKey; label: string; tone: PillTone } {
+  const v = Math.round(value);
+  if (v <= 50) return { key: "good", label: "Good", tone: "aurora-green" };
+  if (v <= 100) return { key: "moderate", label: "Moderate", tone: "sodium-airglow" };
+  if (v <= 150) return { key: "sensitive", label: "Unhealthy for Sensitive Groups", tone: "sodium-airglow" };
+  if (v <= 200) return { key: "unhealthy", label: "Unhealthy", tone: "oxygen-airglow" };
+  if (v <= 300) return { key: "veryUnhealthy", label: "Very Unhealthy", tone: "oxygen-airglow" };
+  return { key: "hazardous", label: "Hazardous", tone: "oxygen-airglow" };
+}
+
+/**
+ * The AQI foot of the cloud bar (`AstrCloudAqi`). It follows its own state, independent of the cloud bar's: `data` and
+ * `stale` need a `value`; `loading` and `unavailable` ignore it.
+ */
+export type AppCloudAqi = {
+  state: AppDataState;
+  /** US AQI, 0 to 500. Required for data and stale. */
+  value?: number;
+  /** The one info pill under the badge (stale or unavailable). None when absent. */
+  note?: string;
+  /** The tiny Retry icon beside the note, only for a recoverable failure. */
+  onRetry?: () => void;
+  /** The Retry is running: the foot draws exactly its loading form, with no note and no Retry. */
+  retryBusy?: boolean;
+};
+
+/** Row 1 is the badge, row 2 the note and its Retry. The badge never wraps; the note wraps and grows. */
+function AppCloudAqiFoot({ aqi }: { aqi: AppCloudAqi }) {
+  const noteId = useId();
+  // A running Retry is the loading form, exactly: no second busy look.
+  const loading = aqi.state === "loading" || aqi.retryBusy === true;
+  const known = !loading && (aqi.state === "data" || aqi.state === "stale") && aqi.value !== undefined;
+  const category = known ? aqiCategory(aqi.value!) : undefined;
+  const shownNote = !loading ? aqi.note : undefined;
+  return (
+    <div className="app-cloudbar-aqi">
+      <div className="app-cloudbar-aqi-badge">
+        {loading ? (
+          <span className="app-cloudbar-aqi-loading" role="status" aria-label={`${AQI_STANDARD} loading`}>
+            <span aria-hidden="true"><AppPill text={AQI_STANDARD} quiet /></span>
+            <span aria-hidden="true"><AppSpinner /></span>
+          </span>
+        ) : category ? (
+          <AppPill text={`${AQI_STANDARD} ${Math.round(aqi.value!)}`} tone={category.tone} spoken={`${AQI_STANDARD} ${Math.round(aqi.value!)}, ${category.label}`} />
+        ) : (
+          <AppPill text={`${AQI_STANDARD} --`} quiet spoken={`${AQI_STANDARD} unavailable`} />
+        )}
+      </div>
+      {shownNote && (
+        <div className="app-cloudbar-aqi-note">
+          <AppPill id={noteId} text={shownNote} quiet info />
+          {aqi.onRetry && <AppBusyAction label="Retry" icon="replay" onClick={aqi.onRetry} describedBy={noteId} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * CloudBar from cloud_bar.dart: label, percentage, and an 8 dp track with the glowing fill.
  * In the error state Retry is drawn only when `onRetry` is supplied: without a callback the message stands alone.
+ * `aqi` adds the air-quality foot under the track, leading-aligned, in its own states; without it the bar is unchanged.
  */
-export function AppCloudBar({ value, state = "data", message, onRetry, compact = false }: {
+export function AppCloudBar({ value, state = "data", message, onRetry, compact = false, aqi }: {
   value: number | null;
   state?: "data" | "loading" | "error";
   message?: string;
   onRetry?: () => void;
   /** The short form for a narrow column (a proposal, mirrored in Flutter as `AstrCloudBar` compact): the error says just "Unavailable" and Retry is the icon tile, so the group fits beside the label. */
   compact?: boolean;
+  /** The US AQI foot (`AstrCloudAqi`). It reads the same in every cloud state; the cloud percentage and track keep their meaning. */
+  aqi?: AppCloudAqi;
 }) {
   return (
     <div className={`app-ui app-cloudbar${compact ? " is-compact" : ""}`}>
@@ -40,6 +113,7 @@ export function AppCloudBar({ value, state = "data", message, onRetry, compact =
       <div className={`app-cloudbar-track${state === "error" ? " is-unavailable" : ""}`}>
         {state === "data" && value !== null && <div className="app-cloudbar-fill" style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />}
       </div>
+      {aqi && <AppCloudAqiFoot aqi={aqi} />}
     </div>
   );
 }
@@ -404,6 +478,7 @@ export function AppConditionsCard({
   cloudState = "data",
   cloudMessage,
   onCloudRetry,
+  aqi,
   times = SAMPLE_TIMES,
   timesState = "data",
   timesNote,
@@ -416,6 +491,8 @@ export function AppConditionsCard({
   cloudState?: "data" | "loading" | "error";
   cloudMessage?: string;
   onCloudRetry?: () => void;
+  /** The US AQI foot, passed to the cloud bar as is (`AstrCloudAqi`). Null or absent draws none. */
+  aqi?: AppCloudAqi;
   times?: AppEventTimesValues;
   /** All four cells at once: loading while the day's times are calculated. Data shows each cell's value. */
   timesState?: "data" | "loading";
@@ -435,7 +512,7 @@ export function AppConditionsCard({
         </div>
         <AppButton size="sm">Explore</AppButton>
       </div>
-      <AppCloudBar value={cloud} state={cloudState} message={cloudMessage} onRetry={onCloudRetry} />
+      <AppCloudBar value={cloud} state={cloudState} message={cloudMessage} onRetry={onCloudRetry} aqi={aqi} />
       <AppEventTimes times={times} state={timesState} note={timesNote} onRetry={onTimesRetry} retryBusy={timesRetryBusy} />
     </div>
   );

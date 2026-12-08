@@ -148,6 +148,14 @@
 .app-cloudbar.is-compact .app-cloudbar-head > .app-label-md { flex: none; white-space: nowrap; }
 .app-cloudbar.is-compact .app-cloudbar-problem { flex-wrap: nowrap; gap: var(--spacing-f5); }
 .app-cloudbar.is-compact .app-cloudbar-message > svg { display: none; }
+/* The AQI foot (an optional aqi on the cloud bar): its own block under the track, leading-aligned, f8 from the track. Row 1 is the badge, which never wraps or shrinks; row 2 is the note and its tiny Retry, f5 under it. */
+.app-cloudbar-aqi { display: flex; flex-direction: column; align-items: flex-start; gap: var(--spacing-f5); margin-top: var(--spacing-f8); min-width: 0; }
+.app-cloudbar-aqi-badge { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-f5) var(--spacing-f8); }
+.app-cloudbar-aqi-badge .app-zone-pill { flex: none; white-space: nowrap; }
+.app-cloudbar-aqi-loading { display: inline-flex; align-items: center; gap: var(--spacing-f8); }
+.app-cloudbar-aqi-note { display: flex; align-items: center; gap: var(--spacing-f5); min-width: 0; max-width: 100%; }
+.app-cloudbar-aqi-note > .app-zone-pill { flex: 0 1 auto; min-width: 0; }
+.app-cloudbar-aqi-note > .app-busy-action { flex: none; }
 .app-cloudbar-retry { position: relative; display: inline; font: inherit; font-size: var(--text-s-1); line-height: var(--text-s-1--line-height); letter-spacing: var(--text-s-1--letter-spacing); color: var(--c-text); text-decoration: underline; padding: 0; border: none; background: transparent; cursor: pointer; }
 .app-cloudbar-retry::after { content: ""; position: absolute; top: 50%; left: 50%; width: 100%; height: 100%; min-width: var(--spacing-f55); min-height: var(--spacing-f55); transform: translate(-50%, -50%); }
 .app-cloudbar-retry:enabled:hover { text-decoration-thickness: var(--spacing-f2); }
