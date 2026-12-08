@@ -1,0 +1,1 @@
+t5 COMMITTED 9e93209 (fvd 5/6). next: task 6 (Timing lines spinner/toast/dialog/status; adoption list for pressable/sheet/screen; gate-6; final screenshots; SUMMARY)

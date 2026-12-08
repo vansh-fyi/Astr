@@ -8,7 +8,7 @@
 
 Home cloud cover projects a captured scientific input key before showing retained values. `ObserverInputKey` distinguishes coordinates, model, optional UTC instant/interval and object identity; irrelevant display names and selection generations are not scientific inputs. Hourly weather uses its UTC hour, so ordinary minute ticks do not reset the value. `CurrentInput<T>` separates pending, ready and failed presentation from repository envelopes: another key is pending immediately, while a matching valid value stays visible during a quiet refresh. Unknown cloud is null, never a synthetic zero. The remaining consumers were integrated by plans 10-08 to 10-11, in the sections below.
 
-Prepared 2026-10-11. Specifies the agreed behaviour in [next steps](next-steps.md); this document defines interfaces and invariants. The sections marked Phase 10 describe what is now implemented; the rest remain the target, not a claim of completion. Website guidelines remain authoritative for all presentation. Numerical performance limits remain in the catalogue measurement gate.
+Prepared 2026-10-11. This document defines interfaces and invariants for the agreed behaviour in [next steps](next-steps.md). Implementation status is recorded with each delivered contract, including the [Sky Map](#sky-map-runtime). Website guidelines remain authoritative for all presentation. Numerical performance limits remain in the catalogue measurement gate.
 
 **Implementation status at pause (historical, 2026-10-11):** partial R2/R3 implementation has a passing automated checkpoint (537 tests, 29 skipped); background refresh is deferred to keep cache writes in the foreground; this contract remains the target, not a claim of completion. See [session handoff](session-handoff.md) for gaps and verification.
 
@@ -172,15 +172,16 @@ and behind routes covering the navigation shell. The place-recovery host shares
 the dialog queue with the
 GPS-off reminder, so only one is open and the reminder waits (the shell does not
 count as current under a dialog). The shell no longer draws inline status text for
-this state, so nothing overlaps the Home cards. The only entry points to an
-explicit current-location attempt are now Home pull-to-refresh, this dialog's
-**Try again**, and the reset after deleting the selected place.
+this state, so nothing overlaps the Home cards. An explicit current-location
+attempt can start from Home pull-to-refresh on a device or last-known selection,
+this dialog's **Try again**, the reset after deleting the selected place, or the
+location sheet's **Current Location** row when it requests a fresh fix.
 
 Copy superseded for these surfaces by the owner's UAT words: the Phase 10 copy-table
 rows **Use last-known location** (now **Choose last known Location**) and
-**Use current location** (the sheet no longer has the action; **Try again** in the
-dialog); the sheet's former row **Add location manually** is now the footer's
-**Enter location manually**.
+**Use current location** (now **Current Location** in the sheet and **Try again**
+in the recovery dialog). The sheet's former row **Add location manually** is now
+the footer's **Enter location manually**.
 Failure titles and details are unchanged.
 
 One app-wide observer selection serves Home, Forecast and object detail. A resolved selection contains coordinates, elevation with provenance, IANA timezone, selection origin, current-time/manual-time mode, selected UTC instant, civil observing date and the corresponding UTC observing interval. Preserve instants as instants; never reconstruct date fields to pretend a timezone conversion occurred. Night interval calculation uses the science specification, including no-darkness and polar cases.
@@ -384,6 +385,14 @@ Tests: `test/features/catalog/domain/identity/object_id_test.dart`, `namespaced_
 | Search responses | Query mode, namespace/family, normalised query, source/release, cursor | Bounded transient cache; incomplete/failing responses never become successful misses | Clear on source/index version change; stale query generations cannot overwrite current results |
 
 Saved locations and saved references are metadata, not implicit permission to pin fetched object payloads. Bundled assets and installed packs are independently owned. Background refresh never updates visit/Recents ordering. All writes check the relevant ownership generation, even if the network request began while the object/location was eligible.
+
+## Sky Map runtime
+
+**Implemented 2026-12-08.** The map uses the shared `AstronomyObserverSite` and current UTC for its live sky frame. Supported solar-system positions come from the qualified astronomy engine. A site change or loss clears the body layer, and requests from a previous site generation cannot repopulate it. Android and iOS provide north-referenced attitude through `astr/sky_orientation` when supported. `SkyMotion` predicts between attitude updates from gyroscope samples and gradually corrects drift. Manual pan and zoom remain available if phone pointing is unavailable. See [the screen](../lib/features/sky_map/sky_map_screen.dart) and [motion estimator](../lib/features/sky_map/sky_motion.dart).
+
+The map owns its bundled Hipparcos viewport and supplements it at a field of view of 2° or narrower with Gaia DR3 order-6 tiles, limited to 430 rows per tile in G magnitude 11.5–15.5. The map's on-device Hive store retains up to 128 raw tile responses. A failed fetch leaves the bundled map and any usable cached tiles available. Sky Map Recents store up to 10 unique target IDs in `sky_map_recent_targets` and have their own lifecycle. The Wikipedia card fetches on expansion and retains successful summaries in memory. See [Gaia tile loading](../lib/features/sky_map/gaia_sky_tiles.dart), [map search](../lib/features/sky_map/sky_search.dart) and [the shared trivia card](../lib/features/catalog/presentation/widgets/celestial_trivia_card.dart).
+
+Focused fixtures cover synthetic full turns and compass jumps, viewport projection and picking, asset rendering, Gaia cache reload and search history. Physical-device pointing and performance still need release acceptance. See [the fixtures](../test/features/sky_map/) and [the feature and asset overview](catalogue-spec.md#13-interactive-sky-map).
 
 ## Zone failure semantics
 

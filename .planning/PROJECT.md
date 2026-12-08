@@ -2,137 +2,93 @@
 
 ## What This Is
 
-Astr is a Flutter stargazing conditions app for iOS and Android. It tells you exactly how good your current location is for observing the night sky tonight — and lets you explore any location in the world. It uses a custom Astr Zone system (based on light pollution Zenith Brightness data with skyglow diffusion) combined with live weather data to calculate one of 6 sky states, each with a distinct illustrated background. Beyond conditions, it shows astronomical data: moon phase, visible planets, and deep sky objects from a bundled SQLite catalog.
+Astr is a free, open-source Flutter stargazing app for iOS and Android. It helps people assess the sky for a shared location and observing time, understand the limiting conditions, discover astronomical objects and plan naked-eye observation. The current work completes the existing app for store submission; it does not repeat the completed design-system migration or JPL replacement.
 
 ## Core Value
 
 Know instantly whether tonight's sky is worth going outside — and if not, know why.
 
+## Current Milestone: v1.1 Launch Completion
+
+**Goal:** Close the remaining scientific, catalogue, runtime, presentation and release gaps from the actual current baseline, adding ISS tracking and air quality in sky state, then prepare and submit the app to both stores.
+
+`v1.1` is an internal planning identifier, not a claim of a prior store release or a decision to change the app's `1.0.0+1` package version. Older GSD records are superseded planning history, not current implementation authority. Scope was confirmed in conversation on 2026-10-31; all 38 requirements were approved on 2026-10-31; the final roadmap, including subsequent design-workflow and React documentation clarifications, was approved on 2026-10-31. Planning alone does not authorise feature implementation, deployment or submission.
+
+**Target features:**
+- Scientifically validated zone data and remaining astronomy/runtime contracts.
+- Extensive catalogue discovery, data delivery, observing support and cache lifecycle.
+- ISS observer-relative tracking and pass predictions inside Objects.
+- AOD550-based sky state/observing quality, with a separate labelled AQI badge and Atmospherics readout; no AQI-to-zone conversion.
+- Shared nightly sky-state logic across Home/Forecast and acceptance of already migrated screens.
+- Physical-device qualification, privacy/licences/signing, listings and store submission.
+- Documentation, scientific references, website React/TypeScript components and Flutter code, live examples, source mirrors and verification evidence updated together at every step.
+
 ## Requirements
 
-### Validated
+### Existing implementation baseline
 
-- ✓ Astr Zone calculation from VNL NPP 2024 light pollution data with H3 geospatial indexing — existing
-- ✓ Skyglow diffusion applied to raw light pollution values for accurate zenith brightness — existing
-- ✓ 6 sky states derived from zone + cloud cover + moon + atmospheric conditions — existing
-- ✓ GPS-based current location with fallback to saved locations — existing
-- ✓ Live weather data from Open-Meteo (cloud cover, humidity, wind, seeing) — existing
-- ✓ Zone data served via Cloudflare Workers + R2/D1, cached locally in Hive — existing
-- ✓ Multi-day forecast (7-day) with per-day sky state — existing
-- ✓ Astronomical calculations via Swiss Ephemeris (sweph): moon phase, rise/set/transit times — existing
-- ✓ Celestial object catalog (planets + DSOs) via bundled SQLite DB — existing
-- ✓ Visibility graph per object (altitude over time) — existing
-- ✓ Background sync via WorkManager (Android) / BGTaskScheduler (iOS) — existing
-- ✓ Red Mode overlay for night vision preservation — existing
-- ✓ Location search and saved locations management — existing
-- ✓ English + Turkish localization — existing
+These are built capabilities with the evidence below, not blanket scientific/device acceptance:
+- JPL DE442s backend is active through the existing engine providers; Swiss Ephemeris has been removed.
+- ✓ Astronomy contract (AST-01, AST-02) — Phase 11, 2026-12-06: one typed site-qualified observing interface and provider; typed absence, indeterminacy, unsupported date, height requirement and recoverable failure reach every caller; CSPICE model comparison published with per-operation date and height limits (verification 64/64, UAT 54/54).
+- Four-tab shell, Home, graphs, sheets, Objects/detail, Forecast, Settings, location management, Splash and Terms use shared Astr components.
+- **Interactive Sky Map (MAP-01)** — implemented on 2026-12-08 following owner approval. The centre nav action opens a full-screen map with phone pointing, manual pan and zoom, constellation artwork, object search and tracking, and Wikipedia trivia. See the [implementation and qualification boundaries](../docs/catalogue-spec.md#13-interactive-sky-map).
+- Fourteen design-system migration plans completed at `89bc56f`; legacy UI token aliases were removed and the token guard allow-list is empty.
+- Shared observer selection, observing-night handling and weather/zone data envelopes exist; remaining integrations still need acceptance.
+- Red Mode and token mirrors have automated coverage. The full migration's recorded baseline is 887 passing tests, 12 skips, zero failures and 545 analysis findings with zero errors; these historical results were not rerun for milestone planning.
 
 ### Active
 
-- [ ] Archive dead/legacy code into `archive/` with documented references
-- [ ] Full UI redesign across all 15 surfaces following Astr design system (Figma specs provided per screen)
-- [ ] 6 illustrated background states wired to correct sky state logic
-- [ ] All screens/flows converted to sheets where specified
-- [ ] Fix future-date state bug (some providers don't fully update when date changes)
-- [ ] Fix location-switch staleness bug (some providers retain data from previous location)
-- [ ] Comprehensive test suite: unit + widget + integration
-- [ ] Google Play Store submission readiness
-- [ ] Apple App Store submission readiness
+- [ ] Requirements in REQUIREMENTS.md: remaining release work only, with precise completion evidence.
+- [ ] Documentation/implementation agreement is required for every task and phase, with no deferred documentation cleanup.
+- [ ] Existing mobile visual acceptance and scientific/source/capacity gates remain open until verified.
 
 ### Out of Scope
 
-- Real-time chat or social features — not a community app
-- MongoDB backend — dead, being archived
-- Python/Vercel backend (`backend/`) — dead, being archived
-- Web platform target — mobile-first; web is incidental
-- Video content — not relevant to the domain
+- Twilight appearance prediction, ML acquisition/training and physical colour previews — owner deferred.
+- Camera-based AR overlays and binocular/telescope equipment modes — later release.
+- A full React PWA — far-future scope; working reusable React documentation/components are required now, not PWA infrastructure.
+- New accounts, tracking, monetisation, donation links or social features — incompatible with current product scope.
+- Rebuilding completed UI/JPL foundations — retain and qualify existing work.
+- AQI-driven baseline zone changes or unvalidated dynamic artificial-skyglow correction — AQI is not an optical scattering measurement.
+- ISS notifications or a new background tracking service — not requested.
 
-## Context
+## Context and Authority
 
-**Codebase state:** Flutter app with Riverpod + GoRouter + Clean Architecture (feature-first). The app went through multiple ideation cycles before settling on the current Cloudflare + Open-Meteo architecture. This left significant dead code including a MongoDB backend (`backend/`), a Python/Vercel API, duplicate forecast screens, and orphaned features. The active data path is: zone data from Cloudflare Worker → cached in Hive CE → weather from Open-Meteo → combined by domain services → displayed via Riverpod providers.
+Follow docs/next-steps.md (especially section 11), docs/runtime-contracts.md, website/AGENTS.md and docs/session-handoff.md, with the owner's latest explicit decisions taking precedence. The handoff and old GSD files contain historical checkpoints: check code and the quick-task summaries before replaying any task.
 
-**Design:** The home screen design is finalized (Figma). It features a full-bleed illustrated background (one of 6 scenes), a large hero sky condition label ("Excellent", "Good", etc.), Zone badge, conditions card with cloud cover bar + sun/moon times, visibility + moon mini-cards, and a 5-tab nav with a centered map FAB. Designs for other screens will be provided per screen during the UI phase.
+Current remaining-code evidence: the catalogue repository still serves a static list; ForecastLogic still uses the legacy qualitative service; the zone cache identifies its dataset as legacy-unversioned; Clarity is present; Android release signing still selects the debug key. Air quality and ISS tracking are planned, not implemented.
 
-**Zone system:** Custom Astr Zones derived from Zenith Brightness (inspired by David Lorenz's work at djlorenz.github.io/astronomy/lp/). Light pollution source: VNL NPP 2024 Global Masked Data TIF with diffusion applied for skyglow. Zone formulas and sky state logic are implemented in the codebase.
-
-**6 Sky States (best → worst):**
-1. Milkyway Visible — Rural cabin under clear dark sky with shooting stars
-2. Starry Sky Today — Bird silhouette against partially cloudy starry sky
-3. Planets Visible — City skyline with bright planets prominent
-4. Few Stars Visible — Hilltop view with light pollution glow, sparse stars
-5. Cloudy Sky Tonight — Dark overcast clouds over city
-6. Too Much Light — Urban park with street lamp, minimal stars
-
-**Known bugs:**
-- Future date navigation: tapping `<`/`>` date arrows on home screen updates some providers but not all — moon phase, zone, and astronomical data can remain stale from the current date
-- Location switch: switching to a saved location or searching a new one leaves residual data from the previous location in some providers
+The website has extensive pre-existing uncommitted documentation/component changes. Preserve and reconcile these during execution; do not overwrite them or claim that the documentation pass has been accepted. `.planning/quick/261012-p4h-full-app-redesign-onto-design-system/SUMMARY.md` and its 14 summaries establish the completed UI work. WINDOWS entry 1 records the open device visual walk-through.
 
 ## Constraints
 
-- **Tech Stack**: Flutter (Dart) — no platform change
-- **State Management**: Riverpod — established pattern, not changing
-- **Navigation**: GoRouter — stay with declarative routing
-- **Zone data**: Cloudflare Workers + R2/D1 — active production infrastructure
-- **Weather**: Open-Meteo — free, accurate, no key required
-- **Design**: Figma specs provided per screen — implement exactly as designed
-- **App Store**: Must meet both Google Play and Apple App Store submission requirements
-- **Night Vision**: Red Mode overlay must be preserved — core to astronomy use case
+- **Implementation:** Flutter/Riverpod/GoRouter in place; no new app rewrite.
+- **Design:** website page → shared Flutter component in content/flutter → byte-identical lib/core/design mirror → screen. Existing tokens and component contracts are binding.
+- **Science:** distinguish implementation parity from physical accuracy; document assumptions, input provenance and validity. Missing data cannot imply clean air, a clear sky or non-existence. Separately, an absent cell in the validated global zone table is implicit Zone 1 (a dark site, by owner decision of 2026-11-07); transport failure, timeout, offline and server errors stay unavailable and do not yield Zone 1.
+- **Scope:** extensive catalogue discovery remains a launch requirement. Sky Map search uses the map's own data and coverage. Naked-eye guidance only.
+- **Cost:** strictly non-commercial, no catalogue server and no operating cost beyond store fees. Resolve measured delivery limits; alerts are not spending caps.
+- **Git:** app and website changes use separate scoped commits; never stage root CLAUDE.md or .planning. commit_docs remains false. Preserve existing working-tree edits.
+- **Completion:** each implementation step includes affected docs, code, tests, source mirrors and real verification; a skipped check stays explicitly unrun and open.
+- **Design acceptance:** implement in-scope design improvements directly during each phase’s verify-work, updating docs/code and running necessary change-specific checks in the same session. No separate design fix-planning or re-verification loop; no deferred polish backlog. This owner clarification overrides generic GSD design-fix routing.
 
 ## Key Decisions
 
-| Decision | Rationale | Outcome |
-|----------|-----------|---------|
-| Archive dead code into `archive/` folder with references | Codebase has significant legacy from ideation cycles; clean separation before redesign prevents confusion | — Pending |
-| Convert Object Detail, Saved Locations, Add/Edit Location from screens to sheets | Keeps user in context, consistent with app's modal-first interaction pattern | — Pending |
-| Single `CelestialDetailSheet` with `themeColor` parameter for moon (blue) and planets (orange) | Reuse same component, differentiate by accent color | ✓ Good — already implemented |
-| Cloudflare edge + Hive local cache for zone data | Eliminated MongoDB backend dependency; edge serving is faster and cheaper | ✓ Good |
-| Swiss Ephemeris (sweph) for astronomical calculations | Industry-standard accuracy for rise/set/transit/moon phase | ✓ Good |
-
-## Surfaces to Redesign (15 total)
-
-### Main Screens (4)
-1. **Home** — hero condition + zone + illustrated background + conditions card + moon/visibility cards
-2. **Objects (Catalog)** — planets + DSOs list with visibility ratings
-3. **Forecast** — 7-day sky state forecast
-4. **Settings** — red mode toggle, locations, app info, ToS link
-
-### Full Screens (2)
-5. **Splash / Init** — loading sequence
-6. **Terms of Service** — accessible from Settings AND shown on first launch
-
-### Bottom Sheets — existing (4)
-7. **Location Sheet** — switch location, search, access saved locations
-8. **Atmospherics Sheet** — detailed weather breakdown
-9. **Celestial Detail Sheet (Moon)** — moon detail in blue tints
-10. **Celestial Detail Sheet (Planet/Object)** — object detail in orange tints
-
-### Bottom Sheets — converted from screens (3)
-11. **Object Detail Sheet** — was a full screen push, becomes a sheet
-12. **Saved Locations Sheet** — was a full screen push, becomes a sheet
-13. **Add / Edit Location Sheet** — was a full screen push, becomes a sheet
-
-### Dialogs (1)
-14. **Confirm Delete Dialog** — delete location confirmation
-
-### Global Overlays (1)
-15. **Red Mode Overlay** — full-app red tint for night vision
+| Decision | Rationale | Status |
+| --- | --- | --- |
+| Reconstruct the baseline from current code and authoritative docs | Old milestone state predates major completed work | Confirmed by owner |
+| Launch Completion covers remaining release gaps plus ISS and AOD/AQI | Finish the current product without replaying completed work | Requirements and final roadmap approved; phase work not started |
+| AOD affects sky state, AQI is displayed separately, baseline zone stays fixed | Optical inputs and a health index have different meanings | Confirmed by owner |
+| Documentation and implementation must match at every step | Prevent another disconnected documentation backlog | Confirmed by owner |
+| Design fixes are implemented directly during verify-work | Keep docs/code aligned in the same session; avoid separate fix-planning and re-verification cycles | Confirmed by owner |
+| Working React/TypeScript examples alongside Flutter docs | Reusable, tested component groundwork for a far-future PWA; no PWA build in this milestone | Confirmed by owner |
+| Earth-rotation support ends 2027-02-27 and is a published product limit | From that date topocentric results read Date not supported until a newer NAIF/IERS comparison ships | Recorded Phase 11; extension still open |
+| Screen chrome from Phase 11 UAT: screen header 34 above / 21 below, title centred, header controls on the 21 margin; tab screens scroll their header away with an optional pinned strip; the shell clips pages 13 inside the nav bar | Owner direction during verify-work, implemented website-first | Confirmed by owner 2026-12-06 |
+| Twilight deferred | No validated distributable model selected; owner chose to defer | Confirmed by owner |
+| Interactive Sky Map in the current app | The owner approved bringing the map forward on 2026-12-08 | Implemented baseline; device and release qualification remain open |
 
 ## Evolution
 
-This document evolves at phase transitions and milestone boundaries.
-
-**After each phase transition** (via `/gsd-transition`):
-1. Requirements invalidated? → Move to Out of Scope with reason
-2. Requirements validated? → Move to Validated with phase reference
-3. New requirements emerged? → Add to Active
-4. Decisions to log? → Add to Key Decisions
-5. "What This Is" still accurate? → Update if drifted
-
-**After each milestone** (via `/gsd-complete-milestone`):
-1. Full review of all sections
-2. Core Value check — still the right priority?
-3. Audit Out of Scope — reasons still valid?
-4. Update Context with current state
+At each phase transition update implemented capabilities, remaining requirements, verification evidence and material decisions. At milestone boundaries review scope and actual implementation; preserve superseded plans as history without claiming shipment. Update this document when facts change.
 
 ---
-*Last updated: 2026-06-13 after initialization*
+*Last updated: 2026-12-08*

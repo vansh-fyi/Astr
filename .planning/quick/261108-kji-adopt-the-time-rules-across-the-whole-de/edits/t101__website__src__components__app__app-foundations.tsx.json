@@ -1,0 +1,12 @@
+[
+ {
+  "old": "export type SpinnerShape = \"ring\" | \"star\";\n\n/** The loading mark in the accent, named Loading. The ring is the ordinary mark; the star is for startup only. */\nexport function AppSpinner({ still = false, shape = \"ring\" }: { still?: boolean; shape?: SpinnerShape } = {}) {\n  return <span className={`app-spinner${shape === \"star\" ? \" is-star\" : \"\"}${still ? \" is-still\" : \"\"}`} role=\"status\" aria-label=\"Loading\">",
+  "new": "export type SpinnerShape = \"ring\" | \"star\" | \"logo\";\n\n/**\n * The loading mark in the accent, named Loading. The ring is the ordinary mark; the logo draws the mark image (`logo`, the\n * Astr mark by default) with no container, rising and settling then turning once about the vertical axis. The star is still\n * used by the startup until the startup is rebuilt on the logo.\n */\nexport function AppSpinner({ still = false, shape = \"ring\", logo = \"/astr-mark.png\" }: { still?: boolean; shape?: SpinnerShape; logo?: string } = {}) {\n  return <span className={`app-spinner${shape === \"star\" ? \" is-star\" : shape === \"logo\" ? \" is-logo\" : \"\"}${still ? \" is-still\" : \"\"}`} role=\"status\" aria-label=\"Loading\">",
+  "reason": "M-024, D-01, A-15, A-16: AppSpinner shape logo (mark image, optional logo prop), no scrim prop"
+ },
+ {
+  "old": "",
+  "new": "    {/* eslint-disable-next-line @next/next/no-img-element */}\n    {shape === \"logo\" && <img src={logo} alt=\"\" />}",
+  "reason": "M-024: the logo shape draws the mark image"
+ }
+]

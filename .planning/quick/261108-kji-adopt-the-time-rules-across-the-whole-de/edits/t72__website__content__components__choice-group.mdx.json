@@ -1,0 +1,7 @@
+[
+ {
+  "old": "<Gallery column><ComponentPreview name=\"choice-group\" />",
+  "new": "<Gallery><ComponentPreview name=\"choice-group\" />",
+  "reason": "L-04: the Preview stretched the group to the 608 px column pinned left while its playground stage centres it at 221 px; same centred stage as the playground and as Button and Pill. Working tree only, never committed (untracked owner page)."
+ }
+]

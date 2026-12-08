@@ -1,0 +1,146 @@
+ M .gitignore
+ M .planning/PROJECT.md
+ M .planning/REQUIREMENTS.md
+ M .planning/ROADMAP.md
+ M .planning/STATE.md
+ D .planning/phases/01-archive-cleanup/01-01-PLAN.md
+ D .planning/phases/01-archive-cleanup/01-01-SUMMARY.md
+ D .planning/phases/01-archive-cleanup/01-02-PLAN.md
+ D .planning/phases/01-archive-cleanup/01-02-SUMMARY.md
+ D .planning/phases/01-archive-cleanup/01-03-PLAN.md
+ D .planning/phases/01-archive-cleanup/01-03-SUMMARY.md
+ D .planning/phases/01-archive-cleanup/01-04-PLAN.md
+ D .planning/phases/01-archive-cleanup/01-04-SUMMARY.md
+ D .planning/phases/01-archive-cleanup/01-05-PLAN.md
+ D .planning/phases/01-archive-cleanup/01-05-SUMMARY.md
+ D .planning/phases/01-archive-cleanup/01-06-PLAN.md
+ D .planning/phases/01-archive-cleanup/01-06-SUMMARY.md
+ D .planning/phases/01-archive-cleanup/01-CONTEXT.md
+ D .planning/phases/01-archive-cleanup/01-DISCUSSION-LOG.md
+ D .planning/phases/01-archive-cleanup/01-PATTERNS.md
+ D .planning/phases/01-archive-cleanup/01-RESEARCH.md
+ D .planning/phases/01-archive-cleanup/01-UAT.md
+ D .planning/phases/01-archive-cleanup/01-VALIDATION.md
+ D .planning/phases/02-zone-data-validation/02-01-PLAN.md
+ D .planning/phases/02-zone-data-validation/02-01-SUMMARY.md
+ D .planning/phases/02-zone-data-validation/02-02-PLAN.md
+ D .planning/phases/02-zone-data-validation/02-02-SUMMARY.md
+ D .planning/phases/02-zone-data-validation/02-03-PLAN.md
+ D .planning/phases/02-zone-data-validation/02-03-SUMMARY.md
+ D .planning/phases/02-zone-data-validation/02-04-PLAN.md
+ D .planning/phases/02-zone-data-validation/02-04-SUMMARY.md
+ D .planning/phases/02-zone-data-validation/02-05-PLAN.md
+ D .planning/phases/02-zone-data-validation/02-05-SUMMARY.md
+ D .planning/phases/02-zone-data-validation/02-CONTEXT.md
+ D .planning/phases/02-zone-data-validation/02-DISCUSSION-LOG.md
+ D .planning/phases/02-zone-data-validation/02-PATTERNS.md
+ D .planning/phases/02-zone-data-validation/02-RESEARCH.md
+ D .planning/phases/02-zone-data-validation/02-SECURITY.md
+ D .planning/phases/02-zone-data-validation/02-UAT.md
+ D .planning/phases/02-zone-data-validation/02-VALIDATION.md
+ D .planning/phases/03-design-system-home-screen/03-01A-PLAN.md
+ D .planning/phases/03-design-system-home-screen/03-01A-SUMMARY.md
+ D .planning/phases/03-design-system-home-screen/03-01B-PLAN.md
+ D .planning/phases/03-design-system-home-screen/03-01B-SUMMARY.md
+ D .planning/phases/03-design-system-home-screen/03-02-PLAN.md
+ D .planning/phases/03-design-system-home-screen/03-02-SUMMARY.md
+ D .planning/phases/03-design-system-home-screen/03-03-PLAN.md
+ D .planning/phases/03-design-system-home-screen/03-03-SUMMARY.md
+ D .planning/phases/03-design-system-home-screen/03-04-PLAN.md
+ D .planning/phases/03-design-system-home-screen/03-04-SUMMARY.md
+ D .planning/phases/03-design-system-home-screen/03-05-PLAN.md
+ D .planning/phases/03-design-system-home-screen/03-05-SUMMARY.md
+ D .planning/phases/03-design-system-home-screen/03-06-PLAN.md
+ D .planning/phases/03-design-system-home-screen/03-06-SUMMARY.md
+ D .planning/phases/03-design-system-home-screen/03-07-PLAN.md
+ D .planning/phases/03-design-system-home-screen/03-07-SUMMARY.md
+ D .planning/phases/03-design-system-home-screen/03-CONTEXT.md
+ D .planning/phases/03-design-system-home-screen/03-DISCUSSION-LOG.md
+ D .planning/phases/03-design-system-home-screen/03-PATTERNS.md
+ D .planning/phases/03-design-system-home-screen/03-RESEARCH.md
+ D .planning/phases/03-design-system-home-screen/03-REVIEW-FIX.md
+ D .planning/phases/03-design-system-home-screen/03-REVIEW.md
+ D .planning/phases/03-design-system-home-screen/03-UAT.md
+ D .planning/phases/03-design-system-home-screen/03-UI-SPEC.md
+ D .planning/phases/03-design-system-home-screen/03-VALIDATION.md
+ M android/gradle/wrapper/gradle-wrapper.properties
+ M docs/catalogue-spec.md
+ M docs/next-steps.md
+ M website/content/components.mdx
+ M website/content/components/cloud-cover-graph.mdx
+ M website/content/components/conditions-graph.mdx
+ M website/content/components/icon-tile.mdx
+ M website/content/components/nav-bar.mdx
+ M website/content/components/object-graph.mdx
+ M website/content/components/sky-state.mdx
+ M website/content/components/text-field.mdx
+ M website/content/components/toggle.mdx
+ M website/content/components/visibility-card.mdx
+ M website/content/graphs.mdx
+ D website/content/source/lib/core/widgets/glass_panel.dart
+ D website/content/source/lib/features/dashboard/presentation/theme/graph_theme.dart
+ D website/content/source/lib/features/dashboard/presentation/widgets/altitude_graph.dart
+ D website/content/source/lib/features/dashboard/presentation/widgets/bortle_bar.dart
+ D website/content/source/lib/features/dashboard/presentation/widgets/cloud_bar.dart
+ D website/content/source/lib/features/dashboard/presentation/widgets/cloud_cover_graph_painter.dart
+ D website/content/source/lib/features/dashboard/presentation/widgets/darkness_card.dart
+ D website/content/source/lib/features/dashboard/presentation/widgets/graph_legend_item.dart
+ D website/content/source/lib/features/dashboard/presentation/widgets/moon_phase_card.dart
+ M website/content/source/manifest.json
+ M website/scripts/check-docs.mjs
+ M website/src/app/styles.css
+ M website/src/components/app/app-feedback.tsx
+ M website/src/components/app/app-foundations.tsx
+ M website/src/components/app/app-graphs.tsx
+ M website/src/components/app/app-icons.tsx
+ M website/src/components/app/app-object-graph.tsx
+ M website/src/components/app/app-ui.css
+ M website/src/components/app/app-widgets.tsx
+ M website/src/components/app/graph-pill.tsx
+ M website/src/components/app/playground.tsx
+ M website/src/components/app/tokens.ts
+ M website/src/lib/docs-nav.ts
+ M website/src/mdx-components.tsx
+?? .planning/WINDOWS.md
+?? .planning/milestone.lock
+?? .planning/milestones/
+?? .planning/phases/10-current-baseline-and-runtime-consistency/
+?? .planning/quick/
+?? .planning/roadmap-validation.json
+?? .planning/state.json
+?? android/build/
+?? website/content/components/choice-group.mdx
+?? website/content/components/focus-and-hit-targets.mdx
+?? website/content/components/graph-chrome.mdx
+?? website/content/components/graph-legend.mdx
+?? website/content/components/graph-primitives.mdx
+?? website/content/components/hourly-forecast.mdx
+?? website/content/components/list-row.mdx
+?? website/content/components/pill.mdx
+?? website/content/components/pressable.mdx
+?? website/content/components/rating-bars.mdx
+?? website/content/components/readout.mdx
+?? website/content/components/screen.mdx
+?? website/content/components/sheet.mdx
+?? website/content/components/theme.mdx
+?? website/content/source/lib/app/router/night_picker_sheet.dart
+?? website/src/app/components/choice-group/
+?? website/src/app/components/dialog/
+?? website/src/app/components/focus-and-hit-targets/
+?? website/src/app/components/graph-chrome/
+?? website/src/app/components/graph-legend/
+?? website/src/app/components/graph-primitives/
+?? website/src/app/components/hourly-forecast/
+?? website/src/app/components/list-row/
+?? website/src/app/components/pill/
+?? website/src/app/components/pressable/
+?? website/src/app/components/rating-bars/
+?? website/src/app/components/readout/
+?? website/src/app/components/screen/
+?? website/src/app/components/sheet/
+?? website/src/app/components/spinner/
+?? website/src/app/components/status/
+?? website/src/app/components/theme/
+?? website/src/app/components/toast/
+?? website/src/components/app/app-graph-chrome.tsx
+?? website/src/components/app/component-playgrounds.tsx

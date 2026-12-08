@@ -1,0 +1,111 @@
+
+> astr-website@0.1.0 prebuild:turbo
+> node scripts/fetch-fonts.mjs --if-missing
+
+
+> astr-website@0.1.0 build:turbo
+> next build --turbopack
+
+▲ Next.js 16.3.5 (Turbopack)
+✓ Running next.config.ts took 12ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1213ms
+  Running TypeScript ...
+  Finished TypeScript in 705ms ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/55) ...
+  Generating static pages using 7 workers (13/55) 
+  Generating static pages using 7 workers (27/55) 
+  Generating static pages using 7 workers (41/55) 
+✓ Generating static pages using 7 workers (55/55) in 461ms
+Turbopack build encountered 1 warning:
+./src/lib/web-source.ts:11:23
+Warning: Dynamic filesystem access causes tracing of the whole project
+  [90m 9 |[0m   [36mif[0m (![33mALLOWED[0m.some((prefix) => path.startsWith(prefix)) || path.includes([32m".."[0m))
+  [90m10 |[0m     [36mthrow[0m [36mnew[0m [33mError[0m([32m`[0m${path[32m} is not a quotable website source`[0m);
+[33m[1m>[0m [90m11 |[0m   [36mreturn[0m readFileSync(join(process.cwd(), path), [32m"utf8"[0m);
+  [90m   |[0m                       [33m[1m^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m12 |[0m }
+  [90m13 |[0m
+  [90m14 |[0m [90m/** Declarations from a TypeScript file, by name. A missing name fails the build. */[0m
+
+Static analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+This is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+This can slow down deployments or lead to failures when size limits are exceeded.
+To resolve this, you can
+- make sure the path is statically scoped to some subfolder, for example path.join(process.cwd(), 'data', bar), or
+- only use them in development, or
+- opt out by adding an ignore comment to the highlighted call: path.join(/*turbopackIgnore: true*/ ...), or
+- remove them.
+
+Import trace:
+  Server Component:
+    ./src/lib/web-source.ts
+    ./src/components/app/source.tsx
+    ./src/mdx-components.tsx
+    ./content/sky-science.mdx.tsx
+    ./src/app/sky-science/page.tsx
+
+
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /apple-icon.png
+├ ○ /catalogue-paths
+├ ○ /colour-stops
+├ ○ /components
+├ ○ /components/button
+├ ○ /components/choice-group
+├ ○ /components/cloud-bar
+├ ○ /components/cloud-cover-graph
+├ ○ /components/conditions-card
+├ ○ /components/conditions-graph
+├ ○ /components/dialog
+├ ○ /components/focus-and-hit-targets
+├ ○ /components/graph-chrome
+├ ○ /components/graph-legend
+├ ○ /components/graph-primitives
+├ ○ /components/highlights
+├ ○ /components/hourly-forecast
+├ ○ /components/icon-tile
+├ ○ /components/list-row
+├ ○ /components/moon-card
+├ ○ /components/nav-bar
+├ ○ /components/object-graph
+├ ○ /components/pill
+├ ○ /components/pressable
+├ ○ /components/rating-bars
+├ ○ /components/readout
+├ ○ /components/screen
+├ ○ /components/sheet
+├ ○ /components/sky-hero
+├ ○ /components/sky-state
+├ ○ /components/spinner
+├ ○ /components/status
+├ ○ /components/text-field
+├ ○ /components/theme
+├ ○ /components/toast
+├ ○ /components/toggle
+├ ○ /components/visibility-card
+├ ○ /gradients
+├ ○ /graphs
+├ ○ /icon.png
+├ ○ /layout
+├ ○ /light-pollution
+├ ○ /offline
+├ ○ /opacity-ladder
+├ ○ /planets-sky
+├ ○ /sky-brightness
+├ ○ /sky-science
+├ ○ /sky-states
+├ ○ /spacing
+├ ○ /typography
+├ ○ /weather-clouds
+└ ○ /zone-scale
+
+
+○  (Static)  prerendered as static content
+

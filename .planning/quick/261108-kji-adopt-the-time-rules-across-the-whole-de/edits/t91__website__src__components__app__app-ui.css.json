@@ -1,0 +1,17 @@
+[
+ {
+  "old": ".app-cloudbar-fill { height: 100%; border-radius: var(--radius-full); background: var(--c-accent); box-shadow: var(--glow); transition: width 1s cubic-bezier(0.215, 0.61, 0.355, 1); }",
+  "new": ".app-cloudbar-fill { height: 100%; border-radius: var(--radius-full); background: var(--c-accent); box-shadow: var(--glow); transition: width var(--time-f55) var(--ease-orbit-out); }",
+  "reason": "M-008, A-06: cloud bar fill growth takes the f55 ceiling on orbit-out"
+ },
+ {
+  "old": ".app-spinner { width: var(--spacing-f13); height: var(--spacing-f13); box-sizing: border-box; border-radius: var(--radius-full); border: var(--spacing-f2) solid var(--c-accent); border-right-color: transparent; animation: app-spin 1s linear infinite; }",
+  "new": ".app-spinner { width: var(--spacing-f13); height: var(--spacing-f13); box-sizing: border-box; border-radius: var(--radius-full); border: var(--spacing-f2) solid var(--c-accent); border-right-color: transparent; animation: app-spin var(--time-f89) linear infinite; }",
+  "reason": "M-009, A-07: spinner turn is one f89 period on linear (continuous spin)"
+ },
+ {
+  "old": ".app-pulse { transform-box: fill-box; transform-origin: center; animation: app-pulse 2s ease-in-out infinite; }",
+  "new": ".app-pulse { transform-box: fill-box; transform-origin: center; animation: app-pulse var(--time-f144) var(--ease-orbit-in-out) infinite; }",
+  "reason": "M-010, A-08: graph NOW pulse is one f144 period on orbit-in-out"
+ }
+]

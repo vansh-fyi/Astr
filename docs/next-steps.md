@@ -20,7 +20,7 @@ Planning discussion resumed on 2026-10-11. Product behaviour is substantially ag
 
 Previously agreed: permit a separate search index of names, aliases and object-ID/source pointers, independent of the 40-object Recents detail cache. Eviction deletes fetched details/orbits/calculations, not the ability to find the object again. This accepts the metadata mechanism in principle, not a provider, full-corpus download or unmeasured storage budget. The detailed contract is in [catalogue spec, cache lifecycle](catalogue-spec.md#cache-lifecycle--popular-and-40-object-recents).
 
-Already settled: extensive catalogue with exact/name/prefix/typo discovery; search + Popular + at most 40 Recents; naked-eye launch guidance; interactive map later; one shared location/time selection defaulting to current location/current time on open/resume. Weather retains today ±2 local days for the selected location plus two recent other locations, refreshes on open/resume and every 30 minutes in the foreground, and removes extra-location weather after six days without a visit. The acquisition/fallback and race-handling details below remain part of these decisions.
+Already settled: extensive catalogue with exact/name/prefix/typo discovery; search + Popular + at most 40 Recents; naked-eye launch guidance; one shared location/time selection defaulting to current location/current time on open/resume. The interactive Sky Map is implemented in the current app. Weather retains today ±2 local days for the selected location plus two recent other locations, refreshes on open/resume and every 30 minutes in the foreground, and removes extra-location weather after six days without a visit. The acquisition/fallback and race-handling details below remain part of these decisions.
 
 **Search-index delivery agreed:** bundled popular-object names/aliases, online provider search, and small on-demand static index portions to fill gaps. Downloaded portions use a separate bounded cache with least-recently-used eviction; failed updates preserve the previous usable index version. Numerical budgets and update frequency require measurement. Numeric-ID typo behaviour is agreed: exact match first; on a confirmed miss, offer clearly labelled possible matches for user selection, never silently change digits or open another identity. Continue with the remaining product decisions; measure realistic corpus size/downloads/read counts before closing D0. Quaero is a candidate, not an adopted source. Confirm source rights, fixed-sky/satellite coverage and numeric-ID typo handling before closing D0. Then reconcile the website's older local-only fuzzy-search description and return to the remaining owner decisions in section 10.
 
@@ -70,7 +70,7 @@ The planning state (`.planning/STATE.md`) says phase 3 (design system and home s
 
 The launch includes the dependable planner **and extensive catalogue discovery**, including obscure stars and deep-sky objects, comets, minor bodies and interstellar visitors. The scope also covers planets, natural satellites and publicly catalogued artificial satellites as specified in [the catalogue specification](catalogue-spec.md).
 
-On 2026-12-08 the owner approved bringing the interactive star map into the current app. The catalogue breadth requirement still applies. Online searchable coverage is distinct from bundled/downloaded coverage. The catalogue has no operating cost beyond the app-store fees and Astr is strictly non-commercial (no advertising, purchases, tips or donation links tied to it); where Astr does not host a source, the device asks the service that does.
+On 2026-12-08 the owner approved bringing the interactive Sky Map into the current app, where it is now available from the centre navigation action. The catalogue breadth requirement still applies. Online searchable coverage is distinct from bundled/downloaded coverage. The catalogue has no operating cost beyond the app-store fees and Astr is strictly non-commercial (no advertising, purchases, tips or donation links tied to it); where Astr does not host a source, the device asks the service that does.
 
 The catalogue specification is authoritative for Phase D scope, contracts, staged delivery and outstanding source decisions. Its numerical budgets and architecture are proposals until benchmarked. It does not claim those systems exist today.
 
@@ -79,7 +79,7 @@ The catalogue specification is authoritative for Phase D scope, contracts, stage
 ### Launch scope update — owner confirmed 2026-10-30
 
 - **Twilight sky-colour prediction is future scope.** The owner deferred it after the model investigation. It does not block this release: no model acquisition/training, specialised CAMS ingestion, twilight component or B7 acceptance is required now. Preserve [the requirements](twilight-and-iss.md) and [research](twilight-model-research.md) for later.
-- **ISS tracking in Objects.** Make the existing artificial-satellite scope concrete with ISS search, observer-relative tracking and upcoming pass predictions. Deliver through D2/D5 and C4, with fresh orbital elements, validated propagation and explicit visibility/freshness states. See [the requirements](twilight-and-iss.md) and the catalogue's ISS acceptance contract. The interactive star map remains deferred.
+- **ISS tracking in Objects.** Make the existing artificial-satellite scope concrete with ISS search, observer-relative tracking and upcoming pass predictions. Deliver through D2/D5 and C4, with fresh orbital elements, validated propagation and explicit visibility/freshness states. See [the requirements](twilight-and-iss.md) and the catalogue's ISS acceptance contract.
 - **Air quality in sky state — subsequent owner clarification, plan only.** Alongside ISS, plan Open-Meteo AOD550 integration into observing quality and sky state, an AQI badge in the cloud-cover bar, and air-quality details in Atmospherics. The owner explicitly means sky state, not an Astr index or a change to the baseline light-pollution zone. AQI is displayed separately; physical aerosol inputs affect calculations. Implementation is not authorised yet. See [the air-quality plan](air-quality-sky-state-plan.md). Twilight remains future scope; an expanded dynamic artificial-skyglow correction is not added by this decision.
 
 1. **In place, not a rewrite.** Keep the logic layers that work. Rebuild the presentation layer on the design system. Do not start a new project.
@@ -190,7 +190,7 @@ For every screen, in this order: confirm the components it needs exist, build th
 
 | Order | Screen | Components | Notes |
 | --- | --- | --- | --- |
-| C1 | Navigation shell | `AstrNavBar` bottom and top | Four working tabs. Proposed launch variant omits the inactive map action; document that variant on the website before implementation. |
+| C1 | Navigation shell | `AstrNavBar` bottom and top | Four working tabs and an active centre action that opens Sky Map above the shell and returns to the same tab. [Navigation component](../website/content/components/nav-bar.mdx) |
 | C2 | Home | Sky state background, hero label with zone, conditions card, visibility card, moon card, highlights feed, hourly list, weather summary | The hero shows the best window state, the chip shows now, the cause line is always present. |
 | C3 | Atmospherics sheet | Conditions graph, cloud graph, tiles, hourly list | Prime view band near the top. Show the best window, not the old three-to-five-hour average. Twilight prediction is future scope. |
 | C4 | Objects (catalogue) and object detail sheet | Object list item, object visibility graph (both variants), time cells, stats | Depends on D1 contracts and D2–D5 capabilities. Include global search, aliases, partial/offline results, pack states and real observing windows; a hard-coded list is not acceptance. |
@@ -226,7 +226,7 @@ D0/D1 must precede final C4 implementation. D2 and D3 may proceed after contract
 
 The owner example `C/2025 R3` was verified against JPL as `C/2025 R3 (PANSTARRS)`, SPK ID `1004093`, and passes local designation-resolution checks. Production search and observing calculations still require implementation and validation. Source selection must include deep stellar and deep-sky coverage; a popular-object seed or OpenNGC alone does not satisfy the scope.
 
-The interactive sky map may proceed in the current app with the owner’s 2026-12-08 approval. It uses a separate viewport catalogue while the full launch catalogue continues through the stages above.
+The implemented Sky Map uses a viewport catalogue while the full Objects catalogue continues through the stages above. Preserve the map's own object search, ten recent targets, and cached Gaia zoom layers during catalogue integration. [Sky Map implementation](catalogue-spec.md#13-interactive-sky-map)
 
 ## 8. Phase E: release qualification (tests also run in every stage)
 
@@ -239,10 +239,12 @@ The interactive sky map may proceed in the current app with the owner’s 2026-1
 
 Additional release gates: source/pack contract tests, independent ephemeris fixtures, location/date races, unknown-zone handling, partial/stale forecasts, dataset/API/cache upgrades, full catalogue coverage reconciliation, interrupted downloads, restore/rollback, and measured search/startup/frame/memory/cost results. Exercise real Android/iOS devices with large text, screen readers, reduced motion and red mode. A widget render alone does not prove that meaning survives the overlay.
 
+Include Sky Map in physical Android and iOS qualification. Exercise the lift-to-align prompt, a continuous 360-degree turn, pinch zoom while aligned, manual operation without sensor data, and search tracking across pause/resume. Measure rendering and tile-loading behaviour on the devices used for release qualification.
+
 ## 9. Phase F: store submission
 
-- Licences: confirm and record every dependency and asset in `NOTICE`. Open items: the VIIRS nighttime lights licence for the 2024 composite (marked unverified on the site), font packaging and licence notices (A3; embedding rights verified), the catalogue licences (phase D).
-- Privacy: intended policy is no account and no tracking. Remove Clarity initialisation and its dependency to implement that intent before making the claim. Document third-party network requests and diagnostics; request only needed permissions and write store disclosures from the resulting implementation.
+- Licences: confirm and record every dependency and asset in `NOTICE`. Include the [Sky Map asset credits and licences](../assets/sky_map/README.md) in the bundled-asset review. Open items: the VIIRS nighttime lights licence for the 2024 composite (marked unverified on the site), font packaging and licence notices (A3; embedding rights verified), the catalogue licences (phase D).
+- Privacy: intended policy is no account and no tracking. Remove Clarity initialisation and its dependency to implement that intent before making the claim. Document actual third-party requests, including Sky Map's Gaia tile queries and Wikipedia trivia, plus diagnostics and permissions, when writing store disclosures.
 - Monetisation: none in the app. No tips, purchases or donation links in the app or on the store listings. Any support is handled outside the app (Reddit, Ko-fi) and is not referenced in the app or public documentation.
 - Store assets: icons, screenshots from the finished screens (dark only), descriptions, age rating.
 - Terms of service screen content reviewed.
@@ -256,10 +258,10 @@ Search feasibility follow-up: [provider capabilities and index experiment](catal
 
 ## 10. Remaining evidence and decisions
 
-The website guidelines settle typography, navigation styling, component choice, proportions and scale. Apply them without asking the owner to choose again. The launch navigation variant must support the agreed four tabs and deferred map scope, using the documented component and website-first process (C1).
+The website guidelines settle typography, navigation styling, component choice, proportions and scale. Apply them without asking the owner to choose again. Preserve the four tabs and the active Sky Map action in the documented navigation component and website-first process (C1).
 
 1. Font embedding rights are verified; implement and check the packaging obligations in [execution readiness](execution-readiness.md).
-2. Complete D0 source rights, coverage, phone performance and storage/read measurements. Establish catalogue core and pack budgets from that evidence (the storage ceiling is proposed at 5 GB of the shared 10 GB R2 allowance). Extensive catalogue now, no operating cost, strictly non-commercial, and interactive map next are already decided.
+2. Complete D0 source rights, coverage, phone performance and storage/read measurements. Establish catalogue core and pack budgets from that evidence (the storage ceiling is proposed at 5 GB of the shared 10 GB R2 allowance). Extensive catalogue discovery, no operating cost, and strictly non-commercial distribution are already decided.
 
 **Settled 2026-10-11:** rebuilding and validating the zone database is required before launch; see B3 and phase B acceptance. Follow all design guidelines in `website/`, including Satoshi headings and component labels, Inter body text, documented navigation styling and mini cards at 144 by 165. These decisions do not need another owner confirmation.
 

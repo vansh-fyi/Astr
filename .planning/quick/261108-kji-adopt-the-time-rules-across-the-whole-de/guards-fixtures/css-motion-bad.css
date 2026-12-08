@@ -1,0 +1,20 @@
+/* a header comment: transition: var(--time-f13) must not rescue anything below */
+.app-a { transition: opacity 200ms ease-in; }
+.app-b { animation: app-spin 1.5s linear infinite; }
+.app-c { transition: transform var(--time-f21) cubic-bezier(0.1, 0.2, 0.3, 0.4); }
+.app-d { transition-timing-function: ease; }
+.app-e { animation-timing-function: steps(4, end); }
+.app-f { transition-duration: calc(var(--time-f21) + 40ms); }
+.app-g { transition: color var(--app-duration) var(--ease-orbit-out); }
+.app-h { animation-timing-function: linear(0, 0.5, 1); }
+.app-i {
+  transition: opacity var(--time-f13) var(--ease-orbit-out),
+    transform 0.3s var(--ease-orbit-out);
+}
+.app-j { transition-delay: 0s; }
+/* motion-allow: */
+.app-k { transition: opacity 90ms; }
+@keyframes app-bad {
+  0% { animation-timing-function: ease-out; }
+  50% { transform: scale(1); }
+}

@@ -23,7 +23,7 @@ It turns four ingredients into a verdict for each hour and for the night:
 - the **Sun**: whether it is dark at all.
 
 The verdict is one of six sky states, plus a plain statement of **what is limiting the sky** (cloud, moon, light
-pollution or nothing). The same quantities feed the graphs, per-object visibility, and later the star map.
+pollution or nothing). The same quantities feed the graphs and per-object visibility. The implemented Sky Map has its own rendering and star-density controls. See [Sky Map](catalogue-spec.md#13-interactive-sky-map).
 
 ## 2. Units and the one equation
 

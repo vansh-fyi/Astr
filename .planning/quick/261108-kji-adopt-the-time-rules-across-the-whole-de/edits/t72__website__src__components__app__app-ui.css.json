@@ -1,0 +1,10 @@
+[
+ {
+  "old": "@container (max-width: 38rem) { .app-pg-row { grid-template-columns: 1fr; } }",
+  "new": "/* A row goes to one column only when label and control cannot share it: under the 377 breakpoint (--breakpoint-f377). A query reads no token, so the value is written as the docs shell writes its 609. */\n@container (max-width: 376px) { .app-pg-row { grid-template-columns: 1fr; } }"
+ },
+ {
+  "old": "",
+  "new": "/* A narrow docs column: the stage narrows its padding as .docs-preview does under the 610 breakpoint (--breakpoint-f610, written 609 as in docs.css), so the component keeps its width. */\n@container (max-width: 609px) { .app-stage { padding: var(--spacing-f21) var(--spacing-f13); } }\n"
+ }
+]

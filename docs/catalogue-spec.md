@@ -1,12 +1,12 @@
 # Extensive catalogue: launch specification
 
-Prepared 2026-10-10, revised the same day around the zero-operating-cost and non-commercial decisions and the measured three-path prototype. Status: product scope agreed; architecture and numerical budgets proposed pending the evidence gates below. This is a specification, not a claim that these capabilities exist.
+Prepared 2026-10-10, revised the same day around the zero-operating-cost and non-commercial decisions and the measured three-path prototype. The catalogue delivery stages and numerical budgets below remain subject to their evidence gates. Section 13 records the Sky Map already built in Astr.
 
 Evidence: [D0 investigation](catalogue-d0-report.md) pins evaluation sources, verifies the comet example and reports the measurements. The site page [Catalogue lookup](../website/content/catalogue-paths.mdx) documents the three lookup paths. D0 remains open for source rights, deep-source reconciliation, and every phone and object-storage measurement.
 
 ## 1. Release boundary
 
-The launch includes a dependable stargazing planner and extensive astronomical object discovery. A Stellarium-like interactive star map is the next major phase, not part of this launch. Catalogue breadth must not be deferred with the map.
+The launch scope includes a dependable stargazing planner, extensive astronomical object discovery and the built-in [Sky Map](#13-interactive-sky-map). The map's viewport and search coverage are narrower than the launch catalogue requirements below.
 
 The owner requires obscure and newly catalogued objects to be discoverable, including comet designations such as `C/2025 R3`. Three constraints bind the design:
 
@@ -156,7 +156,7 @@ Retired from the first draft of this specification: the Worker catalogue API, th
 
 For deep numeric identifiers, the block layout and the index sizes are measured arithmetic: a fixed block holds 1,820 records of 36 bytes, an index page holds 512 fences, and a table the size of all Gaia DR3 would need a 15,560-byte top level and 7,963,560 bytes of pages. Astr does not host a table of that size. The layout is for smaller tables whose licences allow publication; Gaia is reached through path 3. Neither path may scan an entire catalogue.
 
-The later star map needs spatial access. Retain frame-aware coordinates and prototype a celestial spatial partition (for example HEALPix) in the data build. Do not reuse terrestrial H3 zone partitions as an assumed sky indexing solution. Geographic packs remain appropriate for zone data; celestial packs should be partitioned by sky area, depth or object family.
+The active Sky Map uses its own spatially partitioned viewport data. Future catalogue packs should retain frame-aware coordinates and be partitioned by sky area, depth or object family. Terrestrial H3 remains the partition for geographic zone data. See [the map implementation](#13-interactive-sky-map) and its [runtime contract](runtime-contracts.md#sky-map-runtime).
 
 ## 7. Ingestion and publication
 
@@ -296,6 +296,12 @@ Release fixtures must cover: exact comet designation and aliases; ambiguous PAN-
 
 Ship only with a published coverage manifest, verified pack rights, independent astronomy checks, no false empty results on service failure, recoverable updates, measured performance, and the allowance check. Unresolved accuracy for an entire required object family is a launch blocker, not something to hide behind a generic unavailable label.
 
-## 13. Interactive star map
+## 13. Interactive Sky Map
 
-Reuse the catalogue IDs, spatial partitions, coordinate conventions, engine, packs and provenance. The owner approved implementing the map in the current app on 2026-12-08. Its offline viewport pack is a distinct consumer of star data. Deep Gaia viewport coverage and physical-device performance qualification are open. Telescope control, imagery parity and a Stellarium-like renderer are not implied launch deliverables.
+The owner approved bringing the Sky Map into the current app on 2026-12-08. The bottom navigation's center action opens the full-screen `/sky-map` route. The map opens on Ursa Major once a site is available and supports drag, pinch and heading-aware phone pointing. An animated prompt shows how to raise the phone to start following the sky. A tap on empty sky toggles the controls. See [the map screen](../lib/features/sky_map/sky_map_screen.dart) and [controller](../lib/features/sky_map/sky_map_controller.dart).
+
+- **Viewport.** Bundled Hipparcos stars, constellation geometry and imagery support offline rendering. Fainter star labels and hit targets appear with zoom. Deep zoom adds bounded Gaia DR3 viewport tiles. The Milky Way and Moon use bundled textures, and the horizon is calculated for the observer. Constellation lines and artwork fade in when focused or selected. Astr's blue line art adapts Johan Meuris's Western constellation illustrations for Stellarium, and a long press on the Sky Map title opens the in-app licenses. See [asset sources, artwork anchors and replacement instructions](../assets/sky_map/README.md).
+- **Find and track.** The map searches bundled bright stars, constellations, supported solar-system bodies and seeded deep-sky targets with coordinates. Its compass ring surrounds the search button. Selecting a result guides the user toward it while phone pointing is active. Selecting the tracked target again clears tracking. Map search keeps ten distinct recent targets and has no dependency on the object catalogue's 40-entry retention policy. See [the search index](../lib/features/sky_map/sky_search.dart).
+- **Object details.** Selecting a visible object shows its identifying facts and a collapsible Wikipedia summary, expanded by default on the map. The shared Home celestial detail sheet offers the same card collapsed by default. See [the shared trivia card](../lib/features/catalog/presentation/widgets/celestial_trivia_card.dart).
+
+Map tiles and its local search index serve this view. The catalogue's broader identity lookup, packs and release gates remain in sections 2–12. Physical-device pointing and performance qualification remains part of release testing. See [the runtime contract](runtime-contracts.md#sky-map-runtime) and [focused fixtures](../test/features/sky_map/).
