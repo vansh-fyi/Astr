@@ -15,7 +15,6 @@
 // recoverable failure. The four cells are the typed day (AstrEventTimes).
 import 'dart:async';
 
-import 'package:astr/constants/external_urls.dart';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_glass.dart';
@@ -351,7 +350,7 @@ void main() {
       child: MaterialApp(
         home: MediaQuery(
             data: MediaQueryData(disableAnimations: true, textScaler: TextScaler.linear(textScale)),
-            child: Scaffold(body: AtmosphericsSheet(openLink: opener ?? (Uri _) async => true))),
+            child: Scaffold(body: const AtmosphericsSheet())),
       ),
     ));
     await tester.pump();
@@ -1098,10 +1097,6 @@ void main() {
     final Finder statementPill = find.byWidgetPredicate((Widget w) => w is AstrPill && w.info && w.quiet);
     String? statement(WidgetTester tester) =>
         statementPill.evaluate().isEmpty ? null : tester.widget<AstrPill>(statementPill).text;
-    AstrListRow row(WidgetTester tester, String title) =>
-        tester.widgetList<AstrListRow>(find.byType(AstrListRow)).firstWhere((AstrListRow r) => r.title == title);
-    bool hasRow(String title) =>
-        find.byWidgetPredicate((Widget w) => w is AstrListRow && w.title == title).evaluate().isNotEmpty;
 
     testWidgets('a covered hour adds AIR QUALITY and HAZE after the four readouts, with no meter, bars or icon',
         (WidgetTester tester) async {
@@ -1205,15 +1200,13 @@ void main() {
       expect(retry, findsOneWidget);
     });
 
-    testWidgets('loading shows both readouts as Loading, with no statement, no Retry and no source row',
+    testWidgets('loading shows both readouts as Loading, with no statement and no Retry',
         (WidgetTester tester) async {
       await open(tester, null);
       expect(readout(tester, 'AIR QUALITY').state, AstrDataState.loading);
       expect(readout(tester, 'HAZE').state, AstrDataState.loading);
       expect(statementPill, findsNothing);
       expect(retry, findsNothing);
-      expect(hasRow('Air quality data'), isFalse);
-      expect(hasRow('Air and the sky'), isTrue, reason: 'the explanation does not depend on the value');
     });
 
     testWidgets('while Retry runs both readouts show Loading and the statement and Retry go', (WidgetTester tester) async {
@@ -1270,80 +1263,6 @@ void main() {
       });
     }
 
-    testWidgets('the explanation row says what the AQI is for and how haze reaches the sky, in full',
-        (WidgetTester tester) async {
-      await open(tester, ready(reading()));
-      final AstrListRow explanation = row(tester, 'Air and the sky');
-      expect(explanation.subtitle, contains('US AQI is a health index, shown for information only.'));
-      expect(explanation.subtitle, contains('The sky state uses haze (aerosols)'));
-      expect(explanation.subtitle, contains('At high sites the haze value can read too high.'));
-      expect(explanation.subtitleMaxLines, isNull);
-      expect(explanation.onPressed, isNull);
-    });
-
-    testWidgets('the source row names CAMS via Open-Meteo.com with the valid and updated times, in the place zone',
-        (WidgetTester tester) async {
-      await open(tester, ready(reading()));
-      final AstrListRow source = row(tester, 'Air quality data');
-      expect(source.subtitle, 'CAMS via Open-Meteo.com · Valid 20:00 · Updated 09:00');
-      expect(source.subtitleMaxLines, isNull);
-      expect(source.semanticLabel,
-          'Air quality data from CAMS via Open-Meteo.com, valid 20:00, updated 09:00. Opens the Open-Meteo website.');
-      expect(source.onPressed, isNotNull);
-    });
-
-    testWidgets('the source row follows the explanation, which follows the statement', (WidgetTester tester) async {
-      await open(tester, ready(reading(aqi: null)));
-      final double statementTop = tester.getTopLeft(statementPill).dy;
-      final double explanationTop = tester.getTopLeft(find.text('Air and the sky')).dy;
-      final double sourceTop = tester.getTopLeft(find.text('Air quality data')).dy;
-      expect(statementTop, lessThan(explanationTop));
-      expect(explanationTop, lessThan(sourceTop));
-    });
-
-    testWidgets('the source row opens the Open-Meteo site through the opener', (WidgetTester tester) async {
-      final List<Uri> opened = <Uri>[];
-      await open(tester, ready(reading()), opener: (Uri url) async {
-        opened.add(url);
-        return true;
-      });
-      await tester.tap(find.text('Air quality data'));
-      await tester.pump();
-      expect(opened, <Uri>[Uri.parse(ExternalUrls.openMeteo)]);
-      expect(ExternalUrls.openMeteo, 'https://open-meteo.com/');
-    });
-
-    testWidgets('a link that cannot open does not throw into the screen', (WidgetTester tester) async {
-      await open(tester, ready(reading()), opener: (Uri url) async => throw Exception('no browser'));
-      await tester.tap(find.text('Air quality data'));
-      await tester.pump();
-      expect(tester.takeException(), isNull);
-    });
-
-    final Map<String, (CurrentInput<AirQualityReading>? Function(), bool)> sourceShown =
-        <String, (CurrentInput<AirQualityReading>? Function(), bool)>{
-      'a missing AQI alone': (() => ready(reading(aqi: null)), true),
-      'a missing AOD alone': (() => ready(reading(aod: null)), true),
-      'a recoverable failure': (failed, false),
-      'an unsupported date': (() => failed(unsupported: true), false),
-      'loading': (() => null, false),
-    };
-    for (final MapEntry<String, (CurrentInput<AirQualityReading>? Function(), bool)> c in sourceShown.entries) {
-      testWidgets('the source row ${c.value.$2 ? 'is shown' : 'is not shown'} for ${c.key}', (WidgetTester tester) async {
-        await open(tester, c.value.$1());
-        expect(hasRow('Air quality data'), c.value.$2);
-      });
-    }
-
-    testWidgets('the valid time carries a date when the hour is not on the selected date', (WidgetTester tester) async {
-      await open(
-          tester,
-          ready(AirQualityReading(
-              hourStart: DateTime.utc(2025, 1, 2, 1), usAqi: 42, aod550: 0.12, fetchedAt: DateTime.utc(2024, 12, 31, 23))));
-      expect(row(tester, 'Air quality data').subtitle,
-          'CAMS via Open-Meteo.com · Valid 2 Jan, 01:00 · Updated 31 Dec, 23:00');
-    });
-
     testWidgets('a new place is pending in the same frame, never the previous place air quality (D-08a)',
         (WidgetTester tester) async {
       final _MockAirQualityRepository repository = _MockAirQualityRepository();
@@ -1372,7 +1291,6 @@ void main() {
       expect(readout(tester, 'AIR QUALITY').value, isNull);
       expect(readout(tester, 'HAZE').state, AstrDataState.loading);
       expect(find.text('42'), findsNothing);
-      expect(hasRow('Air quality data'), isFalse);
     });
   });
 

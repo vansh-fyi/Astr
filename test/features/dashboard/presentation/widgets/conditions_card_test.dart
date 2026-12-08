@@ -29,8 +29,6 @@ import 'package:astr/features/catalog/presentation/providers/object_detail_notif
 import 'package:astr/features/context/domain/entities/astr_context.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
-import 'package:astr/features/dashboard/data/repositories/cached_air_quality_repository.dart';
-import 'package:astr/features/dashboard/domain/entities/air_quality_forecast.dart';
 import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
 import 'package:astr/features/dashboard/domain/entities/weather.dart';
 import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
@@ -246,8 +244,6 @@ class FailingWeather extends AsyncNotifier<Weather> implements WeatherNotifier {
 }
 
 class RetryWeatherRepository extends Mock implements IWeatherRepository {}
-
-class _MockAirQualityRepository extends Mock implements CachedAirQualityRepository {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -1039,126 +1035,6 @@ void main() {
     expect(find.text('0%'), findsOneWidget,
         reason: 'genuine zero remains measured data');
     expect(find.text('Updating'), findsNothing);
-  });
-
-  group('the AQI foot of the cloud bar (AIR-04, D-02, D-03)', () {
-    final DateTime clock = DateTime.utc(2025, 1, 1, 10);
-
-    AirQualityReading reading({int? aqi = 42, bool stale = false, DateTime? fetchedAt}) => AirQualityReading(
-          hourStart: DateTime.utc(2025, 1, 1, 20),
-          usAqi: aqi,
-          aod550: 0.1,
-          fetchedAt: fetchedAt ?? DateTime.utc(2025, 1, 1, 9),
-          stale: stale,
-        );
-
-    CurrentInput<AirQualityReading> ready(AirQualityReading r) => CurrentInput<AirQualityReading>.ready(null, r);
-    CurrentInput<AirQualityReading> failed({bool unsupported = false}) => CurrentInput<AirQualityReading>.failed(
-        null, AirQualityUnavailableFailure(unsupported: unsupported, retryable: !unsupported));
-
-    AstrCloudAqi? foot(WidgetTester tester) => tester.widget<AstrConditionsCard>(find.byType(AstrConditionsCard)).aqi;
-    final Finder retry = find.byType(AstrBusyAction);
-
-    testWidgets('pending is the loading foot', (WidgetTester tester) async {
-      await pump(tester, now: clock);
-      expect(foot(tester)!.state, AstrDataState.loading);
-      expect(retry, findsNothing);
-    });
-
-    testWidgets('a covered hour is a toned badge with the value, no note and no Retry', (WidgetTester tester) async {
-      await pump(tester, now: clock, aq: ready(reading()));
-      expect(foot(tester)!.state, AstrDataState.data);
-      expect(find.widgetWithText(AstrPill, 'US AQI 42'), findsOneWidget);
-      expect(note(tester), isNull);
-      expect(retry, findsNothing);
-    });
-
-    testWidgets('a stale reading keeps its value with the note Air quality updated 09:00', (WidgetTester tester) async {
-      await pump(tester, now: clock, aq: ready(reading(stale: true)));
-      expect(foot(tester)!.state, AstrDataState.stale);
-      expect(find.widgetWithText(AstrPill, 'US AQI 42'), findsOneWidget);
-      expect(note(tester), 'Air quality updated 09:00');
-      expect(retry, findsNothing);
-    });
-
-    testWidgets('the updated time is the observed place time, not the phone time', (WidgetTester tester) async {
-      await pump(tester, observer: tokyo, now: clock, aq: ready(reading(stale: true)));
-      expect(note(tester), 'Air quality updated 18:00');
-    });
-
-    testWidgets('a fetch on another local date carries the date', (WidgetTester tester) async {
-      await pump(tester,
-          now: clock, aq: ready(reading(stale: true, fetchedAt: DateTime.utc(2024, 12, 31, 9))));
-      expect(note(tester), 'Air quality updated 31 Dec, 09:00');
-    });
-
-    testWidgets('a missing US AQI is unavailable with the note and a Retry', (WidgetTester tester) async {
-      await pump(tester, now: clock, aq: ready(reading(aqi: null)));
-      expect(foot(tester)!.state, AstrDataState.unavailable);
-      expect(note(tester), 'Air quality unavailable');
-      expect(retry, findsOneWidget);
-    });
-
-    testWidgets('a recoverable failure is unavailable with the note and a Retry', (WidgetTester tester) async {
-      await pump(tester, now: clock, aq: failed());
-      expect(foot(tester)!.state, AstrDataState.unavailable);
-      expect(note(tester), 'Air quality unavailable');
-      expect(retry, findsOneWidget);
-    });
-
-    testWidgets('an unsupported date has its own note and no Retry', (WidgetTester tester) async {
-      await pump(tester, now: clock, aq: failed(unsupported: true));
-      expect(foot(tester)!.state, AstrDataState.unavailable);
-      expect(note(tester), 'Air quality not supported for this date');
-      expect(retry, findsNothing);
-    });
-
-    testWidgets('a cloud error keeps a data foot, and the cloud Retry is never the AQI Retry',
-        (WidgetTester tester) async {
-      await pump(tester, now: clock, weather: FailingWeather.new, aq: ready(reading()));
-      expect(find.widgetWithText(AstrPill, 'US AQI 42'), findsOneWidget);
-      expect(foot(tester)!.onRetry, isNull);
-      expect(find.text('Weather unavailable'), findsOneWidget);
-    });
-
-    testWidgets('a cloud data bar keeps its percentage beside an unavailable foot', (WidgetTester tester) async {
-      await pump(tester, now: clock, aq: failed());
-      expect(find.text('10%'), findsOneWidget);
-      expect(find.text('Cloud Cover'), findsOneWidget);
-      expect(note(tester), 'Air quality unavailable');
-    });
-
-    testWidgets('Retry asks the repository to refresh once and the foot is exactly the loading foot until it settles',
-        (WidgetTester tester) async {
-      final _MockAirQualityRepository repository = _MockAirQualityRepository();
-      final Completer<DataEnvelope<AirQualityForecast>> refreshed = Completer<DataEnvelope<AirQualityForecast>>();
-      final DataEnvelope<AirQualityForecast> covering = DataEnvelope<AirQualityForecast>(
-        availability: Availability.available,
-        payload: AirQualityForecast(
-          hours: <AirQualityHour>[AirQualityHour(time: DateTime.utc(2025, 1, 1, 20), usAqi: 42, aod550: 0.1)],
-          grid: const AirQualityGrid(latitude: 51.5, longitude: 0),
-        ),
-      );
-      when(() => repository.refreshLocation(london, explicit: true)).thenAnswer((_) => refreshed.future);
-      await pump(tester, now: clock, aq: failed(), extra: <Override>[
-        airQualityRepositoryProvider.overrideWithValue(repository),
-        airQualityForecastProvider.overrideWith((Ref ref) async => covering),
-      ]);
-      await settle(tester);
-      expect(retry, findsOneWidget);
-
-      await tester.tap(retry);
-      await tester.pump();
-      verify(() => repository.refreshLocation(london, explicit: true)).called(1);
-      expect(foot(tester)!.retryBusy, isTrue);
-      expect(retry, findsNothing, reason: 'the foot draws exactly the loading foot: no note, no Retry');
-      expect(note(tester), isNull);
-
-      refreshed.complete(covering);
-      await settle(tester);
-      expect(foot(tester)!.retryBusy, isFalse);
-      expect(retry, findsOneWidget, reason: 'the overridden state still reports the failure');
-    });
   });
 
   testWidgets('Explore opens the shared atmospherics sheet',
