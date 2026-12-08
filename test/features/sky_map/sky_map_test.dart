@@ -230,6 +230,37 @@ void main() {
     map.dispose();
   });
 
+  testWidgets('constellation lines lead the slower artwork fade',
+      (WidgetTester tester) async {
+    final SkyCatalogue catalogue = (await tester.runAsync(
+        () => SkyCatalogue.open(rootBundle, DateTime.utc(2026, 12, 8))))!;
+    final SkyMapController map = SkyMapController(catalogue, rootBundle, () {});
+    final SkyArtwork art = map.artwork['UMa']!;
+    map.images['UMa'] = (await tester
+        .runAsync(() => catalogue.loadImage(rootBundle, art.file)))!;
+    map
+      ..camera = SkyCamera.level(art.direction(0.50, 0.50))
+      ..resize(const Size(390, 700))
+      ..updateFrame(
+          const SkyFrame(SkyVector(1, 0, 0), SkyVector.north, SkyVector.up))
+      ..selectedPattern = 'UMa';
+
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(map.reveal['UMa'], greaterThan(0));
+    expect(map.artReveal['UMa'] ?? 0, 0);
+    for (int i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    expect(map.reveal['UMa'], 1);
+    expect(map.artReveal['UMa'], inExclusiveRange(0, 0.75));
+    for (int i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    expect(map.artReveal['UMa'], 1);
+    map.dispose();
+  });
+
   testWidgets(
       'zoom preserves its anchor and the offline Ursa Major scene paints',
       (WidgetTester tester) async {

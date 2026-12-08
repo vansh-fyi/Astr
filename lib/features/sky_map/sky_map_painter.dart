@@ -8,6 +8,7 @@ import '../../core/design/astr_colors.dart';
 import '../../core/design/astr_opacity.dart';
 import '../../core/design/astr_roles.dart';
 import '../../core/design/astr_spacing.dart';
+import '../../core/design/astr_time.dart';
 import '../astronomy/domain/entities/celestial_body.dart';
 import 'sky_catalogue.dart';
 import 'sky_geometry.dart';
@@ -73,7 +74,8 @@ class SkyMapPainter extends CustomPainter {
         if (alpha == 0) continue;
         final SkyPattern? pattern = map.catalogue.patterns[entry.key];
         if (pattern == null) continue;
-        _art(canvas, view, frame, entry.key, alpha);
+        final double artOpacity = map.artReveal[entry.key] ?? 0;
+        if (artOpacity > 0) _art(canvas, view, frame, entry.key, artOpacity);
         _boundary(canvas, view, pattern.code, alpha);
         _pattern(canvas, view, frame, pattern, alpha);
       }
@@ -460,7 +462,7 @@ class SkyMapPainter extends CustomPainter {
     if (vertices.isEmpty) return;
     final ui.Vertices mesh = ui.Vertices(ui.VertexMode.triangles, vertices,
         textureCoordinates: texels);
-    final double intensity = Curves.easeIn.transform(alpha) *
+    final double intensity = AstrCurves.orbitInOut.transform(alpha) *
         zoomFade *
         _skyBrightness(frame, art.direction(0.5, 0.5)) *
         Mag.m3;

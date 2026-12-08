@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/design/astr_time.dart';
 import '../astronomy/domain/entities/celestial_body.dart';
 import 'gaia_sky_tiles.dart';
 import 'sky_catalogue.dart';
@@ -37,6 +38,7 @@ class SkyMapController extends ChangeNotifier {
   final VoidCallback controls;
   final Map<String, SkyArtwork> artwork;
   final Map<String, double> reveal = <String, double>{};
+  final Map<String, double> artReveal = <String, double>{};
   final LinkedHashMap<int, List<SkyStar>> _tiles =
       LinkedHashMap<int, List<SkyStar>>();
   final Set<int> _loading = <int>{};
@@ -242,6 +244,10 @@ class SkyMapController extends ChangeNotifier {
 
   void setArt({required bool value}) {
     showArt = value;
+    if (!value) {
+      artReveal.clear();
+      reveal.clear();
+    }
     controls();
     invalidate();
   }
@@ -364,10 +370,11 @@ class SkyMapController extends ChangeNotifier {
       focus = _nextFocus;
     }
 
-    final double step = animate
-        ? ((stamp - (_previousFrame ?? stamp)).inMicroseconds / 400000)
-            .clamp(0.0, 0.125)
-        : 1;
+    final int elapsed = (stamp - (_previousFrame ?? stamp))
+        .inMicroseconds
+        .clamp(0, AstrTime.f13.inMicroseconds);
+    final double step = animate ? elapsed / AstrTime.f55.inMicroseconds : 1;
+    final double artStep = animate ? elapsed / AstrTime.f89.inMicroseconds : 1;
     _previousFrame = stamp;
     final Set<String> active = <String>{
       if (showArt && focus != null) focus!,
@@ -385,10 +392,23 @@ class SkyMapController extends ChangeNotifier {
         final double next = (opacity + (visible ? step : -step)).clamp(0, 1);
         if (next > 0 && next < 1 || visible && next == 0) animating = true;
         if (visible && showArt) _loadArt(key);
+        final double priorArt = artReveal[key] ?? 0;
+        final bool lineStarted = next >= 0.24;
+        final bool artReady = images.containsKey(key);
+        if (visible && lineStarted && artReady) {
+          final double nextArt = (priorArt + artStep).clamp(0, 1);
+          artReveal[key] = nextArt;
+          if (nextArt < 1) animating = true;
+        } else if (!visible && priorArt > 0) {
+          final double nextArt = (priorArt - step).clamp(0, 1);
+          artReveal[key] = nextArt;
+        }
         return next;
       })
       ..removeWhere(
           (String code, double alpha) => alpha == 0 && !active.contains(code));
+    artReveal.removeWhere((String code, double alpha) =>
+        !reveal.containsKey(code) || !images.containsKey(code));
     _requestTiles(view);
     _planGaia(view);
     notifyListeners();
