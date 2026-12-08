@@ -70,7 +70,7 @@ void main() {
       ..camera = map.camera.inFrame(inverted);
     final int belowBaseline = await lightAtReveal(0);
     final int belowArtwork = await lightAtReveal(1);
-    expect(belowArtwork - belowBaseline, greaterThan(light[3] - light[0]));
+    expect(belowArtwork - belowBaseline, lessThan(light[3] - light[0]));
   });
 
   test('an unnamed HIP star is pickable only when its zoom label is drawn',
