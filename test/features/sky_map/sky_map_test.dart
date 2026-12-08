@@ -254,7 +254,7 @@ void main() {
     }
     expect(map.reveal['UMa'], 1);
     expect(map.artReveal['UMa'], inExclusiveRange(0, 0.75));
-    for (int i = 0; i < 20; i++) {
+    for (int i = 0; i < 26; i++) {
       await tester.pump(const Duration(milliseconds: 40));
     }
     expect(map.artReveal['UMa'], 1);

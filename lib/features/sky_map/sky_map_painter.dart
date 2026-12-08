@@ -26,7 +26,7 @@ class SkyMapPainter extends CustomPainter {
   static final double _polarFadeStart = math.sin(68 * degrees);
   static final double _polarFadeEnd = math.sin(84 * degrees);
   static final Color _milkyWayTint =
-      Color.lerp(AstrRoles.text, AstrColors.deepSpace[950], Mag.m3)!;
+      Color.lerp(AstrRoles.text, AstrColors.deepSpace[950], Mag.m2)!;
   static final int _skyTint =
       _milkyWayTint.withValues(alpha: Mag.m2).toARGB32();
   static final int _groundTint =
@@ -460,40 +460,24 @@ class SkyMapPainter extends CustomPainter {
       }
     }
     if (vertices.isEmpty) return;
-    final ui.Vertices mesh = ui.Vertices(ui.VertexMode.triangles, vertices,
-        textureCoordinates: texels);
-    final double intensity = AstrCurves.orbitInOut.transform(alpha) *
+    const double peakOpacity = (Mag.m3 + Mag.m4) / 2;
+    final double opacity = AstrCurves.orbitInOut.transform(alpha) *
         zoomFade *
         _skyBrightness(frame, art.direction(0.5, 0.5)) *
-        Mag.m3;
+        peakOpacity;
+    final ui.Vertices mesh = ui.Vertices(
+      ui.VertexMode.triangles,
+      vertices,
+      textureCoordinates: texels,
+      colors: List<Color>.filled(
+          vertices.length, AstrRoles.text.withValues(alpha: opacity)),
+    );
     final Paint paint = Paint()
       ..shader =
           ui.ImageShader(image, TileMode.clamp, TileMode.clamp, _identity)
       ..filterQuality = FilterQuality.low
-      ..blendMode = BlendMode.plus
-      ..colorFilter = ColorFilter.matrix(<double>[
-        intensity,
-        0,
-        0,
-        0,
-        0,
-        0,
-        intensity,
-        0,
-        0,
-        0,
-        0,
-        0,
-        intensity,
-        0,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-      ]);
-    canvas.drawVertices(mesh, BlendMode.src, paint);
+      ..blendMode = BlendMode.plus;
+    canvas.drawVertices(mesh, BlendMode.modulate, paint);
     mesh.dispose();
   }
 

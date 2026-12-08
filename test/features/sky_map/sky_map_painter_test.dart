@@ -28,6 +28,37 @@ void main() {
         greaterThan(_lightAt(baseline, 180, 320) + 12));
   });
 
+  test('constellation artwork adds light gradually as opacity rises', () async {
+    final SkyCatalogue catalogue =
+        await SkyCatalogue.open(rootBundle, DateTime.utc(2026, 12, 8));
+    final SkyMapController map = SkyMapController(catalogue, rootBundle, () {});
+    addTearDown(map.dispose);
+    final SkyArtwork art = map.artwork['UMa']!;
+    map
+      ..size = _size
+      ..frame = _frame
+      ..camera = SkyCamera.level(art.direction(0.5, 0.5));
+    map.images['UMa'] = await catalogue.loadImage(rootBundle, art.file);
+    map.reveal['UMa'] = 1;
+    final SkyMapPainter painter = SkyMapPainter(map);
+    final List<int> light = <int>[];
+    for (final double alpha in <double>[0, 0.2, 0.5, 1]) {
+      map.artReveal['UMa'] = alpha;
+      final ByteData frame = await _render(painter);
+      int total = 0;
+      for (int y = 0; y < _size.height; y += 5) {
+        for (int x = 0; x < _size.width; x += 5) {
+          total += _lightAt(frame, x, y);
+        }
+      }
+      light.add(total);
+    }
+    expect(light[1], greaterThan(light[0]));
+    expect(light[2], greaterThan(light[1]));
+    expect(light[3], greaterThan(light[2]));
+    expect(light[1] - light[0], lessThan((light[3] - light[0]) / 3));
+  });
+
   test('guidance arrow moves with the camera and marks an acquired target',
       () async {
     final SkyMapController map = _map(SkyVector.north);

@@ -374,7 +374,8 @@ class SkyMapController extends ChangeNotifier {
         .inMicroseconds
         .clamp(0, AstrTime.f13.inMicroseconds);
     final double step = animate ? elapsed / AstrTime.f55.inMicroseconds : 1;
-    final double artStep = animate ? elapsed / AstrTime.f89.inMicroseconds : 1;
+    final Duration artFade = AstrTime.f89 + AstrTime.f55;
+    final double artStep = animate ? elapsed / artFade.inMicroseconds : 1;
     _previousFrame = stamp;
     final Set<String> active = <String>{
       if (showArt && focus != null) focus!,
@@ -396,7 +397,10 @@ class SkyMapController extends ChangeNotifier {
         final bool lineStarted = next >= 0.24;
         final bool artReady = images.containsKey(key);
         if (visible && lineStarted && artReady) {
-          final double nextArt = (priorArt + artStep).clamp(0, 1);
+          // A newly available image starts transparent, even after an idle frame.
+          final double nextArt = animate && !artReveal.containsKey(key)
+              ? 0
+              : (priorArt + artStep).clamp(0, 1);
           artReveal[key] = nextArt;
           if (nextArt < 1) animating = true;
         } else if (!visible && priorArt > 0) {
