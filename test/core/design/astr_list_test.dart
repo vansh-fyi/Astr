@@ -523,6 +523,52 @@ void main() {
       expect(
           tester.getSize(find.byKey(mark)), const Size.square(AstrSize.mark));
     });
+
+    // UI-SPEC contract 4: the subtitle shows two lines by default and every
+    // line when subtitleMaxLines is null.
+    const String longSubtitle = 'Ozone and fine particles are both elevated '
+        'tonight. Sensitive groups should limit time outdoors. '
+        'The sky stays hazy until the front clears on Thursday morning.';
+
+    testWidgets('the default subtitle clamps at two lines at 200 percent text',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_scaledHost(
+          const AstrListRow(title: 'Air quality', subtitle: longSubtitle),
+          2));
+      final Text sub = tester.widget<Text>(find.text(longSubtitle));
+      expect(sub.maxLines, 2);
+      expect(sub.overflow, TextOverflow.ellipsis);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'subtitleMaxLines null shows the full sentence at 200 percent text',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_scaledHost(
+          const AstrListRow(
+              title: 'Air quality',
+              subtitle: longSubtitle,
+              subtitleMaxLines: null),
+          2));
+      final Text sub = tester.widget<Text>(find.text(longSubtitle));
+      expect(sub.maxLines, isNull);
+      expect(sub.overflow, isNull);
+      expect(find.text(longSubtitle), findsOneWidget);
+
+      await tester.pumpWidget(_scaledHost(
+          const AstrListRow(title: 'Air quality', subtitle: longSubtitle), 2));
+      final double clamped = tester.getSize(_row).height;
+      await tester.pumpWidget(_scaledHost(
+          const AstrListRow(
+              title: 'Air quality',
+              subtitle: longSubtitle,
+              subtitleMaxLines: null),
+          2));
+      final double full = tester.getSize(_row).height;
+      expect(full, greaterThan(clamped),
+          reason: 'the unclamped subtitle needs more than two lines');
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('AstrChoiceGroup', () {
@@ -782,6 +828,123 @@ void main() {
         expect(withBadge, withIcon, reason: 'text scale $scale');
         expect(tester.takeException(), isNull);
       }
+    });
+
+    // UI-SPEC contract 3: the opt-in placeholder for the unavailable state.
+    testWidgets(
+        'placeholder draws -- in the title style with the badge, and no detail, meter or bars',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrReadout(
+        label: 'AIR QUALITY',
+        badge: 'US AQI',
+        value: '42',
+        detail: 'Good',
+        meter: 0.4,
+        bars: 3,
+        icon: Icons.air,
+        state: AstrDataState.unavailable,
+        placeholder: '--',
+      )));
+      expect(find.text('--'), findsOneWidget);
+      expect(tester.widget<Text>(find.text('--')).style, AstrText.title);
+      expect(find.widgetWithText(AstrPill, 'US AQI'), findsOneWidget);
+      expect(find.byIcon(Icons.air), findsNothing);
+      expect(find.text('Unavailable'), findsNothing);
+      expect(find.text('Good'), findsNothing);
+      expect(find.text('42'), findsNothing);
+      expect(find.byType(FractionallySizedBox), findsNothing);
+      expect(find.byType(AstrRatingBars), findsNothing);
+    });
+
+    testWidgets(
+        'without placeholder the unavailable readout still says Unavailable with its detail',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrReadout(
+        label: 'AIR QUALITY',
+        badge: 'US AQI',
+        value: '42',
+        detail: 'No forecast',
+        icon: Icons.air,
+        state: AstrDataState.unavailable,
+      )));
+      expect(find.text('Unavailable'), findsOneWidget);
+      expect(find.text('No forecast'), findsOneWidget);
+      expect(find.text('--'), findsNothing);
+      expect(find.byType(AstrPill), findsNothing);
+      expect(find.byIcon(Icons.air), findsOneWidget);
+    });
+
+    testWidgets('a placeholder changes nothing in the data, loading or stale states',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(const AstrReadout(
+          label: 'AIR QUALITY',
+          value: '42',
+          detail: 'Good',
+          meter: 0.4,
+          placeholder: '--')));
+      expect(find.text('42'), findsOneWidget);
+      expect(find.text('Good'), findsOneWidget);
+      expect(find.text('--'), findsNothing);
+      expect(find.byType(FractionallySizedBox), findsOneWidget);
+
+      await tester.pumpWidget(_host(const AstrReadout(
+          label: 'AIR QUALITY',
+          value: '42',
+          state: AstrDataState.loading,
+          placeholder: '--')));
+      expect(find.byType(AstrSpinner), findsOneWidget);
+      expect(find.text('--'), findsNothing);
+
+      await tester.pumpWidget(_host(const AstrReadout(
+          label: 'AIR QUALITY',
+          value: '42',
+          detail: '2 h ago',
+          state: AstrDataState.stale,
+          placeholder: '--')));
+      expect(find.text('42'), findsOneWidget);
+      expect(find.text('2 h ago'), findsOneWidget);
+      expect(find.text('--'), findsNothing);
+    });
+
+    testWidgets(
+        'the placeholder readout merges into one label: label, badge and dash',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_host(const AstrReadout(
+        label: 'AIR QUALITY',
+        badge: 'US AQI',
+        state: AstrDataState.unavailable,
+        placeholder: '--',
+      )));
+      final String label = tester.getSemantics(find.byType(AstrReadout)).label;
+      expect(label, contains('AIR QUALITY'));
+      expect(label, contains('US AQI'));
+      expect(label, contains('--'));
+      semantics.dispose();
+    });
+
+    // Backstop edge: the detail clips at two lines at large text (existing
+    // behaviour) while a screen reader hears it in full.
+    testWidgets(
+        'Unhealthy for Sensitive Groups is spoken in full at 200 percent text',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_scaledHost(
+          const AstrReadout(
+              label: 'AIR QUALITY',
+              badge: 'US AQI',
+              value: '132',
+              detail: 'Unhealthy for Sensitive Groups',
+              meter: 0.3),
+          2));
+      expect(tester.takeException(), isNull);
+      expect(
+          tester.getSemantics(find.byType(AstrReadout)).label,
+          contains('Unhealthy for Sensitive Groups'));
+      final Text detail =
+          tester.widget<Text>(find.text('Unhealthy for Sensitive Groups'));
+      expect(detail.maxLines, 2);
+      semantics.dispose();
     });
   });
 
