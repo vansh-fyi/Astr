@@ -34,6 +34,7 @@ import 'package:astr/features/dashboard/domain/entities/weather_forecast.dart';
 import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
 import 'package:astr/features/dashboard/domain/repositories/i_light_pollution_service.dart';
 import 'package:astr/features/dashboard/presentation/home_screen.dart';
+import 'package:astr/features/dashboard/presentation/providers/air_quality_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/bortle_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
@@ -49,6 +50,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:intl/intl.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
+
+/// The conditions card reads the keyed air-quality state, whose real providers open the Hive
+/// box; these tests are about other things, so it stays pending.
+final Override _pendingAirQuality =
+    airQualityInputStateProvider.overrideWithValue(const CurrentInput<AirQualityReading>.pending(null));
 
 /// Shared provider overrides for HomeScreen tests.
 ///
@@ -70,6 +76,7 @@ List<Override> _homeScreenOverrides(DateTime date,
         (Ref ref) => FakeVisibilityNotifier(),
       ),
       launchResultProvider.overrideWith((Ref ref) async => launch),
+      _pendingAirQuality,
     ];
 
 void main() {
@@ -279,6 +286,7 @@ void main() {
         launchResultProvider.overrideWith((Ref ref) async => const LaunchSuccess(
             location: GeoLocation(latitude: 0, longitude: 0, name: 'Test'), h3Index: 'test', zoneData: null)),
         astrContextProvider.overrideWith(() => context),
+        _pendingAirQuality,
         skyVerdictResultProvider.overrideWith((Ref ref) {
           final ObserverInputKey? key = ref.watch(skyVerdictInputKeyProvider);
           return key != null && key.latitude == 0
@@ -356,6 +364,7 @@ void main() {
           weatherSupportedWindowProvider.overrideWithValue(
               (GeoLocation _) => (DateTime.utc(2026, 10, 9), DateTime.utc(2026, 10, 14))),
           observerClockProvider.overrideWithValue(() => tNow),
+          _pendingAirQuality,
           if (verdict != null)
             skyVerdictResultProvider.overrideWith((Ref ref) {
               final ObserverInputKey? key = ref.watch(skyVerdictInputKeyProvider);
