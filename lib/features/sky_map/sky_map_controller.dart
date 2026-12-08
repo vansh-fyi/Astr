@@ -186,6 +186,7 @@ class SkyMapController extends ChangeNotifier {
   }
 
   void noPose() {
+    _followRequested = following || _followRequested;
     _devicePose = null;
     _poseAccurate = false;
     _setPointing(Pointing.unavailable);

@@ -30,6 +30,7 @@ import 'sky_catalogue.dart';
 import 'sky_geometry.dart';
 import 'sky_map_controller.dart';
 import 'sky_map_painter.dart';
+import 'sky_motion.dart';
 import 'sky_object_sheet.dart';
 import 'sky_search.dart';
 
@@ -68,6 +69,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   int _sensorGeneration = 0;
   bool _failed = false;
   bool _accurate = true;
+  final SkyMotion _motion = SkyMotion();
   AstronomyObserverSite? _bodySite;
   DateTime? _lastBodyRequest;
   bool _bodyRequestPending = false;
@@ -217,6 +219,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     }
     final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
     if (site == null) return;
+    _motion.restartStream();
     _sensor = _orientation.receiveBroadcastStream(<double>[
       site.latitudeDegrees,
       site.longitudeDegrees
@@ -224,7 +227,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
       if (!mounted ||
           generation != _sensorGeneration ||
           sample is! List<Object?> ||
-          sample.length != 7) {
+          sample.length != 12) {
         return;
       }
       final List<double> parts =
@@ -237,8 +240,29 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
       final SkyVector up = SkyVector(parts[3], parts[4], parts[5]);
       final SkyVector tangent = up - forward * up.dot(forward);
       if (tangent.dot(tangent) > 0.5) {
-        _map?.updatePose(SkyCamera(forward, tangent.normalized),
-            accurate: accurate);
+        final Object? time = sample[10];
+        final Object? screen = sample[11];
+        if (time is! num || !time.isFinite || screen is! int) return;
+        final Object? x = sample[7];
+        final Object? y = sample[8];
+        final Object? z = sample[9];
+        final SkyVector? rate = x is num &&
+                y is num &&
+                z is num &&
+                x.isFinite &&
+                y.isFinite &&
+                z.isFinite
+            ? SkyVector(x.toDouble(), y.toDouble(), z.toDouble())
+            : null;
+        final SkyCamera pose = _motion.update(
+          SkyCamera(forward, tangent.normalized),
+          rate: rate,
+          time: time.toDouble(),
+          screen: screen,
+          reliable: accurate,
+          following: _map?.following ?? false,
+        );
+        _map?.updatePose(pose, accurate: accurate);
       }
     }, onError: (Object _) {
       if (mounted && generation == _sensorGeneration) _map?.noPose();
@@ -377,9 +401,13 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   Widget build(BuildContext context) {
     final AstronomyObserverSite? site =
         ref.watch(astronomyObserverSiteProvider);
-    ref.listen(astronomyObserverSiteProvider, (_, __) {
+    ref.listen<AstronomyObserverSite?>(astronomyObserverSiteProvider,
+        (AstronomyObserverSite? previous, AstronomyObserverSite? next) {
       _syncFrame();
-      unawaited(_syncSensors());
+      if (previous?.latitudeDegrees != next?.latitudeDegrees ||
+          previous?.longitudeDegrees != next?.longitudeDegrees) {
+        unawaited(_syncSensors());
+      }
     });
     final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
     final String? place =

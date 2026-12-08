@@ -26,7 +26,8 @@ private final class SkyOrientation: NSObject, FlutterStreamHandler {
     -> FlutterError? {
     guard motion.isDeviceMotionAvailable,
           CMMotionManager.availableAttitudeReferenceFrames().contains(.xTrueNorthZVertical) else {
-      return FlutterError(code: "unavailable", message: "True north device motion is unavailable.", details: nil)
+      emit(FlutterError(code: "unavailable", message: "True north device motion is unavailable.", details: nil))
+      return nil
     }
     motion.deviceMotionUpdateInterval = 1.0 / 60
     motion.startDeviceMotionUpdates(using: .xTrueNorthZVertical, to: .main) { [weak self] sample, _ in
@@ -39,14 +40,34 @@ private final class SkyOrientation: NSObject, FlutterStreamHandler {
       let orientation = UIApplication.shared.connectedScenes
         .compactMap { $0 as? UIWindowScene }.first(where: { $0.activationState == .foregroundActive })?
         .interfaceOrientation
+      let rotation = sample.rotationRate
       let up: [Double]
+      let gyro: [Double]
+      let screen: Int
       switch orientation {
-      case .landscapeLeft: up = x
-      case .landscapeRight: up = x.map { -$0 }
-      case .portraitUpsideDown: up = y.map { -$0 }
-      default: up = y
+      case .landscapeLeft:
+        up = x
+        gyro = [-rotation.y, rotation.x, rotation.z]
+        screen = 1
+      case .landscapeRight:
+        up = x.map { -$0 }
+        gyro = [rotation.y, -rotation.x, rotation.z]
+        screen = 3
+      case .portraitUpsideDown:
+        up = y.map { -$0 }
+        gyro = [-rotation.x, -rotation.y, rotation.z]
+        screen = 2
+      default:
+        up = y
+        gyro = [rotation.x, rotation.y, rotation.z]
+        screen = 0
       }
-      emit(forward.map { $0 as Any } + up.map { $0 as Any } + [sample.magneticField.accuracy.rawValue >= 1])
+      var event: [Any] = (forward + up).map { $0 as Any }
+      event.append(sample.magneticField.accuracy.rawValue >= 1)
+      event.append(contentsOf: gyro.map { $0 as Any })
+      event.append(sample.timestamp)
+      event.append(screen)
+      emit(event)
     }
     return nil
   }
