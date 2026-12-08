@@ -14,12 +14,14 @@ export const meta = {
   ],
 };
 
-<DocSection id="preview" title="Preview" description="The hero follows the best window tonight (see Sky states). It carries the state, its cause and, only when a window speaks for the night, the Best time: the zone is on the visibility card and the night's hours on the conditions card. A routine refresh is quiet: there is no stale badge or Updating label. The words carry every state, so it survives the red overlay.">
+<DocSection id="preview" title="Preview" description="The hero follows the best window tonight (see Sky states). It carries the state, its cause and, only when a window speaks for the night, the Best time: the zone is on the visibility card and the night's hours on the conditions card. A routine refresh is quiet: there is no stale badge or Updating label. The words carry every state, so it survives the red overlay. When the haze input was missing and the verdict assumed clear air, the data hero says so in one plain line (the last two examples before Loading): in words only, never held up by air quality.">
 
 <Gallery>
   <AppSkyHero title="Starry skies" cause="Limited by light pollution" bestTime="Best time: 21:00 - 02:00" />
   <AppSkyHero title="Cloudy" cause="Limited by cloud" />
   <AppSkyHero title="Planets visible" cause="Limited by the moon" bestTime="Best time: 21:00 - 02:00" note="Previous location: Keswick" />
+  <AppSkyHero title="Few stars" cause="Limited by haze" notes={["Haze unavailable, assuming clear air"]} />
+  <AppSkyHero title="Starry skies" cause="Limited by light pollution" bestTime="Best time: 21:00 - 02:00" notes={["Haze unavailable for some hours, assuming clear air"]} />
   <AppSkyHero state="loading" />
   <AppSkyHero state="unavailable" notes={["Weather unavailable"]} />
   <AppSkyHero state="unavailable" notes={["Weather unavailable for this time", "Light-pollution information is unavailable for this place."]} />
@@ -66,6 +68,18 @@ AstrSkyHero(
   onRetry: retry,
   retryBusy: retrying,
 )
+// Data with a partial disclosure: one plain line each after Best time and the note (words only; no icon, pill or Retry).
+AstrSkyHero(
+  title: 'Few stars',
+  cause: 'Limited by haze',
+  notes: <String>['Haze unavailable, assuming clear air'],
+)
+AstrSkyHero(
+  title: 'Starry skies',
+  cause: 'Limited by light pollution',
+  bestTime: 'Best time: 21:00 - 02:00',
+  notes: <String>['Haze unavailable for some hours, assuming clear air'],
+)
 // On Home: a region of at least the golden minor share of the scrolling viewport.
 AstrHeroRegion(
   viewportHeight: viewport, // the scroll viewport's measured height
@@ -79,6 +93,9 @@ AstrHeroRegion(
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppSkyHero title="Starry skies" cause="Limited by light pollution" bestTime="Best time: 21:00 - 02:00" />
 <AppSkyHero state="unavailable" notes={["Weather unavailable for this time"]} onRetry={retry} retryBusy={retrying} />
+{/* Data with a partial disclosure: one plain line each after Best time and the note (words only; no icon, pill or Retry). */}
+<AppSkyHero title="Few stars" cause="Limited by haze" notes={["Haze unavailable, assuming clear air"]} />
+<AppSkyHero title="Starry skies" cause="Limited by light pollution" bestTime="Best time: 21:00 - 02:00" notes={["Haze unavailable for some hours, assuming clear air"]} />
 {/* On Home: a region of at least the golden minor share of the scrolling viewport. */}
 <AppHeroRegion>
   <AppSkyHero title="Starry skies" cause="Limited by light pollution" />
@@ -90,6 +107,8 @@ AstrHeroRegion(
 </CodeTabs>
 
 <DocNote>The screen turns the sky model's result into words: the state name and the cause (cloud, the moon, light pollution or nothing significant). The hero never computes a verdict itself. When a required input is missing, the screen passes one line per limitation, using the Phase 10 copy, and passes Retry only when retrying can help. Since Phase 11 the night's astronomy is such an input: the verdict reads the one qualified night and the Sun's and Moon's curves on the shared site, and the Moon's phase. A date outside the supported range reads Date not supported, a site that needs a verified height reads Needs verified height, and neither offers Retry; a failed night reads Night unavailable, and a failed phase Moon phase unavailable, with Retry only when a new attempt can help (the bundled ephemeris could not be read). The other Home facts that do not need the missing input stay. While a Retry runs, the hero is exactly its Loading variant (the spinner and Reading the sky), with no separate busy look (owner decision, 4 December 2026). A recovered verdict replaces the lines with no success message. The zone and right-now chips were removed at the owner's request on 2026-10-12 and stay removed. The best window returns as one line of words, Best time, in the observed place's local time, set one type step below the cause (step -1 against the cause's step 0) so the cause stays the main reason line, and the screen leaves it out when no window speaks for the night (the whole-night fallback of the Sky states page). The wording is a proposal for owner review.</DocNote>
+
+<DocNote>The data hero can also disclose a partial result and name haze, in words only. When the aerosol input is missing the verdict assumes clear air (the documented default, a proposal), and the screen passes one plain line in <code>notes</code> that the hero draws after Best time and the single <code>note</code>: <em>Haze unavailable, assuming clear air</em> when every dark hour of the verdict was defaulted, <em>Haze unavailable for some hours, assuming clear air</em> when only some were. Each is centred, set at the muted label step, with no icon, no pill and no Retry: the hero stays words only, never offers an air-quality Retry and never waits on air quality, so the verdict appears at once and the note is added when it applies. The unavailable, loading and no-night heroes do not change. The cause label <em>Limited by haze</em> names haze as the limiting factor; it corresponds to the haze row of the cause table on the <a href="/sky-states">Sky states</a> science page, which says when haze, and not cloud, the moon or light pollution, is the cause.</DocNote>
 
 </DocSection>
 
@@ -103,7 +122,7 @@ AstrHeroRegion(
     ["cause", "cause", "string / String?", "none", "What limits the sky, such as Limited by cloud."],
     ["bestTime", "bestTime", "string / String?", "none", "The best window as one line, such as Best time: 21:00 - 02:00, in the observed place's local time, 24-hour, joined by a plain hyphen with a space on each side (the owner's decision of 2026-11-22; the Highlights feed keeps its en dash). Data state only. The screen leaves it out when there is no window or the whole-night fallback applies. The line is set one type step below the cause, step -1 against the cause's step 0, muted (typography)."],
     ["note", "note", "string / String?", "none, or Sky data is missing", "Data: a material context disclosure (such as retained previous-location content), never a routine age. Unavailable: one reason."],
-    ["notes", "notes", "string[] / List<String>", "[]", "Unavailable: one line per limitation, each beside the verdict it withholds."],
+    ["notes", "notes", "string[] / List<String>", "[]", "Unavailable: one line per limitation, each beside the verdict it withholds. Data: one plain line each after Best time and the note, such as Haze unavailable, assuming clear air or Haze unavailable for some hours, assuming clear air: centred, step -2 label, muted, with no icon, pill or Retry. The screen supplies the words; the hero never waits on air quality."],
     ["onRetry", "onRetry", "() => void / VoidCallback?", "none", "Unavailable: Retry, only for a recoverable limitation."],
     ["retryBusy", "retryBusy", "boolean / bool", "false", "Retry is running: the hero draws its Loading variant until the answer arrives."],
     ["retryLabel", "retryLabel", "string / String", "Retry", "The action's label."],
@@ -120,6 +139,7 @@ AstrHeroRegion(
     ["Title", "--text-s4, weight 700", "AstrText.display(4)", "AstrSkyHero on Home, through HomeSkyHero"],
     ["Cause", "--text-s0, muted", "AstrText.heading, AstrRoles.muted", "AstrSkyHero"],
     ["Best time", "--text-s-1, muted", "AstrText.labelMd, AstrRoles.muted", "AstrSkyHero on Home, through HomeSkyHero"],
+    ["Data-state notes", "--text-s-2 label, muted (the .app-label-sm role), centred", "AstrText.labelSm, centred", "AstrSkyHero(notes:) in the data state; HomeSkyHero supplies the partial-disclosure words in the next plan"],
     ["Gap", "--spacing-f8", "AstrSpace.f8", "AstrSkyHero"],
     ["Retry", ".app-busy-action, glass small button", "AstrBusyAction (AstrGlassButton compact, glass)", "HomeSkyHero for recoverable weather or zone limits"],
     ["Hero region minimum (layout.mdx, the golden section)", "--phi-inverse-squared of the scrolling viewport", "AstrLayout.minor times the viewport height, in AstrHeroRegion", "HomeScreen, with the measured scroll viewport"],

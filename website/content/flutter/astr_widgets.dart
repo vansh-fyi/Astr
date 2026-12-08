@@ -1686,7 +1686,9 @@ class AstrSkyHero extends StatelessWidget {
   final String? note;
 
   /// Unavailable: one line per limitation, each kept beside the verdict it
-  /// withholds. Shown after [note].
+  /// withholds. Shown after [note]. Data: one plain line each, after the Best
+  /// time and [note], such as "Haze unavailable, assuming clear air" (words
+  /// only: no icon, pill or Retry, and the hero never waits on it).
   final List<String> notes;
 
   /// Unavailable: Retry, only when retrying can help.
@@ -1735,6 +1737,8 @@ class AstrSkyHero extends StatelessWidget {
           Text(bestTime!, textAlign: TextAlign.center, style: AstrText.labelMd.copyWith(color: AstrRoles.muted)),
         if (state == AstrHeroState.data && note != null)
           Text(note!, textAlign: TextAlign.center, style: AstrText.labelSm),
+        if (state == AstrHeroState.data)
+          for (final String line in notes) Text(line, textAlign: TextAlign.center, style: AstrText.labelSm),
         if (state == AstrHeroState.unavailable && onRetry != null)
           AstrBusyAction(label: retryLabel, onPressed: onRetry!),
       ],

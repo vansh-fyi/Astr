@@ -202,7 +202,7 @@ export function AppSkyHero({
   bestTime?: string;
   /** Data: a material context disclosure, never a routine age. Unavailable: the reason. */
   note?: string;
-  /** Unavailable: one line per limitation, each kept beside the verdict it withholds. */
+  /** Unavailable: one line per limitation, each kept beside the verdict it withholds. Data: one plain line each after Best time and the note, such as "Haze unavailable, assuming clear air": words only, never an icon, pill or Retry, and the hero never waits on it. */
   notes?: string[];
   /** Unavailable: Retry, only when retrying can help. */
   onRetry?: () => void;
@@ -233,6 +233,7 @@ export function AppSkyHero({
       {why.map((line) => <span key={line} className="app-hero-cause">{line}</span>)}
       {state === "data" && bestTime && <span className="app-hero-best">{bestTime}</span>}
       {state === "data" && note && <span className="app-label-sm">{note}</span>}
+      {state === "data" && notes.map((line) => <span key={line} className="app-label-sm">{line}</span>)}
       {state === "unavailable" && onRetry && <AppBusyAction label={retryLabel} onClick={onRetry} />}
     </div>
   );

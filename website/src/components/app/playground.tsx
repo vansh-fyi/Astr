@@ -381,6 +381,12 @@ const HERO_CAUSE: Record<string, { title: string; cause: string }> = {
   cloud: { title: "Cloudy", cause: "Limited by cloud" },
   moon: { title: "Planets visible", cause: "Limited by the moon" },
   none: { title: "Milky Way visible", cause: "Nothing significant limits the sky" },
+  haze: { title: "Few stars", cause: "Limited by haze" },
+};
+/** The partial disclosure when the aerosol input was defaulted: words only, one line after Best time and the note (UI-SPEC contract 5). */
+const HERO_PARTIAL: Record<string, string> = {
+  all: "Haze unavailable, assuming clear air",
+  some: "Haze unavailable for some hours, assuming clear air",
 };
 /** Example Best time line: the observed place's local time, a plain hyphen with a space on each side (owner decision of 2026-11-22). */
 const HERO_BEST_TIME = "Best time: 21:00 - 02:00";
@@ -403,7 +409,8 @@ const heroProps = (v: Record<string, unknown>): Record<string, string | number |
   if (state === "no-night") return { state };
   const c = HERO_CAUSE[String(v.cause)];
   // A Cloudy night never has a window (usable hours have cloud at most 0.70), so cloud never shows Best time.
-  return { title: c.title, cause: c.cause, ...(v.bestTime && v.cause !== "cloud" ? { bestTime: HERO_BEST_TIME } : {}) };
+  const partial = HERO_PARTIAL[String(v.partial)];
+  return { title: c.title, cause: c.cause, ...(v.bestTime && v.cause !== "cloud" ? { bestTime: HERO_BEST_TIME } : {}), ...(partial ? { notes: [partial] } : {}) };
 };
 const heroRetry = (v: Record<string, unknown>) => v.state === "unavailable" && HERO_LIMITS[String(v.limits)].retry;
 const heroReact = (v: Record<string, unknown>) =>
@@ -670,14 +677,15 @@ const CONFIGS: Record<string, Config> = {
   "sky-hero": {
     controls: [
       { kind: "segment", key: "state", label: "State", options: [{ value: "data", label: "Data" }, { value: "loading", label: "Loading" }, { value: "unavailable", label: "Unavailable" }, { value: "no-night", label: "No night" }] },
-      { kind: "segment", key: "cause", label: "Cause", options: [{ value: "light", label: "Light" }, { value: "cloud", label: "Cloud" }, { value: "moon", label: "Moon" }, { value: "none", label: "None" }] },
+      { kind: "segment", key: "cause", label: "Cause", options: [{ value: "light", label: "Light" }, { value: "cloud", label: "Cloud" }, { value: "moon", label: "Moon" }, { value: "none", label: "None" }, { value: "haze", label: "Haze" }] },
+      { kind: "segment", key: "partial", label: "Partial note", options: [{ value: "none", label: "None" }, { value: "all", label: "All hours defaulted" }, { value: "some", label: "Some hours defaulted" }] },
       { kind: "segment", key: "limits", label: "Limitation", options: [{ value: "time", label: "Weather time" }, { value: "place", label: "Unsupported" }, { value: "both", label: "Two" }, { value: "date", label: "Date" }, { value: "height", label: "Height" }, { value: "night", label: "Night" }] },
       { kind: "toggle", key: "bestTime", label: "Best time" },
       { kind: "toggle", key: "region", label: "In Home's hero region" },
     ],
-    initial: { state: "data", cause: "light", limits: "time", bestTime: true, region: false },
+    initial: { state: "data", cause: "light", partial: "none", limits: "time", bestTime: true, region: false },
     // A new choice starts a fresh example.
-    preview: (v) => <SkyHeroPreview key={`${v.state}-${v.limits}`} v={v} />,
+    preview: (v) => <SkyHeroPreview key={`${v.state}-${v.limits}-${v.partial}`} v={v} />,
     react: (v) => heroRegion(heroReact(v), v.region, false),
     flutter: (v) => heroRegion(heroFlutter(v), v.region, true),
   },
