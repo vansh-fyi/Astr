@@ -27,7 +27,10 @@ export const meta = {
     ["$r$", "artificial brightness over natural brightness at the place", "none"],
     ["$b_{\\text{moon}}$", "scattered moonlight over natural brightness", "none"],
     ["$r_{\\text{eff}}$", "$r + b_{\\text{moon}}$, the artificial and moon light together", "none"],
-    ["$\\text{NELM}_{\\text{eff}}$", "limiting magnitude with the moon included", "magnitude"],
+    ["$\\tau_{550},\\ \\tau_{\\text{ref}}$", "aerosol optical depth at 550 nm, and the clean-air reference 0.05 (a proposal)", "none"],
+    ["$\\Delta_{\\text{haze}}$", "limiting magnitude lost to aerosol above the reference, at the zenith", "magnitude"],
+    ["$r_{\\text{eq}}$", "transparency-equivalent total ratio, equal to $r_{\\text{eff}}$ when $\\Delta_{\\text{haze}} = 0$ (bookkeeping, not light)", "none"],
+    ["$\\text{NELM}_{\\text{eff}}$", "limiting magnitude with the moon included and the haze loss taken off", "magnitude"],
     ["$u$", "utility of an hour: expected visible stars relative to a natural clear sky", "none"],
     ["$\\Delta_{\\text{light}},\\ \\Delta_{\\text{moon}}$", "limiting magnitude lost to light pollution, and to the moon", "magnitude"],
     ["$n_{\\text{window}}$", "hours in the best window", "hours"],
@@ -35,7 +38,7 @@ export const meta = {
   ]}
 />
 
-The verdict comes from four ingredients: the **place** (how much artificial light there is, the zone ratio $r$), the **sky** (cloud cover and air clarity from a forecast), the **moon** (scattered moonlight, see [Moonlight and sky brightness](/sky-brightness)) and the **Sun** (whether it is dark at all). It is one of six states, plus a plain statement of what limits the sky: cloud, moon, light pollution or nothing.
+The verdict comes from four ingredients: the **place** (how much artificial light there is, the zone ratio $r$), the **sky** (cloud cover and air clarity from a forecast), the **moon** (scattered moonlight, see [Moonlight and sky brightness](/sky-brightness)) and the **Sun** (whether it is dark at all). It is one of six states, plus a plain statement of what limits the sky: cloud, haze, the moon, light pollution or nothing.
 
 <VectorStatus />
 
@@ -49,7 +52,7 @@ The verdict comes from four ingredients: the **place** (how much artificial ligh
     ["Sun altitude", "ephemeris", "dark: at or below −18°"],
     ["Moon altitude, azimuth, illuminated fraction", "ephemeris", "moonlight $b_{\\text{moon}}$"],
     ["Total cloud cover", "forecast (Open-Meteo `cloud_cover`)", "cloud fraction $c$, percent over 100"],
-    ["Aerosol optical depth at 550 nm", "forecast (CAMS through Open-Meteo Air Quality), or none", "extinction $k_V$"],
+    ["Aerosol optical depth at 550 nm", "forecast (CAMS through Open-Meteo Air Quality), or the documented default 0.05 when there is none (a proposal: a clean-air reference, so a missing forecast reads as clear air; the screens say the result is partial)", "extinction $k_V$ in the moonlight term, and the haze loss $\\Delta_{\\text{haze}}$"],
     ["Elevation", "forecast response or an elevation model", "extinction $k_V$"],
     ["Artificial light", "zone data: the ratio $r$ from the cell's sky brightness, or $r$ directly after calibration", "$r$"],
   ]}
@@ -67,6 +70,8 @@ $$ \text{usable} = \text{dark} \;\wedge\; c \le 0.70 \;\wedge\; \text{NELM}_{\te
 
 $$ u = (1 - c)\;10^{\,0.48\,(\text{NELM}_{\text{eff}} - \text{NELM}_{\text{natural}})} \quad \text{when usable, else } 0 $$
 
+Here $\text{NELM}_{\text{eff}}$ already includes the haze loss: it is $\text{NELM}(\text{SQM}_{\text{eff}}) - \Delta_{\text{haze}}$, so a hazy hour can stop being usable while the sky brightness is unchanged (see [Haze and the baseline](/sky-brightness#aerosols)).
+
 The utility $u$ is the expected number of naked-eye stars you can see relative to a natural clear sky: the clear fraction times the star-count ratio. The slope 0.48 is the logarithmic slope of commonly cited all-sky star counts, to be recomputed from the catalogue once the corpus exists (**unverified**). The three thresholds are proposals.
 
 **Best window.** Split the night into runs of consecutive usable hours. The best window is the run with the greatest summed utility, at least **2 hours** long. Ties go to the earlier run. If no run qualifies, there is no window.
@@ -81,7 +86,7 @@ Here $n_{\text{window}}$ is the hours in the best window and $n_{\text{dark}}$ i
 
 <DocSection id="states" title="The six states">
 
-The state is a function of the cloud fraction $c$, the artificial ratio $r$ and $r_{\text{eff}} = r + b_{\text{moon}}$. The moon pushes the sky into a worse **effective zone**, using the ladder from [Zone scale](/zone-scale).
+The state is a function of the cloud fraction $c$, the artificial ratio $r$ and the effective ratio, which is $r_{\text{eff}} = r + b_{\text{moon}}$ when there is no haze and $r_{\text{eq}}$ when there is. The moon and the haze push the sky into a worse **effective zone**, using the ladder from [Zone scale](/zone-scale).
 
 <DocTable
   head={["Order", "Condition", "State"]}
@@ -122,17 +127,18 @@ The six states with the app's own backgrounds.
   head={["Primary cause", "When"]}
   rows={[
     ["**Cloud**", "the state is Cloudy, or cloud capped the state"],
+    ["**Haze (aerosols)**", "otherwise, $\\Delta_{\\text{haze}} \\ge 0.25$ and $\\Delta_{\\text{haze}}$ is larger than both $\\Delta_{\\text{moon}}$ and $\\Delta_{\\text{light}}$ (a proposal)"],
     ["**The moon**", "otherwise, $\\Delta_{\\text{moon}} \\ge 0.25$ and $\\Delta_{\\text{moon}} > \\Delta_{\\text{light}}$"],
     ["**Light pollution**", "otherwise, $\\Delta_{\\text{light}} \\ge 0.25$"],
     ["**Nothing significant**", "otherwise"],
   ]}
 />
 
-The two losses are measured in magnitudes of limiting magnitude:
+The three losses are measured in magnitudes of limiting magnitude:
 
-$$ \Delta_{\text{light}} = \text{NELM}_{\text{natural}} - \text{NELM}(r) \qquad \Delta_{\text{moon}} = \text{NELM}(r) - \text{NELM}(r + b_{\text{moon}}) $$
+$$ \Delta_{\text{light}} = \text{NELM}_{\text{natural}} - \text{NELM}(r) \qquad \Delta_{\text{moon}} = \text{NELM}(r) - \text{NELM}(r + b_{\text{moon}}) \qquad \Delta_{\text{haze}} = 1.0857\,\max\!\left(\tau_{550} - \tau_{\text{ref}},\ 0\right) $$
 
-The 0.25 cut is a proposal.
+The 0.25 cut is a proposal, and so is the order that puts haze after cloud and before the moon and light. The haze loss and the transparency-equivalent ratio are derived on [Moonlight and sky brightness](/sky-brightness#aerosols). The AQI is a health index shown for information and is not used in this calculation.
 
 </DocSection>
 
@@ -140,7 +146,7 @@ The 0.25 cut is a proposal.
 
 <AppNightStrip />
 
-- **Night state.** The state of the best window when $n_{\text{window}} / n_{\text{dark}} \ge 0.618$ (a proposal), computed from the window's mean cloud and mean $r_{\text{eff}}$, so a moon-up hour counts in luminance and not in magnitudes. Below that share, and also with no window at all, the state **and the cause** come from the mean cloud and mean $r_{\text{eff}}$ over all dark hours, and there is no window. That way a cloudy night, a city sky or a night with only a short good stretch still gets an honest label. A window's hours all have $c \le 0.70$, so its mean cloud cannot exceed 0.70: a Cloudy night never has a window. With no dark hour at all (polar summer) there is no verdict, and no share is computed.
+- **Night state.** The state of the best window when $n_{\text{window}} / n_{\text{dark}} \ge 0.618$ (a proposal), computed from the window's mean cloud and mean $r_{\text{eq}}$, so a moon-up hour counts in luminance and not in magnitudes, and a hazy hour counts as the equivalent brighter sky. Below that share, and also with no window at all, the state **and the cause** come from the mean cloud and mean $r_{\text{eq}}$ over all dark hours, and there is no window. That way a cloudy night, a city sky or a night with only a short good stretch still gets an honest label. A window's hours all have $c \le 0.70$, so its mean cloud cannot exceed 0.70: a Cloudy night never has a window. With no dark hour at all (polar summer) there is no verdict, and no share is computed.
 - **Hero.** Shows the night state and its cause. Only when a window speaks for the night, it shows one more line, Best time, with the window's start and end as 24-hour time of the observed place. With no window, including the whole-night fallback, there is no such line. The date arrows move the night.
 - **Best time copy.** The line reads `Best time: 21:00 - 02:00`: the label, the start, a plain hyphen with a space on each side and the end, in the local time of the observed place and never in UTC or the phone's zone. The hyphen is the owner's decision of 2026-11-22; the Highlights feed keeps its en dash (an open inconsistency for the owner). It is shown only when a window speaks for the night, so a Cloudy night never has one. The wording is a proposal for owner review.
 - **Right now.** The same state function applied to the current hour. It is empty when the Sun is not below −18°. Because both use the same function, the two can never disagree about the method.
@@ -189,6 +195,10 @@ Today's evaluation, for reference:
 - Clouds are one number per hour from a forecast model. Moonlit clouds and cloud-amplified skyglow near cities are ignored, and a low cover does not guarantee a clear line to a given star.
 - The cloud cuts (0.30, 0.50, 0.70), the 3.5 limiting-magnitude floor, the two-hour minimum, the 0.25 magnitude cause cut and the 0.618 window share are proposals to tune against observer reports.
 - The star-count slope is not verified.
+- The default optical depth 0.05 is a proposal: a clean-air reference and an optimistic bound for hazy places, not a typical value. A missing forecast reads as clear air, and the screens disclose that the result is partial.
+- The haze threshold (a loss of at least 0.25 mag, larger than the moon and light losses) and the order of the haze cause are proposals.
+- The tested range of 0.5 optical depth is a proposal and unverified. Above it the Krisciunas and Schaefer fit and the haze response are not trusted, and the result is flagged, not clamped.
+- The haze loss is a zenith figure, and a column optical depth overstates the aerosol above a high site. See [Haze and the baseline](/sky-brightness#aerosols).
 
 </DocSection>
 
