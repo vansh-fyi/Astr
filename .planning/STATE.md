@@ -4,16 +4,16 @@ milestone: v1.1
 current_phase: 13
 current_phase_name: Air quality in sky state and Atmospherics
 status: executing
-stopped_at: Completed 13-07-PLAN.md
-last_updated: "2026-12-08T14:40:28.643Z"
+stopped_at: Completed 13-05-PLAN.md
+last_updated: "2026-12-08T14:55:15.809Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 13 execution started
-state_head: 1878e88fca49665e6f99a0b523dbcfc32fa01db3
+state_head: 2a8c88c9dd0744371266bb375a7ef2fee0694465
 progress:
   total_phases: 12
   completed_phases: 2
   total_plans: 52
-  completed_plans: 43
+  completed_plans: 45
 milestone_name: Launch Completion
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 ## Current Position
 
 Phase: 13 (Air quality in sky state and Atmospherics) — EXECUTING
-Plan: 3 of 11
+Plan: 5 of 11
 Status: Ready to execute
 Last activity: 2026-12-08 — Phase 13 execution started
 Next step: Discuss or plan Phase 12.
@@ -102,6 +102,8 @@ Next step: Discuss or plan Phase 12.
 | Phase 12 P13 | 7 min | 3 tasks | 6 files |
 | Phase 13 P01 | 5 min | 2 tasks | 10 files |
 | Phase 13 P07 | 35 min | 3 tasks | 10 files |
+| Phase 13 P02 | 20 min | 2 tasks | 7 files |
+| Phase 13 P05 | 50 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -191,6 +193,8 @@ Recent decisions affecting current work:
 - [Phase 13]: aodReference 0.05 is the clean-air reference and missing-data default (proposal, not typical); stellar loss charges only the excess and moonlight uses real k per hour
 - [Phase 13]: aodTestedMax 0.5 flags results outside tested territory, never clamps (unverified proposal); haze cause ordered cloud, haze, moon, light
 - [Phase 13]: Plan 13-07: pill tone, readout placeholder and list-row subtitleMaxLines added website first; web list rows now clamp the subtitle to two lines by default to match Flutter
+- [Phase 13]: Plan 13-02: hour cap 200 and AOD cap 5.0 are public named constants (proposals); stamps must be quarter-hour multiples of 900 s so +05:30 and +05:45 zones pass; oversize responses are rejected whole
+- [Phase 13]: 13-05: computed tables on the sky-science pages are registered components reading the TypeScript port and vectors; new section 'aerosols' on sky-brightness holds the aerosol paths, baseline and limits
 
 ### Pending Todos
 
@@ -230,8 +234,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-08T14:40:28.542Z
-Stopped at: Completed 13-07-PLAN.md
+Last session: 2026-12-08T14:55:15.731Z
+Stopped at: Completed 13-05-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
