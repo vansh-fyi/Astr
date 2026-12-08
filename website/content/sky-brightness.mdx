@@ -124,7 +124,7 @@ This is a documented baseline change, not a bug. With the moon down, the baselin
 
 **The moon response is not monotone.** For a low moon, scattered moonlight can fall as haze deepens: haze first adds air to scatter from, then removes more moonlight on the way than it scatters. This follows from the two exponentials in the formula. It is kept as a regression vector (the full moon at 10° altitude, which rises and then falls) that fails if anyone clamps it. It is also where the empirical fit is least trustworthy: the fit used 33 V-band photometric measurements and agrees with data at the 8% to 23% level away from the full moon, and the extinction range of those measurements was not read for this page (**unverified** for hazy air).
 
-**Tested range.** An optical depth above 0.5 is outside tested territory (a **proposal**, and **unverified**): the result is flagged in the explanation and never clamped. The demonstrations on these pages stop at 0.5, and the table rows above it are marked.
+**Tested range.** An optical depth above 0.5 is outside tested territory (a **proposal**, and **unverified**): the value is never clamped, and only the HAZE readout says so ("Above tested range"); the verdict itself does not flag it, a known limit. The demonstrations on these pages stop at 0.5, and the table rows above it are marked.
 
 **Elevated sites.** The forecast optical depth is that of the entire atmosphere. At a mountain site most aerosol lies below the observer, so the column value overstates what lies above the site, and so does the haze loss. No altitude correction is adopted (an exponential scale-height correction is a known approach but is **unverified** here), and the limit is stated instead.
 

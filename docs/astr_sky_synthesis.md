@@ -178,7 +178,8 @@ document, **unverified** for hazy air).
 **(proposal)**. The 0.25 mag cut is the one the other causes use.
 
 **Tested range.** An AOD above `AOD_TESTED_MAX = 0.5` is outside tested territory **(proposal, unverified)**. The
-result is flagged (`aerosol_in_tested_range`) and never clamped.
+value is never clamped. `aerosol_in_tested_range` is the check; today only the HAZE readout says "Above tested range".
+The verdict, the hero and the statement do not flag it, a known limit; a verdict-level disclosure is deferred.
 
 **Missing AOD.** With no forecast for an hour the model uses `AOD_ref = 0.05` and the verdict counts the hours that
 used it (`aerosolDefaultedHours` of the dark hours), so the screens can say the result is **partial**. The default
