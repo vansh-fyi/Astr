@@ -598,6 +598,9 @@
 .app-spinner.is-still { animation: none; }
 .app-row-copy { display: grid; flex: 1; min-width: 0; }
 .app-row-copy > span { overflow-wrap: anywhere; }
+/* The subtitle shows two lines by default (--subtitle-lines sets another count); .is-full lifts the clamp so every line shows. */
+.app-row-copy > .app-label-sm { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--subtitle-lines, 2); overflow: hidden; }
+.app-row-copy > .app-label-sm.is-full { display: block; overflow: visible; }
 .app-row-end { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--spacing-f5) var(--spacing-f13); max-width: calc(100% * var(--phi-inverse)); }
 .app-row-mark { flex: none; width: var(--spacing-f55); height: var(--spacing-f55); display: grid; place-items: center; color: var(--tone, var(--c-accent)); }
 .app-row-mark svg { width: var(--spacing-f21); height: var(--spacing-f21); }

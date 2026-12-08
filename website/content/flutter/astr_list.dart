@@ -128,6 +128,10 @@ class AstrHourlyList extends StatelessWidget {
 /// tone; disabled is [Mag.m2]. It never glows at rest. Without callbacks it is
 /// a static row: not a button, full strength unless [enabled] is false.
 ///
+/// The [subtitle] shows up to [subtitleMaxLines] lines (two by default, with an
+/// ellipsis); null shows every line, for a sentence that must never be cut at
+/// large text.
+///
 /// [selected] draws the tone edge and a wash of the tone over the sheen
 /// (`.app-hour[aria-pressed="true"]`) and reports the selected state to
 /// assistive technology through Semantics, pressable or static. It adds no
@@ -138,6 +142,7 @@ class AstrListRow extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.subtitleMaxLines = 2,
     this.icon,
     this.leading,
     this.trailing,
@@ -153,8 +158,12 @@ class AstrListRow extends StatelessWidget {
 
   final String title;
 
-  /// A second line, up to two lines, at the small label step.
+  /// A second line, up to [subtitleMaxLines] lines, at the small label step.
   final String? subtitle;
+
+  /// How many lines the [subtitle] may take: two by default, with an
+  /// ellipsis. Null means no limit, so every line shows.
+  final int? subtitleMaxLines;
 
   /// A glyph at the start, drawn at [AstrSize.icon] in the [tone].
   final IconData? icon;
@@ -242,8 +251,10 @@ class AstrListRow extends StatelessWidget {
                           style: AstrText.heading),
                       if (subtitle != null)
                         Text(subtitle!,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                            maxLines: subtitleMaxLines,
+                            overflow: subtitleMaxLines == null
+                                ? null
+                                : TextOverflow.ellipsis,
                             style: AstrText.labelSm),
                     ],
                   ),
@@ -399,6 +410,13 @@ class AstrChoiceGroup<T> extends StatelessWidget {
 /// bars or badge; unavailable says "Unavailable" with the detail as the reason
 /// and no meter, bars or badge; stale keeps the value and shows the detail as
 /// its age ("Stale" when none is given). Never glows; only the lit track does.
+///
+/// [placeholder] is an opt-in for the unavailable state. With it set, the
+/// state draws that string (such as `--`) at the title step where the word
+/// "Unavailable" is drawn, keeps the [badge], and draws no detail, meter or
+/// bars; the reason is then said once by a statement pill under the grid. With
+/// it null the unavailable look is unchanged. Making `--` the default for
+/// every readout is an owner decision that is not made here.
 class AstrReadout extends StatelessWidget {
   const AstrReadout({
     super.key,
@@ -410,6 +428,7 @@ class AstrReadout extends StatelessWidget {
     this.meter,
     this.bars,
     this.state = AstrDataState.data,
+    this.placeholder,
   }) : assert(meter == null || (meter >= 0 && meter <= 1),
             'meter is a fraction from 0 to 1');
 
@@ -420,7 +439,8 @@ class AstrReadout extends StatelessWidget {
 
   /// A compact pill at the end of the head, in place of [icon], such as a zone.
   /// It is as tall as the head's label line, so the card keeps its height.
-  /// Hidden while loading or unavailable, when the [icon] shows instead.
+  /// Hidden while loading, and while unavailable unless a [placeholder] is
+  /// set, when the [icon] shows instead.
   final String? badge;
 
   /// The lit fraction of the track, 0 to 1. Null draws no track.
@@ -432,14 +452,19 @@ class AstrReadout extends StatelessWidget {
   final int? bars;
   final AstrDataState state;
 
+  /// What the unavailable state draws in the value slot, such as `--`. Null
+  /// (the default) keeps the word "Unavailable" and the detail.
+  final String? placeholder;
+
   @override
   Widget build(BuildContext context) {
     final bool loading = state == AstrDataState.loading;
     final bool unavailable = state == AstrDataState.unavailable;
+    final bool dashed = unavailable && placeholder != null;
     final double? lit = loading || unavailable ? null : meter;
     final String? note = state == AstrDataState.stale
         ? (detail ?? 'Stale')
-        : loading
+        : loading || dashed
             ? null
             : detail;
 
@@ -462,7 +487,7 @@ class AstrReadout extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AstrText.labelSm)),
-                if (badge != null && !loading && !unavailable)
+                if (badge != null && !loading && (!unavailable || dashed))
                   AstrPill(badge!, compact: true)
                 else if (icon != null)
                   Icon(icon, size: AstrSize.iconSmall, color: AstrRoles.muted),
@@ -471,7 +496,7 @@ class AstrReadout extends StatelessWidget {
             if (loading)
               const Align(alignment: Alignment.centerLeft, child: AstrSpinner())
             else if (unavailable)
-              Text('Unavailable',
+              Text(placeholder ?? 'Unavailable',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AstrText.title)
