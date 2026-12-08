@@ -59,7 +59,7 @@ Flutter uses the app locale for month and weekday labels and for the start of th
 <DocSection id="tokens" title="Design tokens">
 
 <DocTable head={["Role", "CSS token", "Dart token", "App uses today"]} rows={[
-  ["Date and month touch targets", "--spacing-f55", "AstrSize.touchTarget", "A full target around each compact date or month button. The seven date columns scroll horizontally when the sheet is narrower than their combined width."],
+  ["Date and month touch targets", "--spacing-f55", "AstrSize.touchTarget; AstrSpace.f5", "Flutter keeps date targets 55 logical pixels tall. Their columns can use up to f5 less width than the usual target so all seven fit at 360. Below seven times that minimum width, swipe the date grid horizontally. The grid has no scrollbar. Month controls retain the full target."],
   ["Drawn controls", "--spacing-f34, --radius-f13", "AstrSize.controlCompact, AstrRadius.f13", "Compact rounded glass date buttons and compact icon tiles for month navigation."],
   ["Selected and available dates", "deep-space-200, space-grey-300", "AstrTone.deepSpace, AstrTone.spaceGrey", "Filled glass marks the selected date. Available dates use neutral glass."],
   ["Today marker", "--spacing-f3, --spacing-f5", "AstrSpace.f3, AstrSpace.f5", "A dot below the date, with a spoken Today label."],
