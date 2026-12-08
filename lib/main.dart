@@ -27,7 +27,7 @@ void main() async {
     yield LicenseEntryWithLineBreaks(<String>['Inter'], await rootBundle.loadString('assets/fonts/Inter-OFL.txt'));
     yield LicenseEntryWithLineBreaks(<String>['Sky map assets'],
         await rootBundle.loadString('assets/sky_map/README.md'));
-    yield LicenseEntryWithLineBreaks(<String>['Constellation artwork reference · Johan Meuris'],
+    yield LicenseEntryWithLineBreaks(<String>['Constellation artwork · Johan Meuris (Stellarium), adapted by Astr'],
         await rootBundle.loadString('assets/sky_map/Free-Art-License-1.3.txt'));
   });
 
