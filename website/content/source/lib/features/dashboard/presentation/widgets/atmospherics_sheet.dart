@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+import '../../../../constants/external_urls.dart';
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_glass.dart';
 import '../../../../core/design/astr_graph.dart';
@@ -11,6 +12,7 @@ import '../../../../core/design/astr_spacing.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../../../core/engine/prime_view_calculator.dart';
 import '../../../../core/providers/observer_input_provider.dart';
+import '../../../../utils/url_utils.dart';
 import '../../../astronomy/domain/entities/astronomy_outcome.dart';
 import '../../../astronomy/domain/entities/observing_night.dart';
 import '../../../catalog/domain/entities/graph_point.dart';
@@ -20,11 +22,14 @@ import '../../../context/domain/entities/observer_timezone.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../domain/entities/hourly_forecast.dart';
 import '../../domain/entities/weather.dart';
+import '../providers/air_quality_provider.dart';
 import '../providers/darkness_provider.dart';
 import '../providers/home_facts_provider.dart';
 import '../providers/prime_view_provider.dart';
+import '../providers/sky_verdict_provider.dart';
 import '../providers/visibility_provider.dart';
 import '../providers/weather_provider.dart';
+import 'air_quality_words.dart';
 import 'conditions_card.dart';
 import 'conditions_graph.dart';
 import 'hourly_forecast_list.dart';
@@ -52,8 +57,23 @@ import 'hourly_forecast_list.dart';
 /// a missing curve, and an uncertified rise on the night's other date, which
 /// the cells do not show. The four rise and set cells are the typed day in the
 /// shared [AstrEventTimes], with Home's conditions card's words.
+///
+/// After the four readouts come AIR QUALITY (the hour's AQI and its category)
+/// and HAZE (AOD at 550 nm and what it does to the stars), each its own cell
+/// that fails alone: a missing one shows `--` with its badge, and one quiet
+/// statement under the grid says why, with Retry only when a new attempt can
+/// help. An explanation row says the AQI is for information and that the sky
+/// state uses haze, and a pressable source row names CAMS via Open-Meteo.com
+/// with the valid and updated times (AIR-05). The statement also discloses
+/// when the verdict assumed clear air for some dark hours. Neither value
+/// reaches the legacy Darkness readout or Prime View (a documented limit,
+/// Phase 19).
 class AtmosphericsSheet extends ConsumerWidget {
-  const AtmosphericsSheet({super.key});
+  const AtmosphericsSheet({super.key, this.openLink = openUrl});
+
+  /// Opens the attribution link. A seam for tests; the app uses [openUrl].
+  final Future<bool> Function(Uri) openLink;
+
   // graphs.mdx: the darkness bar maps 17 to 22 mag/arcsec².
   static const double _darkMin = 17;
   static const double _darkMax = 22;
@@ -69,6 +89,11 @@ class AtmosphericsSheet extends ConsumerWidget {
     final CurrentInput<Weather> weather = ref.watch(weatherInputStateProvider);
     final CurrentInput<List<HourlyForecast>> hours = ref.watch(weatherHoursStateProvider);
     final CurrentInput<DarknessState> darkness = ref.watch(darknessStateProvider);
+    final CurrentInput<AirQualityReading> air = ref.watch(airQualityInputStateProvider);
+    final bool airResultLoading = ref.watch(airQualityInputResultProvider).isLoading;
+    final bool airRetrying = ref.watch(airQualityRetryingProvider);
+    // How many dark hours the verdict took on the default haze: read, never recomputed.
+    final int defaultedHours = ref.watch(skyVerdictStateProvider).value?.aerosolDefaultedHours ?? 0;
     void refresh() => unawaited(ref.read(weatherProvider.notifier).refresh());
 
     // Event times are shown in the observed place's time zone, not the phone's.
@@ -177,6 +202,62 @@ class AtmosphericsSheet extends ConsumerWidget {
                 bars: AstrVisibilityCard.activeBars(zone.lightPollution.visibilityIndex))
             : const AstrReadout(label: 'VISIBILITY', state: AstrDataState.unavailable, detail: 'No zone data');
 
+    // Air quality: its own keyed input, independent of the weather and the verdict (D-05).
+    // The statement decides whether a Retry is on offer; while one runs both readouts are
+    // Loading and the statement and Retry are not drawn.
+    final DateTime clock = ref.watch(observerClockProvider)();
+    final AirQualityStatement? said = observer == null || air.isLoading
+        ? null
+        : AirQualityWords.statement(air, location: observer.location, now: clock, defaultedDarkHours: defaultedHours);
+    final bool airBusy = observer == null || air.isLoading || airRetrying || ((said?.canRetry ?? false) && airResultLoading);
+    final AirQualityReading? aq = airBusy ? null : air.value;
+    final int? aqi = aq?.usAqi;
+    final double? aod = AirQualityWords.aodUsable(aq?.aod550) ? aq!.aod550 : null;
+    final AstrDataState airShown = aq != null && aq.stale ? AstrDataState.stale : AstrDataState.data;
+    const String aqiBadge = AstrAqiCategory.standard;
+    final AstrReadout airReadout = airBusy
+        ? const AstrReadout(label: 'AIR QUALITY', state: AstrDataState.loading)
+        : aqi == null
+            ? const AstrReadout(
+                label: 'AIR QUALITY', badge: aqiBadge, state: AstrDataState.unavailable, placeholder: '--')
+            : AstrReadout(
+                label: 'AIR QUALITY',
+                badge: aqiBadge,
+                value: '$aqi',
+                detail: AstrAqiCategory.fromUsAqi(aqi).label,
+                state: airShown);
+    final AstrReadout hazeReadout = airBusy
+        ? const AstrReadout(label: 'HAZE', state: AstrDataState.loading)
+        : aod == null
+            ? const AstrReadout(label: 'HAZE', badge: 'AOD', state: AstrDataState.unavailable, placeholder: '--')
+            : AstrReadout(
+                label: 'HAZE',
+                badge: 'AOD',
+                value: aod.toStringAsFixed(2),
+                detail: AirQualityWords.hazeDetail(aod),
+                state: airShown);
+
+    // The attribution row, only beside a displayed air-quality value.
+    AstrListRow? source;
+    if (observer != null && aq != null && (aqi != null || aod != null)) {
+      final String? valid = AirQualityWords.validLabel(observer.location, aq.hourStart, observer.selectedDate);
+      final String? updated = aq.fetchedAt == null ? null : AirQualityWords.updatedLabel(observer.location, aq.fetchedAt!, clock);
+      source = AstrListRow(
+        title: 'Air quality data',
+        subtitle: <String>[
+          'CAMS via Open-Meteo.com',
+          if (valid != null) 'Valid $valid',
+          if (updated != null) 'Updated $updated',
+        ].join(' · '),
+        subtitleMaxLines: null,
+        trailingIcon: TablerIcons.externalLink,
+        semanticLabel: 'Air quality data from CAMS via Open-Meteo.com'
+            '${valid == null ? '' : ', valid $valid'}${updated == null ? '' : ', updated $updated'}.'
+            ' Opens the Open-Meteo website.',
+        onPressed: () => unawaited(_openSource()),
+      );
+    }
+
     return AstrSheet(
       title: 'Atmospherics',
       subtitle: 'Current viewing conditions',
@@ -237,7 +318,34 @@ class AtmosphericsSheet extends ConsumerWidget {
           weatherReadout('HUMIDITY', w?.humidity == null ? null : '${w!.humidity!.round()}%', TablerIcons.droplet),
           weatherReadout(
               'TEMP', w?.temperatureC == null ? null : '${w!.temperatureC!.round()}°C', TablerIcons.temperature),
+          airReadout,
+          hazeReadout,
         ]),
+        // One statement under the grid, only when something needs saying; Retry beside it
+        // only when a new attempt can help (never for an unsupported date).
+        if (!airBusy && said != null)
+          Wrap(
+              alignment: WrapAlignment.center,
+              runAlignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AstrSpace.f13,
+              runSpacing: AstrSpace.f13,
+              children: <Widget>[
+                AstrPill(said.text, quiet: true, info: true),
+                if (said.canRetry)
+                  AstrBusyAction(
+                      label: 'Retry', icon: TablerIcons.rotate, onPressed: () => unawaited(retryAirQuality(ref))),
+              ]),
+        const AstrListRow(
+          icon: TablerIcons.infoCircle,
+          tone: AstrTone.spaceGrey,
+          title: 'Air and the sky',
+          subtitle: '${AstrAqiCategory.standard} is a health index, shown for information only. '
+              'The sky state uses haze (aerosols), which dims stars and scatters moonlight. '
+              'At high sites the haze value can read too high.',
+          subtitleMaxLines: null,
+        ),
+        if (source != null) source,
         if (weather.hasError)
           AstrStatus(
               kind: AstrStatusKind.unavailable,
@@ -257,6 +365,16 @@ class AtmosphericsSheet extends ConsumerWidget {
           const AstrStatus(kind: AstrStatusKind.unavailable, title: 'Hourly forecast unavailable'),
       ],
     );
+  }
+
+  /// Opens the Open-Meteo site, the licence-required link beside the air-quality data. A link
+  /// that cannot open is not an error the screen can mend, so it is logged and left.
+  Future<void> _openSource() async {
+    try {
+      await openLink(Uri.parse(ExternalUrls.openMeteo));
+    } on Object catch (error) {
+      debugPrint('[AtmosphericsSheet] could not open the Open-Meteo site: $error');
+    }
   }
 
   /// The one note under the graph, or null when nothing is missing. Without

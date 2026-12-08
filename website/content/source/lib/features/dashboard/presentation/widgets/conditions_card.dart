@@ -13,13 +13,19 @@ import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/observer_timezone.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../domain/entities/weather.dart';
+import '../providers/air_quality_provider.dart';
 import '../providers/home_facts_provider.dart';
 import '../providers/weather_provider.dart';
+import 'air_quality_words.dart';
 import 'atmospherics_sheet.dart';
 
 /// Home's conditions card: maps the night's facts, weather and rise/set times
 /// to the documented [AstrConditionsCard]. The verdict itself is the hero's;
 /// the card states the dark hours and moon time, or why they are missing.
+///
+/// The cloud bar's foot is the hour's air quality (AIR-04, D-02, D-03): its
+/// own keyed input, independent of the cloud, with the AQI in a badge, a
+/// note when it is stale or missing, and a local Retry only when it can help.
 ///
 /// Each region follows its own keyed input, so a new place or date replaces
 /// only what depends on it, in the same frame: the facts and times are
@@ -41,6 +47,7 @@ class ConditionsCard extends ConsumerWidget {
     final CurrentInput<Weather> weather = ref.watch(weatherInputStateProvider);
     final CurrentInput<NightFacts> facts = ref.watch(nightFactsStateProvider);
     final CurrentInput<DayEventSlots> events = ref.watch(dayEventSlotsStateProvider);
+    final CurrentInput<AirQualityReading> airQuality = ref.watch(airQualityInputStateProvider);
     final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
     final DateTime Function() clock = ref.watch(observerClockProvider);
 
@@ -64,6 +71,21 @@ class ConditionsCard extends ConsumerWidget {
     // With no typed day and nothing loading the times failed as a whole: four
     // `--:--` cells and the note, never a status in place of the cells.
     const BodyEvents failed = BodyEvents(EventCell.missing(EventGap.unavailable), EventCell.missing(EventGap.unavailable));
+    // The AQI foot is its own input (D-05): it never follows the cloud, and a running
+    // Retry draws exactly the loading foot until the new reading settles.
+    final bool airQualityRetrying =
+        ref.watch(airQualityRetryingProvider) || ref.watch(airQualityInputResultProvider).isLoading;
+    final AstrCloudAqi aqi = observer == null
+        ? const AstrCloudAqi(state: AstrDataState.loading)
+        : AirQualityWords.foot(
+            airQuality,
+            location: observer.location,
+            now: clock(),
+            // The foot offers it only for a failure a new attempt can fix (never for an
+            // unsupported date), as the weather Retry does.
+            onRetry: () => unawaited(retryAirQuality(ref)),
+            retryBusy: airQualityRetrying,
+          );
     final BodyEvents? sun = slots == null
         ? (events.isLoading ? null : failed)
         : eventCells(slots.sun, body: 'Sun', today: today, local: local);
@@ -85,6 +107,7 @@ class ConditionsCard extends ConsumerWidget {
       onCloudRetry: weather.hasError && weather.retryable
           ? () => unawaited(ref.read(weatherProvider.notifier).refresh())
           : null,
+      aqi: aqi,
       timesState: events.isLoading ? AstrDataState.loading : AstrDataState.data,
       sunrise: sun?.rise.value,
       sunset: sun?.set.value,

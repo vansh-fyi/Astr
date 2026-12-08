@@ -15,9 +15,11 @@ import '../../../astronomy/presentation/providers/observing_ephemeris_provider.d
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/observer_selection.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
+import '../../domain/entities/air_quality_forecast.dart';
 import '../../domain/entities/hourly_forecast.dart';
 import '../../domain/entities/weather_forecast.dart';
 import '../../domain/logic/sky_verdict.dart';
+import 'air_quality_provider.dart';
 import 'home_facts_provider.dart';
 import 'night_window_provider.dart';
 import 'visibility_provider.dart';
@@ -34,7 +36,7 @@ final Provider<ObserverInputKey?> skyVerdictInputKeyProvider = Provider<Observer
   final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
   final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
   if (observer == null || site == null) return null;
-  return siteNightKey(observer, site, model: 'sky-verdict-v2');
+  return siteNightKey(observer, site, model: 'sky-verdict-3');
 });
 
 /// The night's sky verdict for the shared observer (docs/next-steps.md B1),
@@ -51,6 +53,14 @@ final Provider<ObserverInputKey?> skyVerdictInputKeyProvider = Provider<Observer
 /// or clipped night (D-03, D-10, D-13). Pending is a finite result while this
 /// place's zone settles; it never waits on weather, so independent astronomy
 /// elsewhere is not held up.
+///
+/// The verdict does not wait on air quality and never fails on it (D-05): the
+/// aerosol optical depth of each night hour is read from
+/// [airQualityForecastProvider] as an AsyncValue. While that is pending,
+/// failed, unsupported or missing an hour, the hour is computed on
+/// `AstrSkyModel.aodReference` and counted in [SkyVerdict.aerosolDefaultedHours],
+/// which makes the verdict [Availability.partial]; when air quality arrives the
+/// verdict recomputes under the same key, quietly. No air-quality index is read.
 final FutureProvider<CurrentInput<SkyVerdict>> skyVerdictResultProvider =
     FutureProvider<CurrentInput<SkyVerdict>>((Ref ref) async {
   final ObserverInputKey? key = ref.watch(skyVerdictInputKeyProvider);
@@ -102,6 +112,13 @@ final FutureProvider<CurrentInput<SkyVerdict>> skyVerdictResultProvider =
     now: ref.read(observerClockProvider)(),
     supported: ref.read(weatherSupportedWindowProvider)(selection.location),
   );
+
+  // Air quality is read as it stands and never awaited (D-05): pending, failed or unsupported is
+  // just no forecast, and every hour then takes the default optical depth and is disclosed as such.
+  // The watch recomputes the verdict under the same key when the forecast arrives. Only the optical
+  // depth is read, never the health index (D-07).
+  final AsyncValue<DataEnvelope<AirQualityForecast>> aq = ref.watch(airQualityForecastProvider);
+  final AirQualityForecast? airQuality = aq.valueOrNull?.payload;
 
   final List<InputLimit> limits = <InputLimit>[
     if (weatherGuidance.limit != null) weatherGuidance.limit!,
@@ -174,6 +191,8 @@ final FutureProvider<CurrentInput<SkyVerdict>> skyVerdictResultProvider =
           sunAltitude: altitudes[0][i],
           moonAltitude: altitudes[1][i],
           cloudPercent: byHour[hours[i].millisecondsSinceEpoch]?.cloudCover,
+          // The stored hour containing this one, never a neighbour; null when it holds no value.
+          aod550: AirQualityEligibility.aod550At(airQuality, hours[i]),
         ),
     ],
     radiance: zone.lightPollution.brightnessRatio,
@@ -195,11 +214,14 @@ final FutureProvider<CurrentInput<SkyVerdict>> skyVerdictResultProvider =
 
   // Internal provenance only: a due refresh is never shown (D-10), and a
   // failed refresh that kept covered hours does not withhold the verdict.
+  // Stale weather or zone wins; otherwise an unknown height or any dark hour computed on the default
+  // optical depth makes the verdict partial, never unavailable.
   final bool stale = weather.availability == Availability.stale || zone.availability == Availability.stale;
+  final bool partial = elevation == null || verdict.aerosolDefaultedHours > 0;
   return CurrentInput<SkyVerdict>.ready(
     key,
     verdict,
-    availability: stale ? Availability.stale : elevation == null ? Availability.partial : Availability.available,
+    availability: stale ? Availability.stale : partial ? Availability.partial : Availability.available,
     reason: weatherGuidance.reason ?? zone.reason,
   );
 });

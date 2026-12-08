@@ -2,7 +2,7 @@ export const meta = {
   title: "Weather and clouds",
   group: "Sky science",
   description:
-    "What weather data the app fetches, what cloud cover means, how seeing is estimated today, and which forecast variables are not used yet.",
+    "What weather and air-quality data the app fetches, what cloud cover means, how seeing is estimated today, how the air-quality source is read and limited, and which forecast variables are not used yet.",
   sections: [
     { id: "source", title: "Where weather comes from" },
     { id: "fetched", title: "What is fetched today" },
@@ -10,6 +10,7 @@ export const meta = {
     { id: "use", title: "How it is used today" },
     { id: "seeing", title: "Seeing" },
     { id: "transparency", title: "Transparency" },
+    { id: "air-quality", title: "Air quality" },
     { id: "unused", title: "Available but not used" },
     { id: "terms", title: "Terms of use" },
     { id: "implementation", title: "Implementation" },
@@ -38,6 +39,8 @@ One request returns an hourly series for 3 past days and 4 forecast days in thes
     ["Weather code", "`weathercode`", "WMO code", "weather icon"],
   ]}
 />
+
+Air quality is a second, separate request to a different Open-Meteo host, described under [Air quality](#air-quality). It never changes this table, and a failed air-quality request never withholds the weather.
 
 </DocSection>
 
@@ -101,7 +104,41 @@ This is a heuristic, not a measurement, and its thresholds are not validated aga
 
 <DocSection id="transparency" title="Transparency">
 
-Transparency is how clear the air is, set mostly by aerosols and water vapour. The app has no transparency measure today; it shows humidity. The sky model uses an extinction coefficient from aerosol optical depth (see [Moonlight and sky brightness](/sky-brightness)), which needs a variable the app does not fetch yet.
+Transparency is how clear the air is, set mostly by aerosols and water vapour. The app shows humidity from the weather forecast, and it now models one part of transparency: the aerosol optical depth at 550 nm, fetched from the air-quality source below. The sky model turns it into an extinction coefficient and a limiting-magnitude loss, and into the moonlight that reaches the observer (see [Moonlight and sky brightness](/sky-brightness#aerosols)). Water vapour is not modelled: the precipitable-water variable is listed under [Available but not used](#unused). When the forecast has no optical depth for an hour, the model uses a default and says so on the screens.
+
+</DocSection>
+
+<DocSection id="air-quality" title="Air quality">
+
+**What it is for.** Air quality is a second source beside the weather. It feeds two things that stand apart. The aerosol optical depth enters the sky calculation. The US AQI is shown for information only.
+
+**The AQI is a health index and is not used in the sky calculation.** It summarises near-surface pollutant concentrations for people's health. It is not an optical depth, there is no mapping from AQI to optical depth, and it moves no state, window or cloud value. The standard is the US AQI (the owner's decision). It appears beside the cloud reading and in the Atmospherics sheet with its category word, so the number never carries the meaning alone.
+
+<DocTable
+  head={["Quantity", "Open-Meteo variable", "Unit string in the response", "Used for"]}
+  rows={[
+    ["US air quality index", "`us_aqi`", "`USAQI`", "display only: the AQI foot of the cloud bar, and the Air quality readout"],
+    ["Aerosol optical depth at 550 nm", "`aerosol_optical_depth`", "the empty string (the quantity is dimensionless)", "extinction and moonlight in the sky model, and the Haze readout"],
+  ]}
+/>
+
+The unit strings are checked exactly. A different or absent unit rejects that field for every hour, and a validator that expected a non-empty unit for optical depth would reject every real response. Each field is also checked on its own: the AQI must be 0 to 500, and the optical depth must be finite and between 0 and 5 (a proposal, one constant). An hour is dropped only when both fields are unusable, and a missing value is never written as zero, because a missing optical depth is not clean air.
+
+**The model domain is pinned.** The request names `domains=cams_global`, the global model of the Copernicus Atmosphere Monitoring Service (CAMS). The default, `auto`, mixes two models in one response, one per variable, and the response never says which produced a value. The European domain, `cams_europe`, returned no optical depth at all for every hour at a European test place, so the sky model would silently run on its default there. Pinning the global domain gives one model, one provenance and a value for every hour. The pin is a **proposal** for the owner to confirm, and one constant changes it. The cost is that the global model is coarser, so the AQI can differ from a European-resolution value for the same place.
+
+**The grid is the identity.** The response carries no model or grid identifier. Its returned latitude and longitude, snapped to a 0.1° grid in every probe made while this was researched, together with the pinned domain, are the identity of the data. Hours from a different returned cell describe a different place, so they replace the stored hours and are never merged with them. The provider's documentation gives the CAMS global model a 0.4° grid (about 45 km) and a 12-hour update cycle, which was not checked against a primary source here (**unverified**).
+
+**The time step is unverified.** This page used to say the optical depth is produced every 3 hours globally, so the hourly values Open-Meteo returns are presumably interpolated from a 3-hourly native step. Neither the 3 hours nor the interpolation has been checked against a primary source (**unverified**). Hourly marks are accepted on any whole quarter-hour, because places on a half-hour or 45-minute offset, such as India and Nepal, return marks at :30 and :45.
+
+**Request window and retention.** One request asks for 3 past days and 4 forecast days (the same span as the weather), at most 200 hours in an answer (a proposal, one constant). A longer list is rejected whole, never truncated, because its tail would be unchecked. The cache keeps exactly the weather window, today ±2 local days, for the selected place and the places the weather cache retains, so there is one owner of which places are kept. Beyond the end of the provider's forecast, values arrive as null, each field on its own.
+
+**Refresh and stale.** A refresh is due 3 hours after the last success, and a result older than 12 hours is labelled stale. **Both are proposals**, held as one constant each: the global model updates a few times a day, so a faster refresh would fetch nothing new. Stale is a label only. An hour the cache covers stays usable however old it is, and an hour it does not cover is unavailable, never borrowed from a neighbour or from another place. A failure waits before the next request on the same ladders as the weather (see [Offline and sync](/offline)), and an explicit Retry skips only a transport wait.
+
+**Independent values and the disclosed default.** The AQI and the optical depth fail separately. A missing AQI affects only the AQI display, and a missing optical depth affects only the Haze readout and the verdict. When the forecast has no optical depth for an hour, the verdict computes with the default of 0.05, which is a clean-air reference and an optimistic bound for hazy places, not a typical value. The hero and the Atmospherics sheet say in words when it did so ("assuming clear air"). The default, the 0.05 reference, the rule that names haze as a cause and the tested range of 0.5 are all **proposals**, derived on [Moonlight and sky brightness](/sky-brightness#aerosols). Air quality never withholds, delays or fails the verdict: a pending, failed or partly covered source is simply no optical depth for those hours.
+
+**Licence and attribution.** Open-Meteo data is CC BY 4.0, and the free tier is for non-commercial use, with fewer than 10,000 calls a day, 5,000 an hour and 600 a minute. The Air Quality data must also credit CAMS, and Open-Meteo asks for a link next to any place its data is displayed. The app therefore shows a source row, "CAMS via Open-Meteo.com", that opens the Open-Meteo site, beside every displayed air-quality value and never otherwise, and the `NOTICE` file credits CAMS. The wording is a **proposal**, and the exact Copernicus attribution sentence for these products has not been verified (**unverified**); it is re-checked before release. One request per place per refresh, at most three places, is far below the limits.
+
+**Not covered yet.** The legacy Darkness readout and the Prime View window do not include aerosols until a later phase. Automatic recovery after a transport failure is not built for air quality: it recovers on the next due refresh (open, resume or the foreground tick) or on Retry. The column optical depth overstates the aerosol above a high site, and no correction is adopted.
 
 </DocSection>
 
@@ -115,7 +152,7 @@ Transparency is how clear the air is, set mostly by aerosols and water vapour. T
     ["Wind near the jet stream", "`wind_speed_250hpa`, `wind_speed_300hpa`", "wind speed at those pressure levels", "seeing"],
     ["Boundary layer depth", "`boundary_layer_height`", "depth of the turbulent layer next to the ground", "seeing"],
     ["Precipitable water", "`total_column_integrated_water_vapour`", "water vapour in the whole column of air", "transparency"],
-    ["Aerosol optical depth, dust", "`aerosol_optical_depth`, `dust` (Air Quality API)", "haze and Saharan dust, 0.4° grid, every 3 hours globally", "extinction"],
+    ["Dust", "`dust` (Air Quality API)", "airborne mineral dust such as Saharan dust. The aerosol optical depth, which the app does fetch, is described under [Air quality](#air-quality)", "extinction, by naming the kind of aerosol"],
   ]}
 />
 
@@ -123,7 +160,7 @@ Transparency is how clear the air is, set mostly by aerosols and water vapour. T
 
 <DocSection id="terms" title="Terms of use">
 
-The free tier is for non-commercial use, with fewer than 10,000 calls a day, 5,000 an hour and 600 a minute. Apps with subscriptions or advertisements count as commercial. Data is under CC BY 4.0, so Open-Meteo must be credited, and the Air Quality data must also credit CAMS. Astr is planned to be free, open source and strictly non-commercial, with no advertising, purchases or tips, so the free tier applies. This has not been confirmed with Open-Meteo (**unverified**).
+The free tier is for non-commercial use, with fewer than 10,000 calls a day, 5,000 an hour and 600 a minute. Apps with subscriptions or advertisements count as commercial. Data is under CC BY 4.0, so Open-Meteo must be credited, and the Air Quality data must also credit CAMS. Astr is planned to be free, open source and strictly non-commercial, with no advertising, purchases or tips, so the free tier applies. This has not been confirmed with Open-Meteo (**unverified**). The attribution the app shows beside air-quality data is described under [Air quality](#air-quality).
 
 </DocSection>
 
@@ -142,6 +179,9 @@ Excerpts of the real files, cut out by name, copied into the site and checked ag
 <SourceExcerpt file="lib/features/forecast/data/repositories/forecast_repository.dart" symbols={["ForecastRepository"]} />
 <SourceExcerpt file="lib/features/forecast/domain/entities/daily_forecast.dart" symbols={["ForecastDayState"]} />
 <SourceExcerpt file="lib/features/forecast/presentation/forecast_screen.dart" symbols={["ForecastScreen", "_ForecastScreenState"]} />
+<SourceExcerpt file="lib/features/dashboard/data/datasources/open_meteo_air_quality_service.dart" symbols={["domain", "aodMax", "maxHours", "getHourlyForecast", "_valueArray"]} />
+<SourceExcerpt file="lib/features/dashboard/data/repositories/cached_air_quality_repository.dart" symbols={["refreshInterval", "staleAfter", "_isStale", "_isFresh", "hourAt", "refreshForecast"]} />
+<SourceExcerpt file="lib/features/dashboard/presentation/providers/air_quality_provider.dart" symbols={["airQualityForecastProvider", "AirQualityReading", "AirQualityEligibility", "airQualityCanRetry"]} />
 
 </CodeTabs>
 

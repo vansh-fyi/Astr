@@ -22,6 +22,12 @@ import '../providers/weather_provider.dart';
 /// invents nothing. A new place or night is pending in the same frame; a withheld
 /// verdict names each missing input beside it, with Retry only when it can
 /// help (docs/runtime-contracts.md, "Guidance eligibility").
+///
+/// When the verdict had to assume clear air for some or all dark hours because
+/// the haze value was missing, the hero says so in plain words under its cause
+/// ([partialNotes], read from the verdict alone). It never holds on air
+/// quality, never waits for it and never offers its Retry: the Atmospherics
+/// sheet owns that, and the verdict quietly recomputes when the haze arrives.
 class HomeSkyHero extends ConsumerStatefulWidget {
   const HomeSkyHero({super.key});
 
@@ -38,6 +44,7 @@ class HomeSkyHero extends ConsumerStatefulWidget {
         'cloud' => 'Limited by cloud',
         'moon' => 'Limited by the moon',
         'light' => 'Limited by light pollution',
+        'haze' => 'Limited by haze',
         _ => 'Nothing significant limits the sky',
       };
 
@@ -79,6 +86,17 @@ class HomeSkyHero extends ConsumerStatefulWidget {
     } on Object {
       return null;
     }
+  }
+
+  /// The partial-result disclosure (D-04, AIR-05): when every dark hour took the model's default
+  /// haze, `Haze unavailable, assuming clear air`; when only some did,
+  /// `Haze unavailable for some hours, assuming clear air`; else nothing. Derived from
+  /// [SkyVerdict.aerosolDefaultedHours] against [SkyVerdict.darkHours]; nothing is recomputed.
+  static List<String> partialNotes(SkyVerdict verdict) {
+    final int defaulted = verdict.aerosolDefaultedHours;
+    if (verdict.darkHours <= 0 || defaulted <= 0) return const <String>[];
+    if (defaulted >= verdict.darkHours) return const <String>['Haze unavailable, assuming clear air'];
+    return const <String>['Haze unavailable for some hours, assuming clear air'];
   }
 
   /// A failure with no named input: recoverable local retrieval error.
@@ -143,6 +161,7 @@ class _HomeSkyHeroState extends ConsumerState<HomeSkyHero> {
       title: HomeSkyHero.stateLabel(v.state!),
       cause: v.cause == null ? null : HomeSkyHero.causeLabel(v.cause!.primary),
       bestTime: HomeSkyHero.bestTimeLabel(v, location),
+      notes: HomeSkyHero.partialNotes(v),
     );
   }
 }
