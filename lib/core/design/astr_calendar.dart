@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -34,14 +32,7 @@ class AstrCalendar extends StatefulWidget {
 }
 
 class _AstrCalendarState extends State<AstrCalendar> {
-  final ScrollController _daysController = ScrollController();
   late DateTime _month = _initialMonth();
-
-  @override
-  void dispose() {
-    _daysController.dispose();
-    super.dispose();
-  }
 
   DateTime _initialMonth() {
     final DateTime selected = DateUtils.dateOnly(widget.selected);
@@ -118,49 +109,44 @@ class _AstrCalendarState extends State<AstrCalendar> {
             )),
         LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
-            final double width = math.max(
-              constraints.maxWidth,
-              AstrSize.touchTarget * DateTime.daysPerWeek,
-            );
-            return Scrollbar(
-              controller: _daysController,
-              thumbVisibility: width > constraints.maxWidth,
-              child: SingleChildScrollView(
-                  controller: _daysController,
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: width,
-                    child: Column(
-                      children: <Widget>[
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                              vertical: AstrSpace.f3),
-                          child: ExcludeSemantics(
-                            child: _week((int column) => Text(
-                                  weekday.format(DateTime.utc(2026, 1,
-                                      4 + labels.firstDayOfWeekIndex + column)),
-                                  style: AstrText.labelSm,
-                                  textAlign: TextAlign.center,
-                                )),
-                          ),
-                        ),
-                        for (int week = 0; week < weeks; week++)
-                          _week((int column) {
-                            final int day = week * DateTime.daysPerWeek +
-                                column -
-                                offset +
-                                1;
-                            if (day < 1 || day > days) {
-                              return const SizedBox.shrink();
-                            }
-                            final DateTime date =
-                                DateTime(_month.year, _month.month, day);
-                            return _day(labels, date,
-                                !date.isBefore(first) && !date.isAfter(last));
-                          }),
-                      ],
+            const double minimumWidth =
+                (AstrSize.touchTarget - AstrSpace.f5) * DateTime.daysPerWeek;
+            final double width = constraints.maxWidth >= minimumWidth
+                ? constraints.maxWidth
+                : AstrSize.touchTarget * DateTime.daysPerWeek;
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(
+                width: width,
+                child: Column(
+                  children: <Widget>[
+                    Padding(
+                      padding:
+                          const EdgeInsets.symmetric(vertical: AstrSpace.f3),
+                      child: ExcludeSemantics(
+                        child: _week((int column) => Text(
+                              weekday.format(DateTime.utc(2026, 1,
+                                  4 + labels.firstDayOfWeekIndex + column)),
+                              style: AstrText.labelSm,
+                              textAlign: TextAlign.center,
+                            )),
+                      ),
                     ),
-                  )),
+                    for (int week = 0; week < weeks; week++)
+                      _week((int column) {
+                        final int day =
+                            week * DateTime.daysPerWeek + column - offset + 1;
+                        if (day < 1 || day > days) {
+                          return const SizedBox.shrink();
+                        }
+                        final DateTime date =
+                            DateTime(_month.year, _month.month, day);
+                        return _day(labels, date,
+                            !date.isBefore(first) && !date.isAfter(last));
+                      }),
+                  ],
+                ),
+              ),
             );
           },
         ),

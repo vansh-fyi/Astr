@@ -100,6 +100,30 @@ void main() {
     expect(find.text('December 2026'), findsOneWidget);
   });
 
+  for (final double width in <double>[360, 384]) {
+    testWidgets('all seven date columns fit at ${width.toInt()} logical pixels',
+        (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(Size(width, 832));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final List<DateTime> selected = <DateTime>[];
+      await tester
+          .pumpWidget(host(selected.add, reference: DateTime(2026, 12, 8)));
+      final Finder horizontal = find.byWidgetPredicate((Widget widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.right);
+      expect(tester.state<ScrollableState>(horizontal).position.maxScrollExtent,
+          0);
+      expect(find.byType(Scrollbar), findsNothing);
+      final Finder saturday = day('12');
+      final Finder target =
+          find.ancestor(of: saturday, matching: find.byType(AstrHitTarget));
+      final Size targetSize = tester.getSize(target);
+      expect(targetSize.width, closeTo(width / 7, 0.001));
+      expect(targetSize.height, 55);
+      await tester.tap(saturday);
+      expect(selected, <DateTime>[DateTime(2026, 12, 12, kObservingNightHour)]);
+    });
+  }
+
   testWidgets(
       'a narrow sheet can scroll to Saturday without shrinking its hit target',
       (WidgetTester tester) async {
@@ -111,7 +135,8 @@ void main() {
     final Finder target =
         find.ancestor(of: saturday, matching: find.byType(AstrHitTarget));
     expect(tester.getSize(target), const Size(55, 55));
-    await tester.ensureVisible(saturday);
+    await tester.drag(find.text('Wed'), const Offset(-80, 0));
+    await tester.pumpAndSettle();
     await tester.tap(saturday);
     expect(selected, <DateTime>[DateTime(2026, 10, 3, kObservingNightHour)]);
     expect(tester.takeException(), isNull);
