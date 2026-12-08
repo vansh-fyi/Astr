@@ -15,6 +15,7 @@
 // recoverable failure. The four cells are the typed day (AstrEventTimes).
 import 'dart:async';
 
+import 'package:astr/constants/external_urls.dart';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_glass.dart';
@@ -28,6 +29,7 @@ import 'package:astr/core/engine/ephemeris/leap_seconds.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/core/engine/ephemeris/topocentric.dart';
 import 'package:astr/core/error/failure.dart';
+import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
@@ -41,11 +43,16 @@ import 'package:astr/features/astronomy/presentation/providers/observing_ephemer
 import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
 import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
+import 'package:astr/features/dashboard/data/repositories/cached_air_quality_repository.dart';
+import 'package:astr/features/dashboard/domain/entities/air_quality_forecast.dart';
 import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
 import 'package:astr/features/dashboard/domain/entities/light_pollution.dart';
 import 'package:astr/features/dashboard/domain/entities/weather.dart';
 import 'package:astr/features/dashboard/domain/entities/weather_forecast.dart';
+import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
 import 'package:astr/features/dashboard/domain/repositories/i_light_pollution_service.dart';
+import 'package:astr/features/dashboard/presentation/providers/air_quality_provider.dart';
+import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
 import 'package:astr/features/dashboard/presentation/widgets/atmospherics_sheet.dart';
@@ -104,6 +111,8 @@ class SheetEngine extends Fake implements IAstroEngine, IQualifiedAstroEngine {
 }
 
 class _NoService extends Mock implements ILightPollutionService {}
+
+class _MockAirQualityRepository extends Mock implements CachedAirQualityRepository {}
 
 /// A measured zone for one place only.
 class ZoneFor extends VisibilityNotifier {
@@ -293,6 +302,11 @@ void main() {
     DateTime? date,
     double textScale = 1,
     JplObservingEphemeris? adapter,
+    CurrentInput<AirQualityReading>? aq,
+    int defaultedHours = 0,
+    Future<bool> Function(Uri)? opener,
+    bool realAirQuality = false,
+    List<Override> extra = const <Override>[],
   }) async {
     tester.view.physicalSize = const Size(1200, 2600);
     tester.view.devicePixelRatio = 1;
@@ -310,6 +324,25 @@ void main() {
         qualifiedAstroEngineProvider.overrideWithValue(positions),
         visibilityProvider.overrideWith((Ref ref) => zone?.call() ?? ZoneFor(london)),
         weatherProvider.overrideWith(weather as WeatherNotifier Function()? ?? ControlledWeather.new),
+        // Air quality is its own keyed input; without a value it is pending, so the sheet
+        // never reaches for the Hive box, and the verdict only tells how many hours defaulted.
+        if (!realAirQuality) ...<Override>[
+          airQualityInputStateProvider.overrideWithValue(aq ?? const CurrentInput<AirQualityReading>.pending(null)),
+          airQualityInputResultProvider.overrideWith(
+              (Ref ref) async => aq ?? const CurrentInput<AirQualityReading>.pending(null)),
+        ],
+        skyVerdictStateProvider.overrideWithValue(CurrentInput<SkyVerdict>.ready(
+            null,
+            SkyVerdict(
+                state: null,
+                cause: null,
+                windowStart: null,
+                windowEnd: null,
+                now: null,
+                darkHours: 8,
+                moonUpHours: 3,
+                aerosolDefaultedHours: defaultedHours))),
+        ...extra,
         weatherForecastProvider.overrideWith((Ref ref) async {
           final GeoLocation place = (await ref.watch(astrContextProvider.future)).location;
           return forecasts.forPlace(place.latitude);
@@ -318,7 +351,7 @@ void main() {
       child: MaterialApp(
         home: MediaQuery(
             data: MediaQueryData(disableAnimations: true, textScaler: TextScaler.linear(textScale)),
-            child: const Scaffold(body: AtmosphericsSheet())),
+            child: Scaffold(body: AtmosphericsSheet(openLink: opener ?? (Uri _) async => true))),
       ),
     ));
     await tester.pump();
@@ -1029,6 +1062,313 @@ void main() {
       expect(tester.getSize(find.byType(AstrGraphFrame)).height, AstrGraph.height);
       expect(find.widgetWithText(AstrPill, 'Not available'), findsOneWidget);
       expect(retry(), findsOneWidget);
+    });
+  });
+
+  group('air quality: AIR QUALITY and HAZE, the statement and the rows (AIR-05, D-04, D-05, D-08a)', () {
+    final DateTime clock = DateTime.utc(2025, 1, 1, 10);
+
+    AirQualityReading reading({int? aqi = 42, double? aod = 0.12, bool stale = false, DateTime? fetchedAt}) =>
+        AirQualityReading(
+          hourStart: DateTime.utc(2025, 1, 1, 20),
+          usAqi: aqi,
+          aod550: aod,
+          fetchedAt: fetchedAt ?? DateTime.utc(2025, 1, 1, 9),
+          stale: stale,
+        );
+
+    CurrentInput<AirQualityReading> ready(AirQualityReading r) => CurrentInput<AirQualityReading>.ready(null, r);
+    CurrentInput<AirQualityReading> failed({bool unsupported = false}) => CurrentInput<AirQualityReading>.failed(
+        null, AirQualityUnavailableFailure(unsupported: unsupported, retryable: !unsupported));
+
+    Future<void> open(
+      WidgetTester tester,
+      CurrentInput<AirQualityReading>? aq, {
+      int defaulted = 0,
+      Future<bool> Function(Uri)? opener,
+      List<Override> extra = const <Override>[],
+    }) async {
+      await pumpSheet(tester, now: clock, aq: aq, defaultedHours: defaulted, opener: opener, extra: extra);
+      forecasts.reply(london);
+      await settle(tester);
+    }
+
+    final Finder retry = find.byType(AstrBusyAction);
+    final Finder statementPill = find.byWidgetPredicate((Widget w) => w is AstrPill && w.info && w.quiet);
+    String? statement(WidgetTester tester) =>
+        statementPill.evaluate().isEmpty ? null : tester.widget<AstrPill>(statementPill).text;
+    AstrListRow row(WidgetTester tester, String title) =>
+        tester.widgetList<AstrListRow>(find.byType(AstrListRow)).firstWhere((AstrListRow r) => r.title == title);
+    bool hasRow(String title) =>
+        find.byWidgetPredicate((Widget w) => w is AstrListRow && w.title == title).evaluate().isNotEmpty;
+
+    testWidgets('a covered hour adds AIR QUALITY and HAZE after the four readouts, with no meter, bars or icon',
+        (WidgetTester tester) async {
+      await open(tester, ready(reading()));
+      expect(
+        tester.widgetList<AstrReadout>(find.byType(AstrReadout)).map((AstrReadout r) => r.label).toList(),
+        <String>['VISIBILITY', 'DARKNESS', 'HUMIDITY', 'TEMP', 'AIR QUALITY', 'HAZE'],
+      );
+      final AstrReadout air = readout(tester, 'AIR QUALITY');
+      expect((air.state, air.badge, air.value, air.detail), (AstrDataState.data, 'US AQI', '42', 'Good'));
+      final AstrReadout haze = readout(tester, 'HAZE');
+      expect((haze.state, haze.badge, haze.value, haze.detail),
+          (AstrDataState.data, 'AOD', '0.12', 'Stars dimmed 0.1 mag'));
+      for (final AstrReadout r in <AstrReadout>[air, haze]) {
+        expect(r.meter, isNull, reason: r.label);
+        expect(r.bars, isNull, reason: r.label);
+        expect(r.icon, isNull, reason: r.label);
+      }
+      expect(statement(tester), isNull);
+      expect(retry, findsNothing);
+    });
+
+    testWidgets('each readout speaks its label, standard, value and words', (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await open(tester, ready(reading(aqi: 162)));
+      String spoken(String label) => tester
+          .getSemantics(find.byWidgetPredicate((Widget w) => w is AstrReadout && w.label == label))
+          .label
+          .replaceAll('\n', ', ');
+      expect(spoken('AIR QUALITY'), contains('AIR QUALITY, US AQI, 162, Unhealthy'));
+      expect(spoken('HAZE'), contains('HAZE, AOD, 0.12, Stars dimmed 0.1 mag'));
+      semantics.dispose();
+    });
+
+    testWidgets('a stale reading keeps both readouts and states when it was updated, with no Retry',
+        (WidgetTester tester) async {
+      await open(tester, ready(reading(stale: true)));
+      expect(readout(tester, 'AIR QUALITY').state, AstrDataState.stale);
+      expect(readout(tester, 'AIR QUALITY').value, '42');
+      expect(readout(tester, 'HAZE').state, AstrDataState.stale);
+      expect(statement(tester), 'Air quality updated 09:00');
+      expect(retry, findsNothing);
+    });
+
+    testWidgets('a missing AQI alone shows -- with its badge, the statement and a Retry; HAZE is unchanged',
+        (WidgetTester tester) async {
+      await open(tester, ready(reading(aqi: null)));
+      final AstrReadout air = readout(tester, 'AIR QUALITY');
+      expect((air.state, air.placeholder, air.badge), (AstrDataState.unavailable, '--', 'US AQI'));
+      expect(readout(tester, 'HAZE').state, AstrDataState.data);
+      expect(readout(tester, 'HAZE').value, '0.12');
+      expect(statement(tester), 'Air quality unavailable');
+      expect(retry, findsOneWidget);
+    });
+
+    testWidgets('a missing AOD alone shows -- with its badge and says clear air was assumed; AIR QUALITY is unchanged',
+        (WidgetTester tester) async {
+      await open(tester, ready(reading(aod: null)));
+      final AstrReadout haze = readout(tester, 'HAZE');
+      expect((haze.state, haze.placeholder, haze.badge), (AstrDataState.unavailable, '--', 'AOD'));
+      expect(readout(tester, 'AIR QUALITY').state, AstrDataState.data);
+      expect(readout(tester, 'AIR QUALITY').value, '42');
+      expect(statement(tester), 'Haze unavailable, assuming clear air (AOD 0.05) for the selected hour');
+      expect(retry, findsOneWidget);
+    });
+
+    testWidgets('a present AOD while the verdict defaulted some dark hours adds that disclosure',
+        (WidgetTester tester) async {
+      await open(tester, ready(reading()), defaulted: 3);
+      expect(readout(tester, 'HAZE').state, AstrDataState.data);
+      expect(statement(tester), 'Haze unavailable for some hours, assuming clear air');
+    });
+
+    testWidgets('the parts share one pill in order, joined with a middle dot', (WidgetTester tester) async {
+      await open(tester, ready(reading(stale: true, aqi: null)), defaulted: 2);
+      expect(
+        statement(tester),
+        'Air quality updated 09:00 · Air quality unavailable · Haze unavailable for some hours, assuming clear air',
+      );
+      expect(statementPill, findsOneWidget);
+    });
+
+    testWidgets('an unsupported date shows both cells as -- with its own statement and no Retry',
+        (WidgetTester tester) async {
+      await open(tester, failed(unsupported: true));
+      for (final String label in <String>['AIR QUALITY', 'HAZE']) {
+        expect(readout(tester, label).state, AstrDataState.unavailable, reason: label);
+        expect(readout(tester, label).placeholder, '--', reason: label);
+      }
+      expect(statement(tester), 'Air quality not supported for this date');
+      expect(retry, findsNothing);
+    });
+
+    testWidgets('a recoverable failure shows -- in both cells with one statement and a Retry',
+        (WidgetTester tester) async {
+      await open(tester, failed());
+      expect(readout(tester, 'AIR QUALITY').placeholder, '--');
+      expect(readout(tester, 'HAZE').placeholder, '--');
+      expect(statement(tester),
+          'Air quality unavailable · Haze unavailable, assuming clear air (AOD 0.05) for the selected hour');
+      expect(retry, findsOneWidget);
+    });
+
+    testWidgets('loading shows both readouts as Loading, with no statement, no Retry and no source row',
+        (WidgetTester tester) async {
+      await open(tester, null);
+      expect(readout(tester, 'AIR QUALITY').state, AstrDataState.loading);
+      expect(readout(tester, 'HAZE').state, AstrDataState.loading);
+      expect(statementPill, findsNothing);
+      expect(retry, findsNothing);
+      expect(hasRow('Air quality data'), isFalse);
+      expect(hasRow('Air and the sky'), isTrue, reason: 'the explanation does not depend on the value');
+    });
+
+    testWidgets('while Retry runs both readouts show Loading and the statement and Retry go', (WidgetTester tester) async {
+      await open(tester, failed(), extra: <Override>[airQualityRetryingProvider.overrideWith((Ref ref) => true)]);
+      expect(readout(tester, 'AIR QUALITY').state, AstrDataState.loading);
+      expect(readout(tester, 'HAZE').state, AstrDataState.loading);
+      expect(statementPill, findsNothing);
+      expect(retry, findsNothing);
+    });
+
+    testWidgets('Retry asks the repository to refresh the place once', (WidgetTester tester) async {
+      final _MockAirQualityRepository repository = _MockAirQualityRepository();
+      final Completer<DataEnvelope<AirQualityForecast>> refreshed = Completer<DataEnvelope<AirQualityForecast>>();
+      final DataEnvelope<AirQualityForecast> covering = DataEnvelope<AirQualityForecast>(
+        availability: Availability.available,
+        payload: AirQualityForecast(
+          hours: <AirQualityHour>[AirQualityHour(time: DateTime.utc(2025, 1, 1, 20), usAqi: 42, aod550: 0.12)],
+          grid: const AirQualityGrid(latitude: 51.5, longitude: 0),
+        ),
+      );
+      when(() => repository.refreshLocation(london, explicit: true)).thenAnswer((_) => refreshed.future);
+      await open(tester, failed(), extra: <Override>[
+        airQualityRepositoryProvider.overrideWithValue(repository),
+        airQualityForecastProvider.overrideWith((Ref ref) async => covering),
+      ]);
+      await tester.tap(retry);
+      await tester.pump();
+      verify(() => repository.refreshLocation(london, explicit: true)).called(1);
+      expect(readout(tester, 'AIR QUALITY').state, AstrDataState.loading);
+      expect(retry, findsNothing);
+      refreshed.complete(covering);
+      await settle(tester);
+    });
+
+    testWidgets('no air-quality cell ever draws the word Unavailable', (WidgetTester tester) async {
+      for (final CurrentInput<AirQualityReading> input in <CurrentInput<AirQualityReading>>[
+        failed(),
+        failed(unsupported: true),
+        ready(reading(aqi: null)),
+        ready(reading(aod: null)),
+      ]) {
+        await open(tester, input);
+        for (final String label in <String>['AIR QUALITY', 'HAZE']) {
+          expect(
+            find.descendant(
+                of: find.byWidgetPredicate((Widget w) => w is AstrReadout && w.label == label),
+                matching: find.text('Unavailable')),
+            findsNothing,
+            reason: label,
+          );
+        }
+      }
+    });
+
+    testWidgets('the explanation row says what the AQI is for and how haze reaches the sky, in full',
+        (WidgetTester tester) async {
+      await open(tester, ready(reading()));
+      final AstrListRow explanation = row(tester, 'Air and the sky');
+      expect(explanation.subtitle, contains('US AQI is a health index, shown for information only.'));
+      expect(explanation.subtitle, contains('The sky state uses haze (aerosols)'));
+      expect(explanation.subtitle, contains('At high sites the haze value can read too high.'));
+      expect(explanation.subtitleMaxLines, isNull);
+      expect(explanation.onPressed, isNull);
+    });
+
+    testWidgets('the source row names CAMS via Open-Meteo.com with the valid and updated times, in the place zone',
+        (WidgetTester tester) async {
+      await open(tester, ready(reading()));
+      final AstrListRow source = row(tester, 'Air quality data');
+      expect(source.subtitle, 'CAMS via Open-Meteo.com · Valid 20:00 · Updated 09:00');
+      expect(source.subtitleMaxLines, isNull);
+      expect(source.semanticLabel,
+          'Air quality data from CAMS via Open-Meteo.com, valid 20:00, updated 09:00. Opens the Open-Meteo website.');
+      expect(source.onPressed, isNotNull);
+    });
+
+    testWidgets('the source row follows the explanation, which follows the statement', (WidgetTester tester) async {
+      await open(tester, ready(reading(aqi: null)));
+      final double statementTop = tester.getTopLeft(statementPill).dy;
+      final double explanationTop = tester.getTopLeft(find.text('Air and the sky')).dy;
+      final double sourceTop = tester.getTopLeft(find.text('Air quality data')).dy;
+      expect(statementTop, lessThan(explanationTop));
+      expect(explanationTop, lessThan(sourceTop));
+    });
+
+    testWidgets('the source row opens the Open-Meteo site through the opener', (WidgetTester tester) async {
+      final List<Uri> opened = <Uri>[];
+      await open(tester, ready(reading()), opener: (Uri url) async {
+        opened.add(url);
+        return true;
+      });
+      await tester.tap(find.text('Air quality data'));
+      await tester.pump();
+      expect(opened, <Uri>[Uri.parse(ExternalUrls.openMeteo)]);
+      expect(ExternalUrls.openMeteo, 'https://open-meteo.com/');
+    });
+
+    testWidgets('a link that cannot open does not throw into the screen', (WidgetTester tester) async {
+      await open(tester, ready(reading()), opener: (Uri url) async => throw Exception('no browser'));
+      await tester.tap(find.text('Air quality data'));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the source row is shown when only one value is displayed, and never when none is',
+        (WidgetTester tester) async {
+      await open(tester, ready(reading(aqi: null)));
+      expect(hasRow('Air quality data'), isTrue);
+      await open(tester, ready(reading(aod: null)));
+      expect(hasRow('Air quality data'), isTrue);
+      await open(tester, failed());
+      expect(hasRow('Air quality data'), isFalse);
+      await open(tester, failed(unsupported: true));
+      expect(hasRow('Air quality data'), isFalse);
+      await open(tester, null);
+      expect(hasRow('Air quality data'), isFalse);
+    });
+
+    testWidgets('the valid time carries a date when the hour is not on the selected date', (WidgetTester tester) async {
+      await open(
+          tester,
+          ready(AirQualityReading(
+              hourStart: DateTime.utc(2025, 1, 2, 1), usAqi: 42, aod550: 0.12, fetchedAt: DateTime.utc(2024, 12, 31, 23))));
+      expect(row(tester, 'Air quality data').subtitle,
+          'CAMS via Open-Meteo.com · Valid 2 Jan, 01:00 · Updated 31 Dec, 23:00');
+    });
+
+    testWidgets('a new place is pending in the same frame, never the previous place air quality (D-08a)',
+        (WidgetTester tester) async {
+      final _MockAirQualityRepository repository = _MockAirQualityRepository();
+      final Completer<DataEnvelope<AirQualityForecast>> delhiForecast = Completer<DataEnvelope<AirQualityForecast>>();
+      DataEnvelope<AirQualityForecast> covering(GeoLocation place, int aqi) => DataEnvelope<AirQualityForecast>(
+            availability: Availability.available,
+            provenance: Provenance(provider: 'test', schemaVersion: 1, fetchedAt: DateTime.utc(2025, 1, 1, 9)),
+            payload: AirQualityForecast(
+              hours: <AirQualityHour>[AirQualityHour(time: DateTime.utc(2025, 1, 1, 20), usAqi: aqi, aod550: 0.12)],
+              grid: AirQualityGrid(latitude: place.latitude, longitude: place.longitude),
+            ),
+          );
+      when(() => repository.changes).thenAnswer((_) => const Stream<void>.empty());
+      when(() => repository.getForecast(london)).thenAnswer((_) async => covering(london, 42));
+      when(() => repository.getForecast(delhi)).thenAnswer((_) => delhiForecast.future);
+      await pumpSheet(tester, now: clock, realAirQuality: true, extra: <Override>[
+        airQualityRepositoryProvider.overrideWithValue(repository),
+      ]);
+      forecasts.reply(london);
+      await settle(tester);
+      expect(readout(tester, 'AIR QUALITY').value, '42');
+
+      observer.select(delhi);
+      await tester.pump();
+      expect(readout(tester, 'AIR QUALITY').state, AstrDataState.loading, reason: 'first frame for Delhi');
+      expect(readout(tester, 'AIR QUALITY').value, isNull);
+      expect(readout(tester, 'HAZE').state, AstrDataState.loading);
+      expect(find.text('42'), findsNothing);
+      expect(hasRow('Air quality data'), isFalse);
     });
   });
 
