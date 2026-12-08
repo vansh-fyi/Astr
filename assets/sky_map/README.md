@@ -10,3 +10,6 @@ For Ursa Major, the 512 × 512 image uses (26, 75) for HIP 67301, (452, 272) for
 - Constellation lookup table by Nancy G. Roman, 1987, [CDS VI/42](https://cdsarc.cds.unistra.fr/viz-bin/cat/VI/42). The machine-readable B1875 lookup table is distributed with [Astropy 7.2](https://github.com/astropy/astropy/blob/v7.2.0/astropy/coordinates/data/constellation_data_roman87.dat). Astr generates the dashed outlines from the same lookup table. No second boundary dataset is needed.
 
 Build the star tiles from locally downloaded I/239 TSV files using `python3 scripts/build_sky_map_catalogue.py INPUT.tsv ...`. The columns and units are documented in the builder. The desktop fixture verifies that none of the 711 necessary line or art stars are missing.
+
+- Star names and their Hipparcos cross-references are derived from the [IAU Working Group on Star Names cross-match by Cora Schneck](https://github.com/cyschneck/iau-star-names/tree/8bb9c7414e045675ab89490287f5785cdafc8372). The included MIT notice is in `Star-Names-MIT.txt`.
+- Deep zoom requests a bounded set of order-6 Gaia DR3 tiles in the G 11.5–15.5 range from the [ESA Gaia Archive](https://gea.esac.esa.int/archive/). Credit: ESA/Gaia/DPAC. Each request keeps up to 430 of the brightest matching rows per tile. The original Hipparcos map stays available offline and Gaia responses are cached on the device.

@@ -11,8 +11,12 @@ import 'sky_geometry.dart';
 const String _assets = 'assets/sky_map/';
 
 class SkyStar {
-  const SkyStar(this.hip, this.magnitude, this.direction, this.colour);
+  const SkyStar(this.hip, this.magnitude, this.direction, this.colour,
+      {this.gaiaId});
   final int hip;
+  final String? gaiaId;
+  String get designation => gaiaId == null ? 'HIP $hip' : 'Gaia DR3 $gaiaId';
+  String get mapDesignation => gaiaId == null ? designation : 'DR3 $gaiaId';
   final double magnitude;
   final SkyVector direction;
   final double colour;
@@ -85,8 +89,8 @@ class SkyTile {
 }
 
 class SkyCatalogue {
-  SkyCatalogue(this.bright, this.tiles, this.patterns, this._boundaries,
-      this._edges, this._years);
+  SkyCatalogue(this.bright, this.tiles, this.patterns, this._names,
+      this._boundaries, this._edges, this._years);
 
   static Future<SkyCatalogue> open(AssetBundle bundle, DateTime utc) async {
     final double years = 8.75 +
@@ -99,6 +103,9 @@ class SkyCatalogue {
             as List<dynamic>;
     final Map<String, dynamic> map =
         jsonDecode(await bundle.loadString('${_assets}constellations.json'))
+            as Map<String, dynamic>;
+    final Map<String, dynamic> names =
+        jsonDecode(await bundle.loadString('${_assets}star_names.json'))
             as Map<String, dynamic>;
     final String boundaries =
         await bundle.loadString('${_assets}boundaries.dat');
@@ -119,12 +126,16 @@ class SkyCatalogue {
             (row[4] as num).toDouble())
     ], <String, SkyPattern>{
       for (final SkyPattern p in patterns) p.code: p
-    }, _readBoundaries(boundaries), edges, years);
+    }, names.cast<String, List<dynamic>>(), _readBoundaries(boundaries), edges,
+        years);
   }
 
   final Map<int, SkyStar> bright;
   final List<SkyTile> tiles;
   final Map<String, SkyPattern> patterns;
+  final Map<String, List<dynamic>> _names;
+  String? nameOf(SkyStar star) => _names[star.hip.toString()]?[0] as String?;
+  String? articleOf(SkyStar star) => _names[star.hip.toString()]?[1] as String?;
   final List<({double from, double to, double dec, String code})> _boundaries;
   final Map<String, dynamic> _edges;
   final Map<String, List<(SkyVector, SkyVector)>> _edgeCache =

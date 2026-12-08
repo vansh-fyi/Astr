@@ -7,18 +7,30 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../astronomy/domain/entities/celestial_body.dart';
+import 'gaia_sky_tiles.dart';
 import 'sky_catalogue.dart';
 import 'sky_geometry.dart';
 
 enum Pointing { manual, ready, following, unavailable }
 
 class SkyMapController extends ChangeNotifier {
-  SkyMapController(this.catalogue, this.bundle, this.controls)
-      : artwork = <String, SkyArtwork>{
+  SkyMapController(this.catalogue, this.bundle, this.controls,
+      {GaiaSkyTiles? gaia})
+      : _gaia = gaia,
+        artwork = <String, SkyArtwork>{
           for (final SkyPattern pattern in catalogue.patterns.values)
             if (pattern.artwork(catalogue.bright) case final SkyArtwork art)
               pattern.code: art,
         };
+
+  final GaiaSkyTiles? _gaia;
+  final LinkedHashMap<int, List<SkyStar>> _gaiaCache =
+      LinkedHashMap<int, List<SkyStar>>();
+  final Map<int, DateTime> _gaiaRetry = <int, DateTime>{};
+  Set<int> _gaiaWanted = <int>{};
+  Timer? _gaiaTimer;
+  bool _gaiaLoading = false;
 
   final SkyCatalogue catalogue;
   final AssetBundle bundle;
@@ -51,14 +63,18 @@ class SkyMapController extends ChangeNotifier {
   Duration? _nextSince;
   Duration? _previousFrame;
   SkyStar? selected;
+  CelestialBody? selectedBody;
+  Map<CelestialBody, SkyVector> bodies = <CelestialBody, SkyVector>{};
+  SkyVector? get targetDirection => bodies[selectedBody] ?? selected?.direction;
   String? selectedPattern;
   bool _lock = false;
   bool _disposed = false;
   int? _frameCallback;
 
   bool get following => pointing == Pointing.following;
-  double get magnitudeLimit =>
-      (6.5 + 1.45 * math.log(62 * degrees / fov)).clamp(6.5, 11);
+  double get magnitudeLimit => fov <= GaiaSkyTiles.activationFov
+      ? (13 + 2.4 * math.log(GaiaSkyTiles.activationFov / fov)).clamp(13, 15.5)
+      : (6.5 + 1.45 * math.log(62 * degrees / fov)).clamp(6.5, 11);
   SkyProjection? get projection {
     final SkyFrame? current = frame;
     if (current == null || size.isEmpty) return null;
@@ -78,12 +94,28 @@ class SkyMapController extends ChangeNotifier {
         yield star;
       }
     }
+    if (fov <= GaiaSkyTiles.activationFov) {
+      for (final int tile in _gaiaWanted) {
+        final List<SkyStar>? rows = _gaiaCache[tile];
+        if (rows == null) continue;
+        for (final SkyStar star in rows) {
+          if (star.magnitude <= magnitudeLimit) yield star;
+        }
+      }
+    }
   }
 
   void updateFrame(SkyFrame? value) {
     frame = value;
-    final SkyStar? star = selected;
-    if (_lock && star != null) _center(star);
+    final SkyVector? target = targetDirection;
+    if (_lock && target != null) _center(target);
+    invalidate();
+  }
+
+  void updateBodies(Map<CelestialBody, SkyVector> positions) {
+    bodies = positions;
+    final SkyVector? target = targetDirection;
+    if (_lock && target != null) _center(target);
     invalidate();
   }
 
@@ -157,7 +189,7 @@ class SkyMapController extends ChangeNotifier {
     final SkyCamera? original = _gestureCamera;
     final SkyVector? anchor = _gestureAnchor;
     if (original == null || anchor == null) return;
-    fov = (_gestureFov / scale).clamp(0.7 * degrees, 115 * degrees);
+    fov = (_gestureFov / scale).clamp(0.08 * degrees, 115 * degrees);
     if (pointers > 1) _pinching = true;
     if (pointers == 1 && !_pinching) {
       if (following) leaveFollow();
@@ -182,9 +214,29 @@ class SkyMapController extends ChangeNotifier {
     final SkyFrame? current = frame;
     if (view == null || current == null) return;
     SkyStar? nearest;
+    CelestialBody? nearestBody;
     double score = 324;
+    for (final MapEntry<CelestialBody, SkyVector> entry in bodies.entries) {
+      if (current.zenith.dot(entry.value) < 0) continue;
+      final ui.Offset? pixel = view.project(entry.value);
+      if (pixel == null) continue;
+      final double distance = (point - pixel).distanceSquared;
+      if (distance < score) {
+        score = distance;
+        nearestBody = entry.key;
+      }
+    }
+    if (nearestBody != null) {
+      _lock = false;
+      selected = null;
+      selectedBody = nearestBody;
+      selectedPattern = null;
+      controls();
+      invalidate();
+      return;
+    }
     for (final SkyStar star in stars) {
-      if (star.magnitude > math.min(magnitudeLimit, 8.5) ||
+      if (star.magnitude > magnitudeLimit ||
           current.zenith.dot(star.direction) < 0) {
         continue;
       }
@@ -199,14 +251,18 @@ class SkyMapController extends ChangeNotifier {
     }
     _lock = false;
     selected = nearest;
-    selectedPattern =
-        nearest == null ? catalogue.constellation(view.ray(point)) : null;
+    selectedBody = null;
+    final SkyVector ray = view.ray(point);
+    selectedPattern = nearest == null && current.zenith.dot(ray) >= 0
+        ? catalogue.constellation(ray)
+        : null;
     controls();
     invalidate();
   }
 
   void clearSelection() {
     selected = null;
+    selectedBody = null;
     selectedPattern = null;
     _lock = false;
     controls();
@@ -214,19 +270,19 @@ class SkyMapController extends ChangeNotifier {
   }
 
   void centerSelection() {
-    final SkyStar? star = selected;
-    if (star == null) return;
+    final SkyVector? target = targetDirection;
+    if (target == null) return;
     leaveFollow();
     _lock = true;
-    _center(star);
+    _center(target);
     invalidate();
   }
 
-  void _center(SkyStar star) {
+  void _center(SkyVector target) {
     final SkyFrame? current = frame;
     if (current == null) return;
-    camera = SkyCamera.level(SkyVector(current.east.dot(star.direction),
-        current.north.dot(star.direction), current.zenith.dot(star.direction)));
+    camera = SkyCamera.level(SkyVector(current.east.dot(target),
+        current.north.dot(target), current.zenith.dot(target)));
   }
 
   void invalidate() {
@@ -278,6 +334,7 @@ class SkyMapController extends ChangeNotifier {
       ..removeWhere(
           (String code, double alpha) => alpha == 0 && !active.contains(code));
     _requestTiles(view);
+    _planGaia(view);
     notifyListeners();
     if (animating) invalidate();
   }
@@ -318,6 +375,69 @@ class SkyMapController extends ChangeNotifier {
         _loading.add(tile.index);
         unawaited(_loadTile(tile));
       }
+    }
+  }
+
+  void _planGaia(SkyProjection view) {
+    if (_gaia == null) return;
+    if (fov > GaiaSkyTiles.activationFov) {
+      _gaiaTimer?.cancel();
+      _gaiaWanted = <int>{};
+      return;
+    }
+    final SkyVector zenith = frame!.zenith;
+    final Set<int> cells = <int>{};
+    void add(SkyVector ray) {
+      if (zenith.dot(ray) >= 0) cells.add(GaiaSkyTiles.tileFor(ray));
+    }
+
+    add(view.camera.forward);
+    for (int y = 0; y <= 4; y++) {
+      for (int x = 0; x <= 4; x++) {
+        add(view
+            .ray(ui.Offset(view.size.width * x / 4, view.size.height * y / 4)));
+      }
+    }
+    if (setEquals(cells, _gaiaWanted)) return;
+    _gaiaWanted = cells;
+    _scheduleGaia();
+  }
+
+  void _scheduleGaia() {
+    if (_gaiaWanted.isEmpty || _disposed || (_gaiaTimer?.isActive ?? false)) {
+      return;
+    }
+    _gaiaTimer = Timer(const Duration(milliseconds: 550), () {
+      if (!_gaiaLoading) unawaited(_loadGaia());
+    });
+  }
+
+  Future<void> _loadGaia() async {
+    final DateTime now = DateTime.now().toUtc();
+    for (final int tile in _gaiaWanted) {
+      final List<SkyStar>? cached = _gaiaCache.remove(tile);
+      if (cached != null) {
+        _gaiaCache[tile] = cached;
+        continue;
+      }
+      if (_gaiaRetry[tile]?.isAfter(now) ?? false) continue;
+      _gaiaLoading = true;
+      try {
+        final List<SkyStar> stars = await _gaia!.load(tile, now);
+        if (_disposed) return;
+        _gaiaRetry.remove(tile);
+        _gaiaCache[tile] = stars;
+        while (_gaiaCache.length > 48) {
+          _gaiaCache.remove(_gaiaCache.keys.first);
+        }
+      } on Exception {
+        _gaiaRetry[tile] = now.add(const Duration(minutes: 2));
+      } finally {
+        _gaiaLoading = false;
+        invalidate();
+        _scheduleGaia();
+      }
+      return;
     }
   }
 
@@ -376,6 +496,8 @@ class SkyMapController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _gaiaTimer?.cancel();
+    _gaia?.dispose();
     if (_frameCallback case final int id) {
       SchedulerBinding.instance.cancelFrameCallbackWithId(id);
     }

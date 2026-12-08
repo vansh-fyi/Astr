@@ -73,6 +73,14 @@ class SkyFrame {
   final SkyVector east;
   final SkyVector north;
   final SkyVector zenith;
+  SkyVector horizontalDirection(double altitudeDegrees, double azimuthDegrees) {
+    final double altitude = altitudeDegrees * degrees;
+    final double azimuth = azimuthDegrees * degrees;
+    final double horizontal = math.cos(altitude);
+    return toSky(SkyVector(horizontal * math.sin(azimuth),
+        horizontal * math.cos(azimuth), math.sin(altitude)));
+  }
+
   SkyVector toSky(SkyVector enu) =>
       east * enu.x + north * enu.y + zenith * enu.z;
 }

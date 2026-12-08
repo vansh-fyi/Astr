@@ -1,17 +1,80 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:astr/features/astronomy/data/jpl_astro_engine.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
+import 'package:astr/features/sky_map/gaia_sky_tiles.dart';
 import 'package:astr/features/sky_map/sky_catalogue.dart';
 import 'package:astr/features/sky_map/sky_geometry.dart';
 import 'package:astr/features/sky_map/sky_map_controller.dart';
 import 'package:astr/features/sky_map/sky_map_painter.dart';
+import 'package:astr/features/sky_map/sky_object_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('Gaia nested IDs survive disk cache and an offline reload', () async {
+    const String sourceId = '200055870094875008';
+    const String tileData = 'source_id,ra,dec,phot_g_mean_mag,pmra,pmdec\n'
+        '$sourceId,74.0655145772569,40.46140540183267,11.563743,-0.831989,-4.595509';
+    final Directory folder =
+        await Directory.systemTemp.createTemp('astr-gaia-test');
+    Hive.init(folder.path);
+    addTearDown(() async {
+      await Hive.close();
+      await folder.delete(recursive: true);
+    });
+    await Hive.openBox<String>('prefs');
+    final int tile = GaiaSkyTiles.tileFor(SkyVector.radec(
+        74.0655145772569 * degrees, 40.46140540183267 * degrees));
+    final BigInt span = BigInt.one << (59 - 2 * GaiaSkyTiles.order);
+    expect(BigInt.from(tile), BigInt.parse(sourceId) ~/ span);
+    final GaiaSkyTiles online =
+        GaiaSkyTiles(client: MockClient((http.Request request) async {
+      expect(request.url.queryParameters['QUERY'],
+          contains('source_id >= ${BigInt.from(tile) * span}'));
+      return http.Response(tileData, 200);
+    }));
+    expect(
+        (await online.load(tile, DateTime.utc(2026))).single.gaiaId, sourceId);
+    online.dispose();
+    await Hive.close();
+    await Hive.openBox<String>('prefs');
+    final GaiaSkyTiles offline =
+        GaiaSkyTiles(client: MockClient((http.Request request) async {
+      fail('Cached Gaia tiles remain usable without a network request');
+    }));
+    addTearDown(offline.dispose);
+    expect((await offline.load(tile, DateTime.utc(2026))).single.designation,
+        'Gaia DR3 $sourceId');
+  });
+
+  testWidgets('a sky object sheet preserves local details when Wikipedia fails',
+      (WidgetTester tester) async {
+    final MockClient client =
+        MockClient((http.Request request) async => http.Response('', 503));
+    addTearDown(client.close);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SkyObjectSheet(
+                title: 'Sirius',
+                subtitle: 'HIP 32349',
+                facts: 'Altitude 40°',
+                articleTitles: const <String>['Sirius (star)'],
+                client: client))));
+    await tester.pumpAndSettle();
+    expect(find.text('Altitude 40°'), findsOneWidget);
+    expect(find.text('Wikipedia unavailable'), findsOneWidget);
+  });
 
   test(
       'Ursa Major anchors and line stars resolve offline with exact texture placement',
@@ -61,6 +124,35 @@ void main() {
     }
     expect(SkyFrame.at(DateTime.utc(2026, 12, 8), 20, 75), isNotNull);
     expect(SkyFrame.at(DateTime.utc(2027, 2, 27), 20, 75), isNull);
+    const SkyFrame frame =
+        SkyFrame(SkyVector(1, 0, 0), SkyVector.north, SkyVector.up);
+    expect(frame.horizontalDirection(0, 90).dot(frame.east), closeTo(1, 1e-12));
+    expect(
+        frame.horizontalDirection(90, 0).dot(frame.zenith), closeTo(1, 1e-12));
+    expect(frame.horizontalDirection(-20, 270).dot(frame.zenith), lessThan(0));
+  });
+
+  test('the bundled ephemeris supplies positions for every map body', () async {
+    final JplAstroEngine engine = JplAstroEngine();
+    const AstronomyObserverSite site = AstronomyObserverSite(
+        latitudeDegrees: 20, longitudeDegrees: 75, timeZoneId: 'Asia/Kolkata');
+    final DateTime instant = DateTime.utc(2026, 12, 8, 18);
+    final SkyFrame frame =
+        SkyFrame.at(instant, site.latitudeDegrees, site.longitudeDegrees)!;
+    for (final CelestialBody body in CelestialBody.values
+        .where((CelestialBody body) => body != CelestialBody.pluto)) {
+      final CelestialPosition position = (await engine.getPositionForSite(
+              body: body, time: instant, site: site))
+          .getOrElse((_) => throw StateError('Missing ${body.name}'));
+      expect(position.body, body);
+      expect(
+          frame
+              .horizontalDirection(position.altitude, position.azimuth)
+              .dot(frame.zenith),
+          closeTo(
+              frame.horizontalDirection(position.altitude, 0).dot(frame.zenith),
+              1e-12));
+    }
   });
 
   testWidgets(
@@ -132,6 +224,19 @@ void main() {
       await tester.pump();
       await capture(screenshot.replaceFirst('.png', '-narrow.png'));
     }
+    final SkyProjection view = controller.projection!;
+    final SkyVector moon = view.ray(view.center);
+    controller
+      ..updateBodies(<CelestialBody, SkyVector>{CelestialBody.moon: moon})
+      ..select(view.center);
+    expect(controller.selectedBody, CelestialBody.moon);
+    controller.centerSelection();
+    final SkyVector moved = controller.frame!.horizontalDirection(50, 15);
+    controller
+        .updateBodies(<CelestialBody, SkyVector>{CelestialBody.moon: moved});
+    expect(controller.projection!.camera.forward.dot(moved), closeTo(1, 1e-12));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });

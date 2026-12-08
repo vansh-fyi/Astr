@@ -1,13 +1,11 @@
 import 'dart:async';
-import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
 import 'package:ionicons/ionicons.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/design/astr_feedback.dart';
 import '../../core/design/astr_glass.dart';
@@ -15,12 +13,18 @@ import '../../core/design/astr_roles.dart';
 import '../../core/design/astr_spacing.dart';
 import '../../core/providers/astronomy_observer_site_provider.dart';
 import '../astronomy/domain/entities/astronomy_observer_site.dart';
+import '../astronomy/domain/entities/celestial_body.dart';
+import '../astronomy/domain/entities/celestial_position.dart';
+import '../astronomy/domain/repositories/i_astro_engine.dart';
+import '../astronomy/presentation/providers/astro_engine_provider.dart';
 import '../context/domain/entities/astr_context.dart';
 import '../context/presentation/providers/astr_context_provider.dart';
+import 'gaia_sky_tiles.dart';
 import 'sky_catalogue.dart';
 import 'sky_geometry.dart';
 import 'sky_map_controller.dart';
 import 'sky_map_painter.dart';
+import 'sky_object_sheet.dart';
 
 class SkyMapScreen extends ConsumerStatefulWidget {
   const SkyMapScreen({super.key});
@@ -32,9 +36,6 @@ class SkyMapScreen extends ConsumerStatefulWidget {
 class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     with WidgetsBindingObserver {
   static const EventChannel _orientation = EventChannel('astr/sky_orientation');
-  static final Map<String, ({String text, Uri source})> _summaries =
-      <String, ({String text, Uri source})>{};
-
   AssetBundle? _bundle;
   SkyMapController? _map;
   SkyMapPainter? _painter;
@@ -44,8 +45,10 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
   int _sensorGeneration = 0;
   bool _failed = false;
   bool _accurate = true;
-  String? _wikiCode;
-  bool _wikiLoading = false;
+  AstronomyObserverSite? _bodySite;
+  DateTime? _lastBodyRequest;
+  bool _bodyRequestPending = false;
+  int _bodyGeneration = 0;
 
   @override
   void initState() {
@@ -72,7 +75,7 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
       if (!mounted) return;
       final SkyMapController map = SkyMapController(catalogue, _bundle!, () {
         if (mounted) setState(() {});
-      })
+      }, gaia: GaiaSkyTiles())
         ..animate = !MediaQuery.disableAnimationsOf(context);
       setState(() {
         _map = map;
@@ -91,13 +94,65 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
     final SkyMapController? map = _map;
     if (map == null) return;
+    final DateTime now = DateTime.now().toUtc();
     final SkyFrame? frame = site == null
         ? null
-        : SkyFrame.at(DateTime.now().toUtc(), site.latitudeDegrees,
-            site.longitudeDegrees);
+        : SkyFrame.at(now, site.latitudeDegrees, site.longitudeDegrees);
     final bool availabilityChanged = (map.frame == null) != (frame == null);
     map.updateFrame(frame);
     if (availabilityChanged) setState(() {});
+    if (_bodySite != site || frame == null) {
+      _bodySite = site;
+      _lastBodyRequest = null;
+      _bodyRequestPending = false;
+      _bodyGeneration++;
+      map.updateBodies(<CelestialBody, SkyVector>{});
+    }
+    final DateTime? prior = _lastBodyRequest;
+    if (_foreground &&
+        site != null &&
+        frame != null &&
+        !_bodyRequestPending &&
+        (prior == null ||
+            now.difference(prior).abs() >= const Duration(seconds: 9))) {
+      _lastBodyRequest = now;
+      _bodyRequestPending = true;
+      unawaited(_loadBodies(site, now, frame, _bodyGeneration));
+    }
+  }
+
+  Future<void> _loadBodies(AstronomyObserverSite site, DateTime time,
+      SkyFrame frame, int generation) async {
+    final IQualifiedAstroEngine engine = ref.read(qualifiedAstroEngineProvider);
+    try {
+      final List<CelestialPosition?> positions = await Future.wait(
+        CelestialBody.values
+            .where((CelestialBody body) => body != CelestialBody.pluto)
+            .map((CelestialBody body) async {
+          return (await engine.getPositionForSite(
+                  body: body, time: time, site: site))
+              .fold<CelestialPosition?>(
+                  (_) => null, (CelestialPosition value) => value);
+        }),
+      );
+      if (!mounted || generation != _bodyGeneration) return;
+      final Map<CelestialBody, SkyVector> directions =
+          <CelestialBody, SkyVector>{};
+      for (final CelestialPosition? position in positions) {
+        final CelestialBody? body = position?.body;
+        if (position == null ||
+            body == null ||
+            !position.altitude.isFinite ||
+            !position.azimuth.isFinite) {
+          continue;
+        }
+        directions[body] =
+            frame.horizontalDirection(position.altitude, position.azimuth);
+      }
+      _map?.updateBodies(directions);
+    } finally {
+      if (mounted && generation == _bodyGeneration) _bodyRequestPending = false;
+    }
   }
 
   Future<void> _syncSensors() async {
@@ -150,52 +205,57 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     unawaited(_syncSensors());
   }
 
-  Future<void> _readAbout(SkyPattern pattern) async {
-    if (_wikiLoading) return;
-    setState(() {
-      _wikiCode = pattern.code;
-      _wikiLoading = !_summaries.containsKey(pattern.code);
-    });
-    if (!_wikiLoading) return;
-    final String title = '${pattern.name} (constellation)';
-    final Uri query =
-        Uri.https('en.wikipedia.org', '/w/api.php', <String, String>{
-      'action': 'query',
-      'prop': 'extracts|info',
-      'inprop': 'url',
-      'exintro': '1',
-      'explaintext': '1',
-      'exsentences': '2',
-      'redirects': '1',
-      'format': 'json',
-      'formatversion': '2',
-      'titles': title,
-    });
-    try {
-      final http.Response response =
-          await http.get(query, headers: <String, String>{
-        'User-Agent': 'Astr/1.0 (https://github.com/vansh-fyi/Astr)',
-      }).timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) {
-        throw const FormatException('Wikipedia response');
-      }
-      final Map<String, dynamic> json =
-          jsonDecode(response.body) as Map<String, dynamic>;
-      final Map<String, dynamic> result = json['query'] as Map<String, dynamic>;
-      final Map<String, dynamic> page =
-          (result['pages'] as List<dynamic>).single as Map<String, dynamic>;
-      final String? text = page['extract'] as String?;
-      final Uri? source = Uri.tryParse(page['fullurl'] as String? ?? '');
-      if (text != null &&
-          text.trim().isNotEmpty &&
-          source?.host == 'en.wikipedia.org') {
-        _summaries[pattern.code] = (text: text.trim(), source: source!);
-      }
-    } on Exception catch (error) {
-      debugPrint('Wikipedia constellation summary: $error');
-    } finally {
-      if (mounted) setState(() => _wikiLoading = false);
-    }
+  void _openObject(SkyMapController map, Offset point) {
+    map.select(point);
+    final SkyStar? star = map.selected;
+    final CelestialBody? body = map.selectedBody;
+    final SkyPattern? pattern = map.catalogue.patterns[map.selectedPattern];
+    if (star == null && body == null && pattern == null) return;
+
+    final String? properName = star == null ? null : map.catalogue.nameOf(star);
+    final String title =
+        body?.displayName ?? pattern?.name ?? properName ?? star!.designation;
+    final String? knownArticle =
+        star == null ? null : map.catalogue.articleOf(star);
+    final List<String> articles = <String>[
+      if (body != null)
+        switch (body) {
+          CelestialBody.mercury => 'Mercury (planet)',
+          CelestialBody.saturn => 'Saturn',
+          _ => body.displayName,
+        },
+      if (pattern != null) '${pattern.name} (constellation)',
+      if (knownArticle != null) knownArticle,
+      if (star != null) star.designation,
+      if (properName != null) '$properName (star)',
+    ];
+    final SkyFrame? frame = map.frame;
+    final SkyVector? direction = map.targetDirection;
+    final List<String> facts = <String>[
+      if (frame != null && direction != null) ...<String>[
+        'Altitude ${(math.asin(frame.zenith.dot(direction).clamp(-1.0, 1.0)) / degrees).toStringAsFixed(1)}°',
+        'Azimuth ${((math.atan2(frame.east.dot(direction), frame.north.dot(direction)) / degrees) % 360).toStringAsFixed(1)}°',
+      ],
+      if (star != null)
+        '${star.gaiaId == null ? 'V' : 'G'} magnitude ${star.magnitude.toStringAsFixed(2)}',
+      if (pattern != null) 'IAU abbreviation ${pattern.code}',
+    ];
+    unawaited(showAstrSheet<void>(
+        context: context,
+        builder: (BuildContext context) => SkyObjectSheet(
+              title: title,
+              subtitle: star?.designation ??
+                  (body == CelestialBody.sun
+                      ? 'Star'
+                      : body == CelestialBody.moon
+                          ? 'Natural satellite'
+                          : body != null
+                              ? 'Planet'
+                              : 'Constellation'),
+              facts: facts.join(' · '),
+              articleTitles: articles,
+              onTrack: direction == null ? null : map.centerSelection,
+            )));
   }
 
   void _close() => context.canPop() ? context.pop() : context.go('/');
@@ -212,7 +272,6 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
     final String? place =
         observer?.location.placeName ?? observer?.location.name;
     final SkyMapController? map = _map;
-    final SkyPattern? pattern = map?.catalogue.patterns[map.selectedPattern];
     return Scaffold(
       backgroundColor: AstrRoles.ink,
       body: Stack(
@@ -244,10 +303,8 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
                     map.startGesture(event.localFocalPoint),
                 onScaleUpdate: (ScaleUpdateDetails event) => map.moveGesture(
                     event.localFocalPoint, event.scale, event.pointerCount),
-                onTapUp: (TapUpDetails event) {
-                  _wikiCode = null;
-                  map.select(event.localPosition);
-                },
+                onTapUp: (TapUpDetails event) =>
+                    _openObject(map, event.localPosition),
                 child: RepaintBoundary(child: CustomPaint(painter: _painter)),
               );
             }),
@@ -307,8 +364,6 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
                           textAlign: TextAlign.center),
                     ),
                   const Spacer(),
-                  if (map != null && (map.selected != null || pattern != null))
-                    _selection(map, pattern),
                   Align(
                     alignment: Alignment.bottomRight,
                     child: AstrGlassTile(
@@ -324,50 +379,6 @@ class _SkyMapScreenState extends ConsumerState<SkyMapScreen>
           ),
         ],
       ),
-    );
-  }
-
-  Widget _selection(SkyMapController map, SkyPattern? pattern) {
-    final SkyStar? star = map.selected;
-    final bool showWiki = pattern != null && _wikiCode == pattern.code;
-    final ({String text, Uri source})? summary =
-        showWiki ? _summaries[pattern.code] : null;
-    return AstrGlassCard(
-      child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
-        Row(children: <Widget>[
-          Expanded(
-              child: Text(star == null ? pattern!.name : 'HIP ${star.hip}',
-                  style: AstrText.heading)),
-          if (star != null)
-            AstrGlassTile(
-                icon: Ionicons.locate,
-                label: 'Center and track star',
-                onPressed: map.centerSelection)
-          else
-            AstrGlassTile(
-                icon: Ionicons.book,
-                label: 'Read Wikipedia summary',
-                onPressed: () => _readAbout(pattern!)),
-          AstrGlassTile(
-              icon: Ionicons.close,
-              label: 'Clear selection',
-              onPressed: map.clearSelection),
-        ]),
-        if (showWiki)
-          if (_wikiLoading)
-            Text('Loading Wikipedia summary', style: AstrText.labelSm)
-          else if (summary == null)
-            Text('Wikipedia summary unavailable', style: AstrText.labelSm)
-          else ...<Widget>[
-            Text(summary.text,
-                style: AstrText.body,
-                maxLines: 6,
-                overflow: TextOverflow.ellipsis),
-            AstrGlassButton(
-                label: 'Wikipedia · CC BY-SA 4.0',
-                onPressed: () => launchUrl(summary.source)),
-          ],
-      ]),
     );
   }
 
