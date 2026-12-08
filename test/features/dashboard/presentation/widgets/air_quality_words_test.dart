@@ -64,7 +64,11 @@ void main() {
     });
 
     test('keeps a half-hour zone stored hour at its own minute', () {
-      expect(AirQualityWords.validLabel(delhi, DateTime.utc(2025, 1, 5, 3, 30), selected), '09:00');
+      expect(AirQualityWords.validLabel(delhi, DateTime.utc(2025, 1, 5, 3, 30), DateTime.utc(2025, 1, 5, 10)), '09:00');
+    });
+
+    test('compares the local dates in the place, so 20:00 UTC is already the next day in Delhi', () {
+      expect(AirQualityWords.validLabel(delhi, DateTime.utc(2025, 1, 5, 3, 30), selected), '5 Jan, 09:00');
     });
   });
 

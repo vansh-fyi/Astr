@@ -1118,7 +1118,7 @@ void main() {
       await pump(tester, now: clock, weather: FailingWeather.new, aq: ready(reading()));
       expect(find.widgetWithText(AstrPill, 'US AQI 42'), findsOneWidget);
       expect(foot(tester)!.onRetry, isNull);
-      expect(find.text('Weather service unavailable'), findsOneWidget);
+      expect(find.text('Weather unavailable'), findsOneWidget);
     });
 
     testWidgets('a cloud data bar keeps its percentage beside an unavailable foot', (WidgetTester tester) async {
