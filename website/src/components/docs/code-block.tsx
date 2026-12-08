@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { Glyph } from "@/components/app/app-icons";
 
 export function CopyButton({
   text,
@@ -27,26 +28,7 @@ export function CopyButton({
       onClick={copy}
       aria-label={status === "copied" ? "Copied" : `${label} to clipboard`}
     >
-      <svg
-        width="13"
-        height="13"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        {status === "copied" ? (
-          <path d="m5 12 5 5 9-10" />
-        ) : (
-          <>
-            <rect x="9" y="9" width="11" height="11" rx="2" />
-            <path d="M5 15V6a2 2 0 0 1 2-2h9" />
-          </>
-        )}
-      </svg>
+      <Glyph name={status === "copied" ? "check" : "copy"} />
       <span aria-live="polite">
         {status === "copied"
           ? "Copied"

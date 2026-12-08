@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import 'astr_glass.dart';
 import 'astr_layout.dart';
@@ -241,9 +241,9 @@ class _AstrRingPainter extends CustomPainter {
 /// `AppCloudBar` compact (a proposal on the Cloud bar page): in the error state
 /// it says just "Unavailable" with no info glyph, and Retry is the small
 /// [AstrGlassTile] (the web's `AppIconTile` at size sm) holding
-/// [CupertinoIcons.arrow_counterclockwise], the counter-clockwise arrow the web
-/// draws as its `replay` glyph and the one Cupertino glyph of that shape, as
-/// the bar already uses [CupertinoIcons.info_circle] for its message. The
+/// [TablerIcons.rotate], the counter-clockwise arrow the web draws as its
+/// `replay` glyph (Tabler `rotate`); the bar's message uses
+/// [TablerIcons.infoCircle]. The
 /// label, the message and the tile then share one line that never wraps, the
 /// group at the trailing edge: f3 after the label, f5 between the message and
 /// the tile. The message gives way (an ellipsis) before the tile does, and the
@@ -293,7 +293,7 @@ class AstrCloudBar extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 ExcludeSemantics(
-                    child: Icon(CupertinoIcons.info_circle,
+                    child: Icon(TablerIcons.infoCircle,
                         size: AstrSpace.f13, color: AstrRoles.muted)),
                 const SizedBox(width: AstrSpace.f8),
                 Flexible(
@@ -405,7 +405,7 @@ class _AstrCompactCloudHead extends StatelessWidget {
                   if (retry != null) ...<Widget>[
                     const SizedBox(width: AstrSpace.f5),
                     AstrGlassTile(
-                      icon: CupertinoIcons.arrow_counterclockwise,
+                      icon: TablerIcons.rotate,
                       label: 'Retry',
                       size: AstrTileSize.sm,
                       onPressed: retry,
@@ -637,7 +637,7 @@ class AstrPill extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: AstrSpace.f5,
               children: <Widget>[
-                ExcludeSemantics(child: Icon(CupertinoIcons.info_circle, size: AstrSpace.f13, color: style.color)),
+                ExcludeSemantics(child: Icon(TablerIcons.infoCircle, size: AstrSpace.f13, color: style.color)),
                 Flexible(child: Text(text, semanticsLabel: spoken, style: style)),
               ],
             )
@@ -864,7 +864,7 @@ class AstrMoonCard extends StatelessWidget {
                     Opacity(opacity: Mag.m2, child: artwork('moon_new')),
                     if (onRetry case final VoidCallback retry)
                       AstrBusyAction(
-                          label: 'Retry', icon: CupertinoIcons.arrow_counterclockwise, onPressed: retry),
+                          label: 'Retry', icon: TablerIcons.rotate, onPressed: retry),
                   ],
                 ),
             },
@@ -1144,7 +1144,7 @@ class AstrEventTimes extends StatelessWidget {
             children: <Widget>[
               AstrPill(shown, quiet: true, info: true),
               if (onRetry case final VoidCallback retry)
-                AstrBusyAction(label: 'Retry', icon: CupertinoIcons.arrow_counterclockwise, onPressed: retry),
+                AstrBusyAction(label: 'Retry', icon: TablerIcons.rotate, onPressed: retry),
             ],
           ),
       ],
@@ -1405,7 +1405,8 @@ enum AstrHeroState { data, loading, unavailable, noNight }
 /// [AstrTone.spaceGrey], named [label]) inside the 55 [AstrHitTarget], as the
 /// text field's clear button is: the Retry beside an info pill (event times,
 /// moon card, the Atmospherics graph) holds
-/// [CupertinoIcons.arrow_counterclockwise], the web's `replay` glyph. It has
+/// [TablerIcons.rotate], the counter-clockwise arrow the web draws as its
+/// `replay` glyph (Tabler `rotate`). It has
 /// no busy look: once it is pressed, the component that owns it shows its own
 /// Loading variant until the answer, so it is gone and cannot be pressed twice
 /// (owner decision, 4 December 2026).

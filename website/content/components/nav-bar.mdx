@@ -38,14 +38,14 @@ The date button opens the [Night calendar](/components/night-calendar). The cale
 <CodeTabs labels={["React", "Flutter"]} second={<>
 <CodeBlock lang="dart" filename="Usage" code={`AstrNavBar(
   tabs: const <AstrNavTab>[
-    AstrNavTab(label: 'Home', icon: Ionicons.home),
-    AstrNavTab(label: 'Objects', icon: Ionicons.planet),
-    AstrNavTab(label: 'Forecast', icon: Ionicons.calendar),
-    AstrNavTab(label: 'Settings', icon: Ionicons.settings),
+    AstrNavTab(label: 'Home', icon: TablerIcons.home),
+    AstrNavTab(label: 'Objects', icon: TablerIcons.planet),
+    AstrNavTab(label: 'Forecast', icon: TablerIcons.calendar),
+    AstrNavTab(label: 'Settings', icon: TablerIcons.settings),
   ],
   currentIndex: 0,
   onSelect: (int i) {},
-  actionIcon: Ionicons.map,
+  actionIcon: TablerIcons.map,
   actionLabel: 'Sky map',
   onAction: () {},
 )
@@ -54,9 +54,9 @@ AstrTopBar(
   location: 'Current Location',
   date: 'Oct 10',
   logo: const AssetImage('assets/icons/astr/logo.png'),
-  locationIcon: Ionicons.location,
-  previousIcon: Ionicons.chevron_back,
-  nextIcon: Ionicons.chevron_forward,
+  locationIcon: TablerIcons.mapPin,
+  previousIcon: TablerIcons.chevronLeft,
+  nextIcon: TablerIcons.chevronRight,
 )`} />
 
 <DartExcerpt file="content/flutter/astr_nav.dart" symbols={["AstrNavTab", "AstrNavBar", "_AstrNavItem", "_astrBarPath", "_AstrNavBarPainter", "AstrTopBar"]} />

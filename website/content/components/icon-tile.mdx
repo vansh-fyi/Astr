@@ -35,7 +35,7 @@ export const meta = {
 
 <CodeTabs labels={["React", "Flutter"]} second={<>
 <CodeBlock lang="dart" filename="Usage" code={`AstrGlassTile(
-  icon: Icons.nightlight_round,
+  icon: TablerIcons.moon,
   label: 'Moon',
   tone: AstrTone.deepSpace,
   size: AstrTileSize.md, // 55
@@ -55,6 +55,8 @@ export const meta = {
 </CodeTabs>
 
 <DocNote>AstrGlassTile is used by navigation, screen headers and highlights. Its interaction states come from <a href="/components/pressable">AstrPressable</a>, including keyboard focus and reduced motion. Compact tiles need a <a href="/components/focus-and-hit-targets">55 hit target</a>.</DocNote>
+
+<DocNote>Glyphs are Tabler Icons (MIT), outline only, with stroke 2 on a 24 grid and round caps and joins. They are never filled: a selected or pressed state changes the colour and the glow, never the glyph. The web draws Tabler Icons 3.56.0 path data; Flutter uses TablerIcons from tabler_icons_plus 3.56.0. <a href="/licenses/tabler-icons.txt">MIT licence and provenance</a>. Owner decision, 8 December 2026.</DocNote>
 
 </DocSection>
 
@@ -153,6 +155,12 @@ export const meta = {
     "size × --phi-inverse-squared",
     "size * AstrLayout.minor",
     "AstrGlassTile: size * AstrLayout.minor"
+  ],
+  [
+    "Glyph set",
+    "Tabler Icons outline: stroke 2 on a 24 grid, round caps and joins, fill none, colour is the stroke",
+    "TablerIcons from tabler_icons_plus 3.56.0",
+    "AstrGlassTile: TablerIcons only, never a filled variant"
   ],
   [
     "Border",

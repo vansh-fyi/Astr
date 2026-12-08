@@ -296,7 +296,7 @@ const graphFlutter = (v: Values): string => {
   if (!note) return frame;
   const spoken = note.spoken ? `, spoken: ${dartString(note.spoken)}` : "";
   const pill = `AstrPill(${dartString(note.text)}, quiet: true, info: true${spoken})`;
-  const retry = note.retry ? `\n    AstrBusyAction(label: 'Retry', icon: CupertinoIcons.arrow_counterclockwise, onPressed: retry),` : "";
+  const retry = note.retry ? `\n    AstrBusyAction(label: 'Retry', icon: TablerIcons.rotate, onPressed: retry),` : "";
   return `${frame}\nWrap(\n  alignment: WrapAlignment.center,\n  crossAxisAlignment: WrapCrossAlignment.center,\n  spacing: AstrSpace.f13,\n  runSpacing: AstrSpace.f13,\n  children: <Widget>[\n    ${note.hidden ? `// The spinner announces loading; the words are for the eye.\n    ExcludeSemantics(child: ${pill}),` : `${pill},`}${retry}\n  ],\n)`;
 };
 
@@ -448,7 +448,7 @@ function MoonCardPreview({ v }: { v: Values }) {
 }
 
 const pascal = (s: string) => s[0].toUpperCase() + s.slice(1);
-const ICONS: Record<string, string> = { moon: "Icons.nightlight_round", cloud: "Icons.cloud", graph: "Icons.bar_chart", compass: "Icons.explore", search: "Icons.search" };
+const ICONS: Record<string, string> = { moon: "TablerIcons.moon", cloud: "TablerIcons.cloud", graph: "TablerIcons.chartBar", compass: "TablerIcons.compass", search: "TablerIcons.search" };
 
 /** Props that differ from the defaults, as JSX attributes. */
 const attrs = (pairs: [string, unknown, unknown?][]): string =>
@@ -529,7 +529,7 @@ const CONFIGS: Record<string, Config> = {
     ),
     react: (v) => `<AppButton${attrs([["glyph", v.icon ? "compass" : "", ""], ["tone", v.tone, "deep-space"], ["variant", v.variant, "filled"], ["size", v.size, "md"], ["disabled", v.disabled], ["selected", v.variant === "glass" && v.selected], ["wrapLabel", v.wrapLabel], ["rounded", v.rounded]])}>${v.wrapLabel ? "Choose last known Location" : "Explore"}</AppButton>`,
     flutter: (v) =>
-      `AstrGlassButton(\n  label: '${v.wrapLabel ? "Choose last known Location" : "Explore"}',\n${v.icon ? "  icon: Icons.explore,\n" : ""}${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""}${v.variant !== "filled" ? `  variant: AstrButtonVariant.${v.variant},\n` : ""}${v.size === "sm" ? "  compact: true,\n" : ""}${v.variant === "glass" && v.selected ? "  selected: true,\n" : ""}${v.wrapLabel ? "  wrapLabel: true,\n" : ""}${v.rounded ? "  rounded: true,\n" : ""}  onPressed: ${v.disabled ? "null" : "() {}"},\n)`,
+      `AstrGlassButton(\n  label: '${v.wrapLabel ? "Choose last known Location" : "Explore"}',\n${v.icon ? "  icon: TablerIcons.compass,\n" : ""}${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""}${v.variant !== "filled" ? `  variant: AstrButtonVariant.${v.variant},\n` : ""}${v.size === "sm" ? "  compact: true,\n" : ""}${v.variant === "glass" && v.selected ? "  selected: true,\n" : ""}${v.wrapLabel ? "  wrapLabel: true,\n" : ""}${v.rounded ? "  rounded: true,\n" : ""}  onPressed: ${v.disabled ? "null" : "() {}"},\n)`,
   },
   "text-field": {
     controls: [
@@ -545,7 +545,7 @@ const CONFIGS: Record<string, Config> = {
     preview: (v) => <AppTextField key={`${v.kind}-${textFieldClears(v)}`} {...textFieldProps(v)} />,
     react: (v) => `<AppTextField${textFieldAttrs(v)} />`,
     flutter: (v) =>
-      `AstrGlassTextField(\n  label: '${textFieldLabel(v)}',\n${textFieldClears(v) ? `  controller: TextEditingController(text: '${textFieldSample(v)}'),\n` : ""}  hintText: '${textFieldHint(v)}',\n${v.help && v.state !== "error" ? "  helperText: 'Shown under the field',\n" : ""}${v.state === "error" ? "  errorText: 'This value is not valid',\n" : ""}${v.icon && v.kind !== "multiline" ? `  icon: ${v.kind === "search" ? "Icons.search" : "Icons.place"},\n` : ""}${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""}${v.size === "sm" ? "  compact: true,\n" : ""}${v.kind === "multiline" ? "  maxLines: 3,\n" : ""}${v.state === "disabled" ? "  enabled: false,\n" : ""}${textFieldClears(v) ? "  clearable: true,\n  clearIcon: Icons.close,\n" : ""})`,
+      `AstrGlassTextField(\n  label: '${textFieldLabel(v)}',\n${textFieldClears(v) ? `  controller: TextEditingController(text: '${textFieldSample(v)}'),\n` : ""}  hintText: '${textFieldHint(v)}',\n${v.help && v.state !== "error" ? "  helperText: 'Shown under the field',\n" : ""}${v.state === "error" ? "  errorText: 'This value is not valid',\n" : ""}${v.icon && v.kind !== "multiline" ? `  icon: ${v.kind === "search" ? "TablerIcons.search" : "TablerIcons.mapPin"},\n` : ""}${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""}${v.size === "sm" ? "  compact: true,\n" : ""}${v.kind === "multiline" ? "  maxLines: 3,\n" : ""}${v.state === "disabled" ? "  enabled: false,\n" : ""}${textFieldClears(v) ? "  clearable: true,\n  clearIcon: TablerIcons.x,\n" : ""})`,
   },
   "nav-bar": {
     controls: [
@@ -560,8 +560,8 @@ const CONFIGS: Record<string, Config> = {
     react: (v) => `<AppNavBar${attrs([["variant", v.variant, "bottom"], ["active", v.active, "home"], ["action", v.action ? "" : "false", ""]]).replace(' action="false"', " action={false}")} />`,
     flutter: (v) =>
       v.variant === "bottom"
-        ? `AstrNavBar(\n  tabs: navTabs, // Home, Objects, Forecast, Settings\n  currentIndex: ${["home", "objects", "forecast", "settings"].indexOf(String(v.active))},\n  onSelect: (int i) {},${v.action ? "\n  actionIcon: Ionicons.map,\n  actionLabel: 'Sky map',\n  onAction: () {}," : ""}\n)`
-        : `AstrTopBar(\n  location: '${v.longName ? LONG_PLACE : "Current Location"}', // one line; ends in an ellipsis when it does not fit\n  date: 'Oct 10',\n  logo: const AssetImage('assets/icons/astr/logo.png'),\n  locationIcon: Ionicons.location,\n  previousIcon: Ionicons.chevron_back,\n  nextIcon: Ionicons.chevron_forward,\n)`,
+        ? `AstrNavBar(\n  tabs: navTabs, // Home, Objects, Forecast, Settings\n  currentIndex: ${["home", "objects", "forecast", "settings"].indexOf(String(v.active))},\n  onSelect: (int i) {},${v.action ? "\n  actionIcon: TablerIcons.map,\n  actionLabel: 'Sky map',\n  onAction: () {}," : ""}\n)`
+        : `AstrTopBar(\n  location: '${v.longName ? LONG_PLACE : "Current Location"}', // one line; ends in an ellipsis when it does not fit\n  date: 'Oct 10',\n  logo: const AssetImage('assets/icons/astr/logo.png'),\n  locationIcon: TablerIcons.mapPin,\n  previousIcon: TablerIcons.chevronLeft,\n  nextIcon: TablerIcons.chevronRight,\n)`,
   },
   toggle: {
     controls: [
@@ -649,7 +649,7 @@ const CONFIGS: Record<string, Config> = {
         : `<AppHighlights state="${v.state}" />`,
     flutter: (v) =>
       v.state === "data"
-        ? `AstrHighlights(\n  window: '${HIGHLIGHT_WINDOW}',\n  items: <AstrHighlight>[\n${highlightRows(v).map((i) => `    AstrHighlight(icon: ${i.glyph}Icon, name: '${i.name}', detail: '${i.detail}', onPressed: open),`).join("\n")}\n  ],\n)`
+        ? `AstrHighlights(\n  window: '${HIGHLIGHT_WINDOW}',\n  items: <AstrHighlight>[\n${highlightRows(v).map((i) => `    AstrHighlight(icon: TablerIcons.${i.glyph}, name: '${i.name}', detail: '${i.detail}', onPressed: open),`).join("\n")}\n  ],\n)`
         : `AstrHighlights(state: AstrHighlightsState.${v.state === "no-night" ? "noNight" : v.state})`,
   },
   "sky-state": {

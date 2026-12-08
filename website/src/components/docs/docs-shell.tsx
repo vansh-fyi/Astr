@@ -183,9 +183,7 @@ export function DocsShell({ children }: { children: ReactNode }) {
             onClick={() => (menuOpen ? closeMenu() : setMenuOpen(true))}
           >
             {/* Three bars while closed, a cross while the sheet is open: the same stroke, in the same spot. */}
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" aria-hidden="true">
-              <path d={menuOpen ? "M6 6l12 12M18 6 6 18" : "M4 6h16M4 12h16M4 18h16"} />
-            </svg>
+            <Glyph name={menuOpen ? "close" : "menu"} />
           </button>
         </div>
       </header>

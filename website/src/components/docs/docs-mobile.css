@@ -24,7 +24,7 @@
   border-color: var(--tone);
 }
 .app-ui.app-field.docs-search .app-field-control > svg {
-  fill: var(--tone);
+  stroke: var(--tone);
 }
 
 .docs-header,
