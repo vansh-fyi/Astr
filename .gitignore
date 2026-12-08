@@ -8,6 +8,9 @@
 .buildlog/
 .history
 .svn/
+.agents/
+.gsd/
+star-map/
 
 # IntelliJ related
 *.iml
