@@ -1,5 +1,13 @@
 # Session handoff — 2026-10-11
 
+## Sky Map and navigation baseline — 2026-12-08
+
+The owner brought Sky Map into the current app. The centre action opens it full screen above the four-tab shell, and Back restores the previous tab. Once an observing site is available, the map opens on Ursa Major and prompts the user to raise the phone to follow the sky. Empty sky taps toggle the controls. Search sits inside the rotating compass ring and selecting a result guides the user toward it. Object details preserve local information when Wikipedia trivia is unavailable. See the [Sky Map implementation](catalogue-spec.md#13-interactive-sky-map) and the [navigation component](../website/content/components/nav-bar.mdx).
+
+The current UI baseline includes Tabler icons and the revised navigation margins. The map bundles the owner's blue constellation art adaptations with credit to Johan Meuris and Stellarium. Keep the packaged attribution and in-app credits with future artwork updates. [Sky Map asset credits](../assets/sky_map/README.md)
+
+On 2026-12-08, `flutter test --no-pub test/features/sky_map test/navigation/navigation_test.dart --reporter expanded` passed 21 tests. The run covered simulated motion continuity, target search and recents, offline Gaia tile reuse, texture alignment, local details when Wikipedia fails, and navigation. Physical-device qualification, live provider checks, release builds, and website builds were outside this documentation pass. Phases 20 and 21 still own device qualification and release evidence.
+
 ## Phase 12 catalogue contracts and source gates - 2026-12-07 (plans 12-01 to 12-15)
 
 Plan 12-15 ran the whole Phase 12 evidence chain once and recorded what each command printed. It changed documentation only, no app code. Every result below comes from a command run on 2026-12-07 at commit `9245e5b`, with no network request and no call to any production Worker, D1 or R2 endpoint. A check that did not run is listed under Not run, never as passed. The owner gates are summarised further down: device measurements, the bucket gate, the provider requests and the bright-star file are all still open.

@@ -1,246 +1,461 @@
-# Roadmap: Astr
+# Roadmap: Astr — Launch Completion
 
-## Overview
+**Milestone:** v1.1 (planning identifier; package version unchanged)
+**Status:** Phase 10 is complete. Phase 11 is in progress.
+**Scope:** Remaining work from the current implementation baseline. Twilight appearance prediction, camera-based AR overlays and equipment modes remain deferred. No implementation, source adoption/publication, deployment or store submission is authorised by roadmap drafting.
 
-Astr is a brownfield Flutter stargazing conditions app being transformed from a legacy-burdened codebase into a polished, App Store-ready product. The journey runs in 9 phases: first clearing the codebase of dead code and validating zone accuracy (independent tracks that have no UI risk), then building the UI layer screen-by-screen from home outward, then fixing the two known provider staleness bugs on the freshly redesigned UI, then locking in comprehensive test coverage, and finally preparing both platform store submissions. Each phase ships a verifiable slice of working capability.
+## Baseline and ordering
+
+Keep the completed 14-plan Astr UI migration, empty token-guard allow-list, active JPL backend and existing observer/envelope work. Phases 1–9 remain historical numbers, with files preserved in milestones/. This roadmap starts at 10 and maps remaining work to docs/next-steps.md R/B/C/D/E/F dependencies; it does not reset their accepted product/design decisions.
+
+The owner approved bringing Sky Map into the current app on 2026-12-08, and MAP-01 is part of the implemented baseline. Preserve the existing route, four-tab shell, sensor pointing and object interactions in subsequent phases. Phase 20 covers device qualification of the map, including continuous motion and zoom. Phase 21 covers packaged asset attribution and actual third-party Gaia and Wikipedia requests. Catalogue milestones retain their existing coverage and order. [Sky Map implementation](../docs/catalogue-spec.md#13-interactive-sky-map)
+
+Numbering is a planning sequence, not a ban on independent work. Bounded D0 source/capacity investigation may begin during Phase 10 and Phase 12 can run alongside Phase 11; no affected production source is adopted before Phase 12 clearance. B/C and D work can proceed as their documented dependencies clear. Engine boundaries precede dependent calculations, D0/D1 precede catalogue publication/final C4, supported family and pack contracts precede final catalogue acceptance, and E precedes F. Existing graphs/screens are qualified rather than rebuilt.
+
+## Mandatory completion gate for every step and phase
+
+DOC-01 and DOC-02 are owned by Phase 10 to establish the workflow and then apply to EVERY phase below. Every task must name affected specification/API/component pages, app/reference code, source mirrors, tests and handoff evidence. Update docs alongside actual implementation; for UI follow website page → shared Flutter → byte-identical app mirror → screen. Refresh manifests/excerpts with the sync tool, keep scientific ports consistent, run the applicable Flutter and full website checks and review screenshots for visual changes. Distinguish physical accuracy from formula parity. No unrun check is reported passed. App and website commits remain separate within the same completed step; never stage .planning or root CLAUDE.md. No terminal documentation cleanup phase can excuse inconsistent earlier steps.
+
+## React documentation and future PWA boundary
+
+Owner addition, 2026-10-31: affected UI documentation must contain working React/TypeScript implementations as well as Flutter code. Each changed component/variant/state is represented in the site's live playground and source-backed React/Flutter code tabs, using the same documented tokens, interaction/accessibility semantics and availability copy. Update the React component and docs alongside the Flutter implementation, then run TypeScript, lint, both builds, consistency/HTTP and visual checks as applicable. Scientific TypeScript examples must stay aligned with the Python/Dart references where they expose the same calculation. Browser/platform differences are explicit, not hidden behind nonfunctional examples.
+
+These components are reusable groundwork for a far-future React PWA. This milestone does not build the PWA application, service worker, installability, browser-permission infrastructure or hosting. Every phase applies this requirement to affected surfaces/examples; non-UI work documents the applicability rather than adding arbitrary React UI.
+
+## Direct design fixes during every phase's verify-work
+
+Owner clarification, 2026-10-31: implement in-scope design improvements directly during `$gsd-verify-work <phase>`, updating documentation and code in that same session. Do not create a separate design fix-planning round, execute-phase detour or follow-up re-verification/UAT cycle. This instruction overrides generic GSD fix-routing guidance for these design improvements.
+
+1. Review the affected experience against website/AGENTS.md and its component contracts, including hierarchy, typography, spacing, layout, interaction states, copy, accessibility and Red Mode where relevant.
+2. Record suggested improvements and apply the in-scope design fixes immediately within verify-work. Follow website page → shared Flutter component → byte-identical app mirror → screen; keep affected documentation, examples and source excerpts aligned.
+3. Perform the applicable change-specific tests, analysis, required website checks and visual inspection in the same session, and record actual results. These implementation checks do not start another verify-work pass. Do not repeat unchanged checks or regenerate phase plans just to reconfirm the same design feedback.
+4. Record what was fixed and any real remaining failure or limitation in the phase UAT/summary. Do not silently move actionable design feedback to a later polish backlog. Surface only actual blockers, conflicts with settled design rules or unrelated scope decisions to the owner.
+5. Data/engine phases review affected downstream displays and wording; genuinely non-visual changes record why visual changes are not applicable rather than inventing cosmetic work.
+
+No separate re-verification loop is required. Existing scientific accuracy, regression and release-qualification obligations remain; do not claim that unrun checks passed. App and website commits remain separate scoped commits within the same completed step.
 
 ## Phases
 
-**Phase Numbering:**
+| Phase | Deliverable | Owning requirements | Status |
+| --- | --- | --- | --- |
+| 10 | Current baseline and runtime consistency | DOC-01, DOC-02, DOC-03, RUN-01, RUN-02 | Complete (2026-12-02) |
+| 11 | Astronomy contract completion | AST-01, AST-02 | Complete    |
+| 12 | Catalogue source feasibility and repository contracts | CAT-01, CAT-02 | Complete    |
+| 13 | Air quality in sky state and Atmospherics | AIR-01, AIR-02, AIR-03, AIR-04, AIR-05 | In Progress |
+| 14 | Rebuilt and validated zone release | ZREL-01, ZREL-02, ZREL-03, ZREL-04 | Not started |
+| 15 | Catalogue artifacts and owned caches | CAT-05, CAT-06 | Not started |
+| 16 | Per-family observing support | CAT-07 | Not started |
+| 17 | ISS tracking in Objects | ISS-01, ISS-02, ISS-03, ISS-04 | Not started |
+| 18 | Extensive catalogue discovery and observing details | CAT-03, CAT-04, CAT-08 | Not started |
+| 19 | Forecast and migrated-screen acceptance | UX-01, UX-02, UX-03 | Not started |
+| 20 | Physical-device release qualification | QUAL-01, QUAL-02, QUAL-03 | Not started |
+| 21 | Privacy, release packaging and store submission | SHIP-01, SHIP-02, SHIP-03, SHIP-04 | Not started |
 
-- Integer phases (1, 2, 3): Planned milestone work
-- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+## Phase details
 
-Decimal phases appear between their surrounding integers in numeric order.
+### Phase 10: Current baseline and runtime consistency
 
-- [ ] **Phase 1: Archive & Cleanup** - Dead code, legacy backends, and obsolete pipeline scripts moved to `archive/` with documentation
-- [ ] **Phase 2: Zone Data Validation** - Astr Zone calculation verified against real-world reference locations and inaccuracies resolved
-- [ ] **Phase 3: Design System + Home Screen** - Design system tokens established; home screen fully redesigned per Figma spec
-- [ ] **Phase 4: Objects Screen & Object Detail Sheet** - Objects catalog screen and object detail sheet redesigned and converted to sheet navigation
-- [ ] **Phase 5: Bug Fixes** - Date-change and location-switch provider staleness bugs eliminated on redesigned UI
-- [ ] **Phase 6: Forecast, Settings & Location Sheets** - Remaining core screens (forecast, settings) and all location management sheets redesigned
-- [ ] **Phase 7: Atmospherics, Splash & Terms of Service** - Remaining surfaces (atmospherics sheet, splash screen, ToS screen, red mode overlay) redesigned
-- [ ] **Phase 8: Comprehensive Testing** - Full unit, widget, and integration test suite covering all critical paths
-- [ ] **Phase 9: App Store Submission** - Both Android and iOS stores prepared and submitted
+**Goal:** Finish the documentation reconciliation and remaining observer/data-state integration without replaying completed UI work.
+**Existing-plan mapping:** R integration; A/C documentation acceptance
+**Depends on:** None — current implementation baseline
+**Requirements:** DOC-01, DOC-02, DOC-03, RUN-01, RUN-02
+**Plans:** All 12 completed. The owner confirmed simulator acceptance on 2026-12-02. See [UAT](phases/10-current-baseline-and-runtime-consistency/10-UAT.md#2026-12-02-simulator-acceptance).
 
-## Phase Details
-
-### Phase 1: Archive & Cleanup
-
-**Goal**: The active codebase contains only live, working code — all dead backends, legacy screens, and obsolete pipeline scripts are isolated in `archive/` with clear documentation.
-**Mode:** mvp
-**Depends on**: Nothing (first phase)
-**Requirements**: ARCH-01, ARCH-02, ARCH-03, ARCH-04, ARCH-05, ARCH-06
-**Success Criteria** (what must be TRUE):
-
-  1. A developer reading `archive/INDEX.md` can immediately understand what each archived subfolder contains, why it was archived, and what replaced it
-  2. The MongoDB `backend/` folder, Python/Vercel API, and duplicate forecast screens are no longer in the active `lib/` tree
-  3. The TIF-to-database data pipeline scripts are documented and preserved in `archive/data-pipeline/` so the methodology can be understood and rerun
-  4. No dead imports or dangling references to archived code remain in the active codebase
-
-**Plans**: 6 plans
 Plans:
 **Wave 1**
-
-- [x] 01-01-PLAN.md — gitignore fixes, delete junk root files, archive backend/
-- [x] 01-02-PLAN.md — archive api/, write archive/data-pipeline/README.md (full VNL pipeline guide)
+- [x] 10-01-PLAN.md — Current-input Home cloud tracer and current-baseline/account inventory
 
 **Wave 2** *(blocked on Wave 1 completion)*
-
-- [x] 01-03-PLAN.md — migrate planner domain/data layer to lib/features/forecast/
+- [x] 10-02-PLAN.md — Typed location acquisition and truthful manual/last-known fallback
+- [x] 10-03-PLAN.md — Shared dialog and toast parity, dismissal and focus behavior
 
 **Wave 3** *(blocked on Wave 2 completion)*
-
-- [x] 01-04-PLAN.md — create forecast provider + screen, update router, clean hive_adapters, run build_runner
+- [x] 10-04-PLAN.md — Five-minute genuine return and explicit interruption guards
+- [x] 10-06-PLAN.md — Shared token-blue ring, startup star and branded composition
 
 **Wave 4** *(blocked on Wave 3 completion)*
-
-- [x] 01-05-PLAN.md — archive lib/features/planner/, lib/config/theme/, dead lib/common/ widgets
+- [x] 10-05-PLAN.md — Durable GPS Ignore and foreground reminder integration
 
 **Wave 5** *(blocked on Wave 4 completion)*
+- [x] 10-07-PLAN.md — Real bootstrap/readiness, startup routing and loader removal
 
-- [ ] 01-06-PLAN.md — create archive/INDEX.md, final flutter analyze + flutter test, human-verify checkpoint
+**Wave 6** *(blocked on Wave 5 completion)*
+- [x] 10-08-PLAN.md — Envelope/eligibility-preserving Home guidance and local recovery
 
-### Phase 2: Zone Data Validation
+**Wave 7** *(blocked on Wave 6 completion)*
+- [x] 10-09-PLAN.md — Current-input state adoption across Home cards/sheets/graphs/highlights
 
-**Goal**: The Astr Zone values returned for any geographic location are demonstrably accurate — validated against known reference data, with inaccuracies documented and resolved.
-**Mode:** mvp
-**Depends on**: Phase 1
-**Requirements**: ZONE-01, ZONE-02, ZONE-03, ZONE-04
-**Success Criteria** (what must be TRUE):
+**Wave 8** *(blocked on Wave 7 completion)*
+- [x] 10-10-PLAN.md — Forecast availability and current-observer adapter integration
 
-  1. A diverse test set of at least 10 locations (urban, suburban, rural, multiple continents) each returns a zone value that matches the expected reference
-  2. Locations that previously returned wrong zones now return correct values after the database or algorithm update
-  3. Given a known input luminance, the skyglow diffusion calculation produces the expected zenith brightness output (verifiable via a test or script)
-  4. Any remaining known inaccuracies are documented with expected vs. actual values so they can be tracked
+**Wave 9** *(blocked on Wave 8 completion)*
+- [x] 10-11-PLAN.md — Object detail envelopes and current-observer event/graph presentation
 
-**Plans**: 5 plans
-Plans:
-**Wave 1** *(parallel — no shared files)*
+**Wave 10** *(blocked on Wave 9 completion)*
+- [x] 10-12-PLAN.md — Remaining baseline documentation reconciliation and final evidence
 
-- [x] 02-01-PLAN.md — generate assets/db/zones.db + extend validate_zones_db.py with expected Astr zones + run first 25-location validation pass (ZONE-01, ZONE-02)
-- [x] 02-02-PLAN.md — Dart unit tests: zone threshold boundary tests in darkness_calculator_test.dart (ZONE-04)
+**Success criteria:**
 
-**Wave 2** *(blocked on 02-01 completion)*
+1. People switching location/date or returning from permission prompts see results for the correct shared observer; late replies cannot overwrite the current selection.
+2. Home, Forecast and object adapters distinguish missing, partial, stale, offline and corrupt data without fabricated defaults.
+3. The 14-plan design-system migration and pre-existing website changes are reconciled; active docs, component examples and source manifest agree with existing code, with no legacy UI restored.
+4. Each task names its affected docs/code/mirrors and records required checks; no implementation step closes with outstanding documentation or falsely reported verification.
 
-- [x] 02-03-PLAN.md — retune apply_skyglow.py scatter params, regenerate zones_accumulator.db + zones.db, re-validate (ZONE-03)
+**Documentation scope:** docs/runtime-contracts.md, docs/session-handoff.md, docs/next-steps.md; website component/science pages, source manifest and excerpts.
+**Code scope:** Observer/context providers, existing repository adapters and current website React/TypeScript and Flutter component contracts; preserve working-tree edits. Inventory developer-account access and any account-specific store testing prerequisites early so they are not discovered only at submission.
+**Step acceptance:** Mandatory documentation/code/mirror/evidence gate above, including working source-backed React/TypeScript and Flutter examples for affected components/calculations; include the affected files and actual checks in every task summary.
+**Design verification:** Implement in-scope design improvements directly during this phase’s verify-work, with matching docs/code and necessary change-specific checks in that same session. No separate fix-planning or re-verification cycle.
 
-**Wave 3** *(blocked on 02-03 completion)*
+### Phase 11: Astronomy contract completion
 
-- [ ] 02-04-PLAN.md — final 25-location validation report, mismatch documentation, deploy recommendation (ZONE-01, ZONE-02)
+**Goal:** Qualify and finish the active JPL interface rather than replace the backend again.
+**Existing-plan mapping:** B6 / D2 remaining interface and scientific gates
+**Depends on:** Phase 10
+**Requirements:** AST-01, AST-02
+**Plans:** 14/14 plans complete in 13 waves. Independent plan review passed.
 
-**Wave 4** *(blocked on 02-04 completion)*
-
-- [ ] 02-05-PLAN.md — Cloudflare D1/R2 deploy, live endpoint verification, tester cache instructions (ZONE-03, ZONE-01)
-
-### Phase 3: Design System + Home Screen
-
-**Goal**: Users experience the fully redesigned home screen — correct illustrated backgrounds per sky state, hero label, zone badge, conditions card, moon and visibility mini-cards, and date navigation — all built on a consistent design system with no hardcoded values.
-**Mode:** mvp
-**Depends on**: Phase 1
-**Requirements**: DS-01, DS-02, DS-03, HOME-01, HOME-02, HOME-03, HOME-04, HOME-05, HOME-06, HOME-07, HOME-08, HOME-09
-**Success Criteria** (what must be TRUE):
-
-  1. The home screen displays the correct illustrated background for each of the 6 sky states (Milkyway Visible, Starry Sky Today, Planets Visible, Few Stars Visible, Cloudy Sky Tonight, Too Much Light)
-  2. The hero condition label, zone badge, conditions card (with cloud bar and sun/moon times), visibility mini-card, and moon mini-card all render with correct data and typography
-  3. Tapping `<` / `>` date arrows advances the displayed date; tapping the location pill opens the Location Sheet; tapping "Explore" opens the Atmospherics Sheet
-  4. All 15 surfaces use design system tokens — no hardcoded color, font size, or spacing value exists outside the token system
-  5. The dark-theme starfield aesthetic is consistent across all home screen components
-
-**Plans**: 8 plans
-Plans:
 **Wave 1**
-
-- [x] 03-01A-PLAN.md — design token files (AppColors, AppTypography, AppSpacing) (DS-01, DS-03)
+- [x] 11-01-PLAN.md
+- [x] 11-02-PLAN.md
 
 **Wave 2** *(blocked on Wave 1 completion)*
+- [x] 11-03-PLAN.md
 
-- [x] 03-01B-PLAN.md — SkyState enum + bortleClass → astrZone rename (DS-01)
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 11-08-PLAN.md
 
-**Wave 3** *(parallel — blocked on Wave 2 completion)*
-
-- [x] 03-02-PLAN.md — SkyStateBackground widget + HeroConditionLabel + home_screen.dart Stack refactor (HOME-01, HOME-02, HOME-03)
-- [x] 03-05-PLAN.md — HighlightsFeed restyle + ScaffoldWithNavBar token migration + GlassPanel update (HOME-07, HOME-08, DS-02)
-
-**Wave 4** *(parallel — blocked on Wave 3 completion)*
-
-- [x] 03-03-PLAN.md — ConditionsCard + CloudBar restyle wired into home_screen.dart (HOME-04, HOME-09)
-- [x] 03-06-PLAN.md — global DS-02 token sweep: atmospherics_sheet, celestial_detail_sheet, dashboard_grid, AppTheme cleanup (DS-02)
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 11-14-PLAN.md
 
 **Wave 5** *(blocked on Wave 4 completion)*
+- [x] 11-04-PLAN.md
 
-- [x] 03-04-PLAN.md — VisibilityMiniCard + MoonMiniCard wired into home_screen.dart (HOME-05, HOME-06)
+**Wave 6** *(blocked on Wave 5 completion)*
+- [x] 11-09-PLAN.md
 
-**Wave 6** *(blocked on Wave 5 + Wave 4 completion)*
+**Wave 7** *(blocked on Wave 6 completion)*
+- [x] 11-10-PLAN.md
 
-- [ ] 03-07-PLAN.md — human verification checkpoint: visual + interactive verification of full home screen
+**Wave 8** *(blocked on Wave 7 completion)*
+- [x] 11-11-PLAN.md
 
-### Phase 4: Objects Screen & Object Detail Sheet
+**Wave 9** *(blocked on Wave 8 completion)*
+- [x] 11-05-PLAN.md
 
-**Goal**: Users can browse planets and deep sky objects from the redesigned catalog screen, and tap any object to open a draggable detail sheet — replacing the old full-screen push navigation.
-**Mode:** mvp
-**Depends on**: Phase 3
-**Requirements**: OBJ-01, OBJ-02, OBJ-03, OBJ-04, OBJD-01, OBJD-02, OBJD-03
-**Success Criteria** (what must be TRUE):
+**Wave 10** *(blocked on Wave 9 completion)*
+- [x] 11-12-PLAN.md
 
-  1. The objects screen lists planets and DSOs visible tonight with name, type, visibility rating, and rise/set summary for each
-  2. Tapping any object opens a draggable, dismissible sheet (not a full-screen push) showing the visibility graph, transit/set times, and observing conditions rating
-  3. Moon detail uses blue accent tint; planets and DSOs use orange accent tint — both use the same sheet component
-  4. The objects screen matches the Figma spec provided at planning time
+**Wave 11** *(blocked on Wave 10 completion)*
+- [x] 11-06-PLAN.md
 
-**Plans**: TBD
-**UI hint**: yes
+**Wave 12** *(blocked on Wave 11 completion)*
+- [x] 11-07-PLAN.md
 
-### Phase 5: Bug Fixes
+**Wave 13** *(blocked on Wave 12 completion)*
+- [x] 11-13-PLAN.md
 
-**Goal**: All home screen providers refresh completely and correctly when the date changes or the location switches — no stale data from a previous date or location remains visible on any screen.
-**Mode:** mvp
-**Depends on**: Phase 4
-**Requirements**: BUG-01, BUG-02, BUG-03
-**Success Criteria** (what must be TRUE):
+**Success criteria:**
 
-  1. Tapping `<` / `>` on home screen causes weather, astronomy, zone, sky state, moon phase, and visibility data to all update for the new date — no value from the prior date remains
-  2. Switching to a saved location or searching a new one causes all providers to refresh with data for the new location — no value from the prior location persists on any screen
-  3. Tapping a day on the Forecast screen navigates home and fully refreshes all home screen state for that date (end-to-end flow produces consistent data)
+1. Public callers distinguish rise/set events, confirmed event absence, unsupported dates and calculation failure, including polar cases.
+2. Time scales, reference frames, observer height/datum handling and approved planetary barycentre semantics are explicit through the engine boundary and its callers.
+3. Pinned independent reference comparisons establish supported planetary positions/events and validity limits; Swiss code/assets remain absent.
+4. API/science pages, source excerpts, model assumptions and caller behaviour agree; physical-device timing remains explicitly reserved for Phase 20.
 
-**Plans**: TBD
+**Documentation scope:** docs/astronomy-replacement.md, docs/runtime-contracts.md, NOTICE as needed, website planets/science excerpts.
+**Code scope:** IObservingEphemeris, JPL adapters and affected astronomy/graph callers; independent fixtures.
+**Step acceptance:** Mandatory documentation/code/mirror/evidence gate above, including working source-backed React/TypeScript and Flutter examples for affected components/calculations; include the affected files and actual checks in every task summary.
+**Design verification:** Implement in-scope design improvements directly during this phase’s verify-work, with matching docs/code and necessary change-specific checks in that same session. No separate fix-planning or re-verification cycle.
 
-### Phase 6: Forecast, Settings & Location Sheets
+### Phase 12: Catalogue source feasibility and repository contracts
 
-**Goal**: Users can view the 7-day forecast, manage app settings, and handle all location management through properly redesigned screens and sheets — including all screen-to-sheet conversions for saved locations and add/edit flows.
-**Mode:** mvp
-**Depends on**: Phase 5
-**Requirements**: FORE-01, FORE-02, FORE-03, FORE-04, SETT-01, SETT-02, SETT-03, LOC-01, LOC-02, LOC-03, LOC-04, LOC-05
-**Success Criteria** (what must be TRUE):
+**Goal:** Close source/coverage/cost gates and define one stable catalogue repository before production adoption.
+**Existing-plan mapping:** D0 / D1; prerequisite to final C4
+**Depends on:** Phase 10; bounded D0 investigation may proceed alongside Phase 11
+**Requirements:** CAT-01, CAT-02
+**Plans:** 15/15 plans complete in 8 waves (planned 2026-12-06; owner checkpoints in 12-05 and 12-11 may be deferred and leave gates open)
 
-  1. The forecast screen shows a 7-day list with date, sky state icon/label, cloud cover indicator, and moon phase per day; tapping a day updates the home screen for that date
-  2. The settings screen contains red mode toggle, saved locations entry, ToS link, and app version; toggling red mode immediately applies the overlay across the whole app
-  3. The Location Sheet lists saved locations and GPS location; tapping any switches the active context; a search entry point opens add-location flow
-  4. Saved Locations, Add/Edit Location, and Confirm Delete all operate as sheets or dialogs (not full-screen pushes)
-  5. Forecast and settings screens match their respective Figma specs provided at planning time
+Plans:
+**Wave 1**
+- [x] 12-01-PLAN.md — Rights register and family x mode coverage matrix with checker (CAT-01)
+- [x] 12-02-PLAN.md — ObjectId, namespaced aliases, limits and shared identity vectors (CAT-02)
+- [x] 12-03-PLAN.md — Prototype core from cleared OpenNGC plus bright stars, reconciled counts (CAT-01)
 
-**Plans**: TBD
-**UI hint**: yes
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 12-04-PLAN.md — Sealed lookup contract and ICatalogLookup (CAT-02)
+- [x] 12-05-PLAN.md — Genesis ID ledger and owner decision on scope model (CAT-02, one-way)
+- [x] 12-06-PLAN.md — Capacity validator, budget model and on-device probe (CAT-01)
 
-### Phase 7: Atmospherics, Splash & Terms of Service
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 12-07-PLAN.md — Capabilities and provenance records (CAT-02)
+- [x] 12-09-PLAN.md — Owner runbook and bucket-gate record (CAT-01)
 
-**Goal**: All remaining surfaces — atmospherics detail sheet, splash initialization screen, terms of service screen, and the red mode overlay — are redesigned per spec and function correctly across the full app.
-**Mode:** mvp
-**Depends on**: Phase 6
-**Requirements**: ATMO-01, SPLASH-01, TOS-01, TOS-02
-**Success Criteria** (what must be TRUE):
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 12-08-PLAN.md — Redirects, identity record and device-scope minting (CAT-02)
+- [x] 12-10-PLAN.md — Legacy ID table, seed adapter and lookup provider (CAT-02)
+- [x] 12-11-PLAN.md — Owner gates: devices, Cloudflare steps, request status (CAT-01, owner-run)
 
-  1. The Atmospherics Sheet shows cloud cover, seeing, transparency, humidity, and wind with the correct visual design
-  2. The Splash screen shows Astr branding during the initialization sequence
-  3. The Terms of Service screen is accessible from Settings (not only on first launch) and displays correctly
-  4. The Red Mode Overlay applies correctly across every redesigned screen — no surface is exempt from the tint
+**Wave 5** *(blocked on Wave 4 completion)*
+- [x] 12-12-PLAN.md — Route-ID boundary and saved-reference migration (CAT-02)
 
-**Plans**: TBD
-**UI hint**: yes
+**Wave 6** *(blocked on Wave 5 completion)*
+- [x] 12-13-PLAN.md — Specification, runtime contract and D0 report alignment (CAT-01, CAT-02)
 
-### Phase 8: Comprehensive Testing
+**Wave 7** *(blocked on Wave 6 completion)*
+- [x] 12-14-PLAN.md — Catalogue lookup page, mirrors and website chain (CAT-01, CAT-02)
 
-**Goal**: The codebase has a comprehensive test suite covering zone calculation, sky state logic, skyglow diffusion, provider refresh correctness for date and location changes, and the core end-to-end user flow.
-**Mode:** mvp
-**Depends on**: Phase 7
-**Requirements**: TEST-01, TEST-02, TEST-03, TEST-04, TEST-05, TEST-06
-**Success Criteria** (what must be TRUE):
+**Wave 8** *(blocked on Wave 7 completion)*
+- [x] 12-15-PLAN.md — Phase evidence run and handoff (CAT-01, CAT-02)
 
-  1. Unit tests assert correct zone output for known input luminance values and correct sky state for given zone + cloud cover + moon illumination combinations
-  2. Unit tests assert skyglow diffusion output matches expected zenith brightness for known inputs
-  3. Widget or integration tests confirm all home screen providers update without stale reads after a date change
-  4. Widget or integration tests confirm all providers refresh after a location switch
-  5. An integration test covers the full flow: app launch → view home → switch location → browse forecast → return home with updated data
+**Success criteria:**
 
-**Plans**: TBD
+1. Every declared object family and exact/name/alias/prefix/typo search mode has a named coverage and rights status; unresolved permissions remain explicit gates.
+2. Named-phone, storage, download and read measurements justify core/index/pack budgets and an enforceable zero-operating-cost delivery design; alerts are not treated as a cap.
+3. One catalogue contract represents stable identities, namespaces, aliases, source provenance, ambiguity and supported capabilities; legacy-reference migration preserves user metadata.
+4. Cleared fixture examples and repository/provider contract documentation agree, while prototypes and candidates remain labelled as such.
 
-### Phase 9: App Store Submission
+**Documentation scope:** docs/catalogue-spec.md, docs/catalogue-d0-report.md, docs/catalogue-search-feasibility.md and measurements; website catalogue-paths/pages.
+**Code scope:** Catalogue domain/repository interfaces, identity resolution and migration boundaries; cleared source/capacity probes.
+**Step acceptance:** Mandatory documentation/code/mirror/evidence gate above, including working source-backed React/TypeScript and Flutter examples for affected components/calculations; include the affected files and actual checks in every task summary.
+**Design verification:** Implement in-scope design improvements directly during this phase’s verify-work, with matching docs/code and necessary change-specific checks in that same session. No separate fix-planning or re-verification cycle.
 
-**Goal**: The app is signed, screenshotted, documented, and submitted to both Google Play and Apple App Store — all policies audited, metadata written, and release pipeline established.
-**Mode:** mvp
-**Depends on**: Phase 8
-**Requirements**: STORE-01, STORE-02, STORE-03, STORE-04, STORE-05, STORE-06, STORE-07, STORE-08, STORE-09, STORE-10
-**Success Criteria** (what must be TRUE):
+### Phase 13: Air quality in sky state and Atmospherics
 
-  1. A release AAB (Android) and Xcode archive (iOS) both build successfully from the CI pipeline without manual signing steps
-  2. All required store screenshots are captured for every required device size on both platforms
-  3. The privacy policy is published and linked in both store listings, covering GPS use, background sync, and Cloudflare data handling
-  4. Both stores' policy audits pass with no known rejection-risk items (entitlements, permissions, background location declarations, target SDK)
-  5. App name, description, keywords, category, content rating, and app version are finalized and submitted in both store consoles
+**Goal:** Add validated aerosol-aware sky state and independent AQI presentation for the selected observer.
+**Existing-plan mapping:** B2 and R data integration; C2/C3 component extension
+**Depends on:** Phases 10 and 11; no dependency on catalogue publication
+**Requirements:** AIR-01, AIR-02, AIR-03, AIR-04, AIR-05
+**Plans:** 1/11 plans executed
 
-## Progress
+Plans:
+**Wave 1**
+- [x] 13-01-PLAN.md — Tracer (recorded CAMS response drives the verdict) and the aerosol reference: Python, vectors, Dart parity
+- [ ] 13-07-PLAN.md — Website components: toned pill, readout placeholder, list-row subtitle lines
 
-**Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 13-02-PLAN.md — Air-quality source: entities, full response validation, IAirQualitySource with provenance
+- [ ] 13-05-PLAN.md — Website: TypeScript aerosol port under the shared vectors and the sky-science derivation pages
+- [ ] 13-08-PLAN.md — Website components: cloud-bar AQI foot, conditions card, hero data-state notes
 
-| Phase | Plans Complete | Status | Completed |
-|-------|----------------|--------|-----------|
-| 1. Archive & Cleanup | 5/6 | In Progress|  |
-| 2. Zone Data Validation | 3/5 | In Progress|  |
-| 3. Design System + Home Screen | 2/8 | In Progress|  |
-| 4. Objects Screen & Object Detail Sheet | 0/TBD | Not started | - |
-| 5. Bug Fixes | 0/TBD | Not started | - |
-| 6. Forecast, Settings & Location Sheets | 0/TBD | Not started | - |
-| 7. Atmospherics, Splash & Terms of Service | 0/TBD | Not started | - |
-| 8. Comprehensive Testing | 0/TBD | Not started | - |
-| 9. App Store Submission | 0/TBD | Not started | - |
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 13-03-PLAN.md — Air-quality cache repository, Hive box, keyed providers, foreground refresh
+- [ ] 13-09-PLAN.md — Flutter design mirror (byte for byte) and widget tests
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 13-04-PLAN.md — Verdict integration: haze cause, defaulted-hour disclosure, non-blocking provider
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 13-06-PLAN.md — Docs: synthesis spec, runtime contract, next steps, NOTICE attribution
+- [ ] 13-10-PLAN.md — Screens: conditions card badge, Atmospherics readouts and rows, hero haze cause and disclosure
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 13-11-PLAN.md — Weather-clouds page, source manifest and sync, full verification and owner-confirmation list
+
+**Success criteria:**
+
+1. AQI and AOD550 are fetched for the shared place/time with validated units, grid/provenance, bounded cache, deduplicated refresh, backoff and safe late-write ownership.
+2. A documented and independently assessed aerosol model affects transparency, sky state and usable/best-window assessment in moon-up/moon-down cases; baseline zone stays fixed and AQI is not used as optical depth.
+3. The cloud-cover bar displays a named-standard AQI badge without altering cloud percentage/track; independent loading, stale and unavailable air-quality states remain accessible.
+4. Atmospherics displays AQI category/value, valid time, source/freshness and an aerosol explanation; missing aerosol inputs are disclosed instead of becoming clean air.
+5. Science assumptions, reference implementations, website-first badge/readout components, app mirrors and screenshot/regression evidence agree; no unvalidated formula or AQI standard is silently adopted.
+
+**Documentation scope:** docs/air-quality-sky-state-plan.md, docs/astr_sky_synthesis.md, docs/runtime-contracts.md; website cloud-bar/conditions and Atmospherics contracts.
+**Code scope:** Air-quality source/repository/provider; sky-state inputs/model; shared cloud-bar/readout components; Home and Atmospherics; affected Python/Dart/TypeScript references.
+**Step acceptance:** Mandatory documentation/code/mirror/evidence gate above, including working source-backed React/TypeScript and Flutter examples for affected components/calculations; include the affected files and actual checks in every task summary.
+**Design verification:** Implement in-scope design improvements directly during this phase’s verify-work, with matching docs/code and necessary change-specific checks in that same session. No separate fix-planning or re-verification cycle.
+
+### Phase 14: Rebuilt and validated zone release
+
+**Goal:** Deliver the mandatory calibrated zone dataset with safe versioned activation and rollback.
+**Existing-plan mapping:** B3/B4 scientific and dataset-release acceptance
+**Depends on:** Phases 10 and 11; atmospheric conventions from Phase 13 accounted for before accepting calibration
+**Requirements:** ZREL-01, ZREL-02, ZREL-03, ZREL-04
+**Plans:** Not created — ready for phase discussion/planning.
+
+**Success criteria:**
+
+1. Pinned source/ground data and a physically justified radiance conversion are evaluated under adoption thresholds fixed before candidate results, with region-held-out validation.
+2. All 25 reference locations are rechecked and the three historical failures investigated; accuracy, remaining uncertainty and formula parity are reported separately.
+3. Repository/API/cache consumers use compatible dataset/schema/model identity, integrity and coverage, distinguishing confirmed sparse darkness from missing coverage.
+4. Interrupted activation, corrupt artifacts and storage failures preserve a usable compatible release; rollback rehearsal protects saved metadata.
+5. Zone specifications, pipeline/source provenance, release manifests, website explanations and live consumer fields agree before dataset acceptance.
+
+**Documentation scope:** docs/astr_zone_scale.md, docs/skyglow_propagation.md, docs/runtime-contracts.md; validation records, website light-pollution/offline pages, release manifests.
+**Code scope:** Zone pipeline and datasets; zone service/repository/cache schema; migration, integrity and activation/rollback code.
+**Step acceptance:** Mandatory documentation/code/mirror/evidence gate above, including working source-backed React/TypeScript and Flutter examples for affected components/calculations; include the affected files and actual checks in every task summary.
+**Design verification:** Implement in-scope design improvements directly during this phase’s verify-work, with matching docs/code and necessary change-specific checks in that same session. No separate fix-planning or re-verification cycle.
+
+### Phase 15: Catalogue artifacts and owned caches
+
+**Goal:** Build recoverable catalogue/index artifacts and the agreed Popular/Recents lifecycle.
+**Existing-plan mapping:** D3 / D4
+**Depends on:** Phase 12; runtime ownership from Phase 10
+**Requirements:** CAT-05, CAT-06
+**Plans:** Not created — ready for phase discussion/planning.
+
+**Success criteria:**
+
+1. Permitted core/index/pack builds can resume and reconcile their declared coverage; versioned manifests carry identity/schema/hash information.
+2. Interrupted or corrupt publication/install/upgrade preserves the prior usable version and user metadata.
+3. Popular and 40 distinct Recents survive restart and alias reopen; the 41st open evicts owned temporary payloads/calculations without deleting installed packs, saved references or discoverability.
+4. In-flight eviction/update races cannot resurrect removed data, and cache/build/install documentation matches the implemented ownership and recovery boundaries.
+
+**Documentation scope:** docs/catalogue-spec.md, docs/runtime-contracts.md, pipeline/pack format and reproduction docs; website offline/catalogue states.
+**Code scope:** Restartable catalogue builds, manifests, index/pack installers, migration and bounded owned caches.
+**Step acceptance:** Mandatory documentation/code/mirror/evidence gate above, including working source-backed React/TypeScript and Flutter examples for affected components/calculations; include the affected files and actual checks in every task summary.
+**Design verification:** Implement in-scope design improvements directly during this phase’s verify-work, with matching docs/code and necessary change-specific checks in that same session. No separate fix-planning or re-verification cycle.
+
+### Phase 16: Per-family observing support
+
+**Goal:** Complete launch-family computation capabilities with independent validity and accuracy evidence.
+**Existing-plan mapping:** D2 remaining families; preserves completed planetary backend
+**Depends on:** Phases 11 and 12; Phase 15 artifact contracts where required
+**Requirements:** CAT-07
+**Plans:** Not created — ready for phase discussion/planning.
+
+**Success criteria:**
+
+1. Stars/deep-sky, planets/natural satellites, small bodies including near-parabolic/hyperbolic cases and public artificial satellites declare explicit position/event capability and validity limits.
+2. Supported calculations pass pinned independent reference comparisons with frames, epochs, time scales, observer conventions and tolerances recorded.
+3. Unsupported natural-satellite kernels, stale orbital solutions and missing capability never silently substitute another identity or fabricated position; catalogue identity remains accessible.
+4. Family/source/model provenance and capability tables match adapters and fixtures; any source adoption still satisfies Phase 12 gates.
+
+**Documentation scope:** docs/catalogue-spec.md, docs/astronomy-replacement.md; per-family accuracy/capability records and website science pages.
+**Code scope:** Fixed-sky astrometry, small-body and satellite propagation/frame adapters; shared observing interfaces and reference fixtures.
+**Step acceptance:** Mandatory documentation/code/mirror/evidence gate above, including working source-backed React/TypeScript and Flutter examples for affected components/calculations; include the affected files and actual checks in every task summary.
+**Design verification:** Implement in-scope design improvements directly during this phase’s verify-work, with matching docs/code and necessary change-specific checks in that same session. No separate fix-planning or re-verification cycle.
+
+### Phase 17: ISS tracking in Objects
+
+**Goal:** Deliver observer-relative ISS tracking and useful pass predictions within the existing Objects flow.
+**Existing-plan mapping:** D2 / D5; C4 ISS slice
+**Depends on:** Phases 12, 15 and 16; reuse Phase 13 air-quality/weather availability where relevant
+**Requirements:** ISS-01, ISS-02, ISS-03, ISS-04
+**Plans:** Not created — ready for phase discussion/planning.
+
+**Success criteria:**
+
+1. ISS, International Space Station and NORAD 25544 open one canonical object and use one Recents slot without a new tracker tab.
+2. For the shared observer/instant, ISS altitude, direction/azimuth and range are correct; current-time tracking advances locally using independently validated SGP4/frame transformations.
+3. Upcoming passes show local start/peak/end and maximum altitude, separating geometric passes from likely visible passes using illumination/Earth shadow and observer darkness.
+4. Element epoch and fetch freshness are distinct; stale/missing/malformed elements, manoeuvre uncertainty, offline cache, no-pass and unsupported dates have explicit handling and reference tests.
+5. Website-first components, orbit/pass documentation, app states and reviewed evidence agree; no map, AR, notifications or background service is added.
+
+**Documentation scope:** docs/twilight-and-iss.md (ISS section only), docs/catalogue-spec.md, orbit validity/fixture records; website object/pass component and behaviour docs.
+**Code scope:** ISS provider/propagation integration, aliases, observing/pass logic and existing Objects/detail shared components.
+**Step acceptance:** Mandatory documentation/code/mirror/evidence gate above, including working source-backed React/TypeScript and Flutter examples for affected components/calculations; include the affected files and actual checks in every task summary.
+**Design verification:** Implement in-scope design improvements directly during this phase’s verify-work, with matching docs/code and necessary change-specific checks in that same session. No separate fix-planning or re-verification cycle.
+
+### Phase 18: Extensive catalogue discovery and observing details
+
+**Goal:** Replace the static-list experience with complete declared search and progressive observing guidance.
+**Existing-plan mapping:** D5 / D6 catalogue acceptance; final C4
+**Depends on:** Phases 12, 15, 16 and 17; zone/sky inputs from Phases 13–14 for final guidance acceptance
+**Requirements:** CAT-03, CAT-04, CAT-08
+**Plans:** Not created — ready for phase discussion/planning.
+
+**Success criteria:**
+
+1. People find exact IDs/designations, names, aliases, prefixes and typo candidates across the declared online corpus; numeric suggestions require explicit choice and outages are never confirmed misses.
+2. Bundled Popular metadata, cleared providers and bounded index portions merge by stable identity, with visible scope/completeness, truncation, offline and per-provider states.
+3. Object details show identity immediately, then supported observer/time-specific positions, events and naked-eye guidance progressively; unknown photometry and unavailable calculations remain explicit.
+4. Deep/obscure, ambiguous, fragment/hyperbolic, unsupported-kernel and stale-orbit cases reconcile against the declared corpus; a first vertical slice does not stand in for full launch coverage.
+5. Catalogue/search/detail component pages, source/coverage matrix and actual runtime behaviour match, including keyboard/screen-reader and narrow-layout states.
+
+**Documentation scope:** docs/catalogue-spec.md, source/search-mode coverage and capacity records; website object/search/detail pages and source excerpts.
+**Code scope:** Local/remote catalogue repository integration, search/index routing, Objects/detail UI and observing availability adapters.
+**Step acceptance:** Mandatory documentation/code/mirror/evidence gate above, including working source-backed React/TypeScript and Flutter examples for affected components/calculations; include the affected files and actual checks in every task summary.
+**Design verification:** Implement in-scope design improvements directly during this phase’s verify-work, with matching docs/code and necessary change-specific checks in that same session. No separate fix-planning or re-verification cycle.
+
+### Phase 19: Forecast and migrated-screen acceptance
+
+**Goal:** Finish shared nightly state behaviour and accept the already migrated screens without another redesign.
+**Existing-plan mapping:** B5 remaining legacy cleanup; C2/C3/C5–C7 acceptance
+**Depends on:** Phases 10–18 for final integrated acceptance
+**Requirements:** UX-01, UX-02, UX-03
+**Plans:** Not created — ready for phase discussion/planning.
+
+**Success criteria:**
+
+1. Forecast uses the same nightly sky-state/cause model as Home and honestly represents actual forecast coverage; selecting a day updates the shared context.
+2. Home, graphs, Atmospherics, Objects/detail, settings, locations, Splash and Terms satisfy real-data, loading, stale/offline, error, empty, no-night/polar and responsive contracts.
+3. Legacy verdict/calculation paths are deleted only after callers migrate and regression checks pass; completed Astr components and JPL backend are retained.
+4. Every affected screen/component/science page and source excerpt describes the active data path and states, with no deferred documentation cleanup; final device acceptance remains Phase 20.
+
+**Documentation scope:** docs/next-steps.md status/handoff, docs/astr_sky_synthesis.md; website forecast/screen/component/science excerpts.
+**Code scope:** Forecast domain/provider and screen adapters; real-data graphs/sheets; obsolete-logic callers and guarded removal.
+**Step acceptance:** Mandatory documentation/code/mirror/evidence gate above, including working source-backed React/TypeScript and Flutter examples for affected components/calculations; include the affected files and actual checks in every task summary.
+**Design verification:** Implement in-scope design improvements directly during this phase’s verify-work, with matching docs/code and necessary change-specific checks in that same session. No separate fix-planning or re-verification cycle.
+
+### Phase 20: Physical-device release qualification
+
+**Goal:** Prove the integrated app, recovery and accessibility on actual Android and iOS hardware.
+**Existing-plan mapping:** E; ongoing phase tests do not replace this release gate
+**Depends on:** Phases 10–19
+**Requirements:** QUAL-01, QUAL-02, QUAL-03
+**Plans:** Not created — ready for phase discussion/planning.
+
+**Success criteria:**
+
+1. Physical Android and iOS end-to-end runs cover first launch, permission fallback, place/date races, caches/migrations, provider outages, interrupted downloads and rollback. Include Sky Map alignment, continuous turns, pinch zoom, manual fallback and search tracking across pause/resume.
+2. Named-device/build/network measurements meet predeclared startup/search/frame/memory and release-engine budgets; native-dependent skipped checks are resolved or explicitly accepted as limitations without waiving scientific/source gates.
+3. The existing mobile visual walk-through item is closed by evidence, with narrow layouts, large text, screen readers, reduced motion and Red Mode checked and screenshots retained.
+4. Qualification records and documentation describe the tested builds, observed behaviour, limits and unresolved failures truthfully; failing mandatory checks keep release acceptance open.
+
+**Documentation scope:** Device acceptance/performance/recovery records, docs/session-handoff.md, relevant website accessibility/state notes; .planning/WINDOWS.md evidence.
+**Code scope:** Only targeted fixes from qualification, each paired with its affected docs/tests/mirrors; no speculative feature work.
+**Step acceptance:** Mandatory documentation/code/mirror/evidence gate above, including working source-backed React/TypeScript and Flutter examples for affected components/calculations; include the affected files and actual checks in every task summary.
+**Design verification:** Implement in-scope design improvements directly during this phase’s verify-work, with matching docs/code and necessary change-specific checks in that same session. No separate fix-planning or re-verification cycle.
+
+### Phase 21: Privacy, release packaging and store submission
+
+**Goal:** Prepare correctly signed, licensed, no-tracking builds and record both store submissions.
+**Existing-plan mapping:** F after E
+**Depends on:** Phase 20, plus all source/accuracy/recovery gates passed
+**Requirements:** SHIP-01, SHIP-02, SHIP-03, SHIP-04
+**Plans:** Not created — ready for phase discussion/planning.
+
+**Success criteria:**
+
+1. Clarity is removed and actual third-party network, location and diagnostic behaviour agrees with the privacy policy, permissions and current store declarations. Include the Sky Map's Gaia and Wikipedia requests.
+2. NOTICE/release evidence verifies rights and attribution for shipped dependencies, catalogue/zone data, fonts and artwork, including Satoshi packaging, VIIRS/catalogue permissions and [Sky Map assets](../assets/sky_map/README.md).
+3. Clean-checkout Android/iOS production builds have correct release signing, identifiers, permissions and assets, no Swiss components or pipeline outputs, and proven upgrade/recovery behaviour.
+4. Finished-screen screenshots, icons, descriptions, age ratings and reviewed terms match the final build; current submission and account-specific testing/production-access requirements are verified at execution time and satisfied before submission.
+5. After release authorisation at execution time, verified builds are submitted to both stores and submission/review status is recorded without claiming approval or publication prematurely.
+
+**Documentation scope:** NOTICE, privacy policy, terms, store disclosures/listings, final packaging and submission evidence, handoff.
+**Code scope:** Tracking/dependency removal, release signing/configuration and asset packaging; final targeted fixes and store artifacts.
+**Step acceptance:** Mandatory documentation/code/mirror/evidence gate above, including working source-backed React/TypeScript and Flutter examples for affected components/calculations; include the affected files and actual checks in every task summary.
+**Design verification:** Implement in-scope design improvements directly during this phase’s verify-work, with matching docs/code and necessary change-specific checks in that same session. No separate fix-planning or re-verification cycle.
+
+## External inputs and stop conditions
+
+- Physical Android/iOS hardware and named measurements are needed for source-capacity/device qualification; their absence does not require replaying completed local work.
+- A real public JPL project contact and applicable source rights/terms must be resolved before operational adoption. No provider correspondence is sent by this plan.
+- Catalogue source/search rights, exact broad coverage and enforceable zero-cost delivery remain gates; do not silently reduce scope or present alerts as a spending cap.
+- Zone adoption thresholds and held-out evidence precede acceptance; failure does not permit legacy-only launch.
+- AQI standard, scientifically justified AOD treatment and missing-data semantics are settled during Phase 13 planning; this roadmap adopts no invented multiplier or precise forecast accuracy.
+- Signing credentials, store access and explicit final submission authorisation are needed during Phase 21 execution; this plan does not supply or expose secrets.
+- Existing website working-tree edits and local planning history are preserved. Documentation and implementation are accepted together at each step.
+
+## Release completion boundary
+
+Completion means all agreed launch requirements are implemented and accepted, required scientific/source/cost gates pass, actual iOS/Android release builds pass device and recovery qualification, required permissions/privacy/licences/signing and store materials agree with those builds, and both submissions are recorded truthfully. Known release-blocking defects or unrun mandatory checks keep the milestone open. This is a measurable release standard, not a claim of a perfect or permanently bug-free app; store acceptance remains Apple's/Google's decision.
+
+Check platform requirements and developer-account eligibility early and again during release. Google Play account-specific testing/production-access requirements may be external lead-time dependencies; Apple requires a complete functional submission with current metadata. Current primary references: [Apple review guidelines](https://developer.apple.com/app-store/review/guidelines/), [Apple submission](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-app), [Google Play personal-account testing](https://support.google.com/googleplay/android-developer/answer/14151465). Do not freeze changing store policy numbers into future execution plans without rechecking them.
+
+## Coverage and approval
+
+**Coverage:** 12 phases; 38/38 approved requirements assigned to exactly one owning phase; zero unmapped requirements. DOC-01/DOC-02 additionally govern every phase.
+
+**Approval:** Owner approved the final roadmap on 2026-10-31, including direct design fixes during verify-work, documentation/code agreement and working React/TypeScript examples alongside Flutter. No phase has started. Next: `$gsd-discuss-phase 10` (recommended) or `$gsd-plan-phase 10`.
+
+## Backlog
+
+### Phase 999.1: Seeing score ignores cloud cover (BACKLOG)
+
+**Goal:** Make the hourly Seeing value agree with the sky. Today the hourly forecast in Atmospherics reads Seeing as Excellent even at 98-99% cloud (seen at the Test place, 1N 1E, Nov 21: 01:00 98% and 02:00 99% cloud, both Excellent). The score (`lib/core/services/seeing_calculator.dart`, a Pickering score from temperature and wind) does not use cloud. Decide how seeing relates to cloud (cap it, combine it, or separate seeing from transparency), update the sky docs first, then the algorithm, the hourly list and its tints (cloud and seeing are tinted by state in the hourly list).
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd-review-backlog when ready)

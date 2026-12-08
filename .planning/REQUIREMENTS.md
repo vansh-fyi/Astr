@@ -1,209 +1,162 @@
-# Requirements: Astr
+# Requirements: Astr — Launch Completion
 
-**Defined:** 2026-06-13
-**Core Value:** Know instantly whether tonight's sky is worth going outside — and if not, know why.
+**Milestone:** v1.1 (internal planning identifier)
+**Defined:** 2026-10-31
+**Status:** Owner approved requirements and final roadmap on 2026-10-31. Ready for phase discussion/planning; no feature implementation has started.
+**Core value:** Know instantly whether tonight's sky is worth going outside — and if not, know why.
 
-## v1 Requirements
+Current-baseline scope confirmed in conversation; these requirements supersede the historical GSD checklist. Completed UI/JPL work is preserved and qualified rather than rebuilt. Every requirement inherits DOC-01 and DOC-02. For each implementation step the task plan must name the affected docs, code, source mirrors and verification; no later documentation-only cleanup may be used to call an incomplete step done.
 
-### Archive & Cleanup
+## Current milestone requirements
 
-- [ ] **ARCH-01**: Comprehensive dead code audit across the entire codebase identifies all unused features, providers, widgets, screens, and backend code
-- [ ] **ARCH-02**: MongoDB backend (`backend/` folder — Flask API, pymongo, requirements.txt) is moved into `archive/backend/` with a README explaining what it was and why it was replaced
-- [ ] **ARCH-03**: Duplicate and unused forecast screens (`features/forecast/presentation/forecast_screen.dart`, `features/planner/presentation/screens/forecast_screen.dart`) are archived with reference documentation
-- [ ] **ARCH-04**: Skyglow diffusion data processing pipeline (TIF → database generation scripts) is archived in `archive/data-pipeline/` with full documentation of the methodology, inputs, and outputs so it can be referenced or rerun in future
-- [ ] **ARCH-05**: All other dead features, providers, widgets, and services identified in the audit are archived with per-folder README references
-- [ ] **ARCH-06**: `archive/` root contains an index document mapping each subfolder to what it contains, why it was archived, and what replaced it
+### Documentation and delivery
 
-### Zone Data Accuracy
+- [x] **DOC-01**: Every implementation step updates its affected specification, component/API pages, Flutter app code, working React/TypeScript component or applicable scientific-reference examples, and source mirrors before acceptance; documented React examples are backed by the actual website implementation and match supported Flutter behaviour, states, tokens and accessibility. Documentation describes actual behaviour and labels remaining assumptions and unsupported capabilities.
+- [x] **DOC-02**: Every step records real test, analysis, build and visual-check results, links evidence, and leaves unrun or failing checks open; app and website changes remain separate scoped commits with no .planning or root CLAUDE.md staging.
+- [x] **DOC-03**: The design-system documentation pass is reconciled with the completed 14-plan app migration and current working-tree changes, without restoring deleted legacy UI or repeating completed implementation.
 
-- [x] **ZONE-01**: Zone calculation is validated against known reference data for a diverse set of geographic locations (urban, suburban, rural, across multiple continents)
-- [x] **ZONE-02**: Locations where zone output is inaccurate or unexpected are documented with expected vs. actual values
-- [x] **ZONE-03**: Zone database and/or skyglow diffusion algorithm is updated to resolve identified inaccuracies
-- [ ] **ZONE-04**: Skyglow diffusion results are verifiable: given a known input luminance, the diffusion output matches expected zenith brightness values
+### Runtime and astronomy completion
 
-### UI Design System
+- [x] **RUN-01**: People changing location or date never see results from a superseded observer selection; open/resume, permission prompts, manual fallback and current-time behaviour satisfy the shared observer contract.
+- [x] **RUN-02**: People can distinguish missing, partial, stale, offline and corrupt inputs across Home, Forecast and object details; repository failures never fabricate clean sky, Zone 1, a moonless night or a confirmed catalogue miss.
+- [x] **AST-01**: Astronomy callers receive typed event absence/failure and documented time/frame/elevation conventions through the shared engine interface, including polar and unsupported-date cases.
+- [x] **AST-02**: Planetary observing calculations retain the active JPL backend, independently checked accuracy/validity limits, approved barycentre semantics and truthful provenance; no Swiss code or assets return.
 
-- [x] **DS-01**: Astr design system is defined and implemented: color tokens, typography scale, spacing system, component library (cards, sheets, pills, buttons, icons)
-- [ ] **DS-02**: All 15 surfaces use design system tokens — no hardcoded colors, font sizes, or spacing values outside the system
-- [x] **DS-03**: Dark theme is the only theme; all components are designed for near-black backgrounds with the starfield aesthetic
+### Air quality and sky state
 
-### Home Screen
+- [ ] **AIR-01**: People receive Open-Meteo air-quality data for the shared selected place and instant, with validated hourly AQI/AOD fields, units, grid identity and provenance; the displayed AQI standard is explicitly named.
+- [ ] **AIR-02**: Air-quality requests are deduplicated and bounded with provider backoff, scientifically applicable retention, stale offline recovery and generation-safe writes; missing AQI and missing AOD remain independent states.
+- [ ] **AIR-03**: A documented and validated AOD550 model affects sky-state transparency, observing quality and best-window assessment consistently across moon-up/moon-down conditions, without changing the location baseline zone or treating AQI as optical depth.
+- [ ] **AIR-04**: People see an accessible AQI badge inside the existing cloud-cover bar, with independent loading, stale and unavailable states; cloud percentage and track keep their original meaning.
+- [ ] **AIR-05**: Atmospherics shows the AQI value, named standard/category, valid time, source/freshness and an explanation of aerosol effects; missing aerosol inputs produce disclosed partial/unavailable sky-state results.
 
-- [ ] **HOME-01**: Home screen displays the correct illustrated background for the current sky state (one of 6 states: Milkyway Visible, Starry Sky Today, Planets Visible, Few Stars Visible, Cloudy Sky Tonight, Too Much Light)
-- [ ] **HOME-02**: Hero sky condition label ("Excellent", "Good", etc.) is displayed prominently with correct typography
-- [ ] **HOME-03**: Astr Zone badge is displayed beneath the condition label
-- [ ] **HOME-04**: Conditions card shows: overall assessment label, cloud cover progress bar, Sunrise / Sunset / Moonrise / Moonset times
-- [ ] **HOME-05**: Visibility mini-card shows zone number and sky type label ("Rural Sky", "Suburban Sky", etc.)
-- [ ] **HOME-06**: Moon mini-card shows moon phase percentage and moon phase illustration
-- [ ] **HOME-07**: Date navigation arrows (`<` / `>`) allow browsing future/past dates; tapping a date fully refreshes all home screen data for that date
-- [ ] **HOME-08**: "Current Location" pill taps open the Location Sheet
-- [ ] **HOME-09**: "Explore" button on conditions card opens the Atmospherics Sheet
+### Zone release
 
-### Objects Screen
+- [ ] **ZREL-01**: Zone calibration uses pinned source/ground data, a verified satellite-radiance-to-sky-brightness method and adoption thresholds fixed before evaluation, with region-held-out validation.
+- [ ] **ZREL-02**: All 25 reference locations are rechecked against the rebuilt dataset, the three historical failures are investigated explicitly, and measured accuracy is reported separately from formula consistency.
+- [ ] **ZREL-03**: People receive zone data with compatible dataset/schema/model identity, validated coverage and integrity; confirmed sparse darkness is distinguishable from missing coverage and requests never mix releases.
+- [ ] **ZREL-04**: Interrupted dataset activation, corruption and storage failures preserve a last usable compatible release; rollback is rehearsed without deleting saved user metadata.
 
-- [ ] **OBJ-01**: Objects screen lists planets and deep sky objects visible from the current location tonight
-- [ ] **OBJ-02**: Each object shows name, type, visibility rating, and rise/set summary
-- [ ] **OBJ-03**: Tapping an object opens the Object Detail Sheet (not a full-screen push)
-- [ ] **OBJ-04**: Objects screen is redesigned per Figma spec (provided when this phase is planned)
+### Catalogue discovery and data
 
-### Object Detail Sheet
+- [ ] **CAT-01**: A per-family coverage/search/source-rights matrix and measured phone/storage/read budgets establish the declared extensive corpus and enforceable zero-operating-cost delivery before production adoption/publication.
+- [x] **CAT-02**: Objects use one local/remote repository with stable identities, namespaced aliases, provenance and legacy-ID migration that preserves saved references and distinguishes ambiguity from identity.
+- [ ] **CAT-03**: People can search exact IDs/designations, names, aliases, prefixes and typos across the declared online corpus; numeric suggestions require explicit selection, and outages never count as confirmed misses.
+- [ ] **CAT-04**: Search combines bundled popular metadata, cleared online providers and bounded on-demand index portions, showing scope/completeness, truncation, offline limitations and provider failures.
+- [ ] **CAT-05**: Restartable builds and versioned manifests produce permitted core/index/pack artifacts with integrity checks and coverage reconciliation; interrupted publication and upgrades preserve the last usable version.
+- [ ] **CAT-06**: Popular and at most 40 distinct opened Recents work across aliases and restart; opening the 41st evicts owned temporary details/orbits/calculations without deleting installed packs, saved metadata or discoverability.
+- [ ] **CAT-07**: Supported launch families provide independently validated positions/events and capability-specific validity: stars/deep-sky, planets/natural satellites, small bodies including hyperbolic cases, and public artificial satellites; unsupported data stays discoverable with explicit capability limits.
+- [ ] **CAT-08**: Object details load identity immediately and progressively show observer/time-specific position, events and naked-eye observing guidance using real inputs; missing photometry is unknown and geometric altitude is not a visibility guarantee.
 
-- [ ] **OBJD-01**: Object Detail Sheet (converted from full screen) shows object name, type, altitude-over-time visibility graph, transit and set times, observing conditions rating
-- [ ] **OBJD-02**: Moon uses blue accent tint; planets and DSOs use orange accent tint
-- [ ] **OBJD-03**: Sheet is draggable and dismissible
+### ISS tracking
 
-### Forecast Screen
+- [ ] **ISS-01**: ISS, International Space Station and NORAD 25544 resolve to one identity and one Recents slot inside Objects, without a separate tracker tab.
+- [ ] **ISS-02**: People see ISS observer-relative altitude, azimuth/direction and range at the shared selected instant; current-time tracking advances locally using validated SGP4 and explicit frame transformations.
+- [ ] **ISS-03**: Upcoming ISS passes show local start/peak/end and maximum altitude, distinguish geometric from likely visible passes using illumination/shadow and observer darkness, and disclose missing weather or brightness evidence.
+- [ ] **ISS-04**: ISS orbit epoch and retrieval freshness are distinct; stale/missing/malformed/unsupported elements, offline use and manoeuvre uncertainty have explicit handling and independently validated validity limits.
 
-- [ ] **FORE-01**: Forecast screen shows 7-day sky state forecast for the current location
-- [ ] **FORE-02**: Each day row shows date, sky state icon/label, cloud cover indicator, and moon phase
-- [ ] **FORE-03**: Tapping a day on the forecast screen navigates home screen to that date and fully refreshes all home screen data
-- [ ] **FORE-04**: Forecast screen is redesigned per Figma spec (provided when this phase is planned)
+### Screens and forecast acceptance
 
-### Settings Screen
+- [ ] **UX-01**: Forecast uses the same nightly sky-state and cause model as Home, rather than the legacy qualitative star-rating logic, and date selection updates the shared context truthfully within actual forecast coverage.
+- [ ] **UX-02**: Home, graphs, Atmospherics, object details, Forecast, settings, locations, Splash and Terms meet their documented real-data, loading, stale/offline, error, empty, polar/no-night and responsive contracts using existing Astr components.
+- [ ] **UX-03**: Legacy verdict/calculation paths are removed only after callers migrate and regression checks pass; interface/source excerpts and narrative documentation match the active paths.
 
-- [ ] **SETT-01**: Settings screen contains: Red Mode toggle, Saved Locations entry point, Terms of Service link, app version info
-- [ ] **SETT-02**: Red Mode toggle immediately applies/removes the red overlay across the entire app
-- [ ] **SETT-03**: Settings screen is redesigned per Figma spec (provided when this phase is planned)
+### Device and release qualification
 
-### Location Management Sheets
+- [ ] **QUAL-01**: First launch, permissions/fallback, place/date races, caches/migrations, provider outages, download interruptions and rollback pass end-to-end qualification on physical Android and iOS devices.
+- [ ] **QUAL-02**: Actual devices meet measured launch/search/frame/memory and release-engine timing budgets, with device/build/network provenance and native-dependent skipped tests resolved or explicitly accepted as limitations.
+- [ ] **QUAL-03**: Mobile visual walk-through closes the existing open verification item and confirms narrow layouts, large text, screen readers, reduced motion and Red Mode preserve meaning; reviewed screenshots are retained.
 
-- [ ] **LOC-01**: Location Sheet (triggered from Home header) lists saved locations and current GPS location; tapping any switches the active context
-- [ ] **LOC-02**: Location Sheet has a search entry point to find and add new locations
-- [ ] **LOC-03**: Saved Locations Sheet (converted from full screen) allows viewing, editing, and deleting saved locations
-- [ ] **LOC-04**: Add/Edit Location Sheet (converted from full screen) allows searching for a location, previewing its zone, and saving it
-- [ ] **LOC-05**: Delete location shows Confirm Delete dialog before removing
+### Privacy, packaging and submission
 
-### Other Sheets & Screens
+- [ ] **SHIP-01**: The shipped app implements no tracking by removing Clarity and discloses real third-party network/location/diagnostic behaviour accurately in its privacy policy and store declarations.
+- [ ] **SHIP-02**: All shipped code, catalogue/zone data, fonts and artwork have verified applicable rights and attribution in NOTICE/release evidence; Satoshi packaging and VIIRS/catalogue permissions are checked explicitly.
+- [ ] **SHIP-03**: Clean-checkout production Android and iOS builds use correct release signing, permissions, identifiers and assets, contain no Swiss components or accidental pipeline outputs, and preserve upgrade/recovery behaviour.
+- [ ] **SHIP-04**: Finished-screen screenshots, icons, descriptions, age ratings, reviewed terms and current platform disclosures and applicable developer-account/testing prerequisites are satisfied, and the verified builds are submitted to both app stores with submission/review status recorded accurately.
 
-- [ ] **ATMO-01**: Atmospherics Sheet shows detailed weather breakdown: cloud cover, seeing, transparency, humidity, wind — redesigned per Figma spec
-- [ ] **SPLASH-01**: Splash screen shows Astr branding during initialization sequence — redesigned per Figma spec
-- [ ] **TOS-01**: Terms of Service screen is accessible from Settings (not only on first launch) and is redesigned per Figma spec
-- [ ] **TOS-02**: Red Mode Overlay is preserved and applies correctly across all redesigned screens
+## Cross-phase design acceptance — owner added 2026-10-31
 
-### Bug Fixes
+Every requirement also inherits direct design fixes during `$gsd-verify-work`: apply in-scope suggested improvements immediately, keep documentation/code/mirrors aligned and perform necessary change-specific checks in the same session. Do not route design feedback into a separate fix-planning round, execute-phase detour or re-verification/UAT cycle. This owner instruction overrides generic GSD design-fix routing. Record actual fixes and unresolved failures or scope decisions; do not silently defer actionable improvements. Data/engine work reviews affected downstream displays; genuinely non-visual work records why visual changes do not apply.
 
-- [ ] **BUG-01**: All home screen providers (weather, astronomy, zone, sky state, moon phase, visibility) fully refresh when the date is changed via `<`/`>` arrows — no stale data from previous date remains visible
-- [ ] **BUG-02**: All providers fully refresh when the active location is switched — no stale data from the previous location remains on any screen
-- [ ] **BUG-03**: Future date forecast tap (from Forecast screen tapping a day) correctly updates all home screen state for the selected date
+## Future requirements
 
-### Testing
+- **TWILIGHT-01**: Validated twilight appearance prediction and optional colour illustration in Atmospherics — explicitly deferred; research retained in docs/twilight-model-research.md.
+- Camera-based augmented reality overlays remain deferred.
+- **PWA-01**: A future installable React PWA, including app routing, service worker/offline behaviour, browser permissions and deployment — far-future scope; current React documentation/components prepare for reuse without claiming a working PWA.
+- **EQUIP-01**: Binocular/telescope equipment modes — naked-eye guidance only for this milestone.
 
-- [ ] **TEST-01**: Unit tests cover Astr Zone calculation formula — given input luminance values, correct zone is returned
-- [ ] **TEST-02**: Unit tests cover skyglow diffusion calculation — given known inputs, diffusion output matches expected zenith brightness
-- [ ] **TEST-03**: Unit tests cover sky state determination — given zone + cloud cover + moon illumination, correct sky state is returned
-- [ ] **TEST-04**: Widget/integration tests verify all home screen providers update correctly when date changes (no stale reads)
-- [ ] **TEST-05**: Widget/integration tests verify all providers refresh correctly when location switches
-- [ ] **TEST-06**: Integration test covers core user flow: app launch → view home → switch location → browse forecast → return home with updated data
+## Implemented baseline additions
 
-### App Store Submission
+- [x] **MAP-01**: Interactive Sky Map and sensor-based phone pointing. Implemented on 2026-12-08 with the owner's approval. [Feature contract and evidence](../docs/catalogue-spec.md#13-interactive-sky-map). Physical-device qualification remains under Phase 20 and release packaging, attribution and privacy remain under Phase 21.
 
-- [ ] **STORE-01**: Android release signing is configured: keystore generated, Gradle signing config set up, release APK/AAB builds correctly
-- [ ] **STORE-02**: iOS release signing is configured: distribution certificate and provisioning profile set up, Xcode archive builds correctly
-- [ ] **STORE-03**: Store metadata is written and finalized: app name, short description, full description, keywords, category, content rating
-- [ ] **STORE-04**: Store screenshots are captured for all required device sizes (Android: phone + 7" tablet; iOS: 6.5" + 5.5" + iPad)
-- [ ] **STORE-05**: Privacy policy is written covering: GPS location use, background sync, no data sold to third parties, Cloudflare data handling
-- [ ] **STORE-06**: App passes Apple App Store Review Guidelines audit: no missing entitlements, privacy usage strings filled, no rejection-risk patterns
-- [ ] **STORE-07**: App passes Google Play policy audit: permissions justified, background location declared, target SDK meets current requirements
-- [ ] **STORE-08**: Release build pipeline is established: version code/name management, tagged release builds, reproducible release artifacts
-- [ ] **STORE-09**: All required app icon sizes are present and correct for both platforms
-- [ ] **STORE-10**: Background location permission use is justified in both stores' permission declarations
-
-## v2 Requirements
-
-### Future Enhancements
-
-- **V2-01**: Onboarding flow for first-time users explaining zones and sky states
-- **V2-02**: Push notifications for good observing windows ("Clear skies tonight at your saved location")
-- **V2-03**: Observation log — user can record what they saw on a given night
-- **V2-04**: Widget (home screen / lock screen) showing current sky state
-- **V2-05**: Additional languages beyond English and Turkish
-
-## Out of Scope
+## Out of scope
 
 | Feature | Reason |
-|---------|--------|
-| MongoDB backend revival | Replaced by Cloudflare + Open-Meteo; archived not restored |
-| Web platform target | Mobile-first; web build was incidental and not maintained |
-| Social / sharing features | Not core to the stargazing use case |
-| Video content | Not relevant |
-| Real-time sky camera integration | Future milestone consideration |
-| In-app purchases / subscriptions | Not planned for v1 |
+| --- | --- |
+| Repeating completed design-system migration or JPL replacement | Current implementation is the baseline |
+| AQI-to-zone multiplier or unvalidated dynamic artificial-skyglow correction | Health AQI does not establish optical scattering or calibrated zone changes |
+| ISS notifications, separate tracking tab or background service | Not requested |
+| Tracking, accounts, monetisation, tips or donation links | Product remains free and strictly non-commercial |
+| Building or shipping the PWA now | Future ambition; maintain working reusable React examples without adding PWA app infrastructure |
+| Feature implementation during milestone setup | Owner explicitly requested planning only |
 
 ## Traceability
 
+Requirements approved 2026-10-31. Approved roadmap maps every requirement to exactly one owning phase. DOC-01/DOC-02 also apply as completion gates to every phase.
+
 | Requirement | Phase | Status |
-|-------------|-------|--------|
-| ARCH-01 | Phase 1 — Archive & Cleanup | Pending |
-| ARCH-02 | Phase 1 — Archive & Cleanup | Pending |
-| ARCH-03 | Phase 1 — Archive & Cleanup | Pending |
-| ARCH-04 | Phase 1 — Archive & Cleanup | Pending |
-| ARCH-05 | Phase 1 — Archive & Cleanup | Pending |
-| ARCH-06 | Phase 1 — Archive & Cleanup | Pending |
-| ZONE-01 | Phase 2 — Zone Data Validation | Complete |
-| ZONE-02 | Phase 2 — Zone Data Validation | Complete |
-| ZONE-03 | Phase 2 — Zone Data Validation | Complete |
-| ZONE-04 | Phase 2 — Zone Data Validation | Pending |
-| DS-01 | Phase 3 — Design System + Home Screen | Complete |
-| DS-02 | Phase 3 — Design System + Home Screen | Pending |
-| DS-03 | Phase 3 — Design System + Home Screen | Complete |
-| HOME-01 | Phase 3 — Design System + Home Screen | Pending |
-| HOME-02 | Phase 3 — Design System + Home Screen | Pending |
-| HOME-03 | Phase 3 — Design System + Home Screen | Pending |
-| HOME-04 | Phase 3 — Design System + Home Screen | Pending |
-| HOME-05 | Phase 3 — Design System + Home Screen | Pending |
-| HOME-06 | Phase 3 — Design System + Home Screen | Pending |
-| HOME-07 | Phase 3 — Design System + Home Screen | Pending |
-| HOME-08 | Phase 3 — Design System + Home Screen | Pending |
-| HOME-09 | Phase 3 — Design System + Home Screen | Pending |
-| OBJ-01 | Phase 4 — Objects Screen & Object Detail Sheet | Pending |
-| OBJ-02 | Phase 4 — Objects Screen & Object Detail Sheet | Pending |
-| OBJ-03 | Phase 4 — Objects Screen & Object Detail Sheet | Pending |
-| OBJ-04 | Phase 4 — Objects Screen & Object Detail Sheet | Pending |
-| OBJD-01 | Phase 4 — Objects Screen & Object Detail Sheet | Pending |
-| OBJD-02 | Phase 4 — Objects Screen & Object Detail Sheet | Pending |
-| OBJD-03 | Phase 4 — Objects Screen & Object Detail Sheet | Pending |
-| BUG-01 | Phase 5 — Bug Fixes | Pending |
-| BUG-02 | Phase 5 — Bug Fixes | Pending |
-| BUG-03 | Phase 5 — Bug Fixes | Pending |
-| FORE-01 | Phase 6 — Forecast, Settings & Location Sheets | Pending |
-| FORE-02 | Phase 6 — Forecast, Settings & Location Sheets | Pending |
-| FORE-03 | Phase 6 — Forecast, Settings & Location Sheets | Pending |
-| FORE-04 | Phase 6 — Forecast, Settings & Location Sheets | Pending |
-| SETT-01 | Phase 6 — Forecast, Settings & Location Sheets | Pending |
-| SETT-02 | Phase 6 — Forecast, Settings & Location Sheets | Pending |
-| SETT-03 | Phase 6 — Forecast, Settings & Location Sheets | Pending |
-| LOC-01 | Phase 6 — Forecast, Settings & Location Sheets | Pending |
-| LOC-02 | Phase 6 — Forecast, Settings & Location Sheets | Pending |
-| LOC-03 | Phase 6 — Forecast, Settings & Location Sheets | Pending |
-| LOC-04 | Phase 6 — Forecast, Settings & Location Sheets | Pending |
-| LOC-05 | Phase 6 — Forecast, Settings & Location Sheets | Pending |
-| ATMO-01 | Phase 7 — Atmospherics, Splash & Terms of Service | Pending |
-| SPLASH-01 | Phase 7 — Atmospherics, Splash & Terms of Service | Pending |
-| TOS-01 | Phase 7 — Atmospherics, Splash & Terms of Service | Pending |
-| TOS-02 | Phase 7 — Atmospherics, Splash & Terms of Service | Pending |
-| TEST-01 | Phase 8 — Comprehensive Testing | Pending |
-| TEST-02 | Phase 8 — Comprehensive Testing | Pending |
-| TEST-03 | Phase 8 — Comprehensive Testing | Pending |
-| TEST-04 | Phase 8 — Comprehensive Testing | Pending |
-| TEST-05 | Phase 8 — Comprehensive Testing | Pending |
-| TEST-06 | Phase 8 — Comprehensive Testing | Pending |
-| STORE-01 | Phase 9 — App Store Submission | Pending |
-| STORE-02 | Phase 9 — App Store Submission | Pending |
-| STORE-03 | Phase 9 — App Store Submission | Pending |
-| STORE-04 | Phase 9 — App Store Submission | Pending |
-| STORE-05 | Phase 9 — App Store Submission | Pending |
-| STORE-06 | Phase 9 — App Store Submission | Pending |
-| STORE-07 | Phase 9 — App Store Submission | Pending |
-| STORE-08 | Phase 9 — App Store Submission | Pending |
-| STORE-09 | Phase 9 — App Store Submission | Pending |
-| STORE-10 | Phase 9 — App Store Submission | Pending |
+| --- | --- | --- |
+| DOC-01 | Phase 10 | Complete |
+| DOC-02 | Phase 10 | Complete |
+| DOC-03 | Phase 10 | Complete |
+| RUN-01 | Phase 10 | Complete |
+| RUN-02 | Phase 10 | Complete |
+| AST-01 | Phase 11 | Complete |
+| AST-02 | Phase 11 | Complete |
+| AIR-01 | Phase 13 | Pending |
+| AIR-02 | Phase 13 | Pending |
+| AIR-03 | Phase 13 | Pending |
+| AIR-04 | Phase 13 | Pending |
+| AIR-05 | Phase 13 | Pending |
+| ZREL-01 | Phase 14 | Pending |
+| ZREL-02 | Phase 14 | Pending |
+| ZREL-03 | Phase 14 | Pending |
+| ZREL-04 | Phase 14 | Pending |
+| CAT-01 | Phase 12 | Partial (SC2 owner-accepted deferral: device probe, O3, O4 open) |
+| CAT-02 | Phase 12 | Complete |
+| CAT-03 | Phase 18 | Pending |
+| CAT-04 | Phase 18 | Pending |
+| CAT-05 | Phase 15 | Pending |
+| CAT-06 | Phase 15 | Pending |
+| CAT-07 | Phase 16 | Pending |
+| CAT-08 | Phase 18 | Pending |
+| ISS-01 | Phase 17 | Pending |
+| ISS-02 | Phase 17 | Pending |
+| ISS-03 | Phase 17 | Pending |
+| ISS-04 | Phase 17 | Pending |
+| UX-01 | Phase 19 | Pending |
+| UX-02 | Phase 19 | Pending |
+| UX-03 | Phase 19 | Pending |
+| QUAL-01 | Phase 20 | Pending |
+| QUAL-02 | Phase 20 | Pending |
+| QUAL-03 | Phase 20 | Pending |
+| SHIP-01 | Phase 21 | Pending |
+| SHIP-02 | Phase 21 | Pending |
+| SHIP-03 | Phase 21 | Pending |
+| SHIP-04 | Phase 21 | Pending |
 
-**Coverage:**
+**Coverage:** 38 approved requirements; 38 mapped to exactly one owning phase; zero unmapped. No requirement is marked implemented or complete. Final roadmap approved 2026-10-31.
 
-- v1 requirements: 52 total
-- Mapped to phases: 52
-- Unmapped: 0 ✓
+## Definition of done for every implementation step
 
----
-*Requirements defined: 2026-06-13*
-*Last updated: 2026-06-13 — traceability updated to reflect 9-phase roadmap*
+1. Reconcile the intended change against the applicable authoritative spec and document unresolved assumptions before coding.
+2. For UI, document the component/variant on the website first, with working React/TypeScript and Flutter implementations and matching live playgrounds/code tabs for variants, states, tokens and accessibility; implement shared Flutter components and byte-identical mirrors before screen adoption. Read examples from their implementation sources rather than pasting copies. Label browser/platform capability differences explicitly.
+3. Implement only the agreed behaviour and update affected APIs, source excerpts, manifests, examples and narrative to match it.
+4. Add meaningful acceptance/regression cases. If scientific formulas change, keep all reference ports consistent and verify independent physical accuracy separately.
+5. Run the applicable Flutter and website verification sequence, including sync, both site builds, consistency/HTTP checks and visual checks for UI changes. Record actual scope/results.
+6. Review docs against implementation for contradictions; record changed files, evidence and remaining limitations in the step summary and handoff.
+7. Implement in-scope design feedback directly within each phase’s verify-work, updating shared components and documentation and running necessary change-specific checks in that same session; do not add separate fix-planning or re-verification cycles.
+8. Validate the changed React/TypeScript examples with the required website checks and visual review; compare behaviour/state semantics against Flutter and identify any genuine browser limitations rather than claiming unsupported parity.
+9. Keep app and website changes in separate scoped commits within the same completed work step; never stage .planning or root CLAUDE.md. A task stays open until both sides and required checks are complete.
+
+*Last updated: 2026-10-31 after approved requirements and the owner’s per-phase design-verification instruction.*
