@@ -1,0 +1,82 @@
+{
+  "createdOn": "2026-12-09",
+  "statement": "Input preparation only: no ground reading was read and no candidate or held-out metric was computed (D-03b).",
+  "method": "Tiled rasters read in strips of 1200 rows with a 128 MiB GDAL cache. nonFinite counts NaN and infinite pixels; negative, zero and positive count finite pixels; sumPositive and maxPositive are the float64 sum and maximum of max(v, 0) over finite pixels in fixed strip order. Coarse rows, columns and periodic longitude come from zone_legacy_recipe.Grid at the production stride.",
+  "sources": [
+    {
+      "year": 2024,
+      "name": "VNL NPP 2024 Global Masked Data.tif.gz",
+      "bytes": 328397352,
+      "gzSha256": "3ca90702b5fef27c7ece4e64c72537a08cebb251e31402157fa65d51bdf84971",
+      "derivedSha256": "8595c20a2db854b131042999e9cd5908775d31696e2dade6617c4aee8dfb4df7",
+      "determinismCheck": {
+        "rerunSha256": "8595c20a2db854b131042999e9cd5908775d31696e2dade6617c4aee8dfb4df7",
+        "identical": true
+      },
+      "grid": {
+        "width": 86401,
+        "height": 33601,
+        "transform": {
+          "a": 0.0041666667,
+          "b": 0.0,
+          "c": -180.00208333335,
+          "d": 0.0,
+          "e": -0.0041666667,
+          "f": 75.00208333335
+        },
+        "crsEpsg": 4326,
+        "nodata": null,
+        "dtype": "float32",
+        "coarseStride": 12,
+        "coarseRows": 2800,
+        "coarseCols": 7200,
+        "periodicLongitude": true
+      },
+      "nonFinite": 0,
+      "negative": 3543,
+      "zero": 2824611461,
+      "positive": 78544997,
+      "sumPositive": 323280590.63471484,
+      "maxPositive": 74146.3828125
+    },
+    {
+      "year": 2025,
+      "name": "VNL_npp_2025_global_vcmslcfg_v2_c202604011200.average_masked.dat.tif.gz",
+      "bytes": 340942192,
+      "gzSha256": "55cdc85dab51a26b2806071c2efee49314d1d8bb235581df2b0a03574c95e3ab",
+      "derivedSha256": "f90938fabe23991efb8a09f108e6fe03d61d61a3fd8e2ff5c6f61a058376a29e",
+      "determinismCheck": {
+        "rerunSha256": "f90938fabe23991efb8a09f108e6fe03d61d61a3fd8e2ff5c6f61a058376a29e",
+        "identical": true
+      },
+      "grid": {
+        "width": 86401,
+        "height": 33601,
+        "transform": {
+          "a": 0.0041666667,
+          "b": 0.0,
+          "c": -180.00208333335,
+          "d": 0.0,
+          "e": -0.0041666667,
+          "f": 75.00208333335
+        },
+        "crsEpsg": 4326,
+        "nodata": null,
+        "dtype": "float32",
+        "coarseStride": 12,
+        "coarseRows": 2800,
+        "coarseCols": 7200,
+        "periodicLongitude": true
+      },
+      "nonFinite": 0,
+      "negative": 2292,
+      "zero": 2821508654,
+      "positive": 81649055,
+      "sumPositive": 340482313.95610654,
+      "maxPositive": 83972.1484375
+    }
+  ],
+  "skipped": [],
+  "gridIdentical": true,
+  "gridDifferences": []
+}

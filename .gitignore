@@ -142,6 +142,7 @@ docs/data/zones/*
 !docs/data/zones/recheck-25.json
 !docs/data/zones/rehearsal.json
 !docs/data/zones/d1-retirement.json
+!docs/data/zones/vnl-input-audit.json
 !docs/data/zones/releases/
 docs/data/zones/releases/*
 !docs/data/zones/releases/*.json
