@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "zone_ground"))
 from acquire import acquire
 from freeze import PROOF, filter_observations, verify_snapshot
 from sun_moon import altitudes
+from natural_inputs import batch_groups, galactic_latitude, hourly_values, parse_flux, zenith_radec
 
 
 class GroundSnapshotTest(unittest.TestCase):
@@ -77,6 +78,40 @@ class GroundSnapshotTest(unittest.TestCase):
                 output.write(b"x")
             with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
                 verify_snapshot(proof)
+
+
+class NaturalInputsTest(unittest.TestCase):
+    def test_galactic_latitude_uses_the_published_j2000_pole(self):
+        self.assertAlmostEqual(galactic_latitude(192.85948, 27.12825), 90, places=4)
+        self.assertAlmostEqual(galactic_latitude(266.405, -28.936), 0, places=2)
+
+    def test_zenith_ra_matches_local_sidereal_time(self):
+        instant = datetime.fromisoformat("2000-01-01T12:00:00Z")
+        self.assertEqual(zenith_radec(instant, 30, 0), (280.46061837, 30))
+        self.assertAlmostEqual(zenith_radec(instant, -15, 100)[0], 20.46061837)
+
+    def test_groups_are_capped_and_missing_aod_keeps_its_meaning(self):
+        self.assertEqual(batch_groups([("2024-01-01", 1, 1), ("2024-01-02", 1, 1)], 1),
+                         [("2024-01-01", [(1, 1)])])
+        self.assertEqual(hourly_values({"utc_offset_seconds": 0, "hourly": {
+            "time": ["2024-01-01T00:00", "2024-01-01T01:00"],
+            "aerosol_optical_depth": [None, .04],
+        }}, "2024-01-01"), {"2024-01-01T01:00": .04})
+
+    def test_solar_flux_uses_nearest_observed_not_adjusted_value(self):
+        flux = parse_flux("20240101 170000 0 0 100 95 90\n20240101 200000 0 0 105 98 90")
+        self.assertEqual(flux, {"2024-01-01": 105})
+
+    def test_checked_in_join_has_blank_missing_values_and_monotone_cutoffs(self):
+        import csv
+
+        with (PROOF / "ground-inputs.csv").open(newline="") as input_file:
+            records = list(csv.DictReader(input_file))
+        natural = json.loads((PROOF / "natural-inputs.json").read_text())
+        self.assertEqual(len(records), natural["rows"])
+        self.assertTrue(all(not row["aod550"] for row in records if row["aodSource"] == "missing"))
+        counts = [item["count"] for item in natural["cutoffs"]["thresholds"]]
+        self.assertEqual(counts, sorted(counts))
 
 
 if __name__ == "__main__":
