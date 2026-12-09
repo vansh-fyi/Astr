@@ -5,8 +5,10 @@ import argparse
 from collections import Counter, defaultdict
 import csv
 from datetime import date
+import hashlib
 import json
 import math
+import re
 from statistics import fmean, median, pstdev
 import subprocess
 
@@ -303,14 +305,27 @@ PREREG_REQUIRED = {
     "adoptionRule", "cv", "model", "profiles", "variants", "finalFit", "failureTags",
     "reporting", "darkEdge", "comparatorProtocol",
 }
+PREREG_VERSIONS = (1, 2)
+# D-03b: version 2 supersedes version 1 and declares every difference from it.
+PREREG_V2_REQUIRED = {"supersedes", "forcedChanges", "ownerDecidedChanges", "fallbackRecipe"}
+FALLBACK_PARAMETERS = ("fraction", "L_km", "d0_km", "beta", "rmaxKm")
+SHA256_HEX = re.compile(r"[0-9a-f]{64}")
+COMMIT_HEX = re.compile(r"[0-9a-f]{40}")
+
+
+def is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
 def validate_prereg(document):
     missing = PREREG_REQUIRED - document.keys()
     if missing:
         raise CalibrationError(f"Missing preregistration fields: {', '.join(sorted(missing))}")
-    if document["version"] != 1 or document.get("candidateResults") is not None:
+    if "candidateResults" in document:
         raise CalibrationError("Preregistration must precede candidate results")
+    version = document["version"]
+    if type(version) is not int or version not in PREREG_VERSIONS:
+        raise CalibrationError(f"Unsupported preregistration version {version!r}; supported: {PREREG_VERSIONS}")
     try:
         targets = document["targets"]
         if not 0 < targets["measuredScatter"] <= targets["rmse"] or targets["absBias"] <= 0:
@@ -327,23 +342,171 @@ def validate_prereg(document):
         comparator = document["comparatorProtocol"]
         if not comparator["layers"] or comparator["fittingUse"] != "prohibited":
             raise CalibrationError("Comparators must be identified and excluded from fitting")
-    except (KeyError, TypeError) as error:
-        raise CalibrationError(f"Incomplete preregistration: {error}") from error
+        if version == 2:
+            validate_prereg_v2(document)
+    except (KeyError, TypeError, AttributeError) as error:
+        raise CalibrationError(f"Incomplete preregistration: {error!r}") from error
+
+
+def validate_prereg_v2(document):
+    missing = PREREG_V2_REQUIRED - document.keys()
+    if missing:
+        raise CalibrationError(f"Missing preregistration version 2 fields: {', '.join(sorted(missing))}")
+    supersedes = document["supersedes"]
+    if supersedes["version"] != 1 or not COMMIT_HEX.fullmatch(supersedes["commit"]) \
+            or not SHA256_HEX.fullmatch(supersedes["sha256"]):
+        raise CalibrationError("supersedes must name version 1 by full commit and SHA-256")
+    for name, needs_to in (("forcedChanges", True), ("ownerDecidedChanges", False)):
+        entries = document[name]
+        if not isinstance(entries, list) or not entries:
+            raise CalibrationError(f"{name} must list at least one declared change")
+        for entry in entries:
+            if not isinstance(entry.get("path"), str) or not entry["path"] or not entry.get("reason") \
+                    or "from" not in entry or (needs_to and "to" not in entry):
+                raise CalibrationError(f"{name} entries need path, from{', to' if needs_to else ''} and reason")
+    recipe = document["fallbackRecipe"]
+    rule = recipe["nearField"]["rule"]
+    if not isinstance(rule, str) or not rule.strip():
+        raise CalibrationError("fallbackRecipe.nearField.rule must state the near-field rule")
+    parameters = recipe["parameters"]
+    if sorted(parameters) != sorted(FALLBACK_PARAMETERS) or not all(
+            is_number(parameters[key]) and parameters[key] > 0 for key in FALLBACK_PARAMETERS):
+        raise CalibrationError(f"fallbackRecipe.parameters must give positive {', '.join(FALLBACK_PARAMETERS)}")
+    inputs = document["inputs"]
+    if not SHA256_HEX.fullmatch(inputs["vnlDerivedSha256"]):
+        raise CalibrationError("inputs.vnlDerivedSha256 must pin the tiled raster")
+    source = inputs["vnlSource"]
+    if not isinstance(source["name"], str) or type(source["bytes"]) is not int or type(source["year"]) is not int:
+        raise CalibrationError("inputs.vnlSource must give name, bytes and year")
 
 
 PREREG_RELATIVE = PREREG.relative_to(ROOT).as_posix()
+# D-03b: version 1, frozen before the 2024 candidate run. Version 2 may supersede only this blob.
 PREREG_V1 = {"commit": "a9e20de71ace489a10f02cf104ed2395b1c04d05",
              "sha256": "507fe2ce17bc064c3ab2cdbfc0c09730b23b3e76c674cefff9c3df1776cca6ae"}
+LINEAGE_BOOKKEEPING = ("version", "supersedes", "forcedChanges", "ownerDecidedChanges", "changeNotes")
+PATH_TOKEN = re.compile(r"(?:^|\.)([^.\[\]]+)|\[(\d+)\]")
+ABSENT = object()
+
+
+def leaf_paths(value, prefix=""):
+    """Leaf paths of a JSON document: dotted keys, [index] for list items. Empty containers are leaves."""
+    if isinstance(value, dict) and value:
+        for key, item in value.items():
+            yield from leaf_paths(item, f"{prefix}.{key}" if prefix else key)
+    elif isinstance(value, list) and value:
+        for index, item in enumerate(value):
+            yield from leaf_paths(item, f"{prefix}[{index}]")
+    else:
+        yield prefix, value
+
+
+def path_value(document, path):
+    """The value at a leaf_paths-style path, or ABSENT."""
+    tokens = list(PATH_TOKEN.finditer(path))
+    if not tokens or "".join(token.group(0) for token in tokens) != path:
+        raise CalibrationError(f"Malformed declared path {path!r}")
+    value = document
+    for token in tokens:
+        key, index = token.groups()
+        if key is not None and isinstance(value, dict) and key in value:
+            value = value[key]
+        elif index is not None and isinstance(value, list) and int(index) < len(value):
+            value = value[int(index)]
+        else:
+            return ABSENT
+    return value
+
+
+def canonical(value):
+    """Type-exact comparison form: 3 and 3.0 and true differ. ABSENT compares as JSON null."""
+    return json.dumps(None if value is ABSENT else value, sort_keys=True, ensure_ascii=False)
+
+
+def covers(declared, path):
+    return path == declared or path.startswith((declared + ".", declared + "["))
 
 
 def prereg_lineage(previous, current):
-    return {}  # RED placeholder
+    """D-03b: every leaf that differs between version 1 and version 2 must lie under a declared path,
+    every declared path must change, and each declaration's from and to must equal the actual version 1
+    and version 2 values (from null marks a path absent from version 1). Bookkeeping keys are exempt."""
+    problems = []
+    if previous.get("version") != 1 or current.get("version") != 2:
+        problems.append("lineage compares version 1 with version 2")
+    old, new = dict(leaf_paths(previous)), dict(leaf_paths(current))
+    changed = sorted(path for path in old.keys() | new.keys()
+                     if (path in old) != (path in new) or canonical(old.get(path)) != canonical(new.get(path)))
+    changed = [path for path in changed if re.match(r"[^.\[]+", path).group(0) not in LINEAGE_BOOKKEEPING]
+    declarations = [("forced", entry) for entry in current.get("forcedChanges", [])]
+    declarations += [("ownerDecided", entry) for entry in current.get("ownerDecidedChanges", [])]
+    declared = []
+    for kind, entry in declarations:
+        path = entry["path"]
+        if re.match(r"[^.\[]+", path).group(0) in LINEAGE_BOOKKEEPING:
+            problems.append(f"declared path {path} is a bookkeeping key")
+        if any(covers(other, path) or covers(path, other) for other in declared):
+            problems.append(f"declared path {path} overlaps another declaration")
+        declared.append(path)
+        before, after = path_value(previous, path), path_value(current, path)
+        if (before is ABSENT) == (after is ABSENT) and canonical(before) == canonical(after):
+            problems.append(f"declared path {path} did not change")
+            continue
+        if canonical(entry["from"]) != canonical(before):
+            problems.append(f"declared path {path}: from {canonical(entry['from'])} is not the version 1 value")
+        if (kind == "forced" or "to" in entry) and canonical(entry.get("to")) != canonical(after):
+            problems.append(f"declared path {path}: to {canonical(entry.get('to'))} is not the version 2 value")
+    undeclared = [path for path in changed if not any(covers(declared_path, path) for declared_path in declared)]
+    problems += [f"undeclared change at {path}: {canonical(old.get(path, ABSENT))} -> {canonical(new.get(path, ABSENT))}"
+                 for path in undeclared]
+    if problems:
+        raise CalibrationError(f"Preregistration lineage failed ({len(undeclared)} undeclared changes): "
+                               + "; ".join(problems))
+    return {"declarations": len(declarations), "forced": sum(kind == "forced" for kind, _ in declarations),
+            "ownerDecided": sum(kind == "ownerDecided" for kind, _ in declarations),
+            "changedPaths": len(changed), "undeclared": 0}
+
+
+def superseded_prereg(document, root=ROOT, descendant="HEAD"):
+    """Version 1 read from git: an ancestor of the descendant, hashing to supersedes.sha256, and the
+    frozen version 1 pinned in PREREG_V1."""
+    supersedes = document["supersedes"]
+    commit = supersedes["commit"]
+    if not COMMIT_HEX.fullmatch(commit):
+        raise CalibrationError("supersedes.commit must be a full commit hash")
+    ancestor = subprocess.run(["git", "merge-base", "--is-ancestor", commit, descendant], cwd=root,
+                              capture_output=True, check=False)
+    if ancestor.returncode:
+        raise CalibrationError(f"supersedes.commit {commit} is not an ancestor of {descendant}")
+    blob = subprocess.run(["git", "cat-file", "blob", f"{commit}:{PREREG_RELATIVE}"], cwd=root,
+                          capture_output=True, check=False)
+    if blob.returncode:
+        raise CalibrationError(f"{PREREG_RELATIVE} is absent at supersedes.commit {commit}")
+    if hashlib.sha256(blob.stdout).hexdigest() != supersedes["sha256"]:
+        raise CalibrationError(f"supersedes.sha256 does not match the version 1 blob at {commit}")
+    if {"commit": commit, "sha256": supersedes["sha256"]} != PREREG_V1:
+        raise CalibrationError(f"Version 2 must supersede the frozen version 1 ({PREREG_V1['commit']}, "
+                               f"SHA-256 {PREREG_V1['sha256']})")
+    previous = json.loads(blob.stdout)
+    if previous.get("version") != 1:
+        raise CalibrationError(f"The preregistration at {commit} is not version 1")
+    return previous
 
 
 def require_committed_prereg(root=ROOT):
+    """D-03b: the preregistration is committed and unmodified. Version 2 must also be committed alone,
+    supersede the frozen version 1 in its history and declare every difference from it."""
     path = root / PREREG_RELATIVE
     commit = require_committed(path, root)
-    validate_prereg(json_file(path))
+    document = json_file(path)
+    validate_prereg(document)
+    if document["version"] == 2:
+        changed = subprocess.check_output(["git", "show", "--name-only", "--format=", commit], cwd=root,
+                                          text=True).split()
+        if changed != [PREREG_RELATIVE]:
+            raise CalibrationError(f"Preregistration version 2 must be committed alone; {commit} changes "
+                                   f"{', '.join(changed)}")
+        prereg_lineage(superseded_prereg(document, root, commit), document)
     return commit
 
 
@@ -357,36 +520,57 @@ def prereg_input_paths():
 
 
 def prior_profiles_hash(receipt, commit, source_sha256):
-    return None  # RED placeholder
+    """profiles --check compares only with a receipt written under the same preregistration commit and
+    VNL source."""
+    prior = json_file(receipt) if receipt.exists() else {}
+    if prior.get("preregistrationCommit") != commit or prior.get("sourceSha256") != source_sha256 \
+            or not prior.get("profilesSha256"):
+        raise CalibrationError(f"profiles --check: no prior run under this preregistration (commit {commit}, "
+                               f"VNL source {source_sha256}); run profiles without --check first")
+    return prior["profilesSha256"]
 
 
 def verify_prereg_inputs(document):
-    from zone_profiles import VNL
+    """Hash every preregistered input. The VNL input is selected through the registry by
+    inputs.vnlGzipSha256; version 2 also pins the tiled raster and the source description."""
+    from zone_profiles import verify_source, vnl_source
 
     inputs = document["inputs"]
-    for key, path in {**prereg_input_paths(), "vnlGzipSha256": VNL}.items():
+    for key, path in prereg_input_paths().items():
         if sha256_file(path) != inputs[key]:
             raise CalibrationError(f"Preregistered input mismatch: {path.name}")
+    try:
+        source = verify_source(vnl_source(inputs["vnlGzipSha256"]))
+    except ValueError as error:
+        raise CalibrationError(f"Preregistered input mismatch: {error}") from error
+    if document["version"] >= 2:
+        if inputs["vnlSource"] != {"name": source["name"], "bytes": source["bytes"], "year": source["year"]}:
+            raise CalibrationError("Preregistered inputs.vnlSource does not match the VNL registry")
+        if not source["tiled"].exists() or sha256_file(source["tiled"]) != inputs["vnlDerivedSha256"]:
+            raise CalibrationError(f"Preregistered input mismatch: {source['tiled'].name} (run prepare-raster "
+                                   f"--source-sha256 {source['sha256']})")
     if require_committed(REGIONS) != inputs["regionsCommit"]:
         raise CalibrationError("Preregistered region commit mismatch")
     return inputs
 
 
 def build_profiles(check=False):
-    from zone_profiles import PROFILES, TILED, VNL, collect_profiles, prepare_tiled
+    from zone_profiles import PROFILES, collect_profiles, prepare_tiled, vnl_source
     import numpy as np
 
     commit = require_committed_prereg()
     document = json_file(PREREG)
     inputs = verify_prereg_inputs(document)
-    proof = prepare_tiled(VNL, TILED, inputs["vnlGzipSha256"])
+    receipt = PROFILES.with_suffix(".json")
+    expected_hash = prior_profiles_hash(receipt, commit, inputs["vnlGzipSha256"]) if check else None
+    source = vnl_source(inputs["vnlGzipSha256"])
+    proof = prepare_tiled(source["gz"], source["tiled"], source["sha256"])
     cells = {row["h3"] for row in read_csv(TREATED) if row["kept"] == "True"}
     expected = json_file(EVIDENCE / "feasibility.json")["stationCount"]
     if len(cells) != expected:
         raise CalibrationError(f"Profile count {len(cells)} disagrees with expected {expected}")
-    receipt = PROFILES.with_suffix(".json")
-    expected_hash = json_file(receipt)["profilesSha256"] if check and receipt.exists() else None
-    digest = collect_profiles(TILED, cells, document["profiles"]["annulusEdgesKm"], document["model"]["fixed"], PROFILES)
+    digest = collect_profiles(source["tiled"], cells, document["profiles"]["annulusEdgesKm"],
+                              document["model"]["fixed"], PROFILES)
     if expected_hash is not None and digest != expected_hash:
         raise CalibrationError("Regenerated profile hash changed")
     with np.load(PROFILES, allow_pickle=False) as profile:
@@ -538,6 +722,20 @@ def input_audit(output=AUDIT):
     return audit
 
 
+def validate_prereg_stage():
+    """Validate the working-copy preregistration, committed or not. Version 2 is also checked against
+    version 1 read from git, so a draft shows its declared changes before the owner approves it."""
+    document = json_file(PREREG)
+    validate_prereg(document)
+    if document["version"] == 2:
+        lineage = prereg_lineage(superseded_prereg(document), document)
+        print(f"Lineage against version 1 at {document['supersedes']['commit']}: {lineage['declarations']} declared "
+              f"changes ({lineage['forced']} forced by the input switch, {lineage['ownerDecided']} owner-decided) "
+              f"covering {lineage['changedPaths']} changed leaf paths; {lineage['undeclared']} undeclared")
+    print(f"Preregistration version {document['version']} valid")
+    return document
+
+
 def request_candidate():
     commit = require_committed_prereg()
     document = json_file(PREREG)
@@ -572,8 +770,7 @@ def main():
         elif args.check:
             parser.error("--check applies only to natural and profiles")
         elif args.stage == "validate-prereg":
-            validate_prereg(json_file(PREREG))
-            print("Preregistration draft valid")
+            validate_prereg_stage()
         elif args.stage == "candidate":
             request_candidate()
         elif args.stage == "input-audit":
