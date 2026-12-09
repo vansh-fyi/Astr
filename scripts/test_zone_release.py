@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Verify the ASTR release format. Run: python3 scripts/test_zone_release.py."""
+
+import json
+from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
+import unittest
+import zlib
+
+import numpy as np
+
+import zone_release_format as fmt
+
+
+class ZoneReleaseFormatTest(unittest.TestCase):
+    def setUp(self):
+        scratch = TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.path = Path(scratch.name) / "zones.bin"
+
+    def test_v2_lookup_block_index_and_crc(self):
+        records = np.zeros(1025, dtype=fmt.REC_V2)
+        records["h3"] = np.arange(1, 2051, 2)
+        records["zone"] = 2
+        records["radiance"] = 0.7
+        records["r"] = 0.5
+        fmt.write_release(self.path, records, 2)
+        self.assertEqual(fmt.read_header(self.path), (2, len(records)))
+        self.assertFalse(fmt.open_records(self.path).flags.writeable)
+        self.assertEqual(int(fmt.lookup(self.path, 2049)["h3"]), 2049)
+        self.assertIsNone(fmt.lookup(self.path, 2))
+        self.assertEqual(fmt.build_index(records), struct.pack("<QQ", 1, 2049))
+        raw = self.path.read_bytes()[fmt.HEADER_BYTES:]
+        cut = fmt.RECORD_BYTES * fmt.BLOCK_RECORDS
+        self.assertEqual(fmt.build_crc(self.path), struct.pack("<II", zlib.crc32(raw[:cut]), zlib.crc32(raw[cut:])))
+
+    def test_independent_v1_fixture(self):
+        self.path.write_bytes(struct.pack("<4sB3xQQBff3x", b"ASTR", 1, 1, 8, 3, 0.8, 21.4))
+        self.assertEqual(fmt.read_header(self.path), (1, 1))
+        self.assertAlmostEqual(float(fmt.lookup(self.path, 8)["sqm"]), 21.4, places=5)
+
+    def test_invalid_header_and_nonmonotonic_records(self):
+        for magic, n in ((b"JUNK", 0), (b"ASTR", 1)):
+            self.path.write_bytes(struct.pack("<4sB3xQ", magic, 2, n))
+            with self.assertRaises(fmt.ReleaseFormatError):
+                fmt.open_records(self.path)
+        records = np.zeros(2, dtype=fmt.REC_V2)
+        records["h3"] = [2, 1]
+        records["zone"] = 1
+        with self.assertRaisesRegex(fmt.ReleaseFormatError, "strictly increasing"):
+            fmt.write_release(self.path, records, 2)
+
+    def test_ten_zone_serialized_edge_and_zone_ten(self):
+        model = "astr-zone-calibrated-10-1"
+        edge = np.float32(.08)
+        records = np.zeros(3, dtype=fmt.REC_V2)
+        records["h3"] = [1, 2, 3]
+        records["r"] = [np.nextafter(edge, np.float32(0)), edge, np.float32(40.96)]
+        records["zone"] = [1, 2, 10]
+        fmt.write_release(self.path, records, 2, model_version=model)
+        np.testing.assert_array_equal(fmt.open_records(self.path)["zone"], [1, 2, 10])
+        records["zone"][0] = 2
+        with self.assertRaisesRegex(fmt.ReleaseFormatError, "serialized ratio"):
+            fmt.write_release(self.path, records, 2, model_version=model)
+
+    def test_committed_fixture_reproducible(self):
+        fixture = Path(__file__).resolve().parents[1] / "cloudflare/test/fixtures/zr-test-1"
+        self.assertEqual(fmt.main(["--check-fixture", str(fixture)]), 0)
+        manifest = json.loads((fixture / "release.json").read_text())
+        self.assertEqual((manifest["count"], manifest["byteSize"]), (2611, 52236))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

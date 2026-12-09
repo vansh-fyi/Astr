@@ -1,0 +1,19 @@
+{
+  "id": "zr-test-1",
+  "key": "releases/zr-test-1/zones.bin",
+  "version": 2,
+  "count": 2611,
+  "byteSize": 52236,
+  "sha256": "f500fc40ba8ee72916cf96d8fe43b6443d65b46a758a157dd3ca91546fdc8fbb",
+  "blockRecords": 1024,
+  "indexSha256": "d031f6b33e933f687441f08bce3ddfe9a800c86ea10eb9d743c2a084e8d68e92",
+  "crcSha256": "fd633f2304158f080646077b80a19138a0a8f8482882bf3d807f19a47916c82e",
+  "etag": "fixture-etag-zr-test-1",
+  "schemaVersion": 2,
+  "modelVersion": "astr-zone-calibrated-1",
+  "coverage": {
+    "rule": "H3 cell centre latitude",
+    "latMin": -65,
+    "latMax": 75
+  }
+}

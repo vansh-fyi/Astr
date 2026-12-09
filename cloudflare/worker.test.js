@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Import the worker module
-import worker from './worker.js';
+import { readFileSync } from 'node:fs';
+import worker, { createWorker, crc32, loadRelease } from './worker.js';
 
 // ============================================================================
 // Mock factories
@@ -260,5 +261,73 @@ describe('Cloudflare Worker', () => {
             expect(res.status).toBe(404);
             expect(body.error).toBe('Not Found');
         });
+    });
+});
+
+describe('schema 2 tracer', () => {
+    const read = file => readFileSync(new URL(`./test/fixtures/zr-test-1/${file}`, import.meta.url));
+    const backing = bytes => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    const bytes = read('zones.bin');
+    const index = read('index.bin');
+    const crc = read('crc.bin');
+    const metadata = JSON.parse(read('release.json'));
+    const release = loadRelease(metadata, backing(index), backing(crc));
+    const expected = JSON.parse(readFileSync(new URL('../test/fixtures/zone_release/v2_found.json', import.meta.url)));
+    const schemaWorker = createWorker({ [release.id]: release });
+    const lookup = (bucket, id = release.id, hex = expected.h3) =>
+        schemaWorker.fetch(makeRequest(`/zone/${hex}?schema=2&release=${id}`), { ZONE_BUCKET: bucket });
+
+    function rangeBucket(data = bytes, etag = release.etag) {
+        return {
+            get: vi.fn(async (_, { range, onlyIf }) => onlyIf.etagMatches === etag ? {
+                body: true,
+                size: data.length,
+                etag,
+                arrayBuffer: async () => backing(data.subarray(range.offset, range.offset + range.length)),
+            } : null),
+        };
+    }
+
+    it('returns the shared response with one matched ranged read', async () => {
+        const bucket = rangeBucket();
+        const response = await lookup(bucket);
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual(expected);
+        expect(bucket.get).toHaveBeenCalledExactlyOnceWith(release.key, {
+            range: { offset: 16 + 1024 * 20, length: 1024 * 20 },
+            onlyIf: { etagMatches: release.etag },
+        });
+    });
+
+    it('does not treat a missing release, ETag mismatch or corrupt block as darkness', async () => {
+        const damaged = Buffer.from(bytes);
+        damaged[16 + 1024 * 20] ^= 1;
+        for (const [bucket, id, status, reason] of [
+            [rangeBucket(), 'other', 409, 'release_unavailable'],
+            [rangeBucket(bytes, 'wrong'), release.id, 503, 'release_mismatch'],
+            [rangeBucket(damaged), release.id, 503, 'release_corrupt'],
+        ]) {
+            const response = await lookup(bucket, id);
+            expect(response.status).toBe(status);
+            expect(await response.json()).toEqual({ reason, h3: expected.h3 });
+        }
+    });
+
+    it('returns storage failure after a throwing range read', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            const response = await lookup(mockR2Error('test failure'));
+            expect(response.status).toBe(500);
+            expect((await response.json()).reason).toBe('storage_error');
+        } finally {
+            log.mockRestore();
+        }
+    });
+
+    it('agrees with the independently generated CRC for every fixture block', () => {
+        for (let block = 0; block < release.crc.length; block++) {
+            const offset = 16 + block * 1024 * 20;
+            expect(crc32(bytes.subarray(offset, offset + 1024 * 20))).toBe(crc.readUInt32LE(block * 4));
+        }
     });
 });

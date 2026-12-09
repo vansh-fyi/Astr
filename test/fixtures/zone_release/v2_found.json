@@ -1,0 +1,12 @@
+{
+  "h3": "88194e6855fffff",
+  "release": "zr-test-1",
+  "schemaVersion": 2,
+  "modelVersion": "astr-zone-calibrated-1",
+  "coverage": "inside",
+  "zone": 8,
+  "implicit": false,
+  "radiance": 71.8571,
+  "r": 28.454235076904297,
+  "sqm": 18.33
+}

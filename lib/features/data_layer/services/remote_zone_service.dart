@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/utils/astr_zone_scale.dart';
 import '../models/zone_data.dart';
+import '../models/zone_release.dart';
 import '../models/zone_unavailable.dart';
 
 /// Service for fetching zone data from remote Cloudflare R2/Worker API.
@@ -102,6 +103,69 @@ class RemoteZoneService {
       throw const ZoneUnavailable(ZoneFailureReason.invalidResponse);
     } on http.ClientException {
       // No connection or no DNS: a transport failure, not an absent cell.
+      throw const ZoneUnavailable(ZoneFailureReason.offline);
+    }
+  }
+
+  /// Read a stored cell from the versioned release endpoint.
+  Future<ZoneData> getReleaseZone(BigInt h3Index, {String? release}) async {
+    final String hex = h3Index.toRadixString(16);
+    final Uri uri = Uri.parse('$_baseUrl/zone/$hex').replace(queryParameters: <String, String>{
+      'schema': '2',
+      if (release != null) 'release': release,
+    });
+    const ZoneUnavailable invalid = ZoneUnavailable(ZoneFailureReason.invalidResponse);
+    try {
+      final http.Response response = await _client.get(uri).timeout(_timeout);
+      if (response.statusCode == 429) {
+        throw const ZoneUnavailable(ZoneFailureReason.rateLimited);
+      }
+      if (response.statusCode != 200) {
+        throw const ZoneUnavailable(ZoneFailureReason.unavailable);
+      }
+      final Object? decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) throw invalid;
+      final Object? id = decoded['release'];
+      final Object? model = decoded['modelVersion'];
+      final Object? zone = decoded['zone'];
+      final Object? radiance = decoded['radiance'];
+      final Object? r = decoded['r'];
+      final Object? sqm = decoded['sqm'];
+      if (decoded['h3'] != hex ||
+          id is! String ||
+          id.isEmpty ||
+          (release != null && release != id) ||
+          decoded['schemaVersion'] != 2 ||
+          model is! String ||
+          !ZoneRelease.supportedModels.contains(model) ||
+          decoded['coverage'] != 'inside' ||
+          decoded['implicit'] != false ||
+          zone is! int ||
+          radiance is! num ||
+          !radiance.isFinite ||
+          radiance < 0 ||
+          r is! num ||
+          !r.isFinite ||
+          r < 0 ||
+          sqm is! num ||
+          !sqm.isFinite) {
+        throw invalid;
+      }
+      final ZoneRelease identity =
+          ZoneRelease(id: id, schemaVersion: 2, modelVersion: model);
+      if (zone < 1 || zone > identity.maxZone) throw invalid;
+      return ZoneData(
+        astrZone: zone,
+        ratio: radiance.toDouble(),
+        sqm: sqm.toDouble(),
+        r: r.toDouble(),
+        release: identity,
+      );
+    } on TimeoutException {
+      throw const ZoneUnavailable(ZoneFailureReason.timeout);
+    } on FormatException {
+      throw invalid;
+    } on http.ClientException {
       throw const ZoneUnavailable(ZoneFailureReason.offline);
     }
   }

@@ -115,6 +115,35 @@ docs/data/*
 !docs/data/barycentre-offset-bound.json
 !docs/data/ephemeris-centre-candidates.json
 
+# Phase 14 evidence and release manifests. Raw zone data remains ignored.
+!docs/data/zones/
+docs/data/zones/*
+!docs/data/zones/scale-sources.json
+!docs/data/zones/schema-2-contract.json
+!docs/data/zones/free-tier-budget.json
+!docs/data/zones/ground-snapshot.json
+!docs/data/zones/ground-readings.csv
+!docs/data/zones/reference-locations.json
+!docs/data/zones/failure-investigation.json
+!docs/data/zones/ground-inputs.csv
+!docs/data/zones/natural-inputs.json
+!docs/data/zones/reference-atmosphere.json
+!docs/data/zones/ground-treated.csv
+!docs/data/zones/regions.json
+!docs/data/zones/feasibility.json
+!docs/data/zones/legacy-baseline.json
+!docs/data/zones/preregistration.json
+!docs/data/zones/calibration-report.json
+!docs/data/zones/comparator-benchmark.json
+!docs/data/zones/build-pilot.json
+!docs/data/zones/d1-r2-comparison.json
+!docs/data/zones/recheck-25.json
+!docs/data/zones/rehearsal.json
+!docs/data/zones/d1-retirement.json
+!docs/data/zones/releases/
+docs/data/zones/releases/*
+!docs/data/zones/releases/*.json
+
 
 # Documentation files to exclude (keep these if you want to exclude them)
 # CODE_OF_CONDUCT.md

@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'zone_release.dart';
+
 /// Represents light pollution data for a specific H3 zone.
 ///
 /// Contains transitional legacy data used by the UI:
@@ -30,6 +32,9 @@ class ZoneData {
     this.isStale = false,
     this.fetchedAt,
     this.persistenceFailed = false,
+    this.release,
+    this.r,
+    this.implicit = false,
   });
 
   /// Parses a 12-byte binary buffer into a [ZoneData] instance.
@@ -103,10 +108,19 @@ class ZoneData {
   final bool isStale;
   final DateTime? fetchedAt;
   final bool persistenceFailed;
+  final ZoneRelease? release;
 
-  bool get isValid => astrZone >= 1 && astrZone <= 9 &&
-      ratio.isFinite && ratio >= 0 && sqm.isFinite && sqm > 0;
+  /// Artificial-to-natural zenith brightness when supplied by the release.
+  final double? r;
+  final bool implicit;
 
+  bool get isValid =>
+      astrZone >= 1 &&
+      astrZone <= (release?.maxZone ?? 9) &&
+      ratio.isFinite &&
+      ratio >= 0 &&
+      sqm.isFinite &&
+      sqm > 0;
 
   /// Creates a copy of this ZoneData with optional field overrides.
   ZoneData copyWith({
@@ -116,6 +130,9 @@ class ZoneData {
     bool? isStale,
     DateTime? fetchedAt,
     bool? persistenceFailed,
+    ZoneRelease? release,
+    double? r,
+    bool? implicit,
   }) {
     return ZoneData(
       astrZone: astrZone ?? this.astrZone,
@@ -124,6 +141,9 @@ class ZoneData {
       isStale: isStale ?? this.isStale,
       fetchedAt: fetchedAt ?? this.fetchedAt,
       persistenceFailed: persistenceFailed ?? this.persistenceFailed,
+      release: release ?? this.release,
+      r: r ?? this.r,
+      implicit: implicit ?? this.implicit,
     );
   }
 
@@ -134,14 +154,18 @@ class ZoneData {
     return other is ZoneData &&
         other.astrZone == astrZone &&
         other.ratio == ratio &&
-        other.sqm == sqm;
+        other.sqm == sqm &&
+        other.release == release &&
+        other.r == r &&
+        other.implicit == implicit;
   }
 
   @override
-  int get hashCode => Object.hash(astrZone, ratio, sqm);
+  int get hashCode => Object.hash(astrZone, ratio, sqm, release, r, implicit);
 
   @override
   String toString() {
-    return 'ZoneData(astrZone: $astrZone, ratio: $ratio, sqm: $sqm)';
+    return 'ZoneData(astrZone: $astrZone, ratio: $ratio, sqm: $sqm, '
+        'release: $release, r: $r, implicit: $implicit)';
   }
 }
