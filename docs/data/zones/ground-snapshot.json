@@ -1,0 +1,175 @@
+{
+  "sources": [
+    {
+      "id": "globe-at-night-sqm",
+      "licence": {
+        "name": "CC BY 4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "source": "https://globeatnight.org/maps-data/",
+        "quote": "Globe at Night data is made available under a Creative Commons Attribution 4.0 International License.",
+        "checkedOn": "2026-12-09"
+      },
+      "files": [
+        {
+          "name": "GaN2023.csv",
+          "url": "https://globeatnight.org/documents/661/GaN2023.csv",
+          "year": 2023,
+          "bytes": 4164884,
+          "sha256": "cc4d2b0a8dcd69df0bcfafde84241bfd1751cb36e0ba88f2dfd40ccb677ba29f",
+          "retrievedAt": "2026-12-09T11:47:35.776670+00:00",
+          "columns": [
+            "ID",
+            "ObsType",
+            "Latitude",
+            "Longitude",
+            "Elevation(m)",
+            "LocalDate",
+            "LocalTime",
+            "UTDate",
+            "UTTime",
+            "LimitingMag",
+            "SQMReading",
+            "SQMSerial",
+            "CloudCover",
+            "Constellation",
+            "SkyComment",
+            "LocationComment",
+            "Country"
+          ]
+        },
+        {
+          "name": "GaN2024.csv",
+          "url": "https://globeatnight.org/documents/926/GaN2024.csv",
+          "year": 2024,
+          "bytes": 2784143,
+          "sha256": "e9ba5e2385f9c045f7aa744295dea155e17b1552df5568bbd3d26a23f83a0bb4",
+          "retrievedAt": "2026-12-09T11:47:59.586520+00:00",
+          "columns": [
+            "ID",
+            "ObsType",
+            "Latitude",
+            "Longitude",
+            "Elevation(m)",
+            "LocalDate",
+            "LocalTime",
+            "UTDate",
+            "UTTime",
+            "LimitingMag",
+            "SQMReading",
+            "SQMSerial",
+            "CloudCover",
+            "Constellation",
+            "SkyComment",
+            "LocationComment",
+            "Country"
+          ]
+        },
+        {
+          "name": "GaN2025.csv",
+          "url": "https://globeatnight.org/documents/1190/GaN2025.csv",
+          "year": 2025,
+          "bytes": 2945670,
+          "sha256": "d3def5b7c88ba5e7766ba2327c78fe4fdc830a70cd3c71af821639efef93b2af",
+          "retrievedAt": "2026-12-09T11:48:22.012667+00:00",
+          "columns": [
+            "ID",
+            "ObsType",
+            "Latitude",
+            "Longitude",
+            "Elevation(m)",
+            "LocalDate",
+            "LocalTime",
+            "UTDate",
+            "UTTime",
+            "LimitingMag",
+            "SQMReading",
+            "SQMSerial",
+            "CloudCover",
+            "Constellation",
+            "SkyComment",
+            "LocationComment",
+            "Country"
+          ]
+        }
+      ]
+    }
+  ],
+  "attribution": "Globe at Night, NSF NOIRLab, CC BY 4.0. Astr filtered the published observations.",
+  "sourceDecision": {
+    "selected": "gan-sqm-tess",
+    "tessW": "Comparison only. No in-window TESS-W file with verified file-level licensing and matching station metadata was established for this snapshot, so none is included."
+  },
+  "window": {
+    "start": "2023-01-01",
+    "end": "2025-06-30",
+    "timeZone": "UTC"
+  },
+  "filters": [
+    {
+      "name": "plausibleSqm",
+      "rule": "Finite SQM from 14 to 23 mag/arcsec².",
+      "countAfter": 5738
+    },
+    {
+      "name": "timeWindow",
+      "rule": "Valid UTC timestamp within the inclusive observation-date window.",
+      "countAfter": 4452
+    },
+    {
+      "name": "sun",
+      "rule": "Sun altitude at or below -18.5°.",
+      "countAfter": 3179
+    },
+    {
+      "name": "moon",
+      "rule": "Moon altitude at or below -1°.",
+      "countAfter": 2740
+    },
+    {
+      "name": "clouds",
+      "rule": "Clear as reported by the observer.",
+      "countAfter": 2212
+    },
+    {
+      "name": "coordinates",
+      "rule": "Finite and in range, excluding (0, 0) and rows explicitly marked as water when provided. Invalid coordinates are attributed here at the first geometry check so altitude is never computed for them.",
+      "countAfter": 2110
+    },
+    {
+      "name": "duplicates",
+      "rule": "Exact normalized duplicate observations only. Conflicting repeat IDs are errors.",
+      "countAfter": 2099
+    }
+  ],
+  "csv": {
+    "path": "docs/data/zones/ground-readings.csv",
+    "sha256": "e821ad361ba23121f19cd3137afcae226813c763c6cf76a0754f4619302956e3",
+    "rows": 2099,
+    "columns": [
+      "source",
+      "readingId",
+      "utc",
+      "lat",
+      "lon",
+      "sqm",
+      "instrument",
+      "cloudField",
+      "limitingMag",
+      "sunAlt",
+      "moonAlt",
+      "h3",
+      "insideVnlCoverage"
+    ]
+  },
+  "ephemerisAccuracy": "Screening altitudes checked at 10 independent airless JPL Horizons reference locations and times for both Sun and Moon, with a tolerance of 0.5 degrees.",
+  "createdOn": "2026-12-09",
+  "reuse": {
+    "phase": "14.1",
+    "decisions": [
+      "D-28",
+      "D-29"
+    ],
+    "joinKey": "readingId",
+    "naturalInputs": "docs/data/zones/ground-inputs.csv (plan 06)"
+  }
+}
