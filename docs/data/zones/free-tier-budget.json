@@ -1,0 +1,100 @@
+{
+  "retrievedOn": "2026-12-09",
+  "limits": {
+    "workersRequestsPerDay": {
+      "value": 100000,
+      "source": "https://developers.cloudflare.com/workers/platform/limits/#account-plan-limits",
+      "evidence": "Workers Free: 100,000/day"
+    },
+    "workersCpuMsPerRequest": {
+      "value": 10,
+      "source": "https://developers.cloudflare.com/workers/platform/limits/#cpu-time",
+      "evidence": "HTTP request: 10 ms"
+    },
+    "workersUncompressedBytes": {
+      "value": 67108864,
+      "source": "https://developers.cloudflare.com/workers/platform/limits/#worker-size",
+      "evidence": "Worker size (uncompressed): 64 MiB"
+    },
+    "r2ClassAPerMonth": {
+      "value": 1000000,
+      "source": "https://developers.cloudflare.com/r2/pricing/#free-tier",
+      "evidence": "Class A: 1 million requests/month"
+    },
+    "r2ClassBPerMonth": {
+      "value": 10000000,
+      "source": "https://developers.cloudflare.com/r2/pricing/#free-tier",
+      "evidence": "Class B: 10 million requests/month"
+    },
+    "r2StorageGB": {
+      "value": 10,
+      "source": "https://developers.cloudflare.com/r2/pricing/#free-tier",
+      "evidence": "Standard storage: 10 GB-month"
+    }
+  },
+  "sources": {
+    "workersPricing": "https://developers.cloudflare.com/workers/platform/pricing/",
+    "r2Pricing": "https://developers.cloudflare.com/r2/pricing/#free-tier"
+  },
+  "releaseSizes": {
+    "legacyZoneBytes": 750570756,
+    "indexBytesPerLegacySizedRelease": 293192,
+    "crcBytesPerLegacySizedRelease": 146596,
+    "retainedLegacySizedIndexAndCrcBytes": 879576,
+    "coverageMaskBytes": null,
+    "selectedReleaseBytes": null
+  },
+  "expectedVolume": {
+    "status": "proposal",
+    "lookupRequestsPerDay": 10000,
+    "classBPerLookupBeforeMeasurement": 2,
+    "reason": "Budget one uncached lookup per newly requested place and release. Actual adoption and cache misses have not been measured."
+  },
+  "stepBudgets": {
+    "rangeBillingMeasurement": {
+      "workerRequests": 0,
+      "classB": 50
+    },
+    "d1R2Sample": {
+      "workerRequests": 500,
+      "d1Rows": 225,
+      "classB": 226,
+      "classBDeferredBound": 500
+    },
+    "uploadAndVerify": {
+      "classA": 14,
+      "classB": 2,
+      "multipartPartMiB": 64
+    },
+    "activationRehearsal": {
+      "workerRequests": 150,
+      "classB": 120,
+      "classBDeferredBound": 300,
+      "deploys": 3
+    },
+    "d1Retirement": {
+      "workerRequests": 10,
+      "classBDeferredBound": 20
+    }
+  },
+  "monthlyEstimate": {
+    "workerRequestsOnAllStepsDay": 10660,
+    "workerRequests31Days": 310660,
+    "classA": 14,
+    "classB": 620872,
+    "steadyStateStorageGB": 1.501141512
+  },
+  "headroom": {
+    "workerRequestsPerDay": 89340,
+    "r2ClassA": 999986,
+    "r2ClassB": 9379128,
+    "r2StorageGB": 8.498858
+  },
+  "bundleVerification": "Use Wrangler dry-run Total Upload (uncompressed). Cloudflare lists no compressed-size cap. Include coverage metadata and all retained indexes and CRCs. Rebudget from the build pilot before activation.",
+  "blockRecords": 1024,
+  "edgeCache": false,
+  "edgeCacheReason": "The pilot keeps a single pinned ranged object read. The R2 Cache API requires a custom domain and isn't part of this budget.",
+  "rangeBilling": {
+    "status": "not-measured"
+  }
+}
