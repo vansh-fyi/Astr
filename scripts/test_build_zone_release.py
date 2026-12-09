@@ -2,11 +2,20 @@
 
 Synthetic rasters keep the production geometry rules (aligned stride blocks, H3 res-8 centres,
 half-open tile cores) at a small scale. Reference values come from paths the builder does not use:
-a full-grid direct correlation, the station path in zone_legacy_recipe.py, and the station radial
-profiles in zone_profiles.py.
+a full-grid direct correlation, the station path in zone_legacy_recipe.py, the station radial
+profiles in zone_profiles.py, and a brute-force footprint reference (every raster pixel assigned to
+the H3 cell holding its centre) written here from the rule's definition.
+
+Footprint rule (direct term of the legacy release field, 14-15 revision): the area-weighted mean of
+max(v, 0) over the native pixels whose centres lie in the cell, weight sin(north) - sin(south) of the
+pixel row, float64 sums in ascending (row, column) order, float32 result; a cell holding no pixel
+centre uses the pixel holding its H3 centre.
 """
 
+from collections import defaultdict
+import dataclasses
 import hashlib
+import math
 from pathlib import Path
 import shutil
 import tempfile
@@ -29,7 +38,49 @@ except ModuleNotFoundError:
     builder = None
 
 SMALL = {"fraction": 0.06, "L_km": 20, "d0_km": 10, "beta": 2.5, "rmaxKm": 6}
+DARK_SCATTER = {**SMALL, "fraction": 0.0}
 PIXEL = 1 / 120
+FINE = 1 / 240
+
+
+def footprints(shape, left, top, pixel, cols=None):
+    """Brute force: H3 res-8 cell -> [(row, col)] of every pixel whose centre lies in it."""
+    members = defaultdict(list)
+    columns = range(shape[1]) if cols is None else cols
+    for row in range(shape[0]):
+        lat = top + (row + 0.5) * -pixel
+        for col in columns:
+            lon = left + (col + 0.5) * pixel
+            members[h3.str_to_int(h3.latlng_to_cell(lat, lon, 8))].append((row, col))
+    return members
+
+
+def centre_pixel(cell, left, top, pixel):
+    lat, lon = h3.cell_to_latlng(h3.int_to_str(cell) if isinstance(cell, int) else cell)
+    return math.floor((lat - top) / -pixel), math.floor((lon - left) / pixel)
+
+
+def reference_direct(data, members, left, top, pixel, cell):
+    """The footprint rule written out: area-weighted mean over member pixels, else the centre pixel."""
+    pixels = members.get(cell, [])
+    if not pixels:
+        row, col = centre_pixel(cell, left, top, pixel)
+        return np.float32(max(float(data[row, col]), 0.0))
+    total = weight = 0.0
+    for row, col in sorted(pixels):
+        w = math.sin(math.radians(top + row * -pixel)) - math.sin(math.radians(top + (row + 1) * -pixel))
+        total += max(float(data[row, col]), 0.0) * w
+        weight += w
+    return np.float32(total / weight)
+
+
+def choose_cell(members, left, top, pixel, lat_range, lon_range, minimum=3, condition=None):
+    """First cell in the box with enough member pixels that holds its own centre pixel."""
+    for cell in sorted(map(h3.str_to_int, cells_in(lat_range[0], lat_range[1], lon_range[0], lon_range[1]))):
+        pixels = members.get(cell, [])
+        if len(pixels) >= minimum and centre_pixel(cell, left, top, pixel) in pixels and (condition is None or condition(cell, pixels)):
+            return cell, pixels
+    raise AssertionError("no suitable test cell")
 
 
 def write_raster(directory, data, left, top, pixel=PIXEL, nodata=None):
@@ -78,26 +129,180 @@ class BuilderTest(unittest.TestCase):
 
     # Field and chain physics -------------------------------------------------------------
 
-    def test_legacy_chain_stores_ratio_of_direct_plus_scatter_with_ladder_zones(self):
-        data = town()
-        path = write_raster(self.dir, data, 10.0, 45.0)
+    def test_legacy_chain_stores_ratio_of_footprint_mean_plus_scatter_with_ladder_zones(self):
+        data = town(160, 30.0, (80, 80), 9.0)
+        left, top = 10.0, 45.0
+        path = write_raster(self.dir, data, left, top, pixel=FINE)
         config = make_config(path)
         _, out = self.build(config)
         records = open_records(out)
         self.assertGreater(len(records), 50)
+        members = footprints(data.shape, left, top, FINE)
         recipe = Recipe.from_parameters(SMALL, 2, 1.85)
         scatter = correlate(coarse_means(data, 2), recipe.kernel64(), mode="constant", cval=0.0)
         with rasterio.open(path) as raster:
             grid = Grid.from_raster(raster, 2)
+        differs = 0
         for record in records:
-            lat, lon = h3.cell_to_latlng(h3.int_to_str(int(record["h3"])))
-            row, col = grid.pixel_of(lat, lon)
+            cell = int(record["h3"])
+            row, col = grid.pixel_of(*h3.cell_to_latlng(h3.int_to_str(cell)))
             cy, cx = grid.coarse_of(row, col)
-            radiance = np.float32(data[row, col]) + np.float32(scatter[cy, cx])
-            self.assertEqual(record["radiance"], radiance)
+            direct = reference_direct(data, members, left, top, FINE, cell)
+            differs += direct != np.float32(data[row, col])
+            radiance = direct + np.float32(max(scatter[cy, cx], 0.0))
+            self.assertEqual(record["radiance"], radiance, h3.int_to_str(cell))
             self.assertEqual(record["r"], np.float32(astr_zone.legacy_ratio_from_radiance(float(radiance))))
             self.assertEqual(int(record["zone"]), astr_zone.zone_from_ratio(float(record["r"])))
             self.assertGreaterEqual(record["r"], np.float32(0.32))
+        self.assertGreater(differs, len(records) // 2, "the town must exercise footprints that differ from the centre pixel")
+
+    # Footprint direct term ----------------------------------------------------------------
+
+    def test_zero_centre_pixel_with_bright_pixels_in_its_footprint_is_not_dark(self):
+        data = np.zeros((96, 96), dtype=np.float32)
+        left, top = 10.0, 45.2
+        members = footprints(data.shape, left, top, FINE)
+        cell, pixels = choose_cell(members, left, top, FINE, (45.05, 45.15), (10.1, 10.3))
+        for row, col in pixels:
+            data[row, col] = 2.0
+        data[centre_pixel(cell, left, top, FINE)] = 0.0
+        path = write_raster(self.dir, data, left, top, pixel=FINE)
+        _, out = self.build(make_config(path, parameters=DARK_SCATTER))
+        records = {int(r["h3"]): r for r in open_records(out)}
+        self.assertIn(cell, records, "a cell whose footprint is lit must not be served as implicit Zone 1")
+        expected = reference_direct(data, members, left, top, FINE, cell)
+        self.assertGreater(expected, np.float32(threshold_radiance(0.32)))
+        self.assertEqual(records[cell]["radiance"], expected)
+        self.assertEqual(records[cell]["r"], ratio32(expected))
+
+    def test_uniform_field_is_unchanged_by_the_footprint_mean(self):
+        data = np.full((96, 96), 1.5, dtype=np.float32)
+        left, top = 10.0, 45.2
+        path = write_raster(self.dir, data, left, top, pixel=FINE)
+        config = make_config(path)
+        _, out = self.build(config, name="footprint")
+        recipe = Recipe.from_parameters(SMALL, 2, 1.85)
+        scatter = correlate(coarse_means(data, 2), recipe.kernel64(), mode="constant", cval=0.0)
+        with rasterio.open(path) as raster:
+            grid = Grid.from_raster(raster, 2)
+        records = open_records(out)
+        self.assertGreater(len(records), 100)
+        for record in records:
+            row, col = grid.pixel_of(*h3.cell_to_latlng(h3.int_to_str(int(record["h3"]))))
+            self.assertEqual(record["radiance"], np.float32(1.5) + np.float32(scatter[grid.coarse_of(row, col)]))
+        self.assertTrue(hasattr(config, "direct"), "BuildConfig has no direct-term rule")
+        _, centre = self.build(dataclasses.replace(config, direct="centre-pixel"), name="centre")
+        self.assertEqual(out.read_bytes(), centre.read_bytes())
+
+    def test_threshold_holds_after_footprint_mean_and_float32_serialization(self):
+        data = np.zeros((96, 96), dtype=np.float32)
+        left, top = 0.0, 10.5
+        members = footprints(data.shape, left, top, FINE)
+        threshold = np.float32(threshold_radiance(0.32))
+        at, at_pixels = choose_cell(members, left, top, FINE, (10.3, 10.36), (0.05, 0.2))
+        below, below_pixels = choose_cell(members, left, top, FINE, (10.3, 10.36), (0.25, 0.38))
+        for pixels, value in ((at_pixels, threshold), (below_pixels, np.nextafter(threshold, np.float32(0)))):
+            for row, col in pixels:
+                data[row, col] = value
+        path = write_raster(self.dir, data, left, top, pixel=FINE)
+        _, out = self.build(make_config(path, parameters=DARK_SCATTER))
+        records = {int(r["h3"]): r for r in open_records(out)}
+        self.assertIn(at, records)
+        self.assertNotIn(below, records)
+        self.assertEqual(records[at]["radiance"], threshold)
+        self.assertEqual(records[at]["r"], ratio32(threshold))
+
+    def test_cell_without_a_pixel_centre_uses_its_centre_pixel(self):
+        rng = np.random.default_rng(140)
+        data = rng.uniform(0.5, 6.0, (48, 48)).astype(np.float32)
+        left, top = 20.0, 10.3
+        path = write_raster(self.dir, data, left, top)
+        _, out = self.build(make_config(path, parameters=DARK_SCATTER, lat=(9.95, 10.25)))
+        members = footprints(data.shape, left, top, PIXEL)
+        empty = multi = 0
+        for record in open_records(out):
+            cell = int(record["h3"])
+            row, col = centre_pixel(cell, left, top, PIXEL)
+            if not 2 <= row < 46 or not 2 <= col < 46:
+                continue
+            expected = reference_direct(data, members, left, top, PIXEL, cell)
+            self.assertEqual(record["radiance"], expected, h3.int_to_str(cell))
+            empty += not members.get(cell)
+            multi += len(members.get(cell, [])) > 1 and expected != data[row, col]
+        self.assertGreater(empty, 0, "no cell without a pixel centre was exercised")
+        self.assertGreater(multi, 0, "no multi-pixel footprint was exercised")
+
+    def test_footprint_reaches_across_block_and_tile_boundaries(self):
+        data = np.zeros((96, 96), dtype=np.float32)
+        left, top = 10.0, 45.2
+        members = footprints(data.shape, left, top, FINE)
+
+        def outside_centre_block(cell, pixels):
+            row, col = centre_pixel(cell, left, top, FINE)
+            return sum((r // 6, c // 6) != (row // 6, col // 6) for r, c in pixels) >= 2
+
+        cell, pixels = choose_cell(members, left, top, FINE, (44.98, 45.15), (10.02, 10.35), condition=outside_centre_block)
+        crow, ccol = centre_pixel(cell, left, top, FINE)
+        for row, col in pixels:
+            if (row // 6, col // 6) != (crow // 6, ccol // 6):
+                data[row, col] = 9.0
+        path = write_raster(self.dir, data, left, top, pixel=FINE)
+        _, small = self.build(make_config(path, parameters=DARK_SCATTER, tile=3), name="tile3")
+        _, large = self.build(make_config(path, parameters=DARK_SCATTER, tile=50), name="tile50")
+        records = {int(r["h3"]): r for r in open_records(small)}
+        self.assertIn(cell, records, "a footprint lit only outside the centre's 6-pixel tile core must still count")
+        self.assertEqual(records[cell]["radiance"], reference_direct(data, members, left, top, FINE, cell))
+        self.assertEqual(small.read_bytes(), large.read_bytes())
+
+    def test_raster_edge_footprint_uses_only_pixels_inside_the_raster(self):
+        left, top = 10.0, 45.0
+        y, x = np.mgrid[0:48, 0:96]
+        data = (1.0 + 0.2 * x + 0.5 * y).astype(np.float32)
+        path = write_raster(self.dir, data, left, top, pixel=FINE)
+        _, out = self.build(make_config(path, parameters=DARK_SCATTER, lat=(44.9, 45.0)))
+        members = footprints(data.shape, left, top, FINE)
+        edge = []
+        for record in open_records(out):
+            cell = int(record["h3"])
+            if any(lat > top for lat, _ in h3.cell_to_boundary(h3.int_to_str(cell))) and members.get(cell):
+                edge.append(cell)
+                self.assertEqual(record["radiance"], reference_direct(data, members, left, top, FINE, cell))
+        self.assertTrue(edge, "no cell straddles the raster's north edge")
+
+    def test_antimeridian_footprint_wraps_and_ignores_the_duplicate_column(self):
+        rng = np.random.default_rng(15)
+        width = 86401
+        data = np.zeros((24, width), dtype=np.float32)
+        data[:, :60] = rng.lognormal(0, 1, (24, 60))
+        data[:, 86340:86400] = rng.lognormal(0, 1, (24, 60))
+        data[:, 86400] = 1000.0
+        left, top = -180.0 - FINE / 2, 0.05
+        path = write_raster(self.dir, data, left, top, pixel=FINE)
+        config = make_config(path, parameters=DARK_SCATTER, lat=(-0.03, 0.03), tile=600, stride=12, pixel_km=5.55)
+        _, out = self.build(config)
+        columns = list(range(0, 70)) + list(range(86330, 86400))
+        members = footprints(data.shape, left, top, FINE, cols=columns)
+        both = 0
+        records = open_records(out)
+        self.assertGreater(len(records), 20)
+        for record in records:
+            cell = int(record["h3"])
+            self.assertEqual(record["radiance"], reference_direct(data, members, left, top, FINE, cell), h3.int_to_str(cell))
+            cols = {c for _, c in members.get(cell, [])}
+            both += bool(cols) and min(cols) < 60 and max(cols) >= 86340
+        self.assertGreater(both, 0, "no footprint spans the antimeridian")
+
+    def test_release_field_has_its_own_fingerprint(self):
+        path = write_raster(self.dir, town(48), 10.0, 45.0)
+        config = make_config(path, tile=6)
+        self.assertEqual(config.describe()["field"]["id"], "legacy-scatter-footprint-v2")
+        self.assertNotEqual(builder.ALGORITHM_VERSION, "astr-release-builder-1")
+        self.assertTrue(hasattr(config, "direct"), "BuildConfig has no direct-term rule")
+        centre = dataclasses.replace(config, direct="centre-pixel")
+        self.assertNotEqual(config.fingerprint(), centre.fingerprint())
+        builder.build(centre, self.dir / "run")
+        with self.assertRaises(builder.BuildError):
+            builder.build(config, self.dir / "run")
 
     def test_calibrated_field_matches_station_profile_within_one_percent(self):
         data = np.zeros((240, 240), dtype=np.float32)
@@ -131,25 +336,6 @@ class BuilderTest(unittest.TestCase):
             self.assertTrue(report["ok"], report)
             stored[edge] = keys_of(out)
         self.assertTrue(stored[0.32] < stored[0.08])
-
-    def test_exact_threshold_survives_float32_serialization(self):
-        data = np.zeros((60, 60), dtype=np.float32)
-        path = write_raster(self.dir, data, 0.0, 10.5)
-        threshold = np.float32(threshold_radiance(0.32))
-        cells = sorted(cells_in(10.3, 10.4, 0.1, 0.4))
-        with rasterio.open(path) as raster:
-            grid = Grid.from_raster(raster, 2)
-        at, below = cells[0], cells[-1]
-        for cell, value in ((at, threshold), (below, np.nextafter(threshold, np.float32(0)))):
-            row, col = grid.pixel_of(*h3.cell_to_latlng(cell))
-            data[row, col] = value
-        path = write_raster(self.dir, data, 0.0, 10.5)
-        config = make_config(path, parameters={**SMALL, "fraction": 0.0})
-        _, out = self.build(config)
-        keys = keys_of(out)
-        self.assertIn(h3.str_to_int(at), keys)
-        self.assertNotIn(h3.str_to_int(below), keys)
-        self.assertEqual(open_records(out)["r"][0], ratio32(threshold))
 
     # Enumeration and coverage --------------------------------------------------------------
 
@@ -198,6 +384,8 @@ class BuilderTest(unittest.TestCase):
         with rasterio.open(write_raster(self.dir, data, 10.0, 45.0)) as raster:
             row, col = Grid.from_raster(raster, 2).pixel_of(*h3.cell_to_latlng(cell))
         data[row, col] = 5.0
+        for member in footprints(data.shape, 10.0, 45.0, PIXEL, cols=range(col - 3, col + 4)).get(h3.str_to_int(cell), []):
+            data[member] = 5.0
         path = write_raster(self.dir, data, 10.0, 45.0)
         _, out = self.build(make_config(path, parameters={**SMALL, "fraction": 0.0}))
         self.assertIn(h3.str_to_int(cell), keys_of(out))
