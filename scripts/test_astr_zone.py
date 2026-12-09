@@ -8,6 +8,8 @@ import json
 import math
 import sys
 import unittest
+from bisect import bisect_right
+from decimal import Decimal
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -91,6 +93,45 @@ class ZoneScaleTest(unittest.TestCase):
             ladder = az.zone_from_ratio(az.legacy_ratio_from_radiance(radiance))
             self.assertLessEqual(abs(legacy - ladder), 1, radiance)
             radiance *= 1.001
+
+
+class ZoneScaleSourcesTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        source_path = Path(__file__).resolve().parents[1] / "docs/data/zones/scale-sources.json"
+        cls.sources = json.loads(source_path.read_text(encoding="utf-8"))
+        cls.atlas = cls.sources["falchi2016"]
+
+    def test_reference_and_published_edges(self):
+        natural = self.atlas["naturalBrightness"]
+        self.assertEqual(natural["ucdPerM2"], az.NATURAL_UCD_PER_M2)
+        self.assertEqual(natural["magPerArcsec2"], az.REFERENCE_SQM)
+
+        rows = self.atlas["classes"]
+        self.assertEqual(len(rows), 14)
+        for left, right in zip(rows, rows[1:]):
+            self.assertEqual(left["upperRatioPrinted"], right["lowerRatioPrinted"])
+            self.assertEqual(float(right["lowerRatioPrinted"]), right["lowerRatio"])
+
+        published = [
+            Decimal(row["lowerRatioPrinted"])
+            for row in rows
+            if row["lowerRatio"] is not None and row["lowerRatio"] >= az.FIRST_EDGE
+        ]
+        self.assertEqual(len(published), az.ZONE_COUNT - 1)
+        for actual, edge in zip(az.EDGES, published, strict=True):
+            self.assertEqual(Decimal(str(actual)).quantize(edge), edge)
+
+    def test_proposed_profile_splits_only_the_existing_darkest_zone(self):
+        proposal = self.sources["tenZoneProposal"]
+        edge = proposal["additionalEdge"]
+        self.assertEqual(proposal["status"], "pending held-out validation")
+        self.assertEqual(edge, self.atlas["classes"][4]["lowerRatio"])
+        self.assertEqual(proposal["edges"], [edge, *az.EDGES])
+        self.assertEqual(bisect_right(proposal["edges"], math.nextafter(edge, 0.0)) + 1, 1)
+        self.assertEqual(bisect_right(proposal["edges"], edge) + 1, 2)
+        self.assertEqual(bisect_right(proposal["edges"], az.FIRST_EDGE) + 1, 3)
+        self.assertEqual(az.zone_from_ratio(edge), 1)
 
 
 if __name__ == "__main__":

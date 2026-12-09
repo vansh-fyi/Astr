@@ -1,0 +1,251 @@
+{
+  "falchi2016": {
+    "citation": "Falchi F, Cinzano P, Duriscoe D, et al. The new world atlas of artificial night sky brightness. Science Advances 2(6), e1600377 (2016).",
+    "doi": "10.1126/sciadv.1600377",
+    "url": "https://doi.org/10.1126/sciadv.1600377",
+    "location": "Table 1 for the class intervals and colours. Results for the interpretations.",
+    "licence": "CC BY-NC 4.0. Definitions and comparison only.",
+    "retrievedOn": "2026-12-09",
+    "naturalBrightness": {
+      "ucdPerM2": 174,
+      "magPerArcsec2": 22.0,
+      "quote": "assumed to be 174 μcd/m²"
+    },
+    "classes": [
+      {
+        "lowerRatio": null,
+        "upperRatio": 0.01,
+        "lowerRatioPrinted": null,
+        "upperRatioPrinted": "0.01",
+        "colour": "Black",
+        "meaning": "Pristine criterion for the atlas, below 1% additional zenith brightness."
+      },
+      {
+        "lowerRatio": 0.01,
+        "upperRatio": 0.02,
+        "lowerRatioPrinted": "0.01",
+        "upperRatioPrinted": "0.02",
+        "colour": "Dark gray",
+        "meaning": "Further increases merit attention to protect the site."
+      },
+      {
+        "lowerRatio": 0.02,
+        "upperRatio": 0.04,
+        "lowerRatioPrinted": "0.02",
+        "upperRatioPrinted": "0.04",
+        "colour": "Gray",
+        "meaning": null
+      },
+      {
+        "lowerRatio": 0.04,
+        "upperRatio": 0.08,
+        "lowerRatioPrinted": "0.04",
+        "upperRatioPrinted": "0.08",
+        "colour": "Dark blue",
+        "meaning": null
+      },
+      {
+        "lowerRatio": 0.08,
+        "upperRatio": 0.16,
+        "lowerRatioPrinted": "0.08",
+        "upperRatioPrinted": "0.16",
+        "colour": "Blue",
+        "meaning": "Approximate astronomical light-pollution threshold."
+      },
+      {
+        "lowerRatio": 0.16,
+        "upperRatio": 0.32,
+        "lowerRatioPrinted": "0.16",
+        "upperRatioPrinted": "0.32",
+        "colour": "Light blue",
+        "meaning": null
+      },
+      {
+        "lowerRatio": 0.32,
+        "upperRatio": 0.64,
+        "lowerRatioPrinted": "0.32",
+        "upperRatioPrinted": "0.64",
+        "colour": "Dark green",
+        "meaning": null
+      },
+      {
+        "lowerRatio": 0.64,
+        "upperRatio": 1.28,
+        "lowerRatioPrinted": "0.64",
+        "upperRatioPrinted": "1.28",
+        "colour": "Green",
+        "meaning": null
+      },
+      {
+        "lowerRatio": 1.28,
+        "upperRatio": 2.56,
+        "lowerRatioPrinted": "1.28",
+        "upperRatioPrinted": "2.56",
+        "colour": "Yellow",
+        "meaning": "The fainter winter Milky Way is obscured under the atlas conditions."
+      },
+      {
+        "lowerRatio": 2.56,
+        "upperRatio": 5.12,
+        "lowerRatioPrinted": "2.56",
+        "upperRatioPrinted": "5.12",
+        "colour": "Orange",
+        "meaning": "The summer Milky Way is generally masked under the atlas conditions, with exceptions."
+      },
+      {
+        "lowerRatio": 5.12,
+        "upperRatio": 10.2,
+        "lowerRatioPrinted": "5.12",
+        "upperRatioPrinted": "10.2",
+        "colour": "Red",
+        "meaning": "The onset of mesopic vision and a comparison with the end of nautical twilight."
+      },
+      {
+        "lowerRatio": 10.2,
+        "upperRatio": 20.5,
+        "lowerRatioPrinted": "10.2",
+        "upperRatioPrinted": "20.5",
+        "colour": "Magenta",
+        "meaning": null
+      },
+      {
+        "lowerRatio": 20.5,
+        "upperRatio": 41.0,
+        "lowerRatioPrinted": "20.5",
+        "upperRatioPrinted": "41",
+        "colour": "Pink",
+        "meaning": null
+      },
+      {
+        "lowerRatio": 41.0,
+        "upperRatio": null,
+        "lowerRatioPrinted": "41",
+        "upperRatioPrinted": null,
+        "colour": "White",
+        "meaning": null
+      }
+    ]
+  },
+  "bortle": {
+    "status": "not used",
+    "source": "John E. Bortle, Introducing the Bortle Dark-Sky Scale, Sky & Telescope, February 2001",
+    "url": "https://www.skyandtelescope.org/wp-content/uploads/BortleDarkSkyScale.pdf",
+    "note": "Bortle describes visual conditions across the sky. The article provides no SQM boundaries for its nine classes."
+  },
+  "comparators": {
+    "lorenz": {
+      "url": "https://djlorenz.github.io/astronomy/lp/colors.html",
+      "note": "Artificial-to-natural zenith ratio with different class intervals."
+    },
+    "lightPollutionMap": {
+      "url": "https://www.lightpollutionmap.info/help.html",
+      "section": "Questions 22–23",
+      "note": "Sky Brightness models zenith brightness. VIIRS is upward radiance."
+    },
+    "unihedron": {
+      "url": "https://www.unihedron.com/projects/darksky/cd/SQM-LE/SQM-LE_Users_manual.pdf#page=14",
+      "section": "Equation 2.3",
+      "note": "Approximate conversion from sky brightness to naked-eye limiting magnitude."
+    }
+  },
+  "astrChoices": [
+    "The six Falchi classes below r = 0.32 are merged into Zone 1 for a simpler public scale.",
+    "The nine zones are an Astr presentation choice. Boundaries are lower-inclusive and retain the exact doubling sequence from r = 0.32."
+  ],
+  "mapping": [
+    {
+      "zone": 1,
+      "lowerRatio": 0.0,
+      "upperRatio": 0.32,
+      "falchiColours": [
+        "Black",
+        "Dark gray",
+        "Gray",
+        "Dark blue",
+        "Blue",
+        "Light blue"
+      ]
+    },
+    {
+      "zone": 2,
+      "lowerRatio": 0.32,
+      "upperRatio": 0.64,
+      "falchiColours": [
+        "Dark green"
+      ]
+    },
+    {
+      "zone": 3,
+      "lowerRatio": 0.64,
+      "upperRatio": 1.28,
+      "falchiColours": [
+        "Green"
+      ]
+    },
+    {
+      "zone": 4,
+      "lowerRatio": 1.28,
+      "upperRatio": 2.56,
+      "falchiColours": [
+        "Yellow"
+      ]
+    },
+    {
+      "zone": 5,
+      "lowerRatio": 2.56,
+      "upperRatio": 5.12,
+      "falchiColours": [
+        "Orange"
+      ]
+    },
+    {
+      "zone": 6,
+      "lowerRatio": 5.12,
+      "upperRatio": 10.24,
+      "falchiColours": [
+        "Red"
+      ]
+    },
+    {
+      "zone": 7,
+      "lowerRatio": 10.24,
+      "upperRatio": 20.48,
+      "falchiColours": [
+        "Magenta"
+      ]
+    },
+    {
+      "zone": 8,
+      "lowerRatio": 20.48,
+      "upperRatio": 40.96,
+      "falchiColours": [
+        "Pink"
+      ]
+    },
+    {
+      "zone": 9,
+      "lowerRatio": 40.96,
+      "upperRatio": null,
+      "falchiColours": [
+        "White"
+      ]
+    }
+  ],
+  "tenZoneProposal": {
+    "status": "pending held-out validation",
+    "additionalEdge": 0.08,
+    "edges": [
+      0.08,
+      0.32,
+      0.64,
+      1.28,
+      2.56,
+      5.12,
+      10.24,
+      20.48,
+      40.96
+    ],
+    "numbering": "The former Zone 1 splits into Zones 1 and 2. Former Zones 2–9 become Zones 3–10.",
+    "decisionPlan": "14-14"
+  }
+}
