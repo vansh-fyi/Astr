@@ -4032,5 +4032,17 @@
         "0.15": 5
       }
     }
-  ]
+  ],
+  "d18Decision": {
+    "option": "option-a",
+    "cutoff": 0.05,
+    "referenceAod550": 0.05,
+    "decidedOn": "2026-12-09",
+    "ownerReply": "Keep the clean-air 0.05 cutoff (Recommended)",
+    "sensitivityCutoffs": [
+      0.08,
+      0.1
+    ],
+    "missingPolicy": "Exclude from fit and keep labelled in the feasibility report."
+  }
 }
