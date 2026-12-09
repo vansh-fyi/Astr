@@ -379,6 +379,31 @@ def build_profiles(check=False):
     print(f"Profiles: {len(cells)} stations, {complete} with complete coverage, SHA-256 {digest}")
 
 
+def prepare_raster(source_sha256, determinism=False):
+    """Tile a registered VNL input. Reads no ground data and computes no candidate result, so it
+    calls no preregistration guard: D-03b governs candidate runs, not input preparation."""
+    from zone_profiles import prepare_tiled, require_free_space, tile_raster, verify_source, vnl_source
+
+    record = verify_source(vnl_source(source_sha256))
+    proof = prepare_tiled(record["gz"], record["tiled"], record["sha256"])
+    if determinism:
+        receipt = record["tiled"].with_suffix(".json")
+        rerun = record["tiled"].with_suffix(".rerun.tif")
+        require_free_space(record["tiled"].parent)
+        try:
+            rerun_sha = tile_raster(record["gz"], rerun)
+        finally:
+            rerun.unlink(missing_ok=True)
+        proof = {**proof, "determinismCheck": {"rerunSha256": rerun_sha,
+                                               "identical": rerun_sha == proof["derivedSha256"]}}
+        receipt.write_text(json.dumps(proof, indent=2) + "\n")
+        if not proof["determinismCheck"]["identical"]:
+            raise CalibrationError(f"Tiling {record['name']} is not deterministic: "
+                                   f"{proof['derivedSha256']} then {rerun_sha}")
+    print(f"Tiled VNL {record['year']}: {record['tiled'].name} SHA-256 {proof['derivedSha256']}")
+    return proof
+
+
 def request_candidate():
     commit = require_committed_prereg()
     document = json_file(PREREG)
@@ -390,11 +415,23 @@ def request_candidate():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("natural", "feasibility", "baseline", "validate-prereg", "profiles", "candidate"))
+    parser.add_argument("stage", choices=("natural", "feasibility", "baseline", "validate-prereg", "profiles",
+                                          "candidate", "prepare-raster"))
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--source-sha256", help="prepare-raster: gz SHA-256 of a registered VNL input")
+    parser.add_argument("--determinism", action="store_true",
+                        help="prepare-raster: convert twice and require identical SHA-256")
     args = parser.parse_args()
+    if args.stage != "prepare-raster" and (args.source_sha256 or args.determinism):
+        parser.error("--source-sha256 and --determinism apply only to prepare-raster")
     try:
-        if args.stage == "natural":
+        if args.stage == "prepare-raster":
+            if not args.source_sha256:
+                parser.error("prepare-raster requires --source-sha256")
+            if args.check:
+                parser.error("--check applies only to natural and profiles")
+            prepare_raster(args.source_sha256, args.determinism)
+        elif args.stage == "natural":
             natural(args.check)
         elif args.stage == "profiles":
             build_profiles(args.check)

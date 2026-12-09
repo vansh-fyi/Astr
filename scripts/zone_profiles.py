@@ -13,9 +13,63 @@ from zone_release_format import sha256_file
 
 EARTH_RADIUS_KM = 6371.0071809
 ROOT = Path(__file__).resolve().parents[1]
+# 2024 aliases. Other modules still import these names; plan 14-26 removes them once every
+# importer selects its input through VNL_SOURCES.
 VNL = ROOT / "VNL NPP 2024 Global Masked Data.tif.gz"
 TILED = ROOT / "data/zones/vnl/vnl-2024.tif"
 PROFILES = ROOT / "data/zones/calibration/profiles.npz"
+TILING_FREE_BYTES = 8 * 1024**3
+
+# D-02: the VNL input is selected by the SHA-256 of its compressed file. Paths are relative to
+# ROOT. An unknown hash, a wrong byte size or a wrong SHA-256 fails closed.
+VNL_SOURCES = {
+    "3ca90702b5fef27c7ece4e64c72537a08cebb251e31402157fa65d51bdf84971": {
+        "name": VNL.name, "bytes": 328_397_352, "year": 2024,
+        "gz": VNL.name, "tiled": "data/zones/vnl/vnl-2024.tif",
+    },
+    "55cdc85dab51a26b2806071c2efee49314d1d8bb235581df2b0a03574c95e3ab": {
+        "name": "VNL_npp_2025_global_vcmslcfg_v2_c202604011200.average_masked.dat.tif.gz",
+        "bytes": 340_942_192, "year": 2025,
+        "gz": "VNL_npp_2025_global_vcmslcfg_v2_c202604011200.average_masked.dat.tif.gz",
+        "tiled": "data/zones/vnl/vnl-2025.tif",
+    },
+}
+
+
+def vnl_source(sha256):
+    """The registered VNL input for a gz SHA-256, with absolute gz and tiled paths."""
+    entry = VNL_SOURCES.get(sha256)
+    if entry is None:
+        raise ValueError(f"Unregistered VNL input hash {sha256!r}")
+    return {"sha256": sha256, "name": entry["name"], "bytes": int(entry["bytes"]), "year": int(entry["year"]),
+            "gz": ROOT / entry["gz"], "tiled": ROOT / entry["tiled"]}
+
+
+def verify_source(record):
+    """Check the gz against its registry record: byte size first, then SHA-256."""
+    size = record["gz"].stat().st_size
+    if size != record["bytes"]:
+        raise ValueError(f"VNL input {record['name']} has {size} bytes, registry says {record['bytes']}")
+    if sha256_file(record["gz"]) != record["sha256"]:
+        raise ValueError(f"VNL input {record['name']} SHA-256 mismatch")
+    return record
+
+
+def tile_raster(source, temporary):
+    """Convert the gzipped VNL GeoTIFF to a tiled DEFLATE GeoTIFF; return the output's SHA-256."""
+    with rasterio.Env(GDAL_CACHEMAX=128 * 1024**2), rasterio.open(f"/vsigzip/{source}") as raster:
+        options = dict(raster.profile, tiled=True, blockxsize=256, blockysize=256,
+                       compress="deflate", predictor=3, BIGTIFF="IF_SAFER")
+        with rasterio.open(temporary, "w", **options) as output:
+            for row in range(0, raster.height, 256):
+                window = Window(0, row, raster.width, min(256, raster.height - row))
+                output.write(raster.read(1, window=window), 1, window=window)
+    return sha256_file(temporary)
+
+
+def require_free_space(directory):
+    if shutil.disk_usage(directory).free < TILING_FREE_BYTES:
+        raise ValueError("Tiling the VNL raster requires 8 GiB free")
 
 
 def prepare_tiled(source, destination, expected_hash):
@@ -27,18 +81,10 @@ def prepare_tiled(source, destination, expected_hash):
         if proof["sourceSha256"] == expected_hash and proof["derivedSha256"] == sha256_file(destination):
             return proof
     destination.parent.mkdir(parents=True, exist_ok=True)
-    if shutil.disk_usage(destination.parent).free < 8 * 1024**3:
-        raise ValueError("Tiling the VNL raster requires 8 GiB free")
+    require_free_space(destination.parent)
     temporary = destination.with_suffix(".partial.tif")
     try:
-        with rasterio.Env(GDAL_CACHEMAX=128 * 1024**2), rasterio.open(f"/vsigzip/{source}") as raster:
-            options = dict(raster.profile, tiled=True, blockxsize=256, blockysize=256,
-                           compress="deflate", predictor=3, BIGTIFF="IF_SAFER")
-            with rasterio.open(temporary, "w", **options) as output:
-                for row in range(0, raster.height, 256):
-                    window = Window(0, row, raster.width, min(256, raster.height - row))
-                    output.write(raster.read(1, window=window), 1, window=window)
-        proof = {"sourceSha256": expected_hash, "derivedSha256": sha256_file(temporary)}
+        proof = {"sourceSha256": expected_hash, "derivedSha256": tile_raster(source, temporary)}
         temporary.replace(destination)
         receipt.write_text(json.dumps(proof, indent=2) + "\n")
         return proof

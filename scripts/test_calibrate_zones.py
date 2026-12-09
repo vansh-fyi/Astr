@@ -1,5 +1,9 @@
+import gzip
+import json
 import math
 from pathlib import Path
+import shutil
+import sys
 import tempfile
 import unittest
 
@@ -9,13 +13,131 @@ import rasterio
 from rasterio.transform import from_origin
 from unittest.mock import patch
 
+import calibrate_zones
 from calibrate_zones import (
     CalibrationError, EVIDENCE, build_profiles, exclusion, json_file, metrics, predicted_sqm,
-    reference_luminance, region, request_candidate, treat, validate_prereg,
+    prepare_raster, reference_luminance, region, request_candidate, treat, validate_prereg,
 )
 from zone_ground.natural_sky import (
     AIRGLOW_SLOPE_MAG_PER_SFU, F107_REFERENCE, NATURAL_SQM_BASE, natural_sqm, r_measured,
 )
+import zone_profiles
+from zone_release_format import sha256_file
+
+SHA_2024 = "3ca90702b5fef27c7ece4e64c72537a08cebb251e31402157fa65d51bdf84971"
+SHA_2025 = "55cdc85dab51a26b2806071c2efee49314d1d8bb235581df2b0a03574c95e3ab"
+
+
+def write_raster(path, values, transform=None, dtype="float32", nodata=None):
+    height, width = values.shape
+    with rasterio.open(
+        path, "w", driver="GTiff", width=width, height=height, count=1, dtype=dtype,
+        crs="EPSG:4326", transform=transform or from_origin(-180, 75, 360 / width, 360 / width), nodata=nodata,
+    ) as raster:
+        raster.write(values.astype(dtype), 1)
+
+
+def synthetic_source(root, name="synthetic.tif.gz", year=2025):
+    """A gzipped GeoTIFF registered under its own hash, with tiled output under root."""
+    plain = root / "plain.tif"
+    values = np.arange(24 * 48, dtype=np.float32).reshape(24, 48) / 7
+    write_raster(plain, values)
+    gz = root / name
+    with plain.open("rb") as source, gzip.GzipFile(gz, "wb", mtime=0) as target:
+        shutil.copyfileobj(source, target)
+    sha = sha256_file(gz)
+    entry = {"name": name, "bytes": gz.stat().st_size, "year": year, "gz": str(gz),
+             "tiled": str(root / "vnl" / f"vnl-{year}.tif")}
+    return sha, entry
+
+
+class VnlSourceTest(unittest.TestCase):
+    def test_registry_selects_both_vintages_by_hash(self):
+        old, new = zone_profiles.vnl_source(SHA_2024), zone_profiles.vnl_source(SHA_2025)
+        self.assertEqual((old["year"], old["bytes"]), (2024, 328_397_352))
+        self.assertEqual(old["gz"], zone_profiles.VNL)
+        self.assertEqual(old["tiled"], zone_profiles.ROOT / "data/zones/vnl/vnl-2024.tif")
+        self.assertEqual((new["year"], new["bytes"]), (2025, 340_942_192))
+        self.assertEqual(new["name"], "VNL_npp_2025_global_vcmslcfg_v2_c202604011200.average_masked.dat.tif.gz")
+        self.assertEqual(new["tiled"], zone_profiles.ROOT / "data/zones/vnl/vnl-2025.tif")
+        self.assertEqual(set(new), {"sha256", "name", "bytes", "year", "gz", "tiled"})
+        with self.assertRaisesRegex(ValueError, "Unregistered"):
+            zone_profiles.vnl_source("0" * 64)
+
+    def test_verify_source_checks_size_before_hash(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            path = Path(scratch) / "input.gz"
+            path.write_bytes(b"abc")
+            record = {"sha256": sha256_file(path), "name": "input.gz", "bytes": 3, "gz": path}
+            self.assertIs(zone_profiles.verify_source(record), record)
+            with patch("zone_profiles.sha256_file") as digest:
+                with self.assertRaisesRegex(ValueError, "bytes"):
+                    zone_profiles.verify_source({**record, "bytes": 4})
+                digest.assert_not_called()
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                zone_profiles.verify_source({**record, "sha256": "0" * 64})
+
+
+class PrepareRasterTest(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        self.sha, entry = synthetic_source(self.root)
+        self.tiled = Path(entry["tiled"])
+        for patcher in (patch.dict("zone_profiles.VNL_SOURCES", {self.sha: entry}, clear=True),
+                        patch("zone_profiles.TILING_FREE_BYTES", 0)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def run_stage(self, *extra):
+        with patch.object(sys, "argv", ["calibrate_zones.py", "prepare-raster", "--source-sha256", self.sha, *extra]):
+            calibrate_zones.main()
+
+    def test_stage_reads_no_ground_data_and_needs_no_preregistration(self):
+        with patch("calibrate_zones.require_committed_prereg") as guard, patch("calibrate_zones.read_csv") as read:
+            proof = prepare_raster(self.sha)
+            guard.assert_not_called()
+            read.assert_not_called()
+        self.assertEqual(proof, {"sourceSha256": self.sha, "derivedSha256": sha256_file(self.tiled)})
+        with rasterio.open(self.tiled) as raster:
+            self.assertTrue(raster.profile["tiled"])
+            self.assertEqual(raster.read(1)[3, 5], np.float32((3 * 48 + 5) / 7))
+
+    def test_unregistered_hash_fails_closed(self):
+        with self.assertRaises(SystemExit) as stop:
+            with patch.object(sys, "argv", ["calibrate_zones.py", "prepare-raster", "--source-sha256", "0" * 64]):
+                calibrate_zones.main()
+        self.assertEqual(stop.exception.code, 3)
+        self.assertFalse(self.tiled.exists())
+
+    def test_determinism_converts_twice_and_records_the_check(self):
+        with patch("zone_profiles.tile_raster", wraps=zone_profiles.tile_raster) as convert:
+            self.run_stage("--determinism")
+            self.assertEqual(convert.call_count, 2)
+        receipt = json.loads(self.tiled.with_suffix(".json").read_text())
+        derived = sha256_file(self.tiled)
+        self.assertEqual(receipt, {"sourceSha256": self.sha, "derivedSha256": derived,
+                                   "determinismCheck": {"rerunSha256": derived, "identical": True}})
+        self.assertEqual(sorted(path.name for path in self.tiled.parent.iterdir()), ["vnl-2025.json", "vnl-2025.tif"])
+
+    def test_determinism_difference_exits_non_zero(self):
+        prepare_raster(self.sha)
+        derived = sha256_file(self.tiled)
+
+        def different(source, temporary):
+            temporary.write_bytes(b"not the same raster")
+            return sha256_file(temporary)
+
+        with patch("zone_profiles.tile_raster", side_effect=different):
+            with self.assertRaises(SystemExit) as stop:
+                self.run_stage("--determinism")
+        self.assertEqual(stop.exception.code, 3)
+        check = json.loads(self.tiled.with_suffix(".json").read_text())["determinismCheck"]
+        self.assertFalse(check["identical"])
+        self.assertNotEqual(check["rerunSha256"], derived)
+        self.assertFalse(self.tiled.with_suffix(".rerun.tif").exists())
+        self.assertEqual(sha256_file(self.tiled), derived)
 
 
 class CalibrationTest(unittest.TestCase):
