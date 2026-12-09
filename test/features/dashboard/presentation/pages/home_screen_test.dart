@@ -330,7 +330,7 @@ void main() {
         hasSunrise: true);
     const VisibilityState tZone = VisibilityState(
         lightPollution: LightPollution(
-            visibilityIndex: 4, brightnessRatio: 1, mpsas: 21.3, source: LightPollutionSource.precise, zone: '4'),
+            visibilityIndex: 4, artificialRatio: 1, radiance: 1, mpsas: 21.3, source: LightPollutionSource.precise, zone: '4'),
         availability: Availability.available,
         location: tPlace);
     // The shell gives a page the status bar plus the top bar in its top padding.

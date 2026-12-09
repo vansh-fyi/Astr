@@ -118,7 +118,7 @@ class ZoneFor extends VisibilityNotifier {
   ZoneFor(GeoLocation place) : super(_NoService()) {
     state = VisibilityState(
         lightPollution: const LightPollution(
-            visibilityIndex: 4, brightnessRatio: 1, mpsas: 21.3, source: LightPollutionSource.precise, zone: '4'),
+            visibilityIndex: 4, artificialRatio: 1, radiance: 1, mpsas: 21.3, source: LightPollutionSource.precise, zone: '4'),
         availability: Availability.available,
         location: place);
   }

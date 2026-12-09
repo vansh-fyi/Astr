@@ -1,3 +1,4 @@
+import 'package:astr/core/utils/astr_zone_scale.dart';
 // skyVerdictResultProvider gathers real inputs for the sky model and runs it
 // only when every required input is usable for this place and night; each
 // withholding input is reported as a local limit (docs/next-steps.md B1;
@@ -158,8 +159,8 @@ void main() {
 
   const GeoLocation tPlace = GeoLocation(latitude: 51.5, longitude: 0);
   const GeoLocation tOther = GeoLocation(latitude: 40, longitude: -3);
-  const LightPollution tDark = LightPollution(
-      visibilityIndex: 1, brightnessRatio: 0.05, mpsas: 21.9, source: LightPollutionSource.precise, zone: '1');
+  final LightPollution tDark = LightPollution(
+      visibilityIndex: 1, artificialRatio: AstrZoneScale.legacyRatioFromRadiance(0.05), radiance: 0.05, mpsas: 21.9, source: LightPollutionSource.precise, zone: '1');
   const Provenance tProv = Provenance(provider: 'open-meteo', schemaVersion: 1);
   final AstrContext tObserver = AstrContext(selectedDate: DateTime.utc(2026, 10, 11, 21), location: tPlace);
   final (DateTime, DateTime) tWindow = (DateTime.utc(2026, 10, 9), DateTime.utc(2026, 10, 14));
@@ -342,7 +343,7 @@ void main() {
   test('an absent cell is implicit Zone 1 and gets a verdict', () async {
     // What the repository chain delivers for a cell missing from the zone table: ratio 0, 22.0 MPSAS.
     const LightPollution implicitZoneOne = LightPollution(
-        visibilityIndex: 1, brightnessRatio: 0, mpsas: 22, source: LightPollutionSource.precise, zone: '1');
+        visibilityIndex: 1, artificialRatio: 0, radiance: 0, mpsas: 22, source: LightPollutionSource.precise, zone: '1');
     final CurrentInput<SkyVerdict> result = await verdict(zone: zoneAt(tPlace, value: implicitZoneOne));
     expect(result.limits, isEmpty);
     expect(result.value, isNotNull);
@@ -732,7 +733,7 @@ void main() {
       final ProviderContainer container = containerFor(sky: TypedSky(), engine: PhaseEngine());
       await container.read(astrContextProvider.future);
       await pump();
-      expect(container.read(skyVerdictInputKeyProvider)!.model, 'sky-verdict-3');
+      expect(container.read(skyVerdictInputKeyProvider)!.model, 'sky-verdict-4');
     });
 
     test('air quality covering the night: every dark hour is measured and the verdict is available', () async {

@@ -49,7 +49,7 @@ void main() {
   SkyVerdict verdict(List<SkyHourInput> hours, {double illumination = 0}) {
     final (SkyVerdict? v, SkyVerdictGap? gap) = SkyVerdictCalculator.compute(
       hours: hours,
-      radiance: 0,
+      rArt: 0,
       moonIllumination: illumination,
       elevationM: 30,
       now: hours.first.time.add(const Duration(hours: 4, minutes: 30)),

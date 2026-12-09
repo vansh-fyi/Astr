@@ -1,5 +1,7 @@
 // SkyVerdictCalculator: hourly inputs into the sky model, with no invented
 // inputs. See docs/astr_sky_synthesis.md §8–9 and docs/runtime-contracts.md.
+import 'package:astr/core/utils/astr_zone_scale.dart';
+
 import 'package:astr/core/engine/models/sky_state.dart';
 import 'package:astr/core/utils/astr_sky_model.dart';
 import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
@@ -34,7 +36,7 @@ void main() {
 
   (SkyVerdict?, SkyVerdictGap?) run(List<SkyHourInput> hours, {double radiance = 0, double illumination = 0}) =>
       SkyVerdictCalculator.compute(
-          hours: hours, radiance: radiance, moonIllumination: illumination, elevationM: 30, now: midnight);
+          hours: hours, rArt: radiance.isFinite && radiance >= 0 ? AstrZoneScale.legacyRatioFromRadiance(radiance) : radiance, moonIllumination: illumination, elevationM: 30, now: midnight);
 
   test('a clear, dark, moonless night shows the Milky Way and finds a window', () {
     final (SkyVerdict? v, SkyVerdictGap? gap) = run(night());
@@ -49,7 +51,7 @@ void main() {
   test('the right-now chip follows the hour containing now', () {
     expect(run(night()).$1!.now, SkyState.milkyWayVisible);
     final (SkyVerdict? early, _) = SkyVerdictCalculator.compute(
-        hours: night(), radiance: 0, moonIllumination: 0, elevationM: 30, now: t0.add(const Duration(minutes: 30)));
+        hours: night(), rArt: 0, moonIllumination: 0, elevationM: 30, now: t0.add(const Duration(minutes: 30)));
     expect(early!.now, isNull, reason: 'twilight has no instant state');
   });
 
@@ -110,7 +112,7 @@ void main() {
 
     SkyVerdict verdict(List<double> cloudPercents) => SkyVerdictCalculator.compute(
           hours: darkNight(cloudPercents),
-          radiance: 0,
+          rArt: 0,
           moonIllumination: 0,
           elevationM: 30,
           now: d0.add(const Duration(minutes: 30)),

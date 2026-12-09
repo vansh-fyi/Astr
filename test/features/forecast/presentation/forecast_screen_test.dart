@@ -60,7 +60,7 @@ class FollowingZone extends VisibilityNotifier {
   }
   void at(GeoLocation place) => state = VisibilityState(
       lightPollution: const LightPollution(
-          visibilityIndex: 3, brightnessRatio: 0.3, mpsas: 21.2, source: LightPollutionSource.precise, zone: '3'),
+          visibilityIndex: 3, artificialRatio: 0.3, radiance: 0.3, mpsas: 21.2, source: LightPollutionSource.precise, zone: '3'),
       availability: Availability.available,
       location: place);
 }

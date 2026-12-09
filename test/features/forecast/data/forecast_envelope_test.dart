@@ -74,7 +74,7 @@ void main() {
   final (DateTime, DateTime) tWindow = (DateTime.utc(2026, 11, 8), DateTime.utc(2026, 11, 13));
   const Provenance tProv = Provenance(provider: 'open-meteo', schemaVersion: 1, upstreamId: '51.5:0.0');
   const LightPollution tZone3 = LightPollution(
-      visibilityIndex: 3, brightnessRatio: 0.3, mpsas: 21.2, source: LightPollutionSource.precise, zone: '3');
+      visibilityIndex: 3, artificialRatio: 0.3, radiance: 0.3, mpsas: 21.2, source: LightPollutionSource.precise, zone: '3');
   const ObserverInputKey tKey = ObserverInputKey(latitude: 51.5, longitude: 0, model: 'forecast-test');
 
   AstrContext observer(GeoLocation place, DateTime selected) =>

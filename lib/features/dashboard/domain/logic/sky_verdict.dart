@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 
 import '../../../../core/engine/models/sky_state.dart';
 import '../../../../core/utils/astr_sky_model.dart';
-import '../../../../core/utils/astr_zone_scale.dart';
 
 /// Inputs for one hour of the observing night, `[time, time + 1 h)`.
 @immutable
@@ -90,24 +89,21 @@ enum SkyVerdictGap { weatherHours, zone }
 /// Builds the hourly model inputs and runs [AstrSkyModel]. Pure: the provider
 /// gathers the inputs, this never invents one.
 abstract final class SkyVerdictCalculator {
-  /// [radiance] is the zone's stored radiance (nW/cm²/sr). Until the rebuilt
-  /// dataset (B3) stores the ratio, it is converted with the legacy chain the
-  /// zone scale page specifies. [elevationM] null computes extinction at sea
-  /// level; the caller must then report the verdict as partial.
+  /// [rArt] is the release's artificial-to-natural zenith ratio.
+  /// [elevationM] null computes extinction at sea level and yields a partial verdict.
   ///
   /// Returns the gap instead of a verdict when an hour has no cloud value.
   static (SkyVerdict?, SkyVerdictGap?) compute({
     required List<SkyHourInput> hours,
-    required double radiance,
+    required double rArt,
     required double moonIllumination,
     required double? elevationM,
     required DateTime now,
   }) {
-    if (!radiance.isFinite || radiance < 0) return (null, SkyVerdictGap.zone);
+    if (!rArt.isFinite || rArt < 0) return (null, SkyVerdictGap.zone);
     if (hours.any((SkyHourInput h) => h.cloudPercent == null || !h.cloudPercent!.isFinite)) {
       return (null, SkyVerdictGap.weatherHours);
     }
-    final double rArt = AstrZoneScale.legacyRatioFromRadiance(radiance);
     final double phase = AstrSkyModel.phaseAngleFromIllumination(moonIllumination.clamp(0, 1));
 
     bool aodMissing(SkyHourInput h) => h.aod550 == null || !h.aod550!.isFinite || h.aod550! < 0;

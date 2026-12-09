@@ -12,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   const LightPollution measured = LightPollution(
-      visibilityIndex: 4, brightnessRatio: 1, mpsas: 21.3, source: LightPollutionSource.precise, zone: '4');
+      visibilityIndex: 4, artificialRatio: 1, radiance: 1, mpsas: 21.3, source: LightPollutionSource.precise, zone: '4');
 
   const GeoLocation here = GeoLocation(latitude: 51.5, longitude: 0);
   const GeoLocation there = GeoLocation(latitude: 28.6, longitude: 77.2);
@@ -34,7 +34,7 @@ void main() {
 
   testWidgets('a compatible stale zone is shown quietly, with no routine age notice', (WidgetTester tester) async {
     final LightPollution old = LightPollution(
-        visibilityIndex: 4, brightnessRatio: 1, mpsas: 21.3, source: LightPollutionSource.precise, zone: '4',
+        visibilityIndex: 4, artificialRatio: 1, radiance: 1, mpsas: 21.3, source: LightPollutionSource.precise, zone: '4',
         isStale: true, lastUpdated: DateTime.now().subtract(const Duration(days: 3)));
     final AstrVisibilityCard card =
         await pump(tester, VisibilityState(lightPollution: old, availability: Availability.stale, location: here));
@@ -62,7 +62,7 @@ void main() {
 
   testWidgets('an invalid measurement is unavailable, never 0.00 MPSAS', (WidgetTester tester) async {
     const LightPollution broken = LightPollution(
-        visibilityIndex: 4, brightnessRatio: 1, mpsas: double.nan, source: LightPollutionSource.precise, zone: '4');
+        visibilityIndex: 4, artificialRatio: 1, radiance: 1, mpsas: double.nan, source: LightPollutionSource.precise, zone: '4');
     final AstrVisibilityCard card = await pump(tester,
         const VisibilityState(lightPollution: broken, availability: Availability.available, location: here));
     expect(card.state, AstrDataState.unavailable);
@@ -78,7 +78,7 @@ void main() {
 
   testWidgets('an absent cell arrives as Zone 1 and shows the Zone 1 data state', (WidgetTester tester) async {
     const LightPollution zoneOne = LightPollution(
-        visibilityIndex: 1, brightnessRatio: 0, mpsas: 22, source: LightPollutionSource.precise, zone: '1');
+        visibilityIndex: 1, artificialRatio: 0, radiance: 0, mpsas: 22, source: LightPollutionSource.precise, zone: '1');
     final AstrVisibilityCard card = await pump(
         tester, const VisibilityState(lightPollution: zoneOne, availability: Availability.available, location: here));
     expect(card.state, AstrDataState.data);

@@ -1,3 +1,5 @@
+import 'package:astr/core/utils/astr_zone_scale.dart';
+import 'package:astr/features/data_layer/models/zone_release.dart';
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/error/failure.dart';
 import 'package:astr/features/context/domain/entities/geo_location.dart';
@@ -62,7 +64,7 @@ void main() {
             fail('Expected Right, got Left: ${failure.message}'),
         (LightPollution lp) {
           expect(lp.visibilityIndex, 7);
-          expect(lp.brightnessRatio, 5.5);
+          expect(lp.radiance, 5.5);
           expect(lp.mpsas, 18.2);
           expect(lp.source, LightPollutionSource.precise);
         },
@@ -138,8 +140,47 @@ void main() {
       expect(result.availability, Availability.available);
       expect(result.payload!.visibilityIndex, 1);
       expect(result.payload!.mpsas, 22.0);
-      expect(result.payload!.brightnessRatio, 0);
+      expect(result.payload!.radiance, 0);
       expect(result.payload!.zone, '1');
+    });
+
+    test('uses a ten-zone release ratio and preserves sparse bounds', () async {
+      const ZoneRelease release = ZoneRelease(
+        id: 'zr-20261209-cal-1',
+        schemaVersion: 2,
+        modelVersion: ZoneRelease.calibratedTen,
+      );
+      const ZoneData bright = ZoneData(
+        astrZone: 10, radiance: 30, sqm: 17.5, r: 60, release: release,
+      );
+      when(() => mockZoneRepository.getZone(testH3Index)).thenAnswer((_) async =>
+          const DataEnvelope<ZoneData>(availability: Availability.available, payload: bright));
+      final LightPollution result = (await repository.getLightPollutionData(testLocation)).payload!;
+      expect(result.isAvailable, isTrue);
+      expect(result.artificialRatio, 60);
+      expect(result.zoneRelease, release);
+      expect(result.mpsas, 17.5);
+
+      for (final String model in <String>[ZoneRelease.calibrated, ZoneRelease.calibratedTen]) {
+        final ZoneRelease profile = ZoneRelease(id: release.id, schemaVersion: 2, modelVersion: model);
+        final ZoneData sparse = ZoneData(astrZone: 1, radiance: null, sqm: null,
+            implicit: true, rUpperBound: profile.implicitUpperBound, release: profile);
+        when(() => mockZoneRepository.getZone(testH3Index)).thenAnswer((_) async =>
+            DataEnvelope<ZoneData>(availability: Availability.available, payload: sparse));
+        final LightPollution result = (await repository.getLightPollutionData(testLocation)).payload!;
+        expect(result.artificialRatio, 0);
+        expect(result.rUpperBound, profile.implicitUpperBound);
+        expect(result.radiance, isNull);
+        expect(result.mpsas, 22);
+      }
+
+      const ZoneData malformed = ZoneData(astrZone: 3, radiance: 30, sqm: 20, release: release);
+      when(() => mockZoneRepository.getZone(testH3Index)).thenAnswer((_) async =>
+          const DataEnvelope<ZoneData>(availability: Availability.available, payload: malformed));
+      expect((await repository.getLightPollutionData(testLocation)).reason, FailureReason.malformedResponse);
+      expect(LightPollution.unknown().isAvailable, isFalse);
+      expect(LightPollutionRepository.artificialRatioFor(const ZoneData(astrZone: 3, radiance: 30, sqm: 20)),
+          AstrZoneScale.legacyRatioFromRadiance(30));
     });
 
     test('a failed zone lookup passes through with no light pollution value', () async {

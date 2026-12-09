@@ -14,9 +14,9 @@ void main() {
   const GeoLocation a = GeoLocation(latitude: 1, longitude: 2);
   const GeoLocation b = GeoLocation(latitude: 3, longitude: 4);
   const LightPollution measured = LightPollution(
-      visibilityIndex: 4, brightnessRatio: 1, mpsas: 21.3, source: LightPollutionSource.precise, zone: '4');
+      visibilityIndex: 4, artificialRatio: 1, radiance: 1, mpsas: 21.3, source: LightPollutionSource.precise, zone: '4');
   const LightPollution zoneOne = LightPollution(
-      visibilityIndex: 1, brightnessRatio: 0, mpsas: 22, source: LightPollutionSource.precise, zone: '1');
+      visibilityIndex: 1, artificialRatio: 0, radiance: 0, mpsas: 22, source: LightPollutionSource.precise, zone: '1');
 
   test('B can load while A is pending; late A cannot replace B or its reason', () async {
     final ZoneMock source = ZoneMock();

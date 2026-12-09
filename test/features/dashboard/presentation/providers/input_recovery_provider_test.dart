@@ -257,7 +257,7 @@ void main() {
     const GeoLocation place = GeoLocation(latitude: 40.7, longitude: -74);
     const GeoLocation other = GeoLocation(latitude: 28.6, longitude: 77.2);
     const LightPollution measured = LightPollution(
-        visibilityIndex: 4, brightnessRatio: 1, mpsas: 21.3, source: LightPollutionSource.precise, zone: '4');
+        visibilityIndex: 4, artificialRatio: 1, radiance: 1, mpsas: 21.3, source: LightPollutionSource.precise, zone: '4');
     final DateTime selected = DateTime.utc(2026, 10, 11, 21);
     late Directory directory;
     late Box<WeatherCacheEntry> box;

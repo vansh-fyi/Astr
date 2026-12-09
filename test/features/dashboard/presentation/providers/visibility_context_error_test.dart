@@ -27,7 +27,7 @@ class FailedThenManualContext extends AstrContextNotifier {
 void main() {
   const GeoLocation uig = GeoLocation(latitude: 57.5845, longitude: -6.3549);
   const LightPollution zoneOne = LightPollution(
-      visibilityIndex: 1, brightnessRatio: 0, mpsas: 22, source: LightPollutionSource.precise, zone: '1');
+      visibilityIndex: 1, artificialRatio: 0, radiance: 0, mpsas: 22, source: LightPollutionSource.precise, zone: '1');
 
   test('manual pick after a failed GPS fix still fetches the zone', () async {
     final ZoneMock source = ZoneMock();

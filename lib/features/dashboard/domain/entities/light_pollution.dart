@@ -1,45 +1,62 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../data_layer/models/zone_release.dart';
+
 enum LightPollutionSource {
-  precise, // From Binary Tile
-  fallback, // From PNG Map
-  estimated, // No data, rough estimate
+  precise,
+  fallback,
+  estimated,
 }
 
-class LightPollution extends Equatable { // e.g. "4b"
-
+class LightPollution extends Equatable {
   const LightPollution({
     required this.visibilityIndex,
-    required this.brightnessRatio,
+    required this.artificialRatio,
     required this.mpsas,
     required this.source,
     required this.zone,
+    this.radiance,
+    this.zoneRelease,
+    this.implicit = false,
+    this.rUpperBound,
     this.isStale = false,
     this.lastUpdated,
   });
-  
-  // Factory for empty/unknown state
-  factory LightPollution.unknown() {
-    return const LightPollution(
-      visibilityIndex: 0,
-      brightnessRatio: double.nan,
-      mpsas: double.nan,
-      source: LightPollutionSource.estimated,
-      zone: 'unavailable',
-    );
-  }
 
-  final int visibilityIndex; // 0-9 (Mapped from Bortle/Brightness)
-  final double brightnessRatio; // Artificial / Natural brightness
-  final double mpsas; // Magnitudes per square arc-second
+  factory LightPollution.unknown() => const LightPollution(
+        visibilityIndex: 0,
+        artificialRatio: double.nan,
+        mpsas: double.nan,
+        source: LightPollutionSource.estimated,
+        zone: 'unavailable',
+      );
+
+  final int visibilityIndex;
+
+  /// Satellite radiance in nW/cm²/sr, when supplied by the release.
+  final double? radiance;
+
+  /// Artificial-to-natural zenith ratio used by the sky verdict.
+  final double artificialRatio;
+  final double mpsas;
   final LightPollutionSource source;
   final String zone;
+  final ZoneRelease? zoneRelease;
+  final bool implicit;
+  final double? rUpperBound;
   final bool isStale;
   final DateTime? lastUpdated;
 
-  bool get isAvailable => visibilityIndex >= 1 && visibilityIndex <= 9 &&
-      brightnessRatio.isFinite && mpsas.isFinite;
+  bool get isAvailable =>
+      visibilityIndex >= 1 &&
+      visibilityIndex <= (zoneRelease?.maxZone ?? 9) &&
+      artificialRatio.isFinite &&
+      artificialRatio >= 0 &&
+      mpsas.isFinite;
 
   @override
-  List<Object?> get props => <Object?>[visibilityIndex, brightnessRatio, mpsas, source, zone, isStale, lastUpdated];
+  List<Object?> get props => <Object?>[
+        visibilityIndex, radiance, artificialRatio, mpsas, source, zone,
+        zoneRelease, implicit, rUpperBound, isStale, lastUpdated,
+      ];
 }
