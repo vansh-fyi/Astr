@@ -1,11 +1,28 @@
 {
-  "version": 1,
+  "version": 2,
+  "supersedes": {
+    "version": 1,
+    "commit": "a9e20de71ace489a10f02cf104ed2395b1c04d05",
+    "sha256": "507fe2ce17bc064c3ab2cdbfc0c09730b23b3e76c674cefff9c3df1776cca6ae",
+    "resultsReport": {
+      "path": "docs/data/zones/calibration-report-2024.json",
+      "sha256": "651fcb5d03458c84e8b4c444c50b16c9ff9bd79c686478b77cb6e6cfff1163d6",
+      "adopted": false
+    },
+    "statement": "Version 2 was written on 2026-12-09, after version 1's candidate results on the 2024 raster were known (calibration-report-2024.json, not adopted). Only the paths declared in forcedChanges and ownerDecidedChanges differ from version 1; a from value of null marks a path absent from version 1."
+  },
   "inputs": {
     "groundSha256": "e821ad361ba23121f19cd3137afcae226813c763c6cf76a0754f4619302956e3",
     "treatedSha256": "5f6b4819d97c10b00c50e6ea7ad9b2f7d448f635a91bc410a3325f213e032a25",
     "legacyBaselineSha256": "a3a045e8f2305649e6f5c75715eceaa9a8a43c5aba65170ae803b86dfff52570",
     "legacyReleaseSha256": "09cb4d9920c65fc70eebfa098223809e9b7dd451aecc01965d6aef54f7b83f08",
-    "vnlGzipSha256": "3ca90702b5fef27c7ece4e64c72537a08cebb251e31402157fa65d51bdf84971",
+    "vnlGzipSha256": "55cdc85dab51a26b2806071c2efee49314d1d8bb235581df2b0a03574c95e3ab",
+    "vnlDerivedSha256": "f90938fabe23991efb8a09f108e6fe03d61d61a3fd8e2ff5c6f61a058376a29e",
+    "vnlSource": {
+      "name": "VNL_npp_2025_global_vcmslcfg_v2_c202604011200.average_masked.dat.tif.gz",
+      "bytes": 340942192,
+      "year": 2025
+    },
     "regionsCommit": "3c1ed4d2a0a1f23501eb80420417d249de0a46bf"
   },
   "referenceAtmosphere": {
@@ -72,8 +89,11 @@
   "window": {
     "from": "2023-01-01",
     "through": "2025-06-30",
-    "rasterYear": 2024,
+    "rasterYear": 2025,
     "sensitivity": [
+      2025
+    ],
+    "reportOnlySlices": [
       2024
     ]
   },
@@ -136,7 +156,7 @@
       "4-6"
     ],
     "rule": "Require all three targets on pooled eligible held-out predictions: absolute bias, RMSE and improvement over legacy by the set margin.",
-    "referenceGate": "Before release, test grouped matched-station bias shifts between the primary 0.05 screen and both wider cutoffs, plus the 2024-only slice. Each 95% group-bootstrap interval for mean paired shift must lie within ±0.10 mag. Report common group counts; fewer than 20 comparable groups makes the check inconclusive. Wider cohorts are sensitivity sets.",
+    "referenceGate": "Before release, test grouped matched-station bias shifts between the primary 0.05 screen and both wider cutoffs, plus the raster-year slice (readings dated 2025, the year of the pinned VNL composite); the version 1 2024-only slice is reported alongside without gating. Each 95% group-bootstrap interval for mean paired shift must lie within ±0.10 mag. Report common group counts; fewer than 20 comparable groups makes the check inconclusive. Wider cohorts are sensitivity sets.",
     "naturalSensitivity": "Report results with natural-SQM anchor ±0.20 mag and with zero solar slope; no refit for the observed-class sensitivity. Stability of the 8% gate is required.",
     "fallback": "If calibrated adoption fails, report the legacy-chain fallback with the nine-zone ladder and measured limits."
   },
@@ -275,7 +295,7 @@
         "units": "Artificial zenith brightness classes relative to natural",
         "coverage": "65°S to 75°N",
         "access": "Currently only classed maps identified. Confirm licence and obtain numeric predictions. Class intervals cannot enter point RMSE without a documented numeric source.",
-        "vintageMismatch": "2025 VIIRS versus VNL 2024 and the 2023–2025 SQM window.",
+        "vintageMismatch": "2025 VIIRS and VNL 2025 share a year, with the 2023–2025 SQM window.",
         "overlap": "Shared VIIRS family; no source-level calibration overlap verified."
       },
       {
@@ -284,7 +304,7 @@
         "units": "Artificial zenith mcd/m²",
         "coverage": "Confirm numeric layer coverage for all held-out centres via API.",
         "access": "Authenticated point queries required. API key and permission for publication of point results not verified.",
-        "vintageMismatch": "2025 versus VNL 2024 and the 2023–2025 SQM window.",
+        "vintageMismatch": "2025 and VNL 2025 share a year, with the 2023–2025 SQM window.",
         "overlap": "Check historical Globe at Night calibration overlap before using the layer for relative claims."
       },
       {
@@ -295,5 +315,109 @@
         "vintageMismatch": "Historical atlas; legacy epoch precedes the selected SQM data by years."
       }
     ]
-  }
+  },
+  "fallbackRecipe": {
+    "id": "legacy-scatter-footprint-nearfield-v3",
+    "chain": "legacy-ladder",
+    "modelVersion": "astr-zone-legacy-ladder-1",
+    "parameters": {
+      "fraction": 0.06,
+      "L_km": 20,
+      "d0_km": 10,
+      "beta": 2.5,
+      "rmaxKm": 80
+    },
+    "parametersSource": "docs/skyglow_propagation.md: the production zones.db scatter parameters (F 0.06, L 20 km, d0 10 km, beta 2.5, maximum radius 80 km).",
+    "direct": "The area-weighted mean of max(v, 0) over the native pixels whose centres lie in the H3 res-8 cell (h3 latlng_to_cell of the pixel centre equals the cell, so every pixel belongs to exactly one cell). Weight = the pixel's spherical area, sin(north edge) - sin(south edge) of its row. Sums are float64 in ascending (row, column) order and the mean is rounded to float32. The pixel set is rows [0, H) and columns [0, W); on a periodic grid columns wrap modulo cw * s and the leftover column at +180 degrees, which shares the -180 degree meridian with column 0, is never a footprint pixel. Pixels outside the raster belong to no footprint. A cell with no pixel centre in it uses max(v, 0) at the native pixel holding its H3 centre (the v1 direct term).",
+    "scatter": "S is the production scatter recipe (zone_legacy_recipe: float64 means of max(v, 0) over aligned stride-12 coarse blocks, correlated with the float32 production kernel truncated at rmaxKm, periodic in longitude) evaluated at the coarse cell of the native pixel holding the H3 res-8 centre, clamped to the last coarse row and column. The kernel's centre weight is zero (distances below 0.5 km are excluded), so the cell's own coarse block contributes nothing to S.",
+    "nearField": {
+      "rule": "N = (1 / s^2) * sum over the native pixels p of B of K(d_p) * max(v_p, 0). B is the aligned s x s native block (s = 12; rows [cy*s, cy*s + s), columns [cx*s, cx*s + s)) of the coarse cell (cy, cx) that the production scatter is read from: the coarse cell of the native pixel holding the H3 res-8 centre, clamped to the last coarse row and column. This is the block whose production kernel weight is zero. d_p is the authalic-sphere great-circle distance (zone_profiles.geodesic_km) from the H3 centre to the centre of pixel p. K(d) = fraction * exp(-d / L) / (1 + (d / d0)^beta) with the production parameters, evaluated at the true distance with no 0.5 km exclusion and no truncation. Products and sums are float64, summed in ascending (row, column) order. The release radiance is E = float32(D) + float32(max(S + N, 0)), where D is the footprint-mean direct term and S is the production scatter at the same coarse cell.",
+      "rationale": "Version 1 variants.innerAnnulus says \"Apply the same kernel to the pixel-footprint mean at the centre and throughout an annulus.\" Pixels of the cell's own footprint lie within about 0.5 km of the centre and get K close to fraction: that is the centre part. The rest of block B forms the annulus out to about 4 km. This matches how the candidate realised the same wording: zone_profiles.radial_profile weights every native pixel by the kernel at its true distance. Light outside B is already in S, and the production kernel gives B zero weight, so no block enters the scatter twice.",
+      "wording": "Apply the same kernel to the pixel-footprint mean at the centre and throughout an annulus."
+    },
+    "measurement": "Measured by scripts/zone_fallback_evaluation.py on the calibration report's heldOut (130 stations) and allScored (167 stations) sets, with the same resolution-4 groups, strata and bootstrap seed (cv.seed) as the calibration report, in steps F0 to F8. The input-year change (F5) and the near-field term (F6) are separate steps."
+  },
+  "forcedChanges": [
+    {
+      "path": "inputs.vnlGzipSha256",
+      "from": "3ca90702b5fef27c7ece4e64c72537a08cebb251e31402157fa65d51bdf84971",
+      "to": "55cdc85dab51a26b2806071c2efee49314d1d8bb235581df2b0a03574c95e3ab",
+      "reason": "Owner decision 2026-12-09 #1: the release input switches to the 2025 VNL masked composite, selected by its gz SHA-256 (D-02)."
+    },
+    {
+      "path": "inputs.vnlDerivedSha256",
+      "from": null,
+      "to": "f90938fabe23991efb8a09f108e6fe03d61d61a3fd8e2ff5c6f61a058376a29e",
+      "reason": "Pins the deterministic tiled 2025 raster recorded in vnl-input-audit.json (determinism check identical). Version 1 pinned only the gz file."
+    },
+    {
+      "path": "inputs.vnlSource",
+      "from": null,
+      "to": {
+        "name": "VNL_npp_2025_global_vcmslcfg_v2_c202604011200.average_masked.dat.tif.gz",
+        "bytes": 340942192,
+        "year": 2025
+      },
+      "reason": "Names the pinned 2025 gz file with its byte size and composite year, as registered in zone_profiles.VNL_SOURCES."
+    },
+    {
+      "path": "window.rasterYear",
+      "from": 2024,
+      "to": 2025,
+      "reason": "The pinned composite is VNL 2025. The SQM window itself is unchanged."
+    },
+    {
+      "path": "window.sensitivity",
+      "from": [
+        2024
+      ],
+      "to": [
+        2025
+      ],
+      "reason": "The raster-year slice exists to match readings to the year of the VNL composite (regions.json matching note; RESEARCH Pitfall 3). Version 1 named 2024 because its raster was VNL 2024; the pinned raster is now VNL 2025. This is the gating raster-year slice."
+    },
+    {
+      "path": "window.reportOnlySlices",
+      "from": null,
+      "to": [
+        2024
+      ],
+      "reason": "The version 1 gating slice (readings dated 2024) is still reported, so the two rounds stay comparable, but it never gates adoption."
+    },
+    {
+      "path": "adoptionRule.referenceGate",
+      "from": "Before release, test grouped matched-station bias shifts between the primary 0.05 screen and both wider cutoffs, plus the 2024-only slice. Each 95% group-bootstrap interval for mean paired shift must lie within ±0.10 mag. Report common group counts; fewer than 20 comparable groups makes the check inconclusive. Wider cohorts are sensitivity sets.",
+      "to": "Before release, test grouped matched-station bias shifts between the primary 0.05 screen and both wider cutoffs, plus the raster-year slice (readings dated 2025, the year of the pinned VNL composite); the version 1 2024-only slice is reported alongside without gating. Each 95% group-bootstrap interval for mean paired shift must lie within ±0.10 mag. Report common group counts; fewer than 20 comparable groups makes the check inconclusive. Wider cohorts are sensitivity sets.",
+      "reason": "The raster-year slice exists to match readings to the year of the VNL composite (regions.json matching note; RESEARCH Pitfall 3). Version 1 named 2024 because its raster was VNL 2024; the pinned raster is now VNL 2025. Only the slice clause changes; every other word of the rule is kept."
+    },
+    {
+      "path": "comparatorProtocol.layers[0].vintageMismatch",
+      "from": "2025 VIIRS versus VNL 2024 and the 2023–2025 SQM window.",
+      "to": "2025 VIIRS and VNL 2025 share a year, with the 2023–2025 SQM window.",
+      "reason": "The vintage comparison names the pinned VNL year, which is now 2025."
+    },
+    {
+      "path": "comparatorProtocol.layers[1].vintageMismatch",
+      "from": "2025 versus VNL 2024 and the 2023–2025 SQM window.",
+      "to": "2025 and VNL 2025 share a year, with the 2023–2025 SQM window.",
+      "reason": "The vintage comparison names the pinned VNL year, which is now 2025."
+    }
+  ],
+  "ownerDecidedChanges": [
+    {
+      "path": "fallbackRecipe",
+      "from": null,
+      "decisions": [
+        "2026-12-09 #2: add the near-field scatter term to the legacy fallback recipe.",
+        "2026-12-09 #3: keep the footprint-mean direct term (commits dbf6440, b7a58fa)."
+      ],
+      "reason": "D-04 and D-06: the legacy fallback release field is stated exactly before the 2025 round, with the near-field term and the footprint-mean direct term. The footprint-mean direct term was used for the 14-15 pilot and is recorded here for the first time."
+    }
+  ],
+  "changeNotes": [
+    "Temporal offset: the pinned composite is now a year later than the median reading, and RESEARCH Pitfall 3 gives about 0.1 mag a year of sky-brightness growth, but the window cannot move because the ground snapshot is frozen.",
+    "The regions.json matching note (VNL 2024 and a 2024-only run) is superseded by window and adoptionRule.referenceGate, not edited, because inputs.regionsCommit pins that file.",
+    "The 2025 slice has 66 kept readings against 160 for 2024, so it may have fewer than 20 matched groups, and an inconclusive slice counts as a failed reference-atmosphere equivalence condition under the unchanged adoption rule.",
+    "The footprint-mean direct term was already used for the 14-15 pilot and is recorded in a preregistration here for the first time."
+  ]
 }
