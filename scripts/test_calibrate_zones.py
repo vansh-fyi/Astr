@@ -649,6 +649,221 @@ class CandidateTest(unittest.TestCase):
         self.assertIn("held-out RMSE", adoption_decision(summary, sensitivity, plan)[0])
 
 
+def slice_plan(version, sensitivity=None, report_only=None):
+    """A preregistration with the fields sensitivity_reports reads."""
+    plan = prereg_v2() if version == 2 else prereg_v1()
+    plan["referenceAtmosphere"] = {"source": {"cutoff": 0.05, "sensitivityCutoffs": [0.08, 0.1]}}
+    plan["cv"]["seed"] = 1
+    if sensitivity is not None:
+        plan["window"]["sensitivity"] = sensitivity
+    if report_only is not None:
+        plan["window"]["reportOnlySlices"] = report_only
+    return plan
+
+
+def vintage_report(vnl, adopted, failed, profile, held, scored, candidate_bias=0.147, legacy_bias=0.087):
+    """The parts of a calibration report that previousVintage reads."""
+    def metrics(bias, rmse, n, groups):
+        return {"n": n, "nGroups": groups, "bias": bias, "mae": 0.5, "rmse": rmse, "exact": 0.4,
+                "withinOne": 0.8, "confusion": [[n]]}
+
+    return {
+        "inputHashes": {"vnlGzipSha256": vnl},
+        "adoption": {"adopted": adopted, "failedConditions": failed,
+                     "chain": "calibrated" if adopted else "legacy-ladder"},
+        "scaleDecision": {"profile": profile},
+        "heldOut": {
+            "overall": {"candidate": metrics(candidate_bias, 1.0, len(held), 2),
+                        "legacy": metrics(legacy_bias, 1.01, len(held), 2), "stations": held},
+            "allScored": {"candidate": metrics(candidate_bias, 1.1, len(scored), 3),
+                          "legacy": metrics(legacy_bias, 1.14, len(scored), 3), "stations": scored},
+        },
+    }
+
+
+class PreregDrivenEvaluationTest(unittest.TestCase):
+    """14-23: slices, fallback recipe, profile provenance and lineage come from the committed preregistration."""
+
+    @staticmethod
+    def treated_rows():
+        return [{"utc": f"{year}-03-0{day}T00:00:00Z", "kept": "True", "excludedReason": "", "aod550": "0.04",
+                 "sqm": "21.0", "sqmNat": "21.6"} for year in (2023, 2024, 2025) for day in (1, 2)]
+
+    def run_slices(self, plan):
+        import zone_validation
+
+        def stations(regions, records, rows=None):
+            yield {"h3": "cell", "source": "test", "boundary": False, "rows": list(rows or [])}
+
+        def paired(entries, peers, seed):
+            return {"status": "supported",
+                    "years": sorted({row["utc"][:4] for peer in peers.values() for row in peer["rows"]})}
+
+        with patch("zone_validation.read_csv", return_value=self.treated_rows()), \
+                patch("zone_validation.read_stations", side_effect=stations), \
+                patch("zone_validation.paired_sensitivity", side_effect=paired), \
+                patch("zone_validation.dark_edge_stats", return_value={"failedConditions": []}):
+            return zone_validation.sensitivity_reports([], plan, {}, None)
+
+    def test_version_two_gating_and_report_only_slices_come_from_the_window(self):
+        reports = self.run_slices(slice_plan(2))
+        self.assertEqual(list(reports["referenceSensitivity"]), ["AOD≤0.08", "AOD≤0.10", "2025 only"])
+        self.assertEqual(reports["referenceSensitivity"]["2025 only"]["years"], ["2025"])
+        self.assertEqual(list(reports["referenceSensitivityReportOnly"]), ["2024 only"])
+        self.assertEqual(reports["referenceSensitivityReportOnly"]["2024 only"]["years"], ["2024"])
+
+    def test_version_one_keeps_exactly_the_version_one_scenarios(self):
+        reports = self.run_slices(slice_plan(1))
+        self.assertEqual(list(reports["referenceSensitivity"]), ["AOD≤0.08", "AOD≤0.10", "2024 only"])
+        self.assertEqual(reports["referenceSensitivity"]["2024 only"]["years"], ["2024"])
+        self.assertNotIn("referenceSensitivityReportOnly", reports)
+
+    def test_slice_years_are_read_from_the_plan_not_a_literal(self):
+        reports = self.run_slices(slice_plan(2, sensitivity=[2023], report_only=[2024, 2025]))
+        self.assertEqual(list(reports["referenceSensitivity"]), ["AOD≤0.08", "AOD≤0.10", "2023 only"])
+        self.assertEqual(reports["referenceSensitivity"]["2023 only"]["years"], ["2023"])
+        self.assertEqual(list(reports["referenceSensitivityReportOnly"]), ["2024 only", "2025 only"])
+
+    def test_adoption_gates_only_on_the_sensitivity_slices(self):
+        from zone_validation import adoption_decision
+
+        summary = {"candidate": {"bias": 0, "rmse": 0.25}, "legacy": {"rmse": 0.7}}
+        plan = {"targets": {"absBias": 0.1, "rmse": 0.3}, "margin": {"minMag": 0.05, "minFraction": 0.1}}
+        report_only_fails = {"referenceSensitivity": {"2025 only": {"status": "supported"}},
+                             "referenceSensitivityReportOnly": {"2024 only": {"status": "inconclusive"}}}
+        self.assertEqual(adoption_decision(summary, report_only_fails, plan)[0], [])
+        gating_fails = {"referenceSensitivity": {"2025 only": {"status": "inconclusive"}},
+                        "referenceSensitivityReportOnly": {"2024 only": {"status": "supported"}}}
+        self.assertEqual(adoption_decision(summary, gating_fails, plan)[0], ["reference-atmosphere equivalence"])
+
+    def test_fallback_parameters_and_recipe_come_from_the_preregistration(self):
+        from zone_validation import LEGACY_CONFIGURATION, adoption_record
+
+        legacy = {"modelVersion": "astr-zone-legacy-ladder-1"}
+        plan = prereg_v2()
+        plan["fallbackRecipe"]["parameters"] = {**plan["fallbackRecipe"]["parameters"], "rmaxKm": 90}
+        record = adoption_record(["held-out RMSE"], 0.1, legacy, {"k": 1.0}, plan)
+        self.assertEqual(record["chain"], "legacy-ladder")
+        self.assertEqual(record["parameters"], plan["fallbackRecipe"]["parameters"])
+        self.assertEqual(record["recipe"], "legacy-scatter-footprint-nearfield-v3")
+        old = adoption_record(["held-out RMSE"], 0.1, legacy, {"k": 1.0}, prereg_v1())
+        self.assertEqual(old["parameters"], {"fraction": 0.06, "L_km": 20, "d0_km": 10, "beta": 2.5, "rmaxKm": 80})
+        self.assertEqual(old["parameters"], LEGACY_CONFIGURATION)
+        self.assertNotIn("recipe", old)
+        adopted = adoption_record([], 0.1, {"modelVersion": "astr-zone-calibrated-1"}, {"k": 1.0}, plan)
+        self.assertEqual((adopted["chain"], adopted["parameters"]), ("calibrated", {"k": 1.0}))
+        self.assertNotIn("recipe", adopted)
+
+    def test_profiles_are_checked_against_the_registered_tiled_raster(self):
+        from zone_validation import load_profiles
+
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            sha, entry = synthetic_source(root, year=2025)
+            tiled = Path(entry["tiled"])
+            tiled.parent.mkdir(parents=True)
+            tiled.write_bytes(b"tiled 2025 stand-in")
+            profiles = root / "profiles.npz"
+            np.savez(profiles, cells=np.asarray(["c1"], dtype="U15"), edges=np.asarray([0, 1, 2]),
+                     weighted=np.asarray([[1.0, 2.0]]), covered=np.asarray([True]))
+            plan = prereg_v2(derived=sha256_file(tiled))
+            plan["inputs"]["vnlGzipSha256"] = sha
+            plan["profiles"] = {"annulusEdgesKm": [0, 1, 2]}
+            receipt = {"sourceSha256": sha, "derivedSha256": sha256_file(tiled), "preregistrationCommit": "1" * 40,
+                       "profilesSha256": sha256_file(profiles)}
+            with patch.dict("zone_profiles.VNL_SOURCES", {sha: entry}, clear=True), \
+                    patch("zone_validation.PROFILES", profiles):
+                profiles.with_suffix(".json").write_text(json.dumps(receipt))
+                self.assertEqual(list(load_profiles("1" * 40, plan)[1]), ["c1"])
+                for key in ("sourceSha256", "derivedSha256"):
+                    with self.subTest(key):
+                        profiles.with_suffix(".json").write_text(json.dumps({**receipt, key: "0" * 64}))
+                        with self.assertRaisesRegex(CalibrationError, "provenance"):
+                            load_profiles("1" * 40, plan)
+                profiles.with_suffix(".json").write_text(json.dumps(receipt))
+                pinned = copy.deepcopy(plan)
+                pinned["inputs"]["vnlDerivedSha256"] = "0" * 64
+                with self.assertRaisesRegex(CalibrationError, "provenance"):
+                    load_profiles("1" * 40, pinned)
+
+    def test_report_names_its_preregistration_version_and_what_it_supersedes(self):
+        from zone_validation import report_lineage
+
+        plan = prereg_v2(commit="a" * 40, sha="b" * 64)
+        plan["supersedes"]["resultsReport"] = {"path": "docs/data/zones/calibration-report-2024.json",
+                                               "sha256": "c" * 64, "adopted": False}
+        self.assertEqual(report_lineage(plan), {
+            "preregistrationVersion": 2,
+            "supersedes": {"preregistration": {"version": 1, "commit": "a" * 40, "sha256": "b" * 64},
+                           "report": {"path": "docs/data/zones/calibration-report-2024.json", "sha256": "c" * 64}},
+        })
+        self.assertEqual(report_lineage(prereg_v1()), {"preregistrationVersion": 1})
+
+    def write_previous(self, root, report):
+        path = root / "previous.json"
+        path.write_text(json.dumps(report))
+        return path, sha256_file(path)
+
+    def test_previous_vintage_compares_both_years(self):
+        from zone_validation import previous_vintage
+
+        previous = vintage_report(SHA_2024, False, ["absolute held-out bias", "held-out RMSE"], "astr-nine",
+                                  ["a", "b", "c"], ["a", "b", "c", "d"])
+        with tempfile.TemporaryDirectory() as scratch:
+            path, sha = self.write_previous(Path(scratch), previous)
+            with patch("zone_validation.PREVIOUS_REPORT", path), patch("zone_validation.PREVIOUS_REPORT_SHA256", sha):
+                same = previous_vintage(vintage_report(SHA_2025, False, ["held-out RMSE"], "astr-nine",
+                                                       ["c", "b", "a"], ["a", "b", "c", "d"], candidate_bias=0.2))
+                changed = previous_vintage(vintage_report(SHA_2025, True, [], "astr-ten", ["a", "b", "e"],
+                                                          ["a", "b", "c", "d"], legacy_bias=0.09))
+        self.assertEqual(same["report"]["sha256"], sha)
+        self.assertTrue(same["report"]["path"].endswith("previous.json"))
+        self.assertEqual(same["years"], [2024, 2025])
+        self.assertEqual(same["adoption"], {"2024": {"adopted": False, "chain": "legacy-ladder"},
+                                            "2025": {"adopted": False, "chain": "legacy-ladder"}})
+        self.assertEqual(same["failedConditions"], {"2024": ["absolute held-out bias", "held-out RMSE"],
+                                                    "2025": ["held-out RMSE"]})
+        self.assertEqual(same["scaleProfile"], {"2024": "astr-nine", "2025": "astr-nine"})
+        candidate = same["metrics"]["overall"]["candidate"]
+        self.assertEqual(set(candidate["2025"]), {"n", "nGroups", "bias", "mae", "rmse", "exact", "withinOne"})
+        self.assertEqual((candidate["2024"]["bias"], candidate["2025"]["bias"]), (0.147, 0.2))
+        self.assertAlmostEqual(candidate["difference"]["bias"], 0.2 - 0.147)
+        self.assertEqual(same["metrics"]["allScored"]["legacy"]["difference"]["rmse"], 0)
+        self.assertEqual(same["heldOutStationsIdentical"], {"3": True, "4": True})
+        self.assertTrue(same["legacyMetricsIdentical"])
+        self.assertEqual((same["verdictChanged"], same["scaleChanged"]), (False, False))
+        self.assertEqual(changed["heldOutStationsIdentical"], {"3": False, "4": True})
+        self.assertEqual(changed["heldOutStationDifferences"]["3"], {"onlyPrevious": ["c"], "onlyCurrent": ["e"]})
+        self.assertFalse(changed["legacyMetricsIdentical"])
+        self.assertEqual((changed["verdictChanged"], changed["scaleChanged"]), (True, True))
+
+    def test_previous_vintage_refuses_a_report_with_another_hash(self):
+        from zone_validation import previous_vintage
+
+        previous = vintage_report(SHA_2024, False, ["held-out RMSE"], "astr-nine", ["a"], ["a"])
+        with tempfile.TemporaryDirectory() as scratch:
+            path, _ = self.write_previous(Path(scratch), previous)
+            with patch("zone_validation.PREVIOUS_REPORT", path), \
+                    patch("zone_validation.PREVIOUS_REPORT_SHA256", "0" * 64), \
+                    patch("zone_validation.json.loads") as parse:
+                with self.assertRaisesRegex(CalibrationError, "SHA-256"):
+                    previous_vintage(vintage_report(SHA_2025, False, [], "astr-nine", ["a"], ["a"]))
+                parse.assert_not_called()
+
+    def test_self_scatter_reports_the_candidate_and_the_fallback_chain(self):
+        from zone_validation import self_scatter
+
+        plan = prereg_v2()
+        entry = self_scatter(plan)
+        self.assertEqual(entry["candidate"]["status"], "fixed in candidate")
+        self.assertEqual(entry["candidate"]["detail"], plan["variants"]["innerAnnulus"])
+        self.assertEqual(entry["fallback"]["recipe"], "legacy-scatter-footprint-nearfield-v3")
+        self.assertEqual(entry["fallback"]["rule"], plan["fallbackRecipe"]["nearField"]["rule"])
+        self.assertEqual(entry["fallback"]["evaluationStep"], "F6")
+        self.assertEqual(self_scatter(prereg_v1()), {"status": "fixed in candidate",
+                                                    "detail": prereg_v1()["variants"]["innerAnnulus"]})
+
+
 class InputAuditTest(unittest.TestCase):
     """Task 2 (14-21): grid identity, pixel census and receipt matching for the VNL input audit."""
 
