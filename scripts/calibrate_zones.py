@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+"""Prepare signed ground observations and evaluate the pinned legacy baseline."""
+
+import argparse
+from collections import Counter, defaultdict
+import csv
+from datetime import date
+import json
+import math
+from statistics import fmean, median, pstdev
+import subprocess
+
+import h3
+
+import astr_sky
+import astr_zone
+from zone_ground.natural_sky import (
+    GALACTIC_B_CUT_DEG, natural_sqm, signed_ratio, sigma_nat,
+)
+from zone_reference_locations import EVIDENCE, RELEASE, RELEASE_SHA, ROOT, stored
+from zone_release_format import open_records, sha256_file
+
+
+class CalibrationError(ValueError):
+    """Calibration evidence is missing or inconsistent."""
+
+
+TREATED = EVIDENCE / "ground-treated.csv"
+REGIONS = EVIDENCE / "regions.json"
+TREATED_FIELDS = ("readingId", "source", "instrument", "utc", "h3", "sqm", "sqmNat",
+                  "naturalLuminance", "signedRatio", "rMeas", "sigmaNat", "aod550", "kept", "excludedReason")
+BANDS = ("1-3", "4-6", "7-9")
+REFERENCES = {
+    "kyba2015": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5389131/",
+    "krisciunas2007": "https://doi.org/10.1086/519564",
+    "alarcon2021": "https://arxiv.org/html/2105.01066#S3.SS2.SSS3",
+    "falchi2016": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4928945/",
+}
+
+
+def json_file(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_json(path, data):
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def read_csv(path):
+    with path.open(newline="", encoding="utf-8") as stream:
+        return list(csv.DictReader(stream))
+
+
+def exclusion(row, inputs, cutoff):
+    if row["insideVnlCoverage"] != "True":
+        return "outside-coverage"
+    if abs(float(inputs["galacticB"])) < GALACTIC_B_CUT_DEG:
+        return "galactic"
+    if cutoff is not None:
+        if not inputs["aod550"]:
+            return "haze-missing"
+        if float(inputs["aod550"]) > cutoff:
+            return "haze"
+    return ""
+
+
+def treat(row, inputs, cutoff):
+    sqm = float(row["sqm"])
+    base = natural_sqm(float(inputs["f107"]))
+    natural_luminance = reference_luminance(base)
+    ratio = natural_luminance * signed_ratio(sqm, base)
+    reason = exclusion(row, inputs, cutoff)
+    return {
+        **{field: row[field] for field in ("readingId", "source", "instrument", "utc", "h3")},
+        "sqm": sqm, "sqmNat": base, "naturalLuminance": natural_luminance, "signedRatio": ratio, "rMeas": max(0, ratio),
+        "sigmaNat": sigma_nat(), "aod550": inputs["aod550"],
+        "kept": not reason, "excludedReason": reason,
+    }
+
+
+def natural(check=False):
+    inputs_path = EVIDENCE / "ground-inputs.csv"
+    evidence = json_file(EVIDENCE / "natural-inputs.json")
+    if sha256_file(inputs_path) != evidence["csvSha256"]:
+        raise CalibrationError("Natural-input CSV hash mismatch")
+    inputs = {row["readingId"]: row for row in read_csv(inputs_path)}
+    snapshot_path = EVIDENCE / "ground-snapshot.json"
+    ground_path = EVIDENCE / "ground-readings.csv"
+    if sha256_file(snapshot_path) != evidence["groundSnapshotSha256"]:
+        raise CalibrationError("Ground snapshot manifest hash mismatch")
+    if sha256_file(ground_path) != json_file(snapshot_path)["csv"]["sha256"]:
+        raise CalibrationError("Ground observation CSV hash mismatch")
+    source = read_csv(ground_path)
+    if set(inputs) != {row["readingId"] for row in source}:
+        raise CalibrationError("Ground snapshots have different reading IDs")
+    decision = evidence["d18Decision"]
+    cutoff = decision["cutoff"] if decision["option"] == "option-a" else None
+    results = [treat(row, inputs[row["readingId"]], cutoff) for row in source]
+    results.sort(key=lambda row: row["readingId"])
+    sensitivity = []
+    for threshold in [cutoff, *decision.get("sensitivityCutoffs", [])]:
+        sample = [row for row in source if not exclusion(row, inputs[row["readingId"]], threshold)]
+        aod = [float(inputs[row["readingId"]]["aod550"]) for row in sample if inputs[row["readingId"]]["aod550"]]
+        sensitivity.append({
+            "cutoff": threshold, "readings": len(sample), "stations": len({row["h3"] for row in sample}),
+            "medianAod550": median(aod) if aod else None,
+        })
+    reference = decision["referenceAod550"]
+    atmosphere = {
+        "name": f"Phase 13 clean-air reference, AOD550 {reference:.2f}",
+        "aod550": reference, "kV": astr_sky.extinction_k_v(reference, 0), "elevation": 0,
+        "source": decision, "namedReferenceMatchesSkyModel": reference == astr_sky.AOD_REFERENCE,
+        "matchesSkyModel": False, "sampleSupport": "Pending held-out sensitivity and uncertainty analysis.",
+        "selectionSensitivity": sensitivity,
+        "units": "Natural luminance and signed artificial residual are expressed in units of the fixed Astr 22.0 mag/arcsec² reference.",
+        "exclusions": dict(Counter(row["excludedReason"] or "kept" for row in results)),
+        "sources": REFERENCES,
+        "naturalTreatment": {
+            "level": "Kyba et al. (2015), Methods, define the historic natural sky unit at 21.6 magSQM/arcsec². Its use as an anchor at 100 SFU here is provisional.",
+            "solar": "Krisciunas et al. (2007), Fig. 5, report a correlation in V with lagged F10.7 annual averages. The same-day coefficient applied to single SQM readings is a provisional proxy.",
+            "galaxy": "The 20° exclusion is a sample-retention proposal. Alarcon et al. (2021) used 40° with TESS.",
+            "uncertainty": "0.20 mag is a sensitivity assumption motivated by CTIO/Paranal V-band spread. It is not an independently measured SQM uncertainty.",
+        },
+        "comparison": "Falchi et al. K = 1 gives V-band extinction of 0.33 mag at sea level, for comparison only.",
+    }
+    if check:
+        actual = read_csv(TREATED)
+        expected = [{field: str(row[field]) for field in TREATED_FIELDS} for row in results]
+        if actual != expected or json_file(EVIDENCE / "reference-atmosphere.json") != atmosphere:
+            raise CalibrationError("Treated evidence does not match the pinned inputs")
+    else:
+        with TREATED.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(stream, TREATED_FIELDS, lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(results)
+        write_json(EVIDENCE / "reference-atmosphere.json", atmosphere)
+    print(f"Treated {len(results)} readings, kept {sum(row['kept'] for row in results)}")
+
+
+def region(lat, lon, regions):
+    for rule in regions["rules"]:
+        if rule.get("fallback"):
+            return rule["id"]
+        south, north = rule["latitude"]
+        west, east = rule["longitude"]
+        if south <= lat < north and west <= lon < east:
+            return rule["id"]
+    raise CalibrationError("Macro-region rules require a fallback")
+
+
+def read_stations(regions, records, treated=None):
+    rows = read_csv(TREATED) if treated is None else treated
+    locations = defaultdict(list)
+    for row in rows:
+        if row["kept"] == "True":
+            source = f"{row['source']}/{row['instrument']}"
+            if source not in regions["grouping"]["sourceStrata"]:
+                raise CalibrationError(f"Unregistered source stratum {source}")
+            locations[row["h3"], source].append(row)
+    for (cell, source), readings in sorted(locations.items()):
+        lat, lon = h3.cell_to_latlng(cell)
+        macro = region(lat, lon, regions)
+        cluster = h3.cell_to_parent(cell, regions["grouping"]["independenceResolution"])
+        boundary = any(region(*h3.cell_to_latlng(peer), regions) != macro for peer in h3.grid_disk(cluster, 1))
+        legacy = stored(records, cell)
+        band = BANDS[(legacy.get("zone", 1) - 1) // 3]
+        per_day = defaultdict(list)
+        for reading in readings:
+            per_day[reading["utc"][:10]].append(reading)
+        daily_ratio = [median(float(row["signedRatio"]) for row in day) for day in per_day.values()]
+        centre = median(daily_ratio)
+        uncertainty = max(sigma_nat(), between_night_scatter(per_day))
+        natural_centre = median(float(row["naturalLuminance"]) for row in readings)
+        lo = centre + natural_centre * (1 - 10 ** (0.4 * uncertainty))
+        hi = centre + natural_centre * (1 - 10 ** (-0.4 * uncertainty))
+        dark_edge = regions["grouping"]["darkBoundary"]
+        category = "below" if hi < dark_edge else ("above" if lo >= dark_edge else "ambiguous")
+        yield {"h3": cell, "source": source, "region": macro, "cluster": cluster,
+               "boundary": boundary, "band": band, "perDay": per_day,
+               "centre": centre, "observedBand": BANDS[(astr_zone.zone_from_ratio(max(0, centre)) - 1) // 3],
+               "darkCategory": category, "legacy": legacy}
+
+
+def reference_luminance(sqm):
+    return 10 ** (0.4 * (astr_zone.REFERENCE_SQM - sqm))
+
+
+def between_night_scatter(per_day):
+    return pstdev(median(float(row["sqm"]) - float(row["sqmNat"]) for row in day)
+                  for day in per_day.values())
+
+
+def predicted_sqm(natural_luminance, artificial_ratio):
+    return astr_zone.REFERENCE_SQM - 2.5 * math.log10(natural_luminance + artificial_ratio)
+
+
+def checked_records():
+    if sha256_file(RELEASE) != RELEASE_SHA:
+        raise CalibrationError("Legacy dataset SHA-256 mismatch")
+    return open_records(RELEASE)
+
+
+def feasibility():
+    regions = json_file(REGIONS)
+    thresholds = regions["validatable"]
+    stations = list(read_stations(regions, checked_records()))
+    counts = Counter((s["region"], s["band"]) for s in stations)
+    matrix = {
+        rule["id"]: {band: counts[rule["id"], band] for band in BANDS}
+        for rule in regions["rules"]
+    }
+    bands = {}
+    for band in BANDS:
+        n = sum(row[band] for row in matrix.values())
+        qualifying = sum(row[band] >= thresholds["stationsPerRegionBand"] for row in matrix.values())
+        validatable = n >= thresholds["stationsPerBand"] and qualifying >= thresholds["regionsPerBand"]
+        bands[band] = {
+            "stations": n, "qualifyingRegions": qualifying,
+            "status": "validatable" if validatable else "not validated",
+        }
+    clusters = defaultdict(set)
+    for station in stations:
+        if not station["boundary"]:
+            clusters[station["cluster"]].add(station["darkCategory"])
+    dark = Counter(next(iter(labels)) if len(labels) == 1 else "ambiguous" for labels in clusters.values())
+    write_json(EVIDENCE / "feasibility.json", {
+        "stationCount": len(stations), "thresholds": thresholds, "bands": bands,
+        "regions": matrix,
+        "regionStatus": {name: {band: "validatable" if count >= thresholds["stationsPerRegionBand"] else "not validated"
+                                for band, count in row.items()} for name, row in matrix.items()},
+        "sources": dict(Counter(s["source"] for s in stations)),
+        "observedBands": dict(Counter(s["observedBand"] for s in stations)),
+        "independentGroups": len(clusters),
+        "darkBoundaryGroups": {label: dark[label] for label in ("below", "above", "ambiguous")},
+        "boundaryStations": sum(s["boundary"] for s in stations),
+        "limits": "The 8% comparison uses a provisional natural-term uncertainty envelope. It is not a held-out detection test.",
+    })
+    print(f"Feasibility: {len(stations)} stations, {len(clusters)} geographic groups")
+
+
+def metrics(scored):
+    if not scored:
+        raise CalibrationError("No stations to score")
+    confusion = [[0] * 9 for _ in range(9)]
+    for _, _, _, observed, predicted in scored:
+        confusion[observed - 1][predicted - 1] += 1
+    return {
+        "n": len(scored), "bias": fmean(row[0] for row in scored),
+        "mae": fmean(row[1] for row in scored),
+        "rmse": math.sqrt(fmean(row[2] for row in scored)),
+        "withinOne": fmean(abs(row[3] - row[4]) <= 1 for row in scored), "confusion": confusion,
+    }
+
+
+def score(station):
+    legacy = astr_zone.legacy_ratio_from_radiance(station["legacy"].get("radiance", 0))
+    daily = []
+    for day in station["perDay"].values():
+        residuals = [predicted_sqm(float(row["naturalLuminance"]), legacy) - float(row["sqm"]) for row in day]
+        daily.append((fmean(residuals), fmean(abs(r) for r in residuals), fmean(r * r for r in residuals)))
+    observed_zone = astr_zone.zone_from_ratio(max(0, station["centre"]))
+    return (*map(fmean, zip(*daily)), observed_zone, astr_zone.zone_from_ratio(legacy))
+
+
+def region_commit():
+    path = str(REGIONS.relative_to(ROOT))
+    commit = subprocess.check_output(["git", "log", "-1", "--format=%H", "--", path], cwd=ROOT, text=True).strip()
+    dirty = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", path], cwd=ROOT, check=False)
+    if not commit or dirty.returncode:
+        raise CalibrationError("Regions must be committed and unmodified before evaluating residuals")
+    return commit
+
+
+def baseline():
+    commit = region_commit()
+    stations = list(read_stations(json_file(REGIONS), checked_records()))
+    scored = [score(station) for station in stations]
+    strata = defaultdict(list)
+    repeat_scatter = []
+    for station, result in zip(stations, scored, strict=True):
+        strata[f"{station['region']}/{station['band']}/{station['source']}"].append(result)
+        per_day = station["perDay"]
+        if len(per_day) >= 2:
+            repeat_scatter.append(between_night_scatter(per_day))
+    write_json(EVIDENCE / "legacy-baseline.json", {
+        "createdOn": date.today().isoformat(),
+        "inputs": {"treatedCsvSha256": sha256_file(TREATED), "legacyReleaseSha256": RELEASE_SHA, "regionsCommit": commit},
+        "overall": metrics(scored), "strata": {key: metrics(values) for key, values in sorted(strata.items())},
+        "measuredScatter": {
+            "repeatStations": len(repeat_scatter),
+            "medianBetweenNightMag": median(repeat_scatter) if repeat_scatter else None,
+            "naturalTermScenarioMag": sigma_nat(),
+            "overlap": "Between-night spread already includes natural variability. With no independent decomposition, report the two estimates separately and do not add them.",
+        },
+        "method": "Prediction minus observed SQM; equal weights across stations and across UTC dates within stations. Zone confusion uses ratios clipped for labels only.",
+    })
+    print(f"Scored {len(scored)} stations against the legacy release")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("stage", choices=("natural", "feasibility", "baseline"))
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    try:
+        if args.stage == "natural":
+            natural(args.check)
+        elif args.check:
+            parser.error("--check applies only to the natural stage")
+        else:
+            {"feasibility": feasibility, "baseline": baseline}[args.stage]()
+    except (OSError, ValueError) as error:
+        parser.exit(3, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()

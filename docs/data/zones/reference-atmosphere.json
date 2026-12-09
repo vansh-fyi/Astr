@@ -1,0 +1,61 @@
+{
+  "name": "Phase 13 clean-air reference, AOD550 0.05",
+  "aod550": 0.05,
+  "kV": 0.175985,
+  "elevation": 0,
+  "source": {
+    "option": "option-a",
+    "cutoff": 0.05,
+    "referenceAod550": 0.05,
+    "decidedOn": "2026-12-09",
+    "ownerReply": "Keep the clean-air 0.05 cutoff (Recommended)",
+    "sensitivityCutoffs": [
+      0.08,
+      0.1
+    ],
+    "missingPolicy": "Exclude from fit and keep labelled in the feasibility report."
+  },
+  "namedReferenceMatchesSkyModel": true,
+  "matchesSkyModel": false,
+  "sampleSupport": "Pending held-out sensitivity and uncertainty analysis.",
+  "selectionSensitivity": [
+    {
+      "cutoff": 0.05,
+      "readings": 277,
+      "stations": 167,
+      "medianAod550": 0.04
+    },
+    {
+      "cutoff": 0.08,
+      "readings": 507,
+      "stations": 303,
+      "medianAod550": 0.05
+    },
+    {
+      "cutoff": 0.1,
+      "readings": 615,
+      "stations": 353,
+      "medianAod550": 0.06
+    }
+  ],
+  "units": "Natural luminance and signed artificial residual are expressed in units of the fixed Astr 22.0 mag/arcsec² reference.",
+  "exclusions": {
+    "galactic": 1007,
+    "haze": 641,
+    "kept": 277,
+    "haze-missing": 174
+  },
+  "sources": {
+    "kyba2015": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5389131/",
+    "krisciunas2007": "https://doi.org/10.1086/519564",
+    "alarcon2021": "https://arxiv.org/html/2105.01066#S3.SS2.SSS3",
+    "falchi2016": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4928945/"
+  },
+  "naturalTreatment": {
+    "level": "Kyba et al. (2015), Methods, define the historic natural sky unit at 21.6 magSQM/arcsec². Its use as an anchor at 100 SFU here is provisional.",
+    "solar": "Krisciunas et al. (2007), Fig. 5, report a correlation in V with lagged F10.7 annual averages. The same-day coefficient applied to single SQM readings is a provisional proxy.",
+    "galaxy": "The 20° exclusion is a sample-retention proposal. Alarcon et al. (2021) used 40° with TESS.",
+    "uncertainty": "0.20 mag is a sensitivity assumption motivated by CTIO/Paranal V-band spread. It is not an independently measured SQM uncertainty."
+  },
+  "comparison": "Falchi et al. K = 1 gives V-band extinction of 0.33 mag at sea level, for comparison only."
+}
