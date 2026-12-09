@@ -1,3 +1,5 @@
+import zoneContract from '../docs/data/zones/schema-2-contract.json' with { type: 'json' };
+
 /**
  * Cloudflare Worker for ASTR Zone API
  * 
@@ -42,8 +44,109 @@ function jsonResponse(data, status = 200, extraHeaders = {}) {
     });
 }
 
-export default {
-    async fetch(request, env) {
+const { headerBytes, recordBytes, blockRecords } = zoneContract.astrV2;
+
+const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
+    for (let bit = 0; bit < 8; bit++) {
+        value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
+    }
+    return value >>> 0;
+});
+
+export function crc32(bytes) {
+    let crc = 0xffffffff;
+    for (const value of bytes) crc = (crc >>> 8) ^ crcTable[(crc ^ value) & 255];
+    return (crc ^ 0xffffffff) >>> 0;
+}
+
+export function loadRelease(meta, indexBuffer, crcBuffer) {
+    const blocks = Math.ceil(meta.count / blockRecords);
+    if (!Number.isSafeInteger(meta.count) || meta.count < 0 ||
+        meta.blockRecords !== blockRecords ||
+        meta.byteSize !== headerBytes + meta.count * recordBytes ||
+        indexBuffer.byteLength !== blocks * 8 || crcBuffer.byteLength !== blocks * 4 ||
+        !Object.hasOwn(zoneContract.models, meta.modelVersion) ||
+        zoneContract.models[meta.modelVersion].encodingVersion !== meta.version) {
+        throw new Error('Invalid release metadata or block tables');
+    }
+    const index = new DataView(indexBuffer);
+    const checksums = new DataView(crcBuffer);
+    const keys = new BigUint64Array(blocks);
+    const crc = new Uint32Array(blocks);
+    for (let block = 0; block < blocks; block++) {
+        keys[block] = index.getBigUint64(block * 8, true);
+        if (block && keys[block - 1] >= keys[block]) throw new Error('Unsorted release index');
+        crc[block] = checksums.getUint32(block * 4, true);
+    }
+    return { ...meta, keys, crc };
+}
+
+// Return the last index with a key at or below the requested one.
+function floorIndex(count, keyAt, target) {
+    let lo = 0;
+    let hi = count;
+    while (lo < hi) {
+        const mid = lo + Math.floor((hi - lo) / 2);
+        if (keyAt(mid) <= target) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo - 1;
+}
+
+async function handleReleaseLookup(hex, id, releases, env) {
+    const error = (reason, status) => jsonResponse({ reason, h3: hex }, status);
+    const release = Object.hasOwn(releases, id) ? releases[id] : null;
+    if (!release) return error('release_unavailable', 409);
+    if (!release.etag) return error('release_unverified', 503);
+    const key = BigInt(`0x${hex}`);
+    const block = floorIndex(release.keys.length, index => release.keys[index], key);
+    if (block < 0) return error('not_implemented', 503);
+    const first = block * blockRecords;
+    const count = Math.min(blockRecords, release.count - first);
+    const length = count * recordBytes;
+
+    try {
+        const object = await env.ZONE_BUCKET.get(release.key, {
+            range: { offset: headerBytes + first * recordBytes, length },
+            onlyIf: { etagMatches: release.etag },
+        });
+        if (!object || !object.body || typeof object.arrayBuffer !== 'function' ||
+            object.size !== release.byteSize ||
+            (object.etag != null && object.etag !== release.etag)) {
+            return error('release_mismatch', 503);
+        }
+        const bytes = new Uint8Array(await object.arrayBuffer());
+        if (bytes.byteLength !== length || crc32(bytes) !== release.crc[block]) {
+            return error('release_corrupt', 503);
+        }
+        const view = new DataView(bytes.buffer);
+        const keyAt = index => view.getBigUint64(index * recordBytes, true);
+        const index = floorIndex(count, keyAt, key);
+        if (index < 0 || keyAt(index) !== key) return error('not_implemented', 503);
+        if (release.version !== 2) return error('not_implemented', 503);
+        const at = index * recordBytes;
+        const zone = view.getUint8(at + 8);
+        const radiance = view.getFloat32(at + 9, true);
+        const r = view.getFloat32(at + 13, true);
+        const profile = zoneContract.models[release.modelVersion];
+        const expectedZone = 1 + profile.edges.filter(edge => r >= Math.fround(edge)).length;
+        if (!Number.isFinite(r) || r < 0 || !Number.isFinite(radiance) || radiance < 0 ||
+            zone !== expectedZone) return error('release_corrupt', 503);
+        const sqm = 22 - 2.5 * Math.log10(1 + r);
+        return jsonResponse({
+            h3: hex, release: id, schemaVersion: 2, modelVersion: release.modelVersion,
+            coverage: 'inside', zone, implicit: false,
+            radiance: Math.round(radiance * 10000) / 10000, r,
+            sqm: Math.round(sqm * 100) / 100,
+        }, 200, { 'Cache-Control': `public, max-age=${CACHE_TTL}` });
+    } catch (cause) {
+        console.error('Zone release range read failed', cause);
+        return error('storage_error', 500);
+    }
+}
+
+export function createWorker(releases) {
+    return { async fetch(request, env) {
         const url = new URL(request.url);
         const path = url.pathname;
 
@@ -56,6 +159,13 @@ export default {
         const zoneMatch = path.match(/^\/zone\/([0-9a-fA-F]+)$/);
         if (zoneMatch) {
             const h3Hex = zoneMatch[1].toLowerCase();
+            if (url.searchParams.get('schema') === '2') {
+                if (!/^88[0-9a-f]{13}$/.test(h3Hex)) {
+                    return jsonResponse({ reason: 'invalid_cell', h3: h3Hex }, 400);
+                }
+                const releaseId = url.searchParams.get('release') ?? env.ACTIVE_RELEASE;
+                return handleReleaseLookup(h3Hex, releaseId, releases, env);
+            }
             return handleZoneLookup(h3Hex, env);
         }
 
@@ -75,9 +185,10 @@ export default {
         }
 
         return jsonResponse({ error: 'Not Found' }, 404);
-    },
-};
+    } };
+}
 
+export default createWorker({});
 
 // ============================================================================
 // Route Handlers
