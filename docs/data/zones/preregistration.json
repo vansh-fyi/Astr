@@ -1,0 +1,299 @@
+{
+  "version": 1,
+  "inputs": {
+    "groundSha256": "e821ad361ba23121f19cd3137afcae226813c763c6cf76a0754f4619302956e3",
+    "treatedSha256": "5f6b4819d97c10b00c50e6ea7ad9b2f7d448f635a91bc410a3325f213e032a25",
+    "legacyBaselineSha256": "a3a045e8f2305649e6f5c75715eceaa9a8a43c5aba65170ae803b86dfff52570",
+    "legacyReleaseSha256": "09cb4d9920c65fc70eebfa098223809e9b7dd451aecc01965d6aef54f7b83f08",
+    "vnlGzipSha256": "3ca90702b5fef27c7ece4e64c72537a08cebb251e31402157fa65d51bdf84971",
+    "regionsCommit": "3c1ed4d2a0a1f23501eb80420417d249de0a46bf"
+  },
+  "referenceAtmosphere": {
+    "name": "Phase 13 clean-air reference, AOD550 0.05",
+    "aod550": 0.05,
+    "kV": 0.175985,
+    "elevation": 0,
+    "source": {
+      "option": "option-a",
+      "cutoff": 0.05,
+      "referenceAod550": 0.05,
+      "decidedOn": "2026-12-09",
+      "ownerReply": "Keep the clean-air 0.05 cutoff (Recommended)",
+      "sensitivityCutoffs": [
+        0.08,
+        0.1
+      ],
+      "missingPolicy": "Exclude from fit and keep labelled in the feasibility report."
+    },
+    "namedReferenceMatchesSkyModel": true,
+    "matchesSkyModel": false,
+    "sampleSupport": "Pending held-out sensitivity and uncertainty analysis.",
+    "selectionSensitivity": [
+      {
+        "cutoff": 0.05,
+        "readings": 277,
+        "stations": 167,
+        "medianAod550": 0.04
+      },
+      {
+        "cutoff": 0.08,
+        "readings": 507,
+        "stations": 303,
+        "medianAod550": 0.05
+      },
+      {
+        "cutoff": 0.1,
+        "readings": 615,
+        "stations": 353,
+        "medianAod550": 0.06
+      }
+    ],
+    "units": "Natural luminance and signed artificial residual are expressed in units of the fixed Astr 22.0 mag/arcsec² reference.",
+    "exclusions": {
+      "galactic": 1007,
+      "haze": 641,
+      "kept": 277,
+      "haze-missing": 174
+    },
+    "sources": {
+      "kyba2015": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5389131/",
+      "krisciunas2007": "https://doi.org/10.1086/519564",
+      "alarcon2021": "https://arxiv.org/html/2105.01066#S3.SS2.SSS3",
+      "falchi2016": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4928945/"
+    },
+    "naturalTreatment": {
+      "level": "Kyba et al. (2015), Methods, define the historic natural sky unit at 21.6 magSQM/arcsec². Its use as an anchor at 100 SFU here is provisional.",
+      "solar": "Krisciunas et al. (2007), Fig. 5, report a correlation in V with lagged F10.7 annual averages. The same-day coefficient applied to single SQM readings is a provisional proxy.",
+      "galaxy": "The 20° exclusion is a sample-retention proposal. Alarcon et al. (2021) used 40° with TESS.",
+      "uncertainty": "0.20 mag is a sensitivity assumption motivated by CTIO/Paranal V-band spread. It is not an independently measured SQM uncertainty."
+    },
+    "comparison": "Falchi et al. K = 1 gives V-band extinction of 0.33 mag at sea level, for comparison only."
+  },
+  "window": {
+    "from": "2023-01-01",
+    "through": "2025-06-30",
+    "rasterYear": 2024,
+    "sensitivity": [
+      2024
+    ]
+  },
+  "strata": {
+    "legacyBands": {
+      "1-3": {
+        "stations": 59,
+        "qualifyingRegions": 3,
+        "status": "validatable"
+      },
+      "4-6": {
+        "stations": 71,
+        "qualifyingRegions": 3,
+        "status": "validatable"
+      },
+      "7-9": {
+        "stations": 37,
+        "qualifyingRegions": 1,
+        "status": "not validated"
+      }
+    },
+    "regions": [
+      "north-america",
+      "latin-america",
+      "europe",
+      "oceania",
+      "east-asia",
+      "south-and-southeast-asia",
+      "africa-and-middle-east"
+    ],
+    "sources": [
+      "globe-at-night-sqm/SQM"
+    ],
+    "observedBands": {
+      "1-3": 74,
+      "4-6": 42,
+      "7-9": 51
+    }
+  },
+  "targets": {
+    "absBias": 0.1,
+    "rmse": 0.3,
+    "unit": "mag/arcsec²",
+    "rule": "RMSE at least the observed between-night scatter; report the provisional natural term separately.",
+    "measuredScatter": 0.1303611287446849,
+    "naturalTermSensitivityMag": "0.20 mag is a sensitivity assumption motivated by CTIO/Paranal V-band spread. It is not an independently measured SQM uncertainty.",
+    "specProposals": {
+      "absBias": 0.1,
+      "rmse": 0.3
+    }
+  },
+  "margin": {
+    "minMag": 0.05,
+    "minFraction": 0.1,
+    "rule": "Require improvement by at least the greater of 0.05 mag or 10% of legacy RMSE on the same held-out groups."
+  },
+  "adoptionRule": {
+    "eligibleBands": [
+      "1-3",
+      "4-6"
+    ],
+    "rule": "Require all three targets on pooled eligible held-out predictions: absolute bias, RMSE and improvement over legacy by the set margin.",
+    "referenceGate": "Before release, test grouped matched-station bias shifts between the primary 0.05 screen and both wider cutoffs, plus the 2024-only slice. Each 95% group-bootstrap interval for mean paired shift must lie within ±0.10 mag. Report common group counts; fewer than 20 comparable groups makes the check inconclusive. Wider cohorts are sensitivity sets.",
+    "naturalSensitivity": "Report results with natural-SQM anchor ±0.20 mag and with zero solar slope; no refit for the observed-class sensitivity. Stability of the 8% gate is required.",
+    "fallback": "If calibrated adoption fails, report the legacy-chain fallback with the nine-zone ladder and measured limits."
+  },
+  "cv": {
+    "scheme": "leave-one-region-out",
+    "folds": [
+      "north-america",
+      "latin-america",
+      "europe",
+      "oceania",
+      "east-asia",
+      "south-and-southeast-asia",
+      "africa-and-middle-east"
+    ],
+    "groupResolution": 4,
+    "seed": 14013,
+    "pooling": "Group-balanced out-of-fold predictions",
+    "sampling": "Centres of H3 resolution-8 cells. Keep all co-located visits together.",
+    "boundaries": "Keep each resolution-4 parent with all its readings. Flag clusters whose resolution-4 neighbours cross a regional boundary and exclude them from regional holdout scoring.",
+    "repeats": "Median signed ratio within each UTC date and station. Daily values have equal weight within a station. All co-located instruments of the same verified source/tier stay together."
+  },
+  "model": {
+    "family": "Falchi/Cinzano-type isotropic truncated kernel",
+    "equation": "L_art = k * sum(exp(-d/L) / (1 + (d/d0)^beta) * S_annulus)",
+    "freeParameters": [
+      "k"
+    ],
+    "fixed": {
+      "L_km": 100,
+      "d0_km": 1,
+      "beta": 2
+    },
+    "k": {
+      "initial": 0.01,
+      "bounds": [
+        0.0,
+        1000.0
+      ]
+    },
+    "response": "uncensored-observed-total-magnitude",
+    "prediction": "22 - 2.5 log10(naturalLuminance + L_art), where luminance is relative to the fixed Astr reference.",
+    "loss": "soft_l1",
+    "fScaleMag": 0.3
+  },
+  "profiles": {
+    "annulusEdgesKm": [
+      0,
+      0.25,
+      0.5,
+      1,
+      2,
+      4,
+      8,
+      15,
+      25,
+      40,
+      60,
+      80,
+      110,
+      150,
+      195,
+      250,
+      300
+    ],
+    "distance": "Geodesic from station centre",
+    "resolution": "Native 15 arcseconds to 8 km, area-conserving coarsening beyond",
+    "coverage": "Sum valid pixels only; record sampled area and reject a profile when required annuli lack model-domain coverage."
+  },
+  "variants": {
+    "radiusKm": [
+      80,
+      195
+    ],
+    "selection": "Grouped inner geographic folds, fixed to 195 km if fewer than three eligible inner regions.",
+    "innerAnnulus": "Apply the same kernel to the pixel-footprint mean at the centre and throughout an annulus.",
+    "elevation": "Untested; no DEM in this candidate.",
+    "spectral": "VIIRS DNB misses part of short-wavelength LED emissions.",
+    "grid": "Evaluate at cell centres."
+  },
+  "finalFit": "Refit with the modal eligible outer-fold variant on all validatable groups. Ties select 195 km.",
+  "failureTags": {
+    "rule": "Tag when supported by local evidence; otherwise use cause unconfirmed. Geographic latitude alone does not establish aurora.",
+    "tags": [
+      "aurora/polar noise",
+      "equatorial cloud",
+      "snow",
+      "altitude",
+      "local lighting",
+      "coordinate placement",
+      "no data",
+      "cause unconfirmed"
+    ]
+  },
+  "reporting": [
+    "n",
+    "bias",
+    "mae",
+    "rmse",
+    "confusion",
+    "withinOne",
+    "failure tags",
+    "source and geographic strata",
+    "independent-group and ambiguity counts"
+  ],
+  "darkEdge": {
+    "ratio": 0.08,
+    "observedWindow": {
+      "lowerSignedRatio": -0.25,
+      "upperSignedRatio": 0.32
+    },
+    "minGroupsPerSide": 20,
+    "minRegions": 3,
+    "minGroupsPerSidePerRegion": 5,
+    "minSensitivity": 0.7,
+    "minSpecificity": 0.7,
+    "minLowerBound": 0.6,
+    "confidence": "One-sided 95% bootstrap lower bound on balanced accuracy, grouped by resolution-4 parent.",
+    "uncertainty": "Keep groups with an interval crossing 0.08 or contradictory station labels as ambiguous. Publish them and exclude them from hard classifications.",
+    "observedFeasibility": {
+      "below": 6,
+      "above": 74,
+      "ambiguous": 27
+    },
+    "failure": "Select nine if any requirement is unmet. Ten requires calibrated adoption and a subsequent pilot approval."
+  },
+  "comparatorProtocol": {
+    "fittingUse": "prohibited",
+    "minimumAdmissible": 1,
+    "coordinates": "Same H3 centres and same out-of-fold groups. Count missing/failed responses; score paired common groups for each admissible layer.",
+    "conversion": "Divide artificial mcd/m² by 0.174 for Astr reference units, then add each reading's natural term. Record photopic vs SQM passband limitations.",
+    "claimPolicy": "Suppress relative accuracy claims when a numeric layer cannot be accessed with documented permission and comparable coverage.",
+    "layers": [
+      {
+        "id": "lorenz-2025",
+        "source": "https://djlorenz.github.io/astronomy/lp/",
+        "units": "Artificial zenith brightness classes relative to natural",
+        "coverage": "65°S to 75°N",
+        "access": "Currently only classed maps identified. Confirm licence and obtain numeric predictions. Class intervals cannot enter point RMSE without a documented numeric source.",
+        "vintageMismatch": "2025 VIIRS versus VNL 2024 and the 2023–2025 SQM window.",
+        "overlap": "Shared VIIRS family; no source-level calibration overlap verified."
+      },
+      {
+        "id": "lightpollutionmap-sb_2025",
+        "source": "https://www.lightpollutionmap.info/api-html/doc-rasterquery.html",
+        "units": "Artificial zenith mcd/m²",
+        "coverage": "Confirm numeric layer coverage for all held-out centres via API.",
+        "access": "Authenticated point queries required. API key and permission for publication of point results not verified.",
+        "vintageMismatch": "2025 versus VNL 2024 and the 2023–2025 SQM window.",
+        "overlap": "Check historical Globe at Night calibration overlap before using the layer for relative claims."
+      },
+      {
+        "id": "falchi-world-atlas-2015",
+        "source": "https://doi.org/10.5880/GFZ.1.4.2016.001",
+        "use": "Historical context",
+        "units": "Artificial zenith mcd/m²",
+        "vintageMismatch": "Historical atlas; legacy epoch precedes the selected SQM data by years."
+      }
+    ]
+  }
+}
