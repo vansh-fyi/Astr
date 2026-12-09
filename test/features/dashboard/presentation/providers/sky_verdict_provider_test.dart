@@ -888,6 +888,15 @@ void main() {
       expect(other.key!.latitude, tOther.latitude);
     });
 
+    test('a forecast held over a place switch is not used, but a same-place refresh keeps its hours', () {
+      final AsyncValue<DataEnvelope<AirQualityForecast>> settled = AsyncData<DataEnvelope<AirQualityForecast>>(airQuality());
+      final AsyncValue<DataEnvelope<AirQualityForecast>> reloading =
+          const AsyncLoading<DataEnvelope<AirQualityForecast>>().copyWithPrevious(settled);
+      expect(usableAirQuality(settled, tOther), isNotNull, reason: 'a settled value is the cache answer for this place');
+      expect(usableAirQuality(reloading, tPlace), isNotNull, reason: 'a routine refresh of the same cell keeps its hours');
+      expect(usableAirQuality(reloading, tOther), isNull, reason: 'the previous place hours are never used for another place');
+    });
+
     test('stale weather still wins as stale, with or without air quality', () async {
       final CurrentInput<SkyVerdict> covered = await verdict(
         forecast: weather(availability: Availability.stale, reason: FailureReason.offline),

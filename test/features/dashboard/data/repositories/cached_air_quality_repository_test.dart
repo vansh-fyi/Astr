@@ -539,6 +539,22 @@ void main() {
       box = await Hive.openBox<WeatherCacheEntry>('airQualityCache');
     });
 
+    test('a cache that cannot be written backs off and does not notify, so rebuilds never refetch in a loop (WR-01)',
+        () async {
+      await box.close();
+      int notified = 0;
+      final StreamSubscription<void> sub = repo.changes.listen((_) => notified++);
+      await repo.refreshForecast(a);
+      await Future<void>.delayed(Duration.zero);
+      final DataEnvelope<AirQualityForecast> again = await repo.refreshForecast(a);
+      await Future<void>.delayed(Duration.zero);
+      await sub.cancel();
+      expect(notified, 0, reason: 'a notify would rebuild the provider, find nothing retained and fetch again');
+      verify(() => source.fetchForecast(a)).called(1);
+      expect(again.reason, FailureReason.persistenceFailure, reason: 'the backoff answers with the reason');
+      box = await Hive.openBox<WeatherCacheEntry>('airQualityCache');
+    });
+
     test('the stored JSON carries the schema number, model, grid and null fields as null', () async {
       when(() => source.fetchForecast(a)).thenAnswer((_) async => ok(<AirQualityHour>[
             hour(DateTime.utc(2026, 10, 11), aqi: 12, aod: null),

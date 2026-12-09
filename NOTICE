@@ -29,7 +29,7 @@ Weather data
 
 Air quality data
   Air quality and aerosol optical depth forecasts from the Copernicus Atmosphere Monitoring Service (CAMS)
-  ENSEMBLE and global products, delivered by Open-Meteo.com under CC BY 4.0.
+  global product (the app pins Open-Meteo's cams_global domain), delivered by Open-Meteo.com under CC BY 4.0.
   https://open-meteo.com/ and https://open-meteo.com/en/docs/air-quality-api
   Subject to Open-Meteo's terms of use: https://open-meteo.com/en/terms
   Credited in the app one tap from the data: the info button on the AIR QUALITY and HAZE readouts opens a

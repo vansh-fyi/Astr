@@ -367,13 +367,21 @@ class CachedAirQualityRepository {
         }
       });
       if (!current()) return expired;
+      if (!persisted) {
+        // WR-01: a cache that cannot be written would make every rebuild find nothing retained and
+        // fetch again. Back off for the refresh interval and do not notify, so the failure costs one
+        // request per interval, not a loop. The data stays usable in memory for this reply only.
+        _retryAfter[id] = fetchedAt.add(refreshInterval);
+        _lastFailure[id] = FailureReason.persistenceFailure;
+        return _envelope(stored).copyWith(reason: FailureReason.persistenceFailure);
+      }
       _failures.remove(id);
       _lastFailure.remove(id);
       _retryAfter.remove(id);
       _notify();
       final DataEnvelope<AirQualityForecast> fresh = cachedForecast(location) ?? _envelope(stored);
       // Validated data stays usable in memory, but must not claim offline retention.
-      return persisted ? fresh : _envelope(stored).copyWith(reason: FailureReason.persistenceFailure);
+      return fresh;
     } on Object {
       // Any throw from the source (even a programming error) is a provider failure here: the cache
       // must never take the app down, and the sky verdict never waits on it.

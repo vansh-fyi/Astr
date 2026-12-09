@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/data/data_envelope.dart';
@@ -13,6 +14,7 @@ import '../../../astronomy/domain/entities/observing_night.dart';
 import '../../../astronomy/domain/services/i_observing_ephemeris.dart';
 import '../../../astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import '../../../context/domain/entities/astr_context.dart';
+import '../../../context/domain/entities/geo_location.dart';
 import '../../../context/domain/entities/observer_selection.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../domain/entities/air_quality_forecast.dart';
@@ -118,7 +120,7 @@ final FutureProvider<CurrentInput<SkyVerdict>> skyVerdictResultProvider =
   // The watch recomputes the verdict under the same key when the forecast arrives. Only the optical
   // depth is read, never the health index (D-07).
   final AsyncValue<DataEnvelope<AirQualityForecast>> aq = ref.watch(airQualityForecastProvider);
-  final AirQualityForecast? airQuality = aq.valueOrNull?.payload;
+  final AirQualityForecast? airQuality = usableAirQuality(aq, selection.location);
 
   final List<InputLimit> limits = <InputLimit>[
     if (weatherGuidance.limit != null) weatherGuidance.limit!,
@@ -235,3 +237,20 @@ final Provider<CurrentInput<SkyVerdict>> skyVerdictStateProvider = Provider<Curr
   final AsyncValue<CurrentInput<SkyVerdict>> result = ref.watch(skyVerdictResultProvider);
   return settledForKey(result, key);
 });
+
+/// Whether the provider grid cell [grid] is the one that serves the point ([latitude], [longitude]).
+/// The air-quality grid is about 0.4 degrees, so a point within half a degree of the returned cell
+/// centre belongs to it; another place is farther away or has another cell.
+bool _sameCell(AirQualityGrid grid, double latitude, double longitude) =>
+    (grid.latitude - latitude).abs() <= 0.5 && (grid.longitude - longitude).abs() <= 0.5;
+
+/// The air-quality forecast the verdict may use. While a new place's forecast loads, Riverpod still
+/// hands back the previous place's value; it is used only when its grid cell is the selected place's
+/// (a routine refresh of the same place), so a place switch never computes from, or hides the
+/// disclosure behind, another place's hours. A settled value is the cache's answer for this place.
+@visibleForTesting
+AirQualityForecast? usableAirQuality(AsyncValue<DataEnvelope<AirQualityForecast>> aq, GeoLocation location) {
+  final AirQualityForecast? held = aq.valueOrNull?.payload;
+  if (held == null) return null;
+  return !aq.isLoading || _sameCell(held.grid, location.latitude, location.longitude) ? held : null;
+}
