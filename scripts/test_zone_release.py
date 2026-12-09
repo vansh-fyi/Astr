@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
-"""Verify the ASTR release format. Run: python3 scripts/test_zone_release.py."""
+"""Verify the ASTR release format.
 
+Run the format tests: scripts/.venv/bin/python scripts/test_zone_release.py
+Check a built release: scripts/.venv/bin/python scripts/test_zone_release.py --release PATH
+  (optional: --no-field, --audit N, --model-version V, --lat-min X, --lat-max Y; exit 0 only when
+  every check in build_zone_release.check_release passes)
+"""
+
+import argparse
 import json
 from pathlib import Path
 import struct
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 import zlib
@@ -11,6 +19,28 @@ import zlib
 import numpy as np
 
 import zone_release_format as fmt
+
+
+def release_main(argv):
+    """Run build_zone_release.check_release on a built file and print the check report."""
+    parser = argparse.ArgumentParser(description="Check a built ASTR v2 release")
+    parser.add_argument("--release", type=Path, required=True)
+    parser.add_argument("--model-version")
+    parser.add_argument("--lat-min", type=float)
+    parser.add_argument("--lat-max", type=float)
+    parser.add_argument("--audit", type=int, default=200)
+    parser.add_argument("--no-field", action="store_true", help="structural and data-only checks (no raster)")
+    args = parser.parse_args(argv)
+    import build_zone_release as builder
+
+    config = builder.config_for_release(args.release, model_version=args.model_version, lat_min=args.lat_min,
+                                        lat_max=args.lat_max, need_raster=not args.no_field)
+    report = builder.check_release(args.release, config, evaluate=not args.no_field,
+                                   audit=0 if args.no_field else args.audit)
+    print(json.dumps({"ok": report["ok"], "count": report["count"],
+                      "checks": {name: check["passed"] for name, check in report["checks"].items()},
+                      "histogram": report["histogram"]}, indent=2))
+    return 0 if report["ok"] else 1
 
 
 class ZoneReleaseFormatTest(unittest.TestCase):
@@ -71,5 +101,34 @@ class ZoneReleaseFormatTest(unittest.TestCase):
         self.assertEqual((manifest["count"], manifest["byteSize"]), (2611, 52236))
 
 
+class ReleaseModeTest(unittest.TestCase):
+    def test_release_mode_passes_a_valid_file_and_fails_an_unsorted_one(self):
+        try:
+            import build_zone_release  # noqa: F401
+        except ModuleNotFoundError:
+            self.fail("build_zone_release.check_release is not implemented")
+        import h3
+
+        with TemporaryDirectory() as scratch:
+            cells = sorted(h3.str_to_int(c) for c in h3.grid_disk(h3.latlng_to_cell(10.0, 20.0, 8), 1))
+            records = np.zeros(len(cells), dtype=fmt.REC_V2)
+            records["h3"] = cells
+            records["r"] = 3.0
+            records["radiance"] = 5.0
+            records["zone"] = 5
+            good = Path(scratch) / "good.bin"
+            fmt.write_release(good, records, 2, model_version="astr-zone-legacy-ladder-1")
+            arguments = ["--no-field", "--model-version", "astr-zone-legacy-ladder-1", "--lat-min", "-65", "--lat-max", "75"]
+            self.assertEqual(release_main(["--release", str(good), *arguments]), 0)
+            bad = Path(scratch) / "bad.bin"
+            records[[0, 1]] = records[[1, 0]]
+            with bad.open("wb") as stream:
+                stream.write(fmt.HEADER.pack(fmt.MAGIC, 2, len(records)))
+                records.tofile(stream)
+            self.assertEqual(release_main(["--release", str(bad), *arguments]), 1)
+
+
 if __name__ == "__main__":
+    if "--release" in sys.argv[1:]:
+        raise SystemExit(release_main(sys.argv[1:]))
     unittest.main(verbosity=2)

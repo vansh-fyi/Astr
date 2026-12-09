@@ -1,0 +1,383 @@
+"""Tests for the tiled, restartable zone release builder (scripts/build_zone_release.py).
+
+Synthetic rasters keep the production geometry rules (aligned stride blocks, H3 res-8 centres,
+half-open tile cores) at a small scale. Reference values come from paths the builder does not use:
+a full-grid direct correlation, the station path in zone_legacy_recipe.py, and the station radial
+profiles in zone_profiles.py.
+"""
+
+import hashlib
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+
+import h3
+import numpy as np
+import rasterio
+from rasterio.transform import from_origin
+from scipy.ndimage import correlate
+
+import astr_zone
+from zone_legacy_recipe import Grid, Recipe, coarse_means, ratio32, station_field, threshold_radiance
+from zone_profiles import radial_profile
+from zone_release_format import HEADER, MAGIC, REC_V2, open_records, read_header, sha256_file
+
+try:
+    import build_zone_release as builder
+except ModuleNotFoundError:
+    builder = None
+
+SMALL = {"fraction": 0.06, "L_km": 20, "d0_km": 10, "beta": 2.5, "rmaxKm": 6}
+PIXEL = 1 / 120
+
+
+def write_raster(directory, data, left, top, pixel=PIXEL, nodata=None):
+    path = Path(directory) / f"vnl-{left}-{top}-{data.shape[0]}x{data.shape[1]}.tif"
+    with rasterio.open(path, "w", driver="GTiff", width=data.shape[1], height=data.shape[0], count=1,
+                       dtype="float32", transform=from_origin(left, top, pixel, pixel), crs="EPSG:4326",
+                       nodata=nodata) as raster:
+        raster.write(data.astype(np.float32), 1)
+    return path
+
+
+def make_config(path, *, chain="legacy-ladder", model="astr-zone-legacy-ladder-1", parameters=SMALL,
+                lat=(-65.0, 75.0), tile=5, stride=2, pixel_km=1.85):
+    return builder.BuildConfig(raster=path, raster_sha256=sha256_file(path), chain=chain, parameters=parameters,
+                               model_version=model, lat_min=lat[0], lat_max=lat[1], tile=tile, stride=stride,
+                               pixel_km=pixel_km)
+
+
+def town(n=120, peak=60.0, centre=(60, 60), sigma=4.0):
+    y, x = np.mgrid[0:n, 0:n]
+    return (peak * np.exp(-((y - centre[0])**2 + (x - centre[1])**2) / (2 * sigma**2))).astype(np.float32)
+
+
+def cells_in(lat0, lat1, lon0, lon1):
+    poly = h3.LatLngPoly([(lat0, lon0), (lat0, lon1), (lat1, lon1), (lat1, lon0)])
+    return h3.polygon_to_cells(poly, 8)
+
+
+def keys_of(path):
+    return {int(key) for key in open_records(path)["h3"]}
+
+
+class BuilderTest(unittest.TestCase):
+    def setUp(self):
+        self.assertIsNotNone(builder, "scripts/build_zone_release.py is not implemented")
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.dir = Path(scratch.name)
+
+    def build(self, config, name="run", workers=1):
+        run = self.dir / name
+        builder.build(config, run, workers=workers)
+        out = self.dir / f"{name}.bin"
+        builder.merge(config, run, out)
+        return run, out
+
+    # Field and chain physics -------------------------------------------------------------
+
+    def test_legacy_chain_stores_ratio_of_direct_plus_scatter_with_ladder_zones(self):
+        data = town()
+        path = write_raster(self.dir, data, 10.0, 45.0)
+        config = make_config(path)
+        _, out = self.build(config)
+        records = open_records(out)
+        self.assertGreater(len(records), 50)
+        recipe = Recipe.from_parameters(SMALL, 2, 1.85)
+        scatter = correlate(coarse_means(data, 2), recipe.kernel64(), mode="constant", cval=0.0)
+        with rasterio.open(path) as raster:
+            grid = Grid.from_raster(raster, 2)
+        for record in records:
+            lat, lon = h3.cell_to_latlng(h3.int_to_str(int(record["h3"])))
+            row, col = grid.pixel_of(lat, lon)
+            cy, cx = grid.coarse_of(row, col)
+            radiance = np.float32(data[row, col]) + np.float32(scatter[cy, cx])
+            self.assertEqual(record["radiance"], radiance)
+            self.assertEqual(record["r"], np.float32(astr_zone.legacy_ratio_from_radiance(float(radiance))))
+            self.assertEqual(int(record["zone"]), astr_zone.zone_from_ratio(float(record["r"])))
+            self.assertGreaterEqual(record["r"], np.float32(0.32))
+
+    def test_calibrated_field_matches_station_profile_within_one_percent(self):
+        data = np.zeros((240, 240), dtype=np.float32)
+        data += town(240, 40.0, (100, 130), 6.0)
+        data += town(240, 15.0, (180, 60), 3.0)
+        path = write_raster(self.dir, data, 20.0, 50.0)
+        parameters = {"k": 0.05, "L_km": 100, "d0_km": 1, "beta": 2, "rmaxKm": 60}
+        edges = [0, 0.25, 0.5, 1, 2, 4, 8, 15, 25, 40, 60]
+        with rasterio.open(path) as raster:
+            for lat, lon in ((49.2, 20.9), (48.6, 20.4), (49.0, 20.5)):
+                cell = h3.latlng_to_cell(lat, lon, 8)
+                clat, clon = h3.cell_to_latlng(cell)
+                _, weighted, _, _ = radial_profile(raster, clat, clon, np.asarray(edges, dtype=float), parameters)
+                expected = parameters["k"] * float(weighted.sum())
+                actual = builder.calibrated_centre(raster, clat, clon, parameters)
+                self.assertGreater(expected, 0)
+                self.assertLess(abs(actual - expected) / expected, 0.01)
+
+    def test_both_sparse_profiles_store_exactly_the_cells_at_or_above_their_edge(self):
+        data = town(24, 3.0, (12, 12), 3.0)
+        path = write_raster(self.dir, data, 5.0, 30.1)
+        parameters = {"k": 0.05, "L_km": 100, "d0_km": 1, "beta": 2, "rmaxKm": 3}
+        stored = {}
+        for model, edge, top in (("astr-zone-calibrated-1", 0.32, 9), ("astr-zone-calibrated-10-1", 0.08, 10)):
+            config = make_config(path, chain="calibrated", model=model, parameters=parameters, tile=4)
+            _, out = self.build(config, name=model)
+            records = open_records(out)
+            self.assertTrue(np.all(records["r"] >= np.float32(edge)))
+            self.assertLessEqual(int(records["zone"].max()), top)
+            report = builder.check_release(out, config, audit=40)
+            self.assertTrue(report["ok"], report)
+            stored[edge] = keys_of(out)
+        self.assertTrue(stored[0.32] < stored[0.08])
+
+    def test_exact_threshold_survives_float32_serialization(self):
+        data = np.zeros((60, 60), dtype=np.float32)
+        path = write_raster(self.dir, data, 0.0, 10.5)
+        threshold = np.float32(threshold_radiance(0.32))
+        cells = sorted(cells_in(10.3, 10.4, 0.1, 0.4))
+        with rasterio.open(path) as raster:
+            grid = Grid.from_raster(raster, 2)
+        at, below = cells[0], cells[-1]
+        for cell, value in ((at, threshold), (below, np.nextafter(threshold, np.float32(0)))):
+            row, col = grid.pixel_of(*h3.cell_to_latlng(cell))
+            data[row, col] = value
+        path = write_raster(self.dir, data, 0.0, 10.5)
+        config = make_config(path, parameters={**SMALL, "fraction": 0.0})
+        _, out = self.build(config)
+        keys = keys_of(out)
+        self.assertIn(h3.str_to_int(at), keys)
+        self.assertNotIn(h3.str_to_int(below), keys)
+        self.assertEqual(open_records(out)["r"][0], ratio32(threshold))
+
+    # Enumeration and coverage --------------------------------------------------------------
+
+    def test_town_has_no_holes_and_every_absent_neighbour_is_below_the_edge(self):
+        path = write_raster(self.dir, town(), 10.0, 45.0)
+        config = make_config(path)
+        _, out = self.build(config)
+        keys = keys_of(out)
+        edge = np.float32(0.32)
+        recipe = Recipe.from_parameters(SMALL, 2, 1.85)
+        with rasterio.open(path) as raster:
+            grid = Grid.from_raster(raster, 2)
+            absent = set()
+            for key in keys:
+                for peer in h3.grid_disk(h3.int_to_str(key), 1):
+                    if h3.str_to_int(peer) not in keys:
+                        absent.add(peer)
+            self.assertTrue(absent)
+            for peer in absent:
+                _, _, _, r = station_field(raster, grid, recipe, *h3.cell_to_latlng(peer))
+                self.assertLess(r, edge, peer)
+                surrounded = sum(h3.str_to_int(p) in keys for p in h3.grid_disk(peer, 1)) - 1
+                self.assertLess(surrounded, 6, f"hole at {peer}")
+        self.assertTrue(builder.check_release(out, config, audit=50)["ok"])
+
+    def test_small_area_matches_exhaustive_centre_evaluation(self):
+        data = town(120, 30.0, (50, 70), 5.0) + town(120, 4.0, (90, 20), 2.0)
+        path = write_raster(self.dir, data, 10.0, 45.0)
+        config = make_config(path, tile=3)
+        _, out = self.build(config)
+        records = {int(r["h3"]): (r["radiance"], r["r"]) for r in open_records(out)}
+        recipe = Recipe.from_parameters(SMALL, 2, 1.85)
+        expected = {}
+        with rasterio.open(path) as raster:
+            grid = Grid.from_raster(raster, 2)
+            for cell in cells_in(44.25, 44.85, 10.05, 10.95):
+                _, _, radiance, r = station_field(raster, grid, recipe, *h3.cell_to_latlng(cell))
+                if r >= np.float32(0.32):
+                    expected[h3.str_to_int(cell)] = (radiance, r)
+        inside = {key: value for key, value in records.items() if key in set(map(h3.str_to_int, cells_in(44.25, 44.85, 10.05, 10.95)))}
+        self.assertEqual(inside, expected)
+
+    def test_isolated_bright_cell_far_from_other_light_is_stored(self):
+        data = town(120, 50.0, (20, 20), 3.0)
+        cell = h3.latlng_to_cell(44.1, 10.9, 8)
+        with rasterio.open(write_raster(self.dir, data, 10.0, 45.0)) as raster:
+            row, col = Grid.from_raster(raster, 2).pixel_of(*h3.cell_to_latlng(cell))
+        data[row, col] = 5.0
+        path = write_raster(self.dir, data, 10.0, 45.0)
+        _, out = self.build(make_config(path, parameters={**SMALL, "fraction": 0.0}))
+        self.assertIn(h3.str_to_int(cell), keys_of(out))
+
+    def test_coverage_edge_excludes_lit_cells_north_of_lat_max(self):
+        data = np.full((72, 24), 30.0, dtype=np.float32)
+        path = write_raster(self.dir, data, 7.0, 50.3)
+        config = make_config(path, lat=(49.8, 50.0), tile=4)
+        _, out = self.build(config)
+        lats = [h3.cell_to_latlng(h3.int_to_str(int(k)))[0] for k in open_records(out)["h3"]]
+        self.assertTrue(lats)
+        self.assertLessEqual(max(lats), 50.0)
+        self.assertGreater(max(lats), 49.99)
+        self.assertGreaterEqual(min(lats), 49.8)
+        north = [c for c in cells_in(50.0, 50.02, 7.0, 7.2) if h3.cell_to_latlng(c)[0] > 50.0]
+        self.assertTrue(north)
+        self.assertFalse(set(map(h3.str_to_int, north)) & keys_of(out))
+        self.assertTrue(builder.check_release(out, config, audit=30)["ok"])
+
+    def test_high_latitude_matches_exhaustive_evaluation(self):
+        data = town(120, 25.0, (60, 60), 4.0)
+        path = write_raster(self.dir, data, 25.0, 74.5)
+        config = make_config(path, lat=(-65.0, 75.0), tile=4)
+        _, out = self.build(config)
+        recipe = Recipe.from_parameters(SMALL, 2, 1.85)
+        expected = set()
+        with rasterio.open(path) as raster:
+            grid = Grid.from_raster(raster, 2)
+            for cell in cells_in(73.6, 74.4, 25.1, 25.9):
+                if station_field(raster, grid, recipe, *h3.cell_to_latlng(cell))[3] >= np.float32(0.32):
+                    expected.add(h3.str_to_int(cell))
+        region = set(map(h3.str_to_int, cells_in(73.6, 74.4, 25.1, 25.9)))
+        self.assertTrue(expected)
+        self.assertEqual(keys_of(out) & region, expected)
+
+    def test_antimeridian_scatter_wraps_and_cells_on_both_sides_are_stored(self):
+        data = np.zeros((8, 721), dtype=np.float32)
+        data[3:5, 718:720] = 4.0
+        path = write_raster(self.dir, data, -180.0, 2.0, pixel=0.5)
+        wide = {"fraction": 0.06, "L_km": 20, "d0_km": 10, "beta": 2.5, "rmaxKm": 120}
+        config = make_config(path, parameters=wide, lat=(-2.0, 2.0), tile=60, pixel_km=111.0)
+        _, out = self.build(config)
+        lons = [h3.cell_to_latlng(h3.int_to_str(int(k)))[1] for k in open_records(out)["h3"]]
+        self.assertTrue(any(lon > 179 for lon in lons))
+        self.assertTrue(any(lon < -179 for lon in lons), "no scatter across the antimeridian")
+        recipe = Recipe.from_parameters(wide, 2, 111.0)
+        with rasterio.open(path) as raster:
+            grid = Grid.from_raster(raster, 2)
+            for record in open_records(out)[:200]:
+                _, _, radiance, r = station_field(raster, grid, recipe, *h3.cell_to_latlng(h3.int_to_str(int(record["h3"]))))
+                self.assertEqual((record["radiance"], record["r"]), (radiance, r))
+
+    # Tiling, parallelism and restart ---------------------------------------------------------
+
+    def test_tile_cores_partition_the_raster_and_seams_match_the_station_path(self):
+        data = town(120, 40.0, (40, 40), 6.0)
+        path = write_raster(self.dir, data, 10.0, 45.0)
+        recipe = Recipe.from_parameters(SMALL, 2, 1.85)
+        with rasterio.open(path) as raster:
+            grid = Grid.from_raster(raster, 2)
+            tiles = builder.plan_tiles(grid, 7)
+            covered = np.zeros((grid.height, grid.width), dtype=int)
+            for tile in tiles:
+                covered[tile.row0:tile.row1, tile.col0:tile.col1] += 1
+            self.assertTrue(np.all(covered == 1))
+            seam = [h3.latlng_to_cell(45.0 - 14 * PIXEL - 0.0001 * i, 10.0 + 14 * PIXEL + 0.001 * i, 8) for i in range(-30, 30)]
+            config = make_config(path, tile=7)
+            tile_values = builder.evaluate_cells(config, [h3.str_to_int(c) for c in seam])
+            for cell, (radiance, r) in zip(seam, tile_values, strict=True):
+                expected = station_field(raster, grid, recipe, *h3.cell_to_latlng(cell))
+                self.assertEqual((radiance, r), (expected[2], expected[3]))
+        _, a = self.build(make_config(path, tile=4), name="four")
+        _, b = self.build(make_config(path, tile=7), name="seven")
+        self.assertEqual(a.read_bytes(), b.read_bytes())
+
+    def test_parallel_equals_serial_and_resume_repeats_only_invalid_tiles(self):
+        path = write_raster(self.dir, town(120, 50.0, (60, 60), 8.0), 10.0, 45.0)
+        config = make_config(path, tile=6)
+        serial_run, serial = self.build(config, name="serial")
+        _, parallel = self.build(config, name="parallel", workers=2)
+        self.assertEqual(sha256_file(serial), sha256_file(parallel))
+        shards = sorted(p for p in (serial_run / "shards").glob("*.rec") if p.stat().st_size)
+        missing, corrupt = shards[0], shards[1]
+        missing.unlink()
+        raw = bytearray(corrupt.read_bytes())
+        raw[5] ^= 0xFF
+        corrupt.write_bytes(bytes(raw))
+        result = builder.build(config, serial_run, workers=2)
+        self.assertEqual(sorted(result["built"]), sorted({missing.stem, corrupt.stem}))
+        self.assertEqual(len(result["reused"]), len(builder.plan_tiles_for(config)) - 2)
+        resumed = self.dir / "resumed.bin"
+        builder.merge(config, serial_run, resumed)
+        self.assertEqual(resumed.read_bytes(), serial.read_bytes())
+
+    def test_rejects_raster_hash_mismatch_and_changed_inputs_for_an_existing_run(self):
+        path = write_raster(self.dir, town(48), 10.0, 45.0)
+        good = make_config(path, tile=6)
+        builder.build(good, self.dir / "run")
+        with self.assertRaises(builder.BuildError):
+            builder.build(builder.BuildConfig(**{**good.__dict__, "raster_sha256": "0" * 64}), self.dir / "other")
+        with self.assertRaises(builder.BuildError):
+            builder.build(make_config(path, tile=6, parameters={**SMALL, "fraction": 0.07}), self.dir / "run")
+
+    def test_merge_rejects_missing_or_corrupt_shards(self):
+        path = write_raster(self.dir, town(), 10.0, 45.0)
+        config = make_config(path, tile=6)
+        run = self.dir / "run"
+        builder.build(config, run)
+        shard = max((run / "shards").glob("*.rec"), key=lambda p: p.stat().st_size)
+        raw = bytearray(shard.read_bytes())
+        raw[0] ^= 0x01
+        shard.write_bytes(bytes(raw))
+        with self.assertRaises(builder.BuildError):
+            builder.merge(config, run, self.dir / "out.bin")
+        shard.unlink()
+        with self.assertRaises(builder.BuildError):
+            builder.merge(config, run, self.dir / "out.bin")
+        self.assertFalse((self.dir / "out.bin").exists())
+
+    def test_empty_core_gives_empty_release_and_nodata_fails_closed(self):
+        path = write_raster(self.dir, np.zeros((48, 48), dtype=np.float32), 10.0, 45.0)
+        _, out = self.build(make_config(path, tile=6), name="empty")
+        self.assertEqual(read_header(out), (2, 0))
+        data = town(48)
+        data[30, 30] = -1
+        path = write_raster(self.dir, data, 10.0, 45.0, nodata=-1)
+        with self.assertRaises(builder.BuildError):
+            builder.build(make_config(path, tile=6), self.dir / "nodata")
+
+    # Release checks ---------------------------------------------------------------------------
+
+    def test_release_checks_fail_on_hole_out_of_coverage_cell_and_unsorted_file(self):
+        path = write_raster(self.dir, town(), 10.0, 45.0)
+        config = make_config(path, lat=(44.0, 44.95))
+        _, out = self.build(config)
+        good = np.array(open_records(out))
+        self.assertTrue(builder.check_release(out, config, audit=20)["ok"])
+
+        def write(records, name):
+            target = self.dir / name
+            with target.open("wb") as stream:
+                stream.write(HEADER.pack(MAGIC, 2, len(records)))
+                records.tofile(stream)
+            return target
+
+        middle = int(np.argmax(good["r"]))
+        hole = write(np.delete(good, middle), "hole.bin")
+        report = builder.check_release(hole, config, audit=0)
+        self.assertFalse(report["ok"])
+        self.assertFalse(report["checks"]["perimeter"]["passed"])
+        self.assertFalse(report["checks"]["holes"]["passed"])
+
+        outside = np.zeros(1, dtype=REC_V2)
+        outside["h3"] = h3.str_to_int(h3.latlng_to_cell(44.99, 10.5, 8))
+        outside["radiance"], outside["r"], outside["zone"] = 40.0, 20.0, 7
+        merged = np.sort(np.concatenate([good, outside]), order="h3")
+        report = builder.check_release(write(merged, "outside.bin"), config, audit=0)
+        self.assertFalse(report["checks"]["coverage"]["passed"])
+
+        unsorted = good.copy()
+        unsorted[[0, 1]] = unsorted[[1, 0]]
+        report = builder.check_release(write(unsorted, "unsorted.bin"), config, audit=0)
+        self.assertFalse(report["ok"])
+        self.assertFalse(report["checks"]["sorted"]["passed"])
+
+    def test_no_code_path_opens_a_sqlite_accumulator(self):
+        source = Path(builder.__file__).read_text()
+        self.assertNotIn("sqlite3", source)
+        self.assertNotIn("zones_accumulator", source)
+
+    def test_fingerprint_covers_inputs_model_scale_and_algorithm(self):
+        path = write_raster(self.dir, town(48), 10.0, 45.0)
+        base = make_config(path, tile=6)
+        variants = [make_config(path, tile=8), make_config(path, tile=6, lat=(-60.0, 75.0)),
+                    make_config(path, tile=6, parameters={**SMALL, "beta": 2.4}),
+                    builder.BuildConfig(**{**base.__dict__, "raster_sha256": hashlib.sha256(b"x").hexdigest()})]
+        prints = {base.fingerprint()} | {v.fingerprint() for v in variants}
+        self.assertEqual(len(prints), 5)
+        self.assertIn(builder.ALGORITHM_VERSION, str(base.describe()))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
