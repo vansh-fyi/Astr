@@ -18,7 +18,7 @@ night with a standard atmosphere and no moon.
 
     r = L_artificial / L_natural
 
-- `L_natural` = 174 µcd/m², which is 22.0 mag/arcsec² by convention (Falchi et al. 2016).
+- `L_natural` = 174 µcd/m², which is 22.0 mag/arcsec² by convention. [Falchi et al. (2016), *The new world atlas of artificial night sky brightness*, Table 1](https://doi.org/10.1126/sciadv.1600377).
 - `L_artificial` is the zenith luminance added by artificial light (satellite radiance plus skyglow, see §6).
 - `r = 0` is a natural sky. `r = 1` means artificial light equals the natural background.
 
@@ -44,24 +44,43 @@ edge never fall to the wrong side through rounding.
 | 8 | 20.48 | 40.96 | 3564 | 18.67 | 4.51 |
 | 9 | 40.96 | none | 7127 | 17.94 | 3.92 |
 
-SQM and NELM are derived, not primary (§2). A doubling is 0.753 mag, so adjacent zones differ by about
-three quarters of a magnitude of sky brightness.
+SQM and NELM are derived (§2). Doubling the artificial component changes its magnitude by 0.753.
+The change in total sky brightness also depends on the natural background.
 
 ### Why this ladder
 
-1. It reproduces the production data. Converting the radiance thresholds that built `zones.db` into
-   ratios gives 0.32, 0.60, 1.11, 2.76, 6.41, 11.5, 22.1 and 41.8, each within 0.87 to 1.25 times the
-   ladder edge (see §5).
-2. It matches the class edges of the Falchi et al. 2016 atlas, which are artificial/natural ratios
-   `<0.01, 0.01-0.02, 0.02-0.04, 0.04-0.08, 0.08-0.16, 0.16-0.32 ...`, with the Milky Way lost at about
-   1.28 to 2.56 and a top class above about 41 (>7130 µcd/m²).
-   ([Falchi et al. 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC4928945/)) The doubling between the
-   quoted values is inferred **(unverified: confirm against the paper's legend)**.
-3. Consequences: **zone 4 is the Milky Way fading band** and **zone 9 is Falchi's top class**. Zone 1
-   merges the six darkest Falchi classes, because below `r = 0.32` the sky is within a third of natural
-   and the sky differences are below what a stargazer can use.
+The eight boundaries from `r = 0.32` agree with the published class boundaries at the precision of
+Table 1. Astr uses exact doubling, so 10.24, 20.48 and 40.96 correspond to the printed 10.2, 20.5 and
+41. As an Astr choice, Zone 1 combines the six atlas bands below 0.32 to keep the darkest end of the scale easy to read. Falchi's pristine category is around
+1% above natural. The paper discusses winter Milky Way visibility in the yellow band (current
+Astr Zone 4) and summer visibility in the orange band (current Astr Zone 5) under the atlas conditions.
+[Falchi et al. (2016), Results and Table 1](https://doi.org/10.1126/sciadv.1600377).
 
-Zone names (such as "Bortle") are not used. Bortle may appear only in a note as a rough correspondence.
+Lorenz expresses artificial zenith brightness as the same ratio to a natural reference and uses
+different bins. LightPollutionMap's modelled Sky Brightness layer is a comparison for the zenith
+estimate. Its VIIRS layer shows upward radiance. Bortle classes are defined by visual observing
+conditions across the sky. Astr does not use them. [Lorenz, *Color Scale*](https://djlorenz.github.io/astronomy/lp/colors.html) ·
+[LightPollutionMap, *Help*, questions 22–23](https://www.lightpollutionmap.info/help.html) ·
+[John E. Bortle (2001), *Introducing the Bortle Dark-Sky Scale*](https://www.skyandtelescope.org/wp-content/uploads/BortleDarkSkyScale.pdf).
+
+The [scale source record](data/zones/scale-sources.json) lists the full published intervals, Astr's mapping and the original references.
+
+### Ten-zone proposal
+
+Split the current Zone 1 at `r = 0.08`. Falchi's 8% boundary is an approximate astronomical
+light-pollution threshold. The choice to use that boundary for an Astr zone is a proposal.
+[Falchi et al. (2016), Results and Table 1](https://doi.org/10.1126/sciadv.1600377).
+
+| Proposed zone | Artificial-to-natural ratio | Equivalent total zenith brightness |
+|---|---|---|
+| 1 | `0 ≤ r < 0.08` | 21.92–22.00 mag/arcsec² |
+| 2 | `0.08 ≤ r < 0.32` | 21.70–21.92 mag/arcsec² |
+| 3–10 | `r ≥ 0.32` | Current zones 2–9 with the same brightness boundaries |
+
+Under the fixed reference, 8% added light is about 0.08 mag/arcsec² brighter than the natural sky.
+Validate the proposed split using held-out dark sites before adopting it. The legacy release's
+implicit Zone 1 only establishes `r < 0.32` within its coverage. A ten-zone release needs to
+distinguish confirmed `r < 0.08` from missing coverage.
 
 ## 2. Conversions
 
@@ -72,11 +91,10 @@ Zone names (such as "Bortle") are not used. Bortle may appear only in a note as 
 | r | L_art (µcd/m²) | `L_art = 174 r` |
 | SQM | NELM | `NELM = 7.93 - 5 log10(10^(4.316 - SQM/5) + 1)` |
 
-The NELM relation is an empirical fit between SQM readings and observers' limiting magnitudes
-([Unihedron/AAVSO](https://en.wikipedia.org/wiki/Limiting_magnitude)). It is informative: the zone
-definition does not depend on it. A real SQM meter reading includes starlight above the 22.0 baseline, so
-dark-site readings sit a little brighter than 22.0 (Falchi notes this) and measured values must be
-adjusted before comparison (§7).
+The NELM formula is an approximate conversion for interpreting sky-meter brightness in terms
+of naked-eye limiting magnitude. When comparing with actual SQM readings, account for the natural
+light recorded by the instrument, including starlight. [Unihedron, *SQM-LE Operator’s Manual*,
+equation 2.3](https://www.unihedron.com/projects/darksky/cd/SQM-LE/SQM-LE_Users_manual.pdf#page=14) · [Falchi et al. (2016), Materials and Methods](https://doi.org/10.1126/sciadv.1600377).
 
 ## 3. Edge cases
 
@@ -195,7 +213,8 @@ a radius beyond 80 km. Falchi integrates to 195 km, so test whether 80 km trunca
 **Adoption rule.** The calibrated chain replaces the legacy chain only if its held-out RMSE beats the
 legacy baseline by a stated margin. Otherwise keep the legacy chain, with the ladder applied. Proposed
 targets, to be set after the baseline is measured: absolute bias at most 0.10 mag/arcsec², RMSE at most
-0.30. For reference, Falchi reports a residual of 0.15 mag/arcsec² for the atlas.
+0.30. Falchi's independent verification datasets report residual standard deviations of 0.13, 0.19 and
+0.46 mag/arcsec² for different samples and instruments. [Falchi et al. (2016), Table 3](https://doi.org/10.1126/sciadv.1600377).
 
 **Failure tags.** Every failing station gets a cause: aurora or polar noise, equatorial cloud, snow,
 altitude, local lighting, or no data. The existing 25-city check already tags Reykjavik, Singapore and
@@ -216,6 +235,9 @@ Ushuaia this way.
 with attributions, and a website page that reproduces the headline numbers.
 
 ## 8. Changelog
+
+- **2026-12-09 (Phase 14, D-01):** Verified the nine-zone boundaries against Falchi Table 1 and recorded
+  the 8% split as a proposal. The implemented edges are unchanged.
 
 - **2.0 (2026-10-09):** Zones defined on the artificial/natural ratio as a doubling ladder from 0.32. Natural
   luminance corrected to 174 µcd/m² and given its correct unit. Test vectors and Dart and Python references
