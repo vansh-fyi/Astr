@@ -337,22 +337,69 @@ def require_committed_prereg():
     return commit
 
 
+def verify_prereg_inputs(document):
+    from zone_profiles import VNL
+
+    inputs = document["inputs"]
+    paths = {
+        "groundSha256": EVIDENCE / "ground-readings.csv",
+        "treatedSha256": TREATED,
+        "legacyBaselineSha256": EVIDENCE / "legacy-baseline.json",
+        "legacyReleaseSha256": RELEASE,
+        "vnlGzipSha256": VNL,
+    }
+    for key, path in paths.items():
+        if sha256_file(path) != inputs[key]:
+            raise CalibrationError(f"Preregistered input mismatch: {path.name}")
+    if require_committed(REGIONS) != inputs["regionsCommit"]:
+        raise CalibrationError("Preregistered region commit mismatch")
+    return inputs
+
+
+def build_profiles(check=False):
+    from zone_profiles import PROFILES, TILED, VNL, collect_profiles, prepare_tiled
+    import numpy as np
+
+    commit = require_committed_prereg()
+    document = json_file(PREREG)
+    inputs = verify_prereg_inputs(document)
+    proof = prepare_tiled(VNL, TILED, inputs["vnlGzipSha256"])
+    cells = {row["h3"] for row in read_csv(TREATED) if row["kept"] == "True"}
+    expected = json_file(EVIDENCE / "feasibility.json")["stationCount"]
+    if len(cells) != expected:
+        raise CalibrationError(f"Profile count {len(cells)} disagrees with expected {expected}")
+    receipt = PROFILES.with_suffix(".json")
+    expected_hash = json_file(receipt)["profilesSha256"] if check and receipt.exists() else None
+    digest = collect_profiles(TILED, cells, document["profiles"]["annulusEdgesKm"], document["model"]["fixed"], PROFILES)
+    if expected_hash is not None and digest != expected_hash:
+        raise CalibrationError("Regenerated profile hash changed")
+    with np.load(PROFILES, allow_pickle=False) as profile:
+        complete = int(profile["covered"].sum())
+    write_json(receipt, {**proof, "preregistrationCommit": commit, "profilesSha256": digest, "stationCount": len(cells)})
+    print(f"Profiles: {len(cells)} stations, {complete} with complete coverage, SHA-256 {digest}")
+
+
 def request_candidate():
     commit = require_committed_prereg()
-    print(f"Verified preregistration {commit}")
-    raise CalibrationError("candidate fit is plan 14")
+    document = json_file(PREREG)
+    verify_prereg_inputs(document)
+    from zone_validation import evaluate
+
+    evaluate(commit, document)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("natural", "feasibility", "baseline", "validate-prereg", "candidate"))
+    parser.add_argument("stage", choices=("natural", "feasibility", "baseline", "validate-prereg", "profiles", "candidate"))
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     try:
         if args.stage == "natural":
             natural(args.check)
+        elif args.stage == "profiles":
+            build_profiles(args.check)
         elif args.check:
-            parser.error("--check applies only to the natural stage")
+            parser.error("--check applies only to natural and profiles")
         elif args.stage == "validate-prereg":
             validate_prereg(json_file(PREREG))
             print("Preregistration draft valid")
