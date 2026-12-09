@@ -406,22 +406,120 @@ def prepare_raster(source_sha256, determinism=False):
 
 AUDIT = EVIDENCE / "vnl-input-audit.json"
 AUDIT_STRIP_ROWS = 1200
+AFFINE_KEYS = ("a", "b", "c", "d", "e", "f")
 
 
 def grid_identity(raster):
-    return {}
+    """The grid facts the release field depends on, with the coarse grid at the production stride."""
+    from zone_legacy_recipe import STRIDE, Grid
+
+    coarse = Grid.from_raster(raster, STRIDE)
+    transform = raster.transform
+    return {
+        "width": raster.width, "height": raster.height,
+        "transform": {key: float(getattr(transform, key)) for key in AFFINE_KEYS},
+        "crsEpsg": raster.crs.to_epsg() if raster.crs else None,
+        "nodata": raster.nodata, "dtype": raster.dtypes[0],
+        "coarseStride": STRIDE, "coarseRows": coarse.ch, "coarseCols": coarse.cw,
+        "periodicLongitude": coarse.periodic,
+    }
+
+
+def flat_grid(grid):
+    flat = {}
+    for key, value in grid.items():
+        if isinstance(value, dict):
+            flat.update({f"{key}.{inner}": item for inner, item in value.items()})
+        else:
+            flat[key] = value
+    return flat
+
+
+def same_value(left, right):
+    if isinstance(left, float) and isinstance(right, float) and math.isnan(left) and math.isnan(right):
+        return True
+    return left == right
 
 
 def grid_differences(grids):
-    return []
+    """Names of grid fields that differ from the first grid, in field order."""
+    reference = flat_grid(grids[0])
+    differing = []
+    for grid in grids[1:]:
+        flat = flat_grid(grid)
+        for key in [*reference, *(key for key in flat if key not in reference)]:
+            if key not in differing and not same_value(reference.get(key), flat.get(key)):
+                differing.append(key)
+    return differing
 
 
 def pixel_census(raster, strip_rows=AUDIT_STRIP_ROWS):
-    return {}
+    """Exact pixel counts and float64 totals of max(v, 0) over finite pixels, in fixed strip order."""
+    import numpy as np
+    from rasterio.windows import Window
+
+    counts = {"nonFinite": 0, "negative": 0, "zero": 0, "positive": 0}
+    total = 0.0
+    maximum = 0.0
+    for row in range(0, raster.height, strip_rows):
+        values = raster.read(1, window=Window(0, row, raster.width, min(strip_rows, raster.height - row)))
+        finite = np.isfinite(values)
+        non_finite = int(values.size - np.count_nonzero(finite))
+        clean = np.where(finite, values, 0)
+        del values, finite
+        counts["nonFinite"] += non_finite
+        counts["negative"] += int(np.count_nonzero(clean < 0))
+        counts["zero"] += int(np.count_nonzero(clean == 0)) - non_finite
+        counts["positive"] += int(np.count_nonzero(clean > 0))
+        np.maximum(clean, 0, out=clean)
+        total += float(np.sum(clean, dtype=np.float64))
+        maximum = max(maximum, float(clean.max(initial=0)))
+    return {**counts, "sumPositive": total, "maxPositive": maximum}
 
 
 def input_audit(output=AUDIT):
-    return {}
+    """Describe every registered VNL input with a matching tiled raster. Reads no ground data and
+    computes no candidate result (D-03b)."""
+    import rasterio
+    import zone_profiles
+
+    sources, skipped, grids = [], [], []
+    for sha in sorted(zone_profiles.VNL_SOURCES, key=lambda key: zone_profiles.VNL_SOURCES[key]["year"]):
+        record = zone_profiles.vnl_source(sha)
+        receipt_path = record["tiled"].with_suffix(".json")
+        if not record["tiled"].exists() or not receipt_path.exists():
+            skipped.append({"year": record["year"], "name": record["name"], "reason": "tiled raster or receipt absent"})
+            continue
+        zone_profiles.verify_source(record)
+        receipt = json_file(receipt_path)
+        derived = sha256_file(record["tiled"])
+        if receipt.get("sourceSha256") != sha or receipt.get("derivedSha256") != derived:
+            raise CalibrationError(f"Tiled receipt for {record['name']} does not match the registry or the tiled file")
+        with rasterio.Env(GDAL_CACHEMAX=128 * 1024**2), rasterio.open(record["tiled"]) as raster:
+            grid = grid_identity(raster)
+            census = pixel_census(raster)
+        grids.append(grid)
+        sources.append({
+            "year": record["year"], "name": record["name"], "bytes": record["bytes"], "gzSha256": sha,
+            "derivedSha256": derived, "determinismCheck": receipt.get("determinismCheck"), "grid": grid, **census,
+        })
+    if not sources:
+        raise CalibrationError("No registered VNL input has a tiled raster to audit")
+    differences = grid_differences(grids)
+    audit = {
+        "createdOn": date.today().isoformat(),
+        "statement": "Input preparation only: no ground reading was read and no candidate or held-out metric was computed (D-03b).",
+        "method": (f"Tiled rasters read in strips of {AUDIT_STRIP_ROWS} rows with a 128 MiB GDAL cache. nonFinite counts NaN "
+                   "and infinite pixels; negative, zero and positive count finite pixels; sumPositive and maxPositive are "
+                   "the float64 sum and maximum of max(v, 0) over finite pixels in fixed strip order. Coarse rows, columns "
+                   "and periodic longitude come from zone_legacy_recipe.Grid at the production stride."),
+        "sources": sources,
+        "skipped": skipped,
+        "gridIdentical": not differences if len(sources) > 1 else None,
+        "gridDifferences": differences,
+    }
+    write_json(output, audit)
+    return audit
 
 
 def request_candidate():
@@ -436,7 +534,7 @@ def request_candidate():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=("natural", "feasibility", "baseline", "validate-prereg", "profiles",
-                                          "candidate", "prepare-raster"))
+                                          "candidate", "prepare-raster", "input-audit"))
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--source-sha256", help="prepare-raster: gz SHA-256 of a registered VNL input")
     parser.add_argument("--determinism", action="store_true",
@@ -462,6 +560,9 @@ def main():
             print("Preregistration draft valid")
         elif args.stage == "candidate":
             request_candidate()
+        elif args.stage == "input-audit":
+            audit = input_audit()
+            print(f"Audited {len(audit['sources'])} VNL inputs, grids identical: {audit['gridIdentical']}")
         else:
             {"feasibility": feasibility, "baseline": baseline}[args.stage]()
     except (OSError, ValueError) as error:
