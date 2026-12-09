@@ -39,7 +39,7 @@ void main() {
     when(() => mockH3Service.latLonToH3(any(), any(), any()))
         .thenReturn(BigInt.from(0));
     when(() => mockZoneRepository.getZoneData(any()))
-        .thenAnswer((_) async => const ZoneData(astrZone: 1, ratio: 0, sqm: 22));
+        .thenAnswer((_) async => const ZoneData(astrZone: 1, radiance: 0, sqm: 22));
 
     sut = WeatherBackgroundSyncService(
       weatherRepository: fakeWeatherRepo,
@@ -113,11 +113,11 @@ void main() {
 
       // Stub zone data repository to fail (throw) for loc2
       when(() => mockZoneRepository.getZoneData(BigInt.from(1)))
-          .thenAnswer((_) async => const ZoneData(astrZone: 1, ratio: 0, sqm: 22));
+          .thenAnswer((_) async => const ZoneData(astrZone: 1, radiance: 0, sqm: 22));
       when(() => mockZoneRepository.getZoneData(BigInt.from(2)))
           .thenThrow(Exception('Zone fetch failed'));
       when(() => mockZoneRepository.getZoneData(BigInt.from(3)))
-          .thenAnswer((_) async => const ZoneData(astrZone: 1, ratio: 0, sqm: 22));
+          .thenAnswer((_) async => const ZoneData(astrZone: 1, radiance: 0, sqm: 22));
       
       final int result = await sut.syncActiveLocations();
       

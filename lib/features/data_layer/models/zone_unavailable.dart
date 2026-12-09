@@ -8,6 +8,9 @@ enum ZoneFailureReason {
   rateLimited,
   unavailable,
   invalidResponse,
+  outsideCoverage,
+  releaseUnavailable,
+  releaseCorrupt,
   cacheMiss
 }
 

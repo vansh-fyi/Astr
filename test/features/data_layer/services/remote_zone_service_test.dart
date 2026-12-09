@@ -77,7 +77,7 @@ void main() {
       addTearDown(service.dispose);
       final ZoneData? data = await service.getZoneData(BigInt.one);
       expect(data!.astrZone, 1);
-      expect(data.ratio, 0);
+      expect(data.radiance, 0);
       expect(data.sqm, 22.0);
       expect(data.isValid, isTrue);
       expect(data.fetchedAt, isNull);

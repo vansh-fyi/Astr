@@ -63,7 +63,9 @@ class CachedZoneRepository {
         ZoneFailureReason.offline => FailureReason.offline,
         ZoneFailureReason.rateLimited => FailureReason.rateLimited,
         ZoneFailureReason.invalidResponse => FailureReason.malformedResponse,
-        ZoneFailureReason.unavailable || ZoneFailureReason.cacheMiss => FailureReason.providerUnavailable,
+        ZoneFailureReason.outsideCoverage => FailureReason.unsupportedRequest,
+        ZoneFailureReason.unavailable || ZoneFailureReason.cacheMiss ||
+        ZoneFailureReason.releaseUnavailable || ZoneFailureReason.releaseCorrupt => FailureReason.providerUnavailable,
       };
 
   static Provenance _provenance(BigInt index, DateTime? fetchedAt) => Provenance(
@@ -81,7 +83,7 @@ class CachedZoneRepository {
       final DateTime now = _now().toUtc();
       if (entry.fetchedAt.isAfter(now)) return null;
       final ZoneData data = ZoneData(
-        astrZone: entry.astrZone, ratio: entry.ratio, sqm: entry.sqm,
+        astrZone: entry.astrZone, radiance: entry.radiance, sqm: entry.sqm,
         fetchedAt: entry.fetchedAt,
         isStale: now.difference(entry.fetchedAt) >= const Duration(days: 365),
       );
@@ -121,7 +123,7 @@ class CachedZoneRepository {
     try {
       await _cache.put('zone_explicit_v1_${index.toRadixString(16)}', ZoneCacheEntry(
         h3Index: index.toRadixString(16), astrZone: data.astrZone,
-        ratio: data.ratio, sqm: data.sqm, fetchedAt: fetchedAt,
+        radiance: data.radiance, sqm: data.sqm, fetchedAt: fetchedAt,
       ));
       // clearCache may have raced the asynchronous write.
       if (generation != _generation) await _cache.delete('zone_explicit_v1_${index.toRadixString(16)}');

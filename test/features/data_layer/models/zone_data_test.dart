@@ -6,31 +6,31 @@ void main() {
     test('Initialization and fields', () {
       const zoneData = ZoneData(
         astrZone: 3,
-        ratio: 1.0,
+        radiance: 1.0,
         sqm: 20.5,
       );
 
       expect(zoneData.astrZone, 3);
-      expect(zoneData.ratio, 1.0);
+      expect(zoneData.radiance, 1.0);
       expect(zoneData.sqm, 20.5);
     });
 
     test('Equality and Hashcode', () {
       const zoneData1 = ZoneData(
         astrZone: 3,
-        ratio: 1.0,
+        radiance: 1.0,
         sqm: 20.5,
       );
 
       const zoneData2 = ZoneData(
         astrZone: 3,
-        ratio: 1.0,
+        radiance: 1.0,
         sqm: 20.5,
       );
 
       const zoneDataDifferent = ZoneData(
         astrZone: 4,
-        ratio: 1.5,
+        radiance: 1.5,
         sqm: 19.5,
       );
 
@@ -44,14 +44,14 @@ void main() {
     test('copyWith', () {
       const zoneData = ZoneData(
         astrZone: 3,
-        ratio: 1.0,
+        radiance: 1.0,
         sqm: 20.5,
       );
 
       final updated = zoneData.copyWith(astrZone: 5);
 
       expect(updated.astrZone, 5);
-      expect(updated.ratio, 1.0);
+      expect(updated.radiance, 1.0);
       expect(updated.sqm, 20.5);
     });
   });

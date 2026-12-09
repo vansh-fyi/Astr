@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/utils/astr_zone_scale.dart';
+
 /// Identity carried by a zone from the versioned release endpoint.
 ///
 /// See `docs/data/zones/schema-2-contract.json` for supported models.
@@ -27,7 +29,21 @@ class ZoneRelease {
     calibratedTen,
   };
 
+  bool get hasStoredRatio => modelVersion != legacyThresholds;
+
+  double get implicitUpperBound => modelVersion == calibratedTen ? 0.08 : 0.32;
+
   int get maxZone => modelVersion == calibratedTen ? 10 : 9;
+
+  List<double> get edges => modelVersion == calibratedTen
+      ? <double>[0.08, ...AstrZoneScale.edges]
+      : AstrZoneScale.edges;
+
+  int zoneForSerializedRatio(double r) {
+    final Float32List stored = Float32List.fromList(<double>[r, ...edges]);
+    return 1 +
+        stored.skip(1).takeWhile((double edge) => stored[0] >= edge).length;
+  }
 
   @override
   bool operator ==(Object other) =>

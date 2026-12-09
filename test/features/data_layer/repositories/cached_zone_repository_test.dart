@@ -19,7 +19,7 @@ void main() {
   late CachedZoneRepository repo;
   final BigInt id = BigInt.from(100);
   final DateTime now = DateTime.utc(2026, 10, 11);
-  const ZoneData measured = ZoneData(astrZone: 5, ratio: 2, sqm: 20);
+  const ZoneData measured = ZoneData(astrZone: 5, radiance: 2, sqm: 20);
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('astr-zone-test-'); Hive.init(dir.path);
     if (!Hive.isAdapterRegistered(5)) Hive.registerAdapter(ZoneCacheEntryAdapter());
@@ -27,7 +27,7 @@ void main() {
     repo = CachedZoneRepository(remoteService: remote, cacheBox: box, now: () => now);
   });
   tearDown(() async { await box.close(); await dir.delete(recursive: true); });
-  const ZoneData zoneOne = ZoneData(astrZone: 1, ratio: 0, sqm: 22);
+  const ZoneData zoneOne = ZoneData(astrZone: 1, radiance: 0, sqm: 22);
   test('uncached null and every failure kind never produce Zone 1', () async {
     when(() => remote.getZoneData(id)).thenAnswer((_) async => null);
     await expectLater(repo.getZoneData(id), throwsA(isA<ZoneUnavailable>()));
@@ -47,18 +47,18 @@ void main() {
   });
   test('stale fallback retains timestamp and carries stale flag', () async {
     final DateTime old = now.subtract(const Duration(days: 366));
-    await box.put('zone_explicit_v1_64', ZoneCacheEntry(h3Index: '64', astrZone: 5, ratio: 2, sqm: 20, fetchedAt: old));
+    await box.put('zone_explicit_v1_64', ZoneCacheEntry(h3Index: '64', astrZone: 5, radiance: 2, sqm: 20, fetchedAt: old));
     when(() => remote.getZoneData(id)).thenThrow(const ZoneUnavailable(ZoneFailureReason.timeout));
     final ZoneData result = await repo.getZoneData(id);
     expect(result.isStale, isTrue); expect(result.fetchedAt, old);
   });
   test('legacy cache cannot reintroduce inferred dark cells', () async {
-    await box.put('zone_64', ZoneCacheEntry(h3Index: '64', astrZone: 1, ratio: 0, sqm: 22, fetchedAt: now));
+    await box.put('zone_64', ZoneCacheEntry(h3Index: '64', astrZone: 1, radiance: 0, sqm: 22, fetchedAt: now));
     when(() => remote.getZoneData(id)).thenAnswer((_) async => null);
     await expectLater(repo.getZoneData(id), throwsA(isA<ZoneUnavailable>()));
   });
   test('invalid cached values cannot become sky data', () async {
-    await box.put('zone_explicit_v1_64', ZoneCacheEntry(h3Index: '64', astrZone: 0, ratio: double.nan, sqm: 22, fetchedAt: now));
+    await box.put('zone_explicit_v1_64', ZoneCacheEntry(h3Index: '64', astrZone: 0, radiance: double.nan, sqm: 22, fetchedAt: now));
     when(() => remote.getZoneData(id)).thenAnswer((_) async => null);
     await expectLater(repo.getZoneData(id), throwsA(isA<ZoneUnavailable>()));
   });
@@ -80,7 +80,7 @@ void main() {
       final DataEnvelope<ZoneData> result = await repo.getZone(id);
       expect(result.availability, Availability.available);
       expect(result.payload!.astrZone, 1);
-      expect(result.payload!.ratio, 0);
+      expect(result.payload!.radiance, 0);
       expect(result.payload!.sqm, 22.0);
       expect(result.payload!.fetchedAt, now);
       expect(result.provenance!.upstreamId, '64');
@@ -123,7 +123,7 @@ void main() {
     });
     test('an old value stays labelled stale with the refresh failure', () async {
       final DateTime old = now.subtract(const Duration(days: 366));
-      await box.put('zone_explicit_v1_64', ZoneCacheEntry(h3Index: '64', astrZone: 5, ratio: 2, sqm: 20, fetchedAt: old));
+      await box.put('zone_explicit_v1_64', ZoneCacheEntry(h3Index: '64', astrZone: 5, radiance: 2, sqm: 20, fetchedAt: old));
       when(() => remote.getZoneData(id)).thenThrow(const ZoneUnavailable(ZoneFailureReason.unavailable));
       final DataEnvelope<ZoneData> result = await repo.getZone(id);
       expect(result.availability, Availability.stale);

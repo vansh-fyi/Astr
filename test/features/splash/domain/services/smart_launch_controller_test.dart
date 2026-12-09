@@ -54,7 +54,7 @@ void main() {
         final mockZoneData = ZoneData(
           astrZone: 4,
           sqm: 20.5,
-          ratio: 0.12,
+          radiance: 0.12,
         );
         when(mockZoneRepository.getZoneData(mockH3Index))
             .thenAnswer((_) async => mockZoneData);
@@ -87,7 +87,7 @@ void main() {
         final mockZoneData = ZoneData(
           astrZone: 1,
           sqm: 22,
-          ratio: 0,
+          radiance: 0,
         );
         when(mockZoneRepository.getZoneData(mockH3Index))
             .thenAnswer((_) async => mockZoneData);
@@ -287,7 +287,7 @@ void main() {
         final mockZoneData = ZoneData(
           astrZone: 1,
           sqm: 22,
-          ratio: 0,
+          radiance: 0,
         );
         when(mockZoneRepository.getZoneData(mockH3Index))
             .thenAnswer((_) async => mockZoneData);
@@ -320,7 +320,7 @@ void main() {
         final mockZoneData = ZoneData(
           astrZone: 1,
           sqm: 22,
-          ratio: 0,
+          radiance: 0,
         );
         when(mockZoneRepository.getZoneData(mockH3Index)).thenAnswer((_) async {
           callOrder.add('zoneData');

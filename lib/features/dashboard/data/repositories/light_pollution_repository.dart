@@ -1,3 +1,4 @@
+import '../../../../core/utils/astr_zone_scale.dart';
 import 'package:flutter/foundation.dart';
 import 'package:fpdart/fpdart.dart';
 
@@ -46,8 +47,8 @@ class LightPollutionRepository implements ILightPollutionService {
     final DataEnvelope<ZoneData> zone = await _zoneRepository.getZone(h3Index);
     return zone.map((ZoneData zoneData) => LightPollution(
       visibilityIndex: zoneData.astrZone,
-      brightnessRatio: zoneData.ratio,
-      mpsas: zoneData.sqm,
+      brightnessRatio: zoneData.radiance ?? 0,
+      mpsas: zoneData.sqm ?? AstrZoneScale.referenceSqm,
       source: LightPollutionSource.precise,
       isStale: zoneData.isStale,
       lastUpdated: zoneData.fetchedAt,

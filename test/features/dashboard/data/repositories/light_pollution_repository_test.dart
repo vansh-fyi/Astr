@@ -47,7 +47,7 @@ void main() {
     test('returns LightPollution with zone data from repository', () async {
       // Arrange: Zone data for a lit area (Zone 7)
       final ZoneData zoneData =
-          ZoneData(astrZone: 7, ratio: 5.5, sqm: 18.2);
+          ZoneData(astrZone: 7, radiance: 5.5, sqm: 18.2);
       when(() => mockZoneRepository.getZone(testH3Index))
           .thenAnswer((_) async => available(zoneData));
 
@@ -80,7 +80,7 @@ void main() {
         () async {
       // An explicitly returned Zone 1 measurement is valid data, not an absence.
       final ZoneData pristine =
-          ZoneData(astrZone: 1, ratio: 0, sqm: 22);
+          ZoneData(astrZone: 1, radiance: 0, sqm: 22);
       when(() => mockZoneRepository.getZone(testH3Index))
           .thenAnswer((_) async => available(pristine));
 
@@ -131,7 +131,7 @@ void main() {
     test('the Zone 1 payload of an absent cell maps like any other zone', () async {
       when(() => mockZoneRepository.getZone(testH3Index)).thenAnswer((_) async =>
           const DataEnvelope<ZoneData>(
-              availability: Availability.available, payload: ZoneData(astrZone: 1, ratio: 0, sqm: 22)));
+              availability: Availability.available, payload: ZoneData(astrZone: 1, radiance: 0, sqm: 22)));
 
       final DataEnvelope<LightPollution> result = await repository.getLightPollutionData(testLocation);
 
@@ -155,7 +155,7 @@ void main() {
     test('stale zone data stays stale with its provenance', () async {
       const Provenance provenance = Provenance(provider: 'astr-zones-worker', schemaVersion: 1, upstreamId: 'x');
       when(() => mockZoneRepository.getZone(testH3Index)).thenAnswer((_) async => const DataEnvelope<ZoneData>(
-          availability: Availability.stale, payload: ZoneData(astrZone: 4, ratio: 1, sqm: 20.5, isStale: true),
+          availability: Availability.stale, payload: ZoneData(astrZone: 4, radiance: 1, sqm: 20.5, isStale: true),
           provenance: provenance, reason: FailureReason.offline));
 
       final DataEnvelope<LightPollution> result = await repository.getLightPollutionData(testLocation);
