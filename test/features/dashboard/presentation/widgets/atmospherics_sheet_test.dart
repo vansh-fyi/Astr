@@ -350,7 +350,7 @@ void main() {
       child: MaterialApp(
         home: MediaQuery(
             data: MediaQueryData(disableAnimations: true, textScaler: TextScaler.linear(textScale)),
-            child: Scaffold(body: const AtmosphericsSheet())),
+            child: Scaffold(body: AtmosphericsSheet(openLink: opener ?? (Uri _) async => true))),
       ),
     ));
     await tester.pump();
@@ -1106,10 +1106,12 @@ void main() {
         <String>['VISIBILITY', 'DARKNESS', 'HUMIDITY', 'TEMP', 'AIR QUALITY', 'HAZE'],
       );
       final AstrReadout air = readout(tester, 'AIR QUALITY');
-      expect((air.state, air.badge, air.value, air.detail), (AstrDataState.data, 'US AQI', '42', 'Good'));
+      expect((air.state, air.badge, air.value, air.detail), (AstrDataState.data, null, '42', 'Good'));
+      expect(air.onInfo, isNotNull);
       final AstrReadout haze = readout(tester, 'HAZE');
       expect((haze.state, haze.badge, haze.value, haze.detail),
-          (AstrDataState.data, 'AOD', '0.12', 'Stars dimmed 0.1 mag'));
+          (AstrDataState.data, null, '0.12', 'Stars dimmed 0.1 mag'));
+      expect(haze.onInfo, isNotNull);
       for (final AstrReadout r in <AstrReadout>[air, haze]) {
         expect(r.meter, isNull, reason: r.label);
         expect(r.bars, isNull, reason: r.label);
@@ -1119,15 +1121,17 @@ void main() {
       expect(retry, findsNothing);
     });
 
-    testWidgets('each readout speaks its label, standard, value and words', (WidgetTester tester) async {
+    testWidgets('each readout speaks its label, value and words, and its info button names the standard', (WidgetTester tester) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
       await open(tester, ready(reading(aqi: 162)));
       String spoken(String label) => tester
           .getSemantics(find.byWidgetPredicate((Widget w) => w is AstrReadout && w.label == label))
           .label
           .replaceAll('\n', ', ');
-      expect(spoken('AIR QUALITY'), contains('AIR QUALITY, US AQI, 162, Unhealthy'));
-      expect(spoken('HAZE'), contains('HAZE, AOD, 0.12, Stars dimmed 0.1 mag'));
+      expect(spoken('AIR QUALITY'), contains('AIR QUALITY, 162, Unhealthy'));
+      expect(spoken('AIR QUALITY'), contains('About air quality, US AQI'));
+      expect(spoken('HAZE'), contains('HAZE, 0.12, Stars dimmed 0.1 mag'));
+      expect(spoken('HAZE'), contains('About haze, aerosol optical depth'));
       semantics.dispose();
     });
 
@@ -1141,26 +1145,60 @@ void main() {
       expect(retry, findsNothing);
     });
 
-    testWidgets('a missing AQI alone shows -- with its badge, the statement and a Retry; HAZE is unchanged',
+    testWidgets('a missing AQI alone shows -- with its info button, the statement and a Retry; HAZE is unchanged',
         (WidgetTester tester) async {
       await open(tester, ready(reading(aqi: null, fetchedAt: DateTime.utc(2025, 1, 1, 5))));
       final AstrReadout air = readout(tester, 'AIR QUALITY');
-      expect((air.state, air.placeholder, air.badge), (AstrDataState.unavailable, '--', 'US AQI'));
+      expect((air.state, air.placeholder, air.badge), (AstrDataState.unavailable, '--', null));
+      expect(air.onInfo, isNotNull);
       expect(readout(tester, 'HAZE').state, AstrDataState.data);
       expect(readout(tester, 'HAZE').value, '0.12');
       expect(statement(tester), 'Air quality unavailable');
       expect(retry, findsOneWidget);
     });
 
-    testWidgets('a missing AOD alone shows -- with its badge and says clear air was assumed; AIR QUALITY is unchanged',
+    testWidgets('a missing AOD alone shows -- with its info button and says clear air was assumed; AIR QUALITY is unchanged',
         (WidgetTester tester) async {
       await open(tester, ready(reading(aod: null, fetchedAt: DateTime.utc(2025, 1, 1, 5))));
       final AstrReadout haze = readout(tester, 'HAZE');
-      expect((haze.state, haze.placeholder, haze.badge), (AstrDataState.unavailable, '--', 'AOD'));
+      expect((haze.state, haze.placeholder, haze.badge), (AstrDataState.unavailable, '--', null));
+      expect(haze.onInfo, isNotNull);
       expect(readout(tester, 'AIR QUALITY').state, AstrDataState.data);
       expect(readout(tester, 'AIR QUALITY').value, '42');
       expect(statement(tester), 'Haze unavailable, assuming clear air (AOD 0.05) for the selected hour');
       expect(retry, findsOneWidget);
+    });
+
+    testWidgets('the air quality info button opens a dialog that names the standard, the times and the credit',
+        (WidgetTester tester) async {
+      final List<Uri> opened = <Uri>[];
+      await open(tester, ready(reading()), opener: (Uri url) async {
+        opened.add(url);
+        return true;
+      });
+      tester.widget<AstrReadout>(find.byWidgetPredicate((Widget w) => w is AstrReadout && w.label == 'AIR QUALITY')).onInfo!();
+      await tester.pumpAndSettle();
+      expect(find.text('Air quality'), findsOneWidget);
+      expect(find.textContaining('US AQI is a health index'), findsOneWidget);
+      expect(find.textContaining('Valid 20:00'), findsOneWidget);
+      expect(find.textContaining('CAMS via Open-Meteo.com'), findsOneWidget);
+      await tester.tap(find.text('Open Open-Meteo.com'));
+      await tester.pumpAndSettle();
+      expect(opened, <Uri>[Uri.parse('https://open-meteo.com/')]);
+    });
+
+    testWidgets('Close in the info dialog opens nothing', (WidgetTester tester) async {
+      final List<Uri> opened = <Uri>[];
+      await open(tester, ready(reading()), opener: (Uri url) async {
+        opened.add(url);
+        return true;
+      });
+      tester.widget<AstrReadout>(find.byWidgetPredicate((Widget w) => w is AstrReadout && w.label == 'HAZE')).onInfo!();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('aerosol optical depth (AOD) at 550 nm'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(opened, isEmpty);
     });
 
     testWidgets('a present AOD while the verdict defaulted some dark hours adds that disclosure',

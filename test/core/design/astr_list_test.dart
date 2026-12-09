@@ -17,6 +17,7 @@ import 'package:astr/core/design/astr_time.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -656,6 +657,42 @@ void main() {
   });
 
   group('AstrReadout', () {
+    testWidgets(
+        'an info button replaces the badge and icon, taps from a 55 square, keeps the cell height and is a named button',
+        (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      int taps = 0;
+      await tester.pumpWidget(_host(const SizedBox(
+          width: 200,
+          child: Column(children: <Widget>[
+            AstrReadout(label: 'HAZE', value: '0.12', detail: 'No dimming', badge: 'AOD'),
+          ]))));
+      final double plain = tester.getSize(find.byType(AstrReadout)).height;
+      await tester.pumpWidget(_host(SizedBox(
+          width: 200,
+          child: AstrReadout(
+              label: 'HAZE',
+              value: '0.12',
+              detail: 'No dimming',
+              badge: 'AOD',
+              infoLabel: 'About haze',
+              onInfo: () => taps++))));
+      expect(find.text('AOD'), findsNothing, reason: 'the info button takes the badge place');
+      expect(find.byIcon(TablerIcons.infoCircle), findsOneWidget);
+      expect(tester.getSize(find.byType(AstrReadout)).height, plain,
+          reason: 'the 55 hit area adds no height');
+      final Rect cell = tester.getRect(find.byType(AstrReadout));
+      await tester.tapAt(Offset(cell.right - 10, cell.top + 10));
+      expect(taps, 1);
+      expect(tester.getSemantics(find.byType(AstrReadout)).label, contains('About haze'));
+      await tester.pumpWidget(_host(SizedBox(
+          width: 200,
+          child: AstrReadout(
+              label: 'HAZE', state: AstrDataState.loading, infoLabel: 'About haze', onInfo: () => taps++))));
+      expect(find.byIcon(TablerIcons.infoCircle), findsNothing, reason: 'loading draws no info button');
+      semantics.dispose();
+    });
+
     testWidgets(
         'shows the label, value, detail and a meter lit to its fraction',
         (WidgetTester tester) async {
