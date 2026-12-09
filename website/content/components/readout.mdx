@@ -24,6 +24,7 @@ In the Atmospherics sheet each readout follows its own keyed input. Humidity and
   ["badge", "badge", "Optional short pill at the end of the head (a compact Pill), such as Zone 3. Data and stale only, and the unavailable state when a placeholder is set."],
   ["placeholder", "placeholder: String?", "Optional opt-in for the unavailable state: the value slot draws this string (such as --) at the title step, the head badge stays and no detail, meter or bars are drawn. None by default: the word Unavailable and the detail."],
   ["bars", "bars", "Optional lit rating bars, 0 to 5, in place of the meter track. Data and stale only; wins over the meter."],
+  ["onInfo, infoLabel", "onInfo, infoLabel", "Optional info button: an info-circle glyph in place of the badge, with an invisible 55 square at the cell's top end as the hit area so the head keeps its height. Shown in every state except loading. infoLabel is its spoken name and is required with onInfo. The screen decides what it opens, usually a Dialog."],
   ["No icon prop", "icon", "Optional small Flutter mark beside the label."],
   ["AppReadoutGrid(children)", "AstrReadoutGrid(children); columnsFor(width, count)", "Responsive equal-width cells, top aligned."],
 ]} /></DocSection>

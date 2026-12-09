@@ -15,7 +15,7 @@ The subtitle shows up to two lines by default and ends in an ellipsis; `subtitle
 </DocSection>
 <DocSection id="api" title="API reference"><DocTable head={["React", "Flutter", "Meaning"]} rows={[
   ["title, subtitle", "title, subtitle", "Required heading; optional secondary description."],
-  ["subtitleMaxLines = 2", "subtitleMaxLines = 2", "How many lines the subtitle may take, then an ellipsis. Null shows every line, for a sentence that must never be cut (the Atmospherics explanation and source rows)."],
+  ["subtitleMaxLines = 2", "subtitleMaxLines = 2", "How many lines the subtitle may take, then an ellipsis. Null shows every line, for a sentence that must never be cut."],
   ["glyph, trailing", "icon or leading; trailing or trailingIcon", "Leading mark and optional trailing content."],
   ["selected", "selected", "Tone edge and wash, reported as selected."],
   ["selectedLabel", "selectedLabel", "Optional pill at the end of a selected row. None by default (nullable in Flutter, absent in React)."],
@@ -26,7 +26,7 @@ The subtitle shows up to two lines by default and ends in an ellipsis; `subtitle
   ["Minimum height", "--spacing-f55", "AstrSize.touchTarget", "Objects, forecast, settings, places and sheets"],
   ["Padding / gap / radius", "f13 × f8; f13 gap and radius", "AstrSpace.f13, f8; AstrRadius.f13", "All list rows"],
   ["Type", ".app-heading, .app-label-sm", "AstrText.heading, labelSm", "Row title and subtitle"],
-  ["Subtitle lines", "--subtitle-lines (default 2); .is-full lifts the clamp", "subtitleMaxLines (default 2; null for no limit)", "Two lines everywhere, except the Atmospherics explanation and source rows"],
+  ["Subtitle lines", "--subtitle-lines (default 2); .is-full lifts the clamp", "subtitleMaxLines (default 2; null for no limit)", "Two lines everywhere, unless a row sets it to null for a sentence that must never be cut"],
   ["Selected edge", "tone border (--tone)", "tone.color", "Selected places and civil nights"],
   ["Selected wash", "tone at --mag-4", "tone.color at Mag.m4", "Selected places and civil nights"],
 ]} /></DocSection>

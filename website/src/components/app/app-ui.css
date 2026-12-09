@@ -618,6 +618,12 @@
 .app-readout-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--spacing-f144)), 1fr)); gap: var(--spacing-f8); width: 100%; }
 .app-readout-cell { display: flex; flex-direction: column; gap: var(--spacing-f2); min-width: 0; border-radius: var(--radius-f13); border: var(--spacing-f1) solid var(--hair); background: var(--sheen), var(--fill); padding: var(--spacing-f8) var(--spacing-f13); overflow-wrap: anywhere; }
 /* A readout's head with a badge: the label at the start, the compact pill at the end. */
+.app-readout-cell { position: relative; }
+/* The info button: the glyph sits where the badge would, and an invisible 55 square at the cell's top end is the hit area, so the head keeps its height. */
+.app-readout-info { position: absolute; top: 0; right: 0; width: var(--spacing-f55); height: var(--spacing-f55); display: flex; align-items: flex-start; justify-content: flex-end; padding: var(--spacing-f8) var(--spacing-f13); border: 0; background: none; cursor: pointer; border-radius: var(--radius-f13); }
+.app-readout-info-slot .app-glyph { stroke: var(--c-muted); }
+.app-readout-cell:has(.app-readout-info:hover) .app-readout-info-slot .app-glyph, .app-readout-cell:has(.app-readout-info:active) .app-readout-info-slot .app-glyph { stroke: var(--c-text); }
+.app-readout-info:focus-visible { outline: var(--spacing-f2) solid var(--c-text); outline-offset: calc(var(--spacing-f3) * -1); }
 .app-readout-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-f5); }
 .app-readout-meter { height: var(--spacing-f5); border-radius: var(--radius-full); background: var(--track); overflow: hidden; }
 .app-readout-meter > i { display: block; height: 100%; background: var(--c-accent); box-shadow: var(--glow); }

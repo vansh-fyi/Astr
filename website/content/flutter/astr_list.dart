@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 
 import 'astr_feedback.dart';
 import 'astr_glass.dart';
@@ -417,6 +418,13 @@ class AstrChoiceGroup<T> extends StatelessWidget {
 /// bars; the reason is then said once by a statement pill under the grid. With
 /// it null the unavailable look is unchanged. Making `--` the default for
 /// every readout is an owner decision that is not made here.
+///
+/// [onInfo] is an opt-in info button: a [TablerIcons.infoCircle] glyph in the
+/// head, in place of the [badge] and [icon], whose tap (the glyph plus an
+/// invisible [AstrSize.touchTarget] square at the cell's top end, so the drawn
+/// head keeps its height) asks the screen to explain the value, usually in an
+/// [AstrDialog]. It shows in every state except loading, and is heard as a
+/// button named [infoLabel] inside the readout's one merged node.
 class AstrReadout extends StatelessWidget {
   const AstrReadout({
     super.key,
@@ -429,8 +437,12 @@ class AstrReadout extends StatelessWidget {
     this.bars,
     this.state = AstrDataState.data,
     this.placeholder,
-  }) : assert(meter == null || (meter >= 0 && meter <= 1),
-            'meter is a fraction from 0 to 1');
+    this.onInfo,
+    this.infoLabel,
+  })  : assert(meter == null || (meter >= 0 && meter <= 1),
+            'meter is a fraction from 0 to 1'),
+        assert(onInfo == null || infoLabel != null,
+            'an info button needs a spoken name');
 
   final String label;
   final String? value;
@@ -456,6 +468,13 @@ class AstrReadout extends StatelessWidget {
   /// (the default) keeps the word "Unavailable" and the detail.
   final String? placeholder;
 
+  /// Opens the explanation of this value. Null draws no info button.
+  final VoidCallback? onInfo;
+
+  /// The info button's spoken name, such as "About air quality". Required with
+  /// [onInfo].
+  final String? infoLabel;
+
   @override
   Widget build(BuildContext context) {
     final bool loading = state == AstrDataState.loading;
@@ -468,8 +487,8 @@ class AstrReadout extends StatelessWidget {
             ? null
             : detail;
 
-    return MergeSemantics(
-      child: Container(
+    final bool info = onInfo != null && !loading;
+    final Widget cell = Container(
         padding: const EdgeInsets.symmetric(
             horizontal: AstrSpace.f13, vertical: AstrSpace.f8),
         decoration:
@@ -487,7 +506,15 @@ class AstrReadout extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AstrText.labelSm)),
-                if (badge != null && !loading && (!unavailable || dashed))
+                if (info)
+                  SizedBox(
+                      width: AstrSize.icon,
+                      height: AstrSpace.f21 - AstrSpace.f1,
+                      child: OverflowBox(
+                          maxHeight: AstrSize.icon,
+                          child: Icon(TablerIcons.infoCircle,
+                              size: AstrSize.icon, color: AstrRoles.muted)))
+                else if (badge != null && !loading && (!unavailable || dashed))
                   AstrPill(badge!, compact: true)
                 else if (icon != null)
                   Icon(icon, size: AstrSize.iconSmall, color: AstrRoles.muted),
@@ -535,7 +562,28 @@ class AstrReadout extends StatelessWidget {
               ),
           ],
         ),
-      ),
+      );
+    return MergeSemantics(
+      child: info
+          ? Stack(children: <Widget>[
+              cell,
+              Positioned(
+                top: 0,
+                right: 0,
+                width: AstrSize.touchTarget,
+                height: AstrSize.touchTarget,
+                child: Semantics(
+                  button: true,
+                  label: infoLabel,
+                  onTap: onInfo,
+                  child: ExcludeSemantics(
+                    child: GestureDetector(
+                        behavior: HitTestBehavior.opaque, onTap: onInfo),
+                  ),
+                ),
+              ),
+            ])
+          : cell,
     );
   }
 }

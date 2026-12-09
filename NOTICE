@@ -32,8 +32,9 @@ Air quality data
   ENSEMBLE and global products, delivered by Open-Meteo.com under CC BY 4.0.
   https://open-meteo.com/ and https://open-meteo.com/en/docs/air-quality-api
   Subject to Open-Meteo's terms of use: https://open-meteo.com/en/terms
-  Credited in the app under Settings > Accreditation, which opens https://astr.vansh.fyi/accreditation
-  (owner decision, 2026-12-08), not beside the data.
+  Credited in the app one tap from the data: the info button on the AIR QUALITY and HAZE readouts opens a
+  dialog with "CAMS via Open-Meteo.com" and a link, and Settings > Accreditation opens
+  https://astr.vansh.fyi/accreditation (owner decisions, 2026-12-08).
   Astr is strictly non-commercial, with no advertising, purchases, tips or donation links tied to it.
   The exact Copernicus attribution wording for these products is a proposal, not a verified sentence; it is to
   be re-verified at release (SHIP-02), and no further claim about it is made here.

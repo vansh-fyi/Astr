@@ -111,14 +111,17 @@ export type ReadoutState = "data" | "loading" | "stale" | "unavailable";
  * both show only in the data and stale states, so loading and unavailable show neither.
  * `placeholder` is an opt-in for the unavailable state: with it set (such as "--") the value slot draws that string at the
  * title step, the badge stays, and no detail, meter or bars are drawn. Without it the unavailable look is the word Unavailable and the detail.
+ * `onInfo` (with `infoLabel`, its spoken name) is an opt-in info button: an info-circle glyph in place of the badge and an invisible 55 square at the cell's top end as its hit area. It shows in every state except loading.
  */
-export function AppReadout({ label, value, detail, badge, meter, bars, state = "data", placeholder }: { label: string; value?: string; detail?: string; badge?: string; meter?: number; bars?: number; state?: ReadoutState; placeholder?: string }) {
+export function AppReadout({ label, value, detail, badge, meter, bars, state = "data", placeholder, onInfo, infoLabel }: { label: string; value?: string; detail?: string; badge?: string; meter?: number; bars?: number; state?: ReadoutState; placeholder?: string; onInfo?: () => void; infoLabel?: string }) {
   const id = useId();
   const known = state === "data" || state === "stale";
   const dashed = state === "unavailable" && placeholder !== undefined;
   const labelSpan = <span id={id} className="app-label-sm">{label}</span>;
+  const info = onInfo !== undefined && state !== "loading";
   return <div className="app-ui app-readout-cell" aria-labelledby={id}>
-    {(known || dashed) && badge ? <div className="app-readout-head">{labelSpan}<AppPill text={badge} compact /></div> : labelSpan}
+    {info ? <div className="app-readout-head">{labelSpan}<span aria-hidden="true" className="app-readout-info-slot"><Glyph name="info-circle" /></span></div> : (known || dashed) && badge ? <div className="app-readout-head">{labelSpan}<AppPill text={badge} compact /></div> : labelSpan}
+    {info && <button type="button" className="app-readout-info" aria-label={infoLabel} onClick={onInfo} />}
     {state === "loading" ? <AppSpinner /> : <span className="app-title">{known ? value : dashed ? placeholder : "Unavailable"}</span>}
     {state !== "loading" && !dashed && (detail || state === "stale") && <span className="app-label-sm">{detail ?? "Stale"}</span>}
     {known && bars !== undefined ? <AppRatingBars lit={bars} /> : known && meter !== undefined && <div className="app-readout-meter" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={1} aria-valuenow={Math.max(0, Math.min(1, meter))}><i style={{ width: `${Math.max(0, Math.min(1, meter)) * 100}%` }} /></div>}

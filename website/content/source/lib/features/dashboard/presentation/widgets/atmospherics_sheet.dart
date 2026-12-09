@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+import '../../../../constants/external_urls.dart';
 import '../../../../core/design/astr_feedback.dart';
 import '../../../../core/design/astr_glass.dart';
 import '../../../../core/design/astr_graph.dart';
@@ -13,6 +14,7 @@ import '../../../../core/engine/prime_view_calculator.dart';
 import '../../../../core/providers/observer_input_provider.dart';
 import '../../../astronomy/domain/entities/astronomy_outcome.dart';
 import '../../../astronomy/domain/entities/observing_night.dart';
+import '../../../../utils/url_utils.dart';
 import '../../../catalog/domain/entities/graph_point.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/geo_location.dart';
@@ -65,7 +67,10 @@ import 'hourly_forecast_list.dart';
 /// reaches the legacy Darkness readout or Prime View (a documented limit,
 /// Phase 19).
 class AtmosphericsSheet extends ConsumerWidget {
-  const AtmosphericsSheet({super.key});
+  const AtmosphericsSheet({super.key, this.openLink = openUrl});
+
+  /// Opens the credit link in the info dialog. A seam for tests; the app uses [openUrl].
+  final Future<bool> Function(Uri) openLink;
 
   // graphs.mdx: the darkness bar maps 17 to 22 mag/arcsec².
   static const double _darkMin = 17;
@@ -207,28 +212,50 @@ class AtmosphericsSheet extends ConsumerWidget {
     final int? aqi = aq?.usAqi;
     final double? aod = AirQualityWords.aodUsable(aq?.aod550) ? aq!.aod550 : null;
     final AstrDataState airShown = aq != null && aq.stale ? AstrDataState.stale : AstrDataState.data;
-    const String aqiBadge = AstrAqiCategory.standard;
+    // The standard and the unit live in the info dialog, not on the readout's face; the info
+    // button's spoken name carries them so they are still heard.
+    final String? valid =
+        observer == null || aq == null ? null : AirQualityWords.validLabel(observer.location, aq.hourStart, observer.selectedDate);
+    final DateTime? fetched = aq?.fetchedAt;
+    final String? updated =
+        observer == null || fetched == null ? null : AirQualityWords.updatedLabel(observer.location, fetched, clock);
+    final String aboutTimes = <String>[if (valid != null) 'Valid $valid', if (updated != null) 'Updated $updated'].join(' · ');
     final AstrReadout airReadout = airBusy
         ? const AstrReadout(label: 'AIR QUALITY', state: AstrDataState.loading)
         : aqi == null
-            ? const AstrReadout(
-                label: 'AIR QUALITY', badge: aqiBadge, state: AstrDataState.unavailable, placeholder: '--')
+            ? AstrReadout(
+                label: 'AIR QUALITY',
+                state: AstrDataState.unavailable,
+                placeholder: '--',
+                infoLabel: 'About air quality, ${AstrAqiCategory.standard}',
+                onInfo: () => unawaited(_about(
+                    context, 'Air quality', '${AstrAqiCategory.standard} is a health index, shown for information only. '
+                        'The sky state does not use it.', aboutTimes)))
             : AstrReadout(
                 label: 'AIR QUALITY',
-                badge: aqiBadge,
                 value: '$aqi',
                 detail: AstrAqiCategory.fromUsAqi(aqi).label,
-                state: airShown);
+                state: airShown,
+                infoLabel: 'About air quality, ${AstrAqiCategory.standard}',
+                onInfo: () => unawaited(_about(
+                    context, 'Air quality', '${AstrAqiCategory.standard} is a health index, shown for information only. '
+                        'The sky state does not use it.', aboutTimes)));
     final AstrReadout hazeReadout = airBusy
         ? const AstrReadout(label: 'HAZE', state: AstrDataState.loading)
         : aod == null
-            ? const AstrReadout(label: 'HAZE', badge: 'AOD', state: AstrDataState.unavailable, placeholder: '--')
+            ? AstrReadout(
+                label: 'HAZE',
+                state: AstrDataState.unavailable,
+                placeholder: '--',
+                infoLabel: 'About haze, aerosol optical depth',
+                onInfo: () => unawaited(_about(context, 'Haze', _hazeText, aboutTimes)))
             : AstrReadout(
                 label: 'HAZE',
-                badge: 'AOD',
                 value: aod.toStringAsFixed(2),
                 detail: AirQualityWords.hazeDetail(aod),
-                state: airShown);
+                state: airShown,
+                infoLabel: 'About haze, aerosol optical depth',
+                onInfo: () => unawaited(_about(context, 'Haze', _hazeText, aboutTimes)));
 
     return AstrSheet(
       title: 'Atmospherics',
@@ -327,6 +354,26 @@ class AtmosphericsSheet extends ConsumerWidget {
           const AstrStatus(kind: AstrStatusKind.unavailable, title: 'Hourly forecast unavailable'),
       ],
     );
+  }
+
+  static const String _hazeText = 'Haze is aerosol optical depth (AOD) at 550 nm. It dims stars and scatters '
+      'moonlight, and the sky state uses it. At high sites the value can read too high.';
+
+  /// The info dialog behind a readout's info button: what the value is, when it is valid, and the
+  /// data credit with a link. The standard is named here, not on the readout's face.
+  Future<void> _about(BuildContext context, String title, String what, String times) async {
+    final bool open = await showAstrDialog(
+        context: context,
+        title: title,
+        message: <String>[what, if (times.isNotEmpty) times, 'Air quality data: CAMS via Open-Meteo.com.'].join('\n\n'),
+        confirmLabel: 'Open Open-Meteo.com',
+        cancelLabel: 'Close');
+    if (!open) return;
+    try {
+      await openLink(Uri.parse(ExternalUrls.openMeteo));
+    } on Object catch (error) {
+      debugPrint('[AtmosphericsSheet] could not open the Open-Meteo site: $error');
+    }
   }
 
   /// The one note under the graph, or null when nothing is missing. Without
