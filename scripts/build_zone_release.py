@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Build a versioned ASTR v2 zone release from the pinned VNL raster.
 
-The brightness field of the adopted chain is evaluated at H3 resolution-8 cell centres (never by
-assigning pixel centres to cells, never with a MAX accumulator). Work is split into deterministic
+The brightness field of the adopted chain is evaluated per H3 resolution-8 cell (never with a MAX
+accumulator). For the legacy-ladder chain the direct term is the area-weighted footprint mean of the
+pixels whose centres lie in the cell (zone_legacy_recipe.FOOTPRINT_RULE) and the scatter is the
+production recipe at the coarse cell of the centre's native pixel. Work is split into deterministic
 tiles of the stride-aligned coarse grid; a tile owns exactly the H3 centres whose native pixel lies
 in its half-open core. Each tile reads a halo wide enough for the scatter kernel, writes one sorted
 record shard and a checkpoint, and a streaming k-way merge writes one temporary ASTR v2 file that is
@@ -41,11 +43,11 @@ import h3
 from h3.api import basic_int as h3i
 import numpy as np
 import rasterio
-from scipy.ndimage import correlate
+from scipy.ndimage import correlate, maximum_filter
 
 from zone_legacy_recipe import (
-    Grid, NodataError, Recipe, checked, combine, ratio32, read_coarse, read_native, station_field,
-    threshold_radiance,
+    DIRECT_RULES, Grid, NodataError, Recipe, cell_pixel_box, cells_of_pixels, centre_direct, checked, combine, pixel_centres,
+    ratio32, read_coarse, read_native, read_unwrapped, row_weight, station_field, threshold_radiance, unwrap_columns,
 )
 from zone_profiles import EARTH_RADIUS_KM, geodesic_km
 from zone_release_format import (
@@ -57,13 +59,16 @@ ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "docs/data/zones"
 BUILD_ROOT = ROOT / "data/zones/build"
 RELEASE_ROOT = ROOT / "data/zones/releases"
-ALGORITHM_VERSION = "astr-release-builder-1"
+ALGORITHM_VERSION = "astr-release-builder-2"
 CHAINS = ("legacy-ladder", "calibrated")
 DEFAULT_TILE = 100
 LIVE_MARGIN = 1e-4
 DENSIFY_DEG = 0.05
 GDAL_CACHE = 64 * 1024**2
 COVERAGE_RULE = "H3 cell centre latitude"
+# Upper bound on the distance from an H3 res-8 centre to any point of its cell (the largest res-8 edge,
+# hence circumradius, is about 0.51 km). The live-block bound and the footprint box check rely on it.
+FOOTPRINT_RADIUS_KM = 1.0
 
 
 class BuildError(RuntimeError):
@@ -85,10 +90,13 @@ class BuildConfig:
     stride: int = 12
     pixel_km: float = 5.55
     provenance: dict = field(default_factory=dict)
+    direct: str = "footprint-mean"
 
     def __post_init__(self):
         if self.chain not in CHAINS:
             raise BuildError(f"Unknown chain {self.chain!r}")
+        if self.direct not in DIRECT_RULES:
+            raise BuildError(f"Unknown direct-term rule {self.direct!r}")
         if not self.lat_min < self.lat_max or self.tile < 1 or self.stride < 1:
             raise BuildError("Invalid coverage band, tile size or stride")
         try:
@@ -106,7 +114,7 @@ class BuildConfig:
 
     @property
     def recipe(self):
-        return Recipe.from_parameters(self.parameters, self.stride, self.pixel_km)
+        return Recipe.from_parameters(self.parameters, self.stride, self.pixel_km, self.direct)
 
     def describe(self):
         profile = self.profile
@@ -268,17 +276,134 @@ def centres(cells):
 
 # Field evaluation ------------------------------------------------------------------------------
 
-def legacy_tile_radiance(raster, grid, config, tile, kernel64=None):
-    """float32 radiance E over the tile's core pixels (the tile path of the legacy recipe)."""
+def legacy_tile_scatter(raster, grid, config, tile, kernel64=None):
+    """float64 scatter S over the tile's core coarse cells (the tile path of the production recipe)."""
     kernel = config.recipe.kernel64() if kernel64 is None else kernel64
     radius = kernel.shape[0] // 2
     ny, nx = tile.cy1 - tile.cy0, tile.cx1 - tile.cx0
     coarse = read_coarse(raster, grid, tile.cy0 - radius, tile.cy1 + radius, tile.cx0 - radius, tile.cx1 + radius)
-    scatter = correlate(coarse, kernel, mode="constant", cval=0.0)[radius:radius + ny, radius:radius + nx]
-    native = read_native(raster, grid, tile.row0, tile.row1, tile.col0, tile.col1)
-    rows = grid.coarse_rows(np.arange(tile.row0, tile.row1)) - tile.cy0
-    cols = grid.coarse_cols(np.arange(tile.col0, tile.col1)) - tile.cx0
-    return combine(native, scatter[rows[:, None], cols[None, :]])
+    return correlate(coarse, kernel, mode="constant", cval=0.0)[radius:radius + ny, radius:radius + nx]
+
+
+def footprint_radius_pixels(grid, lat_extreme):
+    """(rows, columns) of native pixels that FOOTPRINT_RADIUS_KM can span at |lat| <= lat_extreme, plus the
+    one-pixel box margin and one pixel of rounding."""
+    km_per_degree = math.pi * EARTH_RADIUS_KM / 180.0
+    rows = math.ceil(FOOTPRINT_RADIUS_KM / (abs(grid.e) * km_per_degree)) + 2
+    cosine = math.cos(math.radians(min(89.0, lat_extreme)))
+    cols = math.ceil(FOOTPRINT_RADIUS_KM / (grid.a * km_per_degree * cosine)) + 2
+    return rows, cols
+
+
+def tile_footprint_radius(grid, tile):
+    north = grid.top + tile.row0 * grid.e
+    south = grid.top + tile.row1 * grid.e
+    return footprint_radius_pixels(grid, max(abs(north), abs(south)))
+
+
+def footprint_means(raster, grid, cells, centre_rows=None, centre_cols=None):
+    """Footprint direct term of many cells by one batched pass (the tile path).
+
+    Pixels are those of each cell's box (cell_pixel_box) whose centre maps to the cell; sums run per
+    cell in ascending (row, column) order, one position at a time, so each cell's float64 sequence is the
+    station path's. Cells with no pixel centre take the pixel holding their centre.
+    Returns (float32 direct, pixel counts, boxes as an n x 4 array)."""
+    cells = np.asarray(cells, dtype=np.uint64)
+    distinct = unique_keys(cells)
+    if len(distinct) != len(cells):
+        index = np.searchsorted(distinct, cells)
+        rows_of = cols_of = None
+        if centre_rows is not None:
+            rows_of = np.zeros(len(distinct), dtype=np.int64)
+            cols_of = np.zeros(len(distinct), dtype=np.int64)
+            rows_of[index], cols_of[index] = np.asarray(centre_rows), np.asarray(centre_cols)
+        direct, counts, boxes = footprint_means(raster, grid, distinct, rows_of, cols_of)
+        return direct[index], counts[index], boxes[index]
+    n = len(cells)
+    direct = np.zeros(n, dtype=np.float32)
+    counts = np.zeros(n, dtype=np.int64)
+    if not n:
+        return direct, counts, np.zeros((0, 4), dtype=np.int64)
+    boxes = np.asarray([cell_pixel_box(grid, int(c)) for c in cells.tolist()], dtype=np.int64)
+    row0, row1 = max(0, int(boxes[:, 0].min())), min(grid.height, int(boxes[:, 1].max()))
+    col0, col1 = int(boxes[:, 2].min()), int(boxes[:, 3].max())
+    if row1 > row0:
+        mask = np.zeros((row1 - row0, col1 - col0), dtype=bool)
+        for b0, b1, c0, c1 in boxes.tolist():
+            mask[max(b0, row0) - row0:min(b1, row1) - row0, c0 - col0:c1 - col0] = True
+        values, valid = read_unwrapped(raster, grid, row0, row1, col0, col1)
+        ii, jj = np.nonzero(mask & valid)
+        rows = row0 + ii
+        cols = unwrap_columns(grid, col0 + jj)
+        lats, lons = pixel_centres(grid, rows, cols)
+        owners = cells_of_pixels(lats, lons)
+        order = np.argsort(cells, kind="stable")
+        ordered = cells[order]
+        slot = np.minimum(np.searchsorted(ordered, owners), n - 1)
+        hit = ordered[slot] == owners
+        owners, rows, cols, pixel_values, slot = owners[hit], rows[hit], cols[hit], values[ii[hit], jj[hit]], slot[hit]
+        if len(owners):
+            sequence = np.lexsort((cols, rows, owners))
+            rows, pixel_values, slot = rows[sequence], pixel_values[sequence], slot[sequence]
+            weights_by_row = {row: row_weight(grid, row) for row in np.unique(rows).tolist()}
+            weights = np.asarray([weights_by_row[row] for row in rows.tolist()], dtype=np.float64)
+            products = pixel_values.astype(np.float64) * weights
+            starts = np.flatnonzero(np.concatenate(([True], slot[1:] != slot[:-1])))
+            lengths = np.diff(np.concatenate((starts, [len(slot)])))
+            position = np.arange(len(slot)) - np.repeat(starts, lengths)
+            total = np.zeros(n, dtype=np.float64)
+            weight = np.zeros(n, dtype=np.float64)
+            for k in range(int(position.max()) + 1):
+                at = position == k
+                total[slot[at]] += products[at]
+                weight[slot[at]] += weights[at]
+            found = np.bincount(slot, minlength=n)
+            has = found > 0
+            means = np.zeros(n, dtype=np.float32)
+            means[has] = (total[has] / weight[has]).astype(np.float32)
+            direct[order] = means
+            counts[order] = found
+    empty = np.flatnonzero(counts == 0)
+    if len(empty):
+        if centre_rows is None:
+            lats, lons = centres(cells[empty])
+            fallback_rows, fallback_cols = grid.pixels_of(lats, lons)
+        else:
+            fallback_rows, fallback_cols = np.asarray(centre_rows)[empty], np.asarray(centre_cols)[empty]
+        for i, row, col in zip(empty.tolist(), fallback_rows.tolist(), fallback_cols.tolist(), strict=True):
+            direct[i] = centre_direct(raster, grid, row, col)
+    return direct, counts, boxes
+
+
+def legacy_cell_values(raster, grid, config, tile, cells, rows, cols, scatter=None, kernel64=None):
+    """(float32 E, float32 r, footprint pixel counts, boxes) for cells whose centre pixel (rows, cols)
+    lies in the tile core."""
+    if scatter is None:
+        scatter = legacy_tile_scatter(raster, grid, config, tile, kernel64)
+    if config.direct == "footprint-mean":
+        direct, counts, boxes = footprint_means(raster, grid, cells, rows, cols)
+    else:
+        direct = np.asarray([centre_direct(raster, grid, row, col) for row, col in zip(rows.tolist(), cols.tolist(), strict=True)],
+                            dtype=np.float32)
+        counts, boxes = np.zeros(len(cells), dtype=np.int64), np.zeros((len(cells), 4), dtype=np.int64)
+    s = scatter[grid.coarse_rows(rows) - tile.cy0, grid.coarse_cols(cols) - tile.cx0]
+    radiance = combine(direct, s)
+    return radiance, ratio32(radiance), counts, boxes
+
+
+def legacy_live_blocks(raster, grid, config, tile, scatter):
+    """Conservative live mask over the tile's coarse blocks: the float32 sum of the largest direct value
+    any centre in the block can see (every pixel within the footprint radius, and the centre pixel
+    itself) and the block's scatter, against the sparse edge's radiance threshold."""
+    core = np.maximum(read_native(raster, grid, tile.row0, tile.row1, tile.col0, tile.col1), np.float32(0))
+    bound = core
+    if config.direct == "footprint-mean":
+        rows, cols = tile_footprint_radius(grid, tile)
+        window, _ = read_unwrapped(raster, grid, tile.row0 - rows, tile.row1 + rows, tile.col0 - cols, tile.col1 + cols)
+        reach = maximum_filter(window, size=(2 * rows + 1, 2 * cols + 1), mode="constant", cval=0.0)
+        bound = np.maximum(core, reach[rows:rows + core.shape[0], cols:cols + core.shape[1]])
+    threshold = np.float32(threshold_radiance(config.profile["edges"][0]) * (1 - LIVE_MARGIN))
+    return combine(block_maximum(bound, grid, tile), scatter) >= threshold
 
 
 def calibrated_centre(raster, lat, lon, parameters):
@@ -372,11 +497,9 @@ def compute_tile(config, raster, grid, tile, kernel64=None):
     edges32 = config.edges32
     started = time.perf_counter()
     if config.chain == "legacy-ladder":
-        radiance = legacy_tile_radiance(raster, grid, config, tile, kernel64)
-        live_threshold = np.float32(threshold_radiance(config.profile["edges"][0]) * (1 - LIVE_MARGIN))
-        live = block_maximum(radiance, grid, tile) >= live_threshold
+        scatter = legacy_tile_scatter(raster, grid, config, tile, kernel64)
+        live = legacy_live_blocks(raster, grid, config, tile, scatter)
     else:
-        radiance = None
         native = read_native(raster, grid, tile.row0, tile.row1, tile.col0, tile.col1)
         live = np.ones((tile.cy1 - tile.cy0, tile.cx1 - tile.cx0), dtype=bool)
     field_seconds = time.perf_counter() - started
@@ -389,9 +512,17 @@ def compute_tile(config, raster, grid, tile, kernel64=None):
     local_rows, local_cols = rows - tile.row0, cols - tile.col0
     in_live = live[grid.coarse_rows(rows) - tile.cy0, grid.coarse_cols(cols) - tile.cx0]
     cells, lats, lons, local_rows, local_cols = (a[in_live] for a in (cells, lats, lons, local_rows, local_cols))
+    footprint = {}
     if config.chain == "legacy-ladder":
-        values = radiance[local_rows, local_cols]
-        r = ratio32(values)
+        rows, cols = local_rows + tile.row0, local_cols + tile.col0
+        values, r, counts, boxes = legacy_cell_values(raster, grid, config, tile, cells, rows, cols, scatter)
+        if config.direct == "footprint-mean" and len(cells):
+            reach_rows, reach_cols = tile_footprint_radius(grid, tile)
+            inside = ((boxes[:, 0] >= rows - reach_rows) & (boxes[:, 1] <= rows + reach_rows + 1)
+                      & (boxes[:, 2] >= cols - reach_cols) & (boxes[:, 3] <= cols + reach_cols + 1))
+            if not inside.all():
+                raise BuildError(f"{tile.id}: a footprint box exceeds the live-bound radius")
+            footprint = {"footprintPixels": int(counts.sum()), "footprintFallback": int((counts == 0).sum())}
     else:
         values = np.maximum(native[local_rows, local_cols], 0).astype(np.float32)
         r = np.asarray([calibrated_centre(raster, lat, lon, config.parameters) for lat, lon in zip(lats, lons, strict=True)],
@@ -402,7 +533,7 @@ def compute_tile(config, raster, grid, tile, kernel64=None):
     records["zone"] = zones_for(records["r"], edges32)
     records.sort(order="h3")
     stats = {"liveBlocks": int(live.sum()), "candidates": int(len(cells)), "records": int(len(records)),
-             "fieldSeconds": field_seconds}
+             "fieldSeconds": field_seconds, **footprint}
     return records, stats
 
 
@@ -436,9 +567,8 @@ class TileFields:
             tile = self.tiles[key]
             mask = (ty == key[0]) & (tx == key[1])
             if self.config.chain == "legacy-ladder":
-                field_values = legacy_tile_radiance(self.raster, self.grid, self.config, tile, self.kernel)
-                radiance[mask] = field_values[rows[mask] - tile.row0, cols[mask] - tile.col0]
-                r[mask] = ratio32(radiance[mask])
+                radiance[mask], r[mask], _, _ = legacy_cell_values(self.raster, self.grid, self.config, tile, cells[mask],
+                                                                   rows[mask], cols[mask], kernel64=self.kernel)
             else:
                 for i in np.flatnonzero(mask):
                     r[i] = np.float32(calibrated_centre(self.raster, lats[i], lons[i], self.config.parameters))
@@ -877,6 +1007,9 @@ def plan(config, out_path=None):
     grid, blockmax = global_block_maximum(config)
     scatter = production_scatter(config.recipe)
     threshold = threshold_radiance(config.profile["edges"][0])
+    if config.direct == "footprint-mean":
+        # A footprint reaches at most one block beyond its centre's block at production resolution.
+        blockmax = maximum_filter(blockmax, size=3, mode=["constant", "wrap" if grid.periodic else "constant"])
     live = (blockmax + scatter) >= np.float32(threshold * (1 - LIVE_MARGIN))
     tiles = plan_tiles(grid, config.tile)
     per_tile = {t.id: int(live[t.cy0:t.cy1, t.cx0:t.cx1].sum()) for t in tiles}
@@ -884,7 +1017,8 @@ def plan(config, out_path=None):
         "fingerprint": config.fingerprint(), "grid": grid.describe(), "tiles": len(tiles),
         "tilesWithLiveBlocks": sum(1 for v in per_tile.values() if v), "liveBlocks": int(live.sum()),
         "coarseBlocks": int(live.size), "liveBlocksPerTile": per_tile, "seconds": time.perf_counter() - started,
-        "method": "block max of native radiance plus the production float32 FFT scatter (estimate; the build recomputes exactly)",
+        "method": ("block max of native radiance (3 x 3 block neighbourhood for the footprint mean) plus the production "
+                   "float32 FFT scatter (estimate; the build recomputes exactly)"),
     }
     if out_path is not None:
         Path(out_path).parent.mkdir(parents=True, exist_ok=True)

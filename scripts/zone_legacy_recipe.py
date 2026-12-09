@@ -15,8 +15,14 @@ direct plus scatter), evaluated at H3 cell centres:
   S = C correlated with the production kernel (float32 kernel values, float64 direct sum). Zero
       beyond the raster's latitude extent. Periodic in longitude when the coarse grid spans
       exactly 360 degrees (production zero-padded at +/-180 degrees, see LONGITUDE_RULE).
-  E = float32(max(v, 0)) + float32(max(S, 0)) at the native pixel holding the H3 centre, where S
-      is taken from coarse cell (min(row // s, H // s - 1), min(col // s, W // s - 1)).
+  D = the direct term (DIRECT_RULES):
+      footprint-mean (release field, recipe legacy-scatter-footprint-v2): the area-weighted mean
+          of max(v, 0) over the native pixels whose centres lie in the H3 res-8 cell; see
+          FOOTPRINT_RULE. A cell holding no pixel centre uses the centre-pixel value.
+      centre-pixel (v1, recipe legacy-scatter-centre-v1): max(v, 0) at the native pixel holding
+          the H3 centre. Kept only so fallback-centre-evaluation.json stays reproducible.
+  E = float32(D) + float32(max(S, 0)), where S is taken from the coarse cell of the native pixel
+      holding the H3 centre: (min(row // s, H // s - 1), min(col // s, W // s - 1)).
   r = float32(legacy_ratio_from_radiance(E)). A cell is stored only when r >= float32(edge0).
 
 Nodata rule: the VNL raster declares no nodata value. Any non-finite pixel, or a pixel equal to
@@ -27,12 +33,26 @@ certifies darkness from missing input.
 from dataclasses import dataclass
 import math
 
+from h3.api import basic_int as h3i
 import numpy as np
 from rasterio.windows import Window
 
 import astr_zone
 
 RECIPE_ID = "legacy-scatter-centre-v1"
+FOOTPRINT_RECIPE_ID = "legacy-scatter-footprint-v2"
+DIRECT_RULES = ("footprint-mean", "centre-pixel")
+H3_RESOLUTION = 8
+FOOTPRINT_RULE = (
+    "The area-weighted mean of max(v, 0) over the native pixels whose centres lie in the H3 res-8 cell "
+    "(h3 latlng_to_cell of the pixel centre equals the cell, so every pixel belongs to exactly one cell). "
+    "Weight = the pixel's spherical area, sin(north edge) - sin(south edge) of its row. Sums are float64 "
+    "in ascending (row, column) order and the mean is rounded to float32. The pixel set is rows [0, H) and "
+    "columns [0, W); on a periodic grid columns wrap modulo cw * s and the leftover column at +180 degrees, "
+    "which shares the -180 degree meridian with column 0, is never a footprint pixel. Pixels outside the "
+    "raster belong to no footprint. A cell with no pixel centre in it uses max(v, 0) at the native pixel "
+    "holding its H3 centre (the v1 direct term)."
+)
 STRIDE = 12
 PIXEL_KM = 5.55
 LONGITUDE_RULE = ("Periodic coarse grid in longitude (7200 coarse columns x 12 pixels = 360 degrees). "
@@ -55,11 +75,16 @@ class Recipe:
     rmaxKm: float
     stride: int = STRIDE
     pixelKm: float = PIXEL_KM
+    direct: str = "footprint-mean"
+
+    def __post_init__(self):
+        if self.direct not in DIRECT_RULES:
+            raise ValueError(f"Unknown direct-term rule {self.direct!r}")
 
     @classmethod
-    def from_parameters(cls, parameters, stride=STRIDE, pixel_km=PIXEL_KM):
+    def from_parameters(cls, parameters, stride=STRIDE, pixel_km=PIXEL_KM, direct="footprint-mean"):
         return cls(float(parameters["fraction"]), float(parameters["L_km"]), float(parameters["d0_km"]),
-                   float(parameters["beta"]), float(parameters["rmaxKm"]), int(stride), float(pixel_km))
+                   float(parameters["beta"]), float(parameters["rmaxKm"]), int(stride), float(pixel_km), direct)
 
     @property
     def radius(self):
@@ -83,7 +108,8 @@ class Recipe:
         return self.kernel32().astype(np.float64)
 
     def describe(self):
-        return {
+        """The recipe's identity. The centre-pixel description is the v1 text, unchanged."""
+        description = {
             "id": RECIPE_ID, "fraction": self.fraction, "L_km": self.L_km, "d0_km": self.d0_km,
             "beta": self.beta, "rmaxKm": self.rmaxKm, "stride": self.stride, "pixelKm": self.pixelKm,
             "kernelRadiusCoarse": self.radius,
@@ -94,6 +120,13 @@ class Recipe:
             "ratio": "float32(legacy_ratio_from_radiance(E)) = float32((1 + 2E)^0.68 - 1)",
             "nodata": "non-finite or declared-nodata input inside a needed window fails the build",
         }
+        if self.direct == "footprint-mean":
+            description.update({
+                "id": FOOTPRINT_RECIPE_ID, "direct": FOOTPRINT_RULE,
+                "combine": ("float32(footprint mean) + float32(max(S, 0)), S at the coarse cell of the native pixel "
+                            "holding the H3 centre (production scatter recipe evaluated at the centre)"),
+            })
+        return description
 
 
 @dataclass(frozen=True)
@@ -258,14 +291,120 @@ def station_scatter(raster, grid, recipe, cy, cx, kernel64=None):
     return float(np.sum(window * kernel))
 
 
+# Footprint primitives (shared definitions; the station and tile paths assemble them separately) ----
+
+def footprint_columns(grid):
+    """Number of columns in the unique footprint pixel set (cw * s on a periodic grid)."""
+    return grid.cw * grid.stride if grid.periodic else grid.width
+
+
+def unwrap_columns(grid, columns):
+    """Raster column of each unwrapped column index, or -1 where no footprint pixel exists."""
+    columns = np.asarray(columns, dtype=np.int64)
+    width = footprint_columns(grid)
+    if grid.periodic:
+        return columns % width
+    return np.where((columns >= 0) & (columns < width), columns, -1)
+
+
+def pixel_centres(grid, rows, cols):
+    """float64 (lat, lon) of native pixel centres; the one formula both paths use."""
+    rows = np.asarray(rows, dtype=np.float64)
+    cols = np.asarray(cols, dtype=np.float64)
+    return grid.top + (rows + 0.5) * grid.e, grid.left + (cols + 0.5) * grid.a
+
+
+def row_weight(grid, row):
+    """Spherical area weight of a native pixel row: sin(north edge) - sin(south edge) (Python float)."""
+    return math.sin(math.radians(grid.top + row * grid.e)) - math.sin(math.radians(grid.top + (row + 1) * grid.e))
+
+
+def cells_of_pixels(lats, lons):
+    """H3 res-8 cell (unsigned int) holding each pixel centre."""
+    return np.fromiter((h3i.latlng_to_cell(a, b, H3_RESOLUTION) for a, b in zip(lats.tolist(), lons.tolist())),
+                       dtype=np.uint64, count=len(lats))
+
+
+def cell_pixel_box(grid, cell):
+    """Half-open (row0, row1, col0, col1) box, columns unwrapped around the centre, holding every pixel
+    whose centre can lie in the cell (boundary vertex extent plus one pixel each side)."""
+    lat, lon = h3i.cell_to_latlng(int(cell))
+    boundary = h3i.cell_to_boundary(int(cell))
+    lats = [p[0] for p in boundary]
+    offsets = [((p[1] - lon + 180.0) % 360.0) - 180.0 for p in boundary]
+    row0 = math.floor((max(lats) - grid.top) / grid.e) - 1
+    row1 = math.floor((min(lats) - grid.top) / grid.e) + 2
+    col0 = math.floor((lon + min(offsets) - grid.left) / grid.a) - 1
+    col1 = math.floor((lon + max(offsets) - grid.left) / grid.a) + 2
+    return row0, row1, col0, col1
+
+
+def read_unwrapped(raster, grid, row0, row1, col0, col1):
+    """float32 max(v, 0) for rows [row0, row1) and unwrapped columns [col0, col1), with a validity mask.
+    Rows outside the raster and columns outside the footprint pixel set are invalid and read as 0."""
+    values = np.zeros((row1 - row0, col1 - col0), dtype=np.float32)
+    valid = np.zeros(values.shape, dtype=bool)
+    r0, r1 = max(row0, 0), min(row1, grid.height)
+    if r1 <= r0 or col1 <= col0:
+        return values, valid
+    raster_cols = unwrap_columns(grid, np.arange(col0, col1))
+    present = raster_cols >= 0
+    positions = np.flatnonzero(present)
+    if not len(positions):
+        return values, valid
+    sources = raster_cols[positions]
+    runs = np.split(np.arange(len(positions)), np.flatnonzero((np.diff(sources) != 1) | (np.diff(positions) != 1)) + 1)
+    for run in runs:
+        start, stop = int(sources[run[0]]), int(sources[run[-1]]) + 1
+        block = read_native(raster, grid, r0, r1, start, stop)
+        values[r0 - row0:r1 - row0, positions[run[0]]:positions[run[-1]] + 1] = np.maximum(block, np.float32(0))
+        valid[r0 - row0:r1 - row0, positions[run[0]]:positions[run[-1]] + 1] = True
+    return values, valid
+
+
+def centre_direct(raster, grid, row, col):
+    """The v1 direct term: max(v, 0) at the native pixel holding the centre."""
+    return np.maximum(read_native(raster, grid, row, row + 1, col, col + 1)[0, 0], np.float32(0))
+
+
+def station_footprint(raster, grid, cell):
+    """Footprint direct term of one cell by a plain loop (the station path): (float32 mean or None, pixel count)."""
+    row0, row1, col0, col1 = cell_pixel_box(grid, cell)
+    values, valid = read_unwrapped(raster, grid, row0, row1, col0, col1)
+    raster_cols = unwrap_columns(grid, np.arange(col0, col1))
+    members = []
+    for i in range(row1 - row0):
+        for j in range(col1 - col0):
+            if not valid[i, j]:
+                continue
+            row, col = row0 + i, int(raster_cols[j])
+            lat, lon = pixel_centres(grid, row, col)
+            if h3i.latlng_to_cell(float(lat), float(lon), H3_RESOLUTION) == int(cell):
+                members.append((row, col, float(values[i, j])))
+    if not members:
+        return None, 0
+    total = weight = 0.0
+    for row, col, value in sorted(members):
+        w = row_weight(grid, row)
+        total += value * w
+        weight += w
+    return np.float32(total / weight), len(members)
+
+
 def station_field(raster, grid, recipe, lat, lon, kernel64=None):
-    """Radiance and r at one H3 centre: (row, col, float32 radiance, float32 r)."""
+    """Radiance and r at one H3 centre: (row, col, float32 radiance, float32 r).
+
+    With the footprint-mean rule the cell is the res-8 cell holding (lat, lon); pass its centre."""
     row, col = grid.pixel_of(lat, lon)
     if not (0 <= row < grid.height and 0 <= col < grid.width):
         raise ValueError("Centre is outside the raster")
     cy, cx = grid.coarse_of(row, col)
     scatter = station_scatter(raster, grid, recipe, cy, cx, kernel64)
-    direct = read_native(raster, grid, row, row + 1, col, col + 1)[0, 0]
+    direct = None
+    if recipe.direct == "footprint-mean":
+        direct, _ = station_footprint(raster, grid, h3i.latlng_to_cell(lat, lon, H3_RESOLUTION))
+    if direct is None:
+        direct = read_native(raster, grid, row, row + 1, col, col + 1)[0, 0]
     radiance = combine(direct, scatter)
     return row, col, np.float32(radiance), np.float32(ratio32(radiance))
 
