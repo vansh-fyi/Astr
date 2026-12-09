@@ -404,6 +404,26 @@ def prepare_raster(source_sha256, determinism=False):
     return proof
 
 
+AUDIT = EVIDENCE / "vnl-input-audit.json"
+AUDIT_STRIP_ROWS = 1200
+
+
+def grid_identity(raster):
+    return {}
+
+
+def grid_differences(grids):
+    return []
+
+
+def pixel_census(raster, strip_rows=AUDIT_STRIP_ROWS):
+    return {}
+
+
+def input_audit(output=AUDIT):
+    return {}
+
+
 def request_candidate():
     commit = require_committed_prereg()
     document = json_file(PREREG)

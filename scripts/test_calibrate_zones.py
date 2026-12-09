@@ -307,5 +307,98 @@ class CandidateTest(unittest.TestCase):
         self.assertIn("held-out RMSE", adoption_decision(summary, sensitivity, plan)[0])
 
 
+class InputAuditTest(unittest.TestCase):
+    """Task 2 (14-21): grid identity, pixel census and receipt matching for the VNL input audit."""
+
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+
+    def raster(self, name, values, **options):
+        path = self.root / name
+        write_raster(path, values, **options)
+        return path
+
+    def test_identical_grids_and_named_differences(self):
+        from calibrate_zones import grid_differences, grid_identity
+
+        values = np.ones((24, 48), dtype=np.float32)
+        same = [self.raster(name, values) for name in ("a.tif", "b.tif")]
+        moved = self.raster("moved.tif", values, transform=from_origin(-179.5, 75, 7.5, 7.5))
+        wider = self.raster("wider.tif", np.ones((24, 49), dtype=np.float32), transform=from_origin(-180, 75, 7.5, 7.5))
+        doubled = self.raster("doubled.tif", values, dtype="float64")
+        grids = {}
+        for path in (*same, moved, wider, doubled):
+            with rasterio.open(path) as raster:
+                grids[path.name] = grid_identity(raster)
+        self.assertEqual(grid_differences([grids["a.tif"], grids["moved.tif"]]), ["transform.c"])
+        self.assertEqual(grid_differences([grids["a.tif"], grids["b.tif"]]), [])
+        self.assertEqual(grids["a.tif"]["coarseRows"], 2)
+        self.assertEqual(grids["a.tif"]["coarseCols"], 4)
+        self.assertTrue(grids["a.tif"]["periodicLongitude"])
+        self.assertEqual(grids["a.tif"]["crsEpsg"], 4326)
+        self.assertIn("width", grid_differences([grids["a.tif"], grids["wider.tif"]]))
+        self.assertEqual(grid_differences([grids["a.tif"], grids["doubled.tif"]]), ["dtype"])
+
+    def test_pixel_census_counts_and_totals_are_exact(self):
+        from calibrate_zones import pixel_census
+
+        values = np.full((24, 48), 0.5, dtype=np.float32)
+        values[0, :3] = np.nan
+        values[1, 0] = np.inf
+        values[2, :4] = -1.25
+        values[3, :5] = 0
+        values[23, 47] = 1024
+        path = self.raster("census.tif", values)
+        with rasterio.open(path) as raster:
+            census = pixel_census(raster, strip_rows=5)
+        positive = 24 * 48 - 4 - 4 - 5
+        self.assertEqual(census, {
+            "nonFinite": 4, "negative": 4, "zero": 5, "positive": positive,
+            "sumPositive": 0.5 * (positive - 1) + 1024.0, "maxPositive": 1024.0,
+        })
+
+    def test_only_matching_registered_receipts_are_audited(self):
+        from calibrate_zones import input_audit
+
+        entries = {}
+        for year in (2024, 2025):
+            folder = self.root / str(year)
+            folder.mkdir()
+            sha, entry = synthetic_source(folder, name=f"synthetic-{year}.tif.gz", year=year)
+            entries[sha] = entry
+        missing_sha, missing = synthetic_source(self.root / "2025", name="never-tiled.tif.gz", year=2026)
+        entries[missing_sha] = missing
+        output = self.root / "audit.json"
+        with patch.dict("zone_profiles.VNL_SOURCES", entries, clear=True), \
+                patch("zone_profiles.TILING_FREE_BYTES", 0), \
+                patch("calibrate_zones.read_csv") as read, \
+                patch("calibrate_zones.require_committed_prereg") as guard:
+            for sha, entry in entries.items():
+                if entry["year"] != 2026:
+                    prepare_raster(sha)
+            audit = input_audit(output)
+            self.assertEqual(sorted(audit), ["createdOn", "gridDifferences", "gridIdentical", "method", "skipped",
+                                             "sources", "statement"])
+            read.assert_not_called()
+            guard.assert_not_called()
+            self.assertEqual([source["year"] for source in audit["sources"]], [2024, 2025])
+            self.assertEqual(audit["skipped"], [{"year": 2026, "name": "never-tiled.tif.gz",
+                                                 "reason": "tiled raster or receipt absent"}])
+            self.assertIs(audit["gridIdentical"], True)
+            self.assertEqual(audit["gridDifferences"], [])
+            self.assertEqual(json.loads(output.read_text()), audit)
+            first = audit["sources"][0]
+            self.assertEqual(set(first), {"year", "name", "bytes", "gzSha256", "derivedSha256", "determinismCheck",
+                                          "grid", "nonFinite", "negative", "zero", "positive", "sumPositive",
+                                          "maxPositive"})
+            tiled = Path(next(e["tiled"] for e in entries.values() if e["year"] == 2025))
+            receipt = tiled.with_suffix(".json")
+            receipt.write_text(json.dumps({**json.loads(receipt.read_text()), "derivedSha256": "0" * 64}))
+            with self.assertRaisesRegex(CalibrationError, "receipt"):
+                input_audit(output)
+
+
 if __name__ == "__main__":
     unittest.main()
