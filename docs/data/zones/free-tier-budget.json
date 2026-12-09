@@ -95,6 +95,7 @@
   "edgeCache": false,
   "edgeCacheReason": "The pilot keeps a single pinned ranged object read. The R2 Cache API requires a custom domain and isn't part of this budget.",
   "rangeBilling": {
-    "status": "not-measured"
+    "status": "not-measured",
+    "ownerDecision": "Deferred on 2026-12-09. Keep the proposed two-operation Class B bound."
   }
 }
