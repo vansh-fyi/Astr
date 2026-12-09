@@ -38,7 +38,7 @@ final Provider<ObserverInputKey?> skyVerdictInputKeyProvider = Provider<Observer
   final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
   final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
   if (observer == null || site == null) return null;
-  return siteNightKey(observer, site, model: 'sky-verdict-3');
+  return siteNightKey(observer, site, model: 'sky-verdict-4');
 });
 
 /// The night's sky verdict for the shared observer (docs/next-steps.md B1),
@@ -197,7 +197,7 @@ final FutureProvider<CurrentInput<SkyVerdict>> skyVerdictResultProvider =
           aod550: AirQualityEligibility.aod550At(airQuality, hours[i]),
         ),
     ],
-    radiance: zone.lightPollution.brightnessRatio,
+    rArt: zone.lightPollution.artificialRatio,
     moonIllumination: illumination.illumination,
     elevationM: elevation,
     // The injected observer clock, like the eligibility decision above: the
