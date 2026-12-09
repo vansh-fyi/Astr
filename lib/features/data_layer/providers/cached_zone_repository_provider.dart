@@ -29,7 +29,7 @@ final Provider<Box<ZoneCacheEntry>> zoneCacheBoxProvider =
 
 /// Riverpod provider for [CachedZoneRepository].
 ///
-/// Uses remote Cloudflare D1 API + Hive cache for zone data lookups.
+/// Reads versioned R2 releases through the Worker and caches results in Hive.
 final Provider<CachedZoneRepository> cachedZoneRepositoryProvider =
     Provider<CachedZoneRepository>((Ref ref) {
   final RemoteZoneService remoteService = ref.watch(remoteZoneServiceProvider);
@@ -38,5 +38,6 @@ final Provider<CachedZoneRepository> cachedZoneRepositoryProvider =
   return CachedZoneRepository(
     remoteService: remoteService,
     cacheBox: cacheBox,
+    prefsBox: Hive.box<String>('prefs'),
   );
 });
