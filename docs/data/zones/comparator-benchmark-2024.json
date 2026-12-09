@@ -1,0 +1,511 @@
+{
+  "preregistrationCommit": "a9e20de71ace489a10f02cf104ed2395b1c04d05",
+  "metrics": [
+    "bias",
+    "mae",
+    "rmse",
+    "exact",
+    "withinOne"
+  ],
+  "bootstrapColumnOrder": [
+    "candidate",
+    "legacy",
+    "candidate-minus-legacy"
+  ],
+  "referenceUnits": "Astr 174 µcd/m²; errors in observed SQM magnitudes",
+  "instrument": [
+    "globe-at-night-sqm/SQM"
+  ],
+  "window": {
+    "from": "2023-01-01",
+    "through": "2025-06-30",
+    "rasterYear": 2024,
+    "sensitivity": [
+      2024
+    ]
+  },
+  "commonStationComparison": {
+    "candidate": {
+      "n": 130,
+      "nGroups": 84,
+      "bias": 0.14698269412056017,
+      "mae": 0.4504005767309098,
+      "rmse": 0.9954382036131734,
+      "exact": 0.421485260770975,
+      "withinOne": 0.8137755102040817,
+      "confusion": [
+        [
+          26,
+          7,
+          5,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          5,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          5,
+          6,
+          4,
+          2,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          4,
+          8,
+          4,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1,
+          5,
+          6,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          1,
+          6,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          6,
+          3,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          3,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "legacy": {
+      "n": 130,
+      "nGroups": 84,
+      "bias": 0.08712309222589429,
+      "mae": 0.5367257068720331,
+      "rmse": 1.0125050413780152,
+      "exact": 0.36167800453514737,
+      "withinOne": 0.7106009070294783,
+      "confusion": [
+        [
+          26,
+          4,
+          8,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          7,
+          2,
+          4,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          2,
+          3,
+          4,
+          4,
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          2,
+          5,
+          6,
+          4,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          4,
+          6,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          2,
+          6,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          9,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          4,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "groupBootstrap95": [
+      [
+        -0.03717936876947978,
+        0.36642420435270157
+      ],
+      [
+        0.29474132714534607,
+        0.6575707705549138
+      ],
+      [
+        0.4951448894186586,
+        1.450307033424874
+      ],
+      [
+        0.3234126984126984,
+        0.5204152494331065
+      ],
+      [
+        0.7321428571428571,
+        0.8854875283446711
+      ],
+      [
+        -0.10060786890565117,
+        0.30915214283092246
+      ],
+      [
+        0.3843820239030394,
+        0.738019005311493
+      ],
+      [
+        0.5552489013253448,
+        1.4562984863443138
+      ],
+      [
+        0.2664399092970522,
+        0.45890731292517
+      ],
+      [
+        0.621031746031746,
+        0.7956349206349207
+      ],
+      [
+        -0.007030693123875411,
+        0.1312529152632626
+      ],
+      [
+        -0.14070893569503334,
+        -0.035984038538481894
+      ],
+      [
+        -0.08349630181580218,
+        0.029560128586824472
+      ],
+      [
+        -0.03543083900226757,
+        0.15107709750566872
+      ],
+      [
+        0.02777777777777779,
+        0.18253968253968256
+      ]
+    ],
+    "stations": [
+      "882621b25bfffff",
+      "882621b9c9fffff",
+      "88265a16cdfffff",
+      "88265cab29fffff",
+      "8826688e41fffff",
+      "8826688e4dfffff",
+      "8826722009fffff",
+      "882672200dfffff",
+      "882672201dfffff",
+      "8826722063fffff",
+      "88267220edfffff",
+      "8826722335fffff",
+      "882681ab0dfffff",
+      "8826838eb7fffff",
+      "8826c1ab63fffff",
+      "8828122e33fffff",
+      "882830a047fffff",
+      "882830a267fffff",
+      "88298d64b5fffff",
+      "88298d6597fffff",
+      "882994c53bfffff",
+      "882995756dfffff",
+      "882996374dfffff",
+      "8829a201b5fffff",
+      "8829a20509fffff",
+      "8829a25681fffff",
+      "8829ad0a01fffff",
+      "8829b2c355fffff",
+      "8829b2c35dfffff",
+      "8829b2d623fffff",
+      "882a108ad9fffff",
+      "882a811755fffff",
+      "882a8188dbfffff",
+      "882a819957fffff",
+      "882a81996dfffff",
+      "882a838131fffff",
+      "882a8408c1fffff",
+      "882a856d25fffff",
+      "882a8c3163fffff",
+      "882a8c6865fffff",
+      "882aacb805fffff",
+      "882aae208bfffff",
+      "882aaea8d5fffff",
+      "884468a0d1fffff",
+      "8844aeb061fffff",
+      "8844dbb4e7fffff",
+      "8844e43945fffff",
+      "8844ec6d47fffff",
+      "8848058583fffff",
+      "8848059461fffff",
+      "884805b453fffff",
+      "884805b4e9fffff",
+      "884805b68bfffff",
+      "8848232229fffff",
+      "8848232c35fffff",
+      "88482a8f5dfffff",
+      "88482a99bdfffff",
+      "88482ab711fffff",
+      "88482ab927fffff",
+      "88482ac623fffff",
+      "88482ad011fffff",
+      "88482ad329fffff",
+      "88482e4909fffff",
+      "88482e4a9bfffff",
+      "88482e7905fffff",
+      "88482e7b21fffff",
+      "88482eca4bfffff",
+      "88482ecd47fffff",
+      "884859c413fffff",
+      "884859c417fffff",
+      "884859c41bfffff",
+      "884859c4cdfffff",
+      "88487242c3fffff",
+      "8848724525fffff",
+      "88487279d7fffff",
+      "8848984263fffff",
+      "88489842c5fffff",
+      "884898cb1dfffff",
+      "884898d1e3fffff",
+      "884898da19fffff",
+      "88489c3987fffff",
+      "8848d8b025fffff",
+      "8848e87b09fffff",
+      "8848e87b3dfffff",
+      "8848e885e9fffff",
+      "8848e8cb15fffff",
+      "8848eab63bfffff",
+      "8848eab711fffff",
+      "8848eb1439fffff",
+      "8848eb14ebfffff",
+      "8848eb1737fffff",
+      "8848eb5087fffff",
+      "8848ee2685fffff",
+      "880882b4e9fffff",
+      "8808b5b88dfffff",
+      "881869c193fffff",
+      "88195b91e3fffff",
+      "88195b9adbfffff",
+      "88196ba809fffff",
+      "881e1d664bfffff",
+      "881e81440dfffff",
+      "881f12c935fffff",
+      "881f836e41fffff",
+      "88382401b9fffff",
+      "88390cccd7fffff",
+      "88392c81ebfffff",
+      "88392cc6edfffff",
+      "883944343dfffff",
+      "8839449569fffff",
+      "883975ac63fffff",
+      "889d46b5a9fffff",
+      "889d46b5adfffff",
+      "88a630c1a1fffff",
+      "88b885b0c1fffff",
+      "88b8e19a91fffff",
+      "88b989dad3fffff",
+      "88be632dddfffff",
+      "88be88a627fffff",
+      "88be89d24dfffff",
+      "88be89d26dfffff",
+      "88be89d31dfffff",
+      "88be8d68c7fffff",
+      "88be8d68c9fffff",
+      "88be8d6935fffff",
+      "88be8d69adfffff",
+      "88be8d6b17fffff",
+      "88be8d6b61fffff",
+      "88be8d6b67fffff",
+      "88c9804899fffff",
+      "883c0051e9fffff"
+    ]
+  },
+  "exclusions": {
+    "boundary": [],
+    "incompleteProfile": []
+  },
+  "darkEdgeStats": {
+    "groupsBelow": 0,
+    "groupsAbove": 0,
+    "ambiguous": 18,
+    "byRegion": {
+      "europe": {
+        "below": 0,
+        "above": 0,
+        "ambiguous": 5
+      },
+      "north-america": {
+        "below": 0,
+        "above": 0,
+        "ambiguous": 8
+      },
+      "oceania": {
+        "below": 0,
+        "above": 0,
+        "ambiguous": 5
+      }
+    },
+    "sensitivity": null,
+    "specificity": null,
+    "balancedAccuracy": null,
+    "lowerConfidenceBound95": null,
+    "failedConditions": [
+      "independent groups per side",
+      "regions with independent support on both sides",
+      "sensitivity",
+      "specificity",
+      "lower confidence bound"
+    ]
+  },
+  "layers": {
+    "lorenz-2025": {
+      "id": "lorenz-2025",
+      "source": "https://djlorenz.github.io/astronomy/lp/",
+      "units": "Artificial zenith brightness classes relative to natural",
+      "coverage": "65°S to 75°N",
+      "access": "Currently only classed maps identified. Confirm licence and obtain numeric predictions. Class intervals cannot enter point RMSE without a documented numeric source.",
+      "vintageMismatch": "2025 VIIRS versus VNL 2024 and the 2023–2025 SQM window.",
+      "overlap": "Shared VIIRS family; no source-level calibration overlap verified.",
+      "status": "numeric benchmark unavailable"
+    },
+    "lightpollutionmap-sb_2025": {
+      "id": "lightpollutionmap-sb_2025",
+      "source": "https://www.lightpollutionmap.info/api-html/doc-rasterquery.html",
+      "units": "Artificial zenith mcd/m²",
+      "coverage": "Confirm numeric layer coverage for all held-out centres via API.",
+      "access": "Authenticated point queries required. API key and permission for publication of point results not verified.",
+      "vintageMismatch": "2025 versus VNL 2024 and the 2023–2025 SQM window.",
+      "overlap": "Check historical Globe at Night calibration overlap before using the layer for relative claims.",
+      "status": "numeric benchmark unavailable"
+    },
+    "falchi-world-atlas-2015": {
+      "id": "falchi-world-atlas-2015",
+      "source": "https://doi.org/10.5880/GFZ.1.4.2016.001",
+      "use": "Historical context",
+      "units": "Artificial zenith mcd/m²",
+      "vintageMismatch": "Historical atlas; legacy epoch precedes the selected SQM data by years.",
+      "status": "historical context"
+    }
+  },
+  "comparativeClaimSupported": false
+}
