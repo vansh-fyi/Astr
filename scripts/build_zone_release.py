@@ -826,8 +826,9 @@ def merge(config, run, out, tiles=None, memory=256 * 1024**2):
 
 # Release checks --------------------------------------------------------------------------------
 
-def check_release(path, config, *, tiles=None, evaluate=True, audit=200, seed=14015, chunk=1 << 20):
-    """Validate a built release. Returns {"ok", "count", "byteSize", "histogram", "checks"}."""
+def check_release(path, config, *, tiles=None, evaluate=True, audit=200, seed=14015, chunk=1 << 20, hole_cells=False):
+    """Validate a built release. Returns {"ok", "count", "byteSize", "histogram", "checks"} and, with
+    hole_cells, the full list of flagged hole cells under "holeCells"."""
     checks = {}
 
     def note(name, passed, **detail):
@@ -920,6 +921,8 @@ def check_release(path, config, *, tiles=None, evaluate=True, audit=200, seed=14
             holes.append(f"{cell:x}")
     note("holes", not holes, count=len(holes), examples=holes[:10], absentNeighbours=int(len(absent)),
          rule="no absent in-coverage cell with >= 5 stored neighbours whose minimum r reaches the next edge")
+    if hole_cells:
+        report["holeCells"] = holes
 
     if evaluate and len(absent):
         _, values = _evaluate_absent(config, absent)
@@ -1048,6 +1051,58 @@ def release_digest(path):
             "sortedKeys": bool(np.all(records["h3"][1:] > records["h3"][:-1])) if len(records) > 1 else True}
 
 
+def cell_components(config, cells, records=None, shipped=None):
+    """Station-path components of each cell for review: centre and footprint direct terms, footprint
+    pixels and their maximum, scatter, r, and (given records) stored neighbours and their minimum r."""
+    from zone_legacy_recipe import station_footprint, station_scatter
+    from zone_reference_locations import stored as shipped_status
+
+    keys = None if records is None else records["h3"]
+    rows_out = []
+    with raster_env(), open_raster(config) as raster:
+        grid = Grid.from_raster(raster, config.stride)
+        kernel = config.recipe.kernel64()
+        for cell in [int(c) for c in cells]:
+            lat, lon = h3i.cell_to_latlng(cell)
+            row, col = grid.pixel_of(lat, lon)
+            direct, pixels = station_footprint(raster, grid, cell)
+            r0, r1, c0, c1 = cell_pixel_box(grid, cell)
+            values, valid = read_unwrapped(raster, grid, r0, r1, c0, c1)
+            ii, jj = np.nonzero(valid)
+            plats, plons = pixel_centres(grid, r0 + ii, unwrap_columns(grid, c0 + jj))
+            inside = cells_of_pixels(plats, plons) == np.uint64(cell)
+            scatter = station_scatter(raster, grid, config.recipe, *grid.coarse_of(row, col), kernel)
+            _, _, radiance, r = station_field(raster, grid, config.recipe, lat, lon, kernel)
+            entry = {"h3": f"{cell:x}", "lat": round(lat, 4), "lon": round(lon, 4),
+                     "centreDirect": float(centre_direct(raster, grid, row, col)),
+                     "footprintDirect": None if direct is None else float(direct), "pixelsInCell": int(pixels),
+                     "maxPixelInCell": float(values[ii[inside], jj[inside]].max()) if inside.any() else None,
+                     "scatter": scatter, "radiance": float(radiance), "r": float(r),
+                     "storedBySparseEdge": bool(r >= config.edges32[0])}
+            if keys is not None:
+                peers = np.asarray([p for p in h3i.grid_disk(cell, 1) if p != cell], dtype=np.uint64)
+                index = np.minimum(np.searchsorted(keys, peers), max(0, len(keys) - 1))
+                present = (keys[index] == peers) if len(keys) else np.zeros(len(peers), dtype=bool)
+                position = int(np.searchsorted(keys, np.uint64(cell)))
+                entry.update({"storedNeighbours": int(present.sum()),
+                              "minNeighbourR": float(records["r"][index[present]].min()) if present.any() else None,
+                              "storedInRelease": bool(position < len(keys) and keys[position] == cell)})
+            if shipped is not None:
+                status = shipped_status(shipped, f"{cell:x}")
+                entry.update({"shippedStored": status["status"] == "stored", "shippedZone": status.get("zone")})
+            rows_out.append(entry)
+    return rows_out
+
+
+def shipped_records():
+    """The shipped legacy release, if present and matching its pinned hash (for review only)."""
+    from zone_reference_locations import RELEASE, RELEASE_SHA
+
+    if not RELEASE.exists() or sha256_file(RELEASE) != RELEASE_SHA:
+        return None
+    return open_records(RELEASE)
+
+
 PILOT_SITES = {
     "urban": ("New York", 40.7128, -74.0060),
     "dark": ("Central Australia", -25.0, 133.0),
@@ -1056,15 +1111,16 @@ PILOT_SITES = {
 }
 
 
-def interrupted_run(config, run, tiles, workers):
-    """Start a build in a subprocess, SIGKILL its process group after the first shard, return state."""
+def interrupted_run(config, run, tiles, workers, checkpoints=2):
+    """Start a build in a subprocess, SIGKILL its process group once `checkpoints` shards are published
+    (so the resume has both a shard to corrupt and one to reuse), return whether it finished first."""
     command = [sys.executable, str(Path(__file__).resolve()), "shards", "--run-dir", str(run),
                "--tiles", ",".join(tiles), "--workers", str(workers), "--tile", str(config.tile)]
     process = subprocess.Popen(command, cwd=Path(__file__).parent, start_new_session=True,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     deadline = time.monotonic() + 1800
     while time.monotonic() < deadline and process.poll() is None:
-        if len(list((Path(run) / "shards").glob("*.json"))) >= 1:
+        if len(list((Path(run) / "shards").glob("*.json"))) >= min(checkpoints, max(1, len(tiles) - 1)):
             break
         time.sleep(0.05)
     finished_before_kill = process.poll() is not None
@@ -1081,6 +1137,8 @@ def pilot(config, workers, tiles=None, out=EVIDENCE / "build-pilot.json", keep=F
     disk_before = shutil.disk_usage(BUILD_ROOT.parent if BUILD_ROOT.parent.exists() else ROOT).free
     if disk_before < 5 * 1024**3:
         raise BuildError("The pilot needs at least 5 GiB free")
+    previous = json.loads(out.read_text()) if Path(out).exists() else None
+    previous_sha = sha256_file(out) if previous is not None else None
     sites = {name: (label, lat, lon, tile_at(config, lat, lon)) for name, (label, lat, lon) in PILOT_SITES.items()}
     tiles = tiles or sorted({site[3] for site in sites.values()})
     base = BUILD_ROOT / "pilot" / config.fingerprint()[:16]
@@ -1123,8 +1181,9 @@ def pilot(config, workers, tiles=None, out=EVIDENCE / "build-pilot.json", keep=F
     identical = len({json.dumps(v, sort_keys=True) for v in outputs.values()}) == 1 and \
         (base / "pilot-serial.bin").read_bytes() == (base / "pilot-parallel.bin").read_bytes() == (base / "pilot-resumed.bin").read_bytes()
     started = time.perf_counter()
-    checks = check_release(base / "pilot-serial.bin", config, tiles=tiles, evaluate=True, audit=400)
+    checks = check_release(base / "pilot-serial.bin", config, tiles=tiles, evaluate=True, audit=400, hole_cells=True)
     check_seconds = time.perf_counter() - started
+    hole_cells = checks.pop("holeCells")
 
     evaluation = json.loads(FALLBACK.read_text())
     values = evaluation["stationValues"]["values"]
@@ -1170,7 +1229,7 @@ def pilot(config, workers, tiles=None, out=EVIDENCE / "build-pilot.json", keep=F
                    "serial": {"workers": 1, "wallSeconds": serial_wall, "processPerTile": True},
                    "parallel": {"workers": workers, "wallSeconds": parallel_wall},
                    "interruptedResume": {
-                       "method": "subprocess build SIGKILLed (whole process group) once the first checkpoint was published; one surviving shard then had a byte appended; resume in-process",
+                       "method": "subprocess build SIGKILLed (whole process group) once two checkpoints were published; one surviving shard then had a byte appended; resume in-process",
                        "subprocessFinishedBeforeKill": completed_by_subprocess, "statesAfterKill": before,
                        "leftoverScratchFiles": partial_files, "corruptedShard": corrupted,
                        "rebuilt": resumed["built"], "reused": resumed["reused"], "expectedRebuild": expected_rebuild,
@@ -1185,6 +1244,50 @@ def pilot(config, workers, tiles=None, out=EVIDENCE / "build-pilot.json", keep=F
                  "pilotScratchBytes": directory_bytes(base)},
         "notRun": ["global shard generation", "global merge, index and CRC", "release manifest and Worker bundle", "upload"],
     }
+    shipped = shipped_records()
+    if previous is not None:
+        record = {"sha256": previous_sha, "status": previous.get("status"), "fingerprint": previous.get("fingerprint"),
+                  "algorithm": previous.get("algorithm"), "field": "centre-pixel direct term (legacy-scatter-centre-v1)",
+                  "holes": previous.get("checks", {}).get("holes", {}).get("count"),
+                  "histogram": previous.get("histogram"), "recordCount": previous.get("parity", {}).get("outputs", {}).get("serial", {}).get("count"),
+                  "estimatedRecords": previous.get("resources", {}).get("global", {}).get("estimatedRecords")}
+        if record["recordCount"] and record["estimatedRecords"]:
+            record["recordEstimateCrossCheck"] = {
+                "method": "previous global estimate scaled by this pilot's record count over the previous pilot's (same four tiles)",
+                "pilotRecordRatio": outputs["serial"]["count"] / record["recordCount"],
+                "estimatedRecords": int(record["estimatedRecords"] * outputs["serial"]["count"] / record["recordCount"]),
+                "note": "the budget's own estimate uses the planning pass's 3 x 3 dilated live blocks and is the conservative bound"}
+        flagged = previous.get("holesDiagnosis", {}).get("cells", [])
+        if flagged:
+            revisited = cell_components(config, [h3.str_to_int(c["h3"]) for c in flagged], pilot_records)
+            for entry, before in zip(revisited, flagged, strict=True):
+                entry["previousR"] = before["r"]
+                entry["stillHole"] = entry["h3"] in set(hole_cells)
+            zones = Counter(int(zones_for(np.asarray([e["r"]], dtype=np.float32), config.edges32)[0]) if e["storedInRelease"] else 1
+                            for e in revisited)
+            record["revisitedHoles"] = {
+                "method": "the previous pilot's flagged cells evaluated on the revised field and looked up in this pilot's release",
+                "count": len(revisited), "nowStored": sum(e["storedInRelease"] for e in revisited),
+                "stillAbsent": sum(not e["storedInRelease"] for e in revisited),
+                "stillHoles": sum(e["stillHole"] for e in revisited),
+                "zones": {str(z): zones[z] for z in sorted(zones)},
+                "rRange": [min(e["r"] for e in revisited), max(e["r"] for e in revisited)],
+                "cells": revisited,
+            }
+        document["previousPilot"] = record
+    if hole_cells:
+        diagnosis = cell_components(config, [int(c, 16) for c in hole_cells], pilot_records, shipped)
+        document["holesDiagnosis"] = {
+            "source": "each flagged cell evaluated by the station path on the revised field", "count": len(diagnosis),
+            "byTile": dict(Counter(tile_at_grid(grid, config.tile, d["lat"], d["lon"]) for d in diagnosis)),
+            "centreDirectZero": sum(d["centreDirect"] == 0 for d in diagnosis),
+            "footprintDirectZero": sum((d["footprintDirect"] or 0) == 0 for d in diagnosis),
+            "evaluatedR": [min(d["r"] for d in diagnosis), max(d["r"] for d in diagnosis)],
+            "minNeighbourR": [min(d["minNeighbourR"] for d in diagnosis), max(d["minNeighbourR"] for d in diagnosis)],
+            "storedInShippedRelease": None if shipped is None else sum(d["shippedStored"] for d in diagnosis),
+            "globalExtrapolation": int(len(diagnosis) * budget["global"]["estimatedRecords"] / max(1, outputs["serial"]["count"])),
+            "cells": diagnosis,
+        }
     out.write_text(json.dumps(document, indent=2, default=_json_default) + "\n")
     if not keep:
         shutil.rmtree(base, ignore_errors=True)
@@ -1210,7 +1313,9 @@ def tile_at_grid(grid, size, lat, lon):
 def resource_budget(config, metas, parallel, parallel_wall, serial_wall, workers, planning, merges, outputs, checks, check_seconds):
     """Extrapolate the global build from measured per-tile cost and the live-block plan."""
     names = sorted(metas)
-    live = np.asarray([metas[n]["liveBlocks"] for n in names], dtype=float)
+    # Rates are per planning live block so they scale with the planning count they are multiplied by
+    # (the build's own per-tile live bound is tighter than the planning estimate).
+    live = np.asarray([planning["liveBlocksPerTile"][n] for n in names], dtype=float)
     seconds = np.asarray([metas[n]["seconds"] for n in names], dtype=float)
     fixed = float(seconds[live == live.min()].min())
     per_block = [(s - fixed) / b for s, b in zip(seconds, live, strict=True) if b > 0]
