@@ -56,9 +56,9 @@
         "candidates": 13930,
         "records": 4098,
         "bytes": 81960,
-        "seconds": 0.20869570900686085,
-        "fieldSeconds": 0.06320725003024563,
-        "peakRssBytes": 189612032,
+        "seconds": 0.20958208397496492,
+        "fieldSeconds": 0.0626854170113802,
+        "peakRssBytes": 189792256,
         "sha256": "fd4748b2dcf4adae1b211f0eacc08990e0892edd52db39940eb17ffbd0207b4b"
       },
       "t006-021": {
@@ -66,9 +66,9 @@
         "candidates": 226919,
         "records": 164989,
         "bytes": 3299780,
-        "seconds": 1.8918351670145057,
-        "fieldSeconds": 0.07580195798072964,
-        "peakRssBytes": 326270976,
+        "seconds": 1.8704172919970006,
+        "fieldSeconds": 0.07666154199978337,
+        "peakRssBytes": 323338240,
         "sha256": "b05a4c568cbc96702c5c402f79fd1ee0c40893b0a266dfef4fd2131762217f88"
       },
       "t018-071": {
@@ -76,9 +76,9 @@
         "candidates": 21350,
         "records": 4864,
         "bytes": 97280,
-        "seconds": 0.20994966698344797,
-        "fieldSeconds": 0.06349541601957753,
-        "peakRssBytes": 190431232,
+        "seconds": 0.2056692079640925,
+        "fieldSeconds": 0.05926941701909527,
+        "peakRssBytes": 190529536,
         "sha256": "489f1a4a73da4e49782f8fc47c952a3ea5100a342307601ff9e489ac673ff1bd"
       },
       "t020-062": {
@@ -86,9 +86,9 @@
         "candidates": 4182,
         "records": 185,
         "bytes": 3700,
-        "seconds": 0.1043214580276981,
-        "fieldSeconds": 0.06459408299997449,
-        "peakRssBytes": 180387840,
+        "seconds": 0.107734041986987,
+        "fieldSeconds": 0.06776629196247086,
+        "peakRssBytes": 180404224,
         "sha256": "19796264ca8ac5046e9e83729ad7a84490e8ee95bfbd30f408290c49500ae526"
       }
     }
@@ -120,12 +120,12 @@
     },
     "serial": {
       "workers": 1,
-      "wallSeconds": 4.201018708001357,
+      "wallSeconds": 4.182525708980393,
       "processPerTile": true
     },
     "parallel": {
       "workers": 4,
-      "wallSeconds": 2.4538699160329998
+      "wallSeconds": 2.464109374966938
     },
     "interruptedResume": {
       "method": "subprocess build SIGKILLed (whole process group) once two checkpoints were published; one surviving shard then had a byte appended; resume in-process",
@@ -151,7 +151,7 @@
         "t006-021"
       ],
       "onlyInvalidRepeated": true,
-      "wallSeconds": 2.374682165973354
+      "wallSeconds": 2.373337458993774
     }
   },
   "checks": {
@@ -240,20 +240,20 @@
       "cpus": 8,
       "memoryBytes": 17179869184
     },
-    "perTilePeakRssBytes": 326270976,
-    "perTileFixedSeconds": 0.1043214580276981,
+    "perTilePeakRssBytes": 323338240,
+    "perTileFixedSeconds": 0.107734041986987,
     "secondsPerLiveBlock": {
-      "median": 0.000125938925567274,
+      "median": 0.00011942953613023786,
       "min": 0.0,
-      "max": 0.00022114483595036592
+      "max": 0.00021807289991463734
     },
-    "parallelEfficiency": 0.42799932879009844,
-    "measuredSpeedup": 1.7119973151603938,
+    "parallelEfficiency": 0.4243445676022915,
+    "measuredSpeedup": 1.697378270409166,
     "workers": {
       "recommended": 6,
       "safetyMargin": "workers x per-tile peak RSS <= 50% of RAM; two cores left free",
-      "maxRamBytes": 1957625856,
-      "concurrentPeakRssBytes": 1957625856
+      "maxRamBytes": 1940029440,
+      "concurrentPeakRssBytes": 1940029440
     },
     "global": {
       "tiles": 2016,
@@ -262,17 +262,17 @@
       "estimatedRecords": 44923441,
       "estimatedReleaseBytes": 898468836,
       "serialSeconds": {
-        "estimate": 536.1503152141315,
-        "low": 210.31205938383937,
-        "high": 782.4739013828145
+        "estimate": 526.1885234485185,
+        "low": 217.19182864576578,
+        "high": 781.4057365537094
       },
       "wallSecondsAtRecommended": {
-        "estimate": 208.78160281612384,
-        "low": 81.89734782153582,
-        "high": 304.702152841677
+        "estimate": 206.66716139892483,
+        "low": 85.30482271085435,
+        "high": 306.906932169514
       },
-      "mergeSeconds": 4.954111642078943,
-      "checkSecondsEstimate": 924.461209624518,
+      "mergeSeconds": 4.619878113577284,
+      "checkSecondsEstimate": 930.9701073786875,
       "scratchBytes": {
         "shards": 898468836,
         "mergeTemporary": 898468836,
@@ -281,12 +281,12 @@
         "note": "shards are kept until the merged file passes check_release, so the peak holds both"
       }
     },
-    "planningSeconds": 39.036199582973495
+    "planningSeconds": 39.128998457978014
   },
   "disk": {
-    "freeBeforeBytes": 19941195776,
-    "freeAfterBytes": 19884904448,
-    "pilotScratchBytes": 20914799
+    "freeBeforeBytes": 19868143616,
+    "freeAfterBytes": 19816562688,
+    "pilotScratchBytes": 20914797
   },
   "notRun": [
     "global shard generation",
@@ -3133,5 +3133,6 @@
         "shippedZone": 3
       }
     ]
-  }
+  },
+  "blockingFinding": "Release checks failed (holes: 4 absent in-coverage cells have 5 or more stored neighbours whose minimum r reaches the next edge; 4 have a zero centre pixel and 3 a zero footprint mean; evaluated r 0.1657 to 0.3147; the perimeter check evaluated every absent neighbour below the edge). Full generation is blocked pending an owner decision; the check is not relaxed."
 }

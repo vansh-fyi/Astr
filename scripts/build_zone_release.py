@@ -1288,6 +1288,18 @@ def pilot(config, workers, tiles=None, out=EVIDENCE / "build-pilot.json", keep=F
             "globalExtrapolation": int(len(diagnosis) * budget["global"]["estimatedRecords"] / max(1, outputs["serial"]["count"])),
             "cells": diagnosis,
         }
+    failed = [name for name, check in checks["checks"].items() if not check["passed"]]
+    if failed:
+        detail = []
+        if "holes" in failed:
+            holes = document["holesDiagnosis"]
+            detail.append(f"holes: {holes['count']} absent in-coverage cells have 5 or more stored neighbours whose minimum r "
+                          f"reaches the next edge; {holes['centreDirectZero']} have a zero centre pixel and "
+                          f"{holes['footprintDirectZero']} a zero footprint mean; evaluated r {holes['evaluatedR'][0]:.4f} to "
+                          f"{holes['evaluatedR'][1]:.4f}; the perimeter check evaluated every absent neighbour below the edge")
+        detail.extend(name for name in failed if name != "holes")
+        document["blockingFinding"] = ("Release checks failed (" + "; ".join(detail) + "). Full generation is blocked "
+                                       "pending an owner decision; the check is not relaxed.")
     out.write_text(json.dumps(document, indent=2, default=_json_default) + "\n")
     if not keep:
         shutil.rmtree(base, ignore_errors=True)
