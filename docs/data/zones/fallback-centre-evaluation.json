@@ -1,0 +1,8457 @@
+{
+  "artifact": "fallback-centre-evaluation",
+  "version": 1,
+  "createdOn": "2026-12-09",
+  "purpose": "Measured limits of the legacy-ladder fallback as the release builder produces it (centre evaluation, float32 r, sparse omission), on the calibration report's held-out stations.",
+  "inputs": {
+    "calibrationReportSha256": "651fcb5d03458c84e8b4c444c50b16c9ff9bd79c686478b77cb6e6cfff1163d6",
+    "preregistrationCommit": "a9e20de71ace489a10f02cf104ed2395b1c04d05",
+    "derivedRasterSha256": "8595c20a2db854b131042999e9cd5908775d31696e2dade6617c4aee8dfb4df7",
+    "vnlGzipSha256": "3ca90702b5fef27c7ece4e64c72537a08cebb251e31402157fa65d51bdf84971",
+    "legacyReleaseSha256": "09cb4d9920c65fc70eebfa098223809e9b7dd451aecc01965d6aef54f7b83f08",
+    "treatedSha256": "5f6b4819d97c10b00c50e6ea7ad9b2f7d448f635a91bc410a3325f213e032a25",
+    "regionsCommit": "3c1ed4d2a0a1f23501eb80420417d249de0a46bf",
+    "preflightCommit": "8582c04e99a44d4fac1ab482c4daf6cdcbfe2418"
+  },
+  "chain": {
+    "chain": "legacy-ladder",
+    "modelVersion": "astr-zone-legacy-ladder-1",
+    "profile": "astr-nine",
+    "edges": [
+      0.32,
+      0.64,
+      1.28,
+      2.56,
+      5.12,
+      10.24,
+      20.48,
+      40.96
+    ],
+    "implicitUpperBound": 0.32,
+    "storedEdgeFloat32": 0.3199999928474426,
+    "thresholdRadianceFloat32": 0.2521156072616577
+  },
+  "recipe": {
+    "id": "legacy-scatter-centre-v1",
+    "fraction": 0.06,
+    "L_km": 20.0,
+    "d0_km": 10.0,
+    "beta": 2.5,
+    "rmaxKm": 80.0,
+    "stride": 12,
+    "pixelKm": 5.55,
+    "kernelRadiusCoarse": 15,
+    "coarse": "float64 mean of max(v, 0) over aligned stride blocks, fixed summation order",
+    "scatter": "float64 direct correlation with the float32 production kernel, zero beyond latitude extent",
+    "longitude": "Periodic coarse grid in longitude (7200 coarse columns x 12 pixels = 360 degrees). Production zero-padded at the raster's +/-180 degree edges, so cells within 80 km of the antimeridian received scatter from one side only.",
+    "combine": "float32(max(v, 0)) + float32(max(S, 0)) at the centre's native pixel",
+    "ratio": "float32(legacy_ratio_from_radiance(E)) = float32((1 + 2E)^0.68 - 1)",
+    "nodata": "non-finite or declared-nodata input inside a needed window fails the build"
+  },
+  "grid": {
+    "width": 86401,
+    "height": 33601,
+    "pixelDeg": 0.0041666667,
+    "left": -180.00208333335,
+    "top": 75.00208333335,
+    "bottom": -65.00208445335001,
+    "coarseRows": 2800,
+    "coarseCols": 7200,
+    "periodicLongitude": true
+  },
+  "sample": {
+    "heldOutStations": 130,
+    "heldOutGroups": 84,
+    "allScoredStations": 167,
+    "allScoredGroups": 107,
+    "grouping": "Same station IDs, resolution-4 groups, strata and bootstrap seed as calibration-report.json heldOut. The legacy ladder has no fitted parameters, so its out-of-fold and in-fold predictions coincide.",
+    "absentScoring": "An omitted cell scores as r = 0, as the shipped evaluation scored absent cells.",
+    "bootstrapSeed": 14013,
+    "bootstrapColumnOrder": [
+      "release",
+      "shipped",
+      "release-minus-shipped"
+    ]
+  },
+  "measuredLimits": {
+    "field": "F5 (release field)",
+    "n": 130,
+    "nGroups": 84,
+    "bias": 0.16313196022172818,
+    "mae": 0.5268858503993601,
+    "rmse": 1.0218641089869063,
+    "exact": 0.3616780045351474,
+    "withinOne": 0.7304421768707483,
+    "interval95": {
+      "bias": [
+        -0.02561034719857224,
+        0.3859850694936171
+      ],
+      "mae": [
+        0.37219198927961644,
+        0.730648789279377
+      ],
+      "rmse": [
+        0.5375639220750803,
+        1.473245576040955
+      ],
+      "exact": [
+        0.2675595238095238,
+        0.4583404195011338
+      ],
+      "withinOne": [
+        0.643140589569161,
+        0.8154761904761905
+      ]
+    },
+    "targets": {
+      "absBias": 0.1,
+      "rmse": 0.3
+    },
+    "meetsTargets": false,
+    "notValidatedBands": [
+      "7-9"
+    ],
+    "statement": "These are the release's measured limits. They replace the shipped-field legacy numbers in calibration-report.json, which describe a different (MAX-valued) field."
+  },
+  "heldOut": {
+    "overall": {
+      "release": {
+        "n": 130,
+        "nGroups": 84,
+        "bias": 0.16313196022172818,
+        "mae": 0.5268858503993601,
+        "rmse": 1.0218641089869063,
+        "exact": 0.3616780045351474,
+        "withinOne": 0.7304421768707483,
+        "confusion": [
+          [
+            27,
+            6,
+            5,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            9,
+            2,
+            3,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            2,
+            6,
+            3,
+            3,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            2,
+            7,
+            5,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            0,
+            5,
+            5,
+            2,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            1,
+            3,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            8,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            5,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "shipped": {
+        "n": 130,
+        "nGroups": 84,
+        "bias": 0.08712309222589429,
+        "mae": 0.5367257068720331,
+        "rmse": 1.0125050413780152,
+        "exact": 0.36167800453514737,
+        "withinOne": 0.7106009070294783,
+        "confusion": [
+          [
+            26,
+            4,
+            8,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            7,
+            2,
+            4,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            2,
+            3,
+            4,
+            4,
+            2,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            2,
+            5,
+            6,
+            4,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            0,
+            4,
+            6,
+            1,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            2,
+            6,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            9,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            4,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "groupBootstrap95": {
+        "release.bias": [
+          -0.02561034719857224,
+          0.3859850694936171
+        ],
+        "release.mae": [
+          0.37219198927961644,
+          0.730648789279377
+        ],
+        "release.rmse": [
+          0.5375639220750803,
+          1.473245576040955
+        ],
+        "release.exact": [
+          0.2675595238095238,
+          0.4583404195011338
+        ],
+        "release.withinOne": [
+          0.643140589569161,
+          0.8154761904761905
+        ],
+        "shipped.bias": [
+          -0.10060786890565117,
+          0.30915214283092246
+        ],
+        "shipped.mae": [
+          0.3843820239030394,
+          0.738019005311493
+        ],
+        "shipped.rmse": [
+          0.5552489013253448,
+          1.4562984863443138
+        ],
+        "shipped.exact": [
+          0.2664399092970522,
+          0.45890731292517
+        ],
+        "shipped.withinOne": [
+          0.621031746031746,
+          0.7956349206349207
+        ],
+        "releaseMinusShipped.bias": [
+          0.05354373927734625,
+          0.09966671307371142
+        ],
+        "releaseMinusShipped.mae": [
+          -0.03425723480441954,
+          0.013726820754721274
+        ],
+        "releaseMinusShipped.rmse": [
+          -0.025685887423192423,
+          0.04588595005411777
+        ],
+        "releaseMinusShipped.exact": [
+          -0.0575396825396825,
+          0.05555555555555558
+        ],
+        "releaseMinusShipped.withinOne": [
+          -0.0357142857142857,
+          0.07738095238095233
+        ]
+      },
+      "stations": [
+        "880882b4e9fffff",
+        "8808b5b88dfffff",
+        "881869c193fffff",
+        "88195b91e3fffff",
+        "88195b9adbfffff",
+        "88196ba809fffff",
+        "881e1d664bfffff",
+        "881e81440dfffff",
+        "881f12c935fffff",
+        "881f836e41fffff",
+        "882621b25bfffff",
+        "882621b9c9fffff",
+        "88265a16cdfffff",
+        "88265cab29fffff",
+        "8826688e41fffff",
+        "8826688e4dfffff",
+        "8826722009fffff",
+        "882672200dfffff",
+        "882672201dfffff",
+        "8826722063fffff",
+        "88267220edfffff",
+        "8826722335fffff",
+        "882681ab0dfffff",
+        "8826838eb7fffff",
+        "8826c1ab63fffff",
+        "8828122e33fffff",
+        "882830a047fffff",
+        "882830a267fffff",
+        "88298d64b5fffff",
+        "88298d6597fffff",
+        "882994c53bfffff",
+        "882995756dfffff",
+        "882996374dfffff",
+        "8829a201b5fffff",
+        "8829a20509fffff",
+        "8829a25681fffff",
+        "8829ad0a01fffff",
+        "8829b2c355fffff",
+        "8829b2c35dfffff",
+        "8829b2d623fffff",
+        "882a108ad9fffff",
+        "882a811755fffff",
+        "882a8188dbfffff",
+        "882a819957fffff",
+        "882a81996dfffff",
+        "882a838131fffff",
+        "882a8408c1fffff",
+        "882a856d25fffff",
+        "882a8c3163fffff",
+        "882a8c6865fffff",
+        "882aacb805fffff",
+        "882aae208bfffff",
+        "882aaea8d5fffff",
+        "88382401b9fffff",
+        "88390cccd7fffff",
+        "88392c81ebfffff",
+        "88392cc6edfffff",
+        "883944343dfffff",
+        "8839449569fffff",
+        "883975ac63fffff",
+        "883c0051e9fffff",
+        "884468a0d1fffff",
+        "8844aeb061fffff",
+        "8844dbb4e7fffff",
+        "8844e43945fffff",
+        "8844ec6d47fffff",
+        "8848058583fffff",
+        "8848059461fffff",
+        "884805b453fffff",
+        "884805b4e9fffff",
+        "884805b68bfffff",
+        "8848232229fffff",
+        "8848232c35fffff",
+        "88482a8f5dfffff",
+        "88482a99bdfffff",
+        "88482ab711fffff",
+        "88482ab927fffff",
+        "88482ac623fffff",
+        "88482ad011fffff",
+        "88482ad329fffff",
+        "88482e4909fffff",
+        "88482e4a9bfffff",
+        "88482e7905fffff",
+        "88482e7b21fffff",
+        "88482eca4bfffff",
+        "88482ecd47fffff",
+        "884859c413fffff",
+        "884859c417fffff",
+        "884859c41bfffff",
+        "884859c4cdfffff",
+        "88487242c3fffff",
+        "8848724525fffff",
+        "88487279d7fffff",
+        "8848984263fffff",
+        "88489842c5fffff",
+        "884898cb1dfffff",
+        "884898d1e3fffff",
+        "884898da19fffff",
+        "88489c3987fffff",
+        "8848d8b025fffff",
+        "8848e87b09fffff",
+        "8848e87b3dfffff",
+        "8848e885e9fffff",
+        "8848e8cb15fffff",
+        "8848eab63bfffff",
+        "8848eab711fffff",
+        "8848eb1439fffff",
+        "8848eb14ebfffff",
+        "8848eb1737fffff",
+        "8848eb5087fffff",
+        "8848ee2685fffff",
+        "889d46b5a9fffff",
+        "889d46b5adfffff",
+        "88a630c1a1fffff",
+        "88b885b0c1fffff",
+        "88b8e19a91fffff",
+        "88b989dad3fffff",
+        "88be632dddfffff",
+        "88be88a627fffff",
+        "88be89d24dfffff",
+        "88be89d26dfffff",
+        "88be89d31dfffff",
+        "88be8d68c7fffff",
+        "88be8d68c9fffff",
+        "88be8d6935fffff",
+        "88be8d69adfffff",
+        "88be8d6b17fffff",
+        "88be8d6b61fffff",
+        "88be8d6b67fffff",
+        "88c9804899fffff"
+      ]
+    },
+    "allScored": {
+      "release": {
+        "n": 167,
+        "nGroups": 107,
+        "bias": 0.2765640162973057,
+        "mae": 0.6565975957195834,
+        "rmse": 1.1529890275099535,
+        "exact": 0.33609256786826874,
+        "withinOne": 0.7354250111259457,
+        "confusion": [
+          [
+            27,
+            6,
+            5,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            9,
+            2,
+            3,
+            2,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            2,
+            6,
+            3,
+            3,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            2,
+            7,
+            5,
+            3,
+            1,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            0,
+            5,
+            5,
+            2,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            1,
+            3,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            9,
+            6,
+            4,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            5,
+            8,
+            2,
+            1
+          ],
+          [
+            0,
+            1,
+            1,
+            0,
+            1,
+            0,
+            5,
+            6,
+            1
+          ]
+        ]
+      },
+      "shipped": {
+        "n": 167,
+        "nGroups": 107,
+        "bias": 0.18987651202236944,
+        "mae": 0.6570984962792816,
+        "rmse": 1.1393627204034487,
+        "exact": 0.33996439697374276,
+        "withinOne": 0.7338673787271919,
+        "confusion": [
+          [
+            26,
+            4,
+            8,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            7,
+            2,
+            4,
+            3,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          [
+            2,
+            2,
+            3,
+            4,
+            4,
+            2,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            2,
+            5,
+            6,
+            4,
+            1,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            0,
+            4,
+            6,
+            1,
+            2,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            2,
+            6,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            9,
+            6,
+            5,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            4,
+            8,
+            3,
+            1
+          ],
+          [
+            0,
+            1,
+            0,
+            1,
+            1,
+            0,
+            4,
+            7,
+            1
+          ]
+        ]
+      },
+      "groupBootstrap95": {
+        "release.bias": [
+          0.09216564002403034,
+          0.48915239834588353
+        ],
+        "release.mae": [
+          0.5014510610452202,
+          0.8392398494005366
+        ],
+        "release.rmse": [
+          0.7903174351180041,
+          1.5158779412589471
+        ],
+        "release.exact": [
+          0.25322652425456166,
+          0.41900311526479744
+        ],
+        "release.withinOne": [
+          0.6573208722741434,
+          0.8117489986648866
+        ],
+        "shipped.bias": [
+          0.003159765185289643,
+          0.40242832012348595
+        ],
+        "shipped.mae": [
+          0.5044865215673151,
+          0.8358955368663635
+        ],
+        "shipped.rmse": [
+          0.7873284934369544,
+          1.4946396892412996
+        ],
+        "shipped.exact": [
+          0.2590064530485091,
+          0.42389853137516686
+        ],
+        "shipped.withinOne": [
+          0.655985758789497,
+          0.8072986203827325
+        ],
+        "releaseMinusShipped.bias": [
+          0.06526422772772277,
+          0.109833518613091
+        ],
+        "releaseMinusShipped.mae": [
+          -0.026028581202323535,
+          0.023456086456092578
+        ],
+        "releaseMinusShipped.rmse": [
+          -0.022640893299279985,
+          0.046503126230470315
+        ],
+        "releaseMinusShipped.exact": [
+          -0.05029372496662219,
+          0.04018691588785045
+        ],
+        "releaseMinusShipped.withinOne": [
+          -0.04361370716510904,
+          0.04517133956386288
+        ]
+      },
+      "stations": [
+        "880882b4e9fffff",
+        "8808b5b88dfffff",
+        "881869c193fffff",
+        "88195b91e3fffff",
+        "88195b9adbfffff",
+        "88196ba809fffff",
+        "881e1d664bfffff",
+        "881e81440dfffff",
+        "881f12c935fffff",
+        "881f2506ddfffff",
+        "881f836e41fffff",
+        "882621b25bfffff",
+        "882621b9c9fffff",
+        "88264620e1fffff",
+        "88264930ebfffff",
+        "882656188dfffff",
+        "88265a16cdfffff",
+        "88265cab29fffff",
+        "8826644aebfffff",
+        "882664518dfffff",
+        "8826688e41fffff",
+        "8826688e4dfffff",
+        "8826722009fffff",
+        "882672200dfffff",
+        "882672201bfffff",
+        "882672201dfffff",
+        "8826722063fffff",
+        "88267220edfffff",
+        "8826722335fffff",
+        "882681ab0dfffff",
+        "882681b4adfffff",
+        "8826838eb7fffff",
+        "8826c1ab63fffff",
+        "8826cbc66dfffff",
+        "8828122e33fffff",
+        "882830a047fffff",
+        "882830a267fffff",
+        "8829899b47fffff",
+        "88298d64b5fffff",
+        "88298d6597fffff",
+        "882994c53bfffff",
+        "882995756dfffff",
+        "882996374dfffff",
+        "8829a201b5fffff",
+        "8829a20509fffff",
+        "8829a25681fffff",
+        "8829ab9449fffff",
+        "8829ad0a01fffff",
+        "8829b2c355fffff",
+        "8829b2c35dfffff",
+        "8829b2d623fffff",
+        "882a108ad9fffff",
+        "882a811755fffff",
+        "882a8188dbfffff",
+        "882a819957fffff",
+        "882a81996dfffff",
+        "882a838131fffff",
+        "882a8408c1fffff",
+        "882a856d25fffff",
+        "882a8a90b5fffff",
+        "882a8a9525fffff",
+        "882a8c3163fffff",
+        "882a8c6865fffff",
+        "882aac06d3fffff",
+        "882aac8e33fffff",
+        "882aac8eedfffff",
+        "882aacb805fffff",
+        "882aae208bfffff",
+        "882aae20d3fffff",
+        "882aaea8d5fffff",
+        "882ab31581fffff",
+        "882ab38723fffff",
+        "882ad69b05fffff",
+        "882ad69b21fffff",
+        "88382401b9fffff",
+        "88390cccd7fffff",
+        "88392c81ebfffff",
+        "88392cc6edfffff",
+        "883944343dfffff",
+        "8839447541fffff",
+        "8839449569fffff",
+        "883975ac63fffff",
+        "883c0051e9fffff",
+        "884468a0d1fffff",
+        "8844aeb061fffff",
+        "8844c120a9fffff",
+        "8844dbb4e7fffff",
+        "8844e43945fffff",
+        "8844e82481fffff",
+        "8844e835d1fffff",
+        "8844e835d3fffff",
+        "8844ec6d47fffff",
+        "8848058583fffff",
+        "8848059461fffff",
+        "884805b453fffff",
+        "884805b4e9fffff",
+        "884805b68bfffff",
+        "8848232229fffff",
+        "8848232c35fffff",
+        "88482a8f5dfffff",
+        "88482a99bdfffff",
+        "88482ab711fffff",
+        "88482ab927fffff",
+        "88482ac623fffff",
+        "88482ad011fffff",
+        "88482ad29bfffff",
+        "88482ad329fffff",
+        "88482ad66bfffff",
+        "88482e4909fffff",
+        "88482e4a9bfffff",
+        "88482e6db5fffff",
+        "88482e7905fffff",
+        "88482e7b21fffff",
+        "88482eca4bfffff",
+        "88482ecd47fffff",
+        "884859c413fffff",
+        "884859c417fffff",
+        "884859c41bfffff",
+        "884859c4cdfffff",
+        "88487242c3fffff",
+        "8848724525fffff",
+        "88487279d7fffff",
+        "8848984263fffff",
+        "88489842c5fffff",
+        "884898cb1dfffff",
+        "884898d1e3fffff",
+        "884898da19fffff",
+        "88489c00dbfffff",
+        "88489c0123fffff",
+        "88489c3987fffff",
+        "8848d8b025fffff",
+        "8848e87b09fffff",
+        "8848e87b3dfffff",
+        "8848e885e9fffff",
+        "8848e8cb15fffff",
+        "8848eab63bfffff",
+        "8848eab711fffff",
+        "8848eb1439fffff",
+        "8848eb14ebfffff",
+        "8848eb1737fffff",
+        "8848eb5087fffff",
+        "8848ee2685fffff",
+        "887a6e431bfffff",
+        "889d46b5a9fffff",
+        "889d46b5adfffff",
+        "88a630c1a1fffff",
+        "88ad36d43dfffff",
+        "88b2014301fffff",
+        "88b2014307fffff",
+        "88b885b0c1fffff",
+        "88b8e19a91fffff",
+        "88b989dad3fffff",
+        "88be632dddfffff",
+        "88be88a627fffff",
+        "88be89d24dfffff",
+        "88be89d26dfffff",
+        "88be89d31dfffff",
+        "88be8d68c7fffff",
+        "88be8d68c9fffff",
+        "88be8d6935fffff",
+        "88be8d69adfffff",
+        "88be8d6b17fffff",
+        "88be8d6b61fffff",
+        "88be8d6b67fffff",
+        "88c2d00563fffff",
+        "88c308b139fffff",
+        "88c9804899fffff"
+      ]
+    },
+    "strata": {
+      "africa-and-middle-east/7-9/globe-at-night-sqm/SQM": {
+        "release": {
+          "n": 2,
+          "nGroups": 2,
+          "bias": 0.8991672881159758,
+          "mae": 0.8991672881159758,
+          "rmse": 0.9912539123679254,
+          "exact": 0.0,
+          "withinOne": 1.0,
+          "confusion": [
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0
+            ]
+          ]
+        },
+        "shipped": {
+          "n": 2,
+          "nGroups": 2,
+          "bias": 0.8261754414540263,
+          "mae": 0.8261754414540263,
+          "rmse": 0.9250869378160993,
+          "exact": 0.0,
+          "withinOne": 1.0,
+          "confusion": [
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0
+            ]
+          ]
+        },
+        "groupBootstrap95": {
+          "release.bias": [
+            0.48193533012752,
+            1.3163992461044316
+          ],
+          "release.mae": [
+            0.48193533012752,
+            1.3163992461044316
+          ],
+          "release.rmse": [
+            0.48193533012752,
+            1.3163992461044316
+          ],
+          "release.exact": [
+            0.0,
+            0.0
+          ],
+          "release.withinOne": [
+            1.0,
+            1.0
+          ],
+          "shipped.bias": [
+            0.4099783938236854,
+            1.2423724890843673
+          ],
+          "shipped.mae": [
+            0.4099783938236854,
+            1.2423724890843673
+          ],
+          "shipped.rmse": [
+            0.4099783938236854,
+            1.2423724890843673
+          ],
+          "shipped.exact": [
+            0.0,
+            0.0
+          ],
+          "shipped.withinOne": [
+            1.0,
+            1.0
+          ],
+          "releaseMinusShipped.bias": [
+            0.0719569363038346,
+            0.07402675702006434
+          ],
+          "releaseMinusShipped.mae": [
+            0.0719569363038346,
+            0.07402675702006434
+          ],
+          "releaseMinusShipped.rmse": [
+            0.06616697455182607,
+            0.07402675702006434
+          ],
+          "releaseMinusShipped.exact": [
+            0.0,
+            0.0
+          ],
+          "releaseMinusShipped.withinOne": [
+            0.0,
+            0.0
+          ]
+        },
+        "stations": [
+          "887a6e431bfffff",
+          "88ad36d43dfffff"
+        ]
+      },
+      "east-asia/1-3/globe-at-night-sqm/SQM": {
+        "release": {
+          "n": 1,
+          "nGroups": 1,
+          "bias": 1.2905724137931074,
+          "mae": 1.2905724137931074,
+          "rmse": 1.2905724137931074,
+          "exact": 0.0,
+          "withinOne": 0.0,
+          "confusion": [
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "shipped": {
+          "n": 1,
+          "nGroups": 1,
+          "bias": 1.2905724137931074,
+          "mae": 1.2905724137931074,
+          "rmse": 1.2905724137931074,
+          "exact": 0.0,
+          "withinOne": 0.0,
+          "confusion": [
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "groupBootstrap95": null,
+        "stations": [
+          "883c0051e9fffff"
+        ]
+      },
+      "europe/1-3/globe-at-night-sqm/SQM": {
+        "release": {
+          "n": 9,
+          "nGroups": 9,
+          "bias": -0.041775433839240525,
+          "mae": 0.32285694756761607,
+          "rmse": 0.39074883330570237,
+          "exact": 0.4444444444444444,
+          "withinOne": 0.6666666666666666,
+          "confusion": [
+            [
+              3,
+              1,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "shipped": {
+          "n": 9,
+          "nGroups": 9,
+          "bias": -0.04662711252232851,
+          "mae": 0.3277086367831422,
+          "rmse": 0.3936833766652998,
+          "exact": 0.4444444444444444,
+          "withinOne": 0.6666666666666666,
+          "confusion": [
+            [
+              3,
+              1,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "groupBootstrap95": {
+          "release.bias": [
+            -0.2725069467855866,
+            0.2315666628124168
+          ],
+          "release.mae": [
+            0.1960601622672154,
+            0.4803392275795157
+          ],
+          "release.rmse": [
+            0.22371036220860732,
+            0.5529599778402643
+          ],
+          "release.exact": [
+            0.1111111111111111,
+            0.7777777777777778
+          ],
+          "release.withinOne": [
+            0.3333333333333333,
+            0.8888888888888888
+          ],
+          "shipped.bias": [
+            -0.2780445194445116,
+            0.2279459205510107
+          ],
+          "shipped.mae": [
+            0.2022500561352779,
+            0.48326030822594684
+          ],
+          "shipped.rmse": [
+            0.22646756863719564,
+            0.5548649297805531
+          ],
+          "shipped.exact": [
+            0.1111111111111111,
+            0.7777777777777778
+          ],
+          "shipped.withinOne": [
+            0.3333333333333333,
+            0.8888888888888888
+          ],
+          "releaseMinusShipped.bias": [
+            1.0868128146913902e-08,
+            0.011460064289667504
+          ],
+          "releaseMinusShipped.mae": [
+            -0.011460069228588849,
+            -2.700247531128852e-08
+          ],
+          "releaseMinusShipped.rmse": [
+            -0.008233282287476188,
+            -3.333849574183034e-08
+          ],
+          "releaseMinusShipped.exact": [
+            0.0,
+            0.0
+          ],
+          "releaseMinusShipped.withinOne": [
+            0.0,
+            0.0
+          ]
+        },
+        "stations": [
+          "880882b4e9fffff",
+          "8808b5b88dfffff",
+          "881869c193fffff",
+          "881f836e41fffff",
+          "88382401b9fffff",
+          "88392c81ebfffff",
+          "88392cc6edfffff",
+          "8839449569fffff",
+          "883975ac63fffff"
+        ]
+      },
+      "europe/4-6/globe-at-night-sqm/SQM": {
+        "release": {
+          "n": 8,
+          "nGroups": 7,
+          "bias": 0.20747950449393932,
+          "mae": 0.35883271968637137,
+          "rmse": 0.4505764270525984,
+          "exact": 0.2857142857142857,
+          "withinOne": 0.7857142857142857,
+          "confusion": [
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              2,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "shipped": {
+          "n": 8,
+          "nGroups": 7,
+          "bias": 0.10373802864768407,
+          "mae": 0.32224820967969015,
+          "rmse": 0.4386375674818316,
+          "exact": 0.2857142857142857,
+          "withinOne": 0.7857142857142857,
+          "confusion": [
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "groupBootstrap95": {
+          "release.bias": [
+            -0.08061035773754385,
+            0.5025566573466206
+          ],
+          "release.mae": [
+            0.18027663039712444,
+            0.575177765991761
+          ],
+          "release.rmse": [
+            0.22260010851070533,
+            0.6609844131243899
+          ],
+          "release.exact": [
+            0.0,
+            0.5714285714285714
+          ],
+          "release.withinOne": [
+            0.5,
+            1.0
+          ],
+          "shipped.bias": [
+            -0.19318715083135427,
+            0.4372820341921999
+          ],
+          "shipped.mae": [
+            0.1284323498618082,
+            0.556910118003168
+          ],
+          "shipped.rmse": [
+            0.15340104246713868,
+            0.6575685670172999
+          ],
+          "shipped.exact": [
+            0.0,
+            0.5714285714285714
+          ],
+          "shipped.withinOne": [
+            0.5,
+            1.0
+          ],
+          "releaseMinusShipped.bias": [
+            0.03516845298629587,
+            0.17992371744281987
+          ],
+          "releaseMinusShipped.mae": [
+            -0.02948693390571705,
+            0.11591206537290034
+          ],
+          "releaseMinusShipped.rmse": [
+            -0.03323683425222024,
+            0.09328631122838604
+          ],
+          "releaseMinusShipped.exact": [
+            -0.42857142857142855,
+            0.42857142857142855
+          ],
+          "releaseMinusShipped.withinOne": [
+            0.0,
+            0.0
+          ]
+        },
+        "stations": [
+          "88195b91e3fffff",
+          "88195b9adbfffff",
+          "88196ba809fffff",
+          "881e1d664bfffff",
+          "881e81440dfffff",
+          "881f12c935fffff",
+          "88390cccd7fffff",
+          "883944343dfffff"
+        ]
+      },
+      "europe/7-9/globe-at-night-sqm/SQM": {
+        "release": {
+          "n": 2,
+          "nGroups": 2,
+          "bias": 1.3398180052173192,
+          "mae": 1.3398180052173192,
+          "rmse": 1.785236178514711,
+          "exact": 0.5,
+          "withinOne": 1.0,
+          "confusion": [
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0
+            ]
+          ]
+        },
+        "shipped": {
+          "n": 2,
+          "nGroups": 2,
+          "bias": 1.091439919883797,
+          "mae": 1.1665585834349201,
+          "rmse": 1.5975293509984838,
+          "exact": 0.5,
+          "withinOne": 1.0,
+          "confusion": [
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0
+            ]
+          ]
+        },
+        "groupBootstrap95": {
+          "release.bias": [
+            0.1600061871830647,
+            2.5196298232515737
+          ],
+          "release.mae": [
+            0.1600061871830647,
+            2.5196298232515737
+          ],
+          "release.rmse": [
+            0.1600061871830647,
+            2.5196298232515737
+          ],
+          "release.exact": [
+            0.0,
+            1.0
+          ],
+          "release.withinOne": [
+            1.0,
+            1.0
+          ],
+          "shipped.bias": [
+            -0.07511866355112318,
+            2.257998503318717
+          ],
+          "shipped.mae": [
+            0.07511866355112318,
+            2.257998503318717
+          ],
+          "shipped.rmse": [
+            0.07511866355112318,
+            2.257998503318717
+          ],
+          "shipped.exact": [
+            0.0,
+            1.0
+          ],
+          "shipped.withinOne": [
+            1.0,
+            1.0
+          ],
+          "releaseMinusShipped.bias": [
+            0.23512485073418787,
+            0.2616313199328566
+          ],
+          "releaseMinusShipped.mae": [
+            0.08488752363194152,
+            0.2616313199328566
+          ],
+          "releaseMinusShipped.rmse": [
+            0.08488752363194152,
+            0.2616313199328566
+          ],
+          "releaseMinusShipped.exact": [
+            0.0,
+            0.0
+          ],
+          "releaseMinusShipped.withinOne": [
+            0.0,
+            0.0
+          ]
+        },
+        "stations": [
+          "881f2506ddfffff",
+          "8839447541fffff"
+        ]
+      },
+      "latin-america/7-9/globe-at-night-sqm/SQM": {
+        "release": {
+          "n": 4,
+          "nGroups": 3,
+          "bias": 0.7167983417833685,
+          "mae": 0.9751132451141382,
+          "rmse": 1.5247416745681943,
+          "exact": 0.6666666666666666,
+          "withinOne": 1.0,
+          "confusion": [
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0
+            ]
+          ]
+        },
+        "shipped": {
+          "n": 4,
+          "nGroups": 3,
+          "bias": 0.6832517884109226,
+          "mae": 0.9497823989041972,
+          "rmse": 1.5224163762082632,
+          "exact": 0.6666666666666666,
+          "withinOne": 1.0,
+          "confusion": [
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0
+            ]
+          ]
+        },
+        "groupBootstrap95": {
+          "release.bias": [
+            0.2554123210075865,
+            1.4386304708972188
+          ],
+          "release.mae": [
+            0.2554123210075865,
+            2.0778100031863955
+          ],
+          "release.rmse": [
+            0.2554123210075865,
+            2.5272419830984534
+          ],
+          "release.exact": [
+            0.0,
+            1.0
+          ],
+          "release.withinOne": [
+            1.0,
+            1.0
+          ],
+          "shipped.bias": [
+            0.16709624218154673,
+            1.4263069236086734
+          ],
+          "shipped.mae": [
+            0.16709624218154673,
+            2.0901335547168634
+          ],
+          "shipped.rmse": [
+            0.16709624218154673,
+            2.5304169057464403
+          ],
+          "shipped.exact": [
+            0.0,
+            1.0
+          ],
+          "shipped.withinOne": [
+            1.0,
+            1.0
+          ],
+          "releaseMinusShipped.bias": [
+            3.4002752613560006e-08,
+            0.08831607882603976
+          ],
+          "releaseMinusShipped.mae": [
+            -0.012323551530467824,
+            0.08831607882603976
+          ],
+          "releaseMinusShipped.rmse": [
+            -0.003174922647986911,
+            0.08831607882603976
+          ],
+          "releaseMinusShipped.exact": [
+            0.0,
+            0.0
+          ],
+          "releaseMinusShipped.withinOne": [
+            0.0,
+            0.0
+          ]
+        },
+        "stations": [
+          "88b2014301fffff",
+          "88b2014307fffff",
+          "88c2d00563fffff",
+          "88c308b139fffff"
+        ]
+      },
+      "north-america/1-3/globe-at-night-sqm/SQM": {
+        "release": {
+          "n": 36,
+          "nGroups": 27,
+          "bias": 0.27066536980988865,
+          "mae": 0.4873696939509087,
+          "rmse": 1.2347018658493796,
+          "exact": 0.3333333333333333,
+          "withinOne": 0.8333333333333334,
+          "confusion": [
+            [
+              11,
+              4,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              8,
+              2,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              2,
+              2,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "shipped": {
+          "n": 36,
+          "nGroups": 27,
+          "bias": 0.22528108539349706,
+          "mae": 0.4802209433824393,
+          "rmse": 1.2385218151642279,
+          "exact": 0.3333333333333333,
+          "withinOne": 0.7777777777777778,
+          "confusion": [
+            [
+              11,
+              2,
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              6,
+              2,
+              4,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              2,
+              2,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "groupBootstrap95": {
+          "release.bias": [
+            -0.06365229642069305,
+            0.7888350684022664
+          ],
+          "release.mae": [
+            0.2058804156640193,
+            0.9667960929408926
+          ],
+          "release.rmse": [
+            0.24103592967513426,
+            2.0892265418059033
+          ],
+          "release.exact": [
+            0.16666666666666666,
+            0.5
+          ],
+          "release.withinOne": [
+            0.6851851851851852,
+            0.9629629629629629
+          ],
+          "shipped.bias": [
+            -0.11692344438699234,
+            0.7484006520807934
+          ],
+          "shipped.mae": [
+            0.19231289032600837,
+            0.967429270160842
+          ],
+          "shipped.rmse": [
+            0.22896374090875563,
+            2.0956682046169184
+          ],
+          "shipped.exact": [
+            0.16666666666666666,
+            0.5185185185185185
+          ],
+          "shipped.withinOne": [
+            0.6291666666666671,
+            0.9074074074074074
+          ],
+          "releaseMinusShipped.bias": [
+            0.014948399557019916,
+            0.08280114177812886
+          ],
+          "releaseMinusShipped.mae": [
+            -0.018040041903863286,
+            0.03649811437990251
+          ],
+          "releaseMinusShipped.rmse": [
+            -0.036279513891977574,
+            0.019632823331490915
+          ],
+          "releaseMinusShipped.exact": [
+            -0.1111111111111111,
+            0.1111111111111111
+          ],
+          "releaseMinusShipped.withinOne": [
+            0.0,
+            0.14814814814814814
+          ]
+        },
+        "stations": [
+          "88265a16cdfffff",
+          "88265cab29fffff",
+          "8828122e33fffff",
+          "882830a047fffff",
+          "882994c53bfffff",
+          "8829a201b5fffff",
+          "8829a20509fffff",
+          "8829a25681fffff",
+          "8829b2d623fffff",
+          "882a811755fffff",
+          "882a856d25fffff",
+          "882a8c3163fffff",
+          "882a8c6865fffff",
+          "8844e43945fffff",
+          "8848059461fffff",
+          "884805b4e9fffff",
+          "8848232c35fffff",
+          "88482a8f5dfffff",
+          "88482a99bdfffff",
+          "88482ab711fffff",
+          "88482ab927fffff",
+          "88482ad329fffff",
+          "88482e4909fffff",
+          "88482e4a9bfffff",
+          "88482e7b21fffff",
+          "88482eca4bfffff",
+          "88482ecd47fffff",
+          "884859c413fffff",
+          "884859c417fffff",
+          "884859c41bfffff",
+          "884859c4cdfffff",
+          "88487242c3fffff",
+          "8848724525fffff",
+          "88487279d7fffff",
+          "8848e885e9fffff",
+          "8848eab711fffff"
+        ]
+      },
+      "north-america/4-6/globe-at-night-sqm/SQM": {
+        "release": {
+          "n": 57,
+          "nGroups": 38,
+          "bias": 0.20150106325813422,
+          "mae": 0.6713381679986906,
+          "rmse": 1.0687501302050604,
+          "exact": 0.2631578947368421,
+          "withinOne": 0.6491228070175438,
+          "confusion": [
+            [
+              0,
+              1,
+              1,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              2,
+              2,
+              1,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              7,
+              4,
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              5,
+              5,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              1,
+              2,
+              3,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1,
+              6,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              4,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "shipped": {
+          "n": 57,
+          "nGroups": 38,
+          "bias": 0.07636767058874473,
+          "mae": 0.6764272687610755,
+          "rmse": 1.0291580247439087,
+          "exact": 0.2719298245614035,
+          "withinOne": 0.6842105263157895,
+          "confusion": [
+            [
+              0,
+              0,
+              2,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              2,
+              2,
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              5,
+              6,
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              4,
+              6,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              2,
+              5,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              7,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              3,
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "groupBootstrap95": {
+          "release.bias": [
+            -0.1000642828908138,
+            0.5416736096592711
+          ],
+          "release.mae": [
+            0.4617376615916852,
+            0.9552679617062729
+          ],
+          "release.rmse": [
+            0.6275561964550439,
+            1.5452109304298698
+          ],
+          "release.exact": [
+            0.14473684210526316,
+            0.39473684210526316
+          ],
+          "release.withinOne": [
+            0.513157894736842,
+            0.7850877192982456
+          ],
+          "shipped.bias": [
+            -0.21781667685283523,
+            0.40779078305785155
+          ],
+          "shipped.mae": [
+            0.48175600072754954,
+            0.9393134703345004
+          ],
+          "shipped.rmse": [
+            0.6279164784543332,
+            1.46240735253924
+          ],
+          "shipped.exact": [
+            0.14912280701754385,
+            0.4035087719298246
+          ],
+          "shipped.withinOne": [
+            0.543859649122807,
+            0.8157894736842105
+          ],
+          "releaseMinusShipped.bias": [
+            0.08103206716958103,
+            0.17444414625655122
+          ],
+          "releaseMinusShipped.mae": [
+            -0.06375920382330713,
+            0.05244986812912724
+          ],
+          "releaseMinusShipped.rmse": [
+            -0.03232903358663491,
+            0.09546345251467069
+          ],
+          "releaseMinusShipped.exact": [
+            -0.10526315789473684,
+            0.07894736842105265
+          ],
+          "releaseMinusShipped.withinOne": [
+            -0.16666666666666663,
+            0.0877192982456142
+          ]
+        },
+        "stations": [
+          "882621b25bfffff",
+          "882621b9c9fffff",
+          "8826688e41fffff",
+          "8826688e4dfffff",
+          "8826722009fffff",
+          "882672200dfffff",
+          "882672201dfffff",
+          "8826722063fffff",
+          "88267220edfffff",
+          "8826722335fffff",
+          "882681ab0dfffff",
+          "8826838eb7fffff",
+          "8826c1ab63fffff",
+          "882830a267fffff",
+          "88298d64b5fffff",
+          "88298d6597fffff",
+          "882995756dfffff",
+          "882996374dfffff",
+          "8829ad0a01fffff",
+          "8829b2c355fffff",
+          "8829b2c35dfffff",
+          "882a108ad9fffff",
+          "882a8188dbfffff",
+          "882a819957fffff",
+          "882a81996dfffff",
+          "882a838131fffff",
+          "882a8408c1fffff",
+          "882aacb805fffff",
+          "882aae208bfffff",
+          "882aaea8d5fffff",
+          "884468a0d1fffff",
+          "8844aeb061fffff",
+          "8844dbb4e7fffff",
+          "8844ec6d47fffff",
+          "8848058583fffff",
+          "884805b453fffff",
+          "884805b68bfffff",
+          "8848232229fffff",
+          "88482ac623fffff",
+          "88482ad011fffff",
+          "88482e7905fffff",
+          "8848984263fffff",
+          "88489842c5fffff",
+          "884898cb1dfffff",
+          "884898d1e3fffff",
+          "884898da19fffff",
+          "88489c3987fffff",
+          "8848d8b025fffff",
+          "8848e87b09fffff",
+          "8848e87b3dfffff",
+          "8848e8cb15fffff",
+          "8848eab63bfffff",
+          "8848eb1439fffff",
+          "8848eb14ebfffff",
+          "8848eb1737fffff",
+          "8848eb5087fffff",
+          "8848ee2685fffff"
+        ]
+      },
+      "north-america/7-9/globe-at-night-sqm/SQM": {
+        "release": {
+          "n": 29,
+          "nGroups": 21,
+          "bias": 0.4388562779895035,
+          "mae": 0.9777979010001486,
+          "rmse": 1.3882282188534827,
+          "exact": 0.20634920634920637,
+          "withinOne": 0.6984126984126984,
+          "confusion": [
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              5,
+              3,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              7,
+              0,
+              1
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              5,
+              3,
+              1
+            ]
+          ]
+        },
+        "shipped": {
+          "n": 29,
+          "nGroups": 21,
+          "bias": 0.2934904675616155,
+          "mae": 0.970981608867987,
+          "rmse": 1.387316133950654,
+          "exact": 0.23015873015873017,
+          "withinOne": 0.746031746031746,
+          "confusion": [
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              5,
+              4,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              6,
+              1,
+              1
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              4,
+              4,
+              1
+            ]
+          ]
+        },
+        "groupBootstrap95": {
+          "release.bias": [
+            -0.03311507836001216,
+            0.9621262591022478
+          ],
+          "release.mae": [
+            0.642441540858496,
+            1.3852872460025891
+          ],
+          "release.rmse": [
+            0.8604272533327396,
+            1.9094898495537695
+          ],
+          "release.exact": [
+            0.06349206349206349,
+            0.373015873015873
+          ],
+          "release.withinOne": [
+            0.5079365079365079,
+            0.8730158730158731
+          ],
+          "shipped.bias": [
+            -0.20847977298800718,
+            0.8377952645545487
+          ],
+          "shipped.mae": [
+            0.624479893625774,
+            1.3781413148681494
+          ],
+          "shipped.rmse": [
+            0.8672494477833033,
+            1.8924118599688156
+          ],
+          "shipped.exact": [
+            0.07936507936507936,
+            0.40476190476190477
+          ],
+          "shipped.withinOne": [
+            0.5555555555555556,
+            0.9047619047619048
+          ],
+          "releaseMinusShipped.bias": [
+            0.08647177307910273,
+            0.21873320243194036
+          ],
+          "releaseMinusShipped.mae": [
+            -0.08962270034466692,
+            0.084403411276389
+          ],
+          "releaseMinusShipped.rmse": [
+            -0.11912472068264719,
+            0.07445682085295738
+          ],
+          "releaseMinusShipped.exact": [
+            -0.16666666666666666,
+            0.11904761904761904
+          ],
+          "releaseMinusShipped.withinOne": [
+            -0.1428571428571429,
+            0.0
+          ]
+        },
+        "stations": [
+          "88264620e1fffff",
+          "88264930ebfffff",
+          "882656188dfffff",
+          "8826644aebfffff",
+          "882664518dfffff",
+          "882672201bfffff",
+          "882681b4adfffff",
+          "8826cbc66dfffff",
+          "8829899b47fffff",
+          "8829ab9449fffff",
+          "882a8a90b5fffff",
+          "882a8a9525fffff",
+          "882aac06d3fffff",
+          "882aac8e33fffff",
+          "882aac8eedfffff",
+          "882aae20d3fffff",
+          "882ab31581fffff",
+          "882ab38723fffff",
+          "882ad69b05fffff",
+          "882ad69b21fffff",
+          "8844c120a9fffff",
+          "8844e82481fffff",
+          "8844e835d1fffff",
+          "8844e835d3fffff",
+          "88482ad29bfffff",
+          "88482ad66bfffff",
+          "88482e6db5fffff",
+          "88489c00dbfffff",
+          "88489c0123fffff"
+        ]
+      },
+      "oceania/1-3/globe-at-night-sqm/SQM": {
+        "release": {
+          "n": 13,
+          "nGroups": 7,
+          "bias": -0.10973747126436696,
+          "mae": 0.13420144499178935,
+          "rmse": 0.20823464991841759,
+          "exact": 1.0,
+          "withinOne": 1.0,
+          "confusion": [
+            [
+              13,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "shipped": {
+          "n": 13,
+          "nGroups": 7,
+          "bias": -0.13782084612971945,
+          "mae": 0.16228481985714183,
+          "rmse": 0.2315795164107306,
+          "exact": 0.8571428571428571,
+          "withinOne": 1.0,
+          "confusion": [
+            [
+              12,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "groupBootstrap95": {
+          "release.bias": [
+            -0.2475568472906388,
+            0.0033823973727425227
+          ],
+          "release.mae": [
+            0.036024686371100165,
+            0.2600894581280774
+          ],
+          "release.rmse": [
+            0.05296674239568973,
+            0.3251869588940389
+          ],
+          "release.exact": [
+            1.0,
+            1.0
+          ],
+          "release.withinOne": [
+            1.0,
+            1.0
+          ],
+          "shipped.bias": [
+            -0.2759737274220017,
+            -0.014774449917897465
+          ],
+          "shipped.mae": [
+            0.05319422003284048,
+            0.28729482854843724
+          ],
+          "shipped.rmse": [
+            0.09819137796569521,
+            0.3396070459935311
+          ],
+          "shipped.exact": [
+            0.5714285714285714,
+            1.0
+          ],
+          "shipped.withinOne": [
+            1.0,
+            1.0
+          ],
+          "releaseMinusShipped.bias": [
+            0.0,
+            0.08425012459605748
+          ],
+          "releaseMinusShipped.mae": [
+            -0.08425012459605748,
+            0.0
+          ],
+          "releaseMinusShipped.rmse": [
+            -0.09643412239481497,
+            0.0
+          ],
+          "releaseMinusShipped.exact": [
+            0.0,
+            0.4285714285714286
+          ],
+          "releaseMinusShipped.withinOne": [
+            0.0,
+            0.0
+          ]
+        },
+        "stations": [
+          "88a630c1a1fffff",
+          "88b885b0c1fffff",
+          "88b8e19a91fffff",
+          "88be632dddfffff",
+          "88be89d24dfffff",
+          "88be89d26dfffff",
+          "88be89d31dfffff",
+          "88be8d68c7fffff",
+          "88be8d68c9fffff",
+          "88be8d6935fffff",
+          "88be8d69adfffff",
+          "88be8d6b17fffff",
+          "88c9804899fffff"
+        ]
+      },
+      "oceania/4-6/globe-at-night-sqm/SQM": {
+        "release": {
+          "n": 6,
+          "nGroups": 4,
+          "bias": -0.47352878452331265,
+          "mae": 0.5695158841562232,
+          "rmse": 0.6762449088530148,
+          "exact": 0.0,
+          "withinOne": 0.5,
+          "confusion": [
+            [
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "shipped": {
+          "n": 6,
+          "nGroups": 4,
+          "bias": -0.6800472728077475,
+          "mae": 0.728897296838765,
+          "rmse": 0.8239680666660477,
+          "exact": 0.0,
+          "withinOne": 0.125,
+          "confusion": [
+            [
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "groupBootstrap95": {
+          "release.bias": [
+            -0.8968975286875231,
+            -0.18156767822110173
+          ],
+          "release.mae": [
+            0.33730280338820007,
+            0.925270100743095
+          ],
+          "release.rmse": [
+            0.3509692293004509,
+            0.9746527609791902
+          ],
+          "release.exact": [
+            0.0,
+            0.0
+          ],
+          "release.withinOne": [
+            0.125,
+            0.875
+          ],
+          "shipped.bias": [
+            -1.1254504336459403,
+            -0.4246037019511504
+          ],
+          "shipped.mae": [
+            0.4246037019511504,
+            1.1254504336459403
+          ],
+          "shipped.rmse": [
+            0.4287927544255715,
+            1.1910343783354418
+          ],
+          "shipped.exact": [
+            0.0,
+            0.0
+          ],
+          "shipped.withinOne": [
+            0.0,
+            0.375
+          ],
+          "releaseMinusShipped.bias": [
+            0.06243723422479275,
+            0.34976126717779277
+          ],
+          "releaseMinusShipped.mae": [
+            -0.2362802700752462,
+            -0.05570294602935827
+          ],
+          "releaseMinusShipped.rmse": [
+            -0.22353087546596817,
+            -0.03940883927596334
+          ],
+          "releaseMinusShipped.exact": [
+            0.0,
+            0.0
+          ],
+          "releaseMinusShipped.withinOne": [
+            0.0,
+            0.75
+          ]
+        },
+        "stations": [
+          "889d46b5a9fffff",
+          "889d46b5adfffff",
+          "88b989dad3fffff",
+          "88be88a627fffff",
+          "88be8d6b61fffff",
+          "88be8d6b67fffff"
+        ]
+      }
+    }
+  },
+  "shippedReproducesCalibrationReport": true,
+  "decomposition": [
+    {
+      "step": "F0",
+      "name": "shipped",
+      "description": "Shipped legacy release radiance (MAX over pixel centres in the cell, as served).",
+      "heldOut130": {
+        "n": 130,
+        "nGroups": 84,
+        "bias": 0.08712309222589429,
+        "mae": 0.5367257068720331,
+        "rmse": 1.0125050413780152,
+        "exact": 0.36167800453514737,
+        "withinOne": 0.7106009070294783,
+        "confusion": [
+          [
+            26,
+            4,
+            8,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            7,
+            2,
+            4,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            2,
+            3,
+            4,
+            4,
+            2,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            2,
+            5,
+            6,
+            4,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            0,
+            4,
+            6,
+            1,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            2,
+            6,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            9,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            4,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "step": "F1",
+      "name": "implementation",
+      "description": "Production recipe re-run here: float32 global FFT scatter, MAX over pixel centres in the cell, production insertion filter E >= 0.25.",
+      "heldOut130": {
+        "n": 130,
+        "nGroups": 84,
+        "bias": 0.08712309222589429,
+        "mae": 0.5367257068720331,
+        "rmse": 1.0125050413780152,
+        "exact": 0.36167800453514737,
+        "withinOne": 0.7106009070294783,
+        "confusion": [
+          [
+            26,
+            4,
+            8,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            7,
+            2,
+            4,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            2,
+            3,
+            4,
+            4,
+            2,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            2,
+            5,
+            6,
+            4,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            0,
+            4,
+            6,
+            1,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            2,
+            6,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            9,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            4,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "maxAbsRatioChangeFromPrevious": 0.0,
+      "labelsChangedFromPrevious130": 0,
+      "sparseChangedFromPrevious130": 0,
+      "labelsChangedFromPrevious167": 0,
+      "sparseChangedFromPrevious167": 0,
+      "labelsChangedFromShipped130": 0,
+      "sparseChangedFromShipped130": 0,
+      "labelsChangedFromShipped167": 0,
+      "sparseChangedFromShipped167": 0
+    },
+    {
+      "step": "F2",
+      "name": "centreSampling",
+      "description": "Same production arrays read at the native pixel holding the H3 centre.",
+      "heldOut130": {
+        "n": 130,
+        "nGroups": 84,
+        "bias": 0.14386224646977303,
+        "mae": 0.5173087993129589,
+        "rmse": 1.0196612427757024,
+        "exact": 0.3616780045351474,
+        "withinOne": 0.7304421768707483,
+        "confusion": [
+          [
+            27,
+            6,
+            5,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            9,
+            2,
+            3,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            2,
+            6,
+            3,
+            3,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            2,
+            7,
+            5,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            0,
+            5,
+            5,
+            2,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            1,
+            3,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            8,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            5,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "maxAbsRatioChangeFromPrevious": 9.028463458106573,
+      "labelsChangedFromPrevious130": 26,
+      "sparseChangedFromPrevious130": 3,
+      "labelsChangedFromPrevious167": 31,
+      "sparseChangedFromPrevious167": 3,
+      "labelsChangedFromShipped130": 26,
+      "sparseChangedFromShipped130": 3,
+      "labelsChangedFromShipped167": 31,
+      "sparseChangedFromShipped167": 3
+    },
+    {
+      "step": "F3",
+      "name": "numerics",
+      "description": "Builder recipe at the centre: direct float64 scatter, periodic longitude, float32 radiance; r unrounded.",
+      "heldOut130": {
+        "n": 130,
+        "nGroups": 84,
+        "bias": 0.1438622536770889,
+        "mae": 0.5173087790857699,
+        "rmse": 1.019661239391277,
+        "exact": 0.3616780045351474,
+        "withinOne": 0.7304421768707483,
+        "confusion": [
+          [
+            27,
+            6,
+            5,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            9,
+            2,
+            3,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            2,
+            6,
+            3,
+            3,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            2,
+            7,
+            5,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            0,
+            5,
+            5,
+            2,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            1,
+            3,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            8,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            5,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "maxAbsRatioChangeFromPrevious": 1.5564420028368886e-06,
+      "labelsChangedFromPrevious130": 0,
+      "sparseChangedFromPrevious130": 0,
+      "labelsChangedFromPrevious167": 0,
+      "sparseChangedFromPrevious167": 0,
+      "labelsChangedFromShipped130": 26,
+      "sparseChangedFromShipped130": 3,
+      "labelsChangedFromShipped167": 31,
+      "sparseChangedFromShipped167": 3
+    },
+    {
+      "step": "F4",
+      "name": "quantization",
+      "description": "r rounded to float32 as stored in ASTR v2.",
+      "heldOut130": {
+        "n": 130,
+        "nGroups": 84,
+        "bias": 0.14386225471936606,
+        "mae": 0.5173087780248294,
+        "rmse": 1.0196612385172354,
+        "exact": 0.3616780045351474,
+        "withinOne": 0.7304421768707483,
+        "confusion": [
+          [
+            27,
+            6,
+            5,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            9,
+            2,
+            3,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            2,
+            6,
+            3,
+            3,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            2,
+            7,
+            5,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            0,
+            5,
+            5,
+            2,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            1,
+            3,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            8,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            5,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "maxAbsRatioChangeFromPrevious": 9.31646262358754e-07,
+      "labelsChangedFromPrevious130": 0,
+      "sparseChangedFromPrevious130": 0,
+      "labelsChangedFromPrevious167": 0,
+      "sparseChangedFromPrevious167": 0,
+      "labelsChangedFromShipped130": 26,
+      "sparseChangedFromShipped130": 3,
+      "labelsChangedFromShipped167": 31,
+      "sparseChangedFromShipped167": 3
+    },
+    {
+      "step": "F5",
+      "name": "sparseOmission",
+      "description": "Cells with float32 r below float32(0.32) are not stored and score as r = 0. This is the release field.",
+      "heldOut130": {
+        "n": 130,
+        "nGroups": 84,
+        "bias": 0.16313196022172818,
+        "mae": 0.5268858503993601,
+        "rmse": 1.0218641089869063,
+        "exact": 0.3616780045351474,
+        "withinOne": 0.7304421768707483,
+        "confusion": [
+          [
+            27,
+            6,
+            5,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            9,
+            2,
+            3,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            2,
+            6,
+            3,
+            3,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            2,
+            7,
+            5,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            0,
+            5,
+            5,
+            2,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            1,
+            3,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            8,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            5,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "maxAbsRatioChangeFromPrevious": 0.3196530342102051,
+      "labelsChangedFromPrevious130": 0,
+      "sparseChangedFromPrevious130": 0,
+      "labelsChangedFromPrevious167": 0,
+      "sparseChangedFromPrevious167": 0,
+      "labelsChangedFromShipped130": 26,
+      "sparseChangedFromShipped130": 3,
+      "labelsChangedFromShipped167": 31,
+      "sparseChangedFromShipped167": 3
+    }
+  ],
+  "preflightComparison": {
+    "source": "8582c04e99a44d4fac1ab482c4daf6cdcbfe2418:docs/data/zones/build-pilot.json comparison.centreWithSparsePolicy",
+    "method": "Local production-radius convolution with the aligned downsample grid, zero padding and the native pixel at each H3 centre.",
+    "metricDifference": {
+      "bias": -8.639269716281817e-09,
+      "mae": -5.497109212271312e-09,
+      "rmse": -3.396876113725966e-09,
+      "exact": 0.0,
+      "withinOne": 0.0
+    },
+    "confusionIdentical": true,
+    "changedLadderLabels": {
+      "preflight": 26,
+      "remeasured": 26
+    },
+    "changedSparseStatus": {
+      "preflight": 3,
+      "remeasured": 3
+    }
+  },
+  "implementationCheck": {
+    "stationsWhereRecomputedMaxDiffersFromShipped": 0,
+    "maxAbsRadianceDifference": 0.0,
+    "stations": []
+  },
+  "changedStations": [
+    {
+      "h3": "881e81440dfffff",
+      "region": "europe",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 3,
+      "shipped": {
+        "r": 1.429531400076816,
+        "zone": 4,
+        "sparse": false
+      },
+      "release": {
+        "r": 0.7120124697685242,
+        "zone": 3,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 4,
+        "F1": 4,
+        "F2": 3,
+        "F3": 3,
+        "F4": 3,
+        "F5": 3
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "882672200dfffff",
+      "region": "north-america",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 4,
+      "shipped": {
+        "r": 2.7909146601553645,
+        "zone": 5,
+        "sparse": false
+      },
+      "release": {
+        "r": 2.1514065265655518,
+        "zone": 4,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 5,
+        "F1": 5,
+        "F2": 4,
+        "F3": 4,
+        "F4": 4,
+        "F5": 4
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "882672201bfffff",
+      "region": "north-america",
+      "band": "7-9",
+      "inHeldOut130": false,
+      "observedZone": 7,
+      "shipped": {
+        "r": 21.724824544421807,
+        "zone": 8,
+        "sparse": false
+      },
+      "release": {
+        "r": 18.21579360961914,
+        "zone": 7,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 8,
+        "F1": 8,
+        "F2": 7,
+        "F3": 7,
+        "F4": 7,
+        "F5": 7
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "882672201dfffff",
+      "region": "north-america",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 6,
+      "shipped": {
+        "r": 9.151073117175029,
+        "zone": 6,
+        "sparse": false
+      },
+      "release": {
+        "r": 4.990178108215332,
+        "zone": 5,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 6,
+        "F1": 6,
+        "F2": 5,
+        "F3": 5,
+        "F4": 5,
+        "F5": 5
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "8826722335fffff",
+      "region": "north-america",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 3,
+      "shipped": {
+        "r": 1.423942137280092,
+        "zone": 4,
+        "sparse": false
+      },
+      "release": {
+        "r": 1.2462384700775146,
+        "zone": 3,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 4,
+        "F1": 4,
+        "F2": 3,
+        "F3": 3,
+        "F4": 3,
+        "F5": 3
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "882681ab0dfffff",
+      "region": "north-america",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 1,
+      "shipped": {
+        "r": 1.1459821696631702,
+        "zone": 3,
+        "sparse": false
+      },
+      "release": {
+        "r": 0.4772220253944397,
+        "zone": 2,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 3,
+        "F1": 3,
+        "F2": 2,
+        "F3": 2,
+        "F4": 2,
+        "F5": 2
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "8826838eb7fffff",
+      "region": "north-america",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 9,
+      "shipped": {
+        "r": 2.226784712832038,
+        "zone": 4,
+        "sparse": false
+      },
+      "release": {
+        "r": 1.1984145641326904,
+        "zone": 3,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 4,
+        "F1": 4,
+        "F2": 3,
+        "F3": 3,
+        "F4": 3,
+        "F5": 3
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "882830a047fffff",
+      "region": "north-america",
+      "band": "1-3",
+      "inHeldOut130": true,
+      "observedZone": 1,
+      "shipped": {
+        "r": 0.8232331500560408,
+        "zone": 3,
+        "sparse": false
+      },
+      "release": {
+        "r": 0.5035534501075745,
+        "zone": 2,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 3,
+        "F1": 3,
+        "F2": 2,
+        "F3": 2,
+        "F4": 2,
+        "F5": 2
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "8829899b47fffff",
+      "region": "north-america",
+      "band": "7-9",
+      "inHeldOut130": false,
+      "observedZone": 2,
+      "shipped": {
+        "r": 12.822856193646796,
+        "zone": 7,
+        "sparse": false
+      },
+      "release": {
+        "r": 5.969580173492432,
+        "zone": 6,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 7,
+        "F1": 7,
+        "F2": 6,
+        "F3": 6,
+        "F4": 6,
+        "F5": 6
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "882995756dfffff",
+      "region": "north-america",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 6,
+      "shipped": {
+        "r": 6.618295851519931,
+        "zone": 6,
+        "sparse": false
+      },
+      "release": {
+        "r": 5.092362403869629,
+        "zone": 5,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 6,
+        "F1": 6,
+        "F2": 5,
+        "F3": 5,
+        "F4": 5,
+        "F5": 5
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "8829b2c355fffff",
+      "region": "north-america",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 4,
+      "shipped": {
+        "r": 3.1503681602100766,
+        "zone": 5,
+        "sparse": false
+      },
+      "release": {
+        "r": 1.6328765153884888,
+        "zone": 4,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 5,
+        "F1": 5,
+        "F2": 4,
+        "F3": 4,
+        "F4": 4,
+        "F5": 4
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "8829b2d623fffff",
+      "region": "north-america",
+      "band": "1-3",
+      "inHeldOut130": true,
+      "observedZone": 2,
+      "shipped": {
+        "r": 1.0976857461438638,
+        "zone": 3,
+        "sparse": false
+      },
+      "release": {
+        "r": 0.5174177289009094,
+        "zone": 2,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 3,
+        "F1": 3,
+        "F2": 2,
+        "F3": 2,
+        "F4": 2,
+        "F5": 2
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "882a108ad9fffff",
+      "region": "north-america",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 7,
+      "shipped": {
+        "r": 5.1370959259209705,
+        "zone": 6,
+        "sparse": false
+      },
+      "release": {
+        "r": 4.9865851402282715,
+        "zone": 5,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 6,
+        "F1": 6,
+        "F2": 5,
+        "F3": 5,
+        "F4": 5,
+        "F5": 5
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "882a8188dbfffff",
+      "region": "north-america",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 3,
+      "shipped": {
+        "r": 7.072255103595925,
+        "zone": 6,
+        "sparse": false
+      },
+      "release": {
+        "r": 3.8399438858032227,
+        "zone": 5,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 6,
+        "F1": 6,
+        "F2": 5,
+        "F3": 5,
+        "F4": 5,
+        "F5": 5
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "882a81996dfffff",
+      "region": "north-america",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 3,
+      "shipped": {
+        "r": 3.224292660733436,
+        "zone": 5,
+        "sparse": false
+      },
+      "release": {
+        "r": 2.5222537517547607,
+        "zone": 4,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 5,
+        "F1": 5,
+        "F2": 4,
+        "F3": 4,
+        "F4": 4,
+        "F5": 4
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "882aacb805fffff",
+      "region": "north-america",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 8,
+      "shipped": {
+        "r": 10.508130140259247,
+        "zone": 7,
+        "sparse": false
+      },
+      "release": {
+        "r": 10.228151321411133,
+        "zone": 6,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 7,
+        "F1": 7,
+        "F2": 6,
+        "F3": 6,
+        "F4": 6,
+        "F5": 6
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "882ab38723fffff",
+      "region": "north-america",
+      "band": "7-9",
+      "inHeldOut130": false,
+      "observedZone": 9,
+      "shipped": {
+        "r": 21.15438485771883,
+        "zone": 8,
+        "sparse": false
+      },
+      "release": {
+        "r": 18.909475326538086,
+        "zone": 7,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 8,
+        "F1": 8,
+        "F2": 7,
+        "F3": 7,
+        "F4": 7,
+        "F5": 7
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "88390cccd7fffff",
+      "region": "europe",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 6,
+      "shipped": {
+        "r": 5.547909181825433,
+        "zone": 6,
+        "sparse": false
+      },
+      "release": {
+        "r": 4.024961948394775,
+        "zone": 5,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 6,
+        "F1": 6,
+        "F2": 5,
+        "F3": 5,
+        "F4": 5,
+        "F5": 5
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "884468a0d1fffff",
+      "region": "north-america",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 5,
+      "shipped": {
+        "r": 2.885906611172577,
+        "zone": 5,
+        "sparse": false
+      },
+      "release": {
+        "r": 2.0617191791534424,
+        "zone": 4,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 5,
+        "F1": 5,
+        "F2": 4,
+        "F3": 4,
+        "F4": 4,
+        "F5": 4
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "8848058583fffff",
+      "region": "north-america",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 6,
+      "shipped": {
+        "r": 3.0611273515647754,
+        "zone": 5,
+        "sparse": false
+      },
+      "release": {
+        "r": 1.2442727088928223,
+        "zone": 3,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 5,
+        "F1": 5,
+        "F2": 3,
+        "F3": 3,
+        "F4": 3,
+        "F5": 3
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "884805b4e9fffff",
+      "region": "north-america",
+      "band": "1-3",
+      "inHeldOut130": true,
+      "observedZone": 2,
+      "shipped": {
+        "r": 0.6137111653636378,
+        "zone": 2,
+        "sparse": false
+      },
+      "release": {
+        "r": 0.0,
+        "zone": 1,
+        "sparse": true
+      },
+      "labelByStep": {
+        "F0": 2,
+        "F1": 2,
+        "F2": 1,
+        "F3": 1,
+        "F4": 1,
+        "F5": 1
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": [
+        "centreSampling"
+      ]
+    },
+    {
+      "h3": "8848232229fffff",
+      "region": "north-america",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 6,
+      "shipped": {
+        "r": 2.64239654817015,
+        "zone": 5,
+        "sparse": false
+      },
+      "release": {
+        "r": 1.8723033666610718,
+        "zone": 4,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 5,
+        "F1": 5,
+        "F2": 4,
+        "F3": 4,
+        "F4": 4,
+        "F5": 4
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "88482ab927fffff",
+      "region": "north-america",
+      "band": "1-3",
+      "inHeldOut130": true,
+      "observedZone": 1,
+      "shipped": {
+        "r": 0.6923989699983715,
+        "zone": 3,
+        "sparse": false
+      },
+      "release": {
+        "r": 0.4882730543613434,
+        "zone": 2,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 3,
+        "F1": 3,
+        "F2": 2,
+        "F3": 2,
+        "F4": 2,
+        "F5": 2
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "88482ad29bfffff",
+      "region": "north-america",
+      "band": "7-9",
+      "inHeldOut130": false,
+      "observedZone": 7,
+      "shipped": {
+        "r": 17.167315029034153,
+        "zone": 7,
+        "sparse": false
+      },
+      "release": {
+        "r": 8.138851165771484,
+        "zone": 6,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 7,
+        "F1": 7,
+        "F2": 6,
+        "F3": 6,
+        "F4": 6,
+        "F5": 6
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "88482e6db5fffff",
+      "region": "north-america",
+      "band": "7-9",
+      "inHeldOut130": false,
+      "observedZone": 8,
+      "shipped": {
+        "r": 22.17369794596369,
+        "zone": 8,
+        "sparse": false
+      },
+      "release": {
+        "r": 16.852998733520508,
+        "zone": 7,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 8,
+        "F1": 8,
+        "F2": 7,
+        "F3": 7,
+        "F4": 7,
+        "F5": 7
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "88482ecd47fffff",
+      "region": "north-america",
+      "band": "1-3",
+      "inHeldOut130": true,
+      "observedZone": 2,
+      "shipped": {
+        "r": 0.6872819833999209,
+        "zone": 3,
+        "sparse": false
+      },
+      "release": {
+        "r": 0.0,
+        "zone": 1,
+        "sparse": true
+      },
+      "labelByStep": {
+        "F0": 3,
+        "F1": 3,
+        "F2": 1,
+        "F3": 1,
+        "F4": 1,
+        "F5": 1
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": [
+        "centreSampling"
+      ]
+    },
+    {
+      "h3": "8848eab63bfffff",
+      "region": "north-america",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 3,
+      "shipped": {
+        "r": 3.198521633629401,
+        "zone": 5,
+        "sparse": false
+      },
+      "release": {
+        "r": 1.1175761222839355,
+        "zone": 3,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 5,
+        "F1": 5,
+        "F2": 3,
+        "F3": 3,
+        "F4": 3,
+        "F5": 3
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "8848eb14ebfffff",
+      "region": "north-america",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 5,
+      "shipped": {
+        "r": 10.790591910904167,
+        "zone": 7,
+        "sparse": false
+      },
+      "release": {
+        "r": 8.429106712341309,
+        "zone": 6,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 7,
+        "F1": 7,
+        "F2": 6,
+        "F3": 6,
+        "F4": 6,
+        "F5": 6
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "889d46b5a9fffff",
+      "region": "oceania",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 4,
+      "shipped": {
+        "r": 5.680777636379394,
+        "zone": 6,
+        "sparse": false
+      },
+      "release": {
+        "r": 2.673933744430542,
+        "zone": 5,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 6,
+        "F1": 6,
+        "F2": 5,
+        "F3": 5,
+        "F4": 5,
+        "F5": 5
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    },
+    {
+      "h3": "88be632dddfffff",
+      "region": "oceania",
+      "band": "1-3",
+      "inHeldOut130": true,
+      "observedZone": 1,
+      "shipped": {
+        "r": 0.352806796181768,
+        "zone": 2,
+        "sparse": false
+      },
+      "release": {
+        "r": 0.0,
+        "zone": 1,
+        "sparse": true
+      },
+      "labelByStep": {
+        "F0": 2,
+        "F1": 2,
+        "F2": 1,
+        "F3": 1,
+        "F4": 1,
+        "F5": 1
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": [
+        "centreSampling"
+      ]
+    },
+    {
+      "h3": "88be88a627fffff",
+      "region": "oceania",
+      "band": "4-6",
+      "inHeldOut130": true,
+      "observedZone": 2,
+      "shipped": {
+        "r": 1.4812093917826377,
+        "zone": 4,
+        "sparse": false
+      },
+      "release": {
+        "r": 1.0185847282409668,
+        "zone": 3,
+        "sparse": false
+      },
+      "labelByStep": {
+        "F0": 4,
+        "F1": 4,
+        "F2": 3,
+        "F3": 3,
+        "F4": 3,
+        "F5": 3
+      },
+      "labelChangedAt": [
+        "centreSampling"
+      ],
+      "sparseChangedAt": []
+    }
+  ],
+  "failingStations": {
+    "absBiasAboveMag": 0.3,
+    "count": 87,
+    "stations": [
+      {
+        "h3": "880882b4e9fffff",
+        "region": "europe",
+        "bias": -0.33520789758366476,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8808b5b88dfffff",
+        "region": "europe",
+        "bias": 0.8434047428121687,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88195b91e3fffff",
+        "region": "europe",
+        "bias": -0.41579238890006565,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88195b9adbfffff",
+        "region": "europe",
+        "bias": -0.5500843561203119,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88196ba809fffff",
+        "region": "europe",
+        "bias": 0.3463022570765055,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "881e1d664bfffff",
+        "region": "europe",
+        "bias": 0.925273672412955,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882621b25bfffff",
+        "region": "north-america",
+        "bias": -1.0472421301086356,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88264620e1fffff",
+        "region": "north-america",
+        "bias": 0.7669426505803258,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88264930ebfffff",
+        "region": "north-america",
+        "bias": 4.0628077495887425,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882656188dfffff",
+        "region": "north-america",
+        "bias": 0.5150301934532138,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88265a16cdfffff",
+        "region": "north-america",
+        "bias": 0.46371034482758944,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8826644aebfffff",
+        "region": "north-america",
+        "bias": 0.6537954654516192,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882664518dfffff",
+        "region": "north-america",
+        "bias": 0.7952152516367121,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8826688e4dfffff",
+        "region": "north-america",
+        "bias": 0.33226429641193533,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88267220edfffff",
+        "region": "north-america",
+        "bias": 0.3138008535059953,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882681ab0dfffff",
+        "region": "north-america",
+        "bias": -0.5317133597163384,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882681b4adfffff",
+        "region": "north-america",
+        "bias": -1.096167800432486,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8826838eb7fffff",
+        "region": "north-america",
+        "bias": 4.454990392546307,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8826c1ab63fffff",
+        "region": "north-america",
+        "bias": 1.0586120212859171,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8826cbc66dfffff",
+        "region": "north-america",
+        "bias": -0.4728702072720097,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882830a047fffff",
+        "region": "north-america",
+        "bias": -1.288283685415081,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882830a267fffff",
+        "region": "north-america",
+        "bias": 0.47667181974765427,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8829899b47fffff",
+        "region": "north-america",
+        "bias": -1.4254714232828398,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88298d64b5fffff",
+        "region": "north-america",
+        "bias": -0.353186351155799,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88298d6597fffff",
+        "region": "north-america",
+        "bias": -0.3003251747194611,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882996374dfffff",
+        "region": "north-america",
+        "bias": -0.9776724631316398,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8829ad0a01fffff",
+        "region": "north-america",
+        "bias": -0.6357993387877947,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8829b2c35dfffff",
+        "region": "north-america",
+        "bias": 1.804079019580012,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882a108ad9fffff",
+        "region": "north-america",
+        "bias": 1.0627681612827402,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882a8188dbfffff",
+        "region": "north-america",
+        "bias": -0.731637930915749,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882a819957fffff",
+        "region": "north-america",
+        "bias": -0.3689089237383314,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882a81996dfffff",
+        "region": "north-america",
+        "bias": -0.4385118722861101,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882a8408c1fffff",
+        "region": "north-america",
+        "bias": 0.5706672873622267,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882a8a90b5fffff",
+        "region": "north-america",
+        "bias": 0.5236129112427612,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882a8c6865fffff",
+        "region": "north-america",
+        "bias": 6.136959435753408,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882aac8e33fffff",
+        "region": "north-america",
+        "bias": 1.475513127796905,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882aac8eedfffff",
+        "region": "north-america",
+        "bias": 1.2488151712883155,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882aacb805fffff",
+        "region": "north-america",
+        "bias": 0.8892726185876789,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882aae208bfffff",
+        "region": "north-america",
+        "bias": 0.416031065030527,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882ab31581fffff",
+        "region": "north-america",
+        "bias": -1.2801270762109382,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882ab38723fffff",
+        "region": "north-america",
+        "bias": 1.3848529866658517,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882ad69b05fffff",
+        "region": "north-america",
+        "bias": 3.3998563272791227,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "882ad69b21fffff",
+        "region": "north-america",
+        "bias": 0.7676456913129144,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88390cccd7fffff",
+        "region": "europe",
+        "bias": 0.3279817164790906,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88392c81ebfffff",
+        "region": "europe",
+        "bias": -0.36536871594393006,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88392cc6edfffff",
+        "region": "europe",
+        "bias": -0.4801039207439004,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8839447541fffff",
+        "region": "europe",
+        "bias": 2.5196298232515737,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "883c0051e9fffff",
+        "region": "east-asia",
+        "bias": 1.2905724137931074,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8844aeb061fffff",
+        "region": "north-america",
+        "bias": 0.48842669537956596,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8844e43945fffff",
+        "region": "north-america",
+        "bias": -0.34274301873492163,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8844e82481fffff",
+        "region": "north-america",
+        "bias": 2.8726308059653114,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8844e835d1fffff",
+        "region": "north-america",
+        "bias": 1.6879154030185077,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8844e835d3fffff",
+        "region": "north-america",
+        "bias": -0.7252664051417241,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8844ec6d47fffff",
+        "region": "north-america",
+        "bias": -2.3881163130598466,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8848058583fffff",
+        "region": "north-america",
+        "bias": 1.1668108354541218,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "884805b453fffff",
+        "region": "north-america",
+        "bias": -1.1280251825113154,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "884805b68bfffff",
+        "region": "north-america",
+        "bias": -0.5445984347277317,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8848232229fffff",
+        "region": "north-america",
+        "bias": 0.8252521178564898,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8848232c35fffff",
+        "region": "north-america",
+        "bias": 0.40995862068965394,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88482ac623fffff",
+        "region": "north-america",
+        "bias": 0.4389048711516459,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88482ad011fffff",
+        "region": "north-america",
+        "bias": 0.31931867888943977,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88482ad29bfffff",
+        "region": "north-america",
+        "bias": 0.6251766717282052,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88482e6db5fffff",
+        "region": "north-america",
+        "bias": 0.5076582065540336,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88482e7905fffff",
+        "region": "north-america",
+        "bias": -0.5999161109662161,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88482e7b21fffff",
+        "region": "north-america",
+        "bias": 0.32802758620689687,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8848984263fffff",
+        "region": "north-america",
+        "bias": 0.5674361123594487,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "884898cb1dfffff",
+        "region": "north-america",
+        "bias": 0.5268030287252721,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "884898d1e3fffff",
+        "region": "north-america",
+        "bias": 3.154151304499713,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "884898da19fffff",
+        "region": "north-america",
+        "bias": 0.8292466138727281,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88489c00dbfffff",
+        "region": "north-america",
+        "bias": 0.6150361188310463,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88489c0123fffff",
+        "region": "north-america",
+        "bias": 0.9838516917471232,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8848d8b025fffff",
+        "region": "north-america",
+        "bias": 0.864434118798993,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8848e885e9fffff",
+        "region": "north-america",
+        "bias": 0.6716551724137965,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8848eb14ebfffff",
+        "region": "north-america",
+        "bias": -0.8264253536200563,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8848eb1737fffff",
+        "region": "north-america",
+        "bias": 0.6176698647611626,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "8848ee2685fffff",
+        "region": "north-america",
+        "bias": -0.37452050063323306,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "887a6e431bfffff",
+        "region": "africa-and-middle-east",
+        "bias": 1.3163992461044316,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "889d46b5a9fffff",
+        "region": "oceania",
+        "bias": 0.3118451955949257,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "889d46b5adfffff",
+        "region": "oceania",
+        "bias": -0.5301148103362259,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88ad36d43dfffff",
+        "region": "africa-and-middle-east",
+        "bias": 0.48193533012752,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88b2014301fffff",
+        "region": "latin-america",
+        "bias": 3.5164404740836144,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88b2014307fffff",
+        "region": "latin-america",
+        "bias": -0.6391795322891767,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88b8e19a91fffff",
+        "region": "oceania",
+        "bias": -0.4706896551724107,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88b989dad3fffff",
+        "region": "oceania",
+        "bias": -1.1007380373999744,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88be8d6b61fffff",
+        "region": "oceania",
+        "bias": -0.3504391566262939,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88be8d6b67fffff",
+        "region": "oceania",
+        "bias": -0.44729342491861956,
+        "tag": "cause unconfirmed"
+      },
+      {
+        "h3": "88c2d00563fffff",
+        "region": "latin-america",
+        "bias": 0.4563522334453,
+        "tag": "cause unconfirmed"
+      }
+    ]
+  },
+  "boundaryAgreement": {
+    "storedCellsWhereFloat32EdgesAndZoneFromRatioDisagree": 0
+  },
+  "antimeridian": {
+    "stationsWhoseScatterWindowWraps": 0
+  },
+  "stationValues": {
+    "order": "ascending unsigned H3",
+    "packing": "<u8 h3, <f4 radiance, <f4 r",
+    "sha256": "118e4673d6ab636377508a2d7d97f2f95f3292b765bf72a44a6c7bb24e09cf9d",
+    "values": [
+      {
+        "h3": "880882b4e9fffff",
+        "row": 3623,
+        "col": 47765,
+        "radiance": 0.7754431962966919,
+        "r": 0.8903836607933044,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 0.775443434715271,
+        "productionMax": 0.775443434715271,
+        "productionCentre": 0.775443434715271
+      },
+      {
+        "h3": "8808b5b88dfffff",
+        "row": 3724,
+        "col": 46350,
+        "radiance": 0.3967454433441162,
+        "r": 0.4877002537250519,
+        "stored": true,
+        "zone": 2,
+        "shippedRadiance": 0.39674535393714905,
+        "productionMax": 0.39674535393714905,
+        "productionCentre": 0.39674535393714905
+      },
+      {
+        "h3": "881869c193fffff",
+        "row": 7016,
+        "col": 43453,
+        "radiance": 0.20896047353744507,
+        "r": 0.26801201701164246,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.2089603841304779
+      },
+      {
+        "h3": "88195b91e3fffff",
+        "row": 5725,
+        "col": 42552,
+        "radiance": 2.9839513301849365,
+        "r": 2.743772268295288,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 4.066002368927002,
+        "productionMax": 4.066002368927002,
+        "productionCentre": 2.9839515686035156
+      },
+      {
+        "h3": "88195b9adbfffff",
+        "row": 5724,
+        "col": 42546,
+        "radiance": 7.608516693115234,
+        "r": 5.649371147155762,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 7.794299125671387,
+        "productionMax": 7.794299125671387,
+        "productionCentre": 7.608516693115234
+      },
+      {
+        "h3": "88196ba809fffff",
+        "row": 5557,
+        "col": 44194,
+        "radiance": 13.815463066101074,
+        "r": 8.786965370178223,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 15.13688850402832,
+        "productionMax": 15.13688850402832,
+        "productionCentre": 13.815462112426758
+      },
+      {
+        "h3": "881e1d664bfffff",
+        "row": 6804,
+        "col": 48063,
+        "radiance": 14.419721603393555,
+        "r": 9.066017150878906,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 14.419721603393555,
+        "productionMax": 14.419721603393555,
+        "productionCentre": 14.419721603393555
+      },
+      {
+        "h3": "881e81440dfffff",
+        "row": 7956,
+        "col": 46626,
+        "radiance": 0.6024592518806458,
+        "r": 0.7120124697685242,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 1.344653844833374,
+        "productionMax": 1.344653844833374,
+        "productionCentre": 0.6024594306945801
+      },
+      {
+        "h3": "881f12c935fffff",
+        "row": 5650,
+        "col": 44939,
+        "radiance": 15.17729377746582,
+        "r": 9.410815238952637,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 16.83180046081543,
+        "productionMax": 16.83180046081543,
+        "productionCentre": 15.17729377746582
+      },
+      {
+        "h3": "881f2506ddfffff",
+        "row": 4153,
+        "col": 46071,
+        "radiance": 79.11577606201172,
+        "r": 30.43256378173828,
+        "stored": true,
+        "zone": 8,
+        "shippedRadiance": 109.74991607666016,
+        "productionMax": 109.74991607666016,
+        "productionCentre": 79.11577606201172
+      },
+      {
+        "h3": "881f836e41fffff",
+        "row": 6774,
+        "col": 45138,
+        "radiance": 0.16399334371089935,
+        "r": 0.21275125443935394,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.1639934629201889
+      },
+      {
+        "h3": "882621b25bfffff",
+        "row": 7127,
+        "col": 20740,
+        "radiance": 10.766202926635742,
+        "r": 7.3158979415893555,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 15.570623397827148,
+        "productionMax": 15.570623397827148,
+        "productionCentre": 10.766203880310059
+      },
+      {
+        "h3": "882621b9c9fffff",
+        "row": 7156,
+        "col": 20661,
+        "radiance": 2.5445988178253174,
+        "r": 2.4158661365509033,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 2.5445985794067383,
+        "productionMax": 2.5445985794067383,
+        "productionCentre": 2.5445985794067383
+      },
+      {
+        "h3": "88264620e1fffff",
+        "row": 8719,
+        "col": 21483,
+        "radiance": 21.045639038085938,
+        "r": 11.923637390136719,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 22.84259033203125,
+        "productionMax": 22.84259033203125,
+        "productionCentre": 21.045639038085938
+      },
+      {
+        "h3": "88264930ebfffff",
+        "row": 9673,
+        "col": 22371,
+        "radiance": 24.508724212646484,
+        "r": 13.302193641662598,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 27.37883758544922,
+        "productionMax": 27.37883758544922,
+        "productionCentre": 24.508724212646484
+      },
+      {
+        "h3": "882656188dfffff",
+        "row": 8578,
+        "col": 20505,
+        "radiance": 27.229568481445312,
+        "r": 14.342697143554688,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 35.00031661987305,
+        "productionMax": 35.00031661987305,
+        "productionCentre": 27.229568481445312
+      },
+      {
+        "h3": "88265a16cdfffff",
+        "row": 9446,
+        "col": 20996,
+        "radiance": 0.19642998278141022,
+        "r": 0.25272881984710693,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.19642971456050873
+      },
+      {
+        "h3": "88265cab29fffff",
+        "row": 9131,
+        "col": 21361,
+        "radiance": 0.15579722821712494,
+        "r": 0.20255157351493835,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.15579713881015778
+      },
+      {
+        "h3": "8826644aebfffff",
+        "row": 8020,
+        "col": 22075,
+        "radiance": 31.624853134155273,
+        "r": 15.957131385803223,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 38.8515739440918,
+        "productionMax": 38.8515739440918,
+        "productionCentre": 31.624855041503906
+      },
+      {
+        "h3": "882664518dfffff",
+        "row": 7989,
+        "col": 22110,
+        "radiance": 25.013141632080078,
+        "r": 13.497725486755371,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 25.217973709106445,
+        "productionMax": 25.217973709106445,
+        "productionCentre": 25.013141632080078
+      },
+      {
+        "h3": "8826688e41fffff",
+        "row": 8811,
+        "col": 22577,
+        "radiance": 12.009193420410156,
+        "r": 7.929277420043945,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 12.009193420410156,
+        "productionMax": 12.009193420410156,
+        "productionCentre": 12.009193420410156
+      },
+      {
+        "h3": "8826688e4dfffff",
+        "row": 8809,
+        "col": 22576,
+        "radiance": 8.24715805053711,
+        "r": 6.001159191131592,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 11.803380966186523,
+        "productionMax": 11.803380966186523,
+        "productionCentre": 8.247159004211426
+      },
+      {
+        "h3": "8826722009fffff",
+        "row": 8349,
+        "col": 20974,
+        "radiance": 3.927727222442627,
+        "r": 3.406597375869751,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 4.423717021942139,
+        "productionMax": 4.423717021942139,
+        "productionCentre": 3.927727222442627
+      },
+      {
+        "h3": "882672200dfffff",
+        "row": 8349,
+        "col": 20972,
+        "radiance": 2.2043614387512207,
+        "r": 2.1514065265655518,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 3.0486578941345215,
+        "productionMax": 3.0486578941345215,
+        "productionCentre": 2.2043614387512207
+      },
+      {
+        "h3": "882672201bfffff",
+        "row": 8355,
+        "col": 20981,
+        "radiance": 38.110267639160156,
+        "r": 18.21579360961914,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 48.9110107421875,
+        "productionMax": 48.9110107421875,
+        "productionCentre": 38.110267639160156
+      },
+      {
+        "h3": "882672201dfffff",
+        "row": 8353,
+        "col": 20977,
+        "radiance": 6.454464912414551,
+        "r": 4.990178108215332,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 14.605484008789062,
+        "productionMax": 14.605484008789062,
+        "productionCentre": 6.454464912414551
+      },
+      {
+        "h3": "8826722063fffff",
+        "row": 8349,
+        "col": 20969,
+        "radiance": 1.7494735717773438,
+        "r": 1.780452013015747,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 1.8018625974655151,
+        "productionMax": 1.8018625974655151,
+        "productionCentre": 1.7494736909866333
+      },
+      {
+        "h3": "88267220edfffff",
+        "row": 8358,
+        "col": 20976,
+        "radiance": 1.7442045211791992,
+        "r": 1.7760217189788818,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 2.4640629291534424,
+        "productionMax": 2.4640629291534424,
+        "productionCentre": 1.7442041635513306
+      },
+      {
+        "h3": "8826722335fffff",
+        "row": 8343,
+        "col": 20960,
+        "radiance": 1.1436784267425537,
+        "r": 1.2462384700775146,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 1.3384164571762085,
+        "productionMax": 1.3384164571762085,
+        "productionCentre": 1.1436784267425537
+      },
+      {
+        "h3": "882681ab0dfffff",
+        "row": 8407,
+        "col": 17887,
+        "radiance": 0.38747262954711914,
+        "r": 0.4772220253944397,
+        "stored": true,
+        "zone": 2,
+        "shippedRadiance": 1.0369348526000977,
+        "productionMax": 1.0369348526000977,
+        "productionCentre": 0.3874729573726654
+      },
+      {
+        "h3": "882681b4adfffff",
+        "row": 8401,
+        "col": 17995,
+        "radiance": 31.061323165893555,
+        "r": 15.754286766052246,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 38.5113410949707,
+        "productionMax": 38.5113410949707,
+        "productionCentre": 31.061325073242188
+      },
+      {
+        "h3": "8826838eb7fffff",
+        "row": 8480,
+        "col": 17559,
+        "radiance": 1.0924739837646484,
+        "r": 1.1984145641326904,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 2.300020217895508,
+        "productionMax": 2.300020217895508,
+        "productionCentre": 1.0924744606018066
+      },
+      {
+        "h3": "8826c1ab63fffff",
+        "row": 9548,
+        "col": 19831,
+        "radiance": 9.709515571594238,
+        "r": 6.7772111892700195,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 10.429265022277832,
+        "productionMax": 10.429265022277832,
+        "productionCentre": 9.709515571594238
+      },
+      {
+        "h3": "8826cbc66dfffff",
+        "row": 10181,
+        "col": 19903,
+        "radiance": 52.633827209472656,
+        "r": 22.87551498413086,
+        "stored": true,
+        "zone": 8,
+        "shippedRadiance": 52.633827209472656,
+        "productionMax": 52.633827209472656,
+        "productionCentre": 52.633827209472656
+      },
+      {
+        "h3": "8828122e33fffff",
+        "row": 7920,
+        "col": 14330,
+        "radiance": 0.01635408028960228,
+        "r": 0.02212679572403431,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.016354108229279518
+      },
+      {
+        "h3": "882830a047fffff",
+        "row": 8865,
+        "col": 13751,
+        "radiance": 0.41083335876464844,
+        "r": 0.5035534501075745,
+        "stored": true,
+        "zone": 2,
+        "shippedRadiance": 0.7093763947486877,
+        "productionMax": 0.7093763947486877,
+        "productionCentre": 0.41083353757858276
+      },
+      {
+        "h3": "882830a267fffff",
+        "row": 8876,
+        "col": 13752,
+        "radiance": 1.408980131149292,
+        "r": 1.486825704574585,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 1.4859740734100342,
+        "productionMax": 1.4859740734100342,
+        "productionCentre": 1.4089802503585815
+      },
+      {
+        "h3": "8829899b47fffff",
+        "row": 8659,
+        "col": 14465,
+        "radiance": 8.18919849395752,
+        "r": 5.969580173492432,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 23.285905838012695,
+        "productionMax": 23.285905838012695,
+        "productionCentre": 8.18919849395752
+      },
+      {
+        "h3": "88298d64b5fffff",
+        "row": 8667,
+        "col": 14443,
+        "radiance": 1.0593730211257935,
+        "r": 1.1672370433807373,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 1.0593726634979248,
+        "productionMax": 1.0593726634979248,
+        "productionCentre": 1.0593726634979248
+      },
+      {
+        "h3": "88298d6597fffff",
+        "row": 8665,
+        "col": 14453,
+        "radiance": 1.3199639320373535,
+        "r": 1.4073714017868042,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 1.385920524597168,
+        "productionMax": 1.385920524597168,
+        "productionCentre": 1.3199639320373535
+      },
+      {
+        "h3": "882994c53bfffff",
+        "row": 9345,
+        "col": 16291,
+        "radiance": 0.4702467620372772,
+        "r": 0.5695685744285583,
+        "stored": true,
+        "zone": 2,
+        "shippedRadiance": 0.4702470600605011,
+        "productionMax": 0.4702470600605011,
+        "productionCentre": 0.4702470600605011
+      },
+      {
+        "h3": "882995756dfffff",
+        "row": 9081,
+        "col": 15970,
+        "radiance": 6.629624366760254,
+        "r": 5.092362403869629,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 9.404208183288574,
+        "productionMax": 9.404208183288574,
+        "productionCentre": 6.629624366760254
+      },
+      {
+        "h3": "882996374dfffff",
+        "row": 9121,
+        "col": 16426,
+        "radiance": 2.101861000061035,
+        "r": 2.069683313369751,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 2.101861000061035,
+        "productionMax": 2.101861000061035,
+        "productionCentre": 2.101861000061035
+      },
+      {
+        "h3": "8829a201b5fffff",
+        "row": 9685,
+        "col": 15357,
+        "radiance": 0.005708617623895407,
+        "r": 0.007749608252197504,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.005708606913685799
+      },
+      {
+        "h3": "8829a20509fffff",
+        "row": 9685,
+        "col": 15324,
+        "radiance": 0.010176642797887325,
+        "r": 0.013795562088489532,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.010176792740821838
+      },
+      {
+        "h3": "8829a25681fffff",
+        "row": 9706,
+        "col": 15413,
+        "radiance": 0.0055252970196306705,
+        "r": 0.007501182146370411,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.005525451153516769
+      },
+      {
+        "h3": "8829ab9449fffff",
+        "row": 9186,
+        "col": 14386,
+        "radiance": 32.63954544067383,
+        "r": 16.319528579711914,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 32.63954544067383,
+        "productionMax": 32.63954544067383,
+        "productionCentre": 32.63954544067383
+      },
+      {
+        "h3": "8829ad0a01fffff",
+        "row": 9470,
+        "col": 14228,
+        "radiance": 7.287310600280762,
+        "r": 5.469100475311279,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 7.2873101234436035,
+        "productionMax": 7.2873101234436035,
+        "productionCentre": 7.2873101234436035
+      },
+      {
+        "h3": "8829b2c355fffff",
+        "row": 9659,
+        "col": 16315,
+        "radiance": 1.5761089324951172,
+        "r": 1.6328765153884888,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 3.554347038269043,
+        "productionMax": 3.554347038269043,
+        "productionCentre": 1.5761089324951172
+      },
+      {
+        "h3": "8829b2c35dfffff",
+        "row": 9661,
+        "col": 16314,
+        "radiance": 8.222853660583496,
+        "r": 5.987925052642822,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 12.11928653717041,
+        "productionMax": 12.11928653717041,
+        "productionCentre": 8.222853660583496
+      },
+      {
+        "h3": "8829b2d623fffff",
+        "row": 9674,
+        "col": 16262,
+        "radiance": 0.42321130633354187,
+        "r": 0.5174177289009094,
+        "stored": true,
+        "zone": 2,
+        "shippedRadiance": 0.9863383769989014,
+        "productionMax": 0.9863383769989014,
+        "productionCentre": 0.42321130633354187
+      },
+      {
+        "h3": "882a108ad9fffff",
+        "row": 8133,
+        "col": 25568,
+        "radiance": 6.448331832885742,
+        "r": 4.9865851402282715,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 6.706742286682129,
+        "productionMax": 6.706742286682129,
+        "productionCentre": 6.448331832885742
+      },
+      {
+        "h3": "882a811755fffff",
+        "row": 8675,
+        "col": 24201,
+        "radiance": 0.11387429386377335,
+        "r": 0.14972618222236633,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.11387427151203156
+      },
+      {
+        "h3": "882a8188dbfffff",
+        "row": 8641,
+        "col": 24207,
+        "radiance": 4.582625865936279,
+        "r": 3.8399438858032227,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 10.284152030944824,
+        "productionMax": 10.284152030944824,
+        "productionCentre": 4.582625865936279
+      },
+      {
+        "h3": "882a819957fffff",
+        "row": 8594,
+        "col": 24200,
+        "radiance": 1.5105963945388794,
+        "r": 1.5760917663574219,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 1.5105966329574585,
+        "productionMax": 1.5105966329574585,
+        "productionCentre": 1.5105966329574585
+      },
+      {
+        "h3": "882a81996dfffff",
+        "row": 8587,
+        "col": 24190,
+        "radiance": 2.685062885284424,
+        "r": 2.5222537517547607,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 3.6609880924224854,
+        "productionMax": 3.6609880924224854,
+        "productionCentre": 2.685063123703003
+      },
+      {
+        "h3": "882a838131fffff",
+        "row": 8652,
+        "col": 23883,
+        "radiance": 3.0081279277801514,
+        "r": 2.7614188194274902,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 6.621705532073975,
+        "productionMax": 6.621705532073975,
+        "productionCentre": 3.0081276893615723
+      },
+      {
+        "h3": "882a8408c1fffff",
+        "row": 8277,
+        "col": 24046,
+        "radiance": 10.274887084960938,
+        "r": 7.067538738250732,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 10.50983715057373,
+        "productionMax": 10.50983715057373,
+        "productionCentre": 10.274887084960938
+      },
+      {
+        "h3": "882a856d25fffff",
+        "row": 8565,
+        "col": 24156,
+        "radiance": 0.2767573297023773,
+        "r": 0.3492562472820282,
+        "stored": true,
+        "zone": 2,
+        "shippedRadiance": 0.3212549090385437,
+        "productionMax": 0.3212549090385437,
+        "productionCentre": 0.27675729990005493
+      },
+      {
+        "h3": "882a8a90b5fffff",
+        "row": 9053,
+        "col": 23993,
+        "radiance": 26.693450927734375,
+        "r": 14.140357971191406,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 33.645721435546875,
+        "productionMax": 33.645721435546875,
+        "productionCentre": 26.693450927734375
+      },
+      {
+        "h3": "882a8a9525fffff",
+        "row": 9061,
+        "col": 23994,
+        "radiance": 20.021663665771484,
+        "r": 11.502732276916504,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 20.021663665771484,
+        "productionMax": 20.021663665771484,
+        "productionCentre": 20.021663665771484
+      },
+      {
+        "h3": "882a8c3163fffff",
+        "row": 8941,
+        "col": 24385,
+        "radiance": 0.22864679992198944,
+        "r": 0.2918497323989868,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.22864693403244019
+      },
+      {
+        "h3": "882a8c6865fffff",
+        "row": 8955,
+        "col": 24211,
+        "radiance": 0.2798157334327698,
+        "r": 0.352866530418396,
+        "stored": true,
+        "zone": 2,
+        "shippedRadiance": 0.27981576323509216,
+        "productionMax": 0.27981576323509216,
+        "productionCentre": 0.27981576323509216
+      },
+      {
+        "h3": "882aac06d3fffff",
+        "row": 8463,
+        "col": 25034,
+        "radiance": 54.598079681396484,
+        "r": 23.472209930419922,
+        "stored": true,
+        "zone": 8,
+        "shippedRadiance": 54.66773986816406,
+        "productionMax": 54.66773986816406,
+        "productionCentre": 54.598079681396484
+      },
+      {
+        "h3": "882aac8e33fffff",
+        "row": 8392,
+        "col": 25064,
+        "radiance": 44.7851676940918,
+        "r": 20.416597366333008,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 44.7851676940918,
+        "productionMax": 44.7851676940918,
+        "productionCentre": 44.7851676940918
+      },
+      {
+        "h3": "882aac8eedfffff",
+        "row": 8392,
+        "col": 25066,
+        "radiance": 29.401500701904297,
+        "r": 15.1499662399292,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 39.26382827758789,
+        "productionMax": 39.26382827758789,
+        "productionCentre": 29.401500701904297
+      },
+      {
+        "h3": "882aacb805fffff",
+        "row": 8424,
+        "col": 25077,
+        "radiance": 17.02027702331543,
+        "r": 10.228151321411133,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 17.666494369506836,
+        "productionMax": 17.666494369506836,
+        "productionCentre": 17.020275115966797
+      },
+      {
+        "h3": "882aae208bfffff",
+        "row": 8550,
+        "col": 24678,
+        "radiance": 9.70907211303711,
+        "r": 6.776981353759766,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 10.890920639038086,
+        "productionMax": 10.890920639038086,
+        "productionCentre": 9.70907211303711
+      },
+      {
+        "h3": "882aae20d3fffff",
+        "row": 8551,
+        "col": 24683,
+        "radiance": 17.419851303100586,
+        "r": 10.401652336120605,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 22.49594497680664,
+        "productionMax": 22.49594497680664,
+        "productionCentre": 17.419849395751953
+      },
+      {
+        "h3": "882aaea8d5fffff",
+        "row": 8484,
+        "col": 24722,
+        "radiance": 3.724785327911377,
+        "r": 3.2682275772094727,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 3.724785327911377,
+        "productionMax": 3.724785327911377,
+        "productionCentre": 3.724785327911377
+      },
+      {
+        "h3": "882ab31581fffff",
+        "row": 8100,
+        "col": 23559,
+        "radiance": 20.26063346862793,
+        "r": 11.601551055908203,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 20.26063346862793,
+        "productionMax": 20.26063346862793,
+        "productionCentre": 20.26063346862793
+      },
+      {
+        "h3": "882ab38723fffff",
+        "row": 8041,
+        "col": 23629,
+        "radiance": 40.17729949951172,
+        "r": 18.909475326538086,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 47.097835540771484,
+        "productionMax": 47.097835540771484,
+        "productionCentre": 40.17729949951172
+      },
+      {
+        "h3": "882ad69b05fffff",
+        "row": 9412,
+        "col": 24321,
+        "radiance": 65.2298583984375,
+        "r": 26.59173583984375,
+        "stored": true,
+        "zone": 8,
+        "shippedRadiance": 98.076171875,
+        "productionMax": 98.076171875,
+        "productionCentre": 65.2298583984375
+      },
+      {
+        "h3": "882ad69b21fffff",
+        "row": 9413,
+        "col": 24317,
+        "radiance": 73.43012237548828,
+        "r": 28.888145446777344,
+        "stored": true,
+        "zone": 8,
+        "shippedRadiance": 82.22309112548828,
+        "productionMax": 82.22309112548828,
+        "productionCentre": 73.43012237548828
+      },
+      {
+        "h3": "88382401b9fffff",
+        "row": 9067,
+        "col": 42590,
+        "radiance": 0.21607705950737,
+        "r": 0.2766534686088562,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.21607705950737
+      },
+      {
+        "h3": "88390cccd7fffff",
+        "row": 8403,
+        "col": 42182,
+        "radiance": 4.870906829833984,
+        "r": 4.024961948394775,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 7.427220821380615,
+        "productionMax": 7.427220821380615,
+        "productionCentre": 4.870906352996826
+      },
+      {
+        "h3": "88392c81ebfffff",
+        "row": 7647,
+        "col": 41848,
+        "radiance": 0.5197850465774536,
+        "r": 0.6236270070075989,
+        "stored": true,
+        "zone": 2,
+        "shippedRadiance": 0.5197852253913879,
+        "productionMax": 0.5197852253913879,
+        "productionCentre": 0.5197852253913879
+      },
+      {
+        "h3": "88392cc6edfffff",
+        "row": 7696,
+        "col": 41818,
+        "radiance": 0.8667948246002197,
+        "r": 0.9814296364784241,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 0.9072225093841553,
+        "productionMax": 0.9072225093841553,
+        "productionCentre": 0.8667946457862854
+      },
+      {
+        "h3": "883944343dfffff",
+        "row": 7954,
+        "col": 43815,
+        "radiance": 1.060810923576355,
+        "r": 1.1685956716537476,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 1.0608106851577759,
+        "productionMax": 1.0608106851577759,
+        "productionCentre": 1.0608106851577759
+      },
+      {
+        "h3": "8839447541fffff",
+        "row": 8035,
+        "col": 43714,
+        "radiance": 53.40290069580078,
+        "r": 23.109968185424805,
+        "stored": true,
+        "zone": 8,
+        "shippedRadiance": 76.88824462890625,
+        "productionMax": 76.88824462890625,
+        "productionCentre": 53.40290069580078
+      },
+      {
+        "h3": "8839449569fffff",
+        "row": 7859,
+        "col": 43628,
+        "radiance": 0.7569090127944946,
+        "r": 0.8716602325439453,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 0.820170521736145,
+        "productionMax": 0.820170521736145,
+        "productionCentre": 0.7569087743759155
+      },
+      {
+        "h3": "883975ac63fffff",
+        "row": 7767,
+        "col": 43243,
+        "radiance": 0.08680161833763123,
+        "r": 0.11499901115894318,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.08680178225040436
+      },
+      {
+        "h3": "883c0051e9fffff",
+        "row": 11230,
+        "col": 63751,
+        "radiance": 0.007534178905189037,
+        "r": 0.010221942327916622,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.007534192409366369
+      },
+      {
+        "h3": "884468a0d1fffff",
+        "row": 10605,
+        "col": 20296,
+        "radiance": 2.091939926147461,
+        "r": 2.0617191791534424,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 3.180192470550537,
+        "productionMax": 3.180192470550537,
+        "productionCentre": 2.091939926147461
+      },
+      {
+        "h3": "8844aeb061fffff",
+        "row": 11568,
+        "col": 23943,
+        "radiance": 12.797712326049805,
+        "r": 8.30826473236084,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 12.797712326049805,
+        "productionMax": 12.797712326049805,
+        "productionCentre": 12.797712326049805
+      },
+      {
+        "h3": "8844c120a9fffff",
+        "row": 9821,
+        "col": 22968,
+        "radiance": 47.08222579956055,
+        "r": 21.149444580078125,
+        "stored": true,
+        "zone": 8,
+        "shippedRadiance": 64.29084777832031,
+        "productionMax": 64.29084777832031,
+        "productionCentre": 47.08222579956055
+      },
+      {
+        "h3": "8844dbb4e7fffff",
+        "row": 9328,
+        "col": 23605,
+        "radiance": 2.1898860931396484,
+        "r": 2.1399261951446533,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 2.7271976470947266,
+        "productionMax": 2.7271976470947266,
+        "productionCentre": 2.1898865699768066
+      },
+      {
+        "h3": "8844e43945fffff",
+        "row": 10876,
+        "col": 22747,
+        "radiance": 0.9175543189048767,
+        "r": 1.0311752557754517,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 0.9175546169281006,
+        "productionMax": 0.9175546169281006,
+        "productionCentre": 0.9175546169281006
+      },
+      {
+        "h3": "8844e82481fffff",
+        "row": 9922,
+        "col": 22365,
+        "radiance": 32.146854400634766,
+        "r": 16.144014358520508,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 32.146854400634766,
+        "productionMax": 32.146854400634766,
+        "productionCentre": 32.146854400634766
+      },
+      {
+        "h3": "8844e835d1fffff",
+        "row": 9960,
+        "col": 22366,
+        "radiance": 168.26512145996094,
+        "r": 51.39051055908203,
+        "stored": true,
+        "zone": 9,
+        "shippedRadiance": 168.26512145996094,
+        "productionMax": 168.26512145996094,
+        "productionCentre": 168.26512145996094
+      },
+      {
+        "h3": "8844e835d3fffff",
+        "row": 9958,
+        "col": 22365,
+        "radiance": 149.30459594726562,
+        "r": 47.31227493286133,
+        "stored": true,
+        "zone": 9,
+        "shippedRadiance": 153.36337280273438,
+        "productionMax": 153.36337280273438,
+        "productionCentre": 149.30459594726562
+      },
+      {
+        "h3": "8844ec6d47fffff",
+        "row": 10191,
+        "col": 22476,
+        "radiance": 4.735073089599609,
+        "r": 3.9381906986236572,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 4.735073089599609,
+        "productionMax": 4.735073089599609,
+        "productionCentre": 4.735073089599609
+      },
+      {
+        "h3": "8848058583fffff",
+        "row": 12313,
+        "col": 16873,
+        "radiance": 1.1415635347366333,
+        "r": 1.2442727088928223,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 3.426797866821289,
+        "productionMax": 3.426797866821289,
+        "productionCentre": 1.1415634155273438
+      },
+      {
+        "h3": "8848059461fffff",
+        "row": 12373,
+        "col": 16871,
+        "radiance": 0.18727637827396393,
+        "r": 0.24150867760181427,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.18727648258209229
+      },
+      {
+        "h3": "884805b453fffff",
+        "row": 12286,
+        "col": 16786,
+        "radiance": 8.595158576965332,
+        "r": 6.1893792152404785,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 8.595158576965332,
+        "productionMax": 8.595158576965332,
+        "productionCentre": 8.595158576965332
+      },
+      {
+        "h3": "884805b4e9fffff",
+        "row": 12279,
+        "col": 16788,
+        "radiance": 0.07071208953857422,
+        "r": 0.09411760419607162,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.5106393098831177,
+        "productionMax": 0.5106393098831177,
+        "productionCentre": 0.07071229815483093
+      },
+      {
+        "h3": "884805b68bfffff",
+        "row": 12288,
+        "col": 16775,
+        "radiance": 4.489193916320801,
+        "r": 3.779264450073242,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 6.625744342803955,
+        "productionMax": 6.625744342803955,
+        "productionCentre": 4.489193916320801
+      },
+      {
+        "h3": "8848232229fffff",
+        "row": 12464,
+        "col": 16860,
+        "radiance": 1.8595983982086182,
+        "r": 1.8723033666610718,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 2.846104145050049,
+        "productionMax": 2.846104145050049,
+        "productionCentre": 1.8595980405807495
+      },
+      {
+        "h3": "8848232c35fffff",
+        "row": 12404,
+        "col": 16867,
+        "radiance": 0.25182491540908813,
+        "r": 0.3196530342102051,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.2518249750137329,
+        "productionMax": 0.2518249750137329,
+        "productionCentre": 0.2518249750137329
+      },
+      {
+        "h3": "88482a8f5dfffff",
+        "row": 12174,
+        "col": 16652,
+        "radiance": 0.06733515858650208,
+        "r": 0.08971114456653595,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.0673353299498558
+      },
+      {
+        "h3": "88482a99bdfffff",
+        "row": 12202,
+        "col": 16689,
+        "radiance": 0.7170489430427551,
+        "r": 0.8310907483100891,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 0.7170490622520447,
+        "productionMax": 0.7170490622520447,
+        "productionCentre": 0.7170490622520447
+      },
+      {
+        "h3": "88482ab711fffff",
+        "row": 12143,
+        "col": 16537,
+        "radiance": 0.38153839111328125,
+        "r": 0.4704979956150055,
+        "stored": true,
+        "zone": 2,
+        "shippedRadiance": 0.41610878705978394,
+        "productionMax": 0.41610878705978394,
+        "productionCentre": 0.3815385699272156
+      },
+      {
+        "h3": "88482ab927fffff",
+        "row": 12129,
+        "col": 16631,
+        "radiance": 0.39725324511528015,
+        "r": 0.4882730543613434,
+        "stored": true,
+        "zone": 2,
+        "shippedRadiance": 0.583935558795929,
+        "productionMax": 0.583935558795929,
+        "productionCentre": 0.3972530961036682
+      },
+      {
+        "h3": "88482ac623fffff",
+        "row": 12171,
+        "col": 16721,
+        "radiance": 1.6740442514419556,
+        "r": 1.7167075872421265,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 1.6740443706512451,
+        "productionMax": 1.6740443706512451,
+        "productionCentre": 1.6740443706512451
+      },
+      {
+        "h3": "88482ad011fffff",
+        "row": 12220,
+        "col": 16753,
+        "radiance": 1.1537551879882812,
+        "r": 1.2555934190750122,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 1.1537553071975708,
+        "productionMax": 1.1537553071975708,
+        "productionCentre": 1.1537553071975708
+      },
+      {
+        "h3": "88482ad29bfffff",
+        "row": 12223,
+        "col": 16734,
+        "radiance": 12.443326950073242,
+        "r": 8.138851165771484,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 35.052337646484375,
+        "productionMax": 35.052337646484375,
+        "productionCentre": 12.443326950073242
+      },
+      {
+        "h3": "88482ad329fffff",
+        "row": 12235,
+        "col": 16773,
+        "radiance": 0.411577045917511,
+        "r": 0.5043880939483643,
+        "stored": true,
+        "zone": 2,
+        "shippedRadiance": 0.4115770757198334,
+        "productionMax": 0.4115770757198334,
+        "productionCentre": 0.4115770757198334
+      },
+      {
+        "h3": "88482ad66bfffff",
+        "row": 12219,
+        "col": 16718,
+        "radiance": 36.5828971862793,
+        "r": 17.695560455322266,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 36.5828971862793,
+        "productionMax": 36.5828971862793,
+        "productionCentre": 36.5828971862793
+      },
+      {
+        "h3": "88482e4909fffff",
+        "row": 12348,
+        "col": 16844,
+        "radiance": 0.06532756984233856,
+        "r": 0.08708751946687698,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.06532740592956543
+      },
+      {
+        "h3": "88482e4a9bfffff",
+        "row": 12347,
+        "col": 16805,
+        "radiance": 0.022274114191532135,
+        "r": 0.030081002041697502,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.022274211049079895
+      },
+      {
+        "h3": "88482e6db5fffff",
+        "row": 12222,
+        "col": 16728,
+        "radiance": 34.1514778137207,
+        "r": 16.852998733520508,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 50.352943420410156,
+        "productionMax": 50.352943420410156,
+        "productionCentre": 34.1514778137207
+      },
+      {
+        "h3": "88482e7905fffff",
+        "row": 12302,
+        "col": 16773,
+        "radiance": 2.1770715713500977,
+        "r": 2.129746675491333,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 2.1770713329315186,
+        "productionMax": 2.1770713329315186,
+        "productionCentre": 2.1770713329315186
+      },
+      {
+        "h3": "88482e7b21fffff",
+        "row": 12313,
+        "col": 16770,
+        "radiance": 0.045373059809207916,
+        "r": 0.060845404863357544,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.045373111963272095
+      },
+      {
+        "h3": "88482eca4bfffff",
+        "row": 12468,
+        "col": 16777,
+        "radiance": 0.35531336069107056,
+        "r": 0.4406071603298187,
+        "stored": true,
+        "zone": 2,
+        "shippedRadiance": 0.3553134500980377,
+        "productionMax": 0.3553134500980377,
+        "productionCentre": 0.3553134500980377
+      },
+      {
+        "h3": "88482ecd47fffff",
+        "row": 12427,
+        "col": 16766,
+        "radiance": 0.061547741293907166,
+        "r": 0.08213973045349121,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.5791194438934326,
+        "productionMax": 0.5791194438934326,
+        "productionCentre": 0.06154773756861687
+      },
+      {
+        "h3": "884859c413fffff",
+        "row": 10309,
+        "col": 15380,
+        "radiance": 0.004240988753736019,
+        "r": 0.005759946070611477,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.004240330308675766
+      },
+      {
+        "h3": "884859c417fffff",
+        "row": 10308,
+        "col": 15383,
+        "radiance": 0.004240988753736019,
+        "r": 0.005759946070611477,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.004240330308675766
+      },
+      {
+        "h3": "884859c41bfffff",
+        "row": 10311,
+        "col": 15380,
+        "radiance": 0.004240988753736019,
+        "r": 0.005759946070611477,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.004240330308675766
+      },
+      {
+        "h3": "884859c4cdfffff",
+        "row": 10309,
+        "col": 15378,
+        "radiance": 0.004240988753736019,
+        "r": 0.005759946070611477,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.004240330308675766
+      },
+      {
+        "h3": "88487242c3fffff",
+        "row": 11506,
+        "col": 16264,
+        "radiance": 0.657272219657898,
+        "r": 0.7694429159164429,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 0.6572723388671875,
+        "productionMax": 0.6572723388671875,
+        "productionCentre": 0.6572723388671875
+      },
+      {
+        "h3": "8848724525fffff",
+        "row": 11473,
+        "col": 16269,
+        "radiance": 0.07047995924949646,
+        "r": 0.09381496906280518,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.07047995179891586
+      },
+      {
+        "h3": "88487279d7fffff",
+        "row": 11425,
+        "col": 16247,
+        "radiance": 0.8176360130310059,
+        "r": 0.9326860308647156,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 0.8360260128974915,
+        "productionMax": 0.8360260128974915,
+        "productionCentre": 0.8176359534263611
+      },
+      {
+        "h3": "8848984263fffff",
+        "row": 10646,
+        "col": 19708,
+        "radiance": 8.262105941772461,
+        "r": 6.0092926025390625,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 14.666869163513184,
+        "productionMax": 14.666869163513184,
+        "productionCentre": 8.262104988098145
+      },
+      {
+        "h3": "88489842c5fffff",
+        "row": 10637,
+        "col": 19696,
+        "radiance": 10.764785766601562,
+        "r": 7.315186500549316,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 10.764785766601562,
+        "productionMax": 10.764785766601562,
+        "productionCentre": 10.764785766601562
+      },
+      {
+        "h3": "884898cb1dfffff",
+        "row": 10720,
+        "col": 19706,
+        "radiance": 8.012836456298828,
+        "r": 5.873072147369385,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 8.34583854675293,
+        "productionMax": 8.34583854675293,
+        "productionCentre": 8.012836456298828
+      },
+      {
+        "h3": "884898d1e3fffff",
+        "row": 10751,
+        "col": 19663,
+        "radiance": 4.455090045928955,
+        "r": 3.7570252418518066,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 5.850305557250977,
+        "productionMax": 5.850305557250977,
+        "productionCentre": 4.455087661743164
+      },
+      {
+        "h3": "884898da19fffff",
+        "row": 10760,
+        "col": 19680,
+        "radiance": 7.487306118011475,
+        "r": 5.58161735534668,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 7.593537330627441,
+        "productionMax": 7.593537330627441,
+        "productionCentre": 7.4873046875
+      },
+      {
+        "h3": "88489c00dbfffff",
+        "row": 10900,
+        "col": 19533,
+        "radiance": 66.31748962402344,
+        "r": 26.90138053894043,
+        "stored": true,
+        "zone": 8,
+        "shippedRadiance": 83.79039764404297,
+        "productionMax": 83.79039764404297,
+        "productionCentre": 66.31748962402344
+      },
+      {
+        "h3": "88489c0123fffff",
+        "row": 10905,
+        "col": 19572,
+        "radiance": 23.68133544921875,
+        "r": 12.978706359863281,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 27.777624130249023,
+        "productionMax": 27.777624130249023,
+        "productionCentre": 23.68133544921875
+      },
+      {
+        "h3": "88489c3987fffff",
+        "row": 10831,
+        "col": 19529,
+        "radiance": 2.082002639770508,
+        "r": 2.05373215675354,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 2.2063355445861816,
+        "productionMax": 2.2063355445861816,
+        "productionCentre": 2.082002639770508
+      },
+      {
+        "h3": "8848d8b025fffff",
+        "row": 9533,
+        "col": 17587,
+        "radiance": 6.727048397064209,
+        "r": 5.1488494873046875,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 7.320542335510254,
+        "productionMax": 7.320542335510254,
+        "productionCentre": 6.727048397064209
+      },
+      {
+        "h3": "8848e87b09fffff",
+        "row": 10197,
+        "col": 16586,
+        "radiance": 3.8919105529785156,
+        "r": 3.38232684135437,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 3.891911029815674,
+        "productionMax": 3.891911029815674,
+        "productionCentre": 3.891911029815674
+      },
+      {
+        "h3": "8848e87b3dfffff",
+        "row": 10191,
+        "col": 16588,
+        "radiance": 4.51279354095459,
+        "r": 3.7946252822875977,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 4.517697811126709,
+        "productionMax": 4.517697811126709,
+        "productionCentre": 4.512794017791748
+      },
+      {
+        "h3": "8848e885e9fffff",
+        "row": 10329,
+        "col": 16416,
+        "radiance": 0.019321013242006302,
+        "r": 0.02611681818962097,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.019320666790008545
+      },
+      {
+        "h3": "8848e8cb15fffff",
+        "row": 10332,
+        "col": 16618,
+        "radiance": 4.378287315368652,
+        "r": 3.706761598587036,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 4.742279529571533,
+        "productionMax": 4.742279529571533,
+        "productionCentre": 4.3782877922058105
+      },
+      {
+        "h3": "8848eab63bfffff",
+        "row": 10174,
+        "col": 16608,
+        "radiance": 1.007110357284546,
+        "r": 1.1175761222839355,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 3.623711109161377,
+        "productionMax": 3.623711109161377,
+        "productionCentre": 1.0071102380752563
+      },
+      {
+        "h3": "8848eab711fffff",
+        "row": 10174,
+        "col": 16623,
+        "radiance": 0.9066264629364014,
+        "r": 1.0205144882202148,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 0.9730442762374878,
+        "productionMax": 0.9730442762374878,
+        "productionCentre": 0.9066263437271118
+      },
+      {
+        "h3": "8848eb1439fffff",
+        "row": 9999,
+        "col": 16459,
+        "radiance": 3.222252368927002,
+        "r": 2.916051149368286,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 5.000281810760498,
+        "productionMax": 5.000281810760498,
+        "productionCentre": 3.222252130508423
+      },
+      {
+        "h3": "8848eb14ebfffff",
+        "row": 9994,
+        "col": 16451,
+        "radiance": 13.052360534667969,
+        "r": 8.429106712341309,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 18.32598304748535,
+        "productionMax": 18.32598304748535,
+        "productionCentre": 13.052359580993652
+      },
+      {
+        "h3": "8848eb1737fffff",
+        "row": 10006,
+        "col": 16472,
+        "radiance": 2.160360336303711,
+        "r": 2.116448163986206,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 2.160360336303711,
+        "productionMax": 2.160360336303711,
+        "productionCentre": 2.160360336303711
+      },
+      {
+        "h3": "8848eb5087fffff",
+        "row": 9993,
+        "col": 16615,
+        "radiance": 2.367788314819336,
+        "r": 2.2796871662139893,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 2.382169008255005,
+        "productionMax": 2.382169008255005,
+        "productionCentre": 2.367788553237915
+      },
+      {
+        "h3": "8848ee2685fffff",
+        "row": 10307,
+        "col": 16637,
+        "radiance": 3.1203925609588623,
+        "r": 2.8428571224212646,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 3.4654805660247803,
+        "productionMax": 3.4654805660247803,
+        "productionCentre": 3.1203932762145996
+      },
+      {
+        "h3": "887a6e431bfffff",
+        "row": 18301,
+        "col": 52054,
+        "radiance": 55.922054290771484,
+        "r": 23.87056541442871,
+        "stored": true,
+        "zone": 8,
+        "shippedRadiance": 62.01000213623047,
+        "productionMax": 62.01000213623047,
+        "productionCentre": 55.922054290771484
+      },
+      {
+        "h3": "889d46b5a9fffff",
+        "row": 23374,
+        "col": 77531,
+        "radiance": 2.888796329498291,
+        "r": 2.673933744430542,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 7.664900779724121,
+        "productionMax": 7.664900779724121,
+        "productionCentre": 2.888796091079712
+      },
+      {
+        "h3": "889d46b5adfffff",
+        "row": 23372,
+        "col": 77532,
+        "radiance": 3.449946641921997,
+        "r": 3.0773916244506836,
+        "stored": true,
+        "zone": 5,
+        "shippedRadiance": 5.405935764312744,
+        "productionMax": 5.405935764312744,
+        "productionCentre": 3.449946641921997
+      },
+      {
+        "h3": "88a630c1a1fffff",
+        "row": 23918,
+        "col": 70842,
+        "radiance": 2.5915322112268768e-05,
+        "r": 3.524454587022774e-05,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 2.5910027034115046e-05
+      },
+      {
+        "h3": "88ad36d43dfffff",
+        "row": 26188,
+        "col": 47719,
+        "radiance": 27.584787368774414,
+        "r": 14.476073265075684,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 30.58042335510254,
+        "productionMax": 30.58042335510254,
+        "productionCentre": 27.584787368774414
+      },
+      {
+        "h3": "88b2014301fffff",
+        "row": 24569,
+        "col": 26321,
+        "radiance": 68.03759002685547,
+        "r": 27.3878173828125,
+        "stored": true,
+        "zone": 8,
+        "shippedRadiance": 68.03759002685547,
+        "productionMax": 68.03759002685547,
+        "productionCentre": 68.03759002685547
+      },
+      {
+        "h3": "88b2014307fffff",
+        "row": 24571,
+        "col": 26320,
+        "radiance": 67.61671447753906,
+        "r": 27.2691593170166,
+        "stored": true,
+        "zone": 8,
+        "shippedRadiance": 70.01832580566406,
+        "productionMax": 70.01832580566406,
+        "productionCentre": 67.61671447753906
+      },
+      {
+        "h3": "88b885b0c1fffff",
+        "row": 23898,
+        "col": 75155,
+        "radiance": 0.0003447981725912541,
+        "r": 0.000468873797217384,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.00034482538467273116
+      },
+      {
+        "h3": "88b8e19a91fffff",
+        "row": 24441,
+        "col": 73358,
+        "radiance": 0.0,
+        "r": 0.0,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.0
+      },
+      {
+        "h3": "88b989dad3fffff",
+        "row": 24962,
+        "col": 75541,
+        "radiance": 9.649903297424316,
+        "r": 6.746303081512451,
+        "stored": true,
+        "zone": 6,
+        "shippedRadiance": 14.18769645690918,
+        "productionMax": 14.18769645690918,
+        "productionCentre": 9.649903297424316
+      },
+      {
+        "h3": "88be632dddfffff",
+        "row": 27048,
+        "col": 77754,
+        "radiance": 0.1525483876466751,
+        "r": 0.19849726557731628,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.2797650992870331,
+        "productionMax": 0.2797650992870331,
+        "productionCentre": 0.15254858136177063
+      },
+      {
+        "h3": "88be88a627fffff",
+        "row": 24391,
+        "col": 79886,
+        "radiance": 0.9046512842178345,
+        "r": 1.0185847282409668,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 1.4026433229446411,
+        "productionMax": 1.4026433229446411,
+        "productionCentre": 0.9046515226364136
+      },
+      {
+        "h3": "88be89d24dfffff",
+        "row": 24412,
+        "col": 79848,
+        "radiance": 0.05390692502260208,
+        "r": 0.07210523635149002,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.05390702560544014
+      },
+      {
+        "h3": "88be89d26dfffff",
+        "row": 24406,
+        "col": 79850,
+        "radiance": 0.05150914192199707,
+        "r": 0.06894717365503311,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.051509369164705276
+      },
+      {
+        "h3": "88be89d31dfffff",
+        "row": 24397,
+        "col": 79848,
+        "radiance": 0.05150914192199707,
+        "r": 0.06894717365503311,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.051509369164705276
+      },
+      {
+        "h3": "88be8d68c7fffff",
+        "row": 24423,
+        "col": 79852,
+        "radiance": 0.059906989336013794,
+        "r": 0.07998867332935333,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.059907231479883194
+      },
+      {
+        "h3": "88be8d68c9fffff",
+        "row": 24427,
+        "col": 79854,
+        "radiance": 0.059906989336013794,
+        "r": 0.07998867332935333,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.059907231479883194
+      },
+      {
+        "h3": "88be8d6935fffff",
+        "row": 24404,
+        "col": 79872,
+        "radiance": 0.16980521380901337,
+        "r": 0.21995943784713745,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.16980543732643127
+      },
+      {
+        "h3": "88be8d69adfffff",
+        "row": 24404,
+        "col": 79863,
+        "radiance": 0.08982943743467331,
+        "r": 0.11890800297260284,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.08982957899570465
+      },
+      {
+        "h3": "88be8d6b17fffff",
+        "row": 24423,
+        "col": 79875,
+        "radiance": 0.1644880622625351,
+        "r": 0.2133656144142151,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.16448819637298584
+      },
+      {
+        "h3": "88be8d6b61fffff",
+        "row": 24423,
+        "col": 79888,
+        "radiance": 1.4873074293136597,
+        "r": 1.5557633638381958,
+        "stored": true,
+        "zone": 4,
+        "shippedRadiance": 1.4873075485229492,
+        "productionMax": 1.4873075485229492,
+        "productionCentre": 1.4873075485229492
+      },
+      {
+        "h3": "88be8d6b67fffff",
+        "row": 24421,
+        "col": 79887,
+        "radiance": 1.097326397895813,
+        "r": 1.2029675245285034,
+        "stored": true,
+        "zone": 3,
+        "shippedRadiance": 1.0973265171051025,
+        "productionMax": 1.0973265171051025,
+        "productionCentre": 1.0973265171051025
+      },
+      {
+        "h3": "88c2d00563fffff",
+        "row": 25976,
+        "col": 30151,
+        "radiance": 20.63232421875,
+        "r": 11.754531860351562,
+        "stored": true,
+        "zone": 7,
+        "shippedRadiance": 20.63232421875,
+        "productionMax": 20.63232421875,
+        "productionCentre": 20.63232421875
+      },
+      {
+        "h3": "88c308b139fffff",
+        "row": 27795,
+        "col": 28081,
+        "radiance": 76.15914916992188,
+        "r": 29.634014129638672,
+        "stored": true,
+        "zone": 8,
+        "shippedRadiance": 86.16973876953125,
+        "productionMax": 86.16973876953125,
+        "productionCentre": 76.15914916992188
+      },
+      {
+        "h3": "88c9804899fffff",
+        "row": 26398,
+        "col": 71213,
+        "radiance": 0.00042512762593105435,
+        "r": 0.0005780949722975492,
+        "stored": false,
+        "zone": 1,
+        "shippedRadiance": 0.0,
+        "productionMax": 0.0,
+        "productionCentre": 0.0004250802448950708
+      }
+    ]
+  }
+}

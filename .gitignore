@@ -136,6 +136,7 @@ docs/data/zones/*
 !docs/data/zones/calibration-report.json
 !docs/data/zones/comparator-benchmark.json
 !docs/data/zones/build-pilot.json
+!docs/data/zones/fallback-centre-evaluation.json
 !docs/data/zones/d1-r2-comparison.json
 !docs/data/zones/recheck-25.json
 !docs/data/zones/rehearsal.json
