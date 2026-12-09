@@ -8,19 +8,11 @@ import '../models/zone_data.dart';
 import '../models/zone_release.dart';
 import '../models/zone_unavailable.dart';
 
-/// Service for fetching zone data from remote Cloudflare R2/Worker API.
+/// Reads legacy and schema-2 zones from the Cloudflare R2/Worker service.
 ///
-/// This service makes HTTP requests to retrieve light pollution data
-/// for specific H3 indices from the cloud-hosted zones.db.
-///
-/// **Architecture:**
-/// - Cloudflare Worker handles binary search in zones.db
-/// - Returns JSON with bortle, ratio, sqm values
-/// - A cell absent from the table is implicit Zone 1 (a dark site), because the
-///   validated global table stores only lit cells; see
-///   `website/content/zone-scale.mdx` (edge cases) and `docs/runtime-contracts.md`
-///   (Zone failure semantics)
-/// - Failures throw [ZoneUnavailable] with their own reason and none of them yields Zone 1
+/// Schema-2 release identity and failure reasons follow
+/// `docs/data/zones/schema-2-contract.json`. The legacy route can still use
+/// D1. Only a confirmed implicit response represents sparse darkness.
 class RemoteZoneService {
   RemoteZoneService({
     String? baseUrl,
@@ -45,7 +37,7 @@ class RemoteZoneService {
 
   /// Zone 1 as an absent cell is served: ratio 0 and the natural sky brightness.
   static const ZoneData _implicitZoneOne =
-      ZoneData(astrZone: 1, ratio: 0, sqm: AstrZoneScale.referenceSqm);
+      ZoneData(astrZone: 1, radiance: 0, sqm: AstrZoneScale.referenceSqm);
 
   /// Zone for [h3Index]. An absent cell is implicit Zone 1 (owner decision of
   /// 2026-11-07): the Worker answers it with 200 and `implicit: true`, and the
@@ -61,6 +53,9 @@ class RemoteZoneService {
     try {
       final http.Response response = await _client.get(uri).timeout(_timeout);
       if (response.statusCode == 404) {
+        if (_responseReason(response.body, hex) == 'outside_coverage') {
+          throw const ZoneUnavailable(ZoneFailureReason.outsideCoverage);
+        }
         if (_isAbsentCellAnswer(response.body, hex)) return _implicitZoneOne;
         throw const ZoneUnavailable(ZoneFailureReason.unavailable);
       }
@@ -85,7 +80,7 @@ class RemoteZoneService {
         throw const ZoneUnavailable(ZoneFailureReason.invalidResponse);
       }
       final ZoneData data = ZoneData(
-        astrZone: zone.toInt(), ratio: ratio.toDouble(), sqm: sqm.toDouble(),
+        astrZone: zone.toInt(), radiance: ratio.toDouble(), sqm: sqm.toDouble(),
       );
       if (!data.isValid) {
         throw const ZoneUnavailable(ZoneFailureReason.invalidResponse);
@@ -94,7 +89,7 @@ class RemoteZoneService {
       if (decoded['implicit'] == true && data.astrZone != 1) {
         throw const ZoneUnavailable(ZoneFailureReason.invalidResponse);
       }
-      return data;
+      return data.copyWith(implicit: decoded['implicit'] == true);
     } on ZoneUnavailable {
       rethrow;
     } on TimeoutException {
@@ -117,49 +112,62 @@ class RemoteZoneService {
     const ZoneUnavailable invalid = ZoneUnavailable(ZoneFailureReason.invalidResponse);
     try {
       final http.Response response = await _client.get(uri).timeout(_timeout);
-      if (response.statusCode == 429) {
-        throw const ZoneUnavailable(ZoneFailureReason.rateLimited);
-      }
       if (response.statusCode != 200) {
-        throw const ZoneUnavailable(ZoneFailureReason.unavailable);
+        final String? reason = _responseReason(response.body, hex);
+        throw ZoneUnavailable(switch ((response.statusCode, reason)) {
+          (400, _) => ZoneFailureReason.invalidResponse,
+          (409, 'release_unavailable') => ZoneFailureReason.releaseUnavailable,
+          (429, _) => ZoneFailureReason.rateLimited,
+          (503, 'release_corrupt') => ZoneFailureReason.releaseCorrupt,
+          _ => ZoneFailureReason.unavailable,
+        });
       }
       final Object? decoded = jsonDecode(response.body);
       if (decoded is! Map<String, dynamic>) throw invalid;
       final Object? id = decoded['release'];
       final Object? model = decoded['modelVersion'];
+      if (decoded['h3'] != hex ||
+          id is! String || id.isEmpty || (release != null && release != id) ||
+          decoded['schemaVersion'] != 2 ||
+          model is! String || !ZoneRelease.supportedModels.contains(model)) {
+        throw invalid;
+      }
+      const Set<String> dataFields = <String>{'zone', 'r', 'radiance', 'sqm'};
+      if (!dataFields.every(decoded.containsKey)) throw invalid;
+      final ZoneRelease identity = ZoneRelease(
+        id: id, schemaVersion: 2, modelVersion: model,
+      );
+      if (decoded['coverage'] == 'outside') {
+        if (decoded['implicit'] != false ||
+            !dataFields.every((String key) => decoded[key] == null)) throw invalid;
+        throw const ZoneUnavailable(ZoneFailureReason.outsideCoverage);
+      }
       final Object? zone = decoded['zone'];
       final Object? radiance = decoded['radiance'];
       final Object? r = decoded['r'];
       final Object? sqm = decoded['sqm'];
-      if (decoded['h3'] != hex ||
-          id is! String ||
-          id.isEmpty ||
-          (release != null && release != id) ||
-          decoded['schemaVersion'] != 2 ||
-          model is! String ||
-          !ZoneRelease.supportedModels.contains(model) ||
-          decoded['coverage'] != 'inside' ||
-          decoded['implicit'] != false ||
-          zone is! int ||
-          radiance is! num ||
-          !radiance.isFinite ||
-          radiance < 0 ||
-          r is! num ||
-          !r.isFinite ||
-          r < 0 ||
-          sqm is! num ||
-          !sqm.isFinite) {
+      if (decoded['coverage'] != 'inside' || zone is! int ||
+          zone < 1 || zone > identity.maxZone) throw invalid;
+      if (decoded['implicit'] == true) {
+        if (zone != 1 || radiance != null || r != null || sqm != null ||
+            decoded['rUpperBound'] != identity.implicitUpperBound) throw invalid;
+        return ZoneData(
+          astrZone: zone, radiance: null, sqm: null, release: identity,
+          implicit: true, rUpperBound: identity.implicitUpperBound,
+        );
+      }
+      if (decoded['implicit'] != false ||
+          radiance is! num || !radiance.isFinite || radiance < 0 ||
+          sqm is! num || !sqm.isFinite || sqm <= 0 ||
+          (identity.hasStoredRatio
+              ? (r is! num || !r.isFinite || r < 0 ||
+                 identity.zoneForSerializedRatio(r.toDouble()) != zone)
+              : r != null)) {
         throw invalid;
       }
-      final ZoneRelease identity =
-          ZoneRelease(id: id, schemaVersion: 2, modelVersion: model);
-      if (zone < 1 || zone > identity.maxZone) throw invalid;
       return ZoneData(
-        astrZone: zone,
-        ratio: radiance.toDouble(),
-        sqm: sqm.toDouble(),
-        r: r.toDouble(),
-        release: identity,
+        astrZone: zone, radiance: radiance.toDouble(), sqm: sqm.toDouble(),
+        r: (r as num?)?.toDouble(), release: identity,
       );
     } on TimeoutException {
       throw const ZoneUnavailable(ZoneFailureReason.timeout);
@@ -170,16 +178,20 @@ class RemoteZoneService {
     }
   }
 
-  /// True only for the Worker's own absent-cell body for the requested [hex].
-  static bool _isAbsentCellAnswer(String body, String hex) {
+  static bool _isAbsentCellAnswer(String body, String hex) =>
+      _responseReason(body, hex) == _absentCellReason;
+
+  static String? _responseReason(String body, String hex) {
     try {
       final Object? decoded = jsonDecode(body);
-      return decoded is Map<String, dynamic> &&
-          decoded['reason'] == _absentCellReason &&
-          decoded['h3'] == hex;
+      if (decoded is Map<String, dynamic> && decoded['h3'] == hex) {
+        final Object? reason = decoded['reason'];
+        return reason is String ? reason : null;
+      }
     } on FormatException {
-      return false;
+      return null;
     }
+    return null;
   }
 
   /// Batch fetch zone data for multiple H3 indices.

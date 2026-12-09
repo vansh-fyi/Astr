@@ -1,15 +1,16 @@
+import { cellToLatLng, getResolution, isValidCell } from 'h3-js';
+import { buildBundledReleases } from './releases/index.js';
 import zoneContract from '../docs/data/zones/schema-2-contract.json' with { type: 'json' };
 
 /**
  * Cloudflare Worker for ASTR Zone API
  * 
- * Serves zone data from Cloudflare D1 (SQLite) database.
- * Fallback zones.db download served from R2 for offline mode.
+ * Serves versioned zone releases from R2. The bare zone route can still use D1.
+ * The legacy offline download is pinned to the compatible ASTR v1 object.
  * 
  * API:
  *   GET /zone/{h3_index_hex}  → { bortle, ratio, sqm } or missing coverage
- *   GET /health               → { status: "ok" } (reads one row)
- *   GET /stats                → { records, backend } (reads one meta row)
+ *   GET /health, /stats      → active release and bundled metadata (no storage reads)
  *   GET /download             → streams zones.db from R2 (for offline mode)
  * 
  * wrangler.toml bindings:
@@ -93,14 +94,47 @@ function floorIndex(count, keyAt, target) {
     return lo - 1;
 }
 
-async function handleReleaseLookup(hex, id, releases, env) {
+function validateCell(hex) {
+    return /^[0-9a-f]{15}$/.test(hex) && isValidCell(hex) && getResolution(hex) === 8;
+}
+
+function inCoverage(release, hex) {
+    const { rule, latMin, latMax } = release?.coverage ?? {};
+    if (rule !== 'H3 cell centre latitude' || !Number.isFinite(latMin) ||
+        !Number.isFinite(latMax) || latMin > latMax) return null;
+    const [latitude] = cellToLatLng(hex);
+    return latitude >= latMin && latitude <= latMax;
+}
+
+const DEFAULT_ACTIVE = 'legacy-unversioned';
+const cacheHeaders = { 'Cache-Control': `public, max-age=${CACHE_TTL}` };
+
+function legacyImplicit(hex) {
+    return jsonResponse({ ...IMPLICIT_ZONE, h3: hex, implicit: true }, 200, cacheHeaders);
+}
+
+async function handleReleaseLookup(hex, requested, releases, env, legacy = false) {
     const error = (reason, status) => jsonResponse({ reason, h3: hex }, status);
+    const id = requested ?? env.ACTIVE_RELEASE ?? DEFAULT_ACTIVE;
     const release = Object.hasOwn(releases, id) ? releases[id] : null;
-    if (!release) return error('release_unavailable', 409);
+    if (!release) return error('release_unavailable', requested == null ? 503 : 409);
     if (!release.etag) return error('release_unverified', 503);
+    const identity = { h3: hex, release: id, schemaVersion: 2, modelVersion: release.modelVersion };
+    const covered = inCoverage(release, hex);
+    if (covered === null) return error('release_unverified', 503);
+    if (!covered) {
+        return legacy ? error('outside_coverage', 404) : jsonResponse({
+            ...identity, coverage: 'outside', zone: null, implicit: false, radiance: null, r: null, sqm: null,
+        });
+    }
+    const profile = zoneContract.models[release.modelVersion];
+    const implicit = () => legacy ? legacyImplicit(hex) : jsonResponse({
+        ...identity, coverage: 'inside', zone: 1, implicit: true, radiance: null, r: null, sqm: null,
+        rUpperBound: profile.implicitUpperBound,
+    }, 200, cacheHeaders);
     const key = BigInt(`0x${hex}`);
     const block = floorIndex(release.keys.length, index => release.keys[index], key);
-    if (block < 0) return error('not_implemented', 503);
+    if (block < 0) return implicit();
     const first = block * blockRecords;
     const count = Math.min(blockRecords, release.count - first);
     const length = count * recordBytes;
@@ -122,23 +156,30 @@ async function handleReleaseLookup(hex, id, releases, env) {
         const view = new DataView(bytes.buffer);
         const keyAt = index => view.getBigUint64(index * recordBytes, true);
         const index = floorIndex(count, keyAt, key);
-        if (index < 0 || keyAt(index) !== key) return error('not_implemented', 503);
-        if (release.version !== 2) return error('not_implemented', 503);
+        if (index < 0 || keyAt(index) !== key) return implicit();
         const at = index * recordBytes;
         const zone = view.getUint8(at + 8);
         const radiance = view.getFloat32(at + 9, true);
-        const r = view.getFloat32(at + 13, true);
-        const profile = zoneContract.models[release.modelVersion];
-        const expectedZone = 1 + profile.edges.filter(edge => r >= Math.fround(edge)).length;
-        if (!Number.isFinite(r) || r < 0 || !Number.isFinite(radiance) || radiance < 0 ||
-            zone !== expectedZone) return error('release_corrupt', 503);
-        const sqm = 22 - 2.5 * Math.log10(1 + r);
+        const value = view.getFloat32(at + 13, true);
+        if (!Number.isFinite(value) || value < 0 || !Number.isFinite(radiance) || radiance < 0 ||
+            zone < 1 || zone > profile.maxZone) return error('release_corrupt', 503);
+        const r = release.version === 2 ? value : null;
+        if (r !== null && zone !== 1 + profile.edges.filter(edge => r >= Math.fround(edge)).length) {
+            return error('release_corrupt', 503);
+        }
+        const sqm = r === null ? value : 22 - 2.5 * Math.log10(1 + r);
+        const roundedSqm = Math.round(sqm * 100) / 100;
+        if (legacy) {
+            const bortle = profile.maxZone === 10 ? Math.max(1, zone - 1) : zone;
+            if (profile.maxZone === 10 && bortle === 1) return legacyImplicit(hex);
+            return jsonResponse({
+                bortle, ratio: Math.round(radiance * 100) / 100, sqm: roundedSqm, h3: hex,
+            }, 200, cacheHeaders);
+        }
         return jsonResponse({
-            h3: hex, release: id, schemaVersion: 2, modelVersion: release.modelVersion,
-            coverage: 'inside', zone, implicit: false,
-            radiance: Math.round(radiance * 10000) / 10000, r,
-            sqm: Math.round(sqm * 100) / 100,
-        }, 200, { 'Cache-Control': `public, max-age=${CACHE_TTL}` });
+            ...identity, coverage: 'inside', zone, implicit: false,
+            radiance: Math.round(radiance * 10000) / 10000, r, sqm: roundedSqm,
+        }, 200, cacheHeaders);
     } catch (cause) {
         console.error('Zone release range read failed', cause);
         return error('storage_error', 500);
@@ -156,39 +197,53 @@ export function createWorker(releases) {
         }
 
         // Route: GET /zone/{h3_hex}
-        const zoneMatch = path.match(/^\/zone\/([0-9a-fA-F]+)$/);
+        const zoneMatch = path.match(/^\/zone\/([^/]+)$/);
         if (zoneMatch) {
             const h3Hex = zoneMatch[1].toLowerCase();
             if (url.searchParams.get('schema') === '2') {
-                if (!/^88[0-9a-f]{13}$/.test(h3Hex)) {
+                if (!validateCell(h3Hex)) {
                     return jsonResponse({ reason: 'invalid_cell', h3: h3Hex }, 400);
                 }
-                const releaseId = url.searchParams.get('release') ?? env.ACTIVE_RELEASE;
+                const releaseId = url.searchParams.get('release');
                 return handleReleaseLookup(h3Hex, releaseId, releases, env);
+            }
+            if (env.LEGACY_BACKEND === 'r2') {
+                if (!validateCell(h3Hex)) return jsonResponse({ reason: 'invalid_cell', h3: h3Hex }, 400);
+                return handleReleaseLookup(h3Hex, null, releases, env, true);
+            }
+            if (!/^[0-9a-f]+$/.test(h3Hex)) return jsonResponse({ reason: 'invalid_cell', h3: h3Hex }, 400);
+            if (isValidCell(h3Hex) && inCoverage(releases[DEFAULT_ACTIVE], h3Hex) === false) {
+                return jsonResponse({ reason: 'outside_coverage', h3: h3Hex }, 404);
             }
             return handleZoneLookup(h3Hex, env);
         }
 
-        // Route: GET /health
-        if (path === '/health') {
-            return handleHealth(env);
+        if (path === '/health' || path === '/stats') {
+            const active = env.ACTIVE_RELEASE ?? DEFAULT_ACTIVE;
+            const bundled = Object.values(releases).map(({ id, count, byteSize, sha256 }) => ({ id, count, byteSize, sha256 }));
+            return jsonResponse({ status: Object.hasOwn(releases, active) ? 'ok' : 'error', active, releases: bundled },
+                Object.hasOwn(releases, active) ? 200 : 503);
         }
 
-        // Route: GET /stats
-        if (path === '/stats') {
-            return handleStats(env);
-        }
-
-        // Route: GET /download — stream zones.db from R2 for offline mode
         if (path === '/download') {
-            return handleDownload(env);
+            if (url.searchParams.get('schema') !== '2') {
+                const pinned = releases[zoneContract.download.legacyRelease];
+                return pinned?.etag ? handleReleaseDownload(env, pinned, true) : handleDownload(env);
+            }
+            const requested = url.searchParams.get('release');
+            const selected = requested ?? env.ACTIVE_RELEASE ?? DEFAULT_ACTIVE;
+            const release = Object.hasOwn(releases, selected) ? releases[selected] : null;
+            if (!release) return jsonResponse({ reason: 'release_unavailable' }, requested ? 409 : 503);
+            if (!release.etag) return jsonResponse({ reason: 'release_unverified' }, 503);
+            return handleReleaseDownload(env, release, false);
         }
 
         return jsonResponse({ error: 'Not Found' }, 404);
     } };
 }
 
-export default createWorker({});
+export const BUNDLED_RELEASES = buildBundledReleases(loadRelease);
+export default createWorker(BUNDLED_RELEASES);
 
 // ============================================================================
 // Route Handlers
@@ -250,38 +305,26 @@ async function handleZoneLookup(h3Hex, env) {
 }
 
 
-/**
- * D1 is reachable and the zones table has data: one row read.
- */
-async function handleHealth(env) {
+async function handleReleaseDownload(env, release, legacy) {
     try {
-        const row = await env.DB.prepare('SELECT 1 AS ok FROM zones LIMIT 1').first();
-        if (!row) {
-            return jsonResponse({ status: 'error', message: 'zones table is empty' }, 503);
+        const object = await env.ZONE_BUCKET.get(release.key, { onlyIf: { etagMatches: release.etag } });
+        if (!object) return jsonResponse({ reason: 'release_unavailable' }, 404);
+        if (!object.body || object.size !== release.byteSize || object.etag !== release.etag) {
+            return jsonResponse({ reason: 'release_mismatch' }, 503);
         }
-        return jsonResponse({ status: 'ok' });
-    } catch (e) {
-        return jsonResponse({ status: 'error', message: e.message }, 503);
-    }
-}
-
-
-/**
- * The record count written at import time (zones_meta.sql): one row read.
- * Missing until that file has been loaded; reported as such, never counted.
- */
-async function handleStats(env) {
-    try {
-        const row = await env.DB.prepare("SELECT value FROM meta WHERE key = 'records'").first();
-        if (!row) {
-            return jsonResponse({ records: null, backend: 'd1', reason: 'not_recorded' });
-        }
-        return jsonResponse({ records: row.value, backend: 'd1' });
-    } catch (e) {
-        if (/no such table/i.test(e.message)) {
-            return jsonResponse({ records: null, backend: 'd1', reason: 'not_recorded' });
-        }
-        return jsonResponse({ error: e.message }, 500);
+        const filename = legacy ? 'zones.db' : `astr-zones-${release.id}.bin`;
+        return new Response(object.body, { headers: {
+            ...corsHeaders,
+            'Access-Control-Expose-Headers': 'X-Astr-Release, X-Astr-Sha256',
+            'Content-Type': 'application/octet-stream',
+            'Content-Length': String(release.byteSize),
+            'Content-Disposition': `attachment; filename="${filename}"`,
+            'X-Astr-Release': release.id,
+            'X-Astr-Sha256': release.sha256,
+        } });
+    } catch (error) {
+        console.error('Release download failed:', error);
+        return jsonResponse({ reason: 'storage_error' }, 500);
     }
 }
 

@@ -7,15 +7,21 @@ part 'zone_cache_entry.g.dart';
 /// Per Architecture: Zone data is fetched from Cloudflare R2/Worker API
 /// and cached locally in Hive for offline access and performance.
 ///
-/// Key format: `zone_{h3Index}` (H3 resolution 8 hex string)
+/// Key format: `zone_explicit_v1_<hex>` for legacy data or
+/// `zone_<release>_<hex>` for release-keyed data.
 @HiveType(typeId: 5)
 class ZoneCacheEntry {
   ZoneCacheEntry({
     required this.h3Index,
     required this.astrZone,
-    required this.ratio,
+    required this.radiance,
     required this.sqm,
     required this.fetchedAt,
+    this.release,
+    this.schemaVersion,
+    this.modelVersion,
+    this.r,
+    this.implicit,
   });
 
   /// H3 index (resolution 8) as hex string
@@ -26,27 +32,32 @@ class ZoneCacheEntry {
   @HiveField(1)
   final int astrZone;
 
-  /// Light pollution ratio (relative to natural sky, 0-10 scale)
+  /// Radiance in nW/cm²/sr.
   @HiveField(2)
-  final double ratio;
+  final double? radiance;
 
   /// Sky Quality Meter value in mag/arcsec²
   @HiveField(3)
-  final double sqm;
+  final double? sqm;
 
   /// Timestamp when this entry was cached
   @HiveField(4)
   final DateTime fetchedAt;
 
-  /// Zone data is static (satellite imagery from specific date).
-  /// Unlike weather, we don't consider zone cache "stale" - it's valid until
-  /// we regenerate zones.db with newer satellite data.
-  /// 
-  /// However, we may want to refresh after major app updates.
-  bool get isExpired {
-    // Expire after 1 year to allow for data updates
-    return DateTime.now().toUtc().difference(fetchedAt).inDays > 365;
-  }
+  @HiveField(5)
+  final String? release;
+
+  @HiveField(6)
+  final int? schemaVersion;
+
+  @HiveField(7)
+  final String? modelVersion;
+
+  @HiveField(8)
+  final double? r;
+
+  @HiveField(9)
+  final bool? implicit;
 
   @override
   String toString() =>
