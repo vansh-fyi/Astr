@@ -1,0 +1,53 @@
+{
+  "releaseId": "legacy-unversioned",
+  "schemaVersion": 1,
+  "modelVersion": "astr-zone-legacy-thresholds-2",
+  "zoneScale": {
+    "id": "astr-nine",
+    "spec": "docs/astr_zone_scale.md",
+    "implicitUpperBound": 0.32,
+    "classification": "legacy radiance thresholds"
+  },
+  "format": {
+    "magic": "ASTR",
+    "version": 1,
+    "headerBytes": 16,
+    "recordBytes": 20,
+    "fields": [
+      "h3:u64",
+      "zone:u8",
+      "radiance:f32",
+      "sqm:f32",
+      "pad:3"
+    ]
+  },
+  "h3Resolution": 8,
+  "recordCount": 37528537,
+  "byteSize": 750570756,
+  "sha256": "09cb4d9920c65fc70eebfa098223809e9b7dd451aecc01965d6aef54f7b83f08",
+  "r2Key": "zones.db",
+  "r2Etag": null,
+  "blockRecords": 1024,
+  "indexSha256": "114cf5e5a29739bace0dd8eff3cd4a507380178d7a422c2ec5592b765ce9639a",
+  "crcSha256": "bd3a38a202a4953296d9b3a407292806acb44a3a5d89a106cf2b3b381e1492a5",
+  "coverage": {
+    "rule": "H3 cell centre latitude",
+    "latMin": -65,
+    "latMax": 75,
+    "absentInside": "implicit-zone-1",
+    "outside": "missing-coverage"
+  },
+  "referenceAtmosphere": {
+    "name": "not defined for the legacy chain",
+    "matchesSkyModel": false
+  },
+  "sources": {
+    "vnl": {
+      "name": "VNL NPP 2024 Global Masked Data.tif.gz",
+      "sha256": "3ca90702b5fef27c7ece4e64c72537a08cebb251e31402157fa65d51bdf84971"
+    }
+  },
+  "calibration": null,
+  "supersedes": null,
+  "trust": "lowest (D-12)"
+}

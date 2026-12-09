@@ -12,5 +12,8 @@
     "devDependencies": {
         "vitest": "^4.0.18",
         "wrangler": "^4.0.0"
+    },
+    "dependencies": {
+        "h3-js": "4.5.0"
     }
 }

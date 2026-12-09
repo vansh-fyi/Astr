@@ -1,0 +1,21 @@
+{
+  "id": "legacy-unversioned",
+  "key": "zones.db",
+  "version": 1,
+  "count": 37528537,
+  "byteSize": 750570756,
+  "sha256": "09cb4d9920c65fc70eebfa098223809e9b7dd451aecc01965d6aef54f7b83f08",
+  "blockRecords": 1024,
+  "indexSha256": "114cf5e5a29739bace0dd8eff3cd4a507380178d7a422c2ec5592b765ce9639a",
+  "crcSha256": "bd3a38a202a4953296d9b3a407292806acb44a3a5d89a106cf2b3b381e1492a5",
+  "etag": null,
+  "schemaVersion": 1,
+  "modelVersion": "astr-zone-legacy-thresholds-2",
+  "coverage": {
+    "rule": "H3 cell centre latitude",
+    "latMin": -65,
+    "latMax": 75,
+    "absentInside": "implicit-zone-1",
+    "outside": "missing-coverage"
+  }
+}

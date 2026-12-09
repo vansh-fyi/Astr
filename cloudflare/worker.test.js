@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Import the worker module
 import { readFileSync } from 'node:fs';
-import worker, { createWorker, crc32, loadRelease } from './worker.js';
+import worker, { BUNDLED_RELEASES, createWorker, crc32, loadRelease } from './worker.js';
 
 // ============================================================================
 // Mock factories
@@ -133,71 +133,27 @@ describe('Cloudflare Worker', () => {
         });
     });
 
-    describe('GET /health', () => {
-        it('returns ok when the zones table has a row', async () => {
-            const db = mockD1({ ok: 1 });
-            const env = { DB: db, ZONE_BUCKET: mockR2(null, 0) };
-
-            const res = await worker.fetch(makeRequest('/health'), env);
-            const body = await res.json();
-
-            expect(res.status).toBe(200);
-            expect(body.status).toBe('ok');
-            expect(db.prepare).toHaveBeenCalledWith(expect.stringMatching(/LIMIT 1$/));
+    describe('GET /health and /stats', () => {
+        it('surfaces bundled release metadata without touching D1 or R2', async () => {
+            const db = mockD1Error('connection lost');
+            const bucket = mockR2Error('R2 offline');
+            for (const path of ['/health', '/stats']) {
+                const response = await worker.fetch(makeRequest(path), { DB: db, ZONE_BUCKET: bucket });
+                expect(response.status).toBe(200);
+                expect(await response.json()).toMatchObject({
+                    status: 'ok', active: 'legacy-unversioned',
+                    releases: [{ id: 'legacy-unversioned', count: 37528537, byteSize: 750570756 }],
+                });
+            }
+            expect(db.prepare).not.toHaveBeenCalled();
+            expect(bucket.get).not.toHaveBeenCalled();
+            expect(BUNDLED_RELEASES['legacy-unversioned'].keys).toHaveLength(36649);
+            expect(BUNDLED_RELEASES['legacy-unversioned'].crc).toHaveLength(36649);
         });
 
-        it('returns 503 when the zones table is empty', async () => {
-            const env = { DB: mockD1(null), ZONE_BUCKET: mockR2(null, 0) };
-
-            const res = await worker.fetch(makeRequest('/health'), env);
-            const body = await res.json();
-
-            expect(res.status).toBe(503);
-            expect(body.message).toContain('empty');
-        });
-
-        it('returns 503 on D1 error', async () => {
-            const env = { DB: mockD1Error('connection lost'), ZONE_BUCKET: mockR2(null, 0) };
-
-            const res = await worker.fetch(makeRequest('/health'), env);
-            const body = await res.json();
-
-            expect(res.status).toBe(503);
-            expect(body.status).toBe('error');
-        });
-    });
-
-    describe('GET /stats', () => {
-        it('returns the record count stored at import time', async () => {
-            const db = mockD1({ value: 37528537 });
-            const env = { DB: db, ZONE_BUCKET: mockR2(null, 0) };
-
-            const res = await worker.fetch(makeRequest('/stats'), env);
-            const body = await res.json();
-
-            expect(res.status).toBe(200);
-            expect(body.records).toBe(37528537);
-            expect(body.backend).toBe('d1');
-            expect(db.prepare).toHaveBeenCalledWith(expect.stringContaining('FROM meta'));
-        });
-
-        it('reports a missing count instead of counting the table', async () => {
-            const env = { DB: mockD1Error('D1_ERROR: no such table: meta'), ZONE_BUCKET: mockR2(null, 0) };
-
-            const res = await worker.fetch(makeRequest('/stats'), env);
-            const body = await res.json();
-
-            expect(res.status).toBe(200);
-            expect(body.records).toBeNull();
-            expect(body.reason).toBe('not_recorded');
-        });
-
-        it('returns 500 on other D1 errors', async () => {
-            const env = { DB: mockD1Error('timeout'), ZONE_BUCKET: mockR2(null, 0) };
-
-            const res = await worker.fetch(makeRequest('/stats'), env);
-
-            expect(res.status).toBe(500);
+        it('reports an unbundled active pointer as unavailable', async () => {
+            const response = await worker.fetch(makeRequest('/health'), { ACTIVE_RELEASE: 'not-bundled' });
+            expect(response.status).toBe(503);
         });
     });
 
@@ -299,6 +255,45 @@ describe('schema 2 tracer', () => {
         });
     });
 
+    it('distinguishes outside coverage, sparse darkness, and malformed cells', async () => {
+        const bucket = rangeBucket();
+        const outside = await lookup(bucket, release.id, '88f29380e1fffff');
+        expect(outside.status).toBe(200);
+        expect(await outside.json()).toMatchObject({ coverage: 'outside', zone: null });
+        const sparse = await lookup(bucket, release.id, '88754e6499fffff');
+        expect(sparse.status).toBe(200);
+        expect(await sparse.json()).toMatchObject({ coverage: 'inside', zone: 1, r: null, rUpperBound: .32 });
+        const invalid = await lookup(bucket, release.id, 'abc');
+        expect(invalid.status).toBe(400);
+        expect((await invalid.json()).reason).toBe('invalid_cell');
+    });
+
+    it('dispatches explicit downloads with the resolved release ETag and identity', async () => {
+        const bucket = { get: vi.fn(async () => ({
+            body: new ReadableStream(), size: release.byteSize, etag: release.etag,
+        })) };
+        const response = await schemaWorker.fetch(makeRequest(`/download?schema=2&release=${release.id}`), {
+            ZONE_BUCKET: bucket,
+        });
+        expect(response.status).toBe(200);
+        expect(response.headers.get('X-Astr-Release')).toBe(release.id);
+        expect(response.headers.get('X-Astr-Sha256')).toBe(release.sha256);
+        expect(bucket.get).toHaveBeenCalledExactlyOnceWith(release.key, { onlyIf: { etagMatches: release.etag } });
+    });
+
+    it('returns the selected ten-zone sparse bound without changing nine-zone reads', async () => {
+        const ten = { ...release, id: 'ten', modelVersion: 'astr-zone-calibrated-10-1' };
+        const both = createWorker({ [release.id]: release, [ten.id]: ten });
+        const bucket = rangeBucket();
+        for (const [id, bound] of [[release.id, .32], [ten.id, .08]]) {
+            const response = await both.fetch(makeRequest(`/zone/88754e6499fffff?schema=2&release=${id}`), {
+                ZONE_BUCKET: bucket, ACTIVE_RELEASE: ten.id,
+            });
+            expect(response.status).toBe(200);
+            expect(await response.json()).toMatchObject({ release: id, zone: 1, rUpperBound: bound });
+        }
+    });
+
     it('does not treat a missing release, ETag mismatch or corrupt block as darkness', async () => {
         const damaged = Buffer.from(bytes);
         damaged[16 + 1024 * 20] ^= 1;
@@ -322,6 +317,47 @@ describe('schema 2 tracer', () => {
         } finally {
             log.mockRestore();
         }
+    });
+
+    it('serves the same legacy response through the D1 and R2 backends', async () => {
+        const h3 = expected.h3;
+        const data = Buffer.alloc(16 + 20);
+        data.write('ASTR');
+        data[4] = 1;
+        data.writeBigUInt64LE(1n, 8);
+        data.writeBigUInt64LE(BigInt(`0x${h3}`), 16);
+        data[24] = 5;
+        data.writeFloatLE(3.25, 25);
+        data.writeFloatLE(19.375, 29);
+        const checksum = Buffer.alloc(4);
+        checksum.writeUInt32LE(crc32(data.subarray(16)));
+        const v1 = loadRelease({
+            ...metadata, id: 'legacy-unversioned', version: 1, count: 1, byteSize: data.length,
+            modelVersion: 'astr-zone-legacy-thresholds-2',
+        }, backing(data.subarray(16, 24)), backing(checksum));
+        const v1Worker = createWorker({ [v1.id]: v1 });
+        const bucket = rangeBucket(data);
+        const r2 = await v1Worker.fetch(makeRequest(`/zone/${h3}`), { LEGACY_BACKEND: 'r2', ZONE_BUCKET: bucket });
+        const d1 = await v1Worker.fetch(makeRequest(`/zone/${h3}`), {
+            DB: mockD1({ zone: 5, radiance: 3.25, sqm: 19.375 }),
+        });
+        expect(r2.status).toBe(200);
+        expect(await r2.text()).toBe(await d1.text());
+    });
+
+    it('returns a typed error before reading an unverified or unbundled active release', async () => {
+        const unverified = createWorker({ [release.id]: { ...release, etag: null } });
+        const bucket = rangeBucket();
+        for (const [id, reason] of [[release.id, 'release_unverified'], ['missing', 'release_unavailable']]) {
+            for (const suffix of ['?schema=2', '']) {
+                const response = await unverified.fetch(makeRequest(`/zone/${expected.h3}${suffix}`), {
+                    ZONE_BUCKET: bucket, ACTIVE_RELEASE: id, LEGACY_BACKEND: 'r2',
+                });
+                expect(response.status).toBe(503);
+                expect((await response.json()).reason).toBe(reason);
+            }
+        }
+        expect(bucket.get).not.toHaveBeenCalled();
     });
 
     it('agrees with the independently generated CRC for every fixture block', () => {
