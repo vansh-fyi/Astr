@@ -177,9 +177,12 @@ def config_from_report(tile=DEFAULT_TILE):
                   "vnlGzipSha256": raw_sha, "groundSnapshotSha256": sha256_file(EVIDENCE / "ground-snapshot.json")}
     if evaluation is not None:
         provenance["fallbackEvaluationSha256"] = sha256_file(FALLBACK)
-    return BuildConfig(raster=TILED, raster_sha256=tiled_sha, chain=chain, parameters=adoption["parameters"],
-                       model_version=adoption["modelVersion"], lat_min=float(legacy["latMin"]),
-                       lat_max=float(legacy["latMax"]), tile=tile, provenance=provenance)
+    config = BuildConfig(raster=TILED, raster_sha256=tiled_sha, chain=chain, parameters=adoption["parameters"],
+                         model_version=adoption["modelVersion"], lat_min=float(legacy["latMin"]),
+                         lat_max=float(legacy["latMax"]), tile=tile, provenance=provenance)
+    if evaluation is not None and evaluation["recipe"] != config.recipe.describe():
+        raise BuildError("The fallback re-measurement measured another field than the release builds")
+    return config
 
 
 def config_for_release(path, *, model_version=None, lat_min=None, lat_max=None, need_raster=True):
@@ -1154,7 +1157,7 @@ def pilot(config, workers, tiles=None, out=EVIDENCE / "build-pilot.json", keep=F
         "selectedProfile": config.profile["id"], "modelVersion": config.model_version, "chain": config.chain,
         "preregistrationCommit": config.provenance.get("preregistrationCommit"),
         "calibrationReportSha256": config.provenance.get("calibrationReportSha256"),
-        "fallbackEvaluation": {"path": "docs/data/zones/fallback-centre-evaluation.json",
+        "fallbackEvaluation": {"path": str(FALLBACK.relative_to(ROOT)),
                                "sha256": config.provenance.get("fallbackEvaluationSha256"),
                                "stationValuesSha256": evaluation["stationValues"]["sha256"]},
         "rasterSha256": config.raster_sha256, "vnlGzipSha256": config.provenance.get("vnlGzipSha256"),
