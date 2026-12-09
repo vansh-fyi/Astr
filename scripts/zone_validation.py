@@ -2,6 +2,8 @@
 
 from collections import Counter, defaultdict
 from datetime import date
+import hashlib
+import json
 import math
 from statistics import fmean, median
 
@@ -10,14 +12,22 @@ from scipy.optimize import least_squares
 
 import astr_zone
 from calibrate_zones import (
-    CalibrationError, EVIDENCE, REGIONS, TREATED, checked_records, json_file,
+    CalibrationError, EVIDENCE, REGIONS, ROOT, TREATED, checked_records, json_file,
     predicted_sqm, read_csv, read_stations, reference_luminance, write_json,
 )
-from zone_profiles import PROFILES, TILED
+import zone_profiles
+from zone_profiles import PROFILES
 from zone_release_format import load_profile, sha256_file
 from zone_ground.natural_sky import NATURAL_SQM_BASE
 
 BOOTSTRAPS = 10_000
+# Version 1 (14-14) fallback: the production scatter parameters. Version 2 reads fallbackRecipe instead.
+LEGACY_CONFIGURATION = {"fraction": 0.06, "L_km": 20, "d0_km": 10, "beta": 2.5, "rmaxKm": 80}
+# The 2024 report (plan 14-21), read for previousVintage only after its SHA-256 matches.
+PREVIOUS_REPORT = EVIDENCE / "calibration-report-2024.json"
+PREVIOUS_REPORT_SHA256 = "651fcb5d03458c84e8b4c444c50b16c9ff9bd79c686478b77cb6e6cfff1163d6"
+VINTAGE_METRICS = ("n", "nGroups", "bias", "mae", "rmse", "exact", "withinOne")
+VINTAGE_SETS = ("overall", "allScored")
 
 
 def region_folds(stations, regions):
@@ -214,7 +224,15 @@ def paired_sensitivity(primary, alternate, seed):
             "interval95": interval, "status": "supported" if supported else "inconclusive" if len(shifts) < 20 else "outside equivalence margin"}
 
 
+def year_slice(rows, year):
+    """Readings dated in one calendar year (UTC)."""
+    return (f"{year} only", [row for row in rows if row["utc"].startswith(f"{int(year)}-")])
+
+
 def sensitivity_reports(entries, plan, regions, records):
+    """Reference-atmosphere sensitivity. The AOD cutoffs and the window.sensitivity year slices gate
+    adoption (referenceSensitivity). window.reportOnlySlices are reported under
+    referenceSensitivityReportOnly, which adoption_decision never reads."""
     all_treated = read_csv(TREATED)
     scenarios = []
     selected = plan["referenceAtmosphere"]["source"]["cutoff"]
@@ -224,12 +242,20 @@ def sensitivity_reports(entries, plan, regions, records):
             if row["excludedReason"] in ("", "haze") and row["aod550"] and float(row["aod550"]) <= threshold
         ]
         scenarios.append((f"AOD≤{threshold:.2f}", records_at_cutoff))
-    scenarios.append(("2024 only", [row for row in all_treated if row["utc"].startswith("2024-")]))
+    scenarios += [year_slice(all_treated, year) for year in plan["window"]["sensitivity"]]
+    report_only = [year_slice(all_treated, year) for year in plan["window"].get("reportOnlySlices", [])]
     seed = plan["cv"]["seed"]
-    reports = {}
-    for name, rows in scenarios:
-        peers = {(s["h3"], s["source"]): s for s in read_stations(regions, records, rows) if not s["boundary"]}
-        reports[name] = paired_sensitivity(entries, peers, seed)
+
+    def paired_reports(cases):
+        reports = {}
+        for name, rows in cases:
+            peers = {(s["h3"], s["source"]): s for s in read_stations(regions, records, rows) if not s["boundary"]}
+            reports[name] = paired_sensitivity(entries, peers, seed)
+        return reports
+
+    reports = paired_reports(scenarios)
+    extra = {"referenceSensitivityReportOnly": paired_reports(report_only)} \
+        if "reportOnlySlices" in plan["window"] else {}
     dark = {}
     for name, magnitude_shift in (("anchor minus 0.20", -0.20), ("anchor plus 0.20", 0.20), ("zero solar slope", None)):
         rows = []
@@ -244,10 +270,11 @@ def sensitivity_reports(entries, plan, regions, records):
         peers = {(s["h3"], s["source"]): s for s in read_stations(regions, records, rows) if not s["boundary"]}
         tested = [(peers[s["h3"], s["source"]], ratio) for s, ratio in entries]
         dark[name] = dark_edge_stats(tested, plan["darkEdge"], seed)
-    return {"primaryCutoff": selected, "referenceSensitivity": reports, "naturalSensitivity": dark}
+    return {"primaryCutoff": selected, "referenceSensitivity": reports, **extra, "naturalSensitivity": dark}
 
 
 def adoption_decision(summary, sensitivity, plan):
+    """Gates on the referenceSensitivity scenarios only; report-only slices never gate."""
     candidate, legacy = summary["candidate"], summary["legacy"]
     margin = max(plan["margin"]["minMag"], legacy["rmse"] * plan["margin"]["minFraction"])
     failed = []
@@ -277,10 +304,18 @@ def scale_decision(adopted, dark, sensitivity, commit):
 
 
 def load_profiles(commit, plan):
+    """Profiles written under this preregistration commit from the registered raster for
+    inputs.vnlGzipSha256; version 2 also pins the tiled raster hash."""
+    inputs = plan["inputs"]
+    try:
+        tiled = zone_profiles.vnl_source(inputs["vnlGzipSha256"])["tiled"]
+    except ValueError as error:
+        raise CalibrationError(f"Profile provenance does not match preregistration: {error}") from error
     receipt = json_file(PROFILES.with_suffix(".json"))
     if (receipt["preregistrationCommit"] != commit or receipt["profilesSha256"] != sha256_file(PROFILES)
-            or receipt["derivedSha256"] != sha256_file(TILED)
-            or receipt["sourceSha256"] != plan["inputs"]["vnlGzipSha256"]):
+            or receipt["sourceSha256"] != inputs["vnlGzipSha256"]
+            or ("vnlDerivedSha256" in inputs and receipt["derivedSha256"] != inputs["vnlDerivedSha256"])
+            or receipt["derivedSha256"] != sha256_file(tiled)):
         raise CalibrationError("Profile provenance does not match preregistration")
     with np.load(PROFILES, allow_pickle=False) as vectors:
         if vectors["edges"].tolist() != plan["profiles"]["annulusEdgesKm"]:
@@ -290,6 +325,103 @@ def load_profiles(commit, plan):
             for cell, weighted, covered in zip(vectors["cells"], vectors["weighted"], vectors["covered"], strict=True)
         }
     return receipt, profiles
+
+
+def adoption_record(failed, margin, decision, configuration, plan):
+    """The builder's chain. A failed adoption uses the preregistered fallbackRecipe (version 2) or the
+    14-14 production constants (version 1)."""
+    record = {"adopted": not failed, "failedConditions": failed, "requiredRmseImprovement": margin,
+              "chain": "legacy-ladder" if failed else "calibrated", "modelVersion": decision["modelVersion"],
+              "parameters": configuration}
+    if failed:
+        recipe = plan.get("fallbackRecipe")
+        record["parameters"] = dict(recipe["parameters"]) if recipe else dict(LEGACY_CONFIGURATION)
+        if recipe:
+            record["recipe"] = recipe["id"]
+    return record
+
+
+def report_lineage(plan):
+    """preregistrationVersion, and for version 2 the version 1 preregistration and report it supersedes."""
+    lineage = {"preregistrationVersion": plan["version"]}
+    supersedes = plan.get("supersedes")
+    if supersedes:
+        lineage["supersedes"] = {
+            "preregistration": {key: supersedes[key] for key in ("version", "commit", "sha256")},
+            "report": {key: supersedes["resultsReport"][key] for key in ("path", "sha256")},
+        }
+    return lineage
+
+
+def self_scatter(plan):
+    """D-06 self-scatter. Version 2 reports both chains: the candidate kernel and the fallback's near field."""
+    candidate = {"status": "fixed in candidate", "detail": plan["variants"]["innerAnnulus"]}
+    recipe = plan.get("fallbackRecipe")
+    if not recipe:
+        return candidate
+    return {
+        "candidate": {**candidate, "rule": "Kernel applied to every native pixel at its true geodesic distance "
+                                           "(zone_profiles.radial_profile), unchanged from version 1."},
+        "fallback": {"status": "measured by plan 14-25", "recipe": recipe["id"],
+                     "rule": recipe["nearField"]["rule"], "evaluationStep": "F6",
+                     "measurement": recipe.get("measurement")},
+    }
+
+
+def vintage_year(report):
+    return zone_profiles.vnl_source(report["inputHashes"]["vnlGzipSha256"])["year"]
+
+
+def previous_vintage(report):
+    """Compare this report with the 2024 report. The 2024 file is parsed only after its SHA-256 matches."""
+    data = PREVIOUS_REPORT.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != PREVIOUS_REPORT_SHA256:
+        raise CalibrationError(f"{PREVIOUS_REPORT.name} SHA-256 {digest} is not the pinned {PREVIOUS_REPORT_SHA256}")
+    declared = report.get("supersedes", {}).get("report", {}).get("sha256", digest)
+    if declared != digest:
+        raise CalibrationError(f"Preregistration supersedes.resultsReport.sha256 {declared} is not {digest}")
+    previous = json.loads(data)
+    years = [vintage_year(previous), vintage_year(report)]
+    if years[0] == years[1]:
+        raise CalibrationError(f"Previous vintage has the same raster year {years[0]}")
+    old, new = (str(year) for year in years)
+    pair = {old: previous, new: report}
+
+    def side_by_side(read):
+        return {year: read(document) for year, document in pair.items()}
+
+    metrics = {}
+    for name in VINTAGE_SETS:
+        metrics[name] = {}
+        for chain in ("candidate", "legacy"):
+            values = side_by_side(lambda d: {key: d["heldOut"][name][chain][key] for key in VINTAGE_METRICS})
+            values["difference"] = {key: values[new][key] - values[old][key] for key in VINTAGE_METRICS}
+            metrics[name][chain] = values
+    identical, differences = {}, {}
+    for name in VINTAGE_SETS:
+        before, after = previous["heldOut"][name]["stations"], report["heldOut"][name]["stations"]
+        key = str(len(before))
+        identical[key] = sorted(before) == sorted(after)
+        if not identical[key]:
+            differences[key] = {"onlyPrevious": sorted(set(before) - set(after)),
+                                "onlyCurrent": sorted(set(after) - set(before))}
+    try:
+        path = PREVIOUS_REPORT.relative_to(ROOT).as_posix()
+    except ValueError:
+        path = str(PREVIOUS_REPORT)
+    adoption = side_by_side(lambda d: {"adopted": d["adoption"]["adopted"], "chain": d["adoption"]["chain"]})
+    profile = side_by_side(lambda d: d["scaleDecision"]["profile"])
+    return {
+        "report": {"path": path, "sha256": digest}, "years": years,
+        "adoption": adoption, "failedConditions": side_by_side(lambda d: d["adoption"]["failedConditions"]),
+        "scaleProfile": profile, "metrics": metrics,
+        "heldOutStationsIdentical": identical, "heldOutStationDifferences": differences,
+        "legacyMetricsIdentical": all(previous["heldOut"][name]["legacy"] == report["heldOut"][name]["legacy"]
+                                      for name in VINTAGE_SETS),
+        "verdictChanged": adoption[old] != adoption[new], "scaleChanged": profile[old] != profile[new],
+        "legacyNote": "The legacy comparator reads the shipped release, so its metrics cannot depend on the raster.",
+    }
 
 
 def evaluate(commit, plan):
@@ -338,9 +470,9 @@ def evaluate(commit, plan):
     radius = max(counts, key=lambda variant: (counts[variant], variant))
     amplitude = fit_amplitude(trainable, profiles, radius, plan["model"])
     configuration = {"k": amplitude, **plan["model"]["fixed"], "rmaxKm": radius}
-    legacy_configuration = {"fraction": 0.06, "L_km": 20, "d0_km": 10, "beta": 2.5, "rmaxKm": 80}
+    lineage = report_lineage(plan)
     report = {
-        "preregistrationCommit": commit, "inputHashes": plan["inputs"],
+        "preregistrationCommit": commit, **lineage, "inputHashes": plan["inputs"],
         "profilesSha256": receipt["profilesSha256"], "derivedRasterSha256": receipt["derivedSha256"],
         "createdOn": date.today().isoformat(), "folds": folds, "heldOut": held_out_report,
         "heldOutSha256BeforeRefit": sha256_file(sealed), "darkEdgeStats": dark, "scaleDecision": decision,
@@ -348,21 +480,22 @@ def evaluate(commit, plan):
         "exclusions": exclusions, "failingStations": failures,
         "d06": {
             "rmax": {"status": "tested", "variantsKm": plan["variants"]["radiusKm"], "winningRadiusCounts": dict(counts)},
-            "selfScatter": {"status": "fixed in candidate", "detail": plan["variants"]["innerAnnulus"]},
+            "selfScatter": self_scatter(plan),
             "latitudeDistortion": {"status": "area and distance accounted for", "detail": "WGS84 authalic-sphere distances and latitude-dependent pixel areas."},
             "elevation": {"status": "untested", "detail": plan["variants"]["elevation"]},
             "blueBlindness": {"status": "untested", "detail": plan["variants"]["spectral"]},
             "maxAccumulator": {"status": "centre evaluated in candidate profiles"},
         },
-        "adoption": {"adopted": not failed, "failedConditions": failed, "requiredRmseImprovement": margin,
-                     "chain": "legacy-ladder" if failed else "calibrated", "modelVersion": decision["modelVersion"],
-                     "parameters": legacy_configuration if failed else configuration},
+        "adoption": adoption_record(failed, margin, decision, configuration, plan),
         "finalCandidateFit": {"parameters": configuration, "n": len(trainable),
                               "nGroups": len({s["cluster"] for s in trainable})},
         "accuracyNote": "Measured against ground observations under the recorded natural-sky assumptions. Formula parity is separate.",
     }
+    if "supersedes" in lineage:
+        report["previousVintage"] = previous_vintage(report)
     benchmark = {
-        "preregistrationCommit": commit, "metrics": ["bias", "mae", "rmse", "exact", "withinOne"],
+        "preregistrationCommit": commit, "preregistrationVersion": plan["version"],
+        "metrics": ["bias", "mae", "rmse", "exact", "withinOne"],
         "bootstrapColumnOrder": ["candidate", "legacy", "candidate-minus-legacy"],
         "referenceUnits": "Astr 174 µcd/m²; errors in observed SQM magnitudes",
         "instrument": plan["strata"]["sources"], "window": plan["window"],
