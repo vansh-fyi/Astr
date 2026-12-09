@@ -27,6 +27,7 @@ class CalibrationError(ValueError):
 
 TREATED = EVIDENCE / "ground-treated.csv"
 REGIONS = EVIDENCE / "regions.json"
+PREREG = EVIDENCE / "preregistration.json"
 TREATED_FIELDS = ("readingId", "source", "instrument", "utc", "h3", "sqm", "sqmNat",
                   "naturalLuminance", "signedRatio", "rMeas", "sigmaNat", "aod550", "kept", "excludedReason")
 BANDS = ("1-3", "4-6", "7-9")
@@ -262,17 +263,17 @@ def score(station):
     return (*map(fmean, zip(*daily)), observed_zone, astr_zone.zone_from_ratio(legacy))
 
 
-def region_commit():
-    path = str(REGIONS.relative_to(ROOT))
+def require_committed(path):
+    path = str(path.relative_to(ROOT))
     commit = subprocess.check_output(["git", "log", "-1", "--format=%H", "--", path], cwd=ROOT, text=True).strip()
     dirty = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", path], cwd=ROOT, check=False)
     if not commit or dirty.returncode:
-        raise CalibrationError("Regions must be committed and unmodified before evaluating residuals")
+        raise CalibrationError(f"{path} must be committed and unmodified")
     return commit
 
 
 def baseline():
-    commit = region_commit()
+    commit = require_committed(REGIONS)
     stations = list(read_stations(json_file(REGIONS), checked_records()))
     scored = [score(station) for station in stations]
     strata = defaultdict(list)
@@ -297,9 +298,54 @@ def baseline():
     print(f"Scored {len(scored)} stations against the legacy release")
 
 
+PREREG_REQUIRED = {
+    "version", "inputs", "referenceAtmosphere", "window", "strata", "targets", "margin",
+    "adoptionRule", "cv", "model", "profiles", "variants", "finalFit", "failureTags",
+    "reporting", "darkEdge", "comparatorProtocol",
+}
+
+
+def validate_prereg(document):
+    missing = PREREG_REQUIRED - document.keys()
+    if missing:
+        raise CalibrationError(f"Missing preregistration fields: {', '.join(sorted(missing))}")
+    if document["version"] != 1 or document.get("candidateResults") is not None:
+        raise CalibrationError("Preregistration must precede candidate results")
+    try:
+        targets = document["targets"]
+        if not 0 < targets["measuredScatter"] <= targets["rmse"] or targets["absBias"] <= 0:
+            raise CalibrationError("Targets are invalid or tighter than measured scatter")
+        if document["model"]["freeParameters"] != ["k"] or document["model"]["response"] != "uncensored-observed-total-magnitude":
+            raise CalibrationError("Candidate must use one free amplitude and uncensored total magnitudes")
+        if document["cv"]["scheme"] != "leave-one-region-out" or document["cv"]["groupResolution"] != 4:
+            raise CalibrationError("Spatial grouping is required")
+        edge = document["darkEdge"]
+        if edge["ratio"] != 0.08 or not all(
+            0 < edge[key] <= 1 for key in ("minSensitivity", "minSpecificity", "minLowerBound")
+        ) or not all(edge[key] >= 1 for key in ("minGroupsPerSide", "minRegions", "minGroupsPerSidePerRegion")):
+            raise CalibrationError("Missing or invalid dark boundary thresholds")
+        comparator = document["comparatorProtocol"]
+        if not comparator["layers"] or comparator["fittingUse"] != "prohibited":
+            raise CalibrationError("Comparators must be identified and excluded from fitting")
+    except (KeyError, TypeError) as error:
+        raise CalibrationError(f"Incomplete preregistration: {error}") from error
+
+
+def require_committed_prereg():
+    commit = require_committed(PREREG)
+    validate_prereg(json_file(PREREG))
+    return commit
+
+
+def request_candidate():
+    commit = require_committed_prereg()
+    print(f"Verified preregistration {commit}")
+    raise CalibrationError("candidate fit is plan 14")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("natural", "feasibility", "baseline"))
+    parser.add_argument("stage", choices=("natural", "feasibility", "baseline", "validate-prereg", "candidate"))
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     try:
@@ -307,6 +353,11 @@ def main():
             natural(args.check)
         elif args.check:
             parser.error("--check applies only to the natural stage")
+        elif args.stage == "validate-prereg":
+            validate_prereg(json_file(PREREG))
+            print("Preregistration draft valid")
+        elif args.stage == "candidate":
+            request_candidate()
         else:
             {"feasibility": feasibility, "baseline": baseline}[args.stage]()
     except (OSError, ValueError) as error:

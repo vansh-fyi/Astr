@@ -1,8 +1,10 @@
 import math
 import unittest
+from unittest.mock import patch
 
 from calibrate_zones import (
-    EVIDENCE, exclusion, json_file, metrics, predicted_sqm, reference_luminance, region, treat,
+    CalibrationError, EVIDENCE, exclusion, json_file, metrics, predicted_sqm,
+    reference_luminance, region, request_candidate, treat, validate_prereg,
 )
 from zone_ground.natural_sky import (
     AIRGLOW_SLOPE_MAG_PER_SFU, F107_REFERENCE, NATURAL_SQM_BASE, natural_sqm, r_measured,
@@ -52,6 +54,35 @@ class CalibrationTest(unittest.TestCase):
         self.assertAlmostEqual(summary["rmse"], math.sqrt(2.5))
         self.assertEqual(summary["withinOne"], 0.5)
         self.assertEqual(sum(map(sum, summary["confusion"])), 2)
+
+    def test_candidate_checks_preregistration_first(self):
+        with patch("calibrate_zones.require_committed_prereg", side_effect=CalibrationError("guard refused")) as guard:
+            with patch("calibrate_zones.read_csv") as read:
+                with self.assertRaisesRegex(CalibrationError, "guard refused"):
+                    request_candidate()
+                read.assert_not_called()
+            guard.assert_called_once_with()
+
+    def test_preregistration_validation(self):
+        document = {
+            "version": 1, "inputs": {}, "referenceAtmosphere": {}, "window": {}, "strata": {},
+            "targets": {"measuredScatter": 0.2, "rmse": 0.3, "absBias": 0.1},
+            "margin": {}, "adoptionRule": {},
+            "cv": {"scheme": "leave-one-region-out", "groupResolution": 4},
+            "model": {"freeParameters": ["k"], "response": "uncensored-observed-total-magnitude"},
+            "profiles": {}, "variants": {}, "finalFit": {}, "failureTags": {}, "reporting": [],
+            "darkEdge": {"ratio": 0.08, "minGroupsPerSide": 20, "minRegions": 3,
+                         "minGroupsPerSidePerRegion": 5, "minSensitivity": 0.70,
+                         "minSpecificity": 0.70, "minLowerBound": 0.60},
+            "comparatorProtocol": {"layers": [{"id": "mock"}], "fittingUse": "prohibited"},
+        }
+        validate_prereg(document)
+        with self.assertRaises(CalibrationError):
+            validate_prereg({**document, "candidateResults": {"rmse": 0.15}})
+        with self.assertRaises(CalibrationError):
+            validate_prereg({**document, "targets": {**document["targets"], "rmse": 0.01}})
+        with self.assertRaises(CalibrationError):
+            validate_prereg({key: value for key, value in document.items() if key != "darkEdge"})
 
 
 if __name__ == "__main__":
