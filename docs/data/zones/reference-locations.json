@@ -1,0 +1,1803 @@
+{
+  "provenance": {
+    "releaseSha256": "09cb4d9920c65fc70eebfa098223809e9b7dd451aecc01965d6aef54f7b83f08",
+    "vnlSha256": "3ca90702b5fef27c7ece4e64c72537a08cebb251e31402157fa65d51bdf84971",
+    "createdOn": "2026-12-09"
+  },
+  "rows": [
+    {
+      "name": "New York, USA",
+      "landmark": "New York City Hall",
+      "lat": 40.7127,
+      "lon": -74.0059,
+      "coordinateSource": {
+        "url": "https://en.wikipedia.org/wiki/New_York_City_Hall",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": 40.7128,
+        "lon": -74.006,
+        "historicalExpectedZone": 9
+      },
+      "h3": "882a107289fffff",
+      "stored": {
+        "h3": "882a107289fffff",
+        "status": "stored",
+        "zone": 9,
+        "radiance": 247.76254272460938
+      },
+      "ring1": [
+        {
+          "h3": "882a107281fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 147.90464782714844
+        },
+        {
+          "h3": "882a10728bfffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 177.04452514648438
+        },
+        {
+          "h3": "882a10728dfffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 285.1479187011719
+        },
+        {
+          "h3": "882a1072c3fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 173.81765747070312
+        },
+        {
+          "h3": "882a1072c7fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 160.4490966796875
+        },
+        {
+          "h3": "882a1072d5fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 147.7321319580078
+        }
+      ],
+      "rasterWindow": {
+        "min": 26.344240188598633,
+        "median": 106.66705322265625,
+        "max": 248.88433837890625,
+        "centre": 153.1186065673828,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 26.344240188598633,
+        "median": 106.66705322265625,
+        "max": 248.88433837890625,
+        "centre": 153.1186065673828,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "London, UK",
+      "landmark": "Trafalgar Square",
+      "lat": 51.50806,
+      "lon": -0.12806,
+      "coordinateSource": {
+        "url": "https://en.wikipedia.org/wiki/Trafalgar_Square",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": 51.5074,
+        "lon": -0.1278,
+        "historicalExpectedZone": 9
+      },
+      "h3": "88195da49bfffff",
+      "stored": {
+        "h3": "88195da49bfffff",
+        "status": "stored",
+        "zone": 9,
+        "radiance": 206.9741973876953
+      },
+      "ring1": [
+        {
+          "h3": "88194ad14dfffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 126.70468139648438
+        },
+        {
+          "h3": "88194ad325fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 153.88124084472656
+        },
+        {
+          "h3": "88194ad327fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 136.27865600585938
+        },
+        {
+          "h3": "88195da491fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 253.02622985839844
+        },
+        {
+          "h3": "88195da493fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 118.3272705078125
+        },
+        {
+          "h3": "88195da499fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 249.3538360595703
+        }
+      ],
+      "rasterWindow": {
+        "min": 52.407291412353516,
+        "median": 94.83126831054688,
+        "max": 233.64552307128906,
+        "centre": 177.60533142089844,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 52.407291412353516,
+        "median": 94.83126831054688,
+        "max": 233.64552307128906,
+        "centre": 177.60533142089844,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Tokyo, Japan",
+      "landmark": "Tokyo Station",
+      "lat": 35.68083,
+      "lon": 139.76694,
+      "coordinateSource": {
+        "url": "https://en.wikipedia.org/wiki/Tokyo_Station",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": 35.6762,
+        "lon": 139.6503,
+        "historicalExpectedZone": 8
+      },
+      "h3": "882f5a32d9fffff",
+      "stored": {
+        "h3": "882f5a32d9fffff",
+        "status": "stored",
+        "zone": 9,
+        "radiance": 190.2519073486328
+      },
+      "ring1": [
+        {
+          "h3": "882f5a32d1fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 153.58486938476562
+        },
+        {
+          "h3": "882f5a32dbfffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 107.02137756347656
+        },
+        {
+          "h3": "882f5a32ddfffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 175.78054809570312
+        },
+        {
+          "h3": "882f5aad33fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 177.36318969726562
+        },
+        {
+          "h3": "882f5aad37fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 194.25717163085938
+        },
+        {
+          "h3": "882f5aade5fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 186.85890197753906
+        }
+      ],
+      "rasterWindow": {
+        "min": 24.63538360595703,
+        "median": 118.7165298461914,
+        "max": 219.5162353515625,
+        "centre": 142.042724609375,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 25.651052474975586,
+        "median": 43.46805953979492,
+        "max": 72.24139404296875,
+        "centre": 39.46171951293945,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Sydney, Australia",
+      "landmark": "Sydney Town Hall",
+      "lat": -33.873235,
+      "lon": 151.206323,
+      "coordinateSource": {
+        "url": "https://en.wikipedia.org/wiki/Sydney_Town_Hall",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": -33.8688,
+        "lon": 151.2093,
+        "historicalExpectedZone": 9
+      },
+      "h3": "88be0e3435fffff",
+      "stored": {
+        "h3": "88be0e3435fffff",
+        "status": "stored",
+        "zone": 9,
+        "radiance": 129.18589782714844
+      },
+      "ring1": [
+        {
+          "h3": "88be0e3423fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 82.94195556640625
+        },
+        {
+          "h3": "88be0e3431fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 157.22332763671875
+        },
+        {
+          "h3": "88be0e3437fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 122.29878997802734
+        },
+        {
+          "h3": "88be0e343dfffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 87.8030014038086
+        },
+        {
+          "h3": "88be0e35c9fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 127.49068450927734
+        },
+        {
+          "h3": "88be0e35cbfffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 148.3612060546875
+        }
+      ],
+      "rasterWindow": {
+        "min": 28.94150733947754,
+        "median": 78.77881622314453,
+        "max": 148.1991424560547,
+        "centre": 109.6497802734375,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 17.67120361328125,
+        "median": 78.77881622314453,
+        "max": 148.1991424560547,
+        "centre": 134.57369995117188,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Paris, France",
+      "landmark": "Hôtel de Ville, Paris",
+      "lat": 48.8564,
+      "lon": 2.3525,
+      "coordinateSource": {
+        "url": "https://en.wikipedia.org/wiki/H%C3%B4tel_de_Ville,_Paris",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": 48.8566,
+        "lon": 2.3522,
+        "historicalExpectedZone": 8
+      },
+      "h3": "881fb46625fffff",
+      "stored": {
+        "h3": "881fb46625fffff",
+        "status": "stored",
+        "zone": 8,
+        "radiance": 97.86357116699219
+      },
+      "ring1": [
+        {
+          "h3": "881fb46621fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 87.24383544921875
+        },
+        {
+          "h3": "881fb46627fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 87.42050170898438
+        },
+        {
+          "h3": "881fb4662dfffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 97.5557861328125
+        },
+        {
+          "h3": "881fb46719fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 81.77906799316406
+        },
+        {
+          "h3": "881fb4671bfffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 77.94902038574219
+        },
+        {
+          "h3": "881fb46753fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 91.62288665771484
+        }
+      ],
+      "rasterWindow": {
+        "min": 39.82600402832031,
+        "median": 56.494354248046875,
+        "max": 75.8173599243164,
+        "centre": 64.35061645507812,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 39.82600402832031,
+        "median": 56.494354248046875,
+        "max": 75.8173599243164,
+        "centre": 64.35061645507812,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Berlin, Germany",
+      "landmark": "Alexanderplatz",
+      "lat": 52.5217,
+      "lon": 13.4136,
+      "coordinateSource": {
+        "url": "https://en.wikipedia.org/wiki/Alexanderplatz",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": 52.52,
+        "lon": 13.405,
+        "historicalExpectedZone": 8
+      },
+      "h3": "881f1d4897fffff",
+      "stored": {
+        "h3": "881f1d4897fffff",
+        "status": "stored",
+        "zone": 8,
+        "radiance": 101.46753692626953
+      },
+      "ring1": [
+        {
+          "h3": "881f1d4891fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 89.69568634033203
+        },
+        {
+          "h3": "881f1d4893fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 85.76895141601562
+        },
+        {
+          "h3": "881f1d4895fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 80.52980041503906
+        },
+        {
+          "h3": "881f1d48bbfffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 80.73394775390625
+        },
+        {
+          "h3": "881f1d4d69fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 61.26551055908203
+        },
+        {
+          "h3": "881f1d4d6dfffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 55.345516204833984
+        }
+      ],
+      "rasterWindow": {
+        "min": 24.19244384765625,
+        "median": 45.6792106628418,
+        "max": 92.0075454711914,
+        "centre": 92.0075454711914,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 23.50197410583496,
+        "median": 52.09202194213867,
+        "max": 92.0075454711914,
+        "centre": 69.08663177490234,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Mumbai, India",
+      "landmark": "Chhatrapati Shivaji Maharaj Terminus",
+      "lat": 18.93985,
+      "lon": 72.83544,
+      "coordinateSource": {
+        "url": "https://en.wikipedia.org/wiki/Chhatrapati_Shivaji_Maharaj_Terminus",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": 19.076,
+        "lon": 72.8777,
+        "historicalExpectedZone": 8
+      },
+      "h3": "88608b0325fffff",
+      "stored": {
+        "h3": "88608b0325fffff",
+        "status": "stored",
+        "zone": 8,
+        "radiance": 85.37422180175781
+      },
+      "ring1": [
+        {
+          "h3": "88608b0321fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 95.60575866699219
+        },
+        {
+          "h3": "88608b0327fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 69.5583267211914
+        },
+        {
+          "h3": "88608b032dfffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 63.22774887084961
+        },
+        {
+          "h3": "88608b1899fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 81.86762237548828
+        },
+        {
+          "h3": "88608b189bfffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 71.20142364501953
+        },
+        {
+          "h3": "88608b18d3fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 84.43641662597656
+        }
+      ],
+      "rasterWindow": {
+        "min": 14.323847770690918,
+        "median": 56.89910125732422,
+        "max": 88.87273406982422,
+        "centre": 68.70944213867188,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 32.74724197387695,
+        "median": 57.39891815185547,
+        "max": 145.0940399169922,
+        "centre": 70.91719818115234,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "São Paulo, Brazil",
+      "landmark": "Praça da Sé",
+      "lat": -23.55028,
+      "lon": -46.63389,
+      "coordinateSource": {
+        "url": "https://en.wikipedia.org/wiki/Pra%C3%A7a_da_S%C3%A9",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": -23.5505,
+        "lon": -46.6333,
+        "historicalExpectedZone": 9
+      },
+      "h3": "88a8100c03fffff",
+      "stored": {
+        "h3": "88a8100c03fffff",
+        "status": "stored",
+        "zone": 9,
+        "radiance": 179.60751342773438
+      },
+      "ring1": [
+        {
+          "h3": "88a8100c01fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 128.43470764160156
+        },
+        {
+          "h3": "88a8100c07fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 146.78611755371094
+        },
+        {
+          "h3": "88a8100c0bfffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 129.71954345703125
+        },
+        {
+          "h3": "88a8100c15fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 224.98068237304688
+        },
+        {
+          "h3": "88a8100c1dfffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 139.96090698242188
+        },
+        {
+          "h3": "88a8100c39fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 175.508056640625
+        }
+      ],
+      "rasterWindow": {
+        "min": 68.1192398071289,
+        "median": 99.37120056152344,
+        "max": 193.81158447265625,
+        "centre": 130.4519805908203,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 68.1192398071289,
+        "median": 99.37120056152344,
+        "max": 193.81158447265625,
+        "centre": 130.4519805908203,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Cairo, Egypt",
+      "landmark": "Tahrir Square",
+      "lat": 30.04444,
+      "lon": 31.23583,
+      "coordinateSource": {
+        "url": "https://en.wikipedia.org/wiki/Tahrir_Square",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": 30.0444,
+        "lon": 31.2357,
+        "historicalExpectedZone": 9
+      },
+      "h3": "883e628e67fffff",
+      "stored": {
+        "h3": "883e628e67fffff",
+        "status": "stored",
+        "zone": 9,
+        "radiance": 166.62086486816406
+      },
+      "ring1": [
+        {
+          "h3": "883e628e29fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 131.8273468017578
+        },
+        {
+          "h3": "883e628e2dfffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 149.2058868408203
+        },
+        {
+          "h3": "883e628e61fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 166.49313354492188
+        },
+        {
+          "h3": "883e628e63fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 124.8368148803711
+        },
+        {
+          "h3": "883e628e65fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 179.9120330810547
+        },
+        {
+          "h3": "883e628f5bfffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 158.841796875
+        }
+      ],
+      "rasterWindow": {
+        "min": 73.74895477294922,
+        "median": 100.23150634765625,
+        "max": 148.31619262695312,
+        "centre": 135.0250244140625,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 73.74895477294922,
+        "median": 100.23150634765625,
+        "max": 148.31619262695312,
+        "centre": 135.0250244140625,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Cape Town, South Africa",
+      "landmark": "Cape Town City Hall",
+      "lat": -33.92528,
+      "lon": 18.42389,
+      "coordinateSource": {
+        "url": "https://en.wikipedia.org/wiki/Cape_Town_City_Hall",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": -33.9249,
+        "lon": 18.4241,
+        "historicalExpectedZone": 8
+      },
+      "h3": "88ad361519fffff",
+      "stored": {
+        "h3": "88ad361519fffff",
+        "status": "stored",
+        "zone": 8,
+        "radiance": 83.88966369628906
+      },
+      "ring1": [
+        {
+          "h3": "88ad361425fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 61.41058349609375
+        },
+        {
+          "h3": "88ad361511fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 102.40714263916016
+        },
+        {
+          "h3": "88ad36151bfffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 56.801109313964844
+        },
+        {
+          "h3": "88ad36151dfffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 109.57669830322266
+        },
+        {
+          "h3": "88ad361553fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 69.44513702392578
+        },
+        {
+          "h3": "88ad361557fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 86.5904769897461
+        }
+      ],
+      "rasterWindow": {
+        "min": 17.811017990112305,
+        "median": 61.45649337768555,
+        "max": 126.52788543701172,
+        "centre": 80.3094711303711,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 17.811017990112305,
+        "median": 61.45649337768555,
+        "max": 126.52788543701172,
+        "centre": 80.3094711303711,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Death Valley, USA",
+      "landmark": "Furnace Creek Visitor Center",
+      "lat": 36.461666666666666,
+      "lon": -116.86666666666666,
+      "coordinateSource": {
+        "url": "https://home.nps.gov/deva/planyourvisit/directions.htm",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": 36.5054,
+        "lon": -117.0794,
+        "historicalExpectedZone": 1
+      },
+      "h3": "88298545e7fffff",
+      "stored": {
+        "h3": "88298545e7fffff",
+        "status": "stored",
+        "zone": 5,
+        "radiance": 3.0271689891815186
+      },
+      "ring1": [
+        {
+          "h3": "88298545a9fffff",
+          "status": "stored",
+          "zone": 3,
+          "radiance": 0.8973656296730042
+        },
+        {
+          "h3": "88298545adfffff",
+          "status": "stored",
+          "zone": 4,
+          "radiance": 1.2489370107650757
+        },
+        {
+          "h3": "88298545e1fffff",
+          "status": "stored",
+          "zone": 3,
+          "radiance": 0.95928555727005
+        },
+        {
+          "h3": "88298545e3fffff",
+          "status": "stored",
+          "zone": 4,
+          "radiance": 1.0859910249710083
+        },
+        {
+          "h3": "88298545e5fffff",
+          "status": "stored",
+          "zone": 4,
+          "radiance": 1.9981387853622437
+        },
+        {
+          "h3": "8829854edbfffff",
+          "status": "stored",
+          "zone": 4,
+          "radiance": 2.2668397426605225
+        }
+      ],
+      "rasterWindow": {
+        "min": 0.0,
+        "median": 0.47637584805488586,
+        "max": 3.0208075046539307,
+        "centre": 1.2425754070281982,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "centre": 0.0,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Atacama Desert, Chile",
+      "landmark": "Paranal Observatory",
+      "lat": -24.666666666666668,
+      "lon": -70.41666666666667,
+      "coordinateSource": {
+        "url": "https://www.eso.org/sci/facilities/paranal/astroclimate/site.html",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": -24.5,
+        "lon": -69.25,
+        "historicalExpectedZone": 1
+      },
+      "h3": "88b222a943fffff",
+      "stored": {
+        "h3": "88b222a943fffff",
+        "status": "absent"
+      },
+      "ring1": [
+        {
+          "h3": "88b222a909fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88b222a941fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88b222a947fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88b222a94bfffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88b222a955fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88b222a95dfffff",
+          "status": "absent"
+        }
+      ],
+      "rasterWindow": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "centre": 0.0,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "centre": 0.0,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Teide, Canary Islands",
+      "landmark": "Teide Observatory",
+      "lat": 28.3011111,
+      "lon": -16.510555555556,
+      "coordinateSource": {
+        "url": "https://www.iac.es/en/observatorios-de-canarias/teide-observatory",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": 28.2916,
+        "lon": -16.5094,
+        "historicalExpectedZone": 3
+      },
+      "h3": "88344cd8bdfffff",
+      "stored": {
+        "h3": "88344cd8bdfffff",
+        "status": "stored",
+        "zone": 3,
+        "radiance": 0.7840821146965027
+      },
+      "ring1": [
+        {
+          "h3": "88344cd887fffff",
+          "status": "stored",
+          "zone": 4,
+          "radiance": 1.2709814310073853
+        },
+        {
+          "h3": "88344cd8a3fffff",
+          "status": "stored",
+          "zone": 3,
+          "radiance": 0.7840821146965027
+        },
+        {
+          "h3": "88344cd8abfffff",
+          "status": "stored",
+          "zone": 4,
+          "radiance": 1.0939847230911255
+        },
+        {
+          "h3": "88344cd8b1fffff",
+          "status": "stored",
+          "zone": 3,
+          "radiance": 0.9593469500541687
+        },
+        {
+          "h3": "88344cd8b5fffff",
+          "status": "stored",
+          "zone": 3,
+          "radiance": 0.7840821146965027
+        },
+        {
+          "h3": "88344cd8b9fffff",
+          "status": "stored",
+          "zone": 4,
+          "radiance": 1.2709814310073853
+        }
+      ],
+      "rasterWindow": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "centre": 0.0,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "centre": 0.0,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Mauna Kea, Hawaii",
+      "landmark": "Mauna Kea summit",
+      "lat": 19.82,
+      "lon": -155.47,
+      "coordinateSource": {
+        "url": "https://www.usgs.gov/mauna-kea",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": 19.8208,
+        "lon": -155.4681,
+        "historicalExpectedZone": 1
+      },
+      "h3": "885d103887fffff",
+      "stored": {
+        "h3": "885d103887fffff",
+        "status": "absent"
+      },
+      "ring1": [
+        {
+          "h3": "885d103881fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "885d103883fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "885d103885fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "885d1038abfffff",
+          "status": "absent"
+        },
+        {
+          "h3": "885d1038b9fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "885d1038bdfffff",
+          "status": "absent"
+        }
+      ],
+      "rasterWindow": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "centre": 0.0,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "centre": 0.0,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Namib Desert, Namibia",
+      "landmark": "Sesriem",
+      "lat": -24.51861,
+      "lon": 15.1,
+      "coordinateSource": {
+        "url": "https://en.wikipedia.org/wiki/Sesriem",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": -24.75,
+        "lon": 15.5,
+        "historicalExpectedZone": 1
+      },
+      "h3": "88ad8961a7fffff",
+      "stored": {
+        "h3": "88ad8961a7fffff",
+        "status": "absent"
+      },
+      "ring1": [
+        {
+          "h3": "88ad8961a1fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88ad8961a3fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88ad8961a5fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88ad896a9bfffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88ad896f49fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88ad896f4dfffff",
+          "status": "absent"
+        }
+      ],
+      "rasterWindow": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "centre": 0.0,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "centre": 0.0,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Antarctica McMurdo",
+      "landmark": "McMurdo Station",
+      "lat": -77.84816666666667,
+      "lon": 166.6685,
+      "coordinateSource": {
+        "url": "https://www.nsf.gov/od/opp/ail/mcmurdo-station",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": -77.8419,
+        "lon": 166.6863,
+        "historicalExpectedZone": 1
+      },
+      "h3": "88ed498413fffff",
+      "stored": {
+        "h3": "88ed498413fffff",
+        "status": "absent"
+      },
+      "ring1": [
+        {
+          "h3": "88ed498411fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88ed498417fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88ed49841bfffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88ed4984c5fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88ed4984cdfffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88ed4984e9fffff",
+          "status": "absent"
+        }
+      ],
+      "rasterWindow": null,
+      "previousRasterWindow": null,
+      "insideVnlCoverage": false
+    },
+    {
+      "name": "Greenland Nuuk",
+      "landmark": "Nuuk Cathedral",
+      "lat": 64.17972,
+      "lon": -51.74417,
+      "coordinateSource": {
+        "url": "https://en.wikipedia.org/wiki/Nuuk_Cathedral",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": 64.1836,
+        "lon": -51.7214,
+        "historicalExpectedZone": 6
+      },
+      "h3": "8806dd1443fffff",
+      "stored": {
+        "h3": "8806dd1443fffff",
+        "status": "stored",
+        "zone": 7,
+        "radiance": 23.62274742126465
+      },
+      "ring1": [
+        {
+          "h3": "8806dd1409fffff",
+          "status": "stored",
+          "zone": 5,
+          "radiance": 5.362623691558838
+        },
+        {
+          "h3": "8806dd1441fffff",
+          "status": "stored",
+          "zone": 5,
+          "radiance": 5.630080223083496
+        },
+        {
+          "h3": "8806dd1447fffff",
+          "status": "stored",
+          "zone": 4,
+          "radiance": 2.5695724487304688
+        },
+        {
+          "h3": "8806dd144bfffff",
+          "status": "stored",
+          "zone": 6,
+          "radiance": 15.924247741699219
+        },
+        {
+          "h3": "8806dd1455fffff",
+          "status": "stored",
+          "zone": 7,
+          "radiance": 20.017892837524414
+        },
+        {
+          "h3": "8806dd145dfffff",
+          "status": "stored",
+          "zone": 7,
+          "radiance": 29.518829345703125
+        }
+      ],
+      "rasterWindow": {
+        "min": 0.0,
+        "median": 4.39426851272583,
+        "max": 24.267305374145508,
+        "centre": 8.999314308166504,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 1.6186281442642212,
+        "median": 9.754552841186523,
+        "max": 30.695497512817383,
+        "centre": 8.26931095123291,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Sahara Desert",
+      "landmark": "Aguenar Airport",
+      "lat": 22.81111,
+      "lon": 5.45083,
+      "coordinateSource": {
+        "url": "https://en.wikipedia.org/wiki/Aguenar_%E2%80%93_Hadj_Bey_Akhamok_Airport",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": 23.4162,
+        "lon": 25.6628,
+        "historicalExpectedZone": 1
+      },
+      "h3": "885974d881fffff",
+      "stored": {
+        "h3": "885974d881fffff",
+        "status": "stored",
+        "zone": 7,
+        "radiance": 35.815879821777344
+      },
+      "ring1": [
+        {
+          "h3": "885974d883fffff",
+          "status": "stored",
+          "zone": 6,
+          "radiance": 10.164727210998535
+        },
+        {
+          "h3": "885974d885fffff",
+          "status": "stored",
+          "zone": 5,
+          "radiance": 8.199334144592285
+        },
+        {
+          "h3": "885974d887fffff",
+          "status": "stored",
+          "zone": 5,
+          "radiance": 6.6013946533203125
+        },
+        {
+          "h3": "885974d889fffff",
+          "status": "stored",
+          "zone": 7,
+          "radiance": 36.12980270385742
+        },
+        {
+          "h3": "885974d88bfffff",
+          "status": "stored",
+          "zone": 7,
+          "radiance": 20.401578903198242
+        },
+        {
+          "h3": "885974d88dfffff",
+          "status": "stored",
+          "zone": 7,
+          "radiance": 26.45499038696289
+        }
+      ],
+      "rasterWindow": {
+        "min": 1.8600049018859863,
+        "median": 5.538862228393555,
+        "max": 34.11960220336914,
+        "centre": 33.80567932128906,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "centre": 0.0,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Gobi Desert, Mongolia",
+      "landmark": "Dalanzadgad Airport",
+      "lat": 43.60888888888889,
+      "lon": 104.36749999999999,
+      "coordinateSource": {
+        "url": "https://ais.mn/files/aip/eAIP/2025-06-26/html/eAIP/ZM-AD-2.ZMDZ-en-MN.html",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": 42.5,
+        "lon": 103.5,
+        "historicalExpectedZone": 1
+      },
+      "h3": "88240a8f69fffff",
+      "stored": {
+        "h3": "88240a8f69fffff",
+        "status": "stored",
+        "zone": 4,
+        "radiance": 1.9443472623825073
+      },
+      "ring1": [
+        {
+          "h3": "88240a8a93fffff",
+          "status": "stored",
+          "zone": 2,
+          "radiance": 0.3377734124660492
+        },
+        {
+          "h3": "88240a8a97fffff",
+          "status": "stored",
+          "zone": 2,
+          "radiance": 0.3377734124660492
+        },
+        {
+          "h3": "88240a8f45fffff",
+          "status": "stored",
+          "zone": 3,
+          "radiance": 0.8426588773727417
+        },
+        {
+          "h3": "88240a8f61fffff",
+          "status": "stored",
+          "zone": 4,
+          "radiance": 2.4502837657928467
+        },
+        {
+          "h3": "88240a8f6bfffff",
+          "status": "stored",
+          "zone": 4,
+          "radiance": 2.110053777694702
+        },
+        {
+          "h3": "88240a8f6dfffff",
+          "status": "stored",
+          "zone": 3,
+          "radiance": 0.8934184312820435
+        }
+      ],
+      "rasterWindow": {
+        "min": 0.0,
+        "median": 0.4437018632888794,
+        "max": 2.1125104427337646,
+        "centre": 1.1492102146148682,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "centre": 0.0,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Outback, Australia",
+      "landmark": "Uluru–Kata Tjuta National Park, UNESCO reference point",
+      "lat": -25.333333333333332,
+      "lon": 131.0,
+      "coordinateSource": {
+        "url": "https://whc.unesco.org/en/list/447/maps/",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": -25.0,
+        "lon": 134.0,
+        "historicalExpectedZone": 1
+      },
+      "h3": "88b8a9c1e5fffff",
+      "stored": {
+        "h3": "88b8a9c1e5fffff",
+        "status": "absent"
+      },
+      "ring1": [
+        {
+          "h3": "88b8a9c133fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88b8a9c1e1fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88b8a9c1e7fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88b8a9c1edfffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88b8a9cad9fffff",
+          "status": "absent"
+        },
+        {
+          "h3": "88b8a9cadbfffff",
+          "status": "absent"
+        }
+      ],
+      "rasterWindow": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "centre": 0.0,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0,
+        "centre": 0.0,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Reykjavik, Iceland",
+      "landmark": "Reykjavík City Hall",
+      "lat": 64.146353,
+      "lon": -21.942473,
+      "coordinateSource": {
+        "url": "https://dcp-production-container.library.cornell.edu/catalog/ss%3A18860233",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": 64.1466,
+        "lon": -21.9426,
+        "historicalExpectedZone": 7
+      },
+      "h3": "88075dd4b9fffff",
+      "stored": {
+        "h3": "88075dd4b9fffff",
+        "status": "stored",
+        "zone": 9,
+        "radiance": 127.83795166015625
+      },
+      "ring1": [
+        {
+          "h3": "88075dd483fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 123.07611083984375
+        },
+        {
+          "h3": "88075dd487fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 137.59429931640625
+        },
+        {
+          "h3": "88075dd495fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 75.63262939453125
+        },
+        {
+          "h3": "88075dd4b1fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 79.6370849609375
+        },
+        {
+          "h3": "88075dd4bbfffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 69.46766662597656
+        },
+        {
+          "h3": "88075dd4bdfffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 125.82379150390625
+        }
+      ],
+      "rasterWindow": {
+        "min": 22.729869842529297,
+        "median": 59.3046760559082,
+        "max": 130.81375122070312,
+        "centre": 94.98113250732422,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 22.729869842529297,
+        "median": 59.3046760559082,
+        "max": 130.81375122070312,
+        "centre": 94.98113250732422,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Singapore",
+      "landmark": "Raffles Place",
+      "lat": 1.2841256104366,
+      "lon": 103.851461712342,
+      "coordinateSource": {
+        "url": "https://github.com/sevilbasarir/Singapore_postal_codes/blob/main/mrt_stations.json",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": 1.3521,
+        "lon": 103.8198,
+        "historicalExpectedZone": 9
+      },
+      "h3": "886520db3bfffff",
+      "stored": {
+        "h3": "886520db3bfffff",
+        "status": "stored",
+        "zone": 9,
+        "radiance": 183.1381072998047
+      },
+      "ring1": [
+        {
+          "h3": "886520d86dfffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 168.9824981689453
+        },
+        {
+          "h3": "886520db15fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 119.94184875488281
+        },
+        {
+          "h3": "886520db17fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 161.79953002929688
+        },
+        {
+          "h3": "886520db31fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 155.14654541015625
+        },
+        {
+          "h3": "886520db33fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 192.1773223876953
+        },
+        {
+          "h3": "886520db39fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 152.26577758789062
+        }
+      ],
+      "rasterWindow": {
+        "min": 59.329551696777344,
+        "median": 131.17652893066406,
+        "max": 174.50958251953125,
+        "centre": 151.31475830078125,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 5.139484882354736,
+        "median": 7.515838623046875,
+        "max": 56.72673797607422,
+        "centre": 6.593404293060303,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Wellington, NZ",
+      "landmark": "Wellington railway station",
+      "lat": -41.27861,
+      "lon": 174.78083,
+      "coordinateSource": {
+        "url": "https://en.wikipedia.org/wiki/Wellington_railway_station",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": -41.2865,
+        "lon": 174.7762,
+        "historicalExpectedZone": 8
+      },
+      "h3": "88bb294749fffff",
+      "stored": {
+        "h3": "88bb294749fffff",
+        "status": "stored",
+        "zone": 8,
+        "radiance": 110.283447265625
+      },
+      "ring1": [
+        {
+          "h3": "88bb294741fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 87.28185272216797
+        },
+        {
+          "h3": "88bb29474bfffff",
+          "status": "stored",
+          "zone": 7,
+          "radiance": 26.464622497558594
+        },
+        {
+          "h3": "88bb29474dfffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 141.47991943359375
+        },
+        {
+          "h3": "88bb2955a3fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 59.473060607910156
+        },
+        {
+          "h3": "88bb2955a7fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 73.60430145263672
+        },
+        {
+          "h3": "88bb2955b5fffff",
+          "status": "stored",
+          "zone": 7,
+          "radiance": 30.62030029296875
+        }
+      ],
+      "rasterWindow": {
+        "min": 4.420299530029297,
+        "median": 49.155677795410156,
+        "max": 140.20883178710938,
+        "centre": 109.01235961914062,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 4.646600723266602,
+        "median": 34.16570281982422,
+        "max": 140.20883178710938,
+        "centre": 58.20197296142578,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Anchorage, Alaska",
+      "landmark": "Anchorage Depot",
+      "lat": 61.22167,
+      "lon": -149.89056,
+      "coordinateSource": {
+        "url": "https://en.wikipedia.org/wiki/Anchorage_Depot",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": 61.2181,
+        "lon": -149.9003,
+        "historicalExpectedZone": 8
+      },
+      "h3": "880c733a23fffff",
+      "stored": {
+        "h3": "880c733a23fffff",
+        "status": "stored",
+        "zone": 9,
+        "radiance": 134.9194793701172
+      },
+      "ring1": [
+        {
+          "h3": "880c733849fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 124.66340637207031
+        },
+        {
+          "h3": "880c733a21fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 97.0459976196289
+        },
+        {
+          "h3": "880c733a27fffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 81.11685180664062
+        },
+        {
+          "h3": "880c733a2bfffff",
+          "status": "stored",
+          "zone": 8,
+          "radiance": 124.08204650878906
+        },
+        {
+          "h3": "880c733a35fffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 165.94187927246094
+        },
+        {
+          "h3": "880c733a3dfffff",
+          "status": "stored",
+          "zone": 9,
+          "radiance": 173.14117431640625
+        }
+      ],
+      "rasterWindow": {
+        "min": 5.590058326721191,
+        "median": 72.90169525146484,
+        "max": 126.35911560058594,
+        "centre": 68.94242095947266,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 6.60030460357666,
+        "median": 45.583919525146484,
+        "max": 107.38247680664062,
+        "centre": 85.57245635986328,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    },
+    {
+      "name": "Ushuaia, Argentina",
+      "landmark": "Ushuaia International Airport",
+      "lat": -54.843333333333334,
+      "lon": -68.2955,
+      "coordinateSource": {
+        "url": "https://repositorio.smn.gob.ar/bitstream/handle/20.500.12160/1698/Nota%20t%C3%A9cnica%20SMN%202021-106.pdf#page=61",
+        "retrievedOn": "2026-12-09"
+      },
+      "previousTestCoordinate": {
+        "lat": -54.8019,
+        "lon": -68.303,
+        "historicalExpectedZone": 7
+      },
+      "h3": "88df45129dfffff",
+      "stored": {
+        "h3": "88df45129dfffff",
+        "status": "stored",
+        "zone": 5,
+        "radiance": 4.665399551391602
+      },
+      "ring1": [
+        {
+          "h3": "88df451283fffff",
+          "status": "stored",
+          "zone": 5,
+          "radiance": 4.097122669219971
+        },
+        {
+          "h3": "88df45128bfffff",
+          "status": "stored",
+          "zone": 5,
+          "radiance": 3.2532267570495605
+        },
+        {
+          "h3": "88df451291fffff",
+          "status": "stored",
+          "zone": 5,
+          "radiance": 6.036459922790527
+        },
+        {
+          "h3": "88df451295fffff",
+          "status": "stored",
+          "zone": 5,
+          "radiance": 4.344762802124023
+        },
+        {
+          "h3": "88df451299fffff",
+          "status": "stored",
+          "zone": 6,
+          "radiance": 14.108631134033203
+        },
+        {
+          "h3": "88df4512d7fffff",
+          "status": "stored",
+          "zone": 5,
+          "radiance": 5.251745700836182
+        }
+      ],
+      "rasterWindow": {
+        "min": 0.0,
+        "median": 2.0708303451538086,
+        "max": 18.7595272064209,
+        "centre": 2.452042818069458,
+        "validPixels": 49
+      },
+      "previousRasterWindow": {
+        "min": 2.638105630874634,
+        "median": 40.52824783325195,
+        "max": 115.22447967529297,
+        "centre": 70.57853698730469,
+        "validPixels": 49
+      },
+      "insideVnlCoverage": true
+    }
+  ],
+  "notes": "Cited public landmarks were selected before querying zone or raster values."
+}

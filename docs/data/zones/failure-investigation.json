@@ -1,0 +1,776 @@
+{
+  "provenance": {
+    "releaseSha256": "09cb4d9920c65fc70eebfa098223809e9b7dd451aecc01965d6aef54f7b83f08",
+    "vnlSha256": "3ca90702b5fef27c7ece4e64c72537a08cebb251e31402157fa65d51bdf84971",
+    "createdOn": "2026-12-09"
+  },
+  "entries": [
+    {
+      "city": "Reykjavik",
+      "steps": [
+        {
+          "step": 1,
+          "previousCell": {
+            "h3": "88075dd4bdfffff",
+            "status": "stored",
+            "zone": 9,
+            "radiance": 125.82379150390625
+          },
+          "landmarkCell": {
+            "h3": "88075dd4b9fffff",
+            "status": "stored",
+            "zone": 9,
+            "radiance": 127.83795166015625
+          },
+          "ring1": [
+            {
+              "h3": "88075dd483fffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 123.07611083984375
+            },
+            {
+              "h3": "88075dd487fffff",
+              "status": "stored",
+              "zone": 9,
+              "radiance": 137.59429931640625
+            },
+            {
+              "h3": "88075dd495fffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 75.63262939453125
+            },
+            {
+              "h3": "88075dd4b1fffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 79.6370849609375
+            },
+            {
+              "h3": "88075dd4bbfffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 69.46766662597656
+            },
+            {
+              "h3": "88075dd4bdfffff",
+              "status": "stored",
+              "zone": 9,
+              "radiance": 125.82379150390625
+            }
+          ],
+          "previousRing1": [
+            {
+              "h3": "88075dd487fffff",
+              "status": "stored",
+              "zone": 9,
+              "radiance": 137.59429931640625
+            },
+            {
+              "h3": "88075dd4a3fffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 67.93407440185547
+            },
+            {
+              "h3": "88075dd4abfffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 83.5091781616211
+            },
+            {
+              "h3": "88075dd4b1fffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 79.6370849609375
+            },
+            {
+              "h3": "88075dd4b5fffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 57.689117431640625
+            },
+            {
+              "h3": "88075dd4b9fffff",
+              "status": "stored",
+              "zone": 9,
+              "radiance": 127.83795166015625
+            }
+          ],
+          "distanceKm": 0.02814705150003071,
+          "alternatives": {
+            "swapped": {
+              "h3": "88abac9651fffff",
+              "status": "absent"
+            },
+            "latitudeSignFlip": {
+              "h3": "88dd2d5ad3fffff",
+              "status": "absent"
+            },
+            "longitudeSignFlip": {
+              "h3": "8808f2268bfffff",
+              "status": "absent"
+            }
+          },
+          "finding": "The documented landmark changes the evaluated H3 cell."
+        },
+        {
+          "step": 2,
+          "previousWindow": {
+            "min": 22.729869842529297,
+            "median": 59.3046760559082,
+            "max": 130.81375122070312,
+            "centre": 94.98113250732422,
+            "validPixels": 49
+          },
+          "landmarkWindow": {
+            "min": 22.729869842529297,
+            "median": 59.3046760559082,
+            "max": 130.81375122070312,
+            "centre": 94.98113250732422,
+            "validPixels": 49
+          },
+          "previousComparison": {
+            "storedRadiance": 125.82379150390625,
+            "legacyZone": 9,
+            "ladderZoneAtLegacyRatio": 9,
+            "storedMinusWindowMax": -4.989959716796875,
+            "storedMinusWindowMedian": 66.51911544799805
+          },
+          "landmarkComparison": {
+            "storedRadiance": 127.83795166015625,
+            "legacyZone": 9,
+            "ladderZoneAtLegacyRatio": 9,
+            "storedMinusWindowMax": -2.975799560546875,
+            "storedMinusWindowMedian": 68.53327560424805
+          },
+          "finding": "A 7-by-7 window alone cannot isolate the legacy MAX footprint and scatter contribution."
+        },
+        {
+          "step": 3,
+          "summary": "unresolved"
+        }
+      ],
+      "conclusion": {
+        "cause": "unresolved",
+        "evidence": {
+          "historicalExpectedZone": 7,
+          "previousStoredZone": 9,
+          "landmarkStoredZone": 9,
+          "changedCell": true,
+          "insideVnlCoverage": true
+        },
+        "failureTag": "cause unconfirmed",
+        "fixableInRebuild": false,
+        "fix": null,
+        "viirsArtifact": null,
+        "uncertainty": "The historical expectation is atlas-derived. Ground data and source-date-specific radiance are needed to establish accuracy or attribute a residual to VIIRS."
+      }
+    },
+    {
+      "city": "Singapore",
+      "steps": [
+        {
+          "step": 1,
+          "previousCell": {
+            "h3": "88652636d9fffff",
+            "status": "stored",
+            "zone": 7,
+            "radiance": 36.96901321411133
+          },
+          "landmarkCell": {
+            "h3": "886520db3bfffff",
+            "status": "stored",
+            "zone": 9,
+            "radiance": 183.1381072998047
+          },
+          "ring1": [
+            {
+              "h3": "886520d86dfffff",
+              "status": "stored",
+              "zone": 9,
+              "radiance": 168.9824981689453
+            },
+            {
+              "h3": "886520db15fffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 119.94184875488281
+            },
+            {
+              "h3": "886520db17fffff",
+              "status": "stored",
+              "zone": 9,
+              "radiance": 161.79953002929688
+            },
+            {
+              "h3": "886520db31fffff",
+              "status": "stored",
+              "zone": 9,
+              "radiance": 155.14654541015625
+            },
+            {
+              "h3": "886520db33fffff",
+              "status": "stored",
+              "zone": 9,
+              "radiance": 192.1773223876953
+            },
+            {
+              "h3": "886520db39fffff",
+              "status": "stored",
+              "zone": 9,
+              "radiance": 152.26577758789062
+            }
+          ],
+          "previousRing1": [
+            {
+              "h3": "886520d933fffff",
+              "status": "stored",
+              "zone": 7,
+              "radiance": 38.788978576660156
+            },
+            {
+              "h3": "886520d937fffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 73.830078125
+            },
+            {
+              "h3": "886520d9e5fffff",
+              "status": "stored",
+              "zone": 7,
+              "radiance": 35.01838684082031
+            },
+            {
+              "h3": "88652636d1fffff",
+              "status": "stored",
+              "zone": 7,
+              "radiance": 31.366531372070312
+            },
+            {
+              "h3": "88652636dbfffff",
+              "status": "stored",
+              "zone": 7,
+              "radiance": 29.61764907836914
+            },
+            {
+              "h3": "88652636ddfffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 57.73731231689453
+            }
+          ],
+          "distanceKm": 8.337729776962297,
+          "alternatives": {
+            "swapped": {
+              "h3": null,
+              "status": "invalid-coordinate"
+            },
+            "latitudeSignFlip": {
+              "h3": "888c895b57fffff",
+              "status": "absent"
+            },
+            "longitudeSignFlip": {
+              "h3": "886c9829a9fffff",
+              "status": "absent"
+            }
+          },
+          "finding": "The documented landmark changes the evaluated H3 cell."
+        },
+        {
+          "step": 2,
+          "previousWindow": {
+            "min": 5.139484882354736,
+            "median": 7.515838623046875,
+            "max": 56.72673797607422,
+            "centre": 6.593404293060303,
+            "validPixels": 49
+          },
+          "landmarkWindow": {
+            "min": 59.329551696777344,
+            "median": 131.17652893066406,
+            "max": 174.50958251953125,
+            "centre": 151.31475830078125,
+            "validPixels": 49
+          },
+          "previousComparison": {
+            "storedRadiance": 36.96901321411133,
+            "legacyZone": 7,
+            "ladderZoneAtLegacyRatio": 7,
+            "storedMinusWindowMax": -19.75772476196289,
+            "storedMinusWindowMedian": 29.453174591064453
+          },
+          "landmarkComparison": {
+            "storedRadiance": 183.1381072998047,
+            "legacyZone": 9,
+            "ladderZoneAtLegacyRatio": 9,
+            "storedMinusWindowMax": 8.628524780273438,
+            "storedMinusWindowMedian": 51.961578369140625
+          },
+          "finding": "A 7-by-7 window alone cannot isolate the legacy MAX footprint and scatter contribution."
+        },
+        {
+          "step": 3,
+          "summary": "coordinate placement"
+        }
+      ],
+      "conclusion": {
+        "cause": "coordinate placement",
+        "evidence": {
+          "historicalExpectedZone": 9,
+          "previousStoredZone": 7,
+          "landmarkStoredZone": 9,
+          "changedCell": true,
+          "insideVnlCoverage": true
+        },
+        "failureTag": "coordinate placement",
+        "fixableInRebuild": true,
+        "fix": "Use the cited landmark in the recheck.",
+        "viirsArtifact": null,
+        "uncertainty": "The historical expectation is atlas-derived. Ground data and source-date-specific radiance are needed to establish accuracy or attribute a residual to VIIRS."
+      }
+    },
+    {
+      "city": "Ushuaia",
+      "steps": [
+        {
+          "step": 1,
+          "previousCell": {
+            "h3": "88df451755fffff",
+            "status": "stored",
+            "zone": 8,
+            "radiance": 105.7454605102539
+          },
+          "landmarkCell": {
+            "h3": "88df45129dfffff",
+            "status": "stored",
+            "zone": 5,
+            "radiance": 4.665399551391602
+          },
+          "ring1": [
+            {
+              "h3": "88df451283fffff",
+              "status": "stored",
+              "zone": 5,
+              "radiance": 4.097122669219971
+            },
+            {
+              "h3": "88df45128bfffff",
+              "status": "stored",
+              "zone": 5,
+              "radiance": 3.2532267570495605
+            },
+            {
+              "h3": "88df451291fffff",
+              "status": "stored",
+              "zone": 5,
+              "radiance": 6.036459922790527
+            },
+            {
+              "h3": "88df451295fffff",
+              "status": "stored",
+              "zone": 5,
+              "radiance": 4.344762802124023
+            },
+            {
+              "h3": "88df451299fffff",
+              "status": "stored",
+              "zone": 6,
+              "radiance": 14.108631134033203
+            },
+            {
+              "h3": "88df4512d7fffff",
+              "status": "stored",
+              "zone": 5,
+              "radiance": 5.251745700836182
+            }
+          ],
+          "previousRing1": [
+            {
+              "h3": "88df451709fffff",
+              "status": "stored",
+              "zone": 7,
+              "radiance": 36.63709259033203
+            },
+            {
+              "h3": "88df45170bfffff",
+              "status": "stored",
+              "zone": 7,
+              "radiance": 43.89403533935547
+            },
+            {
+              "h3": "88df451743fffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 81.57042694091797
+            },
+            {
+              "h3": "88df451751fffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 81.30783081054688
+            },
+            {
+              "h3": "88df451757fffff",
+              "status": "stored",
+              "zone": 7,
+              "radiance": 45.1312370300293
+            },
+            {
+              "h3": "88df45175dfffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 116.80760192871094
+            }
+          ],
+          "distanceKm": 4.632160458407307,
+          "alternatives": {
+            "swapped": {
+              "h3": "88ee452b3dfffff",
+              "status": "absent"
+            },
+            "latitudeSignFlip": {
+              "h3": "880e44d535fffff",
+              "status": "absent"
+            },
+            "longitudeSignFlip": {
+              "h3": "88e0a07623fffff",
+              "status": "absent"
+            }
+          },
+          "finding": "The documented landmark changes the evaluated H3 cell."
+        },
+        {
+          "step": 2,
+          "previousWindow": {
+            "min": 2.638105630874634,
+            "median": 40.52824783325195,
+            "max": 115.22447967529297,
+            "centre": 70.57853698730469,
+            "validPixels": 49
+          },
+          "landmarkWindow": {
+            "min": 0.0,
+            "median": 2.0708303451538086,
+            "max": 18.7595272064209,
+            "centre": 2.452042818069458,
+            "validPixels": 49
+          },
+          "previousComparison": {
+            "storedRadiance": 105.7454605102539,
+            "legacyZone": 8,
+            "ladderZoneAtLegacyRatio": 8,
+            "storedMinusWindowMax": -9.479019165039062,
+            "storedMinusWindowMedian": 65.21721267700195
+          },
+          "landmarkComparison": {
+            "storedRadiance": 4.665399551391602,
+            "legacyZone": 5,
+            "ladderZoneAtLegacyRatio": 5,
+            "storedMinusWindowMax": -14.094127655029297,
+            "storedMinusWindowMedian": 2.594569206237793
+          },
+          "finding": "A 7-by-7 window alone cannot isolate the legacy MAX footprint and scatter contribution."
+        },
+        {
+          "step": 3,
+          "summary": "unresolved"
+        }
+      ],
+      "conclusion": {
+        "cause": "unresolved",
+        "evidence": {
+          "historicalExpectedZone": 7,
+          "previousStoredZone": 8,
+          "landmarkStoredZone": 5,
+          "changedCell": true,
+          "insideVnlCoverage": true
+        },
+        "failureTag": "cause unconfirmed",
+        "fixableInRebuild": false,
+        "fix": null,
+        "viirsArtifact": null,
+        "uncertainty": "The historical expectation is atlas-derived. Ground data and source-date-specific radiance are needed to establish accuracy or attribute a residual to VIIRS."
+      }
+    },
+    {
+      "city": "Antarctica McMurdo",
+      "steps": [
+        {
+          "step": 1,
+          "previousCell": {
+            "h3": "88ed49841bfffff",
+            "status": "absent"
+          },
+          "landmarkCell": {
+            "h3": "88ed498413fffff",
+            "status": "absent"
+          },
+          "ring1": [
+            {
+              "h3": "88ed498411fffff",
+              "status": "absent"
+            },
+            {
+              "h3": "88ed498417fffff",
+              "status": "absent"
+            },
+            {
+              "h3": "88ed49841bfffff",
+              "status": "absent"
+            },
+            {
+              "h3": "88ed4984c5fffff",
+              "status": "absent"
+            },
+            {
+              "h3": "88ed4984cdfffff",
+              "status": "absent"
+            },
+            {
+              "h3": "88ed4984e9fffff",
+              "status": "absent"
+            }
+          ],
+          "previousRing1": [
+            {
+              "h3": "88ed498411fffff",
+              "status": "absent"
+            },
+            {
+              "h3": "88ed498413fffff",
+              "status": "absent"
+            },
+            {
+              "h3": "88ed498419fffff",
+              "status": "absent"
+            },
+            {
+              "h3": "88ed4984cdfffff",
+              "status": "absent"
+            },
+            {
+              "h3": "88ed4986a5fffff",
+              "status": "absent"
+            },
+            {
+              "h3": "88ed4986a7fffff",
+              "status": "absent"
+            }
+          ],
+          "distanceKm": 0.8119354826128734,
+          "alternatives": {
+            "swapped": {
+              "h3": null,
+              "status": "invalid-coordinate"
+            },
+            "latitudeSignFlip": {
+              "h3": "880475ca23fffff",
+              "status": "absent"
+            },
+            "longitudeSignFlip": {
+              "h3": "88f31e650bfffff",
+              "status": "absent"
+            }
+          },
+          "finding": "The documented landmark changes the evaluated H3 cell."
+        },
+        {
+          "step": 2,
+          "previousWindow": null,
+          "landmarkWindow": null,
+          "previousComparison": null,
+          "landmarkComparison": null,
+          "finding": "A 7-by-7 window alone cannot isolate the legacy MAX footprint and scatter contribution."
+        },
+        {
+          "step": 3,
+          "summary": "missing coverage"
+        }
+      ],
+      "conclusion": {
+        "cause": "missing coverage",
+        "evidence": {
+          "historicalExpectedZone": 1,
+          "previousStoredZone": null,
+          "landmarkStoredZone": null,
+          "changedCell": true,
+          "insideVnlCoverage": false
+        },
+        "failureTag": "no data",
+        "fixableInRebuild": false,
+        "fix": null,
+        "viirsArtifact": null,
+        "uncertainty": "The historical expectation is atlas-derived. Ground data and source-date-specific radiance are needed to establish accuracy or attribute a residual to VIIRS."
+      }
+    },
+    {
+      "city": "Anchorage",
+      "steps": [
+        {
+          "step": 1,
+          "previousCell": {
+            "h3": "880c733849fffff",
+            "status": "stored",
+            "zone": 8,
+            "radiance": 124.66340637207031
+          },
+          "landmarkCell": {
+            "h3": "880c733a23fffff",
+            "status": "stored",
+            "zone": 9,
+            "radiance": 134.9194793701172
+          },
+          "ring1": [
+            {
+              "h3": "880c733849fffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 124.66340637207031
+            },
+            {
+              "h3": "880c733a21fffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 97.0459976196289
+            },
+            {
+              "h3": "880c733a27fffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 81.11685180664062
+            },
+            {
+              "h3": "880c733a2bfffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 124.08204650878906
+            },
+            {
+              "h3": "880c733a35fffff",
+              "status": "stored",
+              "zone": 9,
+              "radiance": 165.94187927246094
+            },
+            {
+              "h3": "880c733a3dfffff",
+              "status": "stored",
+              "zone": 9,
+              "radiance": 173.14117431640625
+            }
+          ],
+          "previousRing1": [
+            {
+              "h3": "880c733841fffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 73.78414916992188
+            },
+            {
+              "h3": "880c73384bfffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 113.14665222167969
+            },
+            {
+              "h3": "880c73384dfffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 67.03081512451172
+            },
+            {
+              "h3": "880c733a23fffff",
+              "status": "stored",
+              "zone": 9,
+              "radiance": 134.9194793701172
+            },
+            {
+              "h3": "880c733a27fffff",
+              "status": "stored",
+              "zone": 8,
+              "radiance": 81.11685180664062
+            },
+            {
+              "h3": "880c733a35fffff",
+              "status": "stored",
+              "zone": 9,
+              "radiance": 165.94187927246094
+            }
+          ],
+          "distanceKm": 0.655339219974732,
+          "alternatives": {
+            "swapped": {
+              "h3": null,
+              "status": "invalid-coordinate"
+            },
+            "latitudeSignFlip": {
+              "h3": "88e3740d8dfffff",
+              "status": "absent"
+            },
+            "longitudeSignFlip": {
+              "h3": "88173382a1fffff",
+              "status": "absent"
+            }
+          },
+          "finding": "The documented landmark changes the evaluated H3 cell."
+        },
+        {
+          "step": 2,
+          "previousWindow": {
+            "min": 6.60030460357666,
+            "median": 45.583919525146484,
+            "max": 107.38247680664062,
+            "centre": 85.57245635986328,
+            "validPixels": 49
+          },
+          "landmarkWindow": {
+            "min": 5.590058326721191,
+            "median": 72.90169525146484,
+            "max": 126.35911560058594,
+            "centre": 68.94242095947266,
+            "validPixels": 49
+          },
+          "previousComparison": {
+            "storedRadiance": 124.66340637207031,
+            "legacyZone": 8,
+            "ladderZoneAtLegacyRatio": 9,
+            "storedMinusWindowMax": 17.280929565429688,
+            "storedMinusWindowMedian": 79.07948684692383
+          },
+          "landmarkComparison": {
+            "storedRadiance": 134.9194793701172,
+            "legacyZone": 9,
+            "ladderZoneAtLegacyRatio": 9,
+            "storedMinusWindowMax": 8.56036376953125,
+            "storedMinusWindowMedian": 62.017784118652344
+          },
+          "finding": "A 7-by-7 window alone cannot isolate the legacy MAX footprint and scatter contribution."
+        },
+        {
+          "step": 3,
+          "summary": "unresolved"
+        }
+      ],
+      "conclusion": {
+        "cause": "unresolved",
+        "evidence": {
+          "historicalExpectedZone": 8,
+          "previousStoredZone": 8,
+          "landmarkStoredZone": 9,
+          "changedCell": true,
+          "insideVnlCoverage": true
+        },
+        "failureTag": "cause unconfirmed",
+        "fixableInRebuild": false,
+        "fix": null,
+        "viirsArtifact": null,
+        "uncertainty": "The historical expectation is atlas-derived. Ground data and source-date-specific radiance are needed to establish accuracy or attribute a residual to VIIRS."
+      }
+    }
+  ],
+  "tags": {
+    "cause unconfirmed": "Measurements do not isolate a physical or processing cause."
+  },
+  "notes": "Historical expected zones came from Lorenz atlas values classified using the old thresholds."
+}
