@@ -1,5 +1,6 @@
 {
-  "preregistrationCommit": "a9e20de71ace489a10f02cf104ed2395b1c04d05",
+  "preregistrationCommit": "99b4385d5aee6865545be7a50b4f8cb022aad288",
+  "preregistrationVersion": 2,
   "metrics": [
     "bias",
     "mae",
@@ -19,8 +20,11 @@
   "window": {
     "from": "2023-01-01",
     "through": "2025-06-30",
-    "rasterYear": 2024,
+    "rasterYear": 2025,
     "sensitivity": [
+      2025
+    ],
+    "reportOnlySlices": [
       2024
     ]
   },
@@ -28,15 +32,15 @@
     "candidate": {
       "n": 130,
       "nGroups": 84,
-      "bias": 0.14698269412056017,
-      "mae": 0.4504005767309098,
-      "rmse": 0.9954382036131734,
-      "exact": 0.421485260770975,
+      "bias": 0.14856272102026655,
+      "mae": 0.4504812400517224,
+      "rmse": 0.9987618630641854,
+      "exact": 0.4691043083900226,
       "withinOne": 0.8137755102040817,
       "confusion": [
         [
-          26,
-          7,
+          28,
+          5,
           5,
           1,
           1,
@@ -47,34 +51,34 @@
         ],
         [
           8,
-          5,
-          3,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        [
-          0,
-          5,
           6,
-          4,
           2,
           0,
           0,
           0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          4,
+          6,
+          5,
+          1,
+          0,
+          0,
+          0,
           0
         ],
         [
           1,
           0,
           4,
-          8,
-          4,
-          1,
+          9,
+          3,
           0,
+          1,
           0,
           0
         ],
@@ -94,8 +98,8 @@
           0,
           1,
           0,
-          1,
-          6,
+          0,
+          7,
           0,
           0,
           0
@@ -116,8 +120,8 @@
           0,
           0,
           0,
-          3,
-          1,
+          2,
+          2,
           1,
           0,
           0
@@ -125,8 +129,8 @@
         [
           0,
           1,
-          0,
           1,
+          0,
           1,
           0,
           0,
@@ -247,24 +251,24 @@
     },
     "groupBootstrap95": [
       [
-        -0.03717936876947978,
-        0.36642420435270157
+        -0.03549026411217343,
+        0.36895677535804705
       ],
       [
-        0.29474132714534607,
-        0.6575707705549138
+        0.2945781081736867,
+        0.659306398199044
       ],
       [
-        0.4951448894186586,
-        1.450307033424874
+        0.49535212202885964,
+        1.4548842570225256
       ],
       [
-        0.3234126984126984,
-        0.5204152494331065
+        0.3715844671201814,
+        0.5683106575963719
       ],
       [
-        0.7321428571428571,
-        0.8854875283446711
+        0.7327097505668934,
+        0.8860756802721084
       ],
       [
         -0.10060786890565117,
@@ -287,24 +291,24 @@
         0.7956349206349207
       ],
       [
-        -0.007030693123875411,
-        0.1312529152632626
+        -0.006276045082182016,
+        0.13307814188871972
       ],
       [
-        -0.14070893569503334,
-        -0.035984038538481894
+        -0.1412336517044141,
+        -0.03542171529099189
       ],
       [
-        -0.08349630181580218,
-        0.029560128586824472
+        -0.08250572953947351,
+        0.03675290346190979
       ],
       [
-        -0.03543083900226757,
-        0.15107709750566872
+        0.012188208616780048,
+        0.19956774376417194
       ],
       [
-        0.02777777777777779,
-        0.18253968253968256
+        0.037698412698412564,
+        0.17460317460317476
       ]
     ],
     "stations": [
@@ -484,7 +488,7 @@
       "units": "Artificial zenith brightness classes relative to natural",
       "coverage": "65°S to 75°N",
       "access": "Currently only classed maps identified. Confirm licence and obtain numeric predictions. Class intervals cannot enter point RMSE without a documented numeric source.",
-      "vintageMismatch": "2025 VIIRS versus VNL 2024 and the 2023–2025 SQM window.",
+      "vintageMismatch": "2025 VIIRS and VNL 2025 share a year, with the 2023–2025 SQM window.",
       "overlap": "Shared VIIRS family; no source-level calibration overlap verified.",
       "status": "numeric benchmark unavailable"
     },
@@ -494,7 +498,7 @@
       "units": "Artificial zenith mcd/m²",
       "coverage": "Confirm numeric layer coverage for all held-out centres via API.",
       "access": "Authenticated point queries required. API key and permission for publication of point results not verified.",
-      "vintageMismatch": "2025 versus VNL 2024 and the 2023–2025 SQM window.",
+      "vintageMismatch": "2025 and VNL 2025 share a year, with the 2023–2025 SQM window.",
       "overlap": "Check historical Globe at Night calibration overlap before using the layer for relative claims.",
       "status": "numeric benchmark unavailable"
     },
