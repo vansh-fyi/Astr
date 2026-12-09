@@ -1,0 +1,23 @@
+{
+  "rules": [
+    {"id": "north-america", "latitude": [15, 90], "longitude": [-180, -25]},
+    {"id": "latin-america", "latitude": [-90, 15], "longitude": [-180, -25]},
+    {"id": "europe", "latitude": [35, 90], "longitude": [-25, 60]},
+    {"id": "oceania", "latitude": [-90, 0], "longitude": [110, 180]},
+    {"id": "east-asia", "latitude": [20, 90], "longitude": [60, 180]},
+    {"id": "south-and-southeast-asia", "latitude": [-90, 90], "longitude": [60, 180]},
+    {"id": "africa-and-middle-east", "fallback": true}
+  ],
+  "assignment": "First matching half-open latitude and longitude rectangle, inclusive at the lower edge. Centre coordinates are used. These are geographic holdout strata, with boundaries approximated by rectangles.",
+  "validatable": {"stationsPerBand": 20, "regionsPerBand": 3, "stationsPerRegionBand": 5},
+  "reason": "Preliminary coverage screen to require support in several separated regions. It is a feasibility threshold. Held-out performance and uncertainty determine release validity.",
+  "grouping": {
+    "stationResolution": 8,
+    "independenceResolution": 4,
+    "repeats": "Median signed ratio within each UTC date and station. Daily values have equal weight within a station. All co-located instruments of the same verified source/tier stay together.",
+    "holdout": "Keep each resolution-4 parent with all its readings. Flag clusters whose resolution-4 neighbours cross a regional boundary and exclude them from regional holdout scoring.",
+    "matching": "Use the frozen 2023-01-01 through 2025-06-30 SQM set to compare with VNL 2024. Preserve year and report alongside a 2024-only sensitivity run before release.",
+    "sourceStrata": ["globe-at-night-sqm/SQM"],
+    "darkBoundary": 0.08
+  }
+}

@@ -1,0 +1,115 @@
+{
+  "stationCount": 167,
+  "thresholds": {
+    "stationsPerBand": 20,
+    "regionsPerBand": 3,
+    "stationsPerRegionBand": 5
+  },
+  "bands": {
+    "1-3": {
+      "stations": 59,
+      "qualifyingRegions": 3,
+      "status": "validatable"
+    },
+    "4-6": {
+      "stations": 71,
+      "qualifyingRegions": 3,
+      "status": "validatable"
+    },
+    "7-9": {
+      "stations": 37,
+      "qualifyingRegions": 1,
+      "status": "not validated"
+    }
+  },
+  "regions": {
+    "north-america": {
+      "1-3": 36,
+      "4-6": 57,
+      "7-9": 29
+    },
+    "latin-america": {
+      "1-3": 0,
+      "4-6": 0,
+      "7-9": 4
+    },
+    "europe": {
+      "1-3": 9,
+      "4-6": 8,
+      "7-9": 2
+    },
+    "oceania": {
+      "1-3": 13,
+      "4-6": 6,
+      "7-9": 0
+    },
+    "east-asia": {
+      "1-3": 1,
+      "4-6": 0,
+      "7-9": 0
+    },
+    "south-and-southeast-asia": {
+      "1-3": 0,
+      "4-6": 0,
+      "7-9": 0
+    },
+    "africa-and-middle-east": {
+      "1-3": 0,
+      "4-6": 0,
+      "7-9": 2
+    }
+  },
+  "regionStatus": {
+    "north-america": {
+      "1-3": "validatable",
+      "4-6": "validatable",
+      "7-9": "validatable"
+    },
+    "latin-america": {
+      "1-3": "not validated",
+      "4-6": "not validated",
+      "7-9": "not validated"
+    },
+    "europe": {
+      "1-3": "validatable",
+      "4-6": "validatable",
+      "7-9": "not validated"
+    },
+    "oceania": {
+      "1-3": "validatable",
+      "4-6": "validatable",
+      "7-9": "not validated"
+    },
+    "east-asia": {
+      "1-3": "not validated",
+      "4-6": "not validated",
+      "7-9": "not validated"
+    },
+    "south-and-southeast-asia": {
+      "1-3": "not validated",
+      "4-6": "not validated",
+      "7-9": "not validated"
+    },
+    "africa-and-middle-east": {
+      "1-3": "not validated",
+      "4-6": "not validated",
+      "7-9": "not validated"
+    }
+  },
+  "sources": {
+    "globe-at-night-sqm/SQM": 167
+  },
+  "observedBands": {
+    "1-3": 74,
+    "4-6": 42,
+    "7-9": 51
+  },
+  "independentGroups": 107,
+  "darkBoundaryGroups": {
+    "below": 6,
+    "above": 74,
+    "ambiguous": 27
+  },
+  "boundaryStations": 0,
+  "limits": "The 8% comparison uses a provisional natural-term uncertainty envelope. It is not a held-out detection test."
+}
