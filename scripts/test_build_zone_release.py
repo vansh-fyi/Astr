@@ -237,7 +237,7 @@ class BuilderTest(unittest.TestCase):
         data = np.zeros((8, 721), dtype=np.float32)
         data[3:5, 718:720] = 4.0
         path = write_raster(self.dir, data, -180.0, 2.0, pixel=0.5)
-        wide = {"fraction": 0.06, "L_km": 20, "d0_km": 10, "beta": 2.5, "rmaxKm": 120}
+        wide = {"fraction": 0.5, "L_km": 1000, "d0_km": 1000, "beta": 2.5, "rmaxKm": 120}
         config = make_config(path, parameters=wide, lat=(-2.0, 2.0), tile=60, pixel_km=111.0)
         _, out = self.build(config)
         lons = [h3.cell_to_latlng(h3.int_to_str(int(k)))[1] for k in open_records(out)["h3"]]
