@@ -263,10 +263,10 @@ def score(station):
     return (*map(fmean, zip(*daily)), observed_zone, astr_zone.zone_from_ratio(legacy))
 
 
-def require_committed(path):
-    path = str(path.relative_to(ROOT))
-    commit = subprocess.check_output(["git", "log", "-1", "--format=%H", "--", path], cwd=ROOT, text=True).strip()
-    dirty = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", path], cwd=ROOT, check=False)
+def require_committed(path, root=ROOT):
+    path = str(path.relative_to(root))
+    commit = subprocess.check_output(["git", "log", "-1", "--format=%H", "--", path], cwd=root, text=True).strip()
+    dirty = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", path], cwd=root, check=False)
     if not commit or dirty.returncode:
         raise CalibrationError(f"{path} must be committed and unmodified")
     return commit
@@ -331,24 +331,40 @@ def validate_prereg(document):
         raise CalibrationError(f"Incomplete preregistration: {error}") from error
 
 
-def require_committed_prereg():
-    commit = require_committed(PREREG)
-    validate_prereg(json_file(PREREG))
+PREREG_RELATIVE = PREREG.relative_to(ROOT).as_posix()
+PREREG_V1 = {"commit": "a9e20de71ace489a10f02cf104ed2395b1c04d05",
+             "sha256": "507fe2ce17bc064c3ab2cdbfc0c09730b23b3e76c674cefff9c3df1776cca6ae"}
+
+
+def prereg_lineage(previous, current):
+    return {}  # RED placeholder
+
+
+def require_committed_prereg(root=ROOT):
+    path = root / PREREG_RELATIVE
+    commit = require_committed(path, root)
+    validate_prereg(json_file(path))
     return commit
+
+
+def prereg_input_paths():
+    return {
+        "groundSha256": EVIDENCE / "ground-readings.csv",
+        "treatedSha256": TREATED,
+        "legacyBaselineSha256": EVIDENCE / "legacy-baseline.json",
+        "legacyReleaseSha256": RELEASE,
+    }
+
+
+def prior_profiles_hash(receipt, commit, source_sha256):
+    return None  # RED placeholder
 
 
 def verify_prereg_inputs(document):
     from zone_profiles import VNL
 
     inputs = document["inputs"]
-    paths = {
-        "groundSha256": EVIDENCE / "ground-readings.csv",
-        "treatedSha256": TREATED,
-        "legacyBaselineSha256": EVIDENCE / "legacy-baseline.json",
-        "legacyReleaseSha256": RELEASE,
-        "vnlGzipSha256": VNL,
-    }
-    for key, path in paths.items():
+    for key, path in {**prereg_input_paths(), "vnlGzipSha256": VNL}.items():
         if sha256_file(path) != inputs[key]:
             raise CalibrationError(f"Preregistered input mismatch: {path.name}")
     if require_committed(REGIONS) != inputs["regionsCommit"]:

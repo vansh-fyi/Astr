@@ -1,8 +1,11 @@
+import copy
 import gzip
+import hashlib
 import json
 import math
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -49,6 +52,56 @@ def synthetic_source(root, name="synthetic.tif.gz", year=2025):
     entry = {"name": name, "bytes": gz.stat().st_size, "year": year, "gz": str(gz),
              "tiled": str(root / "vnl" / f"vnl-{year}.tif")}
     return sha, entry
+
+
+def prereg_v1():
+    """A minimal version 1 document that passes validate_prereg."""
+    return {
+        "version": 1, "inputs": {"vnlGzipSha256": SHA_2024, "regionsCommit": "c" * 40}, "referenceAtmosphere": {},
+        "window": {"rasterYear": 2024, "sensitivity": [2024]}, "strata": {},
+        "targets": {"measuredScatter": 0.2, "rmse": 0.3, "absBias": 0.1},
+        "margin": {}, "adoptionRule": {"referenceGate": "plus the 2024-only slice."},
+        "cv": {"scheme": "leave-one-region-out", "groupResolution": 4},
+        "model": {"freeParameters": ["k"], "response": "uncensored-observed-total-magnitude"},
+        "profiles": {}, "variants": {"innerAnnulus": "Apply the same kernel."}, "finalFit": {}, "failureTags": {},
+        "reporting": [],
+        "darkEdge": {"ratio": 0.08, "minGroupsPerSide": 20, "minRegions": 3,
+                     "minGroupsPerSidePerRegion": 5, "minSensitivity": 0.70,
+                     "minSpecificity": 0.70, "minLowerBound": 0.60},
+        "comparatorProtocol": {"layers": [{"id": "mock", "vintageMismatch": "versus VNL 2024"}],
+                               "fittingUse": "prohibited"},
+    }
+
+
+def prereg_v2(v1=None, commit="a" * 40, sha="b" * 64, derived="d" * 64):
+    """Version 2 of prereg_v1 with every difference declared."""
+    v1 = prereg_v1() if v1 is None else v1
+    v2 = copy.deepcopy(v1)
+    v2["version"] = 2
+    v2["inputs"]["vnlGzipSha256"] = SHA_2025
+    v2["inputs"]["vnlDerivedSha256"] = derived
+    v2["inputs"]["vnlSource"] = {"name": "vnl-2025.tif.gz", "bytes": 340_942_192, "year": 2025}
+    v2["window"]["rasterYear"] = 2025
+    v2["window"]["sensitivity"] = [2025]
+    v2["window"]["reportOnlySlices"] = [2024]
+    v2["comparatorProtocol"]["layers"][0]["vintageMismatch"] = "shares a year with VNL 2025"
+    v2["fallbackRecipe"] = {"id": "legacy-scatter-footprint-nearfield-v3",
+                            "parameters": {"fraction": 0.06, "L_km": 20, "d0_km": 10, "beta": 2.5, "rmaxKm": 80},
+                            "nearField": {"rule": "N = sum over the block.", "rationale": "Same kernel."}}
+    v2["supersedes"] = {"version": 1, "commit": commit, "sha256": sha, "statement": "Only declared changes differ."}
+    forced = (("inputs.vnlGzipSha256", SHA_2024, SHA_2025), ("inputs.vnlDerivedSha256", None, derived),
+              ("inputs.vnlSource", None, v2["inputs"]["vnlSource"]), ("window.rasterYear", 2024, 2025),
+              ("window.sensitivity", [2024], [2025]), ("window.reportOnlySlices", None, [2024]),
+              ("comparatorProtocol.layers[0].vintageMismatch", "versus VNL 2024", "shares a year with VNL 2025"))
+    v2["forcedChanges"] = [{"path": path, "from": old, "to": new, "reason": "Input switch."} for path, old, new in forced]
+    v2["ownerDecidedChanges"] = [{"path": "fallbackRecipe", "from": None, "decisions": ["2026-12-09 #2"],
+                                  "reason": "Owner decision."}]
+    v2["changeNotes"] = ["A note."]
+    return v2
+
+
+def git(root, *args):
+    return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
 
 
 class VnlSourceTest(unittest.TestCase):
@@ -200,18 +253,7 @@ class CalibrationTest(unittest.TestCase):
                 verify.assert_not_called()
 
     def test_preregistration_validation(self):
-        document = {
-            "version": 1, "inputs": {}, "referenceAtmosphere": {}, "window": {}, "strata": {},
-            "targets": {"measuredScatter": 0.2, "rmse": 0.3, "absBias": 0.1},
-            "margin": {}, "adoptionRule": {},
-            "cv": {"scheme": "leave-one-region-out", "groupResolution": 4},
-            "model": {"freeParameters": ["k"], "response": "uncensored-observed-total-magnitude"},
-            "profiles": {}, "variants": {}, "finalFit": {}, "failureTags": {}, "reporting": [],
-            "darkEdge": {"ratio": 0.08, "minGroupsPerSide": 20, "minRegions": 3,
-                         "minGroupsPerSidePerRegion": 5, "minSensitivity": 0.70,
-                         "minSpecificity": 0.70, "minLowerBound": 0.60},
-            "comparatorProtocol": {"layers": [{"id": "mock"}], "fittingUse": "prohibited"},
-        }
+        document = prereg_v1()
         validate_prereg(document)
         with self.assertRaises(CalibrationError):
             validate_prereg({**document, "candidateResults": {"rmse": 0.15}})
@@ -219,6 +261,306 @@ class CalibrationTest(unittest.TestCase):
             validate_prereg({**document, "targets": {**document["targets"], "rmse": 0.01}})
         with self.assertRaises(CalibrationError):
             validate_prereg({key: value for key, value in document.items() if key != "darkEdge"})
+
+
+class PreregVersionTest(unittest.TestCase):
+    """14-22 (D-03b): version 2 is accepted only with its supersession and change declarations."""
+
+    def test_version_two_with_declarations_is_valid(self):
+        validate_prereg(prereg_v2())
+
+    def test_version_three_is_rejected(self):
+        with self.assertRaisesRegex(CalibrationError, "version"):
+            validate_prereg({**prereg_v2(), "version": 3})
+
+    def test_version_two_missing_a_required_field_is_rejected(self):
+        removals = {
+            "supersedes": lambda d: d.pop("supersedes"),
+            "forcedChanges": lambda d: d.pop("forcedChanges"),
+            "ownerDecidedChanges": lambda d: d.pop("ownerDecidedChanges"),
+            "fallbackRecipe.nearField.rule": lambda d: d["fallbackRecipe"]["nearField"].pop("rule"),
+            "fallbackRecipe.parameters": lambda d: d["fallbackRecipe"].pop("parameters"),
+            "inputs.vnlDerivedSha256": lambda d: d["inputs"].pop("vnlDerivedSha256"),
+        }
+        for name, remove in removals.items():
+            with self.subTest(name):
+                document = prereg_v2()
+                remove(document)
+                with self.assertRaises(CalibrationError):
+                    validate_prereg(document)
+
+    def test_frozen_version_one_pin_matches_repository_history(self):
+        from calibrate_zones import PREREG_RELATIVE, PREREG_V1, ROOT
+
+        blob = subprocess.run(["git", "cat-file", "blob", f"{PREREG_V1['commit']}:{PREREG_RELATIVE}"], cwd=ROOT,
+                              check=True, capture_output=True).stdout
+        self.assertEqual(hashlib.sha256(blob).hexdigest(), PREREG_V1["sha256"])
+        self.assertEqual(json.loads(blob)["version"], 1)
+
+    def test_any_candidate_results_are_rejected(self):
+        for document in (prereg_v1(), prereg_v2()):
+            for value in ({"rmse": 0.15}, None):
+                with self.subTest(version=document["version"], value=value):
+                    with self.assertRaisesRegex(CalibrationError, "precede candidate results"):
+                        validate_prereg({**document, "candidateResults": value})
+
+
+class PreregLineageTest(unittest.TestCase):
+    """14-22 (D-03b): every leaf that differs from version 1 is declared, with exact from and to values."""
+
+    def test_declared_changes_pass_and_are_counted(self):
+        from calibrate_zones import prereg_lineage
+
+        report = prereg_lineage(prereg_v1(), prereg_v2())
+        self.assertEqual((report["declarations"], report["forced"], report["ownerDecided"]), (8, 7, 1))
+        self.assertEqual(report["undeclared"], 0)
+        self.assertGreater(report["changedPaths"], report["declarations"])
+
+    def test_undeclared_change_fails(self):
+        from calibrate_zones import prereg_lineage
+
+        v2 = prereg_v2()
+        v2["targets"]["rmse"] = 0.4
+        with self.assertRaisesRegex(CalibrationError, r"undeclared.*targets\.rmse"):
+            prereg_lineage(prereg_v1(), v2)
+
+    def test_declared_path_that_did_not_change_fails(self):
+        from calibrate_zones import prereg_lineage
+
+        v2 = prereg_v2()
+        v2["forcedChanges"].append({"path": "targets.rmse", "from": 0.3, "to": 0.3, "reason": "None."})
+        with self.assertRaisesRegex(CalibrationError, r"targets\.rmse.*did not change"):
+            prereg_lineage(prereg_v1(), v2)
+
+    def test_wrong_from_or_to_fails(self):
+        from calibrate_zones import prereg_lineage
+
+        for key, value in (("from", 2023), ("to", 2026)):
+            with self.subTest(key):
+                v2 = prereg_v2()
+                entry = next(e for e in v2["forcedChanges"] if e["path"] == "window.rasterYear")
+                entry[key] = value
+                with self.assertRaisesRegex(CalibrationError, rf"window\.rasterYear.*{key}"):
+                    prereg_lineage(prereg_v1(), v2)
+
+    def test_type_change_is_a_change(self):
+        from calibrate_zones import prereg_lineage
+
+        v2 = prereg_v2()
+        v2["darkEdge"]["minRegions"] = 3.0
+        with self.assertRaisesRegex(CalibrationError, r"darkEdge\.minRegions"):
+            prereg_lineage(prereg_v1(), v2)
+
+    def test_bookkeeping_keys_may_change_freely(self):
+        from calibrate_zones import prereg_lineage
+
+        v2 = prereg_v2()
+        v2["changeNotes"] = ["Another note.", "And one more."]
+        v2["supersedes"]["statement"] = "Reworded."
+        self.assertEqual(prereg_lineage(prereg_v1(), v2)["undeclared"], 0)
+
+
+class PreregGuardTest(unittest.TestCase):
+    """14-22 (D-03b): require_committed_prereg on a temporary repository."""
+
+    PATH = "docs/data/zones/preregistration.json"
+
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        git(self.root, "init", "-q")
+        for key, value in (("user.email", "test@example.com"), ("user.name", "Test"), ("commit.gpgsign", "false")):
+            git(self.root, "config", key, value)
+        self.file = self.root / self.PATH
+        self.file.parent.mkdir(parents=True)
+        self.v1 = prereg_v1()
+        self.v1_commit = self.commit_prereg(self.v1, "version 1")
+        self.v1_sha = hashlib.sha256(self.file.read_bytes()).hexdigest()
+        pin = patch("calibrate_zones.PREREG_V1", {"commit": self.v1_commit, "sha256": self.v1_sha})
+        pin.start()
+        self.addCleanup(pin.stop)
+
+    def write(self, document):
+        self.file.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+
+    def commit_prereg(self, document, message, *others):
+        self.write(document)
+        for name in others:
+            (self.root / name).write_text(message, encoding="utf-8")
+        git(self.root, "add", self.PATH, *others)
+        git(self.root, "commit", "-q", "-m", message)
+        return git(self.root, "rev-parse", "HEAD")
+
+    def v2(self, **changes):
+        return prereg_v2(self.v1, commit=self.v1_commit, sha=self.v1_sha) | changes
+
+    def guard(self):
+        from calibrate_zones import require_committed_prereg
+
+        return require_committed_prereg(root=self.root)
+
+    def test_version_one_at_head_is_accepted(self):
+        self.assertEqual(self.guard(), self.v1_commit)
+
+    def test_version_two_committed_alone_after_version_one_is_accepted(self):
+        commit = self.commit_prereg(self.v2(), "version 2")
+        self.assertEqual(self.guard(), commit)
+
+    def test_uncommitted_version_two_is_refused(self):
+        self.write(self.v2())
+        with self.assertRaisesRegex(CalibrationError, "must be committed and unmodified"):
+            self.guard()
+
+    def test_modified_version_two_is_refused(self):
+        self.commit_prereg(self.v2(), "version 2")
+        self.write(self.v2(changeNotes=["Edited after the commit."]))
+        with self.assertRaisesRegex(CalibrationError, "must be committed and unmodified"):
+            self.guard()
+
+    def test_version_two_committed_with_another_file_is_refused(self):
+        self.commit_prereg(self.v2(), "version 2 and a note", "notes.txt")
+        with self.assertRaisesRegex(CalibrationError, "alone"):
+            self.guard()
+
+    def test_supersedes_hash_not_matching_the_version_one_blob_is_refused(self):
+        document = prereg_v2(self.v1, commit=self.v1_commit, sha="0" * 64)
+        self.commit_prereg(document, "version 2")
+        with patch("calibrate_zones.PREREG_V1", {"commit": self.v1_commit, "sha256": "0" * 64}):
+            with self.assertRaisesRegex(CalibrationError, "blob"):
+                self.guard()
+
+    def test_supersedes_commit_that_is_not_an_ancestor_is_refused(self):
+        branch = git(self.root, "rev-parse", "--abbrev-ref", "HEAD")
+        git(self.root, "checkout", "-q", "--orphan", "side")
+        side = self.commit_prereg(self.v1, "version 1 on an unrelated branch")
+        git(self.root, "checkout", "-q", branch)
+        self.commit_prereg(prereg_v2(self.v1, commit=side, sha=self.v1_sha), "version 2")
+        with patch("calibrate_zones.PREREG_V1", {"commit": side, "sha256": self.v1_sha}):
+            with self.assertRaisesRegex(CalibrationError, "ancestor"):
+                self.guard()
+
+    def test_version_two_superseding_another_version_one_than_the_frozen_one_is_refused(self):
+        self.commit_prereg(self.v2(), "version 2")
+        with patch("calibrate_zones.PREREG_V1", {"commit": self.v1_commit, "sha256": "f" * 64}):
+            with self.assertRaisesRegex(CalibrationError, "frozen version 1"):
+                self.guard()
+
+    def test_committed_version_two_with_an_undeclared_change_is_refused(self):
+        document = self.v2()
+        document["margin"] = {"minMag": 0.01}
+        self.commit_prereg(document, "version 2")
+        with self.assertRaisesRegex(CalibrationError, "undeclared"):
+            self.guard()
+
+
+class PreregInputsTest(unittest.TestCase):
+    """14-22: verify_prereg_inputs selects the VNL input through the registry; version 2 pins the tiled raster."""
+
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        self.sha, entry = synthetic_source(self.root, year=2025)
+        self.tiled = Path(entry["tiled"])
+        self.tiled.parent.mkdir(parents=True)
+        self.tiled.write_bytes(b"tiled raster stand-in")
+        self.entry = entry
+        for patcher in (patch.dict("zone_profiles.VNL_SOURCES", {self.sha: entry}, clear=True),
+                        patch("calibrate_zones.prereg_input_paths", return_value={}),
+                        patch("calibrate_zones.require_committed", return_value="c" * 40)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def document(self, version=2, derived=None):
+        document = prereg_v1() if version == 1 else prereg_v2(derived=derived or sha256_file(self.tiled))
+        document["inputs"]["vnlGzipSha256"] = self.sha
+        if version == 2:
+            document["inputs"]["vnlSource"] = {"name": self.entry["name"], "bytes": self.entry["bytes"], "year": 2025}
+        return document
+
+    def test_inputs_are_selected_through_the_registry(self):
+        from calibrate_zones import verify_prereg_inputs
+
+        with patch("zone_profiles.vnl_source", wraps=zone_profiles.vnl_source) as lookup:
+            inputs = verify_prereg_inputs(self.document())
+            lookup.assert_called_with(self.sha)
+        self.assertEqual(inputs["vnlGzipSha256"], self.sha)
+
+    def test_version_one_does_not_need_a_tiled_pin(self):
+        from calibrate_zones import verify_prereg_inputs
+
+        self.tiled.unlink()
+        self.assertEqual(verify_prereg_inputs(self.document(version=1))["vnlGzipSha256"], self.sha)
+
+    def test_version_two_tiled_hash_mismatch_fails(self):
+        from calibrate_zones import verify_prereg_inputs
+
+        with self.assertRaisesRegex(CalibrationError, "vnl-2025.tif"):
+            verify_prereg_inputs(self.document(derived="0" * 64))
+
+    def test_version_two_source_description_must_match_the_registry(self):
+        from calibrate_zones import verify_prereg_inputs
+
+        document = self.document()
+        document["inputs"]["vnlSource"]["year"] = 2024
+        with self.assertRaisesRegex(CalibrationError, "registry"):
+            verify_prereg_inputs(document)
+
+    def test_unregistered_or_altered_gz_fails(self):
+        from calibrate_zones import verify_prereg_inputs
+
+        document = self.document()
+        document["inputs"]["vnlGzipSha256"] = "0" * 64
+        with self.assertRaisesRegex(CalibrationError, "Preregistered input mismatch"):
+            verify_prereg_inputs(document)
+        Path(self.entry["gz"]).write_bytes(b"x" * self.entry["bytes"])
+        with self.assertRaisesRegex(CalibrationError, "Preregistered input mismatch"):
+            verify_prereg_inputs(self.document())
+
+
+class ProfilesCheckTest(unittest.TestCase):
+    """14-22: profiles --check compares only with a receipt from the same preregistration and source."""
+
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.receipt = Path(scratch.name) / "profiles.json"
+
+    def write_receipt(self, commit="1" * 40, source=SHA_2025):
+        self.receipt.write_text(json.dumps({"sourceSha256": source, "preregistrationCommit": commit,
+                                            "profilesSha256": "e" * 64}))
+
+    def test_matching_receipt_gives_the_prior_hash(self):
+        from calibrate_zones import prior_profiles_hash
+
+        self.write_receipt()
+        self.assertEqual(prior_profiles_hash(self.receipt, "1" * 40, SHA_2025), "e" * 64)
+
+    def test_missing_or_foreign_receipt_has_no_prior_run(self):
+        from calibrate_zones import prior_profiles_hash
+
+        with self.assertRaisesRegex(CalibrationError, "no prior run under this preregistration"):
+            prior_profiles_hash(self.receipt, "1" * 40, SHA_2025)
+        for commit, source in (("2" * 40, SHA_2025), ("1" * 40, SHA_2024)):
+            with self.subTest(commit=commit[0], source=source[:4]):
+                self.write_receipt(commit, source)
+                with self.assertRaisesRegex(CalibrationError, "no prior run under this preregistration"):
+                    prior_profiles_hash(self.receipt, "1" * 40, SHA_2025)
+
+    def test_profiles_check_exits_non_zero_before_any_raster_work(self):
+        self.write_receipt(commit="2" * 40)
+        with patch("calibrate_zones.require_committed_prereg", return_value="1" * 40), \
+                patch("calibrate_zones.json_file", return_value=prereg_v2()), \
+                patch("calibrate_zones.verify_prereg_inputs", return_value={"vnlGzipSha256": SHA_2025}), \
+                patch("zone_profiles.PROFILES", self.receipt.with_suffix(".npz")), \
+                patch("zone_profiles.prepare_tiled") as tile, patch("zone_profiles.collect_profiles") as collect, \
+                patch.object(sys, "argv", ["calibrate_zones.py", "profiles", "--check"]):
+            with self.assertRaises(SystemExit) as stop:
+                calibrate_zones.main()
+            tile.assert_not_called()
+            collect.assert_not_called()
+        self.assertEqual(stop.exception.code, 3)
 
 
 class CandidateTest(unittest.TestCase):
