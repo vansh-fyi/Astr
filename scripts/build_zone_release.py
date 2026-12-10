@@ -64,7 +64,20 @@ ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "docs/data/zones"
 BUILD_ROOT = ROOT / "data/zones/build"
 RELEASE_ROOT = ROOT / "data/zones/releases"
+BUNDLE_ROOT = ROOT / "cloudflare/releases"
 ALGORITHM_VERSION = "astr-release-builder-3"
+PREREG_VERSION = 2
+# calibration-report adoption.recipe -> (direct-term rule, near-field rule) of the legacy-ladder field.
+RECIPE_RULES = {
+    "legacy-scatter-centre-v1": ("centre-pixel", "none"),
+    "legacy-scatter-footprint-v2": ("footprint-mean", "none"),
+    "legacy-scatter-footprint-nearfield-v3": ("footprint-mean", "own-block"),
+}
+# Field of a replaced pilot record that predates the top-level recipe id, derived from its algorithm alone.
+PREVIOUS_PILOT_FIELDS = {
+    "astr-release-builder-1": "legacy-scatter-centre-v1",
+    "astr-release-builder-2": "legacy-scatter-footprint-v2",
+}
 CHAINS = ("legacy-ladder", "calibrated")
 DEFAULT_TILE = 100
 LIVE_MARGIN = 1e-4
@@ -153,26 +166,50 @@ class BuildConfig:
         return sha256(json.dumps(self.describe(), sort_keys=True).encode()).hexdigest()
 
 
+def registered_source(gz_sha256):
+    """The registry record of a VNL gz hash (zone_profiles.vnl_source), with its file checked; BuildError
+    when the hash is unregistered or the file fails its record."""
+    import zone_profiles
+
+    try:
+        return zone_profiles.verify_source(zone_profiles.vnl_source(gz_sha256))
+    except (ValueError, OSError) as error:
+        raise BuildError(f"VNL input {gz_sha256} is unregistered or fails its registry record: {error}") from error
+
+
 def config_from_report(tile=DEFAULT_TILE):
-    """Configuration for the real release, after verifying every pinned input."""
-    from calibrate_zones import require_committed_prereg
-    from zone_fallback_evaluation import CALIBRATION_REPORT_SHA256, OUTPUT as FALLBACK
-    from zone_profiles import TILED, VNL
+    """Configuration for the real release, after verifying every pinned input.
+
+    Everything comes from the pinned calibration report: the raster through the VNL registry by the report's
+    gz hash (tiled file and receipt equal to derivedRasterSha256), the field from adoption.recipe, and, for
+    the legacy-ladder chain, the fallback evaluation of that report and that field."""
+    import calibrate_zones
+    import zone_fallback_evaluation as fallback
 
     report_path = EVIDENCE / "calibration-report.json"
-    if sha256_file(report_path) != CALIBRATION_REPORT_SHA256:
-        raise BuildError("calibration-report.json differs from the sealed 14-14 report")
+    if sha256_file(report_path) != fallback.CALIBRATION_REPORT_SHA256:
+        raise BuildError("calibration-report.json differs from the pinned report (CALIBRATION_REPORT_SHA256)")
     report = json.loads(report_path.read_text())
-    commit = require_committed_prereg()
+    commit = calibrate_zones.require_committed_prereg()
     if report["preregistrationCommit"] != commit:
         raise BuildError("Calibration report and committed preregistration disagree")
-    raw_sha = sha256_file(VNL)
-    tiled_sha = sha256_file(TILED)
-    receipt = json.loads(TILED.with_suffix(".json").read_text())
-    if raw_sha != report["inputHashes"]["vnlGzipSha256"] or receipt["sourceSha256"] != raw_sha:
-        raise BuildError("Compressed VNL raster differs from the preregistered input")
-    if tiled_sha != report["derivedRasterSha256"] or receipt["derivedSha256"] != tiled_sha:
-        raise BuildError("Tiled VNL raster differs from the report's derived raster")
+    prereg = json.loads(Path(calibrate_zones.PREREG).read_text())
+    if report.get("preregistrationVersion") != PREREG_VERSION or prereg.get("version") != PREREG_VERSION:
+        raise BuildError(f"The release needs preregistration version {PREREG_VERSION} (report "
+                         f"{report.get('preregistrationVersion')!r}, preregistration {prereg.get('version')!r})")
+    gz_sha = report["inputHashes"]["vnlGzipSha256"]
+    if prereg["inputs"]["vnlGzipSha256"] != gz_sha:
+        raise BuildError("Report inputHashes.vnlGzipSha256 differs from preregistration inputs.vnlGzipSha256")
+    source = registered_source(gz_sha)
+    tiled = source["tiled"]
+    tiled_sha = sha256_file(tiled)
+    receipt = json.loads(tiled.with_suffix(".json").read_text())
+    if receipt.get("sourceSha256") != gz_sha or receipt.get("derivedSha256") != tiled_sha:
+        raise BuildError("The tiled raster's receipt differs from the registry gz or the tiled file")
+    if tiled_sha != report["derivedRasterSha256"]:
+        raise BuildError("Tiled VNL raster differs from the report's derivedRasterSha256")
+    if tiled_sha != prereg["inputs"]["vnlDerivedSha256"]:
+        raise BuildError("Tiled VNL raster differs from preregistration inputs.vnlDerivedSha256")
     adoption, scale = report["adoption"], report["scaleDecision"]
     chain = "calibrated" if adoption["adopted"] else "legacy-ladder"
     if adoption["chain"] != chain or adoption["modelVersion"] != scale["modelVersion"]:
@@ -180,19 +217,26 @@ def config_from_report(tile=DEFAULT_TILE):
     profile = load_profile(adoption["modelVersion"])
     if profile["id"] != scale["profile"] or profile["edges"] != scale["edges"]:
         raise BuildError("Selected scale profile differs from the contract profile")
-    evaluation = json.loads(FALLBACK.read_text()) if chain == "legacy-ladder" else None
-    if evaluation is not None and evaluation["inputs"]["calibrationReportSha256"] != CALIBRATION_REPORT_SHA256:
-        raise BuildError("The fallback re-measurement belongs to another calibration report")
+    rules = {}
+    if chain == "legacy-ladder":
+        if adoption.get("recipe") not in RECIPE_RULES:
+            raise BuildError(f"Unknown adoption.recipe {adoption.get('recipe')!r}")
+        rules = dict(zip(("direct", "near"), RECIPE_RULES[adoption["recipe"]], strict=True))
+    evaluation = json.loads(fallback.OUTPUT.read_text()) if chain == "legacy-ladder" else None
+    if evaluation is not None and evaluation["inputs"].get("calibrationReportSha256") != fallback.CALIBRATION_REPORT_SHA256:
+        raise BuildError("The fallback evaluation belongs to another calibration report")
     legacy = json.loads((EVIDENCE / "releases/legacy-unversioned.json").read_text())["coverage"]
-    provenance = {"calibrationReportSha256": CALIBRATION_REPORT_SHA256, "preregistrationCommit": commit,
-                  "vnlGzipSha256": raw_sha, "groundSnapshotSha256": sha256_file(EVIDENCE / "ground-snapshot.json")}
+    provenance = {"calibrationReportSha256": fallback.CALIBRATION_REPORT_SHA256, "preregistrationCommit": commit,
+                  "preregistrationVersion": PREREG_VERSION, "vnlGzipSha256": gz_sha, "vnlName": source["name"],
+                  "vnlYear": source["year"], "groundSnapshotSha256": sha256_file(EVIDENCE / "ground-snapshot.json")}
     if evaluation is not None:
-        provenance["fallbackEvaluationSha256"] = sha256_file(FALLBACK)
-    config = BuildConfig(raster=TILED, raster_sha256=tiled_sha, chain=chain, parameters=adoption["parameters"],
+        provenance["fallbackEvaluationSha256"] = sha256_file(fallback.OUTPUT)
+    config = BuildConfig(raster=tiled, raster_sha256=tiled_sha, chain=chain, parameters=adoption["parameters"],
                          model_version=adoption["modelVersion"], lat_min=float(legacy["latMin"]),
-                         lat_max=float(legacy["latMax"]), tile=tile, provenance=provenance)
-    if evaluation is not None and evaluation["recipe"] != config.recipe.describe():
-        raise BuildError("The fallback re-measurement measured another field than the release builds")
+                         lat_max=float(legacy["latMax"]), tile=tile, provenance=provenance, **rules)
+    if evaluation is not None and (evaluation["recipe"] != config.recipe.describe()
+                                   or config.recipe.describe()["id"] != adoption["recipe"]):
+        raise BuildError("The fallback evaluation measured another field than the release builds")
     return config
 
 
@@ -409,9 +453,10 @@ def legacy_near_fields(raster, grid, recipe, cells, rows, cols):
     return near
 
 
-def legacy_cell_values(raster, grid, config, tile, cells, rows, cols, scatter=None, kernel64=None):
+def legacy_cell_values(raster, grid, config, tile, cells, rows, cols, scatter=None, kernel64=None, cost=None):
     """(float32 E, float32 r, footprint pixel counts, boxes) for cells whose centre pixel (rows, cols)
-    lies in the tile core."""
+    lies in the tile core. With a cost dict, the near-field cell count and seconds are added to its
+    "nearFieldCells" and "nearFieldSeconds" (measurement only; never part of a record or fingerprint)."""
     if scatter is None:
         scatter = legacy_tile_scatter(raster, grid, config, tile, kernel64)
     if config.direct == "footprint-mean":
@@ -423,7 +468,12 @@ def legacy_cell_values(raster, grid, config, tile, cells, rows, cols, scatter=No
     s = scatter[grid.coarse_rows(rows) - tile.cy0, grid.coarse_cols(cols) - tile.cx0]
     recipe = config.recipe
     if recipe.near == "own-block":
-        s = s + legacy_near_fields(raster, grid, recipe, cells, rows, cols)
+        started = time.perf_counter()
+        near = legacy_near_fields(raster, grid, recipe, cells, rows, cols)
+        if cost is not None:
+            cost["nearFieldSeconds"] = cost.get("nearFieldSeconds", 0.0) + (time.perf_counter() - started)
+            cost["nearFieldCells"] = cost.get("nearFieldCells", 0) + int(len(cells))
+        s = s + near
     radiance = combine(direct, s)
     return radiance, ratio32(radiance), counts, boxes
 
@@ -559,9 +609,10 @@ def compute_tile(config, raster, grid, tile, kernel64=None):
     in_live = live[grid.coarse_rows(rows) - tile.cy0, grid.coarse_cols(cols) - tile.cx0]
     cells, lats, lons, local_rows, local_cols = (a[in_live] for a in (cells, lats, lons, local_rows, local_cols))
     footprint = {}
+    near_cost = {"nearFieldCells": 0, "nearFieldSeconds": 0.0}
     if config.chain == "legacy-ladder":
         rows, cols = local_rows + tile.row0, local_cols + tile.col0
-        values, r, counts, boxes = legacy_cell_values(raster, grid, config, tile, cells, rows, cols, scatter)
+        values, r, counts, boxes = legacy_cell_values(raster, grid, config, tile, cells, rows, cols, scatter, cost=near_cost)
         if config.direct == "footprint-mean" and len(cells):
             reach_rows, reach_cols = tile_footprint_radius(grid, tile)
             inside = ((boxes[:, 0] >= rows - reach_rows) & (boxes[:, 1] <= rows + reach_rows + 1)
@@ -579,7 +630,7 @@ def compute_tile(config, raster, grid, tile, kernel64=None):
     records["zone"] = zones_for(records["r"], edges32)
     records.sort(order="h3")
     stats = {"liveBlocks": int(live.sum()), "candidates": int(len(cells)), "records": int(len(records)),
-             "fieldSeconds": field_seconds, **footprint}
+             "fieldSeconds": field_seconds, **near_cost, **footprint}
     return records, stats
 
 
@@ -1193,6 +1244,79 @@ def interrupted_run(config, run, tiles, workers, checkpoints=2):
     return finished_before_kill
 
 
+def station_parity_method(fallback_path):
+    """stationParity method text, naming the fallback evaluation whose station values are the reference."""
+    return (f"builder tile path at the station centres versus the station path values in {Path(fallback_path).name} "
+            "(stationValues, float32 radiance and r)")
+
+
+def pilot_identity(config, fallback_path, evaluation):
+    """Top-level identity of a pilot record: inputs, field and builder."""
+    path = Path(fallback_path)
+    return {
+        "selectedProfile": config.profile["id"], "modelVersion": config.model_version, "chain": config.chain,
+        "recipe": config.recipe.describe()["id"] if config.chain == "legacy-ladder" else None,
+        "vnlYear": config.provenance.get("vnlYear"),
+        "preregistrationCommit": config.provenance.get("preregistrationCommit"),
+        "preregistrationVersion": config.provenance.get("preregistrationVersion"),
+        "calibrationReportSha256": config.provenance.get("calibrationReportSha256"),
+        "fallbackEvaluation": {"path": str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path),
+                               "sha256": config.provenance.get("fallbackEvaluationSha256"),
+                               "stationValuesSha256": evaluation["stationValues"]["sha256"]},
+        "rasterSha256": config.raster_sha256, "vnlGzipSha256": config.provenance.get("vnlGzipSha256"),
+        "fingerprint": config.fingerprint(), "algorithm": ALGORITHM_VERSION,
+    }
+
+
+def last_commit(path):
+    """The commit that last wrote path, or None when the file differs from HEAD or is not tracked."""
+    relative = str(Path(path).resolve().relative_to(ROOT))
+    try:
+        if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", relative], cwd=ROOT).returncode != 0:
+            return None
+        commit = subprocess.check_output(["git", "log", "-1", "--format=%H", "--", relative], cwd=ROOT, text=True).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return commit or None
+
+
+def previous_pilot_record(config, previous, previous_sha, commit, outputs, pilot_records, hole_cells):
+    """The replaced pilot, identified by its SHA-256 and commit, with its flagged hole cells re-evaluated on
+    this field. No raster hash is copied from the replaced record."""
+    field_label = previous.get("recipe") or PREVIOUS_PILOT_FIELDS.get(previous.get("algorithm"))
+    record = {"sha256": previous_sha, "commit": commit, "status": previous.get("status"),
+              "fingerprint": previous.get("fingerprint"), "algorithm": previous.get("algorithm"), "field": field_label,
+              "holes": previous.get("checks", {}).get("holes", {}).get("count"),
+              "histogram": previous.get("histogram"),
+              "recordCount": previous.get("parity", {}).get("outputs", {}).get("serial", {}).get("count"),
+              "estimatedRecords": previous.get("resources", {}).get("global", {}).get("estimatedRecords")}
+    if record["recordCount"] and record["estimatedRecords"]:
+        record["recordEstimateCrossCheck"] = {
+            "method": "previous global estimate scaled by this pilot's record count over the previous pilot's (same four tiles)",
+            "pilotRecordRatio": outputs["serial"]["count"] / record["recordCount"],
+            "estimatedRecords": int(record["estimatedRecords"] * outputs["serial"]["count"] / record["recordCount"]),
+            "note": "the budget's own estimate uses the planning pass's 3 x 3 dilated live blocks and is the conservative bound"}
+    flagged = (previous.get("holesDiagnosis") or {}).get("cells", [])
+    if flagged:
+        revisited = cell_components(config, [h3.str_to_int(c["h3"]) for c in flagged], pilot_records)
+        for entry, before in zip(revisited, flagged, strict=True):
+            entry["previousR"] = before["r"]
+            entry["stillHole"] = entry["h3"] in set(hole_cells)
+        zones = Counter(int(zones_for(np.asarray([e["r"]], dtype=np.float32), config.edges32)[0]) if e["storedInRelease"] else 1
+                        for e in revisited)
+        record["revisitedHoles"] = {
+            "method": ("the previous pilot's flagged cells evaluated by the station path on this pilot's field "
+                       "(including the near-field term) and looked up in this pilot's release"),
+            "count": len(revisited), "nowStored": sum(e["storedInRelease"] for e in revisited),
+            "stillAbsent": sum(not e["storedInRelease"] for e in revisited),
+            "stillHoles": sum(e["stillHole"] for e in revisited),
+            "zones": {str(z): zones[z] for z in sorted(zones)},
+            "rRange": [min(e["r"] for e in revisited), max(e["r"] for e in revisited)],
+            "cells": revisited,
+        }
+    return record
+
+
 def pilot(config, workers, tiles=None, out=EVIDENCE / "build-pilot.json", keep=False):
     """Serial, parallel and interrupted/resumed pilot of representative tiles."""
     from zone_fallback_evaluation import OUTPUT as FALLBACK
@@ -1202,6 +1326,7 @@ def pilot(config, workers, tiles=None, out=EVIDENCE / "build-pilot.json", keep=F
         raise BuildError("The pilot needs at least 5 GiB free")
     previous = json.loads(out.read_text()) if Path(out).exists() else None
     previous_sha = sha256_file(out) if previous is not None else None
+    previous_commit = last_commit(out) if previous is not None else None
     sites = {name: (label, lat, lon, tile_at(config, lat, lon)) for name, (label, lat, lon) in PILOT_SITES.items()}
     tiles = tiles or sorted({site[3] for site in sites.values()})
     base = BUILD_ROOT / "pilot" / config.fingerprint()[:16]
@@ -1276,18 +1401,12 @@ def pilot(config, workers, tiles=None, out=EVIDENCE / "build-pilot.json", keep=F
     document = {
         "status": "pilot-passed" if identical and checks["ok"] and identical_stations == len(values) and
         sorted(resumed["built"]) == expected_rebuild and all(p["matches"] for p in in_pilot) else "pilot-failed",
-        "selectedProfile": config.profile["id"], "modelVersion": config.model_version, "chain": config.chain,
-        "preregistrationCommit": config.provenance.get("preregistrationCommit"),
-        "calibrationReportSha256": config.provenance.get("calibrationReportSha256"),
-        "fallbackEvaluation": {"path": str(FALLBACK.relative_to(ROOT)),
-                               "sha256": config.provenance.get("fallbackEvaluationSha256"),
-                               "stationValuesSha256": evaluation["stationValues"]["sha256"]},
-        "rasterSha256": config.raster_sha256, "vnlGzipSha256": config.provenance.get("vnlGzipSha256"),
-        "fingerprint": config.fingerprint(), "algorithm": ALGORITHM_VERSION, "createdOn": date.today().isoformat(),
+        **pilot_identity(config, FALLBACK, evaluation), "createdOn": date.today().isoformat(),
         "tiles": {"sizeCoarseCells": config.tile, "count": planning["tiles"], "pilot": tiles,
                   "sites": {name: {"label": s[0], "lat": s[1], "lon": s[2], "tile": s[3]} for name, s in sites.items()},
                   "perTile": {t: {k: metas[t][k] for k in ("liveBlocks", "candidates", "records", "bytes", "seconds",
-                                                          "fieldSeconds", "peakRssBytes", "sha256")} for t in sorted(metas)}},
+                                                          "fieldSeconds", "nearFieldCells", "nearFieldSeconds",
+                                                          "peakRssBytes", "sha256")} for t in sorted(metas)}},
         "parity": {"identicalRecordBytes": identical, "outputs": outputs,
                    "serial": {"workers": 1, "wallSeconds": serial_wall, "processPerTile": True},
                    "parallel": {"workers": workers, "wallSeconds": parallel_wall},
@@ -1300,8 +1419,7 @@ def pilot(config, workers, tiles=None, out=EVIDENCE / "build-pilot.json", keep=F
         "checks": {name: {k: v for k, v in check.items()} for name, check in checks["checks"].items()} | {"ok": checks["ok"]},
         "histogram": checks["histogram"],
         "stationParity": {"stations": len(values), "float32Identical": int(identical_stations),
-                          "method": "builder tile path at the 167 station centres versus the station path values in fallback-centre-evaluation.json",
-                          "insidePilotTiles": in_pilot},
+                          "method": station_parity_method(FALLBACK), "insidePilotTiles": in_pilot},
         "resources": budget,
         "disk": {"freeBeforeBytes": disk_before, "freeAfterBytes": disk_after,
                  "pilotScratchBytes": directory_bytes(base)},
@@ -1309,35 +1427,8 @@ def pilot(config, workers, tiles=None, out=EVIDENCE / "build-pilot.json", keep=F
     }
     shipped = shipped_records()
     if previous is not None:
-        record = {"sha256": previous_sha, "status": previous.get("status"), "fingerprint": previous.get("fingerprint"),
-                  "algorithm": previous.get("algorithm"), "field": "centre-pixel direct term (legacy-scatter-centre-v1)",
-                  "holes": previous.get("checks", {}).get("holes", {}).get("count"),
-                  "histogram": previous.get("histogram"), "recordCount": previous.get("parity", {}).get("outputs", {}).get("serial", {}).get("count"),
-                  "estimatedRecords": previous.get("resources", {}).get("global", {}).get("estimatedRecords")}
-        if record["recordCount"] and record["estimatedRecords"]:
-            record["recordEstimateCrossCheck"] = {
-                "method": "previous global estimate scaled by this pilot's record count over the previous pilot's (same four tiles)",
-                "pilotRecordRatio": outputs["serial"]["count"] / record["recordCount"],
-                "estimatedRecords": int(record["estimatedRecords"] * outputs["serial"]["count"] / record["recordCount"]),
-                "note": "the budget's own estimate uses the planning pass's 3 x 3 dilated live blocks and is the conservative bound"}
-        flagged = previous.get("holesDiagnosis", {}).get("cells", [])
-        if flagged:
-            revisited = cell_components(config, [h3.str_to_int(c["h3"]) for c in flagged], pilot_records)
-            for entry, before in zip(revisited, flagged, strict=True):
-                entry["previousR"] = before["r"]
-                entry["stillHole"] = entry["h3"] in set(hole_cells)
-            zones = Counter(int(zones_for(np.asarray([e["r"]], dtype=np.float32), config.edges32)[0]) if e["storedInRelease"] else 1
-                            for e in revisited)
-            record["revisitedHoles"] = {
-                "method": "the previous pilot's flagged cells evaluated on the revised field and looked up in this pilot's release",
-                "count": len(revisited), "nowStored": sum(e["storedInRelease"] for e in revisited),
-                "stillAbsent": sum(not e["storedInRelease"] for e in revisited),
-                "stillHoles": sum(e["stillHole"] for e in revisited),
-                "zones": {str(z): zones[z] for z in sorted(zones)},
-                "rRange": [min(e["r"] for e in revisited), max(e["r"] for e in revisited)],
-                "cells": revisited,
-            }
-        document["previousPilot"] = record
+        document["previousPilot"] = previous_pilot_record(config, previous, previous_sha, previous_commit, outputs,
+                                                          pilot_records, hole_cells)
     if hole_cells:
         diagnosis = cell_components(config, [int(c, 16) for c in hole_cells], pilot_records, shipped)
         document["holesDiagnosis"] = {
@@ -1352,17 +1443,30 @@ def pilot(config, workers, tiles=None, out=EVIDENCE / "build-pilot.json", keep=F
             "cells": diagnosis,
         }
     failed = [name for name, check in checks["checks"].items() if not check["passed"]]
-    if failed:
+    # Pilot conditions outside check_release also block; each is named so a failed record always says why.
+    pilot_failures = [name for name, ok in (
+        ("serial, parallel and resumed record bytes differ", identical),
+        ("the resume did not repeat exactly the invalid tiles", sorted(resumed["built"]) == expected_rebuild),
+        (f"station parity {identical_stations} of {len(values)} float32-identical", identical_stations == len(values)),
+        ("a station inside the pilot tiles differs from the evaluation's stored status or values",
+         all(p["matches"] for p in in_pilot))) if not ok]
+    if failed or pilot_failures:
         detail = []
         if "holes" in failed:
             holes = document["holesDiagnosis"]
+            near = [d["nearField"] for d in holes["cells"] if d.get("nearField") is not None]
+            perimeter = checks["checks"].get("perimeter", {})
             detail.append(f"holes: {holes['count']} absent in-coverage cells have 5 or more stored neighbours whose minimum r "
                           f"reaches the next edge; {holes['centreDirectZero']} have a zero centre pixel and "
                           f"{holes['footprintDirectZero']} a zero footprint mean; evaluated r {holes['evaluatedR'][0]:.4f} to "
-                          f"{holes['evaluatedR'][1]:.4f}; the perimeter check evaluated every absent neighbour below the edge")
+                          f"{holes['evaluatedR'][1]:.4f}"
+                          + (f"; near-field term N {min(near):.4f} to {max(near):.4f}" if near else "")
+                          + ("; the perimeter check evaluated every absent neighbour below the edge"
+                             if perimeter.get("passed") else ""))
         detail.extend(name for name in failed if name != "holes")
-        document["blockingFinding"] = ("Release checks failed (" + "; ".join(detail) + "). Full generation is blocked "
-                                       "pending an owner decision; the check is not relaxed.")
+        detail.extend(pilot_failures)
+        document["blockingFinding"] = ("Pilot failed (" + "; ".join(detail) + "). Full generation is blocked "
+                                       "pending an owner decision; no check is relaxed.")
     out.write_text(json.dumps(document, indent=2, default=_json_default) + "\n")
     if not keep:
         shutil.rmtree(base, ignore_errors=True)
@@ -1413,7 +1517,24 @@ def resource_budget(config, metas, parallel, parallel_wall, serial_wall, workers
     def wall(total, n):
         return total / (n * efficiency) if n else None
 
+    # Near-field cost (plan 14-24 left it unmeasured): time spent in legacy_near_fields over the measured tiles,
+    # and the same share applied to the global serial and wall-time estimates.
+    near_cells = int(sum(metas[n].get("nearFieldCells", 0) for n in names))
+    near_seconds = float(sum(metas[n].get("nearFieldSeconds", 0.0) for n in names))
+    tile_seconds = float(seconds.sum())
+    near_share = near_seconds / tile_seconds if tile_seconds else None
+    near_field = {
+        "cells": near_cells, "seconds": near_seconds,
+        "secondsPerCell": near_seconds / near_cells if near_cells else None,
+        "shareOfTileSeconds": near_share, "tileSeconds": tile_seconds,
+        "globalSerialSeconds": None if near_share is None else near_share * serial_total,
+        "globalWallSecondsAtRecommended": None if near_share is None else wall(near_share * serial_total, recommended),
+        "method": ("time.perf_counter around legacy_near_fields in each measured tile (serial run, one process per tile), "
+                   "summed; the global figures apply the measured share to the global estimates, which already include it"),
+    }
+
     return {
+        "nearField": near_field,
         "machine": {"cpus": cpus, "memoryBytes": memory},
         "perTilePeakRssBytes": peak, "perTileFixedSeconds": fixed,
         "secondsPerLiveBlock": {"median": rate, "min": low, "max": high},
@@ -1446,11 +1567,20 @@ def publish(config, run, release_id, checks_report, pilot_sha256, extra=None):
         raise BuildError("Release id does not follow the contract pattern for this chain")
     if not checks_report["ok"]:
         raise BuildError("Refusing to publish a release that failed its checks")
+    # D-10, D-14: the manifest names its VNL source from the registry by the provenance hash. No file name is
+    # hard-coded; an unregistered hash fails before anything is moved.
+    vnl = registered_source(config.provenance.get("vnlGzipSha256"))
+    report_path = EVIDENCE / "calibration-report.json"
+    if sha256_file(report_path) != config.provenance.get("calibrationReportSha256"):
+        raise BuildError("calibration-report.json differs from the report this build was configured from")
+    # Lineage pointer only: the superseded report's path and hash are copied; that report is never opened.
+    superseded = json.loads(report_path.read_text()).get("supersedes", {}).get("report")
+    superseded = None if superseded is None else {"path": superseded["path"], "sha256": superseded["sha256"]}
     source = Path(run) / "merged.bin"
     target = RELEASE_ROOT / release_id / "zones.bin"
     target.parent.mkdir(parents=True, exist_ok=True)
     os.replace(source, target)
-    bundle = write_bundle(target, release_id, f"releases/{release_id}/zones.bin", ROOT / "cloudflare/releases" / release_id,
+    bundle = write_bundle(target, release_id, f"releases/{release_id}/zones.bin", BUNDLE_ROOT / release_id,
                           {"schemaVersion": 2, "modelVersion": config.model_version,
                            "coverage": {"rule": COVERAGE_RULE, "latMin": config.lat_min, "latMax": config.lat_max}})
     profile = config.profile
@@ -1469,9 +1599,11 @@ def publish(config, run, release_id, checks_report, pilot_sha256, extra=None):
                      "absentInside": "implicit-zone-1", "outside": "missing-coverage"},
         "referenceAtmosphere": {"name": atmosphere["name"], "aod550": atmosphere["aod550"], "kV": atmosphere["kV"],
                                 "matchesSkyModel": True},
-        "sources": {"vnl": {"name": "VNL NPP 2024 Global Masked Data.tif.gz", "sha256": config.provenance.get("vnlGzipSha256")},
+        "sources": {"vnl": {"name": vnl["name"], "year": vnl["year"], "bytes": vnl["bytes"], "sha256": vnl["sha256"]},
                     "derivedRasterSha256": config.raster_sha256},
         "calibration": {"preregistrationCommit": config.provenance.get("preregistrationCommit"),
+                        "preregistrationVersion": config.provenance.get("preregistrationVersion"),
+                        "supersededReport": superseded,
                         "groundSnapshotSha256": config.provenance.get("groundSnapshotSha256"),
                         "calibrationReportSha256": config.provenance.get("calibrationReportSha256"),
                         "fallbackEvaluationSha256": config.provenance.get("fallbackEvaluationSha256"),

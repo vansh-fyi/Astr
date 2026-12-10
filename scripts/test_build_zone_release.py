@@ -15,12 +15,14 @@ centre uses the pixel holding its H3 centre.
 from collections import defaultdict
 import dataclasses
 import hashlib
+import inspect
 import json
 import math
 from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 import h3
 import numpy as np
@@ -29,8 +31,11 @@ from rasterio.transform import from_origin
 from scipy.ndimage import correlate
 
 import astr_zone
+import calibrate_zones
 from zone_legacy_recipe import Grid, Recipe, coarse_means, ratio32, station_field, threshold_radiance
+import zone_fallback_evaluation
 import zone_legacy_recipe
+import zone_profiles
 from zone_profiles import radial_profile
 from zone_release_format import HEADER, MAGIC, REC_V2, open_records, read_header, sha256_file
 
@@ -43,7 +48,12 @@ SMALL = {"fraction": 0.06, "L_km": 20, "d0_km": 10, "beta": 2.5, "rmaxKm": 6}
 DARK_SCATTER = {**SMALL, "fraction": 0.0}
 PIXEL = 1 / 120
 FINE = 1 / 240
-PREREGISTRATION = Path(__file__).resolve().parents[1] / "docs/data/zones/preregistration.json"
+ROOT = Path(__file__).resolve().parents[1]
+PREREGISTRATION = ROOT / "docs/data/zones/preregistration.json"
+CALIBRATION_REPORT = ROOT / "docs/data/zones/calibration-report.json"
+REFERENCE_ATMOSPHERE = ROOT / "docs/data/zones/reference-atmosphere.json"
+# Source SHA-256 of check_release plus _audit (commit 90c0ddd). Owner decision 2026-12-09 #4: no check changes.
+RELEASE_CHECKS_SHA256 = "fead2b067ddd50fa9955d69a37623121875040045abe4701d0be58b3aa128211"
 station_near_field = getattr(zone_legacy_recipe, "station_near_field", None)
 
 
@@ -522,6 +532,43 @@ class BuilderTest(unittest.TestCase):
         for key in ("centreDirect", "footprintDirect", "pixelsInCell", "maxPixelInCell", "scatter", "storedBySparseEdge"):
             self.assertIn(key, entry)
 
+    def test_tile_metadata_and_resource_budget_measure_the_near_field_cost(self):
+        path = write_raster(self.dir, town(120, 50.0, (60, 60), 8.0), 10.0, 45.0)
+        config = make_config(path, tile=6)
+        run = self.dir / "run"
+        result = builder.build(config, run)
+        metas = result["metas"]
+        self.assertTrue(metas)
+        for meta in metas.values():
+            self.assertIn("nearFieldCells", meta)
+            self.assertIn("nearFieldSeconds", meta)
+            self.assertGreaterEqual(meta["nearFieldSeconds"], 0.0)
+            self.assertLessEqual(meta["nearFieldSeconds"], meta["seconds"])
+        self.assertGreater(sum(m["nearFieldCells"] for m in metas.values()), 0)
+        # Timing is not part of checkpoint validation: a changed nearFieldSeconds keeps the shard valid.
+        tile = next(t for t in builder.plan_tiles_for(config) if metas[t.id]["nearFieldCells"])
+        meta_path = builder.shard_paths(run, tile.id)[1]
+        edited = json.loads(meta_path.read_text())
+        edited["nearFieldSeconds"] += 1000.0
+        meta_path.write_text(json.dumps(edited))
+        self.assertEqual(builder.shard_state(config, run, tile)[0], "valid")
+        self.assertNotRegex(json.dumps(config.describe()), "nearFieldSeconds|nearFieldCells")
+        records = sum(m["records"] for m in metas.values())
+        planning = {"liveBlocksPerTile": {t: m["liveBlocks"] for t, m in metas.items()}, "tiles": len(metas),
+                    "tilesWithLiveBlocks": sum(1 for m in metas.values() if m["liveBlocks"]),
+                    "liveBlocks": sum(m["liveBlocks"] for m in metas.values()), "seconds": 0.0}
+        budget = builder.resource_budget(config, metas, None, 1.0, 1.0, 1, planning, {"serial": 0.01},
+                                         {"serial": {"count": records}}, {}, 0.1)
+        near = budget["nearField"]
+        self.assertEqual(near["cells"], sum(m["nearFieldCells"] for m in metas.values()))
+        self.assertAlmostEqual(near["seconds"], sum(m["nearFieldSeconds"] for m in metas.values()))
+        self.assertGreater(near["cells"], 0)
+        self.assertAlmostEqual(near["secondsPerCell"], near["seconds"] / near["cells"])
+        self.assertGreater(near["shareOfTileSeconds"], 0.0)
+        self.assertLessEqual(near["shareOfTileSeconds"], 1.0)
+        none = builder.build(make_config(path, tile=6, near="none"), self.dir / "none")
+        self.assertEqual(sum(m["nearFieldCells"] for m in none["metas"].values()), 0)
+
     # Enumeration and coverage --------------------------------------------------------------
 
     def test_town_has_no_holes_and_every_absent_neighbour_is_below_the_edge(self):
@@ -752,6 +799,244 @@ class BuilderTest(unittest.TestCase):
         prints = {base.fingerprint()} | {v.fingerprint() for v in variants}
         self.assertEqual(len(prints), 6)
         self.assertIn(builder.ALGORITHM_VERSION, str(base.describe()))
+
+    def test_release_checks_are_unchanged(self):
+        source = inspect.getsource(builder.check_release) + inspect.getsource(builder._audit)
+        self.assertEqual(hashlib.sha256(source.encode()).hexdigest(), RELEASE_CHECKS_SHA256)
+
+
+class ReleaseInputsTest(unittest.TestCase):
+    """config_from_report, publish and the pilot record on pinned synthetic inputs.
+
+    Every pin (report hash, evaluation path, preregistration guard and file, registry) is patched to a
+    fixture in a temporary directory; no VNL raster on disk is read (owner decision 2026-12-10)."""
+
+    V3 = "legacy-scatter-footprint-nearfield-v3"
+
+    def setUp(self):
+        self.assertIsNotNone(builder, "scripts/build_zone_release.py is not implemented")
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.dir = Path(scratch.name)
+        self.evidence = self.dir / "evidence"
+        (self.evidence / "releases").mkdir(parents=True)
+        real = json.loads(CALIBRATION_REPORT.read_text())
+        self.parameters = real["adoption"]["parameters"]
+        self.raster = write_raster(self.dir, town(48), 10.0, 45.0)
+        self.raster_sha = sha256_file(self.raster)
+        self.gz = self.dir / "synthetic-vnl-2025.tif.gz"
+        self.gz.write_bytes(b"synthetic 2025 composite")
+        self.gz_sha = sha256_file(self.gz)
+        self.receipt = self.raster.with_suffix(".json")
+        self.receipt.write_text(json.dumps({"sourceSha256": self.gz_sha, "derivedSha256": self.raster_sha}))
+        self.registry = {self.gz_sha: {"name": self.gz.name, "bytes": self.gz.stat().st_size, "year": 2025,
+                                       "gz": str(self.gz), "tiled": str(self.raster)}}
+        self.commit = "c" * 40
+        # The archived report is a lineage pointer only: its path does not exist here, so opening it would fail.
+        self.superseded = {"path": "docs/data/zones/archived-report-not-on-disk.json", "sha256": "a" * 64}
+        self.report = {
+            "preregistrationCommit": self.commit, "preregistrationVersion": 2,
+            "inputHashes": {"vnlGzipSha256": self.gz_sha,
+                            "vnlSource": {"name": self.gz.name, "bytes": self.gz.stat().st_size, "year": 2025}},
+            "derivedRasterSha256": self.raster_sha,
+            "adoption": {**real["adoption"], "recipe": self.V3}, "scaleDecision": real["scaleDecision"],
+            "supersedes": {"preregistration": real["supersedes"]["preregistration"], "report": self.superseded},
+        }
+        self.prereg = {"version": 2, "inputs": {"vnlGzipSha256": self.gz_sha, "vnlDerivedSha256": self.raster_sha}}
+        (self.evidence / "releases/legacy-unversioned.json").write_text(json.dumps({"coverage": {"latMin": -65.0, "latMax": 75.0}}))
+        (self.evidence / "ground-snapshot.json").write_text("{}\n")
+        shutil.copy(REFERENCE_ATMOSPHERE, self.evidence / "reference-atmosphere.json")
+        self.evaluation_path = self.evidence / "fallback-nearfield-evaluation.json"
+
+    def recipe_description(self, recipe_id=V3):
+        direct, near = {"legacy-scatter-centre-v1": ("centre-pixel", "none"),
+                        "legacy-scatter-footprint-v2": ("footprint-mean", "none"),
+                        self.V3: ("footprint-mean", "own-block")}[recipe_id]
+        return Recipe.from_parameters(self.parameters, 12, 5.55, direct, near=near).describe()
+
+    def pinned(self, report=None, evaluation=None, prereg=None):
+        """Write the fixture documents and patch every pin to them for the rest of the test."""
+        report = self.report if report is None else report
+        path = self.evidence / "calibration-report.json"
+        path.write_text(json.dumps(report, indent=2) + "\n")
+        report_sha = sha256_file(path)
+        if evaluation is None:
+            evaluation = {"inputs": {"calibrationReportSha256": report_sha},
+                          "recipe": self.recipe_description(report["adoption"]["recipe"])}
+        self.evaluation_path.write_text(json.dumps(evaluation) + "\n")
+        prereg_path = self.evidence / "preregistration.json"
+        prereg_path.write_text(json.dumps(self.prereg if prereg is None else prereg) + "\n")
+        for patcher in (mock.patch.object(builder, "EVIDENCE", self.evidence),
+                        mock.patch.object(builder, "RELEASE_ROOT", self.dir / "releases"),
+                        mock.patch.object(builder, "BUNDLE_ROOT", self.dir / "bundles"),
+                        mock.patch.object(zone_fallback_evaluation, "CALIBRATION_REPORT_SHA256", report_sha),
+                        mock.patch.object(zone_fallback_evaluation, "OUTPUT", self.evaluation_path),
+                        mock.patch.object(calibrate_zones, "require_committed_prereg", lambda *a, **k: self.commit),
+                        mock.patch.object(calibrate_zones, "PREREG", prereg_path),
+                        mock.patch.dict(zone_profiles.VNL_SOURCES, self.registry, clear=True)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        return report_sha
+
+    # config_from_report ------------------------------------------------------------------------
+
+    def test_config_from_report_selects_the_registry_raster_and_accepts_the_default_field(self):
+        report_sha = self.pinned()
+        config = builder.config_from_report(tile=6)
+        self.assertEqual((config.raster, config.raster_sha256), (self.raster, self.raster_sha))
+        self.assertEqual((config.chain, config.direct, config.near), ("legacy-ladder", "footprint-mean", "own-block"))
+        self.assertEqual(config.recipe.describe()["id"], self.V3)
+        default = make_config(self.raster)
+        self.assertEqual((config.direct, config.near), (default.direct, default.near))
+        provenance = config.provenance
+        self.assertEqual(provenance["vnlGzipSha256"], self.gz_sha)
+        self.assertEqual(provenance["calibrationReportSha256"], report_sha)
+        self.assertEqual((provenance["vnlYear"], provenance["vnlName"], provenance["preregistrationVersion"]),
+                         (2025, self.gz.name, 2))
+        self.assertEqual(provenance["fallbackEvaluationSha256"], sha256_file(self.evaluation_path))
+
+    def test_config_from_report_maps_each_recipe_id(self):
+        for recipe_id, rules in (("legacy-scatter-footprint-v2", ("footprint-mean", "none")),
+                                 ("legacy-scatter-centre-v1", ("centre-pixel", "none")), (self.V3, ("footprint-mean", "own-block"))):
+            with self.subTest(recipe_id):
+                self.pinned(report={**self.report, "adoption": {**self.report["adoption"], "recipe": recipe_id}})
+                config = builder.config_from_report(tile=6)
+                self.assertEqual((config.direct, config.near), rules)
+
+    def test_config_from_report_refuses_another_report(self):
+        self.pinned()
+        with mock.patch.object(zone_fallback_evaluation, "CALIBRATION_REPORT_SHA256", "0" * 64):
+            with self.assertRaisesRegex(builder.BuildError, "CALIBRATION_REPORT_SHA256"):
+                builder.config_from_report(tile=6)
+
+    def test_config_from_report_refuses_a_tiled_raster_or_receipt_that_differs(self):
+        self.pinned(report={**self.report, "derivedRasterSha256": "d" * 64})
+        with self.assertRaisesRegex(builder.BuildError, "derivedRasterSha256"):
+            builder.config_from_report(tile=6)
+        self.pinned()
+        self.receipt.write_text(json.dumps({"sourceSha256": self.gz_sha, "derivedSha256": "d" * 64}))
+        with self.assertRaisesRegex(builder.BuildError, "receipt"):
+            builder.config_from_report(tile=6)
+
+    def test_config_from_report_refuses_an_unregistered_or_altered_input(self):
+        self.pinned(report={**self.report, "inputHashes": {**self.report["inputHashes"], "vnlGzipSha256": "e" * 64}},
+                    prereg={**self.prereg, "inputs": {**self.prereg["inputs"], "vnlGzipSha256": "e" * 64}})
+        with self.assertRaisesRegex(builder.BuildError, "registry"):
+            builder.config_from_report(tile=6)
+        self.pinned()
+        self.gz.write_bytes(b"synthetic 2025 compositf")
+        with self.assertRaisesRegex(builder.BuildError, "registry"):
+            builder.config_from_report(tile=6)
+
+    def test_config_from_report_refuses_an_unknown_recipe(self):
+        report = {**self.report, "adoption": {**self.report["adoption"], "recipe": "legacy-scatter-unknown-v9"}}
+        self.pinned(report=report, evaluation={"inputs": {}, "recipe": {}})
+        with self.assertRaisesRegex(builder.BuildError, "legacy-scatter-unknown-v9"):
+            builder.config_from_report(tile=6)
+
+    def test_config_from_report_refuses_another_preregistration_version(self):
+        self.pinned(report={**self.report, "preregistrationVersion": 1})
+        with self.assertRaisesRegex(builder.BuildError, "version"):
+            builder.config_from_report(tile=6)
+        self.pinned(prereg={**self.prereg, "version": 1})
+        with self.assertRaisesRegex(builder.BuildError, "version"):
+            builder.config_from_report(tile=6)
+
+    def test_config_from_report_refuses_an_evaluation_of_another_report_or_field(self):
+        report_sha = self.pinned()
+        self.evaluation_path.write_text(json.dumps({"inputs": {"calibrationReportSha256": "b" * 64},
+                                                    "recipe": self.recipe_description()}))
+        with self.assertRaisesRegex(builder.BuildError, "calibration report"):
+            builder.config_from_report(tile=6)
+        self.evaluation_path.write_text(json.dumps({"inputs": {"calibrationReportSha256": report_sha},
+                                                    "recipe": self.recipe_description("legacy-scatter-footprint-v2")}))
+        with self.assertRaisesRegex(builder.BuildError, "another field"):
+            builder.config_from_report(tile=6)
+
+    # publish -------------------------------------------------------------------------------------
+
+    def built_run(self, provenance):
+        config = dataclasses.replace(make_config(self.raster, tile=6), provenance=provenance)
+        run = self.dir / "run"
+        builder.build(config, run)
+        builder.merge(config, run, run / "merged.bin")
+        return config, run
+
+    def test_publish_names_the_source_from_the_registry_and_points_to_the_superseded_report(self):
+        report_sha = self.pinned()
+        provenance = {"vnlGzipSha256": self.gz_sha, "calibrationReportSha256": report_sha, "preregistrationVersion": 2,
+                      "preregistrationCommit": self.commit, "fallbackEvaluationSha256": sha256_file(self.evaluation_path),
+                      "groundSnapshotSha256": "9" * 64}
+        config, run = self.built_run(provenance)
+        manifest = builder.publish(config, run, "zr-20261210-legacy-1", {"ok": True, "checks": {}}, "p" * 64)
+        self.assertEqual(manifest["sources"]["vnl"], {"name": self.gz.name, "year": 2025,
+                                                      "bytes": self.gz.stat().st_size, "sha256": self.gz_sha})
+        self.assertEqual(manifest["sources"]["derivedRasterSha256"], self.raster_sha)
+        calibration = manifest["calibration"]
+        self.assertEqual(calibration["preregistrationVersion"], 2)
+        self.assertEqual(calibration["supersededReport"], self.superseded)
+        self.assertEqual(calibration["fallbackEvaluationSha256"], sha256_file(self.evaluation_path))
+        self.assertTrue((self.dir / "releases/zr-20261210-legacy-1/zones.bin").exists())
+        written = json.loads((self.evidence / "releases/zr-20261210-legacy-1.json").read_text())
+        self.assertEqual(written["sources"]["vnl"]["sha256"], self.gz_sha)
+
+    def test_publish_refuses_an_unregistered_source_before_moving_the_release(self):
+        report_sha = self.pinned()
+        provenance = {"vnlGzipSha256": "0" * 64, "calibrationReportSha256": report_sha, "preregistrationVersion": 2}
+        config, run = self.built_run(provenance)
+        with self.assertRaisesRegex(builder.BuildError, "registry"):
+            builder.publish(config, run, "zr-20261210-legacy-1", {"ok": True, "checks": {}}, "p" * 64)
+        self.assertTrue((run / "merged.bin").exists())
+        self.assertFalse((self.dir / "releases").exists())
+
+    # pilot record ----------------------------------------------------------------------------------
+
+    def test_station_parity_method_names_the_v3_evaluation(self):
+        method = builder.station_parity_method(zone_fallback_evaluation.OUTPUT)
+        self.assertIn("fallback-nearfield-evaluation.json", method)
+        self.assertNotIn("fallback-centre-evaluation", method)
+        self.assertNotIn("fallback-footprint-evaluation", method)
+
+    def test_pilot_identity_stores_recipe_and_vnl_year(self):
+        report_sha = self.pinned()
+        config = builder.config_from_report(tile=6)
+        evaluation = json.loads(self.evaluation_path.read_text())
+        evaluation["stationValues"] = {"sha256": "5" * 64}
+        identity = builder.pilot_identity(config, self.evaluation_path, evaluation)
+        self.assertEqual(identity["recipe"], self.V3)
+        self.assertEqual(identity["vnlYear"], 2025)
+        self.assertEqual(identity["vnlGzipSha256"], self.gz_sha)
+        self.assertEqual(identity["rasterSha256"], self.raster_sha)
+        self.assertEqual(identity["calibrationReportSha256"], report_sha)
+        self.assertEqual(identity["algorithm"], builder.ALGORITHM_VERSION)
+        self.assertEqual(identity["fallbackEvaluation"]["stationValuesSha256"], "5" * 64)
+
+    def test_previous_pilot_record_cites_the_replaced_pilot_and_revisits_its_holes_on_the_new_field(self):
+        config, run = self.built_run({})
+        records = open_records(run / "merged.bin")
+        cell = h3.str_to_int(h3.latlng_to_cell(44.8, 10.2, 8))
+        previous = {"status": "pilot-failed", "fingerprint": "ab" * 32, "algorithm": "astr-release-builder-2", "recipe": None,
+                    "rasterSha256": "f" * 64, "vnlGzipSha256": "e" * 64, "checks": {"holes": {"count": 1}},
+                    "histogram": {"2": 5}, "parity": {"outputs": {"serial": {"count": 10}}},
+                    "resources": {"global": {"estimatedRecords": 1000}},
+                    "holesDiagnosis": {"cells": [{"h3": f"{cell:x}", "r": 0.5, "scatter": 0.1}]}}
+        record = builder.previous_pilot_record(config, previous, "7" * 64, "9" * 40, {"serial": {"count": len(records)}},
+                                               records, [])
+        self.assertEqual((record["sha256"], record["commit"], record["status"], record["fingerprint"], record["algorithm"]),
+                         ("7" * 64, "9" * 40, "pilot-failed", "ab" * 32, "astr-release-builder-2"))
+        self.assertEqual(record["field"], "legacy-scatter-footprint-v2")
+        self.assertNotIn("f" * 64, json.dumps(record))
+        self.assertNotIn("e" * 64, json.dumps(record))
+        revisited = record["revisitedHoles"]["cells"]
+        self.assertEqual([c["h3"] for c in revisited], [f"{cell:x}"])
+        self.assertIsNotNone(revisited[0]["nearField"])
+        self.assertEqual(revisited[0]["previousR"], 0.5)
+        centre = builder.previous_pilot_record(config, {**previous, "algorithm": "astr-release-builder-1", "holesDiagnosis": {}},
+                                               "7" * 64, None, {"serial": {"count": 1}}, records, [])
+        self.assertEqual(centre["field"], "legacy-scatter-centre-v1")
+        named = builder.previous_pilot_record(config, {**previous, "recipe": self.V3, "holesDiagnosis": {}},
+                                              "7" * 64, None, {"serial": {"count": 1}}, records, [])
+        self.assertEqual(named["field"], self.V3)
 
 
 if __name__ == "__main__":
