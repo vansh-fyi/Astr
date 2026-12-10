@@ -317,7 +317,7 @@ def investigation_block(entry, name, primary, releases, row, historical):
     readings = "; ".join(
         f"{release['id']} reads zone {row['releases'][release['id']]['zone']}" for release in releases)
     atlas = row["atlasComparison"]
-    atlas_text = f"the {atlas['label']} is zone {atlas['zone']}" if atlas else "no atlas comparison"
+    atlas_text = f"the atlas comparison ({atlas['label']}) is zone {atlas['zone']}" if atlas else "no atlas comparison"
     if row["kind"] == "measured":
         evidence = f"the measured zone is {row['measured']['zone']}"
     elif row["kind"] == "no-data":
@@ -326,7 +326,7 @@ def investigation_block(entry, name, primary, releases, row, historical):
         evidence = (f"no kept ground station lies within {MATCH_RADIUS_KM:g} km, so this is not an accuracy claim "
                     "and the atlas value is not a measurement")
     if fixed:
-        statement = (f"Fixed: the cause ({conclusion['cause']}) is removed in this recheck ({conclusion['fix']}) "
+        statement = (f"Fixed: the cause ({conclusion['cause']}) is removed in this recheck. {conclusion['fix']} "
                      f"At the landmark cell {readings}; {atlas_text}; {evidence}.")
     else:
         statement = (f"Remains a limit tagged '{conclusion['failureTag']}' (cause: {conclusion['cause']}); "
@@ -655,7 +655,7 @@ def run_parity(timeout=1800):
                     break
         lines = [line.strip() for line in output.splitlines() if line.strip()]
         results[spec["name"]] = {"exitCode": exit_code, "ran": ran, "ranOn": today,
-                                 "summary": (lines[-1][:240] if lines else "")}
+                                 "summary": (lines[-1][:240] if lines else "(no output)")}
         print(f"parity {spec['name']}: {command_status(exit_code, ran=ran)} (exit {exit_code})")
     return results
 

@@ -1,0 +1,1548 @@
+{
+  "artifact": "recheck-25",
+  "requirement": "ZREL-02",
+  "provenance": {
+    "createdOn": "2026-12-10",
+    "script": "scripts/validate_zones_db.py",
+    "releases": [
+      {
+        "id": "zr-20261210-legacy-1",
+        "path": "data/zones/releases/zr-20261210-legacy-1/zones.bin",
+        "manifest": "docs/data/zones/releases/zr-20261210-legacy-1.json",
+        "sha256": "959407814b7835619fe2bee3407b49ebe8359cfa5ae5370c9a846e1029e7e284",
+        "encodingVersion": 2,
+        "recordCount": 37647941,
+        "modelVersion": "astr-zone-legacy-ladder-1",
+        "implicitUpperBound": 0.32,
+        "source": {
+          "name": "VNL_npp_2025_global_vcmslcfg_v2_c202604011200.average_masked.dat.tif.gz",
+          "year": 2025,
+          "sha256": "55cdc85dab51a26b2806071c2efee49314d1d8bb235581df2b0a03574c95e3ab"
+        }
+      },
+      {
+        "id": "legacy-unversioned",
+        "path": "data/zones/zones.db",
+        "manifest": "docs/data/zones/releases/legacy-unversioned.json",
+        "sha256": "09cb4d9920c65fc70eebfa098223809e9b7dd451aecc01965d6aef54f7b83f08",
+        "encodingVersion": 1,
+        "recordCount": 37528537,
+        "modelVersion": "astr-zone-legacy-thresholds-2",
+        "implicitUpperBound": 0.32
+      }
+    ],
+    "releaseUnderTest": "zr-20261210-legacy-1",
+    "inputs": {
+      "referenceLocations": {
+        "path": "docs/data/zones/reference-locations.json",
+        "sha256": "456a0eb319f933a76fbfa50957c7f7d993d3f090bfe10679abfe965730c05d9f"
+      },
+      "groundTreated": {
+        "path": "docs/data/zones/ground-treated.csv",
+        "sha256": "5f6b4819d97c10b00c50e6ea7ad9b2f7d448f635a91bc410a3325f213e032a25",
+        "keptReadings": 277,
+        "keptStations": 167
+      },
+      "failureInvestigation": {
+        "path": "docs/data/zones/failure-investigation.json",
+        "sha256": "804ef72a872905fc3b9a9ed1ef34ef53e84a4061bfe6fdb52c674650f3a6acc6"
+      },
+      "atlasComparison": {
+        "path": "website/content/data/validation-25.json",
+        "sha256": "a722b98404ce64cec28118fb074dcc083c02d22f569bc902b77553283c542a34"
+      }
+    },
+    "match": {
+      "radiusKm": 2.0,
+      "resolution": 8,
+      "reason": "Chosen before running: the city's own res-8 cell or a kept station whose cell centre lies within 2 km of the landmark coordinate, so the measurement describes the landmark's own light field.",
+      "stationRule": "kept readings grouped by res-8 cell; station rMeas is the median of its readings; a place's measured r is the median over the matched stations",
+      "order": "stations by distance, then readingId"
+    },
+    "comparisonProfile": {
+      "id": "astr-nine",
+      "edges": [
+        0.32,
+        0.64,
+        1.28,
+        2.56,
+        5.12,
+        10.24,
+        20.48,
+        40.96
+      ],
+      "rule": "edges lower-inclusive (astr_zone.zone_from_ratio); a stored ASTR v2 r is compared in float32, as the release checks do"
+    },
+    "kinds": {
+      "measured": "a kept ground station within the match radius",
+      "atlas-only": "inside coverage, no kept station within the match radius; excluded from accuracy",
+      "no-data": "cell centre outside the release's coverage; never read as Zone 1"
+    }
+  },
+  "rows": [
+    {
+      "name": "New York, USA",
+      "landmark": "New York City Hall",
+      "lat": 40.7127,
+      "lon": -74.0059,
+      "h3": "882a107289fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 9,
+          "ladderZone": 9,
+          "r": 68.1611099243164,
+          "radiance": 253.39219665527344,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 9,
+          "ladderZone": 9,
+          "r": 67.11456892822493,
+          "radiance": 247.76254272460938,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 63.558,
+      "atlasComparison": {
+        "zone": 9,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "London, UK",
+      "landmark": "Trafalgar Square",
+      "lat": 51.50806,
+      "lon": -0.12806,
+      "h3": "88195da49bfffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 9,
+          "ladderZone": 9,
+          "r": 57.81786346435547,
+          "radiance": 199.57345581054688,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 9,
+          "ladderZone": 9,
+          "r": 59.288708483825296,
+          "radiance": 206.9741973876953,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 183.236,
+      "atlasComparison": {
+        "zone": 9,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Tokyo, Japan",
+      "landmark": "Tokyo Station",
+      "lat": 35.68083,
+      "lon": 139.76694,
+      "h3": "882f5a32d9fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 9,
+          "ladderZone": 9,
+          "r": 50.04499816894531,
+          "radiance": 161.92987060546875,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 9,
+          "ladderZone": 9,
+          "r": 55.94023323065662,
+          "radiance": 190.2519073486328,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 5111.57,
+      "atlasComparison": {
+        "zone": 8,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Sydney, Australia",
+      "landmark": "Sydney Town Hall",
+      "lat": -33.873235,
+      "lon": 151.206323,
+      "h3": "88be0e3435fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 8,
+          "ladderZone": 8,
+          "r": 40.499698638916016,
+          "radiance": 119.29752349853516,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 9,
+          "ladderZone": 9,
+          "r": 42.79933019996451,
+          "radiance": 129.18589782714844,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 778.493,
+      "atlasComparison": {
+        "zone": 9,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Paris, France",
+      "landmark": "Hôtel de Ville, Paris",
+      "lat": 48.8564,
+      "lon": 2.3525,
+      "h3": "881fb46625fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 8,
+          "ladderZone": 8,
+          "r": 33.8654670715332,
+          "radiance": 92.22539520263672,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 8,
+          "ladderZone": 8,
+          "r": 35.293404805375644,
+          "radiance": 97.86357116699219,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 356.002,
+      "atlasComparison": {
+        "zone": 8,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Berlin, Germany",
+      "landmark": "Alexanderplatz",
+      "lat": 52.5217,
+      "lon": 13.4136,
+      "h3": "881f1d4897fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 8,
+          "ladderZone": 8,
+          "r": 36.250160217285156,
+          "radiance": 101.70039367675781,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 8,
+          "ladderZone": 8,
+          "r": 36.19242609211857,
+          "radiance": 101.46753692626953,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 438.462,
+      "atlasComparison": {
+        "zone": 8,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Mumbai, India",
+      "landmark": "Chhatrapati Shivaji Maharaj Terminus",
+      "lat": 18.93985,
+      "lon": 72.83544,
+      "h3": "88608b0325fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 8,
+          "ladderZone": 8,
+          "r": 29.176557540893555,
+          "radiance": 74.48162841796875,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 8,
+          "ladderZone": 8,
+          "r": 32.09231204717753,
+          "radiance": 85.37422180175781,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 1659.885,
+      "atlasComparison": {
+        "zone": 8,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "São Paulo, Brazil",
+      "landmark": "Praça da Sé",
+      "lat": -23.55028,
+      "lon": -46.63389,
+      "h3": "88a8100c03fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 9,
+          "ladderZone": 9,
+          "r": 51.481971740722656,
+          "radiance": 168.69857788085938,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 9,
+          "ladderZone": 9,
+          "r": 53.75982375810716,
+          "radiance": 179.60751342773438,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 1315.064,
+      "atlasComparison": {
+        "zone": 9,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Cairo, Egypt",
+      "landmark": "Tahrir Square",
+      "lat": 30.04444,
+      "lon": 31.23583,
+      "h3": "883e628e67fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 9,
+          "ladderZone": 9,
+          "r": 49.038516998291016,
+          "radiance": 157.24191284179688,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 9,
+          "ladderZone": 9,
+          "r": 51.04287205998084,
+          "radiance": 166.62086486816406,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 2006.833,
+      "atlasComparison": {
+        "zone": 9,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Cape Town, South Africa",
+      "landmark": "Cape Town City Hall",
+      "lat": -33.92528,
+      "lon": 18.42389,
+      "h3": "88ad361519fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 8,
+          "ladderZone": 8,
+          "r": 34.87677001953125,
+          "radiance": 96.20750427246094,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 8,
+          "ladderZone": 8,
+          "r": 31.702209109730532,
+          "radiance": 83.88966369628906,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 43.064,
+      "atlasComparison": {
+        "zone": 8,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Death Valley, USA",
+      "landmark": "Furnace Creek Visitor Center",
+      "lat": 36.461666666666666,
+      "lon": -116.86666666666666,
+      "h3": "88298545e7fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 4,
+          "ladderZone": 4,
+          "r": 2.233325958251953,
+          "radiance": 2.3083713054656982,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 5,
+          "ladderZone": 5,
+          "r": 2.775289489416097,
+          "radiance": 3.0271689891815186,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 211.922,
+      "atlasComparison": {
+        "zone": 1,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Atacama Desert, Chile",
+      "landmark": "Paranal Observatory",
+      "lat": -24.666666666666668,
+      "lon": -70.41666666666667,
+      "h3": "88b222a943fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 1,
+          "ladderZone": 1,
+          "r": null,
+          "rUpperBound": 0.32,
+          "implicit": true,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 1,
+          "ladderZone": 1,
+          "r": null,
+          "rUpperBound": 0.32,
+          "implicit": true,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 300.765,
+      "atlasComparison": {
+        "zone": 1,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Teide, Canary Islands",
+      "landmark": "Teide Observatory",
+      "lat": 28.3011111,
+      "lon": -16.510555555556,
+      "h3": "88344cd8bdfffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 3,
+          "ladderZone": 3,
+          "r": 0.8854396939277649,
+          "radiance": 0.7705407738685608,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 3,
+          "ladderZone": 3,
+          "r": 0.8990810447373887,
+          "radiance": 0.7840821146965027,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 1636.946,
+      "atlasComparison": {
+        "zone": 3,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Mauna Kea, Hawaii",
+      "landmark": "Mauna Kea summit",
+      "lat": 19.82,
+      "lon": -155.47,
+      "h3": "885d103887fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 1,
+          "ladderZone": 1,
+          "r": null,
+          "rUpperBound": 0.32,
+          "implicit": true,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 1,
+          "ladderZone": 1,
+          "r": null,
+          "rUpperBound": 0.32,
+          "implicit": true,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 3746.364,
+      "atlasComparison": {
+        "zone": 1,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Namib Desert, Namibia",
+      "landmark": "Sesriem",
+      "lat": -24.51861,
+      "lon": 15.1,
+      "h3": "88ad8961a7fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 1,
+          "ladderZone": 1,
+          "r": null,
+          "rUpperBound": 0.32,
+          "implicit": true,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 1,
+          "ladderZone": 1,
+          "r": null,
+          "rUpperBound": 0.32,
+          "implicit": true,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 1126.583,
+      "atlasComparison": {
+        "zone": 1,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Antarctica McMurdo",
+      "landmark": "McMurdo Station",
+      "lat": -77.84816666666667,
+      "lon": 166.6685,
+      "h3": "88ed498413fffff",
+      "coverage": "outside",
+      "kind": "no-data",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "outside",
+          "zone": null,
+          "ladderZone": null,
+          "r": null,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": "no data"
+        },
+        "legacy-unversioned": {
+          "coverage": "outside",
+          "zone": null,
+          "ladderZone": null,
+          "r": null,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": "no data"
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 4590.322,
+      "atlasComparison": {
+        "zone": 1,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": "no data",
+      "investigation": {
+        "path": "docs/data/zones/failure-investigation.json",
+        "city": "Antarctica McMurdo",
+        "historicalFailure": false,
+        "cause": "missing coverage",
+        "failureTag": "no data",
+        "outcome": "limit",
+        "statement": "Remains a limit tagged 'no data' (cause: missing coverage); rebuilding the release does not establish the cause. At the landmark cell zr-20261210-legacy-1 reads zone None; legacy-unversioned reads zone None; the atlas comparison (Lorenz atlas with legacy thresholds, comparison only) is zone 1; the cell is outside coverage, so there is no release value to judge. Uncertainty: The historical expectation is atlas-derived. Ground data and source-date-specific radiance are needed to establish accuracy or attribute a residual to VIIRS.",
+        "uncertainty": "The historical expectation is atlas-derived. Ground data and source-date-specific radiance are needed to establish accuracy or attribute a residual to VIIRS."
+      }
+    },
+    {
+      "name": "Greenland Nuuk",
+      "landmark": "Nuuk Cathedral",
+      "lat": 64.17972,
+      "lon": -51.74417,
+      "h3": "8806dd1443fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 6,
+          "ladderZone": 6,
+          "r": 5.988731861114502,
+          "radiance": 8.224334716796875,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 7,
+          "ladderZone": 7,
+          "r": 12.955667072847667,
+          "radiance": 23.62274742126465,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 2920.703,
+      "atlasComparison": {
+        "zone": 6,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Sahara Desert",
+      "landmark": "Aguenar Airport",
+      "lat": 22.81111,
+      "lon": 5.45083,
+      "h3": "885974d881fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 7,
+          "ladderZone": 7,
+          "r": 11.061783790588379,
+          "radiance": 18.966196060180664,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 7,
+          "ladderZone": 7,
+          "r": 17.431728508397278,
+          "radiance": 35.815879821777344,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 1775.76,
+      "atlasComparison": {
+        "zone": 1,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Gobi Desert, Mongolia",
+      "landmark": "Dalanzadgad Airport",
+      "lat": 43.60888888888889,
+      "lon": 104.36749999999999,
+      "h3": "88240a8f69fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 4,
+          "ladderZone": 4,
+          "r": 1.2880836725234985,
+          "radiance": 1.1889047622680664,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 4,
+          "ladderZone": 4,
+          "r": 1.942057609267759,
+          "radiance": 1.9443472623825073,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 2393.203,
+      "atlasComparison": {
+        "zone": 1,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Outback, Australia",
+      "landmark": "Uluru–Kata Tjuta National Park, UNESCO reference point",
+      "lat": -25.333333333333332,
+      "lon": 131.0,
+      "h3": "88b8a9c1e5fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 1,
+          "ladderZone": 1,
+          "r": null,
+          "rUpperBound": 0.32,
+          "implicit": true,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 1,
+          "ladderZone": 1,
+          "r": null,
+          "rUpperBound": 0.32,
+          "implicit": true,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 232.243,
+      "atlasComparison": {
+        "zone": 1,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Reykjavik, Iceland",
+      "landmark": "Reykjavík City Hall",
+      "lat": 64.146353,
+      "lon": -21.942473,
+      "h3": "88075dd4b9fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 8,
+          "ladderZone": 8,
+          "r": 31.844642639160156,
+          "radiance": 84.43074035644531,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": "cause unconfirmed"
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 9,
+          "ladderZone": 9,
+          "r": 42.48924492824389,
+          "radiance": 127.83795166015625,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": "cause unconfirmed"
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 1827.327,
+      "atlasComparison": {
+        "zone": 7,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": "cause unconfirmed",
+      "investigation": {
+        "path": "docs/data/zones/failure-investigation.json",
+        "city": "Reykjavik",
+        "historicalFailure": true,
+        "cause": "unresolved",
+        "failureTag": "cause unconfirmed",
+        "outcome": "limit",
+        "statement": "Remains a limit tagged 'cause unconfirmed' (cause: unresolved); rebuilding the release does not establish the cause. At the landmark cell zr-20261210-legacy-1 reads zone 8; legacy-unversioned reads zone 9; the atlas comparison (Lorenz atlas with legacy thresholds, comparison only) is zone 7; no kept ground station lies within 2 km, so this is not an accuracy claim and the atlas value is not a measurement. Uncertainty: The historical expectation is atlas-derived. Ground data and source-date-specific radiance are needed to establish accuracy or attribute a residual to VIIRS.",
+        "uncertainty": "The historical expectation is atlas-derived. Ground data and source-date-specific radiance are needed to establish accuracy or attribute a residual to VIIRS."
+      }
+    },
+    {
+      "name": "Singapore",
+      "landmark": "Raffles Place",
+      "lat": 1.2841256104366,
+      "lon": 103.851461712342,
+      "h3": "886520db3bfffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 9,
+          "ladderZone": 9,
+          "r": 55.70035934448242,
+          "radiance": 189.0713348388672,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": "coordinate placement"
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 9,
+          "ladderZone": 9,
+          "r": 54.48749341306618,
+          "radiance": 183.1381072998047,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": "coordinate placement"
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 3132.68,
+      "atlasComparison": {
+        "zone": 9,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": "coordinate placement",
+      "investigation": {
+        "path": "docs/data/zones/failure-investigation.json",
+        "city": "Singapore",
+        "historicalFailure": true,
+        "cause": "coordinate placement",
+        "failureTag": "coordinate placement",
+        "outcome": "fixed",
+        "statement": "Fixed: the cause (coordinate placement) is removed in this recheck. Use the cited landmark in the recheck. At the landmark cell zr-20261210-legacy-1 reads zone 9; legacy-unversioned reads zone 9; the atlas comparison (Lorenz atlas with legacy thresholds, comparison only) is zone 9; no kept ground station lies within 2 km, so this is not an accuracy claim and the atlas value is not a measurement.",
+        "uncertainty": "The historical expectation is atlas-derived. Ground data and source-date-specific radiance are needed to establish accuracy or attribute a residual to VIIRS."
+      }
+    },
+    {
+      "name": "Wellington, NZ",
+      "landmark": "Wellington railway station",
+      "lat": -41.27861,
+      "lon": 174.78083,
+      "h3": "88bb294749fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 8,
+          "ladderZone": 8,
+          "r": 31.976882934570312,
+          "radiance": 84.93408966064453,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 8,
+          "ladderZone": 8,
+          "r": 38.349870919733156,
+          "radiance": 110.283447265625,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": null
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 2572.252,
+      "atlasComparison": {
+        "zone": 8,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": null,
+      "investigation": null
+    },
+    {
+      "name": "Anchorage, Alaska",
+      "landmark": "Anchorage Depot",
+      "lat": 61.22167,
+      "lon": -149.89056,
+      "h3": "880c733a23fffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 8,
+          "ladderZone": 8,
+          "r": 30.427902221679688,
+          "radiance": 79.0984115600586,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": "cause unconfirmed"
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 9,
+          "ladderZone": 9,
+          "r": 44.10696139782869,
+          "radiance": 134.9194793701172,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": "cause unconfirmed"
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 2908.99,
+      "atlasComparison": {
+        "zone": 8,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": "cause unconfirmed",
+      "investigation": {
+        "path": "docs/data/zones/failure-investigation.json",
+        "city": "Anchorage",
+        "historicalFailure": false,
+        "cause": "unresolved",
+        "failureTag": "cause unconfirmed",
+        "outcome": "limit",
+        "statement": "Remains a limit tagged 'cause unconfirmed' (cause: unresolved); rebuilding the release does not establish the cause. At the landmark cell zr-20261210-legacy-1 reads zone 8; legacy-unversioned reads zone 9; the atlas comparison (Lorenz atlas with legacy thresholds, comparison only) is zone 8; no kept ground station lies within 2 km, so this is not an accuracy claim and the atlas value is not a measurement. Uncertainty: The historical expectation is atlas-derived. Ground data and source-date-specific radiance are needed to establish accuracy or attribute a residual to VIIRS.",
+        "uncertainty": "The historical expectation is atlas-derived. Ground data and source-date-specific radiance are needed to establish accuracy or attribute a residual to VIIRS."
+      }
+    },
+    {
+      "name": "Ushuaia, Argentina",
+      "landmark": "Ushuaia International Airport",
+      "lat": -54.843333333333334,
+      "lon": -68.2955,
+      "h3": "88df45129dfffff",
+      "coverage": "inside",
+      "kind": "atlas-only",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "coverage": "inside",
+          "zone": 5,
+          "ladderZone": 5,
+          "r": 3.9340155124664307,
+          "radiance": 4.728565216064453,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": "cause unconfirmed"
+        },
+        "legacy-unversioned": {
+          "coverage": "inside",
+          "zone": 5,
+          "ladderZone": 5,
+          "r": 3.8934038911287745,
+          "radiance": 4.665399551391602,
+          "implicit": false,
+          "exact": null,
+          "withinOne": null,
+          "failureTag": "cause unconfirmed"
+        }
+      },
+      "measured": null,
+      "nearestKeptStationKm": 1608.51,
+      "atlasComparison": {
+        "zone": 7,
+        "label": "Lorenz atlas with legacy thresholds, comparison only",
+        "source": "website/content/data/validation-25.json"
+      },
+      "withinOne": null,
+      "failureTag": "cause unconfirmed",
+      "investigation": {
+        "path": "docs/data/zones/failure-investigation.json",
+        "city": "Ushuaia",
+        "historicalFailure": true,
+        "cause": "unresolved",
+        "failureTag": "cause unconfirmed",
+        "outcome": "limit",
+        "statement": "Remains a limit tagged 'cause unconfirmed' (cause: unresolved); rebuilding the release does not establish the cause. At the landmark cell zr-20261210-legacy-1 reads zone 5; legacy-unversioned reads zone 5; the atlas comparison (Lorenz atlas with legacy thresholds, comparison only) is zone 7; no kept ground station lies within 2 km, so this is not an accuracy claim and the atlas value is not a measurement. Uncertainty: The historical expectation is atlas-derived. Ground data and source-date-specific radiance are needed to establish accuracy or attribute a residual to VIIRS.",
+        "uncertainty": "The historical expectation is atlas-derived. Ground data and source-date-specific radiance are needed to establish accuracy or attribute a residual to VIIRS."
+      }
+    }
+  ],
+  "accuracy": [
+    {
+      "releaseId": "zr-20261210-legacy-1",
+      "comparisonProfile": "astr-nine",
+      "measuredCities": 0,
+      "atlasOnlyCities": 24,
+      "noDataCities": 1,
+      "exactMatches": 0,
+      "withinOneMatches": 0,
+      "withinOneShare": null,
+      "pointPrediction": {
+        "rule": "Stored cells only: released r (float32 for ASTR v2, legacy ratio for v1) against measured r.",
+        "cells": 0,
+        "meanMagDifference": null,
+        "rmseMagDifference": null
+      },
+      "implicitInterval": {
+        "rule": "Absent cells inside coverage certify only r below the release's implicitUpperBound.",
+        "cells": 0,
+        "measuredBelowUpperBound": 0,
+        "zoneOneMatches": 0
+      },
+      "clientConvention": {
+        "rule": "All measured cells, absent cells read as r = 0 (the sky verdict's convention).",
+        "cells": 0,
+        "meanMagDifference": null,
+        "rmseMagDifference": null
+      },
+      "citiesByFailureTag": {},
+      "magnitudeConvention": "released minus measured zenith brightness, mag/arcsec^2",
+      "note": "No reference place has a kept ground station within 2 km, so no accuracy figure is reported for the 25 places."
+    },
+    {
+      "releaseId": "legacy-unversioned",
+      "comparisonProfile": "astr-nine",
+      "measuredCities": 0,
+      "atlasOnlyCities": 24,
+      "noDataCities": 1,
+      "exactMatches": 0,
+      "withinOneMatches": 0,
+      "withinOneShare": null,
+      "pointPrediction": {
+        "rule": "Stored cells only: released r (float32 for ASTR v2, legacy ratio for v1) against measured r.",
+        "cells": 0,
+        "meanMagDifference": null,
+        "rmseMagDifference": null
+      },
+      "implicitInterval": {
+        "rule": "Absent cells inside coverage certify only r below the release's implicitUpperBound.",
+        "cells": 0,
+        "measuredBelowUpperBound": 0,
+        "zoneOneMatches": 0
+      },
+      "clientConvention": {
+        "rule": "All measured cells, absent cells read as r = 0 (the sky verdict's convention).",
+        "cells": 0,
+        "meanMagDifference": null,
+        "rmseMagDifference": null
+      },
+      "citiesByFailureTag": {},
+      "magnitudeConvention": "released minus measured zenith brightness, mag/arcsec^2",
+      "note": "No reference place has a kept ground station within 2 km, so no accuracy figure is reported for the 25 places."
+    }
+  ],
+  "historicalFailures": [
+    {
+      "name": "Reykjavik, Iceland",
+      "kind": "atlas-only",
+      "investigation": "docs/data/zones/failure-investigation.json",
+      "outcome": "limit",
+      "failureTag": "cause unconfirmed",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "zone": 8,
+          "ladderZone": 8
+        },
+        "legacy-unversioned": {
+          "zone": 9,
+          "ladderZone": 9
+        }
+      },
+      "atlasComparisonZone": 7,
+      "statement": "Remains a limit tagged 'cause unconfirmed' (cause: unresolved); rebuilding the release does not establish the cause. At the landmark cell zr-20261210-legacy-1 reads zone 8; legacy-unversioned reads zone 9; the atlas comparison (Lorenz atlas with legacy thresholds, comparison only) is zone 7; no kept ground station lies within 2 km, so this is not an accuracy claim and the atlas value is not a measurement. Uncertainty: The historical expectation is atlas-derived. Ground data and source-date-specific radiance are needed to establish accuracy or attribute a residual to VIIRS."
+    },
+    {
+      "name": "Singapore",
+      "kind": "atlas-only",
+      "investigation": "docs/data/zones/failure-investigation.json",
+      "outcome": "fixed",
+      "failureTag": "coordinate placement",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "zone": 9,
+          "ladderZone": 9
+        },
+        "legacy-unversioned": {
+          "zone": 9,
+          "ladderZone": 9
+        }
+      },
+      "atlasComparisonZone": 9,
+      "statement": "Fixed: the cause (coordinate placement) is removed in this recheck. Use the cited landmark in the recheck. At the landmark cell zr-20261210-legacy-1 reads zone 9; legacy-unversioned reads zone 9; the atlas comparison (Lorenz atlas with legacy thresholds, comparison only) is zone 9; no kept ground station lies within 2 km, so this is not an accuracy claim and the atlas value is not a measurement."
+    },
+    {
+      "name": "Ushuaia, Argentina",
+      "kind": "atlas-only",
+      "investigation": "docs/data/zones/failure-investigation.json",
+      "outcome": "limit",
+      "failureTag": "cause unconfirmed",
+      "releases": {
+        "zr-20261210-legacy-1": {
+          "zone": 5,
+          "ladderZone": 5
+        },
+        "legacy-unversioned": {
+          "zone": 5,
+          "ladderZone": 5
+        }
+      },
+      "atlasComparisonZone": 7,
+      "statement": "Remains a limit tagged 'cause unconfirmed' (cause: unresolved); rebuilding the release does not establish the cause. At the landmark cell zr-20261210-legacy-1 reads zone 5; legacy-unversioned reads zone 5; the atlas comparison (Lorenz atlas with legacy thresholds, comparison only) is zone 7; no kept ground station lies within 2 km, so this is not an accuracy claim and the atlas value is not a measurement. Uncertainty: The historical expectation is atlas-derived. Ground data and source-date-specific radiance are needed to establish accuracy or attribute a residual to VIIRS."
+    }
+  ],
+  "atlasComparisonSummary": {
+    "note": "Lorenz atlas with legacy thresholds, comparison only: Lorenz-atlas expectations classified with the legacy radiance thresholds, compared with each release's zone on the common astr-nine ladder at the landmark cells. This is not accuracy: atlas values are model output, not measurements, and some Phase 2 expectations were edited to match the data (Pitfall 9).",
+    "phase2": {
+      "places": 25,
+      "sameZone": 22,
+      "source": "website/content/data/validation-25.json",
+      "note": "Phase 2 run on the legacy release at the previous test coordinates."
+    },
+    "releases": [
+      {
+        "releaseId": "zr-20261210-legacy-1",
+        "places": 24,
+        "sameZone": 17,
+        "withinOneZone": 20
+      },
+      {
+        "releaseId": "legacy-unversioned",
+        "places": 24,
+        "sameZone": 16,
+        "withinOneZone": 19
+      }
+    ]
+  },
+  "parity": {
+    "note": "Formula parity shows the three implementations agree; it is not accuracy (D-09).",
+    "vectors": "test/fixtures/astr_zone_scale.vectors.json",
+    "vectorsSha256": "331e44964d7a01a06cf88b5284ca26edbdf2efa7bf628c3807c69548a35ad53c",
+    "commands": [
+      {
+        "name": "python",
+        "command": "python3 scripts/test_astr_zone.py",
+        "exitCode": 0,
+        "status": "passed",
+        "ranOn": "2026-12-10",
+        "summary": "OK"
+      },
+      {
+        "name": "dart",
+        "command": "flutter test --no-pub test/core/utils/astr_zone_scale_test.dart",
+        "exitCode": 0,
+        "status": "passed",
+        "ranOn": "2026-12-10",
+        "summary": "00:01 +9: All tests passed!"
+      },
+      {
+        "name": "typescript",
+        "command": "(cd website && npx --no-install tsc --noEmit)",
+        "exitCode": 0,
+        "status": "passed",
+        "ranOn": "2026-12-10",
+        "summary": "(no output)"
+      },
+      {
+        "name": "website vector assertions",
+        "command": "(cd website && npx --no-install tsc --outDir <temporary directory> --module commonjs --target es2022 --moduleResolution node --skipLibCheck --esModuleInterop --types node src/lib/sky-vectors.ts && node -e \"require('<temporary directory>/sky-vectors.js').assertAstrVectors()\")",
+        "exitCode": 0,
+        "status": "passed",
+        "ranOn": "2026-12-10",
+        "summary": "assertAstrVectors passed"
+      }
+    ]
+  },
+  "groundEvidence": {
+    "note": "Station-level ground results copied from the files below, not recomputed. They describe the calibration report's held-out stations, not the 25 reference places.",
+    "calibrationReport": {
+      "path": "docs/data/zones/calibration-report.json",
+      "sha256": "752a98deb87eb07cfa74e324654d3a76cfc7ffdf6ef621750223395514527512",
+      "preregistrationVersion": 2,
+      "darkEdgeVerdict": {
+        "profile": "astr-nine",
+        "groupsBelow": 0,
+        "groupsAbove": 0,
+        "ambiguous": 18,
+        "failedConditions": [
+          "independent groups per side",
+          "regions with independent support on both sides",
+          "sensitivity",
+          "specificity",
+          "lower confidence bound"
+        ],
+        "decisionReasons": [
+          "calibrated chain did not meet the adoption gate",
+          "independent groups per side",
+          "regions with independent support on both sides",
+          "sensitivity",
+          "specificity",
+          "lower confidence bound",
+          "dark edge did not pass all natural-sky sensitivity scenarios"
+        ]
+      },
+      "adoption": {
+        "adopted": false,
+        "chain": "legacy-ladder",
+        "failedConditions": [
+          "absolute held-out bias",
+          "held-out RMSE",
+          "held-out improvement margin"
+        ]
+      },
+      "notValidatedBands": [
+        "7-9"
+      ]
+    },
+    "comparatorBenchmark": {
+      "path": "docs/data/zones/comparator-benchmark.json",
+      "sha256": "c511bee7fc70cc3dc9c594df3035f7b1416e056310c74557341d77a86c236fb5",
+      "preregistrationVersion": 2,
+      "commonStation": {
+        "calibratedCandidate": {
+          "n": 130,
+          "nGroups": 84,
+          "bias": 0.14856272102026655,
+          "mae": 0.4504812400517224,
+          "rmse": 0.9987618630641854,
+          "exact": 0.4691043083900226,
+          "withinOne": 0.8137755102040817
+        },
+        "shippedLegacyField": {
+          "n": 130,
+          "nGroups": 84,
+          "bias": 0.08712309222589429,
+          "mae": 0.5367257068720331,
+          "rmse": 1.0125050413780152,
+          "exact": 0.36167800453514737,
+          "withinOne": 0.7106009070294783
+        }
+      },
+      "comparativeClaimSupported": false,
+      "layers": {
+        "falchi-world-atlas-2015": "historical context",
+        "lightpollutionmap-sb_2025": "numeric benchmark unavailable",
+        "lorenz-2025": "numeric benchmark unavailable"
+      }
+    },
+    "releasedChainEvaluation": {
+      "path": "docs/data/zones/fallback-nearfield-evaluation.json",
+      "sha256": "ba7eb20d899d0ddc6a51413f171d5825bea7fb71f9b6fdfffc4f19a5be4e2f54",
+      "chain": "legacy-ladder",
+      "modelVersion": "astr-zone-legacy-ladder-1",
+      "sample": {
+        "heldOutStations": 130,
+        "heldOutGroups": 84
+      },
+      "audited": {
+        "continuousModel": {
+          "step": "F6",
+          "status": "measured",
+          "description": "Release field with r unrounded, before float32 storage and sparse omission.",
+          "n": 130,
+          "nGroups": 84,
+          "bias": 0.12863622742944072,
+          "mae": 0.5033803311933928,
+          "rmse": 1.0133811558840329,
+          "exact": 0.401360544217687,
+          "withinOne": 0.780045351473923
+        },
+        "serializedDataset": {
+          "step": "F7",
+          "status": "measured",
+          "description": "r rounded to float32 as stored in ASTR v2. The release omits cells below the sparse edge; those are only known to lie below 0.32.",
+          "n": 130,
+          "nGroups": 84,
+          "bias": 0.1286362245256481,
+          "mae": 0.5033803283005541,
+          "rmse": 1.0133811533730277,
+          "exact": 0.401360544217687,
+          "withinOne": 0.780045351473923
+        },
+        "clientConvention": {
+          "step": "F8",
+          "status": "measured",
+          "description": "Omitted cells scored as r = 0, the sky verdict's convention. This is the release as the app reads it.",
+          "n": 130,
+          "nGroups": 84,
+          "bias": 0.1509462478186167,
+          "mae": 0.508094140285778,
+          "rmse": 1.014553063289932,
+          "exact": 0.401360544217687,
+          "withinOne": 0.780045351473923
+        }
+      },
+      "measuredLimits": {
+        "field": "F8 (release field)",
+        "meetsTargets": false,
+        "targets": {
+          "absBias": 0.1,
+          "rmse": 0.3
+        },
+        "interval95": {
+          "bias": [
+            -0.03569898092070286,
+            0.3717834855463242
+          ],
+          "mae": [
+            0.3526000168697576,
+            0.7134774425261932
+          ],
+          "rmse": [
+            0.524791225692118,
+            1.466434427563179
+          ],
+          "exact": [
+            0.3021541950113379,
+            0.5005668934240364
+          ],
+          "withinOne": [
+            0.6947278911564626,
+            0.8571428571428571
+          ]
+        },
+        "notValidatedBands": [
+          "7-9"
+        ]
+      },
+      "magnitudeConvention": "errors in observed SQM magnitudes"
+    },
+    "claimScope": [
+      "Calibrated candidate: not adopted (failed: absolute held-out bias, held-out RMSE, held-out improvement margin); releases use the legacy-ladder chain, so the candidate's scores describe an unreleased model.",
+      "Released chain (legacy-ladder): measured limits do not meet the targets (|bias| <= 0.1 mag, RMSE <= 0.3 mag); bands 7-9 are not validated.",
+      "Dark edge: the astr-nine profile is kept; a finer dark split is not supported (failed: independent groups per side, regions with independent support on both sides, sensitivity, specificity, lower confidence bound).",
+      "Comparator maps: no comparative claim is supported; no numeric benchmark for lightpollutionmap-sb_2025, lorenz-2025."
+    ]
+  }
+}
