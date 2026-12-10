@@ -963,7 +963,8 @@ def check_release(path, config, *, tiles=None, evaluate=True, audit=200, seed=14
     note("records", bad == 0 and padding == 0, invalid=bad, nonzeroPadding=padding,
          rule="zone = float32 ladder of r; every stored r reaches the sparse edge; finite, non-negative")
     report["histogram"] = {str(z): int(histogram[z]) for z in range(1, profile["maxZone"] + 1)}
-    keys = np.asarray(records["h3"]) if sorted_ok else np.sort(np.asarray(records["h3"]))
+    # Contiguous: a strided memmap column makes every searchsorted copy all keys (plan 14-15 global build).
+    keys = np.ascontiguousarray(records["h3"]) if sorted_ok else np.sort(np.asarray(records["h3"]))
 
     grid = None
     owner_tiles = None
@@ -1245,7 +1246,7 @@ def cell_components(config, cells, records=None, shipped=None):
     from zone_legacy_recipe import station_footprint, station_near_field, station_scatter
     from zone_reference_locations import stored as shipped_status
 
-    keys = None if records is None else records["h3"]
+    keys = None if records is None else np.ascontiguousarray(records["h3"])
     rows_out = []
     with raster_env(), open_raster(config) as raster:
         grid = Grid.from_raster(raster, config.stride)

@@ -57,7 +57,10 @@ REFERENCE_ATMOSPHERE = ROOT / "docs/data/zones/reference-atmosphere.json"
 # (2026-12-10, "Accept and build"): a hole cell whose entire footprint pixel set is zero-radiance VNL pixels
 # is a measured dark cell, reported in measuredDarkCells and not a failure. Any hole with a non-zero footprint
 # pixel, or one that falls back to the centre-pixel rule, still fails; every other check is unchanged.
-RELEASE_CHECKS_SHA256 = "aedfdfdce3cb6f346a583e7dc1c726cdd07f5a15552dac324b6f92388a13ee51"
+# The ruling's first pin was aedfdfdc...; the global build then showed the holes scan searching a strided key
+# column (a full copy per call), so check_release now searches a contiguous copy. Reports on the pilot release are
+# byte-identical before and after that change (plan 14-15 SUMMARY).
+RELEASE_CHECKS_SHA256 = "c816d60db87bd13eb991da031621b80ed57cf6f200ad1ca9988327bb57c50a4a"
 RELEASE_CHECK_FUNCTIONS = ("check_release", "_audit", "_measured_dark", "footprint_pixel_values")
 DIAGNOSIS_COLUMNS = ("h3", "lat", "lon", "centreDirect", "footprintDirect", "pixelsInCell", "maxPixelInCell", "scatter",
                      "nearField", "radiance", "r", "storedBySparseEdge", "storedNeighbours", "minNeighbourR")
@@ -888,6 +891,25 @@ class BuilderTest(unittest.TestCase):
         report = builder.check_release(out, bare, evaluate=False, audit=0)
         self.assertFalse(report["checks"]["holes"]["passed"])
         self.assertEqual(report["measuredDarkCells"]["count"], 0)
+
+    def test_hole_scan_searches_a_contiguous_key_array(self):
+        """A strided haystack makes numpy copy the whole key column on every searchsorted call: the global
+        holes scan (millions of absent cells over 37.6M keys) then never finishes."""
+        path, cell, _ = self.dark_cell_raster()
+        config = make_config(path, parameters=DARK_SCATTER)
+        _, out = self.build(config)
+        searchsorted = np.searchsorted
+        strided = []
+
+        def checked_searchsorted(a, v, *args, **kwargs):
+            if isinstance(a, np.ndarray) and not a.flags.c_contiguous:
+                strided.append(len(a))
+            return searchsorted(a, v, *args, **kwargs)
+
+        with mock.patch.object(builder.np, "searchsorted", checked_searchsorted):
+            report = builder.check_release(out, config, evaluate=False, audit=0)
+        self.assertEqual(report["measuredDarkCells"]["cells"], [f"{cell:x}"])
+        self.assertEqual(strided, [], "check_release searched a strided key array")
 
     def test_injected_hole_check_fails_holes_on_a_lit_footprint(self):
         path = write_raster(self.dir, town(), 10.0, 45.0)
