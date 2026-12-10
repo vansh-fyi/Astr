@@ -4,7 +4,10 @@
 The brightness field of the adopted chain is evaluated per H3 resolution-8 cell (never with a MAX
 accumulator). For the legacy-ladder chain the direct term is the area-weighted footprint mean of the
 pixels whose centres lie in the cell (zone_legacy_recipe.FOOTPRINT_RULE) and the scatter is the
-production recipe at the coarse cell of the centre's native pixel. Work is split into deterministic
+production recipe at the coarse cell of the centre's native pixel. With the near-field rule own-block (the
+release field of preregistration version 2, zone_legacy_recipe.NEAR_FIELD_RULE) the near-field term N over
+that coarse cell's own block is added to the scatter, by the same per-cell helper as the station path.
+Work is split into deterministic
 tiles of the stride-aligned coarse grid; a tile owns exactly the H3 centres whose native pixel lies
 in its half-open core. Each tile reads a halo wide enough for the scatter kernel, writes one sorted
 record shard and a checkpoint, and a streaming k-way merge writes one temporary ASTR v2 file that is
@@ -23,6 +26,7 @@ Run: scripts/.venv/bin/python scripts/build_zone_release.py {plan|pilot|build|re
 import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
+import dataclasses
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from hashlib import sha256
@@ -46,8 +50,9 @@ import rasterio
 from scipy.ndimage import correlate, maximum_filter
 
 from zone_legacy_recipe import (
-    DIRECT_RULES, Grid, NodataError, Recipe, cell_pixel_box, cells_of_pixels, centre_direct, checked, combine, pixel_centres,
-    ratio32, read_coarse, read_native, read_unwrapped, row_weight, station_field, threshold_radiance, unwrap_columns,
+    DIRECT_RULES, NEAR_RULES, Grid, NodataError, Recipe, block_of, block_pixel_centres, cell_pixel_box, cells_of_pixels,
+    centre_direct, checked, coarse_means, combine, near_field, pixel_centres, ratio32, read_coarse, read_native,
+    read_unwrapped, row_weight, station_field, threshold_radiance, unwrap_columns,
 )
 from zone_profiles import EARTH_RADIUS_KM, geodesic_km
 from zone_release_format import (
@@ -59,7 +64,7 @@ ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "docs/data/zones"
 BUILD_ROOT = ROOT / "data/zones/build"
 RELEASE_ROOT = ROOT / "data/zones/releases"
-ALGORITHM_VERSION = "astr-release-builder-2"
+ALGORITHM_VERSION = "astr-release-builder-3"
 CHAINS = ("legacy-ladder", "calibrated")
 DEFAULT_TILE = 100
 LIVE_MARGIN = 1e-4
@@ -91,12 +96,18 @@ class BuildConfig:
     pixel_km: float = 5.55
     provenance: dict = field(default_factory=dict)
     direct: str = "footprint-mean"
+    # Owner decision 2026-12-09 #2: the release field is preregistration version 2's (near field own-block).
+    near: str = "own-block"
 
     def __post_init__(self):
         if self.chain not in CHAINS:
             raise BuildError(f"Unknown chain {self.chain!r}")
         if self.direct not in DIRECT_RULES:
             raise BuildError(f"Unknown direct-term rule {self.direct!r}")
+        if self.near not in NEAR_RULES:
+            raise BuildError(f"Unknown near-field rule {self.near!r}")
+        if self.near == "own-block" and self.direct != "footprint-mean":
+            raise BuildError("The own-block near-field term requires the footprint-mean direct term")
         if not self.lat_min < self.lat_max or self.tile < 1 or self.stride < 1:
             raise BuildError("Invalid coverage band, tile size or stride")
         try:
@@ -114,7 +125,7 @@ class BuildConfig:
 
     @property
     def recipe(self):
-        return Recipe.from_parameters(self.parameters, self.stride, self.pixel_km, self.direct)
+        return Recipe.from_parameters(self.parameters, self.stride, self.pixel_km, self.direct, near=self.near)
 
     def describe(self):
         profile = self.profile
@@ -378,6 +389,26 @@ def footprint_means(raster, grid, cells, centre_rows=None, centre_cols=None):
     return direct, counts, boxes
 
 
+def legacy_near_fields(raster, grid, recipe, cells, rows, cols):
+    """float64 near-field term N of each cell (centre pixel (rows, cols)) by the shared per-cell helper.
+
+    Each block's native values and pixel centres are read once and reused by the cells in it, but
+    near_field runs once per cell on (s*s,) arrays exactly as in the station path, so N is identical."""
+    near = np.zeros(len(cells), dtype=np.float64)
+    if not len(cells):
+        return near
+    lats, lons = centres(cells)
+    blocks = {}
+    for i, (row, col) in enumerate(zip(np.asarray(rows).tolist(), np.asarray(cols).tolist(), strict=True)):
+        _, _, row0, row1, col0, col1 = block_of(grid, row, col)
+        block = blocks.get((row0, col0))
+        if block is None:
+            values = read_native(raster, grid, row0, row1, col0, col1).reshape(-1)
+            block = blocks[(row0, col0)] = (values, *block_pixel_centres(grid, row0, row1, col0, col1))
+        near[i] = near_field(block[0], block[1], block[2], float(lats[i]), float(lons[i]), recipe)
+    return near
+
+
 def legacy_cell_values(raster, grid, config, tile, cells, rows, cols, scatter=None, kernel64=None):
     """(float32 E, float32 r, footprint pixel counts, boxes) for cells whose centre pixel (rows, cols)
     lies in the tile core."""
@@ -390,6 +421,9 @@ def legacy_cell_values(raster, grid, config, tile, cells, rows, cols, scatter=No
                             dtype=np.float32)
         counts, boxes = np.zeros(len(cells), dtype=np.int64), np.zeros((len(cells), 4), dtype=np.int64)
     s = scatter[grid.coarse_rows(rows) - tile.cy0, grid.coarse_cols(cols) - tile.cx0]
+    recipe = config.recipe
+    if recipe.near == "own-block":
+        s = s + legacy_near_fields(raster, grid, recipe, cells, rows, cols)
     radiance = combine(direct, s)
     return radiance, ratio32(radiance), counts, boxes
 
@@ -397,7 +431,10 @@ def legacy_cell_values(raster, grid, config, tile, cells, rows, cols, scatter=No
 def legacy_live_blocks(raster, grid, config, tile, scatter):
     """Conservative live mask over the tile's coarse blocks: the float32 sum of the largest direct value
     any centre in the block can see (every pixel within the footprint radius, and the centre pixel
-    itself) and the block's scatter, against the sparse edge's radiance threshold."""
+    itself) and the block's scatter, against the sparse edge's radiance threshold.
+
+    With the own-block near field the scatter bound adds fraction * C, C the block's coarse mean of
+    max(v, 0): N averages K * max(v, 0) over the block and K never exceeds fraction (D-13)."""
     core = np.maximum(read_native(raster, grid, tile.row0, tile.row1, tile.col0, tile.col1), np.float32(0))
     bound = core
     if config.direct == "footprint-mean":
@@ -405,6 +442,12 @@ def legacy_live_blocks(raster, grid, config, tile, scatter):
         window, _ = read_unwrapped(raster, grid, tile.row0 - rows, tile.row1 + rows, tile.col0 - cols, tile.col1 + cols)
         reach = maximum_filter(window, size=(2 * rows + 1, 2 * cols + 1), mode="constant", cval=0.0)
         bound = np.maximum(core, reach[rows:rows + core.shape[0], cols:cols + core.shape[1]])
+    recipe = config.recipe
+    if recipe.near == "own-block":
+        near = recipe.fraction * coarse_means(core, grid.stride)
+        if near.shape != scatter.shape:
+            raise BuildError(f"{tile.id}: near-field bound and scatter cover different blocks")
+        scatter = scatter + near
     threshold = np.float32(threshold_radiance(config.profile["edges"][0]) * (1 - LIVE_MARGIN))
     return combine(block_maximum(bound, grid, tile), scatter) >= threshold
 
@@ -989,20 +1032,39 @@ def _position(records, cell):
 # Planning and resource measurement -------------------------------------------------------------
 
 def global_block_maximum(config):
-    """Per coarse block maximum of max(v, 0) over the whole raster (one pass, for planning)."""
+    """Per coarse block maximum of max(v, 0) over the whole raster, and the production float32 coarse means
+    (apply_skyglow's strip-wise block mean, leftover rows and columns excluded), in one pass for planning."""
     s = config.stride
     with raster_env(), open_raster(config) as raster:
         grid = Grid.from_raster(raster, s)
         out = np.zeros((grid.ch, grid.cw), dtype=np.float32)
+        coarse = np.zeros((grid.ch, grid.cw), dtype=np.float32)
         rows = s * 20
         for start in range(0, grid.height, rows):
             data = np.maximum(checked(raster.read(1, window=rasterio.windows.Window(0, start, grid.width, min(rows, grid.height - start))), grid), 0)
+            usable = (data.shape[0] // s) * s
+            if usable:
+                coarse[start // s:start // s + usable // s] = data[:usable, :grid.cw * s].reshape(usable // s, s, grid.cw, s).mean(axis=(1, 3))
             for i, row in enumerate(range(start, start + data.shape[0])):
                 cy = min(row // s, grid.ch - 1)
                 line = data[i, :grid.cw * s].reshape(grid.cw, s).max(axis=1)
                 line[-1] = max(line[-1], data[i, grid.cw * s:].max(initial=0))
                 np.maximum(out[cy], line, out=out[cy])
-    return grid, out
+    return grid, out, coarse
+
+
+def planning_live(config, grid, blockmax, coarse, scatter):
+    """Planning estimate of the live coarse blocks: block maximum (3 x 3 block neighbourhood for the footprint
+    mean) plus the production scatter, plus fraction times the coarse mean for the own-block near field."""
+    threshold = threshold_radiance(config.profile["edges"][0])
+    if config.direct == "footprint-mean":
+        # A footprint reaches at most one block beyond its centre's block at production resolution.
+        blockmax = maximum_filter(blockmax, size=3, mode=["constant", "wrap" if grid.periodic else "constant"])
+    estimate = blockmax + scatter
+    recipe = config.recipe
+    if recipe.near == "own-block":
+        estimate = estimate + np.float32(recipe.fraction) * coarse
+    return estimate >= np.float32(threshold * (1 - LIVE_MARGIN))
 
 
 def plan(config, out_path=None):
@@ -1010,13 +1072,11 @@ def plan(config, out_path=None):
     from zone_fallback_evaluation import production_scatter
 
     started = time.perf_counter()
-    grid, blockmax = global_block_maximum(config)
-    scatter = production_scatter(config.recipe)
-    threshold = threshold_radiance(config.profile["edges"][0])
-    if config.direct == "footprint-mean":
-        # A footprint reaches at most one block beyond its centre's block at production resolution.
-        blockmax = maximum_filter(blockmax, size=3, mode=["constant", "wrap" if grid.periodic else "constant"])
-    live = (blockmax + scatter) >= np.float32(threshold * (1 - LIVE_MARGIN))
+    grid, blockmax, coarse = global_block_maximum(config)
+    # The production scatter does not depend on the near-field rule (production_scatter keys its cache on the
+    # v1 recipe, which has no near field).
+    scatter = production_scatter(dataclasses.replace(config.recipe, near="none"))
+    live = planning_live(config, grid, blockmax, coarse, scatter)
     tiles = plan_tiles(grid, config.tile)
     per_tile = {t.id: int(live[t.cy0:t.cy1, t.cx0:t.cx1].sum()) for t in tiles}
     document = {
@@ -1024,7 +1084,8 @@ def plan(config, out_path=None):
         "tilesWithLiveBlocks": sum(1 for v in per_tile.values() if v), "liveBlocks": int(live.sum()),
         "coarseBlocks": int(live.size), "liveBlocksPerTile": per_tile, "seconds": time.perf_counter() - started,
         "method": ("block max of native radiance (3 x 3 block neighbourhood for the footprint mean) plus the production "
-                   "float32 FFT scatter (estimate; the build recomputes exactly)"),
+                   "float32 FFT scatter, plus fraction times the production coarse mean for the own-block near field "
+                   "(estimate; the build recomputes exactly)"),
     }
     if out_path is not None:
         Path(out_path).parent.mkdir(parents=True, exist_ok=True)
@@ -1053,8 +1114,9 @@ def release_digest(path):
 
 def cell_components(config, cells, records=None, shipped=None):
     """Station-path components of each cell for review: centre and footprint direct terms, footprint
-    pixels and their maximum, scatter, r, and (given records) stored neighbours and their minimum r."""
-    from zone_legacy_recipe import station_footprint, station_scatter
+    pixels and their maximum, scatter, near field (None when the field has no near-field term), r, and
+    (given records) stored neighbours and their minimum r."""
+    from zone_legacy_recipe import station_footprint, station_near_field, station_scatter
     from zone_reference_locations import stored as shipped_status
 
     keys = None if records is None else records["h3"]
@@ -1072,12 +1134,13 @@ def cell_components(config, cells, records=None, shipped=None):
             plats, plons = pixel_centres(grid, r0 + ii, unwrap_columns(grid, c0 + jj))
             inside = cells_of_pixels(plats, plons) == np.uint64(cell)
             scatter = station_scatter(raster, grid, config.recipe, *grid.coarse_of(row, col), kernel)
+            near = station_near_field(raster, grid, config.recipe, lat, lon) if config.recipe.near == "own-block" else None
             _, _, radiance, r = station_field(raster, grid, config.recipe, lat, lon, kernel)
             entry = {"h3": f"{cell:x}", "lat": round(lat, 4), "lon": round(lon, 4),
                      "centreDirect": float(centre_direct(raster, grid, row, col)),
                      "footprintDirect": None if direct is None else float(direct), "pixelsInCell": int(pixels),
                      "maxPixelInCell": float(values[ii[inside], jj[inside]].max()) if inside.any() else None,
-                     "scatter": scatter, "radiance": float(radiance), "r": float(r),
+                     "scatter": scatter, "nearField": near, "radiance": float(radiance), "r": float(r),
                      "storedBySparseEdge": bool(r >= config.edges32[0])}
             if keys is not None:
                 peers = np.asarray([p for p in h3i.grid_disk(cell, 1) if p != cell], dtype=np.uint64)
