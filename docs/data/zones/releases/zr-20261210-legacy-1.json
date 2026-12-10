@@ -1,0 +1,160 @@
+{
+  "releaseId": "zr-20261210-legacy-1",
+  "schemaVersion": 2,
+  "modelVersion": "astr-zone-legacy-ladder-1",
+  "zoneScale": {
+    "id": "astr-nine",
+    "edges": [
+      0.32,
+      0.64,
+      1.28,
+      2.56,
+      5.12,
+      10.24,
+      20.48,
+      40.96
+    ],
+    "maxZone": 9,
+    "implicitUpperBound": 0.32,
+    "spec": "docs/astr_zone_scale.md",
+    "sources": "docs/data/zones/scale-sources.json"
+  },
+  "format": {
+    "magic": "ASTR",
+    "version": 2,
+    "headerBytes": 16,
+    "recordBytes": 20,
+    "record": [
+      "h3:u64 little-endian",
+      "zone:u8",
+      "radiance:f32 little-endian",
+      "r:f32 little-endian",
+      "reserved:3 zero bytes"
+    ]
+  },
+  "h3Resolution": 8,
+  "recordCount": 37647941,
+  "byteSize": 752958836,
+  "sha256": "959407814b7835619fe2bee3407b49ebe8359cfa5ae5370c9a846e1029e7e284",
+  "r2Key": "releases/zr-20261210-legacy-1/zones.bin",
+  "r2Etag": null,
+  "blockRecords": 1024,
+  "indexSha256": "03512abcfcde76536981cffa7e772c3be1e461c1a1137f944fa5c7c2d9e687d8",
+  "crcSha256": "73479e98c8fe891a303f8a6f87500a8e9805d7fb2bfedfd825e68944fc6446a5",
+  "coverage": {
+    "rule": "H3 cell centre latitude",
+    "latMin": -65.0,
+    "latMax": 75.0,
+    "absentInside": "implicit-zone-1",
+    "outside": "missing-coverage"
+  },
+  "referenceAtmosphere": {
+    "name": "Phase 13 clean-air reference, AOD550 0.05",
+    "aod550": 0.05,
+    "kV": 0.175985,
+    "matchesSkyModel": true
+  },
+  "sources": {
+    "vnl": {
+      "name": "VNL_npp_2025_global_vcmslcfg_v2_c202604011200.average_masked.dat.tif.gz",
+      "year": 2025,
+      "bytes": 340942192,
+      "sha256": "55cdc85dab51a26b2806071c2efee49314d1d8bb235581df2b0a03574c95e3ab"
+    },
+    "derivedRasterSha256": "f90938fabe23991efb8a09f108e6fe03d61d61a3fd8e2ff5c6f61a058376a29e"
+  },
+  "calibration": {
+    "preregistrationCommit": "99b4385d5aee6865545be7a50b4f8cb022aad288",
+    "preregistrationVersion": 2,
+    "supersededReport": {
+      "path": "docs/data/zones/calibration-report-2024.json",
+      "sha256": "651fcb5d03458c84e8b4c444c50b16c9ff9bd79c686478b77cb6e6cfff1163d6"
+    },
+    "groundSnapshotSha256": "6591203e4debc029e2def4aaeb0c8293cc0689c4131a3e2f12d5206ececa01a9",
+    "calibrationReportSha256": "752a98deb87eb07cfa74e324654d3a76cfc7ffdf6ef621750223395514527512",
+    "fallbackEvaluationSha256": "ba7eb20d899d0ddc6a51413f171d5825bea7fb71f9b6fdfffc4f19a5be4e2f54",
+    "adopted": false,
+    "chain": "legacy-ladder"
+  },
+  "build": {
+    "fingerprint": "e0b289f455d35659019e958a2b3c1bc8370aca6377a090423494400abdb33e07",
+    "algorithm": "astr-release-builder-3",
+    "pilotSha256": "4608ab3a4b2cb02c9157fd5993f8c8605203b0936be306a9e64a67d68aee7aa7",
+    "checkSourceSha256": "1b42c915c8b12095a89aa7ec3f3b2c54c4eb03c43b8b85d5931445ccdb521efe"
+  },
+  "checks": {
+    "ok": true,
+    "count": 37647941,
+    "byteSize": 752958836,
+    "histogram": {
+      "1": 0,
+      "2": 10683472,
+      "3": 9911014,
+      "4": 8675708,
+      "5": 4832353,
+      "6": 2168241,
+      "7": 1001142,
+      "8": 336276,
+      "9": 39735
+    },
+    "checks": {
+      "header": {
+        "passed": true,
+        "version": 2,
+        "count": 37647941,
+        "byteSize": 752958836
+      },
+      "sorted": {
+        "passed": true
+      },
+      "records": {
+        "passed": true,
+        "invalid": 0,
+        "nonzeroPadding": 0,
+        "rule": "zone = float32 ladder of r; every stored r reaches the sparse edge; finite, non-negative"
+      },
+      "coverage": {
+        "passed": true,
+        "outsideCount": 0,
+        "firstOutside": null,
+        "rule": "H3 cell centre latitude in [-65.0, 75.0]"
+      },
+      "holes": {
+        "passed": true,
+        "count": 0,
+        "examples": [],
+        "failures": [],
+        "flagged": 2304,
+        "verifiedDark": 2304,
+        "absentNeighbours": 6577833,
+        "rule": "no absent in-coverage cell with >= 5 stored neighbours whose minimum r reaches the next edge, other than a verified dark cell (every cell the holes rule flags is recomputed by the independent station path (zone_legacy_recipe.station_field); it passes as verified dark only if that r is below the sparse edge and the station radiance and r are float32-identical to the builder's tile path (the 167-station parity standard); a disagreement between the paths or a station r at or above the edge fails holes; the footprint category (zero, lit, no pixel centre) is recorded, not decisive)"
+      },
+      "perimeter": {
+        "passed": true,
+        "evaluated": 6577833,
+        "violations": 0,
+        "examples": [],
+        "maxAbsentR": 0.3199998736381531,
+        "rule": "every absent ring-1 neighbour of a stored cell evaluates below the sparse edge"
+      },
+      "audit": {
+        "passed": true,
+        "sampled": 200,
+        "mismatches": 0,
+        "examples": [],
+        "method": "independent station path at seeded random stored and in-domain centres"
+      }
+    },
+    "verifiedDarkCells": {
+      "count": 2304,
+      "rule": "every cell the holes rule flags is recomputed by the independent station path (zone_legacy_recipe.station_field); it passes as verified dark only if that r is below the sparse edge and the station radiance and r are float32-identical to the builder's tile path (the 167-station parity standard); a disagreement between the paths or a station r at or above the edge fails holes; the footprint category (zero, lit, no pixel centre) is recorded, not decisive",
+      "litFootprint": 81,
+      "zeroFootprint": 2223,
+      "noPixelCentre": 0,
+      "listPath": "docs/data/zones/releases/verified-dark/zr-20261210-legacy-1.json",
+      "listSha256": "99bdc7f363046a6259dc0df0728fb9cdd530a3635d30481e93279a9dd1431427"
+    }
+  },
+  "supersedes": "legacy-unversioned",
+  "createdAt": "2026-12-10T14:59:41.058968+00:00"
+}

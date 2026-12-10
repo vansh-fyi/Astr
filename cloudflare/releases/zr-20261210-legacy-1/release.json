@@ -1,0 +1,19 @@
+{
+  "id": "zr-20261210-legacy-1",
+  "key": "releases/zr-20261210-legacy-1/zones.bin",
+  "version": 2,
+  "count": 37647941,
+  "byteSize": 752958836,
+  "sha256": "959407814b7835619fe2bee3407b49ebe8359cfa5ae5370c9a846e1029e7e284",
+  "blockRecords": 1024,
+  "indexSha256": "03512abcfcde76536981cffa7e772c3be1e461c1a1137f944fa5c7c2d9e687d8",
+  "crcSha256": "73479e98c8fe891a303f8a6f87500a8e9805d7fb2bfedfd825e68944fc6446a5",
+  "etag": null,
+  "schemaVersion": 2,
+  "modelVersion": "astr-zone-legacy-ladder-1",
+  "coverage": {
+    "rule": "H3 cell centre latitude",
+    "latMin": -65.0,
+    "latMax": 75.0
+  }
+}

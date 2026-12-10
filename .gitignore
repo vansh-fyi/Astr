@@ -149,6 +149,10 @@ docs/data/zones/*
 !docs/data/zones/releases/
 docs/data/zones/releases/*
 !docs/data/zones/releases/*.json
+# Per-release verified dark cell lists named by each manifest's checks.verifiedDarkCells (plan 14-15).
+!docs/data/zones/releases/verified-dark/
+docs/data/zones/releases/verified-dark/*
+!docs/data/zones/releases/verified-dark/*.json
 
 
 # Documentation files to exclude (keep these if you want to exclude them)
