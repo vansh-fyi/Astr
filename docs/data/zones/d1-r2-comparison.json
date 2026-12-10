@@ -1160,362 +1160,457 @@
   ],
   "sha256": "09cb4d9920c65fc70eebfa098223809e9b7dd451aecc01965d6aef54f7b83f08",
   "counts": {
-    "workerRequests": 402,
-    "classB": 196,
+    "workerRequests": 427,
+    "classB": 220,
     "d1RowReadsUpperBound": 196
   },
-  "mismatches": [
-    {
-      "h3": "8801242f19fffff",
-      "bare": {
-        "bortle": 2,
-        "ratio": 0.4,
-        "sqm": 21.56,
-        "h3": "8801242f19fffff"
-      },
-      "schema2": {
-        "bortle": 2,
-        "ratio": 0.4,
-        "sqm": 21.56,
-        "h3": "8801242f19fffff"
-      },
-      "status": [
-        200,
-        200
-      ]
-    },
-    {
-      "h3": "88382b2251fffff",
-      "bare": {
-        "bortle": 2,
-        "ratio": 0.41,
-        "sqm": 21.56,
-        "h3": "88382b2251fffff"
-      },
-      "schema2": {
-        "bortle": 2,
-        "ratio": 0.41,
-        "sqm": 21.56,
-        "h3": "88382b2251fffff"
-      },
-      "status": [
-        200,
-        200
-      ]
-    },
-    {
-      "h3": "88265964a1fffff",
-      "bare": {
-        "bortle": 2,
-        "ratio": 0.44,
-        "sqm": 21.53,
-        "h3": "88265964a1fffff"
-      },
-      "schema2": {
-        "bortle": 2,
-        "ratio": 0.44,
-        "sqm": 21.53,
-        "h3": "88265964a1fffff"
-      },
-      "status": [
-        200,
-        200
-      ]
-    },
-    {
-      "h3": "88276b3919fffff",
-      "bare": {
-        "bortle": 2,
-        "ratio": 0.27,
-        "sqm": 21.68,
-        "h3": "88276b3919fffff"
-      },
-      "schema2": {
-        "bortle": 2,
-        "ratio": 0.27,
-        "sqm": 21.68,
-        "h3": "88276b3919fffff"
-      },
-      "status": [
-        200,
-        200
-      ]
-    },
-    {
-      "h3": "886d331763fffff",
-      "bare": {
-        "bortle": 4,
-        "ratio": 1.73,
-        "sqm": 20.89,
-        "h3": "886d331763fffff"
-      },
-      "schema2": {
-        "bortle": 4,
-        "ratio": 1.73,
-        "sqm": 20.89,
-        "h3": "886d331763fffff"
-      },
-      "status": [
-        200,
-        200
-      ]
-    },
-    {
-      "h3": "882689d6b3fffff",
-      "bare": {
-        "bortle": 4,
-        "ratio": 1.32,
-        "sqm": 21.05,
-        "h3": "882689d6b3fffff"
-      },
-      "schema2": {
-        "bortle": 4,
-        "ratio": 1.32,
-        "sqm": 21.05,
-        "h3": "882689d6b3fffff"
-      },
-      "status": [
-        200,
-        200
-      ]
-    },
-    {
-      "h3": "8824cbb755fffff",
-      "bare": {
-        "bortle": 4,
-        "ratio": 1.02,
-        "sqm": 21.18,
-        "h3": "8824cbb755fffff"
-      },
-      "schema2": {
-        "bortle": 4,
-        "ratio": 1.02,
-        "sqm": 21.18,
-        "h3": "8824cbb755fffff"
-      },
-      "status": [
-        200,
-        200
-      ]
-    },
-    {
-      "h3": "882ab5b503fffff",
-      "bare": {
-        "bortle": 4,
-        "ratio": 1.39,
-        "sqm": 21.02,
-        "h3": "882ab5b503fffff"
-      },
-      "schema2": {
-        "bortle": 4,
-        "ratio": 1.39,
-        "sqm": 21.02,
-        "h3": "882ab5b503fffff"
-      },
-      "status": [
-        200,
-        200
-      ]
-    },
-    {
-      "h3": "884096d889fffff",
-      "bare": {
-        "bortle": 5,
-        "ratio": 3.33,
-        "sqm": 20.5,
-        "h3": "884096d889fffff"
-      },
-      "schema2": {
-        "bortle": 5,
-        "ratio": 3.33,
-        "sqm": 20.5,
-        "h3": "884096d889fffff"
-      },
-      "status": [
-        200,
-        200
-      ]
-    },
-    {
-      "h3": "8810891163fffff",
-      "bare": {
-        "bortle": 5,
-        "ratio": 3.47,
-        "sqm": 20.47,
-        "h3": "8810891163fffff"
-      },
-      "schema2": {
-        "bortle": 5,
-        "ratio": 3.47,
-        "sqm": 20.47,
-        "h3": "8810891163fffff"
-      },
-      "status": [
-        200,
-        200
-      ]
-    },
-    {
-      "h3": "883d1204adfffff",
-      "bare": {
-        "bortle": 5,
-        "ratio": 3.81,
-        "sqm": 20.41,
-        "h3": "883d1204adfffff"
-      },
-      "schema2": {
-        "bortle": 5,
-        "ratio": 3.81,
-        "sqm": 20.41,
-        "h3": "883d1204adfffff"
-      },
-      "status": [
-        200,
-        200
-      ]
-    },
-    {
-      "h3": "883c84a289fffff",
-      "bare": {
-        "bortle": 5,
-        "ratio": 3.17,
-        "sqm": 20.53,
-        "h3": "883c84a289fffff"
-      },
-      "schema2": {
-        "bortle": 5,
-        "ratio": 3.17,
-        "sqm": 20.53,
-        "h3": "883c84a289fffff"
-      },
-      "status": [
-        200,
-        200
-      ]
-    },
-    {
-      "h3": "886d24028bfffff",
-      "bare": {
-        "bortle": 5,
-        "ratio": 3.95,
-        "sqm": 20.39,
-        "h3": "886d24028bfffff"
-      },
-      "schema2": {
-        "bortle": 5,
-        "ratio": 3.95,
-        "sqm": 20.39,
-        "h3": "886d24028bfffff"
-      },
-      "status": [
-        200,
-        200
-      ]
-    },
-    {
-      "h3": "8829b6cee7fffff",
-      "bare": {
-        "bortle": 6,
-        "ratio": 12.53,
-        "sqm": 19.59,
-        "h3": "8829b6cee7fffff"
-      },
-      "schema2": {
-        "bortle": 6,
-        "ratio": 12.53,
-        "sqm": 19.59,
-        "h3": "8829b6cee7fffff"
-      },
-      "status": [
-        200,
-        200
-      ]
-    }
-  ],
+  "mismatches": [],
   "halfway": [],
-  "equal": 187,
-  "verdict": "different",
-  "recordedAt": "2026-12-10T17:32:40.683119+00:00",
+  "equal": 201,
+  "verdict": "identical",
+  "recordedAt": "2026-12-10T17:43:00.415818+00:00",
+  "spotCheck": {
+    "status": "passed",
+    "mismatches": []
+  },
   "workerVersions": {
     "before": "8ab24437-ff9d-4240-8648-2c37c167776c",
-    "after": "f067a6f8-7764-4b50-8d98-79bc5220c40b",
-    "afterMeaning": "version deployed with LEGACY_BACKEND d1 for the comparison; never switched to r2",
-    "rolledBackTo": "8ab24437-ff9d-4240-8648-2c37c167776c",
-    "rolledBackAt": "2026-12-10T17:33:27Z",
-    "servingAfterPlan": "8ab24437-ff9d-4240-8648-2c37c167776c"
+    "after": "bb6085e1-597b-460b-b438-8eca572a323f",
+    "beforeMeaning": "serving before the re-run; rollback target",
+    "comparison": "5f789b8d-9290-4edc-a008-b82d19b7c502",
+    "comparisonMeaning": "deployed with LEGACY_BACKEND d1 for the comparison",
+    "afterMeaning": "deployed with LEGACY_BACKEND r2 after the identical verdict; serving at plan end"
   },
-  "legacyBackend": "d1",
-  "switched": false,
+  "run": "clean re-run (owner: \"Clean re-run\", 2026-12-10)",
+  "legacyBackend": "r2",
+  "switched": true,
+  "propagation": {
+    "rule": "wait at least 120 s after each deploy and confirm 100% in wrangler deployments list; probe the schema-2 route before comparing",
+    "deployD1Finished": "2026-12-10T17:38:48Z",
+    "confirmed100PercentD1": "2026-12-10T17:41:23Z",
+    "deployR2Finished": "2026-12-10T17:43:23Z",
+    "confirmed100PercentR2": "2026-12-10T17:45:59Z"
+  },
+  "probes": {
+    "workerRequests": 3,
+    "classB": 0,
+    "d1Rows": 0,
+    "results": [
+      {
+        "h3": "88f2ae5227fffff",
+        "status": 200,
+        "schema2": true,
+        "at": "2026-12-10T17:41:33.133151+00:00"
+      },
+      {
+        "h3": "88ef20d4c3fffff",
+        "status": 200,
+        "schema2": true,
+        "at": "2026-12-10T17:41:33.419903+00:00"
+      },
+      {
+        "h3": "88f168c751fffff",
+        "status": 200,
+        "schema2": true,
+        "at": "2026-12-10T17:41:33.675364+00:00"
+      }
+    ],
+    "passed": true
+  },
   "timeline": {
-    "objectVerifyRejected": "2026-12-10T17:18:54Z",
-    "objectVerified": "2026-12-10T17:30:10Z",
-    "deployFinished": "2026-12-10T17:31:09Z",
-    "compareStarted": "2026-12-10T17:31:19Z",
-    "compareFinished": "2026-12-10T17:32:40Z",
-    "rollback": "2026-12-10T17:33:27Z"
+    "probes": "2026-12-10T17:41:33Z",
+    "compareStarted": "2026-12-10T17:41:39Z",
+    "compareFinished": "2026-12-10T17:43:00Z",
+    "spotStarted": "2026-12-10T17:46:12Z",
+    "spotFinished": "2026-12-10T17:46:35Z"
   },
   "objectVerification": {
-    "key": "zones.db",
-    "bucket": "astr-zones",
+    "reused": true,
     "etag": "c6d5f59b6a5902ee08c54c2a2cd8863c-8",
-    "byteSize": 750570756,
-    "sha256": "09cb4d9920c65fc70eebfa098223809e9b7dd451aecc01965d6aef54f7b83f08",
-    "result": "size and SHA-256 match the manifest from one full streamed GET",
-    "classB": 2,
-    "rejectedAttempts": [
-      {
-        "at": "2026-12-10T17:18:54Z",
-        "status": 401,
-        "operation": "HeadObject",
-        "cause": "previous R2 API token rejected; owner issued a new token",
-        "classBCountedConservatively": 1
-      }
-    ]
+    "note": "verified in the first run (2026-12-10T17:30:10Z); not repeated"
   },
   "budgetTotals": {
     "approved": {
-      "workerRequests": 500,
-      "classB": 226,
-      "d1Rows": 225,
+      "workerRequests": 430,
+      "classB": 225,
+      "d1Rows": 200,
       "deploys": 2
     },
     "spent": {
-      "workerRequests": 402,
-      "classB": 199,
+      "workerRequests": 430,
+      "classB": 220,
       "d1RowsUpperBound": 196,
       "deploys": 2,
-      "deploysDetail": "one wrangler deploy (LEGACY_BACKEND d1) and one wrangler rollback"
+      "deploysDetail": "wrangler deploy LEGACY_BACKEND d1, then wrangler deploy LEGACY_BACKEND r2"
     },
-    "healthOrStatsCalls": 0,
-    "spotLookups": 0
+    "breakdown": {
+      "probes": 3,
+      "comparison": 402,
+      "spot": 25
+    },
+    "healthOrStatsCalls": 0
   },
-  "mismatchAnalysis": {
-    "count": 14,
-    "samplePositions": [
-      1,
-      2,
-      13,
-      17,
-      44,
-      45,
-      51,
-      64,
-      70,
-      80,
-      85,
-      86,
-      87,
-      90
+  "firstRun": {
+    "seed": 14012,
+    "sha256": "09cb4d9920c65fc70eebfa098223809e9b7dd451aecc01965d6aef54f7b83f08",
+    "counts": {
+      "workerRequests": 402,
+      "classB": 196,
+      "d1RowReadsUpperBound": 196
+    },
+    "mismatches": [
+      {
+        "h3": "8801242f19fffff",
+        "bare": {
+          "bortle": 2,
+          "ratio": 0.4,
+          "sqm": 21.56,
+          "h3": "8801242f19fffff"
+        },
+        "schema2": {
+          "bortle": 2,
+          "ratio": 0.4,
+          "sqm": 21.56,
+          "h3": "8801242f19fffff"
+        },
+        "status": [
+          200,
+          200
+        ]
+      },
+      {
+        "h3": "88382b2251fffff",
+        "bare": {
+          "bortle": 2,
+          "ratio": 0.41,
+          "sqm": 21.56,
+          "h3": "88382b2251fffff"
+        },
+        "schema2": {
+          "bortle": 2,
+          "ratio": 0.41,
+          "sqm": 21.56,
+          "h3": "88382b2251fffff"
+        },
+        "status": [
+          200,
+          200
+        ]
+      },
+      {
+        "h3": "88265964a1fffff",
+        "bare": {
+          "bortle": 2,
+          "ratio": 0.44,
+          "sqm": 21.53,
+          "h3": "88265964a1fffff"
+        },
+        "schema2": {
+          "bortle": 2,
+          "ratio": 0.44,
+          "sqm": 21.53,
+          "h3": "88265964a1fffff"
+        },
+        "status": [
+          200,
+          200
+        ]
+      },
+      {
+        "h3": "88276b3919fffff",
+        "bare": {
+          "bortle": 2,
+          "ratio": 0.27,
+          "sqm": 21.68,
+          "h3": "88276b3919fffff"
+        },
+        "schema2": {
+          "bortle": 2,
+          "ratio": 0.27,
+          "sqm": 21.68,
+          "h3": "88276b3919fffff"
+        },
+        "status": [
+          200,
+          200
+        ]
+      },
+      {
+        "h3": "886d331763fffff",
+        "bare": {
+          "bortle": 4,
+          "ratio": 1.73,
+          "sqm": 20.89,
+          "h3": "886d331763fffff"
+        },
+        "schema2": {
+          "bortle": 4,
+          "ratio": 1.73,
+          "sqm": 20.89,
+          "h3": "886d331763fffff"
+        },
+        "status": [
+          200,
+          200
+        ]
+      },
+      {
+        "h3": "882689d6b3fffff",
+        "bare": {
+          "bortle": 4,
+          "ratio": 1.32,
+          "sqm": 21.05,
+          "h3": "882689d6b3fffff"
+        },
+        "schema2": {
+          "bortle": 4,
+          "ratio": 1.32,
+          "sqm": 21.05,
+          "h3": "882689d6b3fffff"
+        },
+        "status": [
+          200,
+          200
+        ]
+      },
+      {
+        "h3": "8824cbb755fffff",
+        "bare": {
+          "bortle": 4,
+          "ratio": 1.02,
+          "sqm": 21.18,
+          "h3": "8824cbb755fffff"
+        },
+        "schema2": {
+          "bortle": 4,
+          "ratio": 1.02,
+          "sqm": 21.18,
+          "h3": "8824cbb755fffff"
+        },
+        "status": [
+          200,
+          200
+        ]
+      },
+      {
+        "h3": "882ab5b503fffff",
+        "bare": {
+          "bortle": 4,
+          "ratio": 1.39,
+          "sqm": 21.02,
+          "h3": "882ab5b503fffff"
+        },
+        "schema2": {
+          "bortle": 4,
+          "ratio": 1.39,
+          "sqm": 21.02,
+          "h3": "882ab5b503fffff"
+        },
+        "status": [
+          200,
+          200
+        ]
+      },
+      {
+        "h3": "884096d889fffff",
+        "bare": {
+          "bortle": 5,
+          "ratio": 3.33,
+          "sqm": 20.5,
+          "h3": "884096d889fffff"
+        },
+        "schema2": {
+          "bortle": 5,
+          "ratio": 3.33,
+          "sqm": 20.5,
+          "h3": "884096d889fffff"
+        },
+        "status": [
+          200,
+          200
+        ]
+      },
+      {
+        "h3": "8810891163fffff",
+        "bare": {
+          "bortle": 5,
+          "ratio": 3.47,
+          "sqm": 20.47,
+          "h3": "8810891163fffff"
+        },
+        "schema2": {
+          "bortle": 5,
+          "ratio": 3.47,
+          "sqm": 20.47,
+          "h3": "8810891163fffff"
+        },
+        "status": [
+          200,
+          200
+        ]
+      },
+      {
+        "h3": "883d1204adfffff",
+        "bare": {
+          "bortle": 5,
+          "ratio": 3.81,
+          "sqm": 20.41,
+          "h3": "883d1204adfffff"
+        },
+        "schema2": {
+          "bortle": 5,
+          "ratio": 3.81,
+          "sqm": 20.41,
+          "h3": "883d1204adfffff"
+        },
+        "status": [
+          200,
+          200
+        ]
+      },
+      {
+        "h3": "883c84a289fffff",
+        "bare": {
+          "bortle": 5,
+          "ratio": 3.17,
+          "sqm": 20.53,
+          "h3": "883c84a289fffff"
+        },
+        "schema2": {
+          "bortle": 5,
+          "ratio": 3.17,
+          "sqm": 20.53,
+          "h3": "883c84a289fffff"
+        },
+        "status": [
+          200,
+          200
+        ]
+      },
+      {
+        "h3": "886d24028bfffff",
+        "bare": {
+          "bortle": 5,
+          "ratio": 3.95,
+          "sqm": 20.39,
+          "h3": "886d24028bfffff"
+        },
+        "schema2": {
+          "bortle": 5,
+          "ratio": 3.95,
+          "sqm": 20.39,
+          "h3": "886d24028bfffff"
+        },
+        "status": [
+          200,
+          200
+        ]
+      },
+      {
+        "h3": "8829b6cee7fffff",
+        "bare": {
+          "bortle": 6,
+          "ratio": 12.53,
+          "sqm": 19.59,
+          "h3": "8829b6cee7fffff"
+        },
+        "schema2": {
+          "bortle": 6,
+          "ratio": 12.53,
+          "sqm": 19.59,
+          "h3": "8829b6cee7fffff"
+        },
+        "status": [
+          200,
+          200
+        ]
+      }
     ],
-    "kindsAffected": [
-      "stored-2",
-      "stored-4",
-      "stored-5",
-      "stored-6"
-    ],
-    "shape": "every mismatching schema-2 response is byte-identical to the bare D1 body and lacks release and schemaVersion, so the pre-deploy version (which has no schema-2 route) answered it",
-    "probableCause": "deploy propagation: the comparison began 10 s after the deploy finished; all mismatches fall in sample positions 1-90 interleaved with matches, and positions 91-200 all match",
-    "r2VersusD1": "every pair the new version answered (187 of 201) agreed exactly; no value disagreement and no halfway case was observed",
-    "status": "unresolved under the plan rule: a single mismatch keeps D1 serving; a clean re-run needs owner approval of a new budget"
+    "halfway": [],
+    "equal": 187,
+    "verdict": "different",
+    "recordedAt": "2026-12-10T17:32:40.683119+00:00",
+    "workerVersions": {
+      "before": "8ab24437-ff9d-4240-8648-2c37c167776c",
+      "after": "f067a6f8-7764-4b50-8d98-79bc5220c40b",
+      "afterMeaning": "version deployed with LEGACY_BACKEND d1 for the comparison; never switched to r2",
+      "rolledBackTo": "8ab24437-ff9d-4240-8648-2c37c167776c",
+      "rolledBackAt": "2026-12-10T17:33:27Z",
+      "servingAfterPlan": "8ab24437-ff9d-4240-8648-2c37c167776c"
+    },
+    "legacyBackend": "d1",
+    "switched": false,
+    "timeline": {
+      "objectVerifyRejected": "2026-12-10T17:18:54Z",
+      "objectVerified": "2026-12-10T17:30:10Z",
+      "deployFinished": "2026-12-10T17:31:09Z",
+      "compareStarted": "2026-12-10T17:31:19Z",
+      "compareFinished": "2026-12-10T17:32:40Z",
+      "rollback": "2026-12-10T17:33:27Z"
+    },
+    "objectVerification": {
+      "key": "zones.db",
+      "bucket": "astr-zones",
+      "etag": "c6d5f59b6a5902ee08c54c2a2cd8863c-8",
+      "byteSize": 750570756,
+      "sha256": "09cb4d9920c65fc70eebfa098223809e9b7dd451aecc01965d6aef54f7b83f08",
+      "result": "size and SHA-256 match the manifest from one full streamed GET",
+      "classB": 2,
+      "rejectedAttempts": [
+        {
+          "at": "2026-12-10T17:18:54Z",
+          "status": 401,
+          "operation": "HeadObject",
+          "cause": "previous R2 API token rejected; owner issued a new token",
+          "classBCountedConservatively": 1
+        }
+      ]
+    },
+    "budgetTotals": {
+      "approved": {
+        "workerRequests": 500,
+        "classB": 226,
+        "d1Rows": 225,
+        "deploys": 2
+      },
+      "spent": {
+        "workerRequests": 402,
+        "classB": 199,
+        "d1RowsUpperBound": 196,
+        "deploys": 2,
+        "deploysDetail": "one wrangler deploy (LEGACY_BACKEND d1) and one wrangler rollback"
+      },
+      "healthOrStatsCalls": 0,
+      "spotLookups": 0
+    },
+    "mismatchAnalysis": {
+      "count": 14,
+      "samplePositions": [
+        1,
+        2,
+        13,
+        17,
+        44,
+        45,
+        51,
+        64,
+        70,
+        80,
+        85,
+        86,
+        87,
+        90
+      ],
+      "kindsAffected": [
+        "stored-2",
+        "stored-4",
+        "stored-5",
+        "stored-6"
+      ],
+      "shape": "every mismatching schema-2 response is byte-identical to the bare D1 body and lacks release and schemaVersion, so the pre-deploy version (which has no schema-2 route) answered it",
+      "probableCause": "deploy propagation: the comparison began 10 s after the deploy finished; all mismatches fall in sample positions 1-90 interleaved with matches, and positions 91-200 all match",
+      "r2VersusD1": "every pair the new version answered (187 of 201) agreed exactly; no value disagreement and no halfway case was observed",
+      "status": "unresolved under the plan rule: a single mismatch keeps D1 serving; a clean re-run needs owner approval of a new budget"
+    }
   }
 }

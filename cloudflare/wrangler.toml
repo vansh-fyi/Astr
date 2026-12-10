@@ -15,7 +15,7 @@ database_id = "d00b90d6-9117-4501-9ec8-5213d5ef334d"
 
 [vars]
 ACTIVE_RELEASE = "legacy-unversioned"
-LEGACY_BACKEND = "d1"
+LEGACY_BACKEND = "r2"
 
 [[rules]]
 type = "Data"
