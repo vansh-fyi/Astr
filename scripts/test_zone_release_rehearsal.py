@@ -339,6 +339,11 @@ class RunnerTest(RehearsalCase):
         self.assertLessEqual(counts["classB"], 122)
         self.assertEqual(counts["deploys"], 3)
         self.assertEqual(counts["classA"], 2)
+        self.assertEqual(counts["classBObject"], 2)
+        self.assertEqual(counts["classB"], counts["classBLookups"] + 2)
+        self.assertEqual(counts["classBLookups"], sum(
+            row["status"] is not None for step in written["steps"] if step["step"].startswith("deploy ")
+            for row in step["lookups"] if row["kind"] != "outside"))
         self.assertEqual(written["finalActiveRelease"], NEW)
         self.assertTrue(written["priorClient"]["nineZoneVocabulary"])
         self.assertEqual(set(written["workerVersions"]), {"before", "forward-1", "back", "forward-2"})

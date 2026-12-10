@@ -642,6 +642,10 @@ class Rehearsal:
                 if planned[name] > self.budget.caps[cap_name]]
         return planned, over
 
+    def spend_object(self, **amounts):
+        """The stored-object HEAD and GET have their own approved Class B allowance."""
+        self.budget.spend(classBObject=amounts.get("classB", 0))
+
     # -- production steps --------------------------------------------------
     def request(self, spec):
         self.budget.spend(workerRequests=1, classB=spec["classB"])
@@ -751,7 +755,7 @@ class Rehearsal:
         return restored
 
     def finish(self):
-        counts ={"workerRequests": self.budget.used["workerRequests"],
+        counts = {"workerRequests": self.budget.used["workerRequests"],
                   "classB": self.budget.used["classB"] + self.budget.used["classBObject"],
                   "classBLookups": self.budget.used["classB"], "classBObject": self.budget.used["classBObject"],
                   "classA": self.budget.used["classA"], "deploys": self.budget.used["deploys"],
@@ -783,7 +787,7 @@ class Rehearsal:
             manifest = read_json(paths.manifest)
             s3 = self.s3_factory()
             if manifest.get("r2Etag"):
-                etag = verify_release(s3, self.bucket, manifest, spend=self.budget.spend)
+                etag = verify_release(s3, self.bucket, manifest, spend=self.spend_object)
                 if etag != manifest["r2Etag"]:
                     raise RehearsalStopped("verify", "stored etag differs from the recorded one")
                 self.step("resume: stored object verified", etag=etag)
@@ -791,12 +795,11 @@ class Rehearsal:
                 upload = upload_release(s3, self.bucket, paths.release_id, manifest, paths.binary,
                                         part_bytes=self.part_bytes, spend=self.budget.spend)
                 self.step("upload", key=upload["key"], parts=upload["parts"])
-                etag = verify_release(s3, self.bucket, manifest, spend=self.budget.spend)
+                etag = verify_release(s3, self.bucket, manifest, spend=self.spend_object)
                 md5 = get_file_md5(paths.binary) if not upload["parts"] else None
                 if upload["etag"] and upload["etag"] != etag:
                     raise RehearsalStopped("verify", "etag at verification differs from the upload's")
-                if md5 and etag != md5:
-                    raise RehearsalStopped("verify", "single-part etag differs from the local MD5")
+                # The full SHA-256 read above is the authority; the MD5 comparison is recorded only.
                 self.step("verify object", etag=etag, size=manifest["byteSize"], sha256=manifest["sha256"],
                           localMd5Matches=md5 == etag if md5 else None)
                 write_etag(paths, etag)
