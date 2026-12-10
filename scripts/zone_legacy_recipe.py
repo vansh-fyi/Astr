@@ -21,9 +21,18 @@ direct plus scatter), evaluated at H3 cell centres:
           FOOTPRINT_RULE. A cell holding no pixel centre uses the centre-pixel value.
       centre-pixel (v1, recipe legacy-scatter-centre-v1): max(v, 0) at the native pixel holding
           the H3 centre. Kept only so fallback-centre-evaluation.json stays reproducible.
-  E = float32(D) + float32(max(S, 0)), where S is taken from the coarse cell of the native pixel
-      holding the H3 centre: (min(row // s, H // s - 1), min(col // s, W // s - 1)).
+  N = the near-field term (NEAR_RULES):
+      none (v1 and v2): N = 0, so both fields stay exactly reproducible.
+      own-block (release field of preregistration version 2, recipe legacy-scatter-footprint-nearfield-v3;
+          owner decision 2026-12-09 #2, D-06 self-scatter): the production kernel at each native pixel's
+          true geodesic distance from the H3 centre, over the s x s block of the centre's coarse cell (the
+          block the production kernel gives zero weight), divided by s^2; see NEAR_FIELD_RULE. Both paths
+          call the one per-cell helper near_field, so they agree in float32 by construction.
+  E = float32(D) + float32(max(S + N, 0)), where S and N are taken at the coarse cell of the native
+      pixel holding the H3 centre: (min(row // s, H // s - 1), min(col // s, W // s - 1)).
   r = float32(legacy_ratio_from_radiance(E)). A cell is stored only when r >= float32(edge0).
+
+D-05: no aerosol, AQI or per-season value enters any term.
 
 Nodata rule: the VNL raster declares no nodata value. Any non-finite pixel, or a pixel equal to
 a declared nodata value, inside a window the field needs raises NodataError. The builder never
@@ -38,10 +47,28 @@ import numpy as np
 from rasterio.windows import Window
 
 import astr_zone
+from zone_profiles import geodesic_km
 
 RECIPE_ID = "legacy-scatter-centre-v1"
 FOOTPRINT_RECIPE_ID = "legacy-scatter-footprint-v2"
+NEAR_RECIPE_ID = "legacy-scatter-footprint-nearfield-v3"
 DIRECT_RULES = ("footprint-mean", "centre-pixel")
+NEAR_RULES = ("none", "own-block")
+# Verbatim copy of the committed preregistration version 2 fallbackRecipe.nearField.rule (99b4385);
+# test_zone_legacy_recipe compares the two.
+NEAR_FIELD_RULE = (
+    "N = (1 / s^2) * sum over the native pixels p of B of K(d_p) * max(v_p, 0). B is the aligned s x s native "
+    "block (s = 12; rows [cy*s, cy*s + s), columns [cx*s, cx*s + s)) of the coarse cell (cy, cx) that the "
+    "production scatter is read from: the coarse cell of the native pixel holding the H3 res-8 centre, clamped "
+    "to the last coarse row and column. This is the block whose production kernel weight is zero. d_p is the "
+    "authalic-sphere great-circle distance (zone_profiles.geodesic_km) from the H3 centre to the centre of pixel "
+    "p. K(d) = fraction * exp(-d / L) / (1 + (d / d0)^beta) with the production parameters, evaluated at the true "
+    "distance with no 0.5 km exclusion and no truncation. Products and sums are float64, summed in ascending "
+    "(row, column) order. The release radiance is E = float32(D) + float32(max(S + N, 0)), where D is the "
+    "footprint-mean direct term and S is the production scatter at the same coarse cell."
+)
+NEAR_COMBINE = ("float32(footprint mean) + float32(max(S + N, 0)), S and N at the coarse cell of the native pixel "
+                "holding the H3 centre")
 H3_RESOLUTION = 8
 FOOTPRINT_RULE = (
     "The area-weighted mean of max(v, 0) over the native pixels whose centres lie in the H3 res-8 cell "
@@ -76,15 +103,20 @@ class Recipe:
     stride: int = STRIDE
     pixelKm: float = PIXEL_KM
     direct: str = "footprint-mean"
+    near: str = "none"
 
     def __post_init__(self):
         if self.direct not in DIRECT_RULES:
             raise ValueError(f"Unknown direct-term rule {self.direct!r}")
+        if self.near not in NEAR_RULES:
+            raise ValueError(f"Unknown near-field rule {self.near!r}")
+        if self.near == "own-block" and self.direct != "footprint-mean":
+            raise ValueError("The own-block near-field term is defined only with the footprint-mean direct term")
 
     @classmethod
-    def from_parameters(cls, parameters, stride=STRIDE, pixel_km=PIXEL_KM, direct="footprint-mean"):
+    def from_parameters(cls, parameters, stride=STRIDE, pixel_km=PIXEL_KM, direct="footprint-mean", *, near="none"):
         return cls(float(parameters["fraction"]), float(parameters["L_km"]), float(parameters["d0_km"]),
-                   float(parameters["beta"]), float(parameters["rmaxKm"]), int(stride), float(pixel_km), direct)
+                   float(parameters["beta"]), float(parameters["rmaxKm"]), int(stride), float(pixel_km), direct, near)
 
     @property
     def radius(self):
@@ -107,6 +139,12 @@ class Recipe:
     def kernel64(self):
         return self.kernel32().astype(np.float64)
 
+    def kernel_at(self, distances_km):
+        """K(d) = fraction * exp(-d / L) / (1 + (d / d0)^beta) in float64 at true distances: no 0.5 km
+        exclusion and no truncation at rmax (the near-field rule)."""
+        d = np.asarray(distances_km, dtype=np.float64)
+        return self.fraction * np.exp(-d / self.L_km) / (1.0 + (d / self.d0_km)**self.beta)
+
     def describe(self):
         """The recipe's identity. The centre-pixel description is the v1 text, unchanged."""
         description = {
@@ -126,6 +164,8 @@ class Recipe:
                 "combine": ("float32(footprint mean) + float32(max(S, 0)), S at the coarse cell of the native pixel "
                             "holding the H3 centre (production scatter recipe evaluated at the centre)"),
             })
+        if self.near == "own-block":
+            description.update({"id": NEAR_RECIPE_ID, "combine": NEAR_COMBINE, "nearField": NEAR_FIELD_RULE})
         return description
 
 
@@ -291,6 +331,46 @@ def station_scatter(raster, grid, recipe, cy, cx, kernel64=None):
     return float(np.sum(window * kernel))
 
 
+# Near-field term (one per-cell helper shared by the station and tile paths) ----------------------
+
+def block_of(grid, row, col):
+    """(cy, cx, row0, row1, col0, col1): the clamped coarse cell of a native pixel and its aligned s x s block.
+    The block lies inside the raster and never wraps longitude."""
+    cy, cx = grid.coarse_of(row, col)
+    s = grid.stride
+    return cy, cx, cy * s, cy * s + s, cx * s, cx * s + s
+
+
+def block_pixel_centres(grid, row0, row1, col0, col1):
+    """float64 (lat, lon) of the block's pixel centres, flattened in ascending (row, column) order."""
+    rows = np.repeat(np.arange(row0, row1, dtype=np.int64), col1 - col0)
+    cols = np.tile(np.arange(col0, col1, dtype=np.int64), row1 - row0)
+    return pixel_centres(grid, rows, cols)
+
+
+def near_field(block_values, block_lats, block_lons, lat, lon, recipe):
+    """N at one H3 centre from its block's flattened (s*s,) values and pixel centres in ascending
+    (row, column) order: sum of K(d_p) * max(v_p, 0), one element at a time in float64, over s^2.
+
+    Both evaluation paths call this with arrays of the same shape and values, so N is identical."""
+    distances = geodesic_km(lat, lon, np.asarray(block_lats, dtype=np.float64), np.asarray(block_lons, dtype=np.float64))
+    values = np.maximum(np.asarray(block_values, dtype=np.float64), 0.0)
+    products = recipe.kernel_at(distances) * values
+    total = 0.0
+    for product in products.tolist():
+        total += product
+    return total / float(recipe.stride * recipe.stride)
+
+
+def station_near_field(raster, grid, recipe, lat, lon):
+    """N at one H3 centre by the station path (reads the block; non-finite or nodata input fails closed)."""
+    row, col = grid.pixel_of(lat, lon)
+    _, _, row0, row1, col0, col1 = block_of(grid, row, col)
+    values = read_native(raster, grid, row0, row1, col0, col1).reshape(-1)
+    lats, lons = block_pixel_centres(grid, row0, row1, col0, col1)
+    return near_field(values, lats, lons, lat, lon, recipe)
+
+
 # Footprint primitives (shared definitions; the station and tile paths assemble them separately) ----
 
 def footprint_columns(grid):
@@ -400,6 +480,8 @@ def station_field(raster, grid, recipe, lat, lon, kernel64=None):
         raise ValueError("Centre is outside the raster")
     cy, cx = grid.coarse_of(row, col)
     scatter = station_scatter(raster, grid, recipe, cy, cx, kernel64)
+    if recipe.near == "own-block":
+        scatter = scatter + station_near_field(raster, grid, recipe, lat, lon)
     direct = None
     if recipe.direct == "footprint-mean":
         direct, _ = station_footprint(raster, grid, h3i.latlng_to_cell(lat, lon, H3_RESOLUTION))
