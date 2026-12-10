@@ -1,0 +1,1521 @@
+{
+  "seed": 14012,
+  "sample": [
+    {
+      "h3": "88409a9903fffff",
+      "kind": "stored-2",
+      "radiance": 0.35085949301719666,
+      "sqm": 21.60749053955078
+    },
+    {
+      "h3": "8801242f19fffff",
+      "kind": "stored-2",
+      "radiance": 0.4046122133731842,
+      "sqm": 21.56226348876953
+    },
+    {
+      "h3": "88382b2251fffff",
+      "kind": "stored-2",
+      "radiance": 0.40658247470855713,
+      "sqm": 21.560657501220703
+    },
+    {
+      "h3": "881ead7611fffff",
+      "kind": "stored-2",
+      "radiance": 0.4696170687675476,
+      "sqm": 21.511028289794922
+    },
+    {
+      "h3": "883cb07207fffff",
+      "kind": "stored-2",
+      "radiance": 0.3418697118759155,
+      "sqm": 21.615333557128906
+    },
+    {
+      "h3": "8831869249fffff",
+      "kind": "stored-2",
+      "radiance": 0.4443202316761017,
+      "sqm": 21.530546188354492
+    },
+    {
+      "h3": "88a85a6991fffff",
+      "kind": "stored-2",
+      "radiance": 0.4553527534008026,
+      "sqm": 21.521970748901367
+    },
+    {
+      "h3": "88430680b3fffff",
+      "kind": "stored-2",
+      "radiance": 0.32212021946907043,
+      "sqm": 21.632858276367188
+    },
+    {
+      "h3": "882d8d2da9fffff",
+      "kind": "stored-2",
+      "radiance": 0.41077303886413574,
+      "sqm": 21.5572509765625
+    },
+    {
+      "h3": "8848f48c45fffff",
+      "kind": "stored-2",
+      "radiance": 0.4706641137599945,
+      "sqm": 21.510231018066406
+    },
+    {
+      "h3": "882670c243fffff",
+      "kind": "stored-2",
+      "radiance": 0.37290844321250916,
+      "sqm": 21.58860206604004
+    },
+    {
+      "h3": "880b717a13fffff",
+      "kind": "stored-2",
+      "radiance": 0.46639037132263184,
+      "sqm": 21.51348876953125
+    },
+    {
+      "h3": "883845ce4bfffff",
+      "kind": "stored-2",
+      "radiance": 0.3095571994781494,
+      "sqm": 21.644227981567383
+    },
+    {
+      "h3": "88265964a1fffff",
+      "kind": "stored-2",
+      "radiance": 0.4411528408527374,
+      "sqm": 21.53302764892578
+    },
+    {
+      "h3": "88a9407309fffff",
+      "kind": "stored-2",
+      "radiance": 0.33568859100341797,
+      "sqm": 21.620773315429688
+    },
+    {
+      "h3": "888cf03a85fffff",
+      "kind": "stored-2",
+      "radiance": 0.4333951771259308,
+      "sqm": 21.53913688659668
+    },
+    {
+      "h3": "883d13af51fffff",
+      "kind": "stored-2",
+      "radiance": 0.4822320342063904,
+      "sqm": 21.50148582458496
+    },
+    {
+      "h3": "88276b3919fffff",
+      "kind": "stored-2",
+      "radiance": 0.2682436406612396,
+      "sqm": 21.68290138244629
+    },
+    {
+      "h3": "8824d35b1dfffff",
+      "kind": "stored-2",
+      "radiance": 0.45257097482681274,
+      "sqm": 21.524124145507812
+    },
+    {
+      "h3": "8840a18b3bfffff",
+      "kind": "stored-2",
+      "radiance": 0.37278446555137634,
+      "sqm": 21.588706970214844
+    },
+    {
+      "h3": "883db26b05fffff",
+      "kind": "stored-2",
+      "radiance": 0.4085887372493744,
+      "sqm": 21.559024810791016
+    },
+    {
+      "h3": "8840e64f2bfffff",
+      "kind": "stored-2",
+      "radiance": 0.2605729103088379,
+      "sqm": 21.690309524536133
+    },
+    {
+      "h3": "884071bae1fffff",
+      "kind": "stored-3",
+      "radiance": 0.6039692163467407,
+      "sqm": 21.41522216796875
+    },
+    {
+      "h3": "881e5cb863fffff",
+      "kind": "stored-3",
+      "radiance": 0.7735567688941956,
+      "sqm": 21.309717178344727
+    },
+    {
+      "h3": "886b4d85cdfffff",
+      "kind": "stored-3",
+      "radiance": 0.5188996195793152,
+      "sqm": 21.47442626953125
+    },
+    {
+      "h3": "88c2e2b229fffff",
+      "kind": "stored-3",
+      "radiance": 0.5498480796813965,
+      "sqm": 21.452333450317383
+    },
+    {
+      "h3": "8810da5b09fffff",
+      "kind": "stored-3",
+      "radiance": 0.8818780183792114,
+      "sqm": 21.24945068359375
+    },
+    {
+      "h3": "881120cc63fffff",
+      "kind": "stored-3",
+      "radiance": 0.8490521907806396,
+      "sqm": 21.267200469970703
+    },
+    {
+      "h3": "88588a60e7fffff",
+      "kind": "stored-3",
+      "radiance": 0.6861532330513,
+      "sqm": 21.36220932006836
+    },
+    {
+      "h3": "881eb186a5fffff",
+      "kind": "stored-3",
+      "radiance": 0.5115275382995605,
+      "sqm": 21.479787826538086
+    },
+    {
+      "h3": "882090c425fffff",
+      "kind": "stored-3",
+      "radiance": 0.8790741562843323,
+      "sqm": 21.25094985961914
+    },
+    {
+      "h3": "88436a8803fffff",
+      "kind": "stored-3",
+      "radiance": 0.7822976112365723,
+      "sqm": 21.304668426513672
+    },
+    {
+      "h3": "88443219a9fffff",
+      "kind": "stored-3",
+      "radiance": 0.5441122055053711,
+      "sqm": 21.456378936767578
+    },
+    {
+      "h3": "884326b5e3fffff",
+      "kind": "stored-3",
+      "radiance": 0.8435527086257935,
+      "sqm": 21.27021598815918
+    },
+    {
+      "h3": "882b802e29fffff",
+      "kind": "stored-3",
+      "radiance": 0.9241589903831482,
+      "sqm": 21.22719955444336
+    },
+    {
+      "h3": "88800c003bfffff",
+      "kind": "stored-3",
+      "radiance": 0.5723413228988647,
+      "sqm": 21.436683654785156
+    },
+    {
+      "h3": "88485342abfffff",
+      "kind": "stored-3",
+      "radiance": 0.710696280002594,
+      "sqm": 21.347089767456055
+    },
+    {
+      "h3": "88bcf28487fffff",
+      "kind": "stored-3",
+      "radiance": 0.7700133323669434,
+      "sqm": 21.31177520751953
+    },
+    {
+      "h3": "8860b2a2e3fffff",
+      "kind": "stored-3",
+      "radiance": 0.5950830578804016,
+      "sqm": 21.421188354492188
+    },
+    {
+      "h3": "8838450c5dfffff",
+      "kind": "stored-3",
+      "radiance": 0.9392508268356323,
+      "sqm": 21.219417572021484
+    },
+    {
+      "h3": "883c4150b3fffff",
+      "kind": "stored-3",
+      "radiance": 0.7588933706283569,
+      "sqm": 21.318267822265625
+    },
+    {
+      "h3": "881eca86bbfffff",
+      "kind": "stored-3",
+      "radiance": 0.5058780908584595,
+      "sqm": 21.48392105102539
+    },
+    {
+      "h3": "883cb5a1e5fffff",
+      "kind": "stored-3",
+      "radiance": 0.9210623502731323,
+      "sqm": 21.22880744934082
+    },
+    {
+      "h3": "88a8e2d311fffff",
+      "kind": "stored-3",
+      "radiance": 0.7177096009254456,
+      "sqm": 21.342824935913086
+    },
+    {
+      "h3": "886d331763fffff",
+      "kind": "stored-4",
+      "radiance": 1.734397053718567,
+      "sqm": 20.894676208496094
+    },
+    {
+      "h3": "882689d6b3fffff",
+      "kind": "stored-4",
+      "radiance": 1.3173134326934814,
+      "sqm": 21.047218322753906
+    },
+    {
+      "h3": "8830c28963fffff",
+      "kind": "stored-4",
+      "radiance": 1.4035106897354126,
+      "sqm": 21.013004302978516
+    },
+    {
+      "h3": "883d940d43fffff",
+      "kind": "stored-4",
+      "radiance": 1.8754948377609253,
+      "sqm": 20.84946632385254
+    },
+    {
+      "h3": "882cd2db69fffff",
+      "kind": "stored-4",
+      "radiance": 1.6031346321105957,
+      "sqm": 20.939374923706055
+    },
+    {
+      "h3": "8839284585fffff",
+      "kind": "stored-4",
+      "radiance": 2.509565830230713,
+      "sqm": 20.674793243408203
+    },
+    {
+      "h3": "888b2a6d99fffff",
+      "kind": "stored-4",
+      "radiance": 2.716958999633789,
+      "sqm": 20.625591278076172
+    },
+    {
+      "h3": "8824cbb755fffff",
+      "kind": "stored-4",
+      "radiance": 1.0182032585144043,
+      "sqm": 21.179988861083984
+    },
+    {
+      "h3": "8844484003fffff",
+      "kind": "stored-4",
+      "radiance": 1.37862229347229,
+      "sqm": 21.022722244262695
+    },
+    {
+      "h3": "88267122e5fffff",
+      "kind": "stored-4",
+      "radiance": 2.396355152130127,
+      "sqm": 20.703100204467773
+    },
+    {
+      "h3": "88311a9087fffff",
+      "kind": "stored-4",
+      "radiance": 2.5013844966888428,
+      "sqm": 20.676801681518555
+    },
+    {
+      "h3": "8842ce0b0dfffff",
+      "kind": "stored-4",
+      "radiance": 1.1719081401824951,
+      "sqm": 21.108787536621094
+    },
+    {
+      "h3": "886098926bfffff",
+      "kind": "stored-4",
+      "radiance": 1.7298414707183838,
+      "sqm": 20.896183013916016
+    },
+    {
+      "h3": "8827ae2c25fffff",
+      "kind": "stored-4",
+      "radiance": 1.6668626070022583,
+      "sqm": 20.917335510253906
+    },
+    {
+      "h3": "8852d124c7fffff",
+      "kind": "stored-4",
+      "radiance": 1.004760503768921,
+      "sqm": 21.186553955078125
+    },
+    {
+      "h3": "88581d96ddfffff",
+      "kind": "stored-4",
+      "radiance": 1.2576619386672974,
+      "sqm": 21.07185935974121
+    },
+    {
+      "h3": "8819464845fffff",
+      "kind": "stored-4",
+      "radiance": 2.8543519973754883,
+      "sqm": 20.594715118408203
+    },
+    {
+      "h3": "881e85c8b5fffff",
+      "kind": "stored-4",
+      "radiance": 1.1926522254943848,
+      "sqm": 21.09968376159668
+    },
+    {
+      "h3": "8810ae416bfffff",
+      "kind": "stored-4",
+      "radiance": 1.7990461587905884,
+      "sqm": 20.87361717224121
+    },
+    {
+      "h3": "8831838c9bfffff",
+      "kind": "stored-4",
+      "radiance": 2.6852779388427734,
+      "sqm": 20.632898330688477
+    },
+    {
+      "h3": "882ab5b503fffff",
+      "kind": "stored-4",
+      "radiance": 1.388586163520813,
+      "sqm": 21.018815994262695
+    },
+    {
+      "h3": "88b3031731fffff",
+      "kind": "stored-4",
+      "radiance": 1.2185683250427246,
+      "sqm": 21.088464736938477
+    },
+    {
+      "h3": "883f652f37fffff",
+      "kind": "stored-5",
+      "radiance": 4.627161026000977,
+      "sqm": 20.281457901000977
+    },
+    {
+      "h3": "884190d2bbfffff",
+      "kind": "stored-5",
+      "radiance": 3.3640828132629395,
+      "sqm": 20.490270614624023
+    },
+    {
+      "h3": "8840e43025fffff",
+      "kind": "stored-5",
+      "radiance": 3.4178037643432617,
+      "sqm": 20.48007583618164
+    },
+    {
+      "h3": "882c836839fffff",
+      "kind": "stored-5",
+      "radiance": 5.297155380249023,
+      "sqm": 20.190784454345703
+    },
+    {
+      "h3": "884096d889fffff",
+      "kind": "stored-5",
+      "radiance": 3.3263654708862305,
+      "sqm": 20.497512817382812
+    },
+    {
+      "h3": "88385086c5fffff",
+      "kind": "stored-5",
+      "radiance": 3.458444595336914,
+      "sqm": 20.472457885742188
+    },
+    {
+      "h3": "8831814d85fffff",
+      "kind": "stored-5",
+      "radiance": 8.569112777709961,
+      "sqm": 19.860389709472656
+    },
+    {
+      "h3": "8810f46c67fffff",
+      "kind": "stored-5",
+      "radiance": 8.132229804992676,
+      "sqm": 19.896839141845703
+    },
+    {
+      "h3": "8825b1d1bdfffff",
+      "kind": "stored-5",
+      "radiance": 4.118322372436523,
+      "sqm": 20.358625411987305
+    },
+    {
+      "h3": "8842cad429fffff",
+      "kind": "stored-5",
+      "radiance": 3.990725040435791,
+      "sqm": 20.379310607910156
+    },
+    {
+      "h3": "883f6c4247fffff",
+      "kind": "stored-5",
+      "radiance": 3.7704272270202637,
+      "sqm": 20.41644859313965
+    },
+    {
+      "h3": "883fa5c8e1fffff",
+      "kind": "stored-5",
+      "radiance": 6.901494979858398,
+      "sqm": 20.010406494140625
+    },
+    {
+      "h3": "88618ea805fffff",
+      "kind": "stored-5",
+      "radiance": 4.670252799987793,
+      "sqm": 20.275278091430664
+    },
+    {
+      "h3": "883193400bfffff",
+      "kind": "stored-5",
+      "radiance": 5.115204811096191,
+      "sqm": 20.214326858520508
+    },
+    {
+      "h3": "8810891163fffff",
+      "kind": "stored-5",
+      "radiance": 3.4749488830566406,
+      "sqm": 20.469385147094727
+    },
+    {
+      "h3": "88681c246bfffff",
+      "kind": "stored-5",
+      "radiance": 7.585541248321533,
+      "sqm": 19.94514274597168
+    },
+    {
+      "h3": "882c600a19fffff",
+      "kind": "stored-5",
+      "radiance": 8.133642196655273,
+      "sqm": 19.896718978881836
+    },
+    {
+      "h3": "886500c2abfffff",
+      "kind": "stored-5",
+      "radiance": 3.8010311126708984,
+      "sqm": 20.411174774169922
+    },
+    {
+      "h3": "881e051713fffff",
+      "kind": "stored-5",
+      "radiance": 3.0993242263793945,
+      "sqm": 20.542673110961914
+    },
+    {
+      "h3": "883d1204adfffff",
+      "kind": "stored-5",
+      "radiance": 3.808582067489624,
+      "sqm": 20.409879684448242
+    },
+    {
+      "h3": "883c84a289fffff",
+      "kind": "stored-5",
+      "radiance": 3.173011064529419,
+      "sqm": 20.527711868286133
+    },
+    {
+      "h3": "886d24028bfffff",
+      "kind": "stored-5",
+      "radiance": 3.9548726081848145,
+      "sqm": 20.385229110717773
+    },
+    {
+      "h3": "8829a54b51fffff",
+      "kind": "stored-6",
+      "radiance": 19.173458099365234,
+      "sqm": 19.288652420043945
+    },
+    {
+      "h3": "880885a185fffff",
+      "kind": "stored-6",
+      "radiance": 16.021419525146484,
+      "sqm": 19.41756820678711
+    },
+    {
+      "h3": "8829b6cee7fffff",
+      "kind": "stored-6",
+      "radiance": 12.528217315673828,
+      "sqm": 19.592945098876953
+    },
+    {
+      "h3": "8882d8492bfffff",
+      "kind": "stored-6",
+      "radiance": 10.011672973632812,
+      "sqm": 19.751407623291016
+    },
+    {
+      "h3": "883da0d21bfffff",
+      "kind": "stored-6",
+      "radiance": 17.008502960205078,
+      "sqm": 19.374725341796875
+    },
+    {
+      "h3": "8853682a19fffff",
+      "kind": "stored-6",
+      "radiance": 9.098883628845215,
+      "sqm": 19.81847381591797
+    },
+    {
+      "h3": "883e716751fffff",
+      "kind": "stored-6",
+      "radiance": 10.177190780639648,
+      "sqm": 19.739871978759766
+    },
+    {
+      "h3": "88411c5613fffff",
+      "kind": "stored-6",
+      "radiance": 17.16250991821289,
+      "sqm": 19.36825942993164
+    },
+    {
+      "h3": "88309b365dfffff",
+      "kind": "stored-6",
+      "radiance": 16.041780471801758,
+      "sqm": 19.416658401489258
+    },
+    {
+      "h3": "88408aa60bfffff",
+      "kind": "stored-6",
+      "radiance": 14.43425178527832,
+      "sqm": 19.492137908935547
+    },
+    {
+      "h3": "883f6086bbfffff",
+      "kind": "stored-6",
+      "radiance": 12.301025390625,
+      "sqm": 19.605932235717773
+    },
+    {
+      "h3": "882db3d133fffff",
+      "kind": "stored-6",
+      "radiance": 17.429231643676758,
+      "sqm": 19.357194900512695
+    },
+    {
+      "h3": "8824cd665dfffff",
+      "kind": "stored-6",
+      "radiance": 16.11794090270996,
+      "sqm": 19.413267135620117
+    },
+    {
+      "h3": "88529b7ae7fffff",
+      "kind": "stored-6",
+      "radiance": 15.946823120117188,
+      "sqm": 19.420909881591797
+    },
+    {
+      "h3": "883909ad51fffff",
+      "kind": "stored-6",
+      "radiance": 17.99489974975586,
+      "sqm": 19.334260940551758
+    },
+    {
+      "h3": "8830865a31fffff",
+      "kind": "stored-6",
+      "radiance": 11.118770599365234,
+      "sqm": 19.67747688293457
+    },
+    {
+      "h3": "88a8adb915fffff",
+      "kind": "stored-6",
+      "radiance": 15.220394134521484,
+      "sqm": 19.454261779785156
+    },
+    {
+      "h3": "8840e38647fffff",
+      "kind": "stored-6",
+      "radiance": 9.712603569030762,
+      "sqm": 19.772716522216797
+    },
+    {
+      "h3": "883d96751bfffff",
+      "kind": "stored-6",
+      "radiance": 10.143169403076172,
+      "sqm": 19.74222755432129
+    },
+    {
+      "h3": "88424ca23dfffff",
+      "kind": "stored-6",
+      "radiance": 11.595527648925781,
+      "sqm": 19.64778709411621
+    },
+    {
+      "h3": "881e080d01fffff",
+      "kind": "stored-6",
+      "radiance": 12.827548027038574,
+      "sqm": 19.576173782348633
+    },
+    {
+      "h3": "888d8cd18bfffff",
+      "kind": "stored-6",
+      "radiance": 9.688638687133789,
+      "sqm": 19.774452209472656
+    },
+    {
+      "h3": "88411cbb59fffff",
+      "kind": "stored-7",
+      "radiance": 30.72511100769043,
+      "sqm": 18.94759178161621
+    },
+    {
+      "h3": "881ec8088bfffff",
+      "kind": "stored-7",
+      "radiance": 24.00961685180664,
+      "sqm": 19.12637710571289
+    },
+    {
+      "h3": "883091471bfffff",
+      "kind": "stored-7",
+      "radiance": 28.890830993652344,
+      "sqm": 18.99228858947754
+    },
+    {
+      "h3": "882d56ac6dfffff",
+      "kind": "stored-7",
+      "radiance": 49.371822357177734,
+      "sqm": 18.60189437866211
+    },
+    {
+      "h3": "88110e858dfffff",
+      "kind": "stored-7",
+      "radiance": 21.69687843322754,
+      "sqm": 19.199552536010742
+    },
+    {
+      "h3": "8829a0aa29fffff",
+      "kind": "stored-7",
+      "radiance": 32.57008743286133,
+      "sqm": 18.905208587646484
+    },
+    {
+      "h3": "8826cb1231fffff",
+      "kind": "stored-7",
+      "radiance": 49.38640594482422,
+      "sqm": 18.6016788482666
+    },
+    {
+      "h3": "88488028a5fffff",
+      "kind": "stored-7",
+      "radiance": 49.45848083496094,
+      "sqm": 18.60061264038086
+    },
+    {
+      "h3": "883181a733fffff",
+      "kind": "stored-7",
+      "radiance": 25.882877349853516,
+      "sqm": 19.07200050354004
+    },
+    {
+      "h3": "8830258929fffff",
+      "kind": "stored-7",
+      "radiance": 36.151668548583984,
+      "sqm": 18.82929039001465
+    },
+    {
+      "h3": "882d4472d9fffff",
+      "kind": "stored-7",
+      "radiance": 29.3668270111084,
+      "sqm": 18.980426788330078
+    },
+    {
+      "h3": "882ccba26dfffff",
+      "kind": "stored-7",
+      "radiance": 23.184694290161133,
+      "sqm": 19.151653289794922
+    },
+    {
+      "h3": "8827599621fffff",
+      "kind": "stored-7",
+      "radiance": 42.04304504394531,
+      "sqm": 18.719240188598633
+    },
+    {
+      "h3": "8812eccd05fffff",
+      "kind": "stored-7",
+      "radiance": 26.187902450561523,
+      "sqm": 19.063514709472656
+    },
+    {
+      "h3": "88ce9c688dfffff",
+      "kind": "stored-7",
+      "radiance": 32.36091613769531,
+      "sqm": 18.909893035888672
+    },
+    {
+      "h3": "8849953b19fffff",
+      "kind": "stored-7",
+      "radiance": 23.562166213989258,
+      "sqm": 19.13998031616211
+    },
+    {
+      "h3": "8865886133fffff",
+      "kind": "stored-7",
+      "radiance": 22.96892547607422,
+      "sqm": 19.158411026000977
+    },
+    {
+      "h3": "88401b2917fffff",
+      "kind": "stored-7",
+      "radiance": 35.38440704345703,
+      "sqm": 18.84490966796875
+    },
+    {
+      "h3": "882a301b11fffff",
+      "kind": "stored-7",
+      "radiance": 20.116474151611328,
+      "sqm": 19.25408363342285
+    },
+    {
+      "h3": "8865153233fffff",
+      "kind": "stored-7",
+      "radiance": 24.356346130371094,
+      "sqm": 19.116004943847656
+    },
+    {
+      "h3": "8843acdb37fffff",
+      "kind": "stored-7",
+      "radiance": 23.853679656982422,
+      "sqm": 19.131088256835938
+    },
+    {
+      "h3": "8830c150a9fffff",
+      "kind": "stored-7",
+      "radiance": 23.836013793945312,
+      "sqm": 19.131624221801758
+    },
+    {
+      "h3": "8844d5c423fffff",
+      "kind": "stored-8",
+      "radiance": 52.68574905395508,
+      "sqm": 18.554397583007812
+    },
+    {
+      "h3": "88101b6e4dfffff",
+      "kind": "stored-8",
+      "radiance": 71.4663314819336,
+      "sqm": 18.33112907409668
+    },
+    {
+      "h3": "88274b1433fffff",
+      "kind": "stored-8",
+      "radiance": 59.68278503417969,
+      "sqm": 18.463146209716797
+    },
+    {
+      "h3": "880aae94c9fffff",
+      "kind": "stored-8",
+      "radiance": 76.69914245605469,
+      "sqm": 18.279308319091797
+    },
+    {
+      "h3": "88395400ebfffff",
+      "kind": "stored-8",
+      "radiance": 58.433624267578125,
+      "sqm": 18.4786319732666
+    },
+    {
+      "h3": "8865050f2dfffff",
+      "kind": "stored-8",
+      "radiance": 82.65989685058594,
+      "sqm": 18.224395751953125
+    },
+    {
+      "h3": "88bcc224ddfffff",
+      "kind": "stored-8",
+      "radiance": 72.09332275390625,
+      "sqm": 18.324724197387695
+    },
+    {
+      "h3": "8843259b11fffff",
+      "kind": "stored-8",
+      "radiance": 59.39226150512695,
+      "sqm": 18.466718673706055
+    },
+    {
+      "h3": "882a108895fffff",
+      "kind": "stored-8",
+      "radiance": 53.84321594238281,
+      "sqm": 18.538501739501953
+    },
+    {
+      "h3": "88446c2725fffff",
+      "kind": "stored-8",
+      "radiance": 52.227455139160156,
+      "sqm": 18.560787200927734
+    },
+    {
+      "h3": "883da100bbfffff",
+      "kind": "stored-8",
+      "radiance": 52.954864501953125,
+      "sqm": 18.550670623779297
+    },
+    {
+      "h3": "882888aa63fffff",
+      "kind": "stored-8",
+      "radiance": 55.25583267211914,
+      "sqm": 18.519556045532227
+    },
+    {
+      "h3": "8826caa4a3fffff",
+      "kind": "stored-8",
+      "radiance": 67.51959991455078,
+      "sqm": 18.372770309448242
+    },
+    {
+      "h3": "88258e09a9fffff",
+      "kind": "stored-8",
+      "radiance": 79.8963394165039,
+      "sqm": 18.249347686767578
+    },
+    {
+      "h3": "8844d5c08bfffff",
+      "kind": "stored-8",
+      "radiance": 55.736366271972656,
+      "sqm": 18.513219833374023
+    },
+    {
+      "h3": "8843a11961fffff",
+      "kind": "stored-8",
+      "radiance": 71.36650085449219,
+      "sqm": 18.3321533203125
+    },
+    {
+      "h3": "882db1d8d7fffff",
+      "kind": "stored-8",
+      "radiance": 55.17371368408203,
+      "sqm": 18.52064323425293
+    },
+    {
+      "h3": "8810b148edfffff",
+      "kind": "stored-8",
+      "radiance": 70.35164642333984,
+      "sqm": 18.342653274536133
+    },
+    {
+      "h3": "8828363a1dfffff",
+      "kind": "stored-8",
+      "radiance": 61.465572357177734,
+      "sqm": 18.441593170166016
+    },
+    {
+      "h3": "883199741bfffff",
+      "kind": "stored-8",
+      "radiance": 72.25059509277344,
+      "sqm": 18.32312774658203
+    },
+    {
+      "h3": "8829a0a913fffff",
+      "kind": "stored-8",
+      "radiance": 86.00900268554688,
+      "sqm": 18.19524383544922
+    },
+    {
+      "h3": "88266c5917fffff",
+      "kind": "stored-8",
+      "radiance": 69.6909408569336,
+      "sqm": 18.349571228027344
+    },
+    {
+      "h3": "882c16a319fffff",
+      "kind": "stored-9",
+      "radiance": 164.5393829345703,
+      "sqm": 17.71834945678711
+    },
+    {
+      "h3": "885f480b07fffff",
+      "kind": "stored-9",
+      "radiance": 371.1446533203125,
+      "sqm": 17.11903190612793
+    },
+    {
+      "h3": "8853639547fffff",
+      "kind": "stored-9",
+      "radiance": 130.10342407226562,
+      "sqm": 17.89112663269043
+    },
+    {
+      "h3": "88488b64b1fffff",
+      "kind": "stored-9",
+      "radiance": 258.1492004394531,
+      "sqm": 17.386640548706055
+    },
+    {
+      "h3": "884172d693fffff",
+      "kind": "stored-9",
+      "radiance": 189.9724884033203,
+      "sqm": 17.612533569335938
+    },
+    {
+      "h3": "8801b2484dfffff",
+      "kind": "stored-9",
+      "radiance": 528.4996337890625,
+      "sqm": 16.858375549316406
+    },
+    {
+      "h3": "882cb19401fffff",
+      "kind": "stored-9",
+      "radiance": 133.91465759277344,
+      "sqm": 17.869890213012695
+    },
+    {
+      "h3": "880b5141cbfffff",
+      "kind": "stored-9",
+      "radiance": 169.41233825683594,
+      "sqm": 17.696866989135742
+    },
+    {
+      "h3": "888f2b9811fffff",
+      "kind": "stored-9",
+      "radiance": 128.99267578125,
+      "sqm": 17.897432327270508
+    },
+    {
+      "h3": "8844a11281fffff",
+      "kind": "stored-9",
+      "radiance": 190.51034545898438,
+      "sqm": 17.61045265197754
+    },
+    {
+      "h3": "882666b055fffff",
+      "kind": "stored-9",
+      "radiance": 155.93299865722656,
+      "sqm": 17.757890701293945
+    },
+    {
+      "h3": "8810a8d491fffff",
+      "kind": "stored-9",
+      "radiance": 135.8357391357422,
+      "sqm": 17.859413146972656
+    },
+    {
+      "h3": "885336d08bfffff",
+      "kind": "stored-9",
+      "radiance": 128.5623779296875,
+      "sqm": 17.89988899230957
+    },
+    {
+      "h3": "88488b0ce1fffff",
+      "kind": "stored-9",
+      "radiance": 241.2697296142578,
+      "sqm": 17.436466217041016
+    },
+    {
+      "h3": "882c91b955fffff",
+      "kind": "stored-9",
+      "radiance": 134.2301025390625,
+      "sqm": 17.8681583404541
+    },
+    {
+      "h3": "882db0a0cbfffff",
+      "kind": "stored-9",
+      "radiance": 163.09210205078125,
+      "sqm": 17.724853515625
+    },
+    {
+      "h3": "8860d2586bfffff",
+      "kind": "stored-9",
+      "radiance": 293.19769287109375,
+      "sqm": 17.292818069458008
+    },
+    {
+      "h3": "882c9332a9fffff",
+      "kind": "stored-9",
+      "radiance": 156.97250366210938,
+      "sqm": 17.753000259399414
+    },
+    {
+      "h3": "8810ac1535fffff",
+      "kind": "stored-9",
+      "radiance": 398.8492736816406,
+      "sqm": 17.065948486328125
+    },
+    {
+      "h3": "88446c0e09fffff",
+      "kind": "stored-9",
+      "radiance": 138.97329711914062,
+      "sqm": 17.842615127563477
+    },
+    {
+      "h3": "8844a11033fffff",
+      "kind": "stored-9",
+      "radiance": 131.9773712158203,
+      "sqm": 17.88060760498047
+    },
+    {
+      "h3": "8828de8e07fffff",
+      "kind": "stored-9",
+      "radiance": 144.8719024658203,
+      "sqm": 17.81203269958496
+    },
+    {
+      "h3": "886490c459fffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "888073676dfffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "883d108757fffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "883c9cd589fffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "88a958b813fffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "882d292cddfffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "88b25ad403fffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "88262d8a2bfffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "8820d36867fffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "88a999803dfffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "880b852497fffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "88b2491463fffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "8821a25831fffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "882d6aa305fffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "8820cc7731fffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "881e212f05fffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "8842eb9957fffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "88401cd96bfffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "88a8034eb9fffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "886d368f49fffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "88f2ae5227fffff",
+      "kind": "outside"
+    },
+    {
+      "h3": "88ef20d4c3fffff",
+      "kind": "outside"
+    },
+    {
+      "h3": "88f168c751fffff",
+      "kind": "outside"
+    },
+    {
+      "h3": "88f154ce69fffff",
+      "kind": "outside"
+    },
+    {
+      "h3": "88f121cab9fffff",
+      "kind": "outside"
+    }
+  ],
+  "sha256": "09cb4d9920c65fc70eebfa098223809e9b7dd451aecc01965d6aef54f7b83f08",
+  "counts": {
+    "workerRequests": 402,
+    "classB": 196,
+    "d1RowReadsUpperBound": 196
+  },
+  "mismatches": [
+    {
+      "h3": "8801242f19fffff",
+      "bare": {
+        "bortle": 2,
+        "ratio": 0.4,
+        "sqm": 21.56,
+        "h3": "8801242f19fffff"
+      },
+      "schema2": {
+        "bortle": 2,
+        "ratio": 0.4,
+        "sqm": 21.56,
+        "h3": "8801242f19fffff"
+      },
+      "status": [
+        200,
+        200
+      ]
+    },
+    {
+      "h3": "88382b2251fffff",
+      "bare": {
+        "bortle": 2,
+        "ratio": 0.41,
+        "sqm": 21.56,
+        "h3": "88382b2251fffff"
+      },
+      "schema2": {
+        "bortle": 2,
+        "ratio": 0.41,
+        "sqm": 21.56,
+        "h3": "88382b2251fffff"
+      },
+      "status": [
+        200,
+        200
+      ]
+    },
+    {
+      "h3": "88265964a1fffff",
+      "bare": {
+        "bortle": 2,
+        "ratio": 0.44,
+        "sqm": 21.53,
+        "h3": "88265964a1fffff"
+      },
+      "schema2": {
+        "bortle": 2,
+        "ratio": 0.44,
+        "sqm": 21.53,
+        "h3": "88265964a1fffff"
+      },
+      "status": [
+        200,
+        200
+      ]
+    },
+    {
+      "h3": "88276b3919fffff",
+      "bare": {
+        "bortle": 2,
+        "ratio": 0.27,
+        "sqm": 21.68,
+        "h3": "88276b3919fffff"
+      },
+      "schema2": {
+        "bortle": 2,
+        "ratio": 0.27,
+        "sqm": 21.68,
+        "h3": "88276b3919fffff"
+      },
+      "status": [
+        200,
+        200
+      ]
+    },
+    {
+      "h3": "886d331763fffff",
+      "bare": {
+        "bortle": 4,
+        "ratio": 1.73,
+        "sqm": 20.89,
+        "h3": "886d331763fffff"
+      },
+      "schema2": {
+        "bortle": 4,
+        "ratio": 1.73,
+        "sqm": 20.89,
+        "h3": "886d331763fffff"
+      },
+      "status": [
+        200,
+        200
+      ]
+    },
+    {
+      "h3": "882689d6b3fffff",
+      "bare": {
+        "bortle": 4,
+        "ratio": 1.32,
+        "sqm": 21.05,
+        "h3": "882689d6b3fffff"
+      },
+      "schema2": {
+        "bortle": 4,
+        "ratio": 1.32,
+        "sqm": 21.05,
+        "h3": "882689d6b3fffff"
+      },
+      "status": [
+        200,
+        200
+      ]
+    },
+    {
+      "h3": "8824cbb755fffff",
+      "bare": {
+        "bortle": 4,
+        "ratio": 1.02,
+        "sqm": 21.18,
+        "h3": "8824cbb755fffff"
+      },
+      "schema2": {
+        "bortle": 4,
+        "ratio": 1.02,
+        "sqm": 21.18,
+        "h3": "8824cbb755fffff"
+      },
+      "status": [
+        200,
+        200
+      ]
+    },
+    {
+      "h3": "882ab5b503fffff",
+      "bare": {
+        "bortle": 4,
+        "ratio": 1.39,
+        "sqm": 21.02,
+        "h3": "882ab5b503fffff"
+      },
+      "schema2": {
+        "bortle": 4,
+        "ratio": 1.39,
+        "sqm": 21.02,
+        "h3": "882ab5b503fffff"
+      },
+      "status": [
+        200,
+        200
+      ]
+    },
+    {
+      "h3": "884096d889fffff",
+      "bare": {
+        "bortle": 5,
+        "ratio": 3.33,
+        "sqm": 20.5,
+        "h3": "884096d889fffff"
+      },
+      "schema2": {
+        "bortle": 5,
+        "ratio": 3.33,
+        "sqm": 20.5,
+        "h3": "884096d889fffff"
+      },
+      "status": [
+        200,
+        200
+      ]
+    },
+    {
+      "h3": "8810891163fffff",
+      "bare": {
+        "bortle": 5,
+        "ratio": 3.47,
+        "sqm": 20.47,
+        "h3": "8810891163fffff"
+      },
+      "schema2": {
+        "bortle": 5,
+        "ratio": 3.47,
+        "sqm": 20.47,
+        "h3": "8810891163fffff"
+      },
+      "status": [
+        200,
+        200
+      ]
+    },
+    {
+      "h3": "883d1204adfffff",
+      "bare": {
+        "bortle": 5,
+        "ratio": 3.81,
+        "sqm": 20.41,
+        "h3": "883d1204adfffff"
+      },
+      "schema2": {
+        "bortle": 5,
+        "ratio": 3.81,
+        "sqm": 20.41,
+        "h3": "883d1204adfffff"
+      },
+      "status": [
+        200,
+        200
+      ]
+    },
+    {
+      "h3": "883c84a289fffff",
+      "bare": {
+        "bortle": 5,
+        "ratio": 3.17,
+        "sqm": 20.53,
+        "h3": "883c84a289fffff"
+      },
+      "schema2": {
+        "bortle": 5,
+        "ratio": 3.17,
+        "sqm": 20.53,
+        "h3": "883c84a289fffff"
+      },
+      "status": [
+        200,
+        200
+      ]
+    },
+    {
+      "h3": "886d24028bfffff",
+      "bare": {
+        "bortle": 5,
+        "ratio": 3.95,
+        "sqm": 20.39,
+        "h3": "886d24028bfffff"
+      },
+      "schema2": {
+        "bortle": 5,
+        "ratio": 3.95,
+        "sqm": 20.39,
+        "h3": "886d24028bfffff"
+      },
+      "status": [
+        200,
+        200
+      ]
+    },
+    {
+      "h3": "8829b6cee7fffff",
+      "bare": {
+        "bortle": 6,
+        "ratio": 12.53,
+        "sqm": 19.59,
+        "h3": "8829b6cee7fffff"
+      },
+      "schema2": {
+        "bortle": 6,
+        "ratio": 12.53,
+        "sqm": 19.59,
+        "h3": "8829b6cee7fffff"
+      },
+      "status": [
+        200,
+        200
+      ]
+    }
+  ],
+  "halfway": [],
+  "equal": 187,
+  "verdict": "different",
+  "recordedAt": "2026-12-10T17:32:40.683119+00:00",
+  "workerVersions": {
+    "before": "8ab24437-ff9d-4240-8648-2c37c167776c",
+    "after": "f067a6f8-7764-4b50-8d98-79bc5220c40b",
+    "afterMeaning": "version deployed with LEGACY_BACKEND d1 for the comparison; never switched to r2",
+    "rolledBackTo": "8ab24437-ff9d-4240-8648-2c37c167776c",
+    "rolledBackAt": "2026-12-10T17:33:27Z",
+    "servingAfterPlan": "8ab24437-ff9d-4240-8648-2c37c167776c"
+  },
+  "legacyBackend": "d1",
+  "switched": false,
+  "timeline": {
+    "objectVerifyRejected": "2026-12-10T17:18:54Z",
+    "objectVerified": "2026-12-10T17:30:10Z",
+    "deployFinished": "2026-12-10T17:31:09Z",
+    "compareStarted": "2026-12-10T17:31:19Z",
+    "compareFinished": "2026-12-10T17:32:40Z",
+    "rollback": "2026-12-10T17:33:27Z"
+  },
+  "objectVerification": {
+    "key": "zones.db",
+    "bucket": "astr-zones",
+    "etag": "c6d5f59b6a5902ee08c54c2a2cd8863c-8",
+    "byteSize": 750570756,
+    "sha256": "09cb4d9920c65fc70eebfa098223809e9b7dd451aecc01965d6aef54f7b83f08",
+    "result": "size and SHA-256 match the manifest from one full streamed GET",
+    "classB": 2,
+    "rejectedAttempts": [
+      {
+        "at": "2026-12-10T17:18:54Z",
+        "status": 401,
+        "operation": "HeadObject",
+        "cause": "previous R2 API token rejected; owner issued a new token",
+        "classBCountedConservatively": 1
+      }
+    ]
+  },
+  "budgetTotals": {
+    "approved": {
+      "workerRequests": 500,
+      "classB": 226,
+      "d1Rows": 225,
+      "deploys": 2
+    },
+    "spent": {
+      "workerRequests": 402,
+      "classB": 199,
+      "d1RowsUpperBound": 196,
+      "deploys": 2,
+      "deploysDetail": "one wrangler deploy (LEGACY_BACKEND d1) and one wrangler rollback"
+    },
+    "healthOrStatsCalls": 0,
+    "spotLookups": 0
+  },
+  "mismatchAnalysis": {
+    "count": 14,
+    "samplePositions": [
+      1,
+      2,
+      13,
+      17,
+      44,
+      45,
+      51,
+      64,
+      70,
+      80,
+      85,
+      86,
+      87,
+      90
+    ],
+    "kindsAffected": [
+      "stored-2",
+      "stored-4",
+      "stored-5",
+      "stored-6"
+    ],
+    "shape": "every mismatching schema-2 response is byte-identical to the bare D1 body and lacks release and schemaVersion, so the pre-deploy version (which has no schema-2 route) answered it",
+    "probableCause": "deploy propagation: the comparison began 10 s after the deploy finished; all mismatches fall in sample positions 1-90 interleaved with matches, and positions 91-200 all match",
+    "r2VersusD1": "every pair the new version answered (187 of 201) agreed exactly; no value disagreement and no halfway case was observed",
+    "status": "unresolved under the plan rule: a single mismatch keeps D1 serving; a clean re-run needs owner approval of a new budget"
+  }
+}

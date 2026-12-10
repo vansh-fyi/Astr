@@ -176,16 +176,33 @@ describe('Cloudflare Worker', () => {
     });
 
     describe('GET /download', () => {
-        it('streams zones.db from R2', async () => {
+        // The bundled legacy release carries the etag verified against its
+        // manifest (plan 14-12), so the legacy download is pinned to it.
+        const pinned = BUNDLED_RELEASES['legacy-unversioned'];
+
+        it('streams the verified zones.db from R2, pinned by etag', async () => {
             const fileBody = new ReadableStream();
-            const env = { DB: mockD1(null), ZONE_BUCKET: mockR2(fileBody, 1048576) };
+            const bucket = { get: vi.fn().mockResolvedValue({ body: fileBody, size: pinned.byteSize, etag: pinned.etag }) };
+            const env = { DB: mockD1(null), ZONE_BUCKET: bucket };
 
             const res = await worker.fetch(makeRequest('/download'), env);
 
+            expect(pinned.etag).toMatch(/^[0-9a-f]{32}(-\d+)?$/);
+            expect(bucket.get).toHaveBeenCalledExactlyOnceWith('zones.db', { onlyIf: { etagMatches: pinned.etag } });
             expect(res.status).toBe(200);
             expect(res.headers.get('Content-Type')).toBe('application/octet-stream');
-            expect(res.headers.get('Content-Length')).toBe('1048576');
+            expect(res.headers.get('Content-Length')).toBe(String(pinned.byteSize));
             expect(res.headers.get('Content-Disposition')).toContain('zones.db');
+            expect(res.headers.get('X-Astr-Release')).toBe('legacy-unversioned');
+        });
+
+        it('refuses an object whose size or etag differs from the verified release', async () => {
+            const env = { DB: mockD1(null), ZONE_BUCKET: mockR2(new ReadableStream(), 1048576) };
+
+            const res = await worker.fetch(makeRequest('/download'), env);
+
+            expect(res.status).toBe(503);
+            expect((await res.json()).reason).toBe('release_mismatch');
         });
 
         it('returns 404 when zones.db not in R2', async () => {
@@ -195,7 +212,18 @@ describe('Cloudflare Worker', () => {
             const body = await res.json();
 
             expect(res.status).toBe(404);
-            expect(body.error).toContain('not found');
+            expect(body.reason).toBe('release_unavailable');
+        });
+
+        it('streams the unpinned object while the release has no verified etag', async () => {
+            const unverified = createWorker({ [pinned.id]: { ...pinned, etag: null } });
+            const env = { DB: mockD1(null), ZONE_BUCKET: mockR2(new ReadableStream(), 1048576) };
+
+            const res = await unverified.fetch(makeRequest('/download'), env);
+
+            expect(res.status).toBe(200);
+            expect(res.headers.get('Content-Length')).toBe('1048576');
+            expect(env.ZONE_BUCKET.get).toHaveBeenCalledExactlyOnceWith('zones.db');
         });
 
         it('returns 500 on R2 error', async () => {
