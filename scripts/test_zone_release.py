@@ -39,7 +39,7 @@ def release_main(argv):
                                    audit=0 if args.no_field else args.audit)
     print(json.dumps({"ok": report["ok"], "count": report["count"],
                       "checks": {name: check["passed"] for name, check in report["checks"].items()},
-                      "measuredDarkCells": report.get("measuredDarkCells", {}).get("count"),
+                      "verifiedDarkCells": report.get("verifiedDarkCells", {}).get("count"),
                       "histogram": report["histogram"]}, indent=2))
     return 0 if report["ok"] else 1
 

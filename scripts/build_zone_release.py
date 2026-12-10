@@ -87,13 +87,13 @@ COVERAGE_RULE = "H3 cell centre latitude"
 # Upper bound on the distance from an H3 res-8 centre to any point of its cell (the largest res-8 edge,
 # hence circumradius, is about 0.51 km). The live-block bound and the footprint box check rely on it.
 FOOTPRINT_RADIUS_KM = 1.0
-# Owner ruling at plan 14-15 Task 2 (2026-12-10, "Accept and build"), scoped narrowly: holes stays a hard check
-# except for a flagged cell whose whole footprint is measured as zero radiance.
-MEASURED_DARK_RULE = ("a flagged cell whose footprint pixel set (the native pixels whose centres lie in the cell) is "
-                      "non-empty and holds only values <= 0 is a measured dark cell: reported, not a failure; a flagged "
-                      "cell with any non-zero footprint pixel, or with no pixel centre (centre-pixel fallback), fails")
-# Above this count the manifest records the measured dark cells by a committed list file and its SHA-256.
-MEASURED_DARK_INLINE = 50
+# Owner ruling at the plan 14-15 Task 3 checkpoint (2026-12-10, "Verify independently, then publish"), which
+# supersedes the zero-footprint rule of Task 2: holes stays a hard check except for a verified dark cell.
+VERIFIED_DARK_RULE = ("every cell the holes rule flags is recomputed by the independent station path "
+                      "(zone_legacy_recipe.station_field); it passes as verified dark only if that r is below the sparse "
+                      "edge and the station radiance and r are float32-identical to the builder's tile path (the 167-station "
+                      "parity standard); a disagreement between the paths or a station r at or above the edge fails holes; "
+                      "the footprint category (zero, lit, no pixel centre) is recorded, not decisive")
 
 
 class BuildError(RuntimeError):
@@ -1021,15 +1021,18 @@ def check_release(path, config, *, tiles=None, evaluate=True, audit=200, seed=14
         present = (index < len(keys)) & (keys[np.minimum(index, len(keys) - 1)] == peers)
         if present.sum() >= 5 and np.min(records["r"][index[present]]) >= next_edge:
             flagged.append(f"{cell:x}")
-    # Owner ruling at 14-15 Task 2 (2026-12-10): a flagged cell whose whole footprint pixel set is zero-radiance
-    # VNL pixels is a measured dark cell, reported and not a failure. Every other flagged cell is a hole.
-    dark, holes = _measured_dark(config, flagged)
-    note("holes", not holes, count=len(holes), examples=holes[:10], flagged=len(flagged), measuredDark=len(dark),
-         absentNeighbours=int(len(absent)),
+    # Owner ruling at the 14-15 Task 3 checkpoint (2026-12-10): a flagged cell passes only when the independent
+    # station path puts it below the sparse edge and agrees float32-exactly with the tile path.
+    dark, failures, diagnosis = _verify_dark(config, flagged, records)
+    holes = [failure["h3"] for failure in failures]
+    footprints = Counter(row["footprint"] for row in diagnosis)
+    note("holes", not holes, count=len(holes), examples=holes[:10], failures=failures, flagged=len(flagged),
+         verifiedDark=len(dark), absentNeighbours=int(len(absent)),
          rule=("no absent in-coverage cell with >= 5 stored neighbours whose minimum r reaches the next edge, "
-               "other than a measured dark cell (" + MEASURED_DARK_RULE + ")"))
-    report["measuredDarkCells"] = {"count": len(dark), "rule": MEASURED_DARK_RULE, "cells": dark,
-                                   "diagnosis": cell_components(config, [int(c, 16) for c in dark], records) if dark else []}
+               "other than a verified dark cell (" + VERIFIED_DARK_RULE + ")"))
+    report["verifiedDarkCells"] = {"count": len(dark), "rule": VERIFIED_DARK_RULE,
+                                   "zeroFootprint": footprints["zero"], "litFootprint": footprints["lit"],
+                                   "noPixelCentre": footprints["no-pixel-centre"], "cells": dark, "diagnosis": diagnosis}
     if hole_cells:
         report["holeCells"] = holes
 
@@ -1063,32 +1066,56 @@ def footprint_pixel_values(raster, grid, cell):
     return values[ii[inside], jj[inside]]
 
 
-def _measured_dark(config, cells):
-    """Split flagged hole cells into (measured dark, holes). A cell is measured dark only when the field uses the
-    footprint-mean direct term, its footprint pixel set is non-empty and every pixel in it is <= 0. Without the
-    raster nothing can be classified, so every flagged cell stays a hole."""
-    if not cells or config.raster is None or config.direct != "footprint-mean":
-        return [], list(cells)
-    dark, holes = [], []
+def _verify_dark(config, cells, records):
+    """Independent verification of flagged hole cells: (verified dark ids, failures, diagnosis of verified cells).
+
+    Each cell's tile-path value (the builder's TileFields evaluation) is compared with the station path
+    (station_value, zone_legacy_recipe.station_field). A cell is verified dark only when the two are float32-identical
+    in radiance and r and r is below the sparse edge. Without the raster, or outside the legacy-ladder chain (whose
+    station path is the independent one), no cell can be verified and every flagged cell fails."""
+    if not cells:
+        return [], [], []
+    if config.raster is None or config.chain != "legacy-ladder":
+        return [], [{"h3": cell, "reason": "not verifiable without the raster and the legacy station path"}
+                    for cell in cells], []
+    ints = [int(cell, 16) for cell in cells]
+    tile_radiance, tile_r = _evaluate_absent(config, np.asarray(ints, dtype=np.uint64))
+    edge = config.edges32[0]
+    verified, failures, values = [], [], {}
     with raster_env(), open_raster(config) as raster:
         grid = Grid.from_raster(raster, config.stride)
-        for cell in cells:
-            values = footprint_pixel_values(raster, grid, int(cell, 16))
-            (dark if len(values) and bool(np.all(values <= 0)) else holes).append(cell)
-    return dark, holes
+        for i, (cell, value) in enumerate(zip(cells, ints, strict=True)):
+            radiance, r = station_value(config, raster, grid, value)
+            radiance, r = np.float32(radiance), np.float32(r)
+            identical = bool(radiance == np.float32(tile_radiance[i]) and r == np.float32(tile_r[i]))
+            pixels = footprint_pixel_values(raster, grid, value)
+            category = "no-pixel-centre" if not len(pixels) else ("zero" if bool(np.all(pixels <= 0)) else "lit")
+            entry = {"footprint": category, "tileRadiance": float(tile_radiance[i]), "tileR": float(tile_r[i]),
+                     "stationRadiance": float(radiance), "stationR": float(r), "pathsIdentical": identical}
+            if not identical:
+                failures.append({"h3": cell, "reason": "paths differ", **entry})
+            elif not r < edge:
+                failures.append({"h3": cell, "reason": "station r at or above the sparse edge", **entry})
+            else:
+                verified.append(cell)
+                values[cell] = entry
+    diagnosis = cell_components(config, [int(cell, 16) for cell in verified], records) if verified else []
+    for row in diagnosis:
+        row.update(values[row["h3"]])
+    return verified, failures, diagnosis
 
 
 def release_checks_sha256():
-    """SHA-256 of the release-check source (check_release, _audit, _measured_dark, footprint_pixel_values)."""
+    """SHA-256 of the release-check source (check_release, _audit, _verify_dark, footprint_pixel_values)."""
     import inspect
 
-    source = "".join(inspect.getsource(f) for f in (check_release, _audit, _measured_dark, footprint_pixel_values))
+    source = "".join(inspect.getsource(f) for f in (check_release, _audit, _verify_dark, footprint_pixel_values))
     return sha256(source.encode()).hexdigest()
 
 
 def injected_hole_check(config, path, scratch):
     """Remove the highest-r record of a built file (a lit footprint surrounded by stored cells) and run the holes
-    rule on the result: the measured-dark ruling must not excuse it. The scratch copy is removed."""
+    rule on the result: independent verification must not excuse it. The scratch copy is removed."""
     records = np.array(open_records(path))
     if not len(records):
         raise BuildError("No record to remove")
@@ -1107,8 +1134,9 @@ def injected_hole_check(config, path, scratch):
     return {"method": "the highest-r record of the pilot release removed, then check_release holes (no perimeter, no audit)",
             "h3": f"{cell:x}", "removedR": float(records["r"][position]), "footprintPixels": int(len(values)),
             "maxPixelInCell": float(values.max()) if len(values) else None,
-            "flagged": f"{cell:x}" in report["holeCells"] or f"{cell:x}" in report["measuredDarkCells"]["cells"],
-            "measuredDark": f"{cell:x}" in report["measuredDarkCells"]["cells"],
+            "flagged": f"{cell:x}" in report["holeCells"] or f"{cell:x}" in report["verifiedDarkCells"]["cells"],
+            "verifiedDark": f"{cell:x}" in report["verifiedDarkCells"]["cells"],
+            "reason": next((f["reason"] for f in report["checks"]["holes"]["failures"] if f["h3"] == f"{cell:x}"), None),
             "holesPassed": report["checks"]["holes"]["passed"], "holesCount": report["checks"]["holes"]["count"]}
 
 
@@ -1352,9 +1380,9 @@ def last_commit(path):
     return commit or None
 
 
-def previous_pilot_record(config, previous, previous_sha, commit, outputs, pilot_records, hole_cells, measured_dark=()):
+def previous_pilot_record(config, previous, previous_sha, commit, outputs, pilot_records, hole_cells, verified_dark=()):
     """The replaced pilot, identified by its SHA-256 and commit, with its flagged hole cells re-evaluated on
-    this field (and marked when this pilot reports them as measured dark). No raster hash is copied from the
+    this field (and marked when this pilot verifies them as dark). No raster hash is copied from the
     replaced record."""
     field_label = previous.get("recipe") or PREVIOUS_PILOT_FIELDS.get(previous.get("algorithm"))
     record = {"sha256": previous_sha, "commit": commit, "status": previous.get("status"),
@@ -1375,7 +1403,7 @@ def previous_pilot_record(config, previous, previous_sha, commit, outputs, pilot
         for entry, before in zip(revisited, flagged, strict=True):
             entry["previousR"] = before["r"]
             entry["stillHole"] = entry["h3"] in set(hole_cells)
-            entry["measuredDark"] = entry["h3"] in set(measured_dark)
+            entry["verifiedDark"] = entry["h3"] in set(verified_dark)
         zones = Counter(int(zones_for(np.asarray([e["r"]], dtype=np.float32), config.edges32)[0]) if e["storedInRelease"] else 1
                         for e in revisited)
         record["revisitedHoles"] = {
@@ -1384,7 +1412,7 @@ def previous_pilot_record(config, previous, previous_sha, commit, outputs, pilot
             "count": len(revisited), "nowStored": sum(e["storedInRelease"] for e in revisited),
             "stillAbsent": sum(not e["storedInRelease"] for e in revisited),
             "stillHoles": sum(e["stillHole"] for e in revisited),
-            "measuredDark": sum(e["measuredDark"] for e in revisited),
+            "verifiedDark": sum(e["verifiedDark"] for e in revisited),
             "zones": {str(z): zones[z] for z in sorted(zones)},
             "rRange": [min(e["r"] for e in revisited), max(e["r"] for e in revisited)],
             "cells": revisited,
@@ -1447,7 +1475,7 @@ def pilot(config, workers, tiles=None, out=EVIDENCE / "build-pilot.json", keep=F
     checks = check_release(base / "pilot-serial.bin", config, tiles=tiles, evaluate=True, audit=400, hole_cells=True)
     check_seconds = time.perf_counter() - started
     hole_cells = checks.pop("holeCells")
-    measured_dark = checks.pop("measuredDarkCells")
+    verified_dark = checks.pop("verifiedDarkCells")
     injected = injected_hole_check(config, base / "pilot-serial.bin", base / "pilot-injected-hole.bin")
 
     evaluation = json.loads(FALLBACK.read_text())
@@ -1478,7 +1506,7 @@ def pilot(config, workers, tiles=None, out=EVIDENCE / "build-pilot.json", keep=F
     document = {
         "status": "pilot-passed" if identical and checks["ok"] and identical_stations == len(values) and
         sorted(resumed["built"]) == expected_rebuild and all(p["matches"] for p in in_pilot) and
-        not injected["holesPassed"] and not injected["measuredDark"] else "pilot-failed",
+        not injected["holesPassed"] and not injected["verifiedDark"] else "pilot-failed",
         **pilot_identity(config, FALLBACK, evaluation), "createdOn": date.today().isoformat(),
         "tiles": {"sizeCoarseCells": config.tile, "count": planning["tiles"], "pilot": tiles,
                   "sites": {name: {"label": s[0], "lat": s[1], "lon": s[2], "tile": s[3]} for name, s in sites.items()},
@@ -1496,7 +1524,7 @@ def pilot(config, workers, tiles=None, out=EVIDENCE / "build-pilot.json", keep=F
                        "onlyInvalidRepeated": sorted(resumed["built"]) == expected_rebuild, "wallSeconds": resume_wall}},
         "checks": {name: {k: v for k, v in check.items()} for name, check in checks["checks"].items()} | {"ok": checks["ok"]},
         "histogram": checks["histogram"],
-        "measuredDarkCells": measured_dark,
+        "verifiedDarkCells": verified_dark,
         "injectedHole": injected,
         "checkSourceSha256": release_checks_sha256(),
         "stationParity": {"stations": len(values), "float32Identical": int(identical_stations),
@@ -1509,7 +1537,7 @@ def pilot(config, workers, tiles=None, out=EVIDENCE / "build-pilot.json", keep=F
     shipped = shipped_records()
     if previous is not None:
         document["previousPilot"] = previous_pilot_record(config, previous, previous_sha, previous_commit, outputs,
-                                                          pilot_records, hole_cells, measured_dark["cells"])
+                                                          pilot_records, hole_cells, verified_dark["cells"])
     if hole_cells:
         diagnosis = cell_components(config, [int(c, 16) for c in hole_cells], pilot_records, shipped)
         document["holesDiagnosis"] = {
@@ -1531,8 +1559,8 @@ def pilot(config, workers, tiles=None, out=EVIDENCE / "build-pilot.json", keep=F
         (f"station parity {identical_stations} of {len(values)} float32-identical", identical_stations == len(values)),
         ("a station inside the pilot tiles differs from the evaluation's stored status or values",
          all(p["matches"] for p in in_pilot)),
-        ("an injected hole with a lit footprint passed the holes check or was classified measured dark",
-         not injected["holesPassed"] and not injected["measuredDark"])) if not ok]
+        ("an injected hole with a lit footprint passed the holes check or was verified as dark",
+         not injected["holesPassed"] and not injected["verifiedDark"])) if not ok]
     if failed or pilot_failures:
         detail = []
         if "holes" in failed:
@@ -1669,15 +1697,16 @@ def publish(config, run, release_id, checks_report, pilot_sha256, extra=None):
     profile = config.profile
     atmosphere = json.loads((EVIDENCE / "reference-atmosphere.json").read_text())
     checks_record = dict(checks_report)
-    dark = checks_record.get("measuredDarkCells")
-    if dark is not None and dark["count"] > MEASURED_DARK_INLINE:
-        # Owner ruling 2026-12-10: the manifest records the measured dark count and the cell list under checks;
-        # a large list goes to a committed file named by its path and SHA-256.
-        listing = EVIDENCE / "releases" / "measured-dark" / f"{release_id}.json"
+    dark = checks_record.get("verifiedDarkCells")
+    if dark is not None:
+        # Owner ruling 2026-12-10 ("Verify independently, then publish"): the manifest records under checks the
+        # verified dark count, the lit-footprint count and the per-cell list file with its SHA-256.
+        listing = EVIDENCE / "releases" / "verified-dark" / f"{release_id}.json"
         listing.parent.mkdir(parents=True, exist_ok=True)
-        listing.write_text(json.dumps({"releaseId": release_id, **dark}, indent=2, default=_json_default) + "\n")
-        checks_record["measuredDarkCells"] = {
-            "count": dark["count"], "rule": dark["rule"],
+        listing.write_text(json.dumps({"releaseId": release_id, **dark}, indent=1, default=_json_default) + "\n")
+        checks_record["verifiedDarkCells"] = {
+            "count": dark["count"], "rule": dark["rule"], "litFootprint": dark["litFootprint"],
+            "zeroFootprint": dark["zeroFootprint"], "noPixelCentre": dark["noPixelCentre"],
             "listPath": str(listing.relative_to(ROOT)) if listing.is_relative_to(ROOT) else str(listing),
             "listSha256": sha256_file(listing)}
     manifest = {
