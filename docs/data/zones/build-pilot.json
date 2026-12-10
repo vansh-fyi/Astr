@@ -59,11 +59,11 @@
         "candidates": 18191,
         "records": 8887,
         "bytes": 177740,
-        "seconds": 0.5529978330014274,
-        "fieldSeconds": 0.06566341704456136,
+        "seconds": 0.5641321250004694,
+        "fieldSeconds": 0.06271454197121784,
         "nearFieldCells": 18191,
-        "nearFieldSeconds": 0.30743333301506937,
-        "peakRssBytes": 200245248,
+        "nearFieldSeconds": 0.3153104999801144,
+        "peakRssBytes": 200638464,
         "sha256": "f489a58a4b45d7a88bb76c8ec377c86e9f0b4f4f7a2e0ead246ed1334c3c31ce"
       },
       "t006-021": {
@@ -71,11 +71,11 @@
         "candidates": 227960,
         "records": 170741,
         "bytes": 3414820,
-        "seconds": 5.732484625012148,
-        "fieldSeconds": 0.07557095895754173,
+        "seconds": 5.709354207967408,
+        "fieldSeconds": 0.07715741702122614,
         "nearFieldCells": 227960,
-        "nearFieldSeconds": 3.887594458006788,
-        "peakRssBytes": 350568448,
+        "nearFieldSeconds": 3.812051041983068,
+        "peakRssBytes": 366673920,
         "sha256": "459f6a75377208df5238be58f009d0b6f60b4e9ba59258525915c845554bf52c"
       },
       "t018-071": {
@@ -83,11 +83,11 @@
         "candidates": 21340,
         "records": 5164,
         "bytes": 103280,
-        "seconds": 0.5565398340113461,
-        "fieldSeconds": 0.062024875020142645,
+        "seconds": 0.5588330420432612,
+        "fieldSeconds": 0.06027179100783542,
         "nearFieldCells": 21340,
-        "nearFieldSeconds": 0.3524489580304362,
-        "peakRssBytes": 193052672,
+        "nearFieldSeconds": 0.35287070798221976,
+        "peakRssBytes": 193216512,
         "sha256": "d7a3829a63ca3ed629987162bc635c5f29bb3924ab0440983cc2752cd9bb8221"
       },
       "t020-062": {
@@ -95,11 +95,11 @@
         "candidates": 4314,
         "records": 196,
         "bytes": 3920,
-        "seconds": 0.1788971670321189,
-        "fieldSeconds": 0.06463016697671264,
+        "seconds": 0.1808987919939682,
+        "fieldSeconds": 0.06730962498113513,
         "nearFieldCells": 4314,
-        "nearFieldSeconds": 0.07357687497278675,
-        "peakRssBytes": 185466880,
+        "nearFieldSeconds": 0.07184991700341925,
+        "peakRssBytes": 185581568,
         "sha256": "f70760b1ef6dd51d6c8e78c862b10d0a13b797071e23e71426a840e2ad7ba41e"
       }
     }
@@ -131,12 +131,12 @@
     },
     "serial": {
       "workers": 1,
-      "wallSeconds": 8.767410916043445,
+      "wallSeconds": 8.804585833044257,
       "processPerTile": true
     },
     "parallel": {
       "workers": 4,
-      "wallSeconds": 6.373123415978625
+      "wallSeconds": 6.3238065839977935
     },
     "interruptedResume": {
       "method": "subprocess build SIGKILLed (whole process group) once two checkpoints were published; one surviving shard then had a byte appended; resume in-process",
@@ -144,26 +144,25 @@
       "statesAfterKill": {
         "t000-040": "valid",
         "t006-021": "missing",
-        "t018-071": "missing",
+        "t018-071": "valid",
         "t020-062": "valid"
       },
       "leftoverScratchFiles": [],
       "corruptedShard": "t000-040",
       "rebuilt": [
         "t000-040",
-        "t006-021",
-        "t018-071"
+        "t006-021"
       ],
       "reused": [
+        "t018-071",
         "t020-062"
       ],
       "expectedRebuild": [
         "t000-040",
-        "t006-021",
-        "t018-071"
+        "t006-021"
       ],
       "onlyInvalidRepeated": true,
-      "wallSeconds": 6.261172500031535
+      "wallSeconds": 6.3023089580237865
     }
   },
   "checks": {
@@ -424,7 +423,7 @@
     "holesPassed": false,
     "holesCount": 1
   },
-  "checkSourceSha256": "aedfdfdce3cb6f346a583e7dc1c726cdd07f5a15552dac324b6f92388a13ee51",
+  "checkSourceSha256": "c816d60db87bd13eb991da031621b80ed57cf6f200ad1ca9988327bb57c50a4a",
   "stationParity": {
     "stations": 167,
     "float32Identical": 167,
@@ -447,32 +446,32 @@
   "resources": {
     "nearField": {
       "cells": 271805,
-      "seconds": 4.62105362402508,
-      "secondsPerCell": 1.7001356207667558e-05,
-      "shareOfTileSeconds": 0.6581835400581166,
-      "tileSeconds": 7.0209194590570405,
-      "globalSerialSeconds": 965.9933397022131,
-      "globalWallSecondsAtRecommended": 468.1271610580809,
+      "seconds": 4.552082166948821,
+      "secondsPerCell": 1.674760275546374e-05,
+      "shareOfTileSeconds": 0.6490718039208985,
+      "tileSeconds": 7.013218167005107,
+      "globalSerialSeconds": 962.4600191022836,
+      "globalWallSecondsAtRecommended": 460.8515850752015,
       "method": "time.perf_counter around legacy_near_fields in each measured tile (serial run, one process per tile), summed; the global figures apply the measured share to the global estimates, which already include it"
     },
     "machine": {
       "cpus": 8,
       "memoryBytes": 17179869184
     },
-    "perTilePeakRssBytes": 350568448,
-    "perTileFixedSeconds": 0.1788971670321189,
+    "perTilePeakRssBytes": 366673920,
+    "perTileFixedSeconds": 0.1808987919939682,
     "secondsPerLiveBlock": {
-      "median": 0.00041162326640403817,
+      "median": 0.00041575966096889466,
       "min": 0.0,
-      "max": 0.0006843607465163313
+      "max": 0.00068126376044035
     },
-    "parallelEfficiency": 0.34392127469483363,
-    "measuredSpeedup": 1.3756850987793345,
+    "parallelEfficiency": 0.3480730204226993,
+    "measuredSpeedup": 1.392292081690797,
     "workers": {
       "recommended": 6,
       "safetyMargin": "workers x per-tile peak RSS <= 50% of RAM; two cores left free",
-      "maxRamBytes": 2103410688,
-      "concurrentPeakRssBytes": 2103410688
+      "maxRamBytes": 2200043520,
+      "concurrentPeakRssBytes": 2200043520
     },
     "global": {
       "tiles": 2016,
@@ -481,17 +480,17 @@
       "estimatedRecords": 48357495,
       "estimatedReleaseBytes": 967149916,
       "serialSeconds": {
-        "estimate": 1467.6655991988455,
-        "low": 360.6566887367517,
-        "high": 2201.1586870383635
+        "estimate": 1482.8251871183998,
+        "low": 364.69196465983987,
+        "high": 2196.8650091303457
       },
       "wallSecondsAtRecommended": {
-        "estimate": 711.2410635743731,
-        "low": 174.77676592158463,
-        "high": 1066.6969686553432
+        "estimate": 710.0163376244346,
+        "low": 174.624261415492,
+        "high": 1051.9176917066027
       },
-      "mergeSeconds": 5.341377427187349,
-      "checkSecondsEstimate": 1080.383585800555,
+      "mergeSeconds": 7.058201544679632,
+      "checkSecondsEstimate": 785.587521035452,
       "scratchBytes": {
         "shards": 967149916,
         "mergeTemporary": 967149916,
@@ -500,12 +499,12 @@
         "note": "shards are kept until the merged file passes check_release, so the peak holds both"
       }
     },
-    "planningSeconds": 41.43025716696866
+    "planningSeconds": 40.875688250001986
   },
   "disk": {
-    "freeBeforeBytes": 14685319168,
-    "freeAfterBytes": 14661451776,
-    "pilotScratchBytes": 22221052
+    "freeBeforeBytes": 12295712768,
+    "freeAfterBytes": 12272934912,
+    "pilotScratchBytes": 22221059
   },
   "notRun": [
     "global shard generation",
@@ -514,13 +513,13 @@
     "upload"
   ],
   "previousPilot": {
-    "sha256": "64358d96bf9ad0ae2d9c2f8f86d154347bcba26f446d91b9e4cb16af2fbfb674",
-    "commit": "d16d69d448db7da82d24b4f02672b09a4bd298f8",
-    "status": "pilot-failed",
+    "sha256": "3c35c4efc7dedf8ac62f17be189468e5f814b70bf16e5f81ab090f9bf0231a69",
+    "commit": "b39cbe4d68906120aeb4f8d830b481616bb600c5",
+    "status": "pilot-passed",
     "fingerprint": "e0b289f455d35659019e958a2b3c1bc8370aca6377a090423494400abdb33e07",
     "algorithm": "astr-release-builder-3",
     "field": "legacy-scatter-footprint-nearfield-v3",
-    "holes": 10,
+    "holes": 0,
     "histogram": {
       "1": 0,
       "2": 40858,
@@ -539,223 +538,6 @@
       "pilotRecordRatio": 1.0,
       "estimatedRecords": 48357495,
       "note": "the budget's own estimate uses the planning pass's 3 x 3 dilated live blocks and is the conservative bound"
-    },
-    "revisitedHoles": {
-      "method": "the previous pilot's flagged cells evaluated by the station path on this pilot's field (including the near-field term) and looked up in this pilot's release",
-      "count": 10,
-      "nowStored": 0,
-      "stillAbsent": 10,
-      "stillHoles": 0,
-      "measuredDark": 10,
-      "zones": {
-        "1": 10
-      },
-      "rRange": [
-        0.21733590960502625,
-        0.31516408920288086
-      ],
-      "cells": [
-        {
-          "h3": "8801200c85fffff",
-          "lat": 70.8546,
-          "lon": 24.3601,
-          "centreDirect": 0.0,
-          "footprintDirect": 0.0,
-          "pixelsInCell": 7,
-          "maxPixelInCell": 0.0,
-          "scatter": 0.17783999227956834,
-          "nearField": 0.02840174595716509,
-          "radiance": 0.20624174177646637,
-          "r": 0.2647034227848053,
-          "storedBySparseEdge": false,
-          "storedNeighbours": 5,
-          "minNeighbourR": 1.157204270362854,
-          "storedInRelease": false,
-          "previousR": 0.2647034227848053,
-          "stillHole": false,
-          "measuredDark": true
-        },
-        {
-          "h3": "8801200eb7fffff",
-          "lat": 70.8382,
-          "lon": 24.2798,
-          "centreDirect": 0.0,
-          "footprintDirect": 0.0,
-          "pixelsInCell": 6,
-          "maxPixelInCell": 0.0,
-          "scatter": 0.1694016517069037,
-          "nearField": 0.05264390338709332,
-          "radiance": 0.22204555571079254,
-          "r": 0.28387966752052307,
-          "storedBySparseEdge": false,
-          "storedNeighbours": 5,
-          "minNeighbourR": 1.384495496749878,
-          "storedInRelease": false,
-          "previousR": 0.28387966752052307,
-          "stillHole": false,
-          "measuredDark": true
-        },
-        {
-          "h3": "8801255163fffff",
-          "lat": 70.286,
-          "lon": 22.8455,
-          "centreDirect": 0.0,
-          "footprintDirect": 0.0,
-          "pixelsInCell": 9,
-          "maxPixelInCell": 0.0,
-          "scatter": 0.14505197550121882,
-          "nearField": 0.02263603246898614,
-          "radiance": 0.1676880121231079,
-          "r": 0.21733590960502625,
-          "storedBySparseEdge": false,
-          "storedNeighbours": 6,
-          "minNeighbourR": 0.9133058190345764,
-          "storedInRelease": false,
-          "previousR": 0.21733590960502625,
-          "stillHole": false,
-          "measuredDark": true
-        },
-        {
-          "h3": "8801258f27fffff",
-          "lat": 70.2403,
-          "lon": 21.312,
-          "centreDirect": 0.0,
-          "footprintDirect": 0.0,
-          "pixelsInCell": 8,
-          "maxPixelInCell": 0.0,
-          "scatter": 0.16170875434957271,
-          "nearField": 0.04275266826439808,
-          "radiance": 0.20446142554283142,
-          "r": 0.26253464818000793,
-          "storedBySparseEdge": false,
-          "storedNeighbours": 6,
-          "minNeighbourR": 1.0332289934158325,
-          "storedInRelease": false,
-          "previousR": 0.26253464818000793,
-          "stillHole": false,
-          "measuredDark": true
-        },
-        {
-          "h3": "880125c415fffff",
-          "lat": 70.2346,
-          "lon": 21.8533,
-          "centreDirect": 0.0,
-          "footprintDirect": 0.0,
-          "pixelsInCell": 7,
-          "maxPixelInCell": 0.0,
-          "scatter": 0.1531425200318255,
-          "nearField": 0.015286490564664804,
-          "radiance": 0.16842901706695557,
-          "r": 0.2182544320821762,
-          "storedBySparseEdge": false,
-          "storedNeighbours": 5,
-          "minNeighbourR": 0.7787731885910034,
-          "storedInRelease": false,
-          "previousR": 0.2182544320821762,
-          "stillHole": false,
-          "measuredDark": true
-        },
-        {
-          "h3": "880125c947fffff",
-          "lat": 70.1553,
-          "lon": 22.7583,
-          "centreDirect": 0.0,
-          "footprintDirect": 0.0,
-          "pixelsInCell": 8,
-          "maxPixelInCell": 0.0,
-          "scatter": 0.14136151189772972,
-          "nearField": 0.0709924138874565,
-          "radiance": 0.2123539298772812,
-          "r": 0.27213603258132935,
-          "storedBySparseEdge": false,
-          "storedNeighbours": 5,
-          "minNeighbourR": 1.1999222040176392,
-          "storedInRelease": false,
-          "previousR": 0.27213603258132935,
-          "stillHole": false,
-          "measuredDark": true
-        },
-        {
-          "h3": "8808e926ddfffff",
-          "lat": 70.0215,
-          "lon": 21.6393,
-          "centreDirect": 0.0,
-          "footprintDirect": 0.0,
-          "pixelsInCell": 7,
-          "maxPixelInCell": 0.0,
-          "scatter": 0.19092057134886892,
-          "nearField": 0.051797167003589537,
-          "radiance": 0.24271774291992188,
-          "r": 0.30876171588897705,
-          "storedBySparseEdge": false,
-          "storedNeighbours": 6,
-          "minNeighbourR": 0.7336690425872803,
-          "storedInRelease": false,
-          "previousR": 0.30876171588897705,
-          "stillHole": false,
-          "measuredDark": true
-        },
-        {
-          "h3": "882a36c5bdfffff",
-          "lat": 43.8756,
-          "lon": -71.6217,
-          "centreDirect": 0.0,
-          "footprintDirect": 0.0,
-          "pixelsInCell": 5,
-          "maxPixelInCell": 0.0,
-          "scatter": 0.16662300617146067,
-          "nearField": 0.03835161482921405,
-          "radiance": 0.20497462153434753,
-          "r": 0.26315999031066895,
-          "storedBySparseEdge": false,
-          "storedNeighbours": 5,
-          "minNeighbourR": 0.6932318210601807,
-          "storedInRelease": false,
-          "previousR": 0.26315999031066895,
-          "stillHole": false,
-          "measuredDark": true
-        },
-        {
-          "h3": "882b8d0f4dfffff",
-          "lat": 43.5896,
-          "lon": -73.215,
-          "centreDirect": 0.0,
-          "footprintDirect": 0.0,
-          "pixelsInCell": 4,
-          "maxPixelInCell": 0.0,
-          "scatter": 0.23168959433099315,
-          "nearField": 0.016377415504601686,
-          "radiance": 0.2480670064687729,
-          "r": 0.31516408920288086,
-          "storedBySparseEdge": false,
-          "storedNeighbours": 5,
-          "minNeighbourR": 0.6722708344459534,
-          "storedInRelease": false,
-          "previousR": 0.31516408920288086,
-          "stillHole": false,
-          "measuredDark": true
-        },
-        {
-          "h3": "882baba60bfffff",
-          "lat": 44.3639,
-          "lon": -71.5698,
-          "centreDirect": 0.0,
-          "footprintDirect": 0.0,
-          "pixelsInCell": 5,
-          "maxPixelInCell": 0.0,
-          "scatter": 0.16825382598143773,
-          "nearField": 0.03311719989757194,
-          "radiance": 0.20137102901935577,
-          "r": 0.2587657570838928,
-          "storedBySparseEdge": false,
-          "storedNeighbours": 6,
-          "minNeighbourR": 0.8839579224586487,
-          "storedInRelease": false,
-          "previousR": 0.2587657570838928,
-          "stillHole": false,
-          "measuredDark": true
-        }
-      ]
     }
   }
 }
