@@ -1073,9 +1073,9 @@ def plan(config, out_path=None):
 
     started = time.perf_counter()
     grid, blockmax, coarse = global_block_maximum(config)
-    # The production scatter does not depend on the near-field rule (production_scatter keys its cache on the
-    # v1 recipe, which has no near field).
-    scatter = production_scatter(dataclasses.replace(config.recipe, near="none"))
+    # The production scatter depends on neither the direct-term nor the near-field rule: production_scatter keys
+    # its per-raster cache on the v1 recipe (centre pixel, no near field) and reads only the configured raster.
+    scatter = production_scatter(config.recipe, config.raster)
     live = planning_live(config, grid, blockmax, coarse, scatter)
     tiles = plan_tiles(grid, config.tile)
     per_tile = {t.id: int(live[t.cy0:t.cy1, t.cx0:t.cx1].sum()) for t in tiles}

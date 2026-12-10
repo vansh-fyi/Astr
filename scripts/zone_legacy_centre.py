@@ -16,7 +16,7 @@ from scipy.signal import fftconvolve
 
 import astr_zone
 from calibrate_zones import EVIDENCE, REGIONS, checked_records, json_file, read_stations, require_committed_prereg
-from zone_profiles import TILED
+from zone_profiles import vnl_source
 from zone_release_format import sha256_file
 from zone_validation import evaluate_station, group_metrics, legacy_ratio
 
@@ -55,27 +55,38 @@ def sample_centre(raster, cell, kernel):
 
 
 def sample_group(work):
-    cells, parameters = work
+    """Centre values for (cells, parameters, raster path); the raster is the one named in the work item."""
+    cells, parameters, raster_path = work
     kernel = legacy_kernel(parameters)
-    with rasterio.Env(GDAL_CACHEMAX=32 * 1024**2), rasterio.open(TILED) as raster:
+    with rasterio.Env(GDAL_CACHEMAX=32 * 1024**2), rasterio.open(raster_path) as raster:
         return [(cell, sample_centre(raster, cell, kernel)) for cell in cells]
 
 
-def sample(cells, parameters, workers):
+def sample(cells, parameters, workers, raster_path):
     groups = [cells[i::workers] for i in range(workers)]
     if workers == 1:
-        return dict(sample_group((groups[0], parameters)))
+        return dict(sample_group((groups[0], parameters, raster_path)))
     with ProcessPoolExecutor(max_workers=workers) as pool:
-        return dict(row for group in pool.map(sample_group, [(cells, parameters) for cells in groups]) for row in group)
+        work = [(cells, parameters, raster_path) for cells in groups]
+        return dict(row for group in pool.map(sample_group, work) for row in group)
 
 
-def compare(report, workers):
+def selected_raster(report):
+    """The tiled raster registered for the report's gz hash (zone_profiles.vnl_source), checked against the
+    report's derivedRasterSha256. Owner decision 2026-12-10: no other raster is read."""
+    tiled = vnl_source(report["inputHashes"]["vnlGzipSha256"])["tiled"]
+    if sha256_file(tiled) != report["derivedRasterSha256"]:
+        raise ValueError("The registry-selected tiled raster differs from the report's derivedRasterSha256")
+    return tiled
+
+
+def compare(report, workers, raster_path):
     cells = sorted(set(report["heldOut"]["overall"]["stations"]))
     expected = set(cells)
     stations = [s for s in read_stations(json_file(REGIONS), checked_records()) if s["h3"] in expected]
     parameters = report["adoption"]["parameters"]
     before = monotonic()
-    centre = sample(cells, parameters, workers)
+    centre = sample(cells, parameters, workers, raster_path)
     duration = monotonic() - before
     uncut = []
     sparse = []
@@ -112,11 +123,15 @@ def main():
     parser.add_argument("--workers", type=int, choices=(1, 2, 3, 4), default=1)
     options = parser.parse_args()
     report = json_file(EVIDENCE / "calibration-report.json")
-    if report["preregistrationCommit"] != require_committed_prereg() or sha256_file(TILED) != report["derivedRasterSha256"]:
-        parser.error("The calibration report or derived raster changed")
+    if report["preregistrationCommit"] != require_committed_prereg():
+        parser.error("The calibration report and the committed preregistration disagree")
+    try:
+        raster_path = selected_raster(report)
+    except ValueError as error:
+        parser.error(str(error))
     if report["adoption"]["chain"] != "legacy-ladder":
         parser.error("This diagnostic requires the legacy-ladder fallback")
-    print(json.dumps(compare(report, options.workers), indent=2))
+    print(json.dumps(compare(report, options.workers, raster_path), indent=2))
 
 
 if __name__ == "__main__":

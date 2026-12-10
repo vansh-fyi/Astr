@@ -1,129 +1,211 @@
 #!/usr/bin/env python3
-"""Re-measure the legacy-ladder fallback on the field the release builder produces.
+"""Measure the legacy-ladder release field on the 2025 input (version 3, the only mode).
 
-The calibration report (14-14) measured the legacy fallback on the shipped release, whose radiance
-is the MAX of direct plus scatter over the pixel centres that fell in each cell. The release
-builder (14-15) evaluates the same scatter recipe at the H3 cell centre and stores float32 r
-only when it reaches the sparse edge. This script scores that field on the same held-out stations,
-groups and metrics, and splits the change from the shipped field into ordered steps:
+The calibration report (plan 14-23, VNL 2025, preregistration version 2) did not adopt the calibrated
+chain, so the release ships the legacy-ladder fallback with measured limits (D-04). The release field is
+recipe legacy-scatter-footprint-nearfield-v3 (zone_legacy_recipe): the footprint-mean direct term D, the
+production scatter S and the near-field term N at the H3 res-8 centre, E = float32(D) + float32(max(S + N, 0)),
+stored as float32 r only when r reaches float32(edge0). This script scores that field on the calibration
+report's held-out stations (130) and all scored stations (167), with the same resolution-4 groups, strata,
+bootstrap seed and metrics, and splits the change from the shipped field into the preregistered steps:
 
-  F0 shipped          stored radiance of the legacy release (absent cell = 0)
-  F1 implementation   production recipe re-run here: float32 global FFT scatter, MAX over the
-                      pixel centres in the cell, production insertion filter (E >= 0.25)
-  F2 centre sampling  the same production arrays read at the centre's native pixel
-  F3 numerics         the builder recipe at the centre (direct float64 scatter, periodic longitude)
-  F4 quantization     r rounded to float32 as stored
-  F5 sparse omission  r below float32(edge0) is not stored and scores as r = 0 (the release field)
+  F0 shipped          stored radiance of the legacy release, as recorded (absent cell = 0)
+  F1 implementation   not run
+  F2 centreSampling   production arrays (float32 global FFT scatter on 2025, centre-pixel direct) at the
+                      native pixel holding the H3 centre
+  F3 numerics         builder recipe with the centre-pixel direct term and no near field; r unrounded
+  F4 footprint        the direct term becomes the footprint mean; no near field; r unrounded
+  F5 inputYear        not run
+  F6 nearField        the own-block near-field term is added (the release recipe); r unrounded
+  F7 quantization     r rounded to float32 as stored
+  F8 sparseOmission   r below float32(edge0) is not stored and scores as r = 0 (the release field)
 
-Version 2 (--direct footprint-mean, the default) measures the revised release field, whose direct
-term is the area-weighted mean over the pixel centres in the cell (zone_legacy_recipe.FOOTPRINT_RULE),
-and inserts that step after F3:
+Owner decision 2026-12-10, "Drop the 2024 map entirely": no step opens, hashes, compares against or
+recomputes from the 2024 VNL raster or its tiled derivative. The raster is selected only through
+zone_profiles.vnl_source(calibration-report inputHashes.vnlGzipSha256). F1 (separating the
+re-implementation from the shipped field needs the shipped field's own input) and F5 (the input-year
+change) therefore cannot be measured; they are recorded as not run, and the artifact's
+preregistrationDeviation block quotes the preregistration's measurement text. Preregistration version 2
+is not changed.
 
-  F3 numerics         builder recipe with the centre-pixel direct term
-  F4 footprint        the direct term becomes the footprint mean (scatter unchanged)
-  F5 quantization     r rounded to float32 as stored
-  F6 sparse omission  the release field
+The earlier versions cannot be regenerated any more, because both were measured on the 2024 input:
+version 1 (centre-pixel direct term, docs/data/zones/fallback-centre-evaluation.json) and version 2
+(footprint-mean direct term, docs/data/zones/fallback-footprint-evaluation.json). Their modes were removed;
+the committed artifacts stay byte-unchanged and are cited by SHA-256.
 
-Run: scripts/.venv/bin/python scripts/zone_fallback_evaluation.py [--direct footprint-mean|centre-pixel] [--check]
-Writes docs/data/zones/fallback-footprint-evaluation.json (version 2). --direct centre-pixel
-regenerates the version 1 artifact docs/data/zones/fallback-centre-evaluation.json, which is kept
-unchanged for audit. Neither run modifies the calibration report or the preregistration; both are
-verified by hash and commit first.
+Run: scripts/.venv/bin/python scripts/zone_fallback_evaluation.py [--check]
+Writes docs/data/zones/fallback-nearfield-evaluation.json. --check regenerates and compares with the
+committed file, ignoring only createdOn. Neither run modifies the calibration report, the
+preregistration or the version 1 and version 2 artifacts; all are verified by hash first.
 """
 
 import argparse
-import dataclasses
 from collections import defaultdict
+import dataclasses
 from datetime import date
 from hashlib import sha256
 import json
-from pathlib import Path
 
 import h3
 import numpy as np
 import rasterio
-from rasterio.transform import xy
 from rasterio.windows import Window
 from scipy.signal import fftconvolve
 
 import astr_zone
 from calibrate_zones import (
-    EVIDENCE, REGIONS, CalibrationError, checked_records, json_file, read_stations,
+    EVIDENCE, PREREG, REGIONS, CalibrationError, checked_records, json_file, read_stations,
     require_committed, require_committed_prereg,
 )
 from zone_legacy_recipe import (
-    FOOTPRINT_RULE, Grid, Recipe, ratio64, station_field, station_footprint, threshold_radiance, window_crosses_antimeridian,
+    NEAR_FIELD_RULE, Grid, Recipe, combine, ratio64, station_field, station_footprint, station_near_field,
+    station_scatter, threshold_radiance, window_crosses_antimeridian,
 )
-from zone_profiles import TILED, VNL
-from zone_reference_locations import RELEASE, RELEASE_SHA, stored
+from zone_profiles import ROOT, verify_source, vnl_source
+from zone_reference_locations import RELEASE_SHA
 from zone_release_format import load_profile, sha256_file
 from zone_validation import evaluate_station, group_metrics, grouped_interval, paired_transforms
 
 REPORT = EVIDENCE / "calibration-report.json"
-OUTPUT = EVIDENCE / "fallback-footprint-evaluation.json"
+# The committed 2025 calibration report (plan 14-23, preregistration version 2).
+CALIBRATION_REPORT_SHA256 = "752a98deb87eb07cfa74e324654d3a76cfc7ffdf6ef621750223395514527512"
+OUTPUT = EVIDENCE / "fallback-nearfield-evaluation.json"
+# Version 1 (centre-pixel direct term) and version 2 (footprint-mean direct term): cited by hash only.
 CENTRE_OUTPUT = EVIDENCE / "fallback-centre-evaluation.json"
 CENTRE_SHA256 = "56a4a1ebe5f0f9622688c42ab3420228605ac474b6d6ee9e412a8a7b87d721b1"
-CALIBRATION_REPORT_SHA256 = "651fcb5d03458c84e8b4c444c50b16c9ff9bd79c686478b77cb6e6cfff1163d6"
-PREFLIGHT_COMMIT = "8582c04e99a44d4fac1ab482c4daf6cdcbfe2418"
-PRODUCTION_SCATTER = Path(TILED).parent.parent / "calibration/production-scatter.npy"
-PRODUCTION_INSERT = 0.25
+FOOTPRINT_OUTPUT = EVIDENCE / "fallback-footprint-evaluation.json"
+FOOTPRINT_SHA256 = "e14ae4d61fa103d9c4ce4c0d0be5ecc456a3f5c53568b8b078e7a4674c7685fc"
+FOOTPRINT_STATION_VALUES_SHA256 = "22e122cda7eac1a263ef8099510c00cd0c5e3c1158c7ddbcac6c3c2d5bf81b3f"
+# One production-scatter cache per raster: production-scatter-<first 16 hex of the raster SHA-256>.npy.
+SCATTER_DIR = ROOT / "data/zones/calibration"
+CHAIN = "legacy-ladder"
+PREREG_VERSION = 2
 METRICS = ("bias", "mae", "rmse", "exact", "withinOne")
-STEPS = (
-    ("F0", "shipped", "Shipped legacy release radiance (MAX over pixel centres in the cell, as served)."),
-    ("F1", "implementation", "Production recipe re-run here: float32 global FFT scatter, MAX over pixel centres in the cell, production insertion filter E >= 0.25."),
-    ("F2", "centreSampling", "Same production arrays read at the native pixel holding the H3 centre."),
-    ("F3", "numerics", "Builder recipe at the centre: direct float64 scatter, periodic longitude, float32 radiance; r unrounded."),
-    ("F4", "quantization", "r rounded to float32 as stored in ASTR v2."),
-    ("F5", "sparseOmission", "Cells with float32 r below float32(0.32) are not stored and score as r = 0. This is the release field."),
+
+NOT_RUN_REASON = "not run: owner removed the 2024 input on 2026-12-10"
+OWNER_DECISION = {"date": "2026-12-10", "statement": "Drop the 2024 map entirely",
+                  "recordedAs": "Record F5 as not run"}
+PRIOR_STATUS = "cited by hash, not recomputed: the owner removed the input they were measured on (2026-12-10)"
+CHANGE_FROM_SHIPPED_INCLUDES = ["implementation", "inputYear", "centreSampling"]
+STEPS_V3 = (
+    {"step": "F0", "name": "shipped",
+     "description": "Shipped legacy release radiance as recorded (MAX over pixel centres in the cell, as served; absent cell = 0)."},
+    {"step": "F1", "name": "implementation",
+     "description": ("Production recipe re-run against the shipped field. Separating the re-implementation from the shipped "
+                     "field needs the shipped field's own input."),
+     "status": "notRun", "reason": NOT_RUN_REASON},
+    {"step": "F2", "name": "centreSampling",
+     "description": ("Production arrays on the 2025 input (float32 global FFT scatter, centre-pixel direct term) read at the "
+                     "native pixel holding the H3 centre.")},
+    {"step": "F3", "name": "numerics",
+     "description": ("Builder recipe with the centre-pixel direct term and no near field: direct float64 scatter, periodic "
+                     "longitude, float32 radiance; r unrounded.")},
+    {"step": "F4", "name": "footprint",
+     "description": ("Direct term becomes the area-weighted mean over the pixel centres in the cell (centre pixel when the cell "
+                     "holds none); scatter unchanged; no near field; float32 radiance; r unrounded.")},
+    {"step": "F5", "name": "inputYear",
+     "description": "Change of VNL input from 2024 to 2025, all else fixed.",
+     "status": "notRun", "reason": NOT_RUN_REASON},
+    {"step": "F6", "name": "nearField",
+     "description": ("The own-block near-field term N is added to the scatter (recipe legacy-scatter-footprint-nearfield-v3); "
+                     "float32 radiance; r unrounded.")},
+    {"step": "F7", "name": "quantization", "description": "r rounded to float32 as stored in ASTR v2."},
+    {"step": "F8", "name": "sparseOmission",
+     "description": "Cells with float32 r below float32(0.32) are not stored and score as r = 0. This is the release field."},
 )
-STEPS_V2 = (
-    ("F0", "shipped", "Shipped legacy release radiance (MAX over pixel centres in the cell, as served)."),
-    ("F1", "implementation", "Production recipe re-run here: float32 global FFT scatter, MAX over pixel centres in the cell, production insertion filter E >= 0.25."),
-    ("F2", "centreSampling", "Same production arrays read at the native pixel holding the H3 centre."),
-    ("F3", "numerics", "Builder recipe with the centre-pixel direct term: direct float64 scatter, periodic longitude, float32 radiance; r unrounded."),
-    ("F4", "footprint", "Direct term becomes the area-weighted mean over the pixel centres in the cell (centre pixel when the cell holds none); scatter unchanged; float32 radiance; r unrounded."),
-    ("F5", "quantization", "r rounded to float32 as stored in ASTR v2."),
-    ("F6", "sparseOmission", "Cells with float32 r below float32(0.32) are not stored and score as r = 0. This is the release field."),
-)
-MODES = {
-    "centre-pixel": {"output": CENTRE_OUTPUT, "steps": STEPS, "quantizedFrom": 4},
-    "footprint-mean": {"output": OUTPUT, "steps": STEPS_V2, "quantizedFrom": 5},
-}
+QUANTIZED_FROM = 7
+FINAL = STEPS_V3[-1]["step"]
+
+
+def measured(step_table=STEPS_V3):
+    return [row for row in step_table if row.get("status") != "notRun"]
+
+
+# Inputs ------------------------------------------------------------------------------------------------
+
+def select_raster(report, prereg):
+    """The registry-selected tiled raster for the report's gz hash: (path, SHA-256, registry record).
+
+    The gz is checked against its registry record (size, SHA-256); the tiled file's hash and its receipt's
+    derivedSha256 must equal the report's derivedRasterSha256 and the preregistration's inputs.vnlDerivedSha256."""
+    gz_sha = report["inputHashes"]["vnlGzipSha256"]
+    try:
+        record = verify_source(vnl_source(gz_sha))
+    except ValueError as error:
+        raise CalibrationError(f"VNL input {gz_sha} is unregistered or fails its registry record: {error}") from error
+    if prereg["inputs"]["vnlGzipSha256"] != gz_sha:
+        raise CalibrationError("Report inputHashes.vnlGzipSha256 differs from preregistration inputs.vnlGzipSha256")
+    tiled = record["tiled"]
+    tiled_sha = sha256_file(tiled)
+    receipt = json_file(tiled.with_suffix(".json"))
+    if receipt.get("sourceSha256") != gz_sha or receipt.get("derivedSha256") != tiled_sha:
+        raise CalibrationError("The tiled raster's receipt differs from the registry-selected gz or the tiled file")
+    if tiled_sha != report["derivedRasterSha256"]:
+        raise CalibrationError("Tiled raster differs from calibration-report derivedRasterSha256")
+    if tiled_sha != prereg["inputs"]["vnlDerivedSha256"]:
+        raise CalibrationError("Tiled raster differs from preregistration inputs.vnlDerivedSha256")
+    return tiled, tiled_sha, record
 
 
 def verify_inputs():
-    """Pinned inputs: report hash, committed preregistration, raster and release hashes."""
+    """Every pinned input of the version 3 measurement. Raises CalibrationError naming the first mismatch."""
     if sha256_file(REPORT) != CALIBRATION_REPORT_SHA256:
-        raise CalibrationError("calibration-report.json differs from the sealed 14-14 report")
+        raise CalibrationError("calibration-report.json differs from the committed 2025 report (CALIBRATION_REPORT_SHA256)")
     report = json_file(REPORT)
     commit = require_committed_prereg()
+    if report["preregistrationVersion"] != PREREG_VERSION:
+        raise CalibrationError(f"Report preregistrationVersion is {report['preregistrationVersion']!r}, not {PREREG_VERSION}")
     if report["preregistrationCommit"] != commit:
-        raise CalibrationError("Report and committed preregistration disagree")
-    if sha256_file(TILED) != report["derivedRasterSha256"]:
-        raise CalibrationError("Tiled VNL raster differs from the report's derived raster")
-    if sha256_file(VNL) != report["inputHashes"]["vnlGzipSha256"]:
-        raise CalibrationError("Compressed VNL raster differs from the preregistered input")
+        raise CalibrationError("Report preregistrationCommit differs from the committed preregistration")
+    prereg = json_file(PREREG)
+    if prereg["version"] != PREREG_VERSION:
+        raise CalibrationError(f"preregistration.json is version {prereg['version']!r}, not {PREREG_VERSION}")
+    raster, raster_sha, record = select_raster(report, prereg)
     adoption, scale = report["adoption"], report["scaleDecision"]
-    if adoption["chain"] != "legacy-ladder" or adoption["adopted"]:
-        raise CalibrationError("This re-measurement applies only to the legacy-ladder fallback")
+    if adoption["chain"] != CHAIN or adoption["adopted"]:
+        raise CalibrationError("This measurement applies only to the legacy-ladder fallback (adoption.chain)")
+    recipe_id = Recipe.from_parameters(adoption["parameters"], direct="footprint-mean", near="own-block").describe()["id"]
+    if prereg["fallbackRecipe"]["id"] != recipe_id or adoption.get("recipe") != recipe_id:
+        raise CalibrationError(f"preregistration fallbackRecipe.id or report adoption.recipe differs from {recipe_id}")
+    if sha256_file(CENTRE_OUTPUT) != CENTRE_SHA256:
+        raise CalibrationError("fallback-centre-evaluation.json (version 1) differs from CENTRE_SHA256")
+    if sha256_file(FOOTPRINT_OUTPUT) != FOOTPRINT_SHA256:
+        raise CalibrationError("fallback-footprint-evaluation.json (version 2) differs from FOOTPRINT_SHA256")
+    if json_file(FOOTPRINT_OUTPUT)["stationValues"]["sha256"] != FOOTPRINT_STATION_VALUES_SHA256:
+        raise CalibrationError("fallback-footprint-evaluation.json stationValues.sha256 differs from FOOTPRINT_STATION_VALUES_SHA256")
+    identical = report["previousVintage"]["heldOutStationsIdentical"]
+    if not (identical.get("130") is True and identical.get("167") is True):
+        raise CalibrationError(f"previousVintage.heldOutStationsIdentical must be true for 130 and 167, got {identical!r}")
     profile = load_profile(adoption["modelVersion"])
     if profile["edges"] != scale["edges"] or profile["implicitUpperBound"] != scale["implicitUpperBound"]:
         raise CalibrationError("Scale decision disagrees with the contract profile")
-    return report, commit, profile
+    return {"report": report, "commit": commit, "prereg": prereg, "profile": profile, "raster": raster,
+            "rasterSha256": raster_sha, "source": record, "regionsCommit": require_committed(REGIONS)}
 
 
-def production_scatter(recipe):
-    """The shipped pipeline's scatter grid, replicated from apply_skyglow.py (cached, hash-keyed)."""
-    receipt = PRODUCTION_SCATTER.with_suffix(".json")
-    # The scatter does not depend on the direct-term rule; key the cache on the v1 description.
-    recipe = dataclasses.replace(recipe, direct="centre-pixel")
-    key = {"rasterSha256": sha256_file(TILED), "recipe": recipe.describe(), "method": "apply_skyglow.py phases 1-2"}
-    if PRODUCTION_SCATTER.exists() and receipt.exists():
+# Field -------------------------------------------------------------------------------------------------
+
+def scatter_key(recipe, raster_sha256):
+    """Cache key: the scatter depends on neither the direct-term nor the near-field rule, so it is keyed on
+    the v1 (centre-pixel, near none) description."""
+    base = dataclasses.replace(recipe, direct="centre-pixel", near="none")
+    return {"rasterSha256": raster_sha256, "recipe": base.describe(), "method": "apply_skyglow.py phases 1-2"}
+
+
+def production_scatter(recipe, raster, raster_sha256=None):
+    """The shipped pipeline's scatter grid on the given raster, replicated from apply_skyglow.py.
+
+    Cached once per raster as production-scatter-<first 16 hex of its SHA-256>.npy with a key receipt."""
+    raster_sha256 = sha256_file(raster) if raster_sha256 is None else raster_sha256
+    key = scatter_key(recipe, raster_sha256)
+    cache = SCATTER_DIR / f"production-scatter-{raster_sha256[:16]}.npy"
+    receipt = cache.with_suffix(".json")
+    if cache.exists() and receipt.exists():
         proof = json.loads(receipt.read_text())
-        if proof["key"] == key and proof["sha256"] == sha256_file(PRODUCTION_SCATTER):
-            return np.load(PRODUCTION_SCATTER)
+        if proof["key"] == key and proof["sha256"] == sha256_file(cache):
+            return np.load(cache)
     s = recipe.stride
-    with rasterio.Env(GDAL_CACHEMAX=256 * 1024**2), rasterio.open(TILED) as src:
+    with rasterio.Env(GDAL_CACHEMAX=256 * 1024**2), rasterio.open(raster) as src:
         h, w = src.height, src.width
         coarse = np.zeros((h // s, w // s), dtype=np.float32)
         strip_h = s * 20
@@ -135,91 +217,67 @@ def production_scatter(recipe):
             data = np.maximum(src.read(1, window=Window(0, i, w, usable)), 0)
             ny, nx = usable // s, w // s
             coarse[i // s:i // s + ny, :] = data[:ny * s, :nx * s].reshape(ny, s, nx, s).mean(axis=(1, 3))
-    scattered = np.maximum(fftconvolve(coarse, recipe.kernel32(), mode="same").astype(np.float32), 0)
-    PRODUCTION_SCATTER.parent.mkdir(parents=True, exist_ok=True)
-    np.save(PRODUCTION_SCATTER, scattered)
-    receipt.write_text(json.dumps({"key": key, "sha256": sha256_file(PRODUCTION_SCATTER)}, indent=2) + "\n")
+    base = dataclasses.replace(recipe, direct="centre-pixel", near="none")
+    scattered = np.maximum(fftconvolve(coarse, base.kernel32(), mode="same").astype(np.float32), 0)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    np.save(cache, scattered)
+    receipt.write_text(json.dumps({"key": key, "sha256": sha256_file(cache)}, indent=2) + "\n")
     return scattered
 
 
-def production_values(raster, grid, scattered, cell):
-    """(MAX over the cell's pixel centres after the insertion filter, value at the centre pixel)."""
-    boundary = h3.cell_to_boundary(cell)
-    lats = [p[0] for p in boundary]
-    lons = [p[1] for p in boundary]
-    if max(lons) - min(lons) > 180:
-        raise CalibrationError(f"Station cell {cell} crosses the antimeridian")
-    r0, c0 = grid.pixel_of(max(lats), min(lons))
-    r1, c1 = grid.pixel_of(min(lats), max(lons))
-    r0, c0, r1, c1 = max(r0 - 1, 0), max(c0 - 1, 0), min(r1 + 2, grid.height), min(c1 + 2, grid.width)
-    data = np.maximum(raster.read(1, window=Window(c0, r0, c1 - c0, r1 - r0)), 0)
-    ch, cw = scattered.shape
-    best = 0.0
-    for i in range(r1 - r0):
-        for j in range(c1 - c0):
-            row, col = r0 + i, c0 + j
-            lon, lat = xy(raster.transform, [row], [col])
-            lat, lon = float(np.ravel(lat)[0]), float(np.ravel(lon)[0])
-            if lat < -85 or lat > 85 or lon < -180 or lon > 180 or h3.latlng_to_cell(lat, lon, 8) != cell:
-                continue
-            value = data[i, j] + scattered[min(row // grid.stride, ch - 1), min(col // grid.stride, cw - 1)]
-            if value >= PRODUCTION_INSERT:
-                best = max(best, float(np.float32(value)))
+def production_centre(raster, grid, scattered, cell):
+    """F2: production direct plus production scatter at the native pixel holding the H3 centre (float32)."""
     lat, lon = h3.cell_to_latlng(cell)
     row, col = grid.pixel_of(lat, lon)
+    ch, cw = scattered.shape
     direct = np.maximum(raster.read(1, window=Window(col, row, 1, 1))[0, 0], np.float32(0))
     centre = direct + scattered[min(row // grid.stride, ch - 1), min(col // grid.stride, cw - 1)]
-    return best, float(np.float32(centre))
+    return float(np.float32(centre))
 
 
-def field_steps(stations, recipe, edges32):
-    """Per-station ratio for every step plus the release's stored values.
-
-    centre-pixel recipe: steps F0-F5 (version 1). footprint-mean recipe: steps F0-F6 (version 2) and,
-    under "centrePixelRelease", the version 1 release field recomputed for the comparison."""
-    footprint = recipe.direct == "footprint-mean"
-    centre_recipe = dataclasses.replace(recipe, direct="centre-pixel")
-    scattered = production_scatter(recipe)
+def field_steps(stations, recipe, edges32, raster_path, raster_sha256):
+    """Per-station ratio for every measured step (F0, F2, F3, F4, F6, F7, F8) and the release values."""
+    footprint_recipe = dataclasses.replace(recipe, near="none")
+    centre_recipe = dataclasses.replace(recipe, direct="centre-pixel", near="none")
+    scattered = production_scatter(recipe, raster_path, raster_sha256)
     kernel64 = recipe.kernel64()
     steps = defaultdict(dict)
     values = {}
     wrapped = 0
-    with rasterio.Env(GDAL_CACHEMAX=64 * 1024**2), rasterio.open(TILED) as raster:
+    with rasterio.Env(GDAL_CACHEMAX=64 * 1024**2), rasterio.open(raster_path) as raster:
         grid = Grid.from_raster(raster, recipe.stride)
         for station in stations:
             cell = station["h3"]
             shipped = station["legacy"].get("radiance", 0.0)
-            maximum, centre = production_values(raster, grid, scattered, cell)
             lat, lon = h3.cell_to_latlng(cell)
-            row, col, centre_radiance, centre_r32 = station_field(raster, grid, centre_recipe, lat, lon, kernel64)
-            wrapped += window_crosses_antimeridian(grid, recipe, grid.coarse_of(row, col)[1])
+            _, _, centre_radiance, _ = station_field(raster, grid, centre_recipe, lat, lon, kernel64)
+            _, _, footprint_radiance, _ = station_field(raster, grid, footprint_recipe, lat, lon, kernel64)
+            row, col, radiance, r32 = station_field(raster, grid, recipe, lat, lon, kernel64)
+            cy, cx = grid.coarse_of(row, col)
+            wrapped += window_crosses_antimeridian(grid, recipe, cx)
+            direct, pixels = station_footprint(raster, grid, h3.str_to_int(cell))
+            if direct is None:
+                direct = np.maximum(np.float32(raster.read(1, window=Window(col, row, 1, 1))[0, 0]), np.float32(0))
+            scatter = station_scatter(raster, grid, recipe, cy, cx, kernel64)
+            near = station_near_field(raster, grid, recipe, lat, lon)
+            if np.float32(combine(direct, scatter + near)) != radiance:
+                raise CalibrationError(f"Station {cell}: D, S and N do not reproduce the release radiance")
+            keep = bool(r32 >= edges32[0])
             steps["F0"][cell] = astr_zone.legacy_ratio_from_radiance(shipped)
-            steps["F1"][cell] = astr_zone.legacy_ratio_from_radiance(maximum)
-            steps["F2"][cell] = astr_zone.legacy_ratio_from_radiance(centre)
+            steps["F2"][cell] = astr_zone.legacy_ratio_from_radiance(production_centre(raster, grid, scattered, cell))
             steps["F3"][cell] = float(ratio64(centre_radiance))
-            if footprint:
-                _, _, radiance, r32 = station_field(raster, grid, recipe, lat, lon, kernel64)
-                keep = bool(r32 >= edges32[0])
-                steps["F4"][cell] = float(ratio64(radiance))
-                steps["F5"][cell] = float(r32)
-                steps["F6"][cell] = float(r32) if keep else 0.0
-                steps["centrePixelRelease"][cell] = float(centre_r32) if centre_r32 >= edges32[0] else 0.0
-            else:
-                radiance, r32 = centre_radiance, centre_r32
-                keep = bool(r32 >= edges32[0])
-                steps["F4"][cell] = float(r32)
-                steps["F5"][cell] = float(r32) if keep else 0.0
-            values[cell] = {"h3": cell, "row": row, "col": col, "radiance": float(radiance), "r": float(r32),
+            steps["F4"][cell] = float(ratio64(footprint_radiance))
+            steps["F6"][cell] = float(ratio64(radiance))
+            steps["F7"][cell] = float(r32)
+            steps["F8"][cell] = float(r32) if keep else 0.0
+            values[cell] = {"h3": cell, "row": row, "col": col, "D": float(direct), "footprintPixels": pixels,
+                            "S": float(scatter), "N": float(near), "radiance": float(radiance), "r": float(r32),
                             "stored": keep, "zone": int(np.searchsorted(edges32, r32, side="right") + 1) if keep else 1,
-                            "shippedRadiance": float(shipped), "productionMax": maximum, "productionCentre": centre}
-            if footprint:
-                direct, pixels = station_footprint(raster, grid, h3.str_to_int(cell))
-                centre_direct = float(max(np.float32(raster.read(1, window=Window(col, row, 1, 1))[0, 0]), np.float32(0)))
-                values[cell].update({"footprintPixels": pixels, "footprintDirect": None if direct is None else float(direct),
-                                     "centreDirect": centre_direct, "centreRadiance": float(centre_radiance),
-                                     "centreR": float(centre_r32), "centreStored": bool(centre_r32 >= edges32[0])})
-    return steps, values, wrapped, grid
+                            "shippedRadiance": float(shipped)}
+    return dict(steps), values, wrapped, grid
 
+
+# Scoring -----------------------------------------------------------------------------------------------
 
 def scored(stations, ratios):
     return [(s, evaluate_station(s, ratios[s["h3"]])) for s in stations]
@@ -245,12 +303,14 @@ def label(ratio):
     return astr_zone.zone_from_ratio(ratio)
 
 
-def status(steps, edge32, step_table=STEPS, quantized_from=4):
-    """Ladder label and sparse status per step. Sparse means the release would not store the cell:
-    r < 0.32 for the float64 steps, float32 r < float32(0.32) once r is quantized (F4, F5 in version 1;
-    F5, F6 in version 2)."""
+def status(steps, edge32, step_table=STEPS_V3, quantized_from=QUANTIZED_FROM):
+    """Ladder label and sparse status per measured step. Sparse means the release would not store the cell:
+    r < 0.32 for the float64 steps, float32 r < float32(0.32) once r is quantized (F7, F8)."""
     labels, sparse = {}, {}
-    for index, (step, _, _) in enumerate(step_table):
+    for index, row in enumerate(step_table):
+        if row.get("status") == "notRun":
+            continue
+        step = row["step"]
         labels[step] = {cell: label(r) for cell, r in steps[step].items()}
         if index >= quantized_from:
             sparse[step] = {cell: bool(np.float32(r) < edge32) for cell, r in steps[step].items()}
@@ -259,16 +319,29 @@ def status(steps, edge32, step_table=STEPS, quantized_from=4):
     return labels, sparse
 
 
-def decomposition(stations, adoption, steps, labels, sparse, step_table=STEPS):
+def decomposition(stations, adoption, steps, labels, sparse, step_table=STEPS_V3):
+    """One row per step. notRun rows carry the reason and no metrics; a measured row is compared with the
+    nearest earlier measured step (Previous) and with F0 (Shipped)."""
     rows = []
-    for index, (step, name, description) in enumerate(step_table):
-        entry = {"step": step, "name": name, "description": description,
-                 "heldOut130": metric_block(adoption, steps[step])[0]}
+    previous = None
+    for row in step_table:
+        step = row["step"]
+        entry = {"step": step, "name": row["name"], "description": row["description"]}
+        if row.get("status") == "notRun":
+            entry.update({"status": "notRun", "reason": row["reason"]})
+            rows.append(entry)
+            continue
+        entry["status"] = "measured"
+        entry["heldOut130"] = metric_block(adoption, steps[step])[0]
         references = []
-        if index:
-            previous = step_table[index - 1][0]
+        if previous is not None:
+            entry["previous"] = previous
+            before = metric_block(adoption, steps[previous])[0]
+            entry["heldOut130ChangeFromPrevious"] = {metric: entry["heldOut130"][metric] - before[metric] for metric in METRICS}
             references = [("Previous", previous), ("Shipped", "F0")]
             entry["maxAbsRatioChangeFromPrevious"] = max(abs(steps[step][s["h3"]] - steps[previous][s["h3"]]) for s in stations)
+        if step == "F2":
+            entry["changeFromShippedIncludes"] = list(CHANGE_FROM_SHIPPED_INCLUDES)
         for reference_name, reference in references:
             for scope, members in (("130", adoption), ("167", stations)):
                 entry[f"labelsChangedFrom{reference_name}{scope}"] = sum(
@@ -276,13 +349,18 @@ def decomposition(stations, adoption, steps, labels, sparse, step_table=STEPS):
                 entry[f"sparseChangedFrom{reference_name}{scope}"] = sum(
                     sparse[step][s["h3"]] != sparse[reference][s["h3"]] for s in members)
         rows.append(entry)
+        previous = step
     return rows
 
 
-def changed_stations(stations, steps, labels, sparse, adoption_cells, step_table=STEPS):
-    changed = []
-    names = [step for step, _, _ in step_table]
+def changed_stations(stations, steps, labels, sparse, adoption_cells, step_table=STEPS_V3):
+    """Stations whose label or sparse status differs between F0 and the release field, with the measured
+    step at which each change happened (each measured step against the nearest earlier measured step)."""
+    rows = measured(step_table)
+    names = [row["step"] for row in rows]
     final = names[-1]
+    pairs = list(zip(rows[1:], names[:-1], strict=True))
+    changed = []
     for s in stations:
         cell = s["h3"]
         if labels["F0"][cell] == labels[final][cell] and sparse["F0"][cell] == sparse[final][cell]:
@@ -293,114 +371,117 @@ def changed_stations(stations, steps, labels, sparse, adoption_cells, step_table
             "shipped": {"r": steps["F0"][cell], "zone": labels["F0"][cell], "sparse": sparse["F0"][cell]},
             "release": {"r": steps[final][cell], "zone": labels[final][cell], "sparse": sparse[final][cell]},
             "labelByStep": {step: labels[step][cell] for step in names},
-            "labelChangedAt": [name for (step, name, _), before in zip(step_table[1:], names[:-1], strict=True)
-                               if labels[step][cell] != labels[before][cell]],
-            "sparseChangedAt": [name for (step, name, _), before in zip(step_table[1:], names[:-1], strict=True)
-                                if sparse[step][cell] != sparse[before][cell]],
+            "labelChangedAt": [row["name"] for row, before in pairs if labels[row["step"]][cell] != labels[before][cell]],
+            "sparseChangedAt": [row["name"] for row, before in pairs if sparse[row["step"]][cell] != sparse[before][cell]],
         })
     return changed
 
 
-def preflight_comparison(overall, decomposition_rows):
-    """Compare with the 14-15 preflight (local FFT diagnostic) as committed in PREFLIGHT_COMMIT."""
-    import subprocess
+def check_shipped(stations, adoption, strata, steps, held):
+    """F0 must reproduce calibration-report heldOut.overall.legacy and every stratum's legacy metrics."""
+    if metric_block(adoption, steps["F0"])[0] != held["overall"]["legacy"]:
+        raise CalibrationError("Shipped-field metrics do not reproduce calibration-report heldOut.overall.legacy")
+    for key, members in strata.items():
+        if metric_block(members, steps["F0"])[0] != held["strata"][key]["legacy"]:
+            raise CalibrationError(f"Shipped-field metrics do not reproduce calibration-report stratum {key} legacy")
 
-    text = subprocess.check_output(["git", "show", f"{PREFLIGHT_COMMIT}:docs/data/zones/build-pilot.json"],
-                                   cwd=EVIDENCE.parents[2], text=True)
-    preflight = json.loads(text)["comparison"]
-    release = overall["release"]
-    before = preflight["centreWithSparsePolicy"]
-    final = decomposition_rows[-1]
+
+def preregistration_deviation(prereg, commit):
+    """The recorded deviation from preregistration version 2 fallbackRecipe.measurement (F1 and F5 not run)."""
     return {
-        "source": f"{PREFLIGHT_COMMIT}:docs/data/zones/build-pilot.json comparison.centreWithSparsePolicy",
-        "method": preflight["method"],
-        "metricDifference": {metric: release[metric] - before[metric] for metric in METRICS},
-        "confusionIdentical": release["confusion"] == before["confusion"],
-        "changedLadderLabels": {"preflight": preflight["changedLadderLabels"], "remeasured": final["labelsChangedFromShipped130"]},
-        "changedSparseStatus": {"preflight": preflight["changedSparseStatus"], "remeasured": final["sparseChangedFromShipped130"]},
+        "preregistrationCommit": commit,
+        "preregistrationVersion": prereg["version"],
+        "measurementPath": "fallbackRecipe.measurement",
+        "measurementText": prereg["fallbackRecipe"]["measurement"],
+        "notRun": [row["step"] for row in STEPS_V3 if row.get("status") == "notRun"],
+        "reason": ("F5 (inputYear) compares the 2024 and 2025 inputs with all else fixed, and F1 (implementation) "
+                   "separates the re-implementation from the shipped field, which needs the shipped field's own input. "
+                   "The owner removed the 2024 input, so neither step can be measured. " + NOT_RUN_REASON + "."),
+        "ownerDecision": dict(OWNER_DECISION),
+        "preregistrationUnchanged": True,
+        "attribution": ("The change from F0 (shipped) to F2 (centreSampling) combines the implementation, input year and "
+                        "centre sampling changes and cannot be split. Steps F2 to F8 are each measured on the 2025 input."),
     }
 
 
-def centre_pixel_comparison(stations, adoption, steps, labels, sparse, overall, seed):
-    """Version 2 against the kept version 1 artifact (centre-pixel direct term)."""
-    previous = json_file(CENTRE_OUTPUT)
-    centre = steps["centrePixelRelease"]
-    centre_overall = metric_block(adoption, centre)[0]
-    if centre_overall != previous["heldOut"]["overall"]["release"]:
-        raise CalibrationError("The recomputed centre-pixel release field does not reproduce fallback-centre-evaluation.json")
-    centre_labels = {cell: label(r) for cell, r in centre.items()}
-    centre_sparse = {cell: bool(np.float32(r) < np.float32(0.32)) for cell, r in centre.items()}
-    final = "F6"
+def load_stations(held):
+    """The calibration report's 167 scored stations, its 130 held-out stations and their strata."""
+    adoption_cells = set(held["overall"]["stations"])
+    all_cells = set(held["allScored"]["stations"])
+    stations = [s for s in read_stations(json_file(REGIONS), checked_records()) if s["h3"] in all_cells]
+    adoption = [s for s in stations if s["h3"] in adoption_cells]
+    if len(stations) != len(all_cells) or len(adoption) != len(adoption_cells):
+        raise CalibrationError("Station set differs from the calibration report")
+    strata = defaultdict(list)
+    for s in stations:
+        strata["/".join((s["region"], s["band"], s["source"]))].append(s)
+    return stations, adoption, dict(strata)
+
+
+def render(document):
+    return json.dumps(document, ensure_ascii=False, indent=2) + "\n"
+
+
+def publish(document, check, output=None):
+    """Write the artifact, or with check compare it with the committed file ignoring only createdOn."""
+    output = OUTPUT if output is None else output
+    if not check:
+        output.write_text(render(document), encoding="utf-8")
+        return
+    if not output.exists():
+        raise CalibrationError(f"{output.name} does not exist; run without --check first")
+    committed_text = output.read_text(encoding="utf-8")
+    committed = json.loads(committed_text)
+    if render(dict(document, createdOn=committed.get("createdOn"))) != committed_text:
+        raise CalibrationError("Regenerated measurement differs from the committed artifact (beyond createdOn)")
+
+
+def near_field_summary(stations, adoption, steps, labels, sparse, values):
+    adoption_cells = {s["h3"] for s in adoption}
+    n_values = [values[s["h3"]]["N"] for s in stations]
     changed = []
     for s in stations:
         cell = s["h3"]
-        if centre_labels[cell] != labels[final][cell] or centre_sparse[cell] != sparse[final][cell]:
-            changed.append({"h3": cell, "region": s["region"], "band": s["band"], "inHeldOut130": s in adoption,
-                            "observedZone": label(max(0, s["centre"])),
-                            "centrePixel": {"r": centre[cell], "zone": centre_labels[cell], "sparse": centre_sparse[cell]},
-                            "footprint": {"r": steps[final][cell], "zone": labels[final][cell], "sparse": sparse[final][cell]}})
-    paired130 = paired(adoption, steps[final], centre, seed, names=("footprint", "centrePixel"))
-    paired167 = paired(stations, steps[final], centre, seed, names=("footprint", "centrePixel"))
-    release = overall["release"]
+        if labels["F4"][cell] == labels["F6"][cell] and sparse["F4"][cell] == sparse["F6"][cell]:
+            continue
+        changed.append({"h3": cell, "region": s["region"], "band": s["band"], "inHeldOut130": cell in adoption_cells,
+                        "N": values[cell]["N"],
+                        "F4": {"r": steps["F4"][cell], "zone": labels["F4"][cell], "sparse": sparse["F4"][cell]},
+                        "F6": {"r": steps["F6"][cell], "zone": labels["F6"][cell], "sparse": sparse["F6"][cell]}})
     return {
-        "source": {"path": "docs/data/zones/fallback-centre-evaluation.json", "sha256": CENTRE_SHA256,
-                   "status": "kept unchanged for audit; regenerate with --direct centre-pixel --check"},
-        "centrePixelReproduced": True,
-        "metricDifference": {metric: release[metric] - centre_overall[metric] for metric in METRICS},
-        "heldOut130": paired130, "allScored167": paired167,
-        "labelsChanged130": sum(centre_labels[s["h3"]] != labels[final][s["h3"]] for s in adoption),
-        "labelsChanged167": sum(centre_labels[s["h3"]] != labels[final][s["h3"]] for s in stations),
-        "sparseChanged130": sum(centre_sparse[s["h3"]] != sparse[final][s["h3"]] for s in adoption),
-        "sparseChanged167": sum(centre_sparse[s["h3"]] != sparse[final][s["h3"]] for s in stations),
+        "rule": "recipe.nearField", "evaluationStep": "F6", "comparedWith": "F4",
+        "N": {"unit": "nW/cm2/sr", "stations": len(n_values), "min": min(n_values) if n_values else None,
+              "median": float(np.median(n_values)) if n_values else None, "max": max(n_values) if n_values else None,
+              "positive": sum(v > 0 for v in n_values)},
+        "labelsChanged130": sum(labels["F4"][s["h3"]] != labels["F6"][s["h3"]] for s in adoption),
+        "labelsChanged167": sum(labels["F4"][s["h3"]] != labels["F6"][s["h3"]] for s in stations),
+        "sparseChanged130": sum(sparse["F4"][s["h3"]] != sparse["F6"][s["h3"]] for s in adoption),
+        "sparseChanged167": sum(sparse["F4"][s["h3"]] != sparse["F6"][s["h3"]] for s in stations),
         "changedStations": changed,
     }
 
 
-def build_report(check=False, direct="footprint-mean"):
-    mode = MODES[direct]
-    step_table = mode["steps"]
-    final = step_table[-1][0]
-    quantized = step_table[-2][0]
-    report, commit, profile = verify_inputs()
-    if direct == "footprint-mean" and sha256_file(CENTRE_OUTPUT) != CENTRE_SHA256:
-        raise CalibrationError("fallback-centre-evaluation.json differs from the kept version 1 artifact")
-    recipe = Recipe.from_parameters(report["adoption"]["parameters"], direct=direct)
+def build_report(check=False):
+    checked = verify_inputs()
+    report, profile, prereg = checked["report"], checked["profile"], checked["prereg"]
+    recipe = Recipe.from_parameters(report["adoption"]["parameters"], direct="footprint-mean", near="own-block")
     edge32 = np.float32(profile["edges"][0])
-    held = report["heldOut"]
-    adoption_cells = set(held["overall"]["stations"])
-    all_cells = set(held["allScored"]["stations"])
-    regions = json_file(REGIONS)
-    stations = [s for s in read_stations(regions, checked_records()) if s["h3"] in all_cells]
-    adoption = [s for s in stations if s["h3"] in adoption_cells]
-    if len(stations) != len(all_cells) or len(adoption) != len(adoption_cells):
-        raise CalibrationError("Station set differs from the calibration report")
     edges32 = np.asarray(profile["edges"], dtype="<f4")
-    steps, values, wrapped, grid = field_steps(stations, recipe, edges32)
-    labels, sparse_status = status(steps, edge32, step_table, mode["quantizedFrom"])
-    seed = json_file(EVIDENCE / "preregistration.json")["cv"]["seed"]
+    held = report["heldOut"]
+    stations, adoption, strata = load_stations(held)
+    steps, values, wrapped, grid = field_steps(stations, recipe, edges32, checked["raster"], checked["rasterSha256"])
+    # The shipped step must reproduce the calibration report exactly before anything is published.
+    check_shipped(stations, adoption, strata, steps, held)
 
-    # The shipped step must reproduce the sealed report exactly before anything is published.
-    shipped_overall = metric_block(adoption, steps["F0"])[0]
-    if shipped_overall != held["overall"]["legacy"]:
-        raise CalibrationError("Shipped-field metrics do not reproduce calibration-report heldOut.overall.legacy")
-    strata = defaultdict(list)
-    for s in stations:
-        strata["/".join((s["region"], s["band"], s["source"]))].append(s)
-    for key, members in strata.items():
-        if metric_block(members, steps["F0"])[0] != held["strata"][key]["legacy"]:
-            raise CalibrationError(f"Shipped-field metrics do not reproduce stratum {key}")
-
-    overall = paired(adoption, steps[final], steps["F0"], seed)
-    all_scored = paired(stations, steps[final], steps["F0"], seed)
-    by_stratum = {key: paired(members, steps[final], steps["F0"], seed) for key, members in sorted(strata.items())}
-    if direct == "footprint-mean":
-        overall["centrePixel"] = metric_block(adoption, steps["centrePixelRelease"])[0]
-        all_scored["centrePixel"] = metric_block(stations, steps["centrePixelRelease"])[0]
-        for key, members in sorted(strata.items()):
-            by_stratum[key]["centrePixel"] = metric_block(members, steps["centrePixelRelease"])[0]
-    targets = json_file(EVIDENCE / "preregistration.json")["targets"]
+    seed = prereg["cv"]["seed"]
+    labels, sparse_status = status(steps, edge32)
+    adoption_cells = {s["h3"] for s in adoption}
+    overall = paired(adoption, steps[FINAL], steps["F0"], seed)
+    all_scored = paired(stations, steps[FINAL], steps["F0"], seed)
+    by_stratum = {key: paired(members, steps[FINAL], steps["F0"], seed) for key, members in sorted(strata.items())}
+    targets = prereg["targets"]
     failing = []
-    for s, (measures, _, _) in scored(stations, steps[final]):
+    for s, (measures, _, _) in scored(stations, steps[FINAL]):
         if abs(float(measures[0])) > targets["rmse"]:
             failing.append({"h3": s["h3"], "region": s["region"], "bias": float(measures[0]), "tag": "cause unconfirmed"})
     ordered = sorted(values.values(), key=lambda v: int(v["h3"], 16))
@@ -408,42 +489,33 @@ def build_report(check=False, direct="footprint-mean"):
     packed["h3"] = [int(v["h3"], 16) for v in ordered]
     packed["radiance"] = [v["radiance"] for v in ordered]
     packed["r"] = [v["r"] for v in ordered]
-    disagree = sum(int(np.searchsorted(edges32, np.float32(steps[final][c]), side="right") + 1) != label(steps[final][c])
-                   for c in values if steps[final][c] > 0)
-    implementation = [v for v in ordered if v["productionMax"] != v["shippedRadiance"]]
+    disagree = sum(int(np.searchsorted(edges32, np.float32(steps[FINAL][c]), side="right") + 1) != label(steps[FINAL][c])
+                   for c in values if steps[FINAL][c] > 0)
     release = overall["release"]
-    rows = decomposition(stations, adoption, steps, labels, sparse_status, step_table)
-    if direct == "centre-pixel":
-        header = {
-            "artifact": "fallback-centre-evaluation", "version": 1, "createdOn": date.today().isoformat(),
-            "purpose": ("Measured limits of the legacy-ladder fallback as the release builder produces it "
-                        "(centre evaluation, float32 r, sparse omission), on the calibration report's held-out stations."),
-        }
-        statement = ("These are the release's measured limits. They replace the shipped-field legacy numbers in "
-                     "calibration-report.json, which describe a different (MAX-valued) field.")
-    else:
-        header = {
-            "artifact": "fallback-footprint-evaluation", "version": 2, "createdOn": date.today().isoformat(),
-            "purpose": ("Measured limits of the revised legacy-ladder release field (footprint-mean direct term, production "
-                        "scatter at the centre, float32 r, sparse omission), on the calibration report's held-out stations."),
-            "supersedes": {"path": "docs/data/zones/fallback-centre-evaluation.json", "sha256": CENTRE_SHA256, "version": 1,
-                           "reason": ("Owner revision of the 14-15 pilot gate (2026-12-09): the direct term changed from the single "
-                                      "centre pixel to the footprint mean; version 1 is kept unchanged for audit.")},
-        }
-        statement = ("These are the revised release field's measured limits. They replace the centre-pixel limits in "
-                     "fallback-centre-evaluation.json (kept for audit) and the shipped-field legacy numbers in "
-                     "calibration-report.json.")
-    inputs = {
-        "calibrationReportSha256": CALIBRATION_REPORT_SHA256, "preregistrationCommit": commit,
-        "derivedRasterSha256": report["derivedRasterSha256"], "vnlGzipSha256": report["inputHashes"]["vnlGzipSha256"],
-        "legacyReleaseSha256": RELEASE_SHA, "treatedSha256": report["inputHashes"]["treatedSha256"],
-        "regionsCommit": require_committed(REGIONS), "preflightCommit": PREFLIGHT_COMMIT,
-    }
-    if direct == "footprint-mean":
-        inputs["centrePixelEvaluationSha256"] = CENTRE_SHA256
+    identical = report["previousVintage"]["heldOutStationsIdentical"]
+    source = checked["source"]
     document = {
-        **header,
-        "inputs": inputs,
+        "artifact": "fallback-nearfield-evaluation", "version": 3, "createdOn": date.today().isoformat(),
+        "purpose": ("Measured limits of the legacy-ladder release field (footprint-mean direct term, production scatter and "
+                    "the own-block near-field term at the H3 centre, float32 r, sparse omission) on the 2025 VNL input, on the "
+                    "calibration report's held-out stations, with an ordered step decomposition measured on 2025 alone."),
+        "supersedes": {"path": "docs/data/zones/fallback-footprint-evaluation.json", "sha256": FOOTPRINT_SHA256, "version": 2,
+                       "reason": ("Owner decisions 2026-12-09 #1 and #2: the release is built from the 2025 input and its field "
+                                  "gains the near-field term (preregistration version 2 fallbackRecipe "
+                                  "legacy-scatter-footprint-nearfield-v3). Version 2 is kept unchanged and cited by hash.")},
+        "priorEvaluations": [
+            {"path": "docs/data/zones/fallback-centre-evaluation.json", "sha256": CENTRE_SHA256, "version": 1,
+             "status": PRIOR_STATUS},
+            {"path": "docs/data/zones/fallback-footprint-evaluation.json", "sha256": FOOTPRINT_SHA256, "version": 2,
+             "stationValuesSha256": FOOTPRINT_STATION_VALUES_SHA256, "status": PRIOR_STATUS},
+        ],
+        "inputs": {
+            "calibrationReportSha256": CALIBRATION_REPORT_SHA256, "preregistrationCommit": checked["commit"],
+            "preregistrationVersion": report["preregistrationVersion"],
+            "vnlGzipSha256": source["sha256"], "vnlYear": source["year"], "vnlName": source["name"],
+            "derivedRasterSha256": checked["rasterSha256"], "legacyReleaseSha256": RELEASE_SHA,
+            "treatedSha256": report["inputHashes"]["treatedSha256"], "regionsCommit": checked["regionsCommit"],
+        },
         "chain": {"chain": report["adoption"]["chain"], "modelVersion": report["adoption"]["modelVersion"],
                   "profile": profile["id"], "edges": profile["edges"], "implicitUpperBound": profile["implicitUpperBound"],
                   "storedEdgeFloat32": float(edge32), "thresholdRadianceFloat32": threshold_radiance(profile["edges"][0])},
@@ -454,71 +526,56 @@ def build_report(check=False, direct="footprint-mean"):
             "grouping": ("Same station IDs, resolution-4 groups, strata and bootstrap seed as calibration-report.json heldOut. "
                          "The legacy ladder has no fitted parameters, so its out-of-fold and in-fold predictions coincide."),
             "absentScoring": "An omitted cell scores as r = 0, as the shipped evaluation scored absent cells.",
+            "previousVintage": ("The 130 held-out and 167 scored station lists equal the previous vintage's, as recorded in "
+                                "calibration-report.json previousVintage.heldOutStationsIdentical "
+                                f"({json.dumps(identical, sort_keys=True)}). The archived previous-vintage report is not opened."),
             "bootstrapSeed": seed, "bootstrapColumnOrder": ["release", "shipped", "release-minus-shipped"],
         },
         "measuredLimits": {
-            "field": f"{final} (release field)", "n": release["n"], "nGroups": release["nGroups"],
+            "field": f"{FINAL} (release field)", "n": release["n"], "nGroups": release["nGroups"],
             **{metric: release[metric] for metric in METRICS},
             "interval95": {metric: overall["groupBootstrap95"][f"release.{metric}"] for metric in METRICS} if overall["groupBootstrap95"] else None,
             "targets": {"absBias": targets["absBias"], "rmse": targets["rmse"]},
             "meetsTargets": abs(release["bias"]) <= targets["absBias"] and release["rmse"] <= targets["rmse"],
             "notValidatedBands": report["notValidatedBands"],
-            "statement": statement,
+            "statement": ("These are the release's measured limits on the 2025 input (D-04). They replace the version 2 limits "
+                          "in fallback-footprint-evaluation.json (superseded, kept unchanged and cited by hash) and the "
+                          "shipped-field legacy numbers in calibration-report.json, which describe a different (MAX-valued) field."),
         },
         "heldOut": {"overall": overall, "allScored": all_scored, "strata": by_stratum},
         "shippedReproducesCalibrationReport": True,
-        "decomposition": rows,
-    }
-    if direct == "centre-pixel":
-        document["preflightComparison"] = preflight_comparison(overall, rows)
-    else:
-        document["centrePixelComparison"] = centre_pixel_comparison(stations, adoption, steps, labels, sparse_status, overall, seed)
-        document["footprint"] = {
-            "rule": FOOTPRINT_RULE,
-            "stationsUsingCentrePixelFallback": sum(v["footprintPixels"] == 0 for v in ordered),
-            "pixelsPerStationCell": {"min": min(v["footprintPixels"] for v in ordered),
-                                     "median": float(np.median([v["footprintPixels"] for v in ordered])),
-                                     "max": max(v["footprintPixels"] for v in ordered)},
-            "stationsWithZeroCentreAndLitFootprint": sum(v["centreDirect"] == 0 and (v["footprintDirect"] or 0) > 0 for v in ordered),
-            "scatter": "unchanged: the production recipe evaluated at the coarse cell of the native pixel holding the H3 centre",
-        }
-    document.update({
-        "implementationCheck": {
-            "stationsWhereRecomputedMaxDiffersFromShipped": len(implementation),
-            "maxAbsRadianceDifference": max((abs(v["productionMax"] - v["shippedRadiance"]) for v in ordered), default=0.0),
-            "stations": [v["h3"] for v in implementation],
-        },
-        "changedStations": changed_stations(stations, steps, labels, sparse_status, adoption_cells, step_table),
+        "decomposition": decomposition(stations, adoption, steps, labels, sparse_status),
+        "preregistrationDeviation": preregistration_deviation(prereg, checked["commit"]),
+        "nearField": near_field_summary(stations, adoption, steps, labels, sparse_status, values),
+        "changedStations": changed_stations(stations, steps, labels, sparse_status, adoption_cells),
         "failingStations": {"absBiasAboveMag": targets["rmse"], "count": len(failing), "stations": failing},
         "boundaryAgreement": {"storedCellsWhereFloat32EdgesAndZoneFromRatioDisagree": disagree},
         "antimeridian": {"stationsWhoseScatterWindowWraps": wrapped},
         "stationValues": {"order": "ascending unsigned H3", "packing": "<u8 h3, <f4 radiance, <f4 r",
+                          "fields": {"D": "float32 footprint-mean direct term", "S": "production scatter (float64)",
+                                     "N": "own-block near-field term (float64)", "radiance": "E = float32(D) + float32(max(S + N, 0))",
+                                     "r": "float32 ratio", "stored": "r >= float32(edge0)", "zone": "stored zone (1 when omitted)"},
+                          "nearFieldRule": NEAR_FIELD_RULE,
                           "sha256": sha256(packed.tobytes()).hexdigest(), "values": ordered},
-    })
-    text = json.dumps(document, ensure_ascii=False, indent=2) + "\n"
-    output = mode["output"]
-    if check:
-        if not output.exists() or output.read_text(encoding="utf-8") != text:
-            raise CalibrationError("Regenerated re-measurement differs from the committed artifact")
-    else:
-        output.write_text(text, encoding="utf-8")
+    }
+    publish(document, check)
     return document
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--check", action="store_true", help="regenerate and compare with the committed artifact")
-    parser.add_argument("--direct", choices=tuple(MODES), default="footprint-mean",
-                        help="direct-term rule: footprint-mean (version 2, default) or centre-pixel (version 1, kept)")
+    parser.add_argument("--check", action="store_true",
+                        help="regenerate and compare with the committed artifact, ignoring createdOn")
     options = parser.parse_args()
     try:
-        document = build_report(options.check, options.direct)
+        document = build_report(options.check)
     except (OSError, ValueError) as error:
         parser.exit(3, f"{error}\n")
     limits = document["measuredLimits"]
     print(f"release field: n {limits['n']}, bias {limits['bias']:+.3f}, RMSE {limits['rmse']:.3f}, "
           f"exact {limits['exact']:.3f}, within one {limits['withinOne']:.3f}; "
-          f"{len(document['changedStations'])} stations changed; sha {sha256_file(MODES[options.direct]['output'])}")
+          f"{len(document['changedStations'])} stations changed; sha {sha256_file(OUTPUT)}"
+          + (" (check: identical except createdOn)" if options.check else ""))
 
 
 if __name__ == "__main__":
