@@ -14,7 +14,7 @@ database_name = "astr-zones-db"
 database_id = "d00b90d6-9117-4501-9ec8-5213d5ef334d"
 
 [vars]
-ACTIVE_RELEASE = "legacy-unversioned"
+ACTIVE_RELEASE = "zr-20261210-legacy-1"
 LEGACY_BACKEND = "r2"
 
 [[rules]]

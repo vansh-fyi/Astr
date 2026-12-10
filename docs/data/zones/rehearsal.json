@@ -1,0 +1,1511 @@
+{
+  "releaseId": "zr-20261210-legacy-1",
+  "previousRelease": "legacy-unversioned",
+  "status": "passed",
+  "steps": [
+    {
+      "step": "preflight",
+      "at": "2026-12-10T18:04:25+00:00",
+      "runnerTests": true,
+      "appHarness": true,
+      "wranglerWhoami": true
+    },
+    {
+      "step": "record rollback target",
+      "at": "2026-12-10T18:04:27+00:00",
+      "version": "bb6085e1-597b-460b-b438-8eca572a323f"
+    },
+    {
+      "step": "upload",
+      "at": "2026-12-10T18:05:53+00:00",
+      "key": "releases/zr-20261210-legacy-1/zones.bin",
+      "parts": 0
+    },
+    {
+      "step": "verify object",
+      "at": "2026-12-10T18:07:17+00:00",
+      "etag": "c35e8477a3dc888d4b280d759326968a",
+      "size": 752958836,
+      "sha256": "959407814b7835619fe2bee3407b49ebe8359cfa5ae5370c9a846e1029e7e284",
+      "localMd5Matches": true
+    },
+    {
+      "step": "store manifest",
+      "at": "2026-12-10T18:07:17+00:00",
+      "key": "releases/zr-20261210-legacy-1/manifest.json"
+    },
+    {
+      "step": "register",
+      "at": "2026-12-10T18:07:17+00:00",
+      "releases": "legacy-unversioned, zr-20261210-legacy-1"
+    },
+    {
+      "step": "vitest and bundle",
+      "at": "2026-12-10T18:07:21+00:00",
+      "vitest": "Tests  25 passed (25)",
+      "totalUploadKiB": 1420.97
+    },
+    {
+      "step": "deploy forward-1",
+      "at": "2026-12-10T18:07:36+00:00",
+      "active": "zr-20261210-legacy-1",
+      "version": "84790bc6-fea1-4c47-a120-0f88dd83191d",
+      "propagationSeconds": 150,
+      "probes": [
+        {
+          "h3": "88ef20d4c3fffff",
+          "status": 200,
+          "release": "zr-20261210-legacy-1",
+          "ms": 1237.6
+        },
+        {
+          "h3": "88f154ce69fffff",
+          "status": 200,
+          "release": "zr-20261210-legacy-1",
+          "ms": 278.2
+        },
+        {
+          "h3": "88f121cab9fffff",
+          "status": 200,
+          "release": "zr-20261210-legacy-1",
+          "ms": 282.2
+        }
+      ],
+      "lookups": [
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "881ec4c5a3fffff",
+          "kind": "stored-2",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 954.5
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "881ec4c5a3fffff",
+          "kind": "stored-2",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 536.1,
+          "bortle": 2
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "888034db35fffff",
+          "kind": "stored-2",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 734.8
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "888034db35fffff",
+          "kind": "stored-2",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 591.4,
+          "bortle": 2
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88266a35b3fffff",
+          "kind": "stored-3",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 901.3
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88266a35b3fffff",
+          "kind": "stored-3",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 496.8,
+          "bortle": 3
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "885f40c045fffff",
+          "kind": "stored-3",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 1167.2
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "885f40c045fffff",
+          "kind": "stored-3",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 448.3,
+          "bortle": 3
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "886d2985d1fffff",
+          "kind": "stored-4",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 740.8
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "886d2985d1fffff",
+          "kind": "stored-4",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 545.4,
+          "bortle": 4
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88ce9b0e6dfffff",
+          "kind": "stored-4",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 719.4
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88ce9b0e6dfffff",
+          "kind": "stored-4",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 491.3,
+          "bortle": 4
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "8839154833fffff",
+          "kind": "stored-5",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 736.2
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "8839154833fffff",
+          "kind": "stored-5",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 473.0,
+          "bortle": 5
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "888c1076bdfffff",
+          "kind": "stored-5",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 924.1
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "888c1076bdfffff",
+          "kind": "stored-5",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 545.5,
+          "bortle": 5
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88289230e7fffff",
+          "kind": "stored-6",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 1024.6
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88289230e7fffff",
+          "kind": "stored-6",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 549.9,
+          "bortle": 6
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "8830b45a19fffff",
+          "kind": "stored-6",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 975.0
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "8830b45a19fffff",
+          "kind": "stored-6",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 463.5,
+          "bortle": 6
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "882759b81dfffff",
+          "kind": "stored-7",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 776.7
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "882759b81dfffff",
+          "kind": "stored-7",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 458.6,
+          "bortle": 7
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "883e46998bfffff",
+          "kind": "stored-7",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 712.6
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "883e46998bfffff",
+          "kind": "stored-7",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 503.8,
+          "bortle": 7
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "8844c1ac0dfffff",
+          "kind": "stored-8",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 1102.5
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "8844c1ac0dfffff",
+          "kind": "stored-8",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 490.5,
+          "bortle": 8
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "8882333729fffff",
+          "kind": "stored-8",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 748.0
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "8882333729fffff",
+          "kind": "stored-8",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 499.3,
+          "bortle": 8
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "882986b885fffff",
+          "kind": "stored-9",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 812.5
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "882986b885fffff",
+          "kind": "stored-9",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 471.4,
+          "bortle": 9
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "8844a116c5fffff",
+          "kind": "stored-9",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 1571.2
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "8844a116c5fffff",
+          "kind": "stored-9",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 501.4,
+          "bortle": 9
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "881ec4c5abfffff",
+          "kind": "absent",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 624.1
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "881ec4c5abfffff",
+          "kind": "absent",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 490.7,
+          "bortle": 1
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "888034d949fffff",
+          "kind": "absent",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 504.4
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "888034d949fffff",
+          "kind": "absent",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 470.5,
+          "bortle": 1
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "888034d94bfffff",
+          "kind": "absent",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 466.4
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "888034d94bfffff",
+          "kind": "absent",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 510.4,
+          "bortle": 1
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88f2ae5227fffff",
+          "kind": "outside",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 278.1
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88f2ae5227fffff",
+          "kind": "outside",
+          "status": 404,
+          "outcome": "equal",
+          "ms": 297.1
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88f168c751fffff",
+          "kind": "outside",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 227.8
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88f168c751fffff",
+          "kind": "outside",
+          "status": 404,
+          "outcome": "equal",
+          "ms": 254.9
+        },
+        {
+          "route": "schema2-pinned",
+          "release": "legacy-unversioned",
+          "h3": "88266a35b3fffff",
+          "kind": "stored-3",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 769.2
+        },
+        {
+          "route": "schema2-pinned",
+          "release": "legacy-unversioned",
+          "h3": "882759b81dfffff",
+          "kind": "stored-7",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 459.7
+        },
+        {
+          "route": "schema2-pinned",
+          "release": "legacy-unversioned",
+          "h3": "881ec4c5abfffff",
+          "kind": "absent",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 804.6
+        },
+        {
+          "route": "schema2-pinned",
+          "release": "legacy-unversioned",
+          "h3": "88f2ae5227fffff",
+          "kind": "outside",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 267.1
+        },
+        {
+          "route": "download-legacy",
+          "release": "legacy-unversioned",
+          "h3": null,
+          "kind": "download",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 793.6,
+          "headers": {
+            "status": 200,
+            "release": "legacy-unversioned",
+            "contentLength": "750570756",
+            "contentLengthMatches": true
+          }
+        },
+        {
+          "route": "download-pinned",
+          "release": "zr-20261210-legacy-1",
+          "h3": null,
+          "kind": "download",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 746.0,
+          "headers": {
+            "status": 200,
+            "release": "zr-20261210-legacy-1",
+            "contentLength": "752958836",
+            "contentLengthMatches": true
+          }
+        }
+      ],
+      "verified": true
+    },
+    {
+      "step": "deploy back",
+      "at": "2026-12-10T18:10:51+00:00",
+      "active": "legacy-unversioned",
+      "version": "9b727e1e-ae0c-4dc1-8a34-00110ad79c35",
+      "propagationSeconds": 150,
+      "probes": [
+        {
+          "h3": "88ef20d4c3fffff",
+          "status": 200,
+          "release": "legacy-unversioned",
+          "ms": 351.6
+        },
+        {
+          "h3": "88f154ce69fffff",
+          "status": 200,
+          "release": "legacy-unversioned",
+          "ms": 964.0
+        },
+        {
+          "h3": "88f121cab9fffff",
+          "status": 200,
+          "release": "legacy-unversioned",
+          "ms": 247.4
+        }
+      ],
+      "lookups": [
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "881ec4c5a3fffff",
+          "kind": "stored-2",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 563.7
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "881ec4c5a3fffff",
+          "kind": "stored-2",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 546.6,
+          "bortle": 2
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "888034db35fffff",
+          "kind": "stored-2",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 788.5
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "888034db35fffff",
+          "kind": "stored-2",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 540.1,
+          "bortle": 3
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "88266a35b3fffff",
+          "kind": "stored-3",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 491.7
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "88266a35b3fffff",
+          "kind": "stored-3",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 595.2,
+          "bortle": 3
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "885f40c045fffff",
+          "kind": "stored-3",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 770.5
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "885f40c045fffff",
+          "kind": "stored-3",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 599.8,
+          "bortle": 3
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "886d2985d1fffff",
+          "kind": "stored-4",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 674.9
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "886d2985d1fffff",
+          "kind": "stored-4",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 543.8,
+          "bortle": 4
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "88ce9b0e6dfffff",
+          "kind": "stored-4",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 810.1
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "88ce9b0e6dfffff",
+          "kind": "stored-4",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 480.9,
+          "bortle": 4
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "8839154833fffff",
+          "kind": "stored-5",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 1690.5
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "8839154833fffff",
+          "kind": "stored-5",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 612.7,
+          "bortle": 6
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "888c1076bdfffff",
+          "kind": "stored-5",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 744.8
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "888c1076bdfffff",
+          "kind": "stored-5",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 482.4,
+          "bortle": 5
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "88289230e7fffff",
+          "kind": "stored-6",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 924.1
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "88289230e7fffff",
+          "kind": "stored-6",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 453.3,
+          "bortle": 5
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "8830b45a19fffff",
+          "kind": "stored-6",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 783.1
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "8830b45a19fffff",
+          "kind": "stored-6",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 499.8,
+          "bortle": 6
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "882759b81dfffff",
+          "kind": "stored-7",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 504.7
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "882759b81dfffff",
+          "kind": "stored-7",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 529.2,
+          "bortle": 7
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "883e46998bfffff",
+          "kind": "stored-7",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 752.5
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "883e46998bfffff",
+          "kind": "stored-7",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 572.4,
+          "bortle": 7
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "8844c1ac0dfffff",
+          "kind": "stored-8",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 753.7
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "8844c1ac0dfffff",
+          "kind": "stored-8",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 1110.4,
+          "bortle": 8
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "8882333729fffff",
+          "kind": "stored-8",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 802.1
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "8882333729fffff",
+          "kind": "stored-8",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 499.8,
+          "bortle": 8
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "882986b885fffff",
+          "kind": "stored-9",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 860.8
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "882986b885fffff",
+          "kind": "stored-9",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 496.4,
+          "bortle": 9
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "8844a116c5fffff",
+          "kind": "stored-9",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 762.1
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "8844a116c5fffff",
+          "kind": "stored-9",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 518.9,
+          "bortle": 9
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "881ec4c5abfffff",
+          "kind": "absent",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 520.2
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "881ec4c5abfffff",
+          "kind": "absent",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 526.8,
+          "bortle": 2
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "888034d949fffff",
+          "kind": "absent",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 631.8
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "888034d949fffff",
+          "kind": "absent",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 485.5,
+          "bortle": 1
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "888034d94bfffff",
+          "kind": "absent",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 505.1
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "888034d94bfffff",
+          "kind": "absent",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 511.2,
+          "bortle": 3
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "88f2ae5227fffff",
+          "kind": "outside",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 249.8
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "88f2ae5227fffff",
+          "kind": "outside",
+          "status": 404,
+          "outcome": "equal",
+          "ms": 254.2
+        },
+        {
+          "route": "schema2-active",
+          "release": "legacy-unversioned",
+          "h3": "88f168c751fffff",
+          "kind": "outside",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 335.9
+        },
+        {
+          "route": "legacy",
+          "release": "legacy-unversioned",
+          "h3": "88f168c751fffff",
+          "kind": "outside",
+          "status": 404,
+          "outcome": "equal",
+          "ms": 276.5
+        },
+        {
+          "route": "schema2-pinned",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88266a35b3fffff",
+          "kind": "stored-3",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 490.8
+        },
+        {
+          "route": "schema2-pinned",
+          "release": "zr-20261210-legacy-1",
+          "h3": "882759b81dfffff",
+          "kind": "stored-7",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 446.2
+        },
+        {
+          "route": "schema2-pinned",
+          "release": "zr-20261210-legacy-1",
+          "h3": "881ec4c5abfffff",
+          "kind": "absent",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 474.9
+        },
+        {
+          "route": "schema2-pinned",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88f2ae5227fffff",
+          "kind": "outside",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 260.9
+        },
+        {
+          "route": "download-legacy",
+          "release": "legacy-unversioned",
+          "h3": null,
+          "kind": "download",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 516.0,
+          "headers": {
+            "status": 200,
+            "release": "legacy-unversioned",
+            "contentLength": "750570756",
+            "contentLengthMatches": true
+          }
+        },
+        {
+          "route": "download-pinned",
+          "release": "zr-20261210-legacy-1",
+          "h3": null,
+          "kind": "download",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 505.1,
+          "headers": {
+            "status": 200,
+            "release": "zr-20261210-legacy-1",
+            "contentLength": "752958836",
+            "contentLengthMatches": true
+          }
+        }
+      ],
+      "verified": true
+    },
+    {
+      "step": "deploy forward-2",
+      "at": "2026-12-10T18:14:09+00:00",
+      "active": "zr-20261210-legacy-1",
+      "version": "8b352bfa-a5aa-491b-adc0-7f6968b3cbd3",
+      "propagationSeconds": 150,
+      "probes": [
+        {
+          "h3": "88ef20d4c3fffff",
+          "status": 200,
+          "release": "zr-20261210-legacy-1",
+          "ms": 389.4
+        },
+        {
+          "h3": "88f154ce69fffff",
+          "status": 200,
+          "release": "zr-20261210-legacy-1",
+          "ms": 647.3
+        },
+        {
+          "h3": "88f121cab9fffff",
+          "status": 200,
+          "release": "zr-20261210-legacy-1",
+          "ms": 225.9
+        }
+      ],
+      "lookups": [
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "881ec4c5a3fffff",
+          "kind": "stored-2",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 497.7
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "881ec4c5a3fffff",
+          "kind": "stored-2",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 523.9,
+          "bortle": 2
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88266a35b3fffff",
+          "kind": "stored-3",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 515.8
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88266a35b3fffff",
+          "kind": "stored-3",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 632.3,
+          "bortle": 3
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "886d2985d1fffff",
+          "kind": "stored-4",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 519.3
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "886d2985d1fffff",
+          "kind": "stored-4",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 451.6,
+          "bortle": 4
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "8839154833fffff",
+          "kind": "stored-5",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 468.9
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "8839154833fffff",
+          "kind": "stored-5",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 1254.2,
+          "bortle": 5
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88289230e7fffff",
+          "kind": "stored-6",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 521.1
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88289230e7fffff",
+          "kind": "stored-6",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 512.6,
+          "bortle": 6
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "882759b81dfffff",
+          "kind": "stored-7",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 1179.8
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "882759b81dfffff",
+          "kind": "stored-7",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 482.1,
+          "bortle": 7
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "8844c1ac0dfffff",
+          "kind": "stored-8",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 520.7
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "8844c1ac0dfffff",
+          "kind": "stored-8",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 457.8,
+          "bortle": 8
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "882986b885fffff",
+          "kind": "stored-9",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 515.0
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "882986b885fffff",
+          "kind": "stored-9",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 504.8,
+          "bortle": 9
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "881ec4c5abfffff",
+          "kind": "absent",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 555.9
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "881ec4c5abfffff",
+          "kind": "absent",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 445.6,
+          "bortle": 1
+        },
+        {
+          "route": "schema2-active",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88f2ae5227fffff",
+          "kind": "outside",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 210.3
+        },
+        {
+          "route": "legacy",
+          "release": "zr-20261210-legacy-1",
+          "h3": "88f2ae5227fffff",
+          "kind": "outside",
+          "status": 404,
+          "outcome": "equal",
+          "ms": 241.8
+        },
+        {
+          "route": "schema2-pinned",
+          "release": "legacy-unversioned",
+          "h3": "88266a35b3fffff",
+          "kind": "stored-3",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 526.2
+        },
+        {
+          "route": "schema2-pinned",
+          "release": "legacy-unversioned",
+          "h3": "881ec4c5abfffff",
+          "kind": "absent",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 496.2
+        },
+        {
+          "route": "download-legacy",
+          "release": "legacy-unversioned",
+          "h3": null,
+          "kind": "download",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 495.6,
+          "headers": {
+            "status": 200,
+            "release": "legacy-unversioned",
+            "contentLength": "750570756",
+            "contentLengthMatches": true
+          }
+        },
+        {
+          "route": "download-pinned",
+          "release": "zr-20261210-legacy-1",
+          "h3": null,
+          "kind": "download",
+          "status": 200,
+          "outcome": "equal",
+          "ms": 474.6,
+          "headers": {
+            "status": 200,
+            "release": "zr-20261210-legacy-1",
+            "contentLength": "752958836",
+            "contentLengthMatches": true
+          }
+        }
+      ],
+      "verified": true
+    }
+  ],
+  "workerVersions": {
+    "before": "bb6085e1-597b-460b-b438-8eca572a323f",
+    "forward-1": "84790bc6-fea1-4c47-a120-0f88dd83191d",
+    "back": "9b727e1e-ae0c-4dc1-8a34-00110ad79c35",
+    "forward-2": "8b352bfa-a5aa-491b-adc0-7f6968b3cbd3"
+  },
+  "approval": "On 2026-12-10 the owner answered \"Approve both now\" to \"Run the production steps (14-12 check, then 14-17 upload, activation and rollback rehearsal)?\" Budget: upload about 12 Class A parts at 64 MiB plus 2 manifest puts; verification 1 HEAD and 1 full GET; 3 deploys; at most 150 Worker requests and at most 120 Class B for verified lookups; no health or stats calls. No time window; approved to run now.",
+  "planned": {
+    "deploys": 3,
+    "probesMax": 15,
+    "lookupWorkerRequests": 120,
+    "lookupClassB": 108,
+    "workerRequests": 135,
+    "classA": 2,
+    "classBObject": 2,
+    "uploadParts": 0
+  },
+  "preconditions": {
+    "passed": true,
+    "selectedProfile": "astr-nine",
+    "modelVersion": "astr-zone-legacy-ladder-1",
+    "chain": "legacy-ladder",
+    "pilotSha256": "4608ab3a4b2cb02c9157fd5993f8c8605203b0936be306a9e64a67d68aee7aa7",
+    "calibrationReportSha256": "752a98deb87eb07cfa74e324654d3a76cfc7ffdf6ef621750223395514527512",
+    "binariesHashed": true
+  },
+  "preflight": {
+    "runnerTests": {
+      "passed": true,
+      "summary": "OK"
+    },
+    "appHarness": {
+      "passed": true,
+      "summary": "00:01 +8: All tests passed!"
+    },
+    "wranglerWhoami": {
+      "passed": true,
+      "summary": ""
+    }
+  },
+  "upload": {
+    "key": "releases/zr-20261210-legacy-1/zones.bin",
+    "etag": "c35e8477a3dc888d4b280d759326968a",
+    "byteSize": 752958836,
+    "sha256": "959407814b7835619fe2bee3407b49ebe8359cfa5ae5370c9a846e1029e7e284",
+    "manifestKey": "releases/zr-20261210-legacy-1/manifest.json",
+    "singlePut": true
+  },
+  "vitest": {
+    "passed": true,
+    "summary": "Tests  25 passed (25)"
+  },
+  "bundleKiB": 1420.97,
+  "finalActiveRelease": "zr-20261210-legacy-1",
+  "counts": {
+    "workerRequests": 129,
+    "classB": 110,
+    "classBLookups": 108,
+    "classBObject": 2,
+    "classA": 2,
+    "deploys": 3,
+    "caps": {
+      "workerRequests": 150,
+      "classB": 120,
+      "deploys": 3,
+      "classA": 14,
+      "classBObject": 2
+    }
+  },
+  "recordedAt": "2026-12-10T18:16:55+00:00",
+  "baseUrl": "https://astr-zones.astr-vansh-fyi.workers.dev",
+  "sample": [
+    {
+      "h3": "881ec4c5a3fffff",
+      "kind": "stored-2"
+    },
+    {
+      "h3": "888034db35fffff",
+      "kind": "stored-2"
+    },
+    {
+      "h3": "88266a35b3fffff",
+      "kind": "stored-3"
+    },
+    {
+      "h3": "885f40c045fffff",
+      "kind": "stored-3"
+    },
+    {
+      "h3": "886d2985d1fffff",
+      "kind": "stored-4"
+    },
+    {
+      "h3": "88ce9b0e6dfffff",
+      "kind": "stored-4"
+    },
+    {
+      "h3": "8839154833fffff",
+      "kind": "stored-5"
+    },
+    {
+      "h3": "888c1076bdfffff",
+      "kind": "stored-5"
+    },
+    {
+      "h3": "88289230e7fffff",
+      "kind": "stored-6"
+    },
+    {
+      "h3": "8830b45a19fffff",
+      "kind": "stored-6"
+    },
+    {
+      "h3": "882759b81dfffff",
+      "kind": "stored-7"
+    },
+    {
+      "h3": "883e46998bfffff",
+      "kind": "stored-7"
+    },
+    {
+      "h3": "8844c1ac0dfffff",
+      "kind": "stored-8"
+    },
+    {
+      "h3": "8882333729fffff",
+      "kind": "stored-8"
+    },
+    {
+      "h3": "882986b885fffff",
+      "kind": "stored-9"
+    },
+    {
+      "h3": "8844a116c5fffff",
+      "kind": "stored-9"
+    },
+    {
+      "h3": "881ec4c5abfffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "888034d949fffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "888034d94bfffff",
+      "kind": "absent"
+    },
+    {
+      "h3": "88f2ae5227fffff",
+      "kind": "outside"
+    },
+    {
+      "h3": "88f168c751fffff",
+      "kind": "outside"
+    }
+  ],
+  "probeCells": [
+    "88ef20d4c3fffff",
+    "88f154ce69fffff",
+    "88f121cab9fffff"
+  ],
+  "latency": {
+    "firstReads": {
+      "n": 41,
+      "medianMs": 549.9,
+      "p95Ms": 1102.5
+    },
+    "repeatReads": {
+      "n": 20,
+      "medianMs": 515.4,
+      "p95Ms": 1179.8
+    },
+    "backReads": {
+      "n": 41,
+      "medianMs": 546.6,
+      "p95Ms": 924.1
+    },
+    "note": "Wall time per request from this machine, inside coverage only (each is one ranged R2 read). First reads are the first flip; repeat reads are the same cells on the second forward flip."
+  },
+  "priorClient": {
+    "legacyRouteBortleRange": [
+      1,
+      9
+    ],
+    "nineZoneVocabulary": true,
+    "legacyDownloadRelease": "legacy-unversioned",
+    "legacyDownloadVerified": true
+  },
+  "d15": {
+    "a": {
+      "passed": true,
+      "detail": "forward, back and forward flips each verified against the local release files (active lookups, legacy projection, explicitly pinned lookups and downloads)"
+    },
+    "b": {
+      "passed": true,
+      "detail": "runner fail-closed tests (interrupted upload, hash and size mismatch, etag mismatch at lookup, verification mismatch, budget cap) plus the app harness"
+    },
+    "c": {
+      "passed": true,
+      "detail": "test/features/data_layer/zone_release_rehearsal_test.dart",
+      "summary": "00:01 +8: All tests passed!"
+    },
+    "d": {
+      "passed": true,
+      "detail": "every count within the approved caps and the free tier"
+    }
+  },
+  "halfway": []
+}
