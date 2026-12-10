@@ -18,9 +18,7 @@ from zone_release_format import open_records, sha256_file
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "docs/data/zones"
 RELEASE = ROOT / "data/zones/zones.db"
-VNL = ROOT / "VNL NPP 2024 Global Masked Data.tif.gz"
 RELEASE_SHA = "09cb4d9920c65fc70eebfa098223809e9b7dd451aecc01965d6aef54f7b83f08"
-VNL_SHA = "3ca90702b5fef27c7ece4e64c72537a08cebb251e31402157fa65d51bdf84971"
 LANDMARKS = (
     ('New York City Hall', 40.7127, -74.0059, 'https://en.wikipedia.org/wiki/New_York_City_Hall'),
     ('Trafalgar Square', 51.50806, -0.12806, 'https://en.wikipedia.org/wiki/Trafalgar_Square'),
@@ -183,17 +181,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("locations", "investigate"))
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--vnl-sha256", required=True,
+                        help="SHA-256 of the compressed VNL input, selected through the zone_profiles registry")
     args = parser.parse_args()
     location_path = EVIDENCE / "reference-locations.json"
     if args.check:
         check_locations(location_path)
         return
-    provenance = {"releaseSha256": sha256_file(RELEASE), "vnlSha256": sha256_file(VNL)}
-    if provenance != {"releaseSha256": RELEASE_SHA, "vnlSha256": VNL_SHA}:
-        parser.exit(3, "Pinned legacy release or VNL raster hash mismatch\n")
+    from zone_profiles import verify_source, vnl_source
+
+    try:
+        source = verify_source(vnl_source(args.vnl_sha256))
+    except (ValueError, OSError) as error:
+        parser.exit(3, f"VNL input is unregistered or fails its registry record: {error}\n")
+    if sha256_file(RELEASE) != RELEASE_SHA:
+        parser.exit(3, "Pinned legacy release hash mismatch\n")
+    provenance = {"releaseSha256": RELEASE_SHA, "vnlSha256": source["sha256"]}
     records = open_records(RELEASE)
     if args.command == "locations":
-        with rasterio.open(f"/vsigzip/{VNL}") as raster:
+        with rasterio.open(f"/vsigzip/{source['gz']}") as raster:
             rows = build_locations(records, raster)
         document = {"rows": rows, "notes": "Cited public landmarks were selected before querying zone or raster values."}
         target = location_path

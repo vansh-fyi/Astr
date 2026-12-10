@@ -13,20 +13,13 @@ from zone_release_format import sha256_file
 
 EARTH_RADIUS_KM = 6371.0071809
 ROOT = Path(__file__).resolve().parents[1]
-# 2024 aliases. Other modules still import these names; plan 14-26 removes them once every
-# importer selects its input through VNL_SOURCES.
-VNL = ROOT / "VNL NPP 2024 Global Masked Data.tif.gz"
-TILED = ROOT / "data/zones/vnl/vnl-2024.tif"
 PROFILES = ROOT / "data/zones/calibration/profiles.npz"
 TILING_FREE_BYTES = 8 * 1024**3
 
 # D-02: the VNL input is selected by the SHA-256 of its compressed file. Paths are relative to
 # ROOT. An unknown hash, a wrong byte size or a wrong SHA-256 fails closed.
+# The registry holds the inputs the pipeline may read; the owner removed the 2024 composite on 2026-12-10.
 VNL_SOURCES = {
-    "3ca90702b5fef27c7ece4e64c72537a08cebb251e31402157fa65d51bdf84971": {
-        "name": VNL.name, "bytes": 328_397_352, "year": 2024,
-        "gz": VNL.name, "tiled": "data/zones/vnl/vnl-2024.tif",
-    },
     "55cdc85dab51a26b2806071c2efee49314d1d8bb235581df2b0a03574c95e3ab": {
         "name": "VNL_npp_2025_global_vcmslcfg_v2_c202604011200.average_masked.dat.tif.gz",
         "bytes": 340_942_192, "year": 2025,

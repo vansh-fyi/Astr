@@ -26,6 +26,9 @@ LEGACY_CONFIGURATION = {"fraction": 0.06, "L_km": 20, "d0_km": 10, "beta": 2.5, 
 # The 2024 report (plan 14-21), read for previousVintage only after its SHA-256 matches.
 PREVIOUS_REPORT = EVIDENCE / "calibration-report-2024.json"
 PREVIOUS_REPORT_SHA256 = "651fcb5d03458c84e8b4c444c50b16c9ff9bd79c686478b77cb6e6cfff1163d6"
+# Raster year recorded for the pinned previous report. Used only after the file's SHA-256 matches; the archived
+# report's input is not looked up in the VNL registry (owner decision 2026-12-10 removed it).
+PREVIOUS_REPORT_YEAR = 2024
 VINTAGE_METRICS = ("n", "nGroups", "bias", "mae", "rmse", "exact", "withinOne")
 VINTAGE_SETS = ("overall", "allScored")
 
@@ -369,6 +372,10 @@ def self_scatter(plan):
 
 
 def vintage_year(report):
+    """Raster year of a report: its recorded inputHashes.vnlSource.year, else the registry year of its gz hash."""
+    source = report["inputHashes"].get("vnlSource") or {}
+    if source.get("year") is not None:
+        return int(source["year"])
     return zone_profiles.vnl_source(report["inputHashes"]["vnlGzipSha256"])["year"]
 
 
@@ -382,7 +389,7 @@ def previous_vintage(report):
     if declared != digest:
         raise CalibrationError(f"Preregistration supersedes.resultsReport.sha256 {declared} is not {digest}")
     previous = json.loads(data)
-    years = [vintage_year(previous), vintage_year(report)]
+    years = [PREVIOUS_REPORT_YEAR, vintage_year(report)]
     if years[0] == years[1]:
         raise CalibrationError(f"Previous vintage has the same raster year {years[0]}")
     old, new = (str(year) for year in years)

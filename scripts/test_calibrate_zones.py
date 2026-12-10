@@ -27,7 +27,9 @@ from zone_ground.natural_sky import (
 import zone_profiles
 from zone_release_format import sha256_file
 
-SHA_2024 = "3ca90702b5fef27c7ece4e64c72537a08cebb251e31402157fa65d51bdf84971"
+# Synthetic previous-vintage gz hash (version 1 lineage fixtures). It has no registry record: the owner removed
+# the 2024 input on 2026-12-10, and no test needs the real hash.
+SHA_PREVIOUS = "7e57" * 16
 SHA_2025 = "55cdc85dab51a26b2806071c2efee49314d1d8bb235581df2b0a03574c95e3ab"
 
 
@@ -57,7 +59,7 @@ def synthetic_source(root, name="synthetic.tif.gz", year=2025):
 def prereg_v1():
     """A minimal version 1 document that passes validate_prereg."""
     return {
-        "version": 1, "inputs": {"vnlGzipSha256": SHA_2024, "regionsCommit": "c" * 40}, "referenceAtmosphere": {},
+        "version": 1, "inputs": {"vnlGzipSha256": SHA_PREVIOUS, "regionsCommit": "c" * 40}, "referenceAtmosphere": {},
         "window": {"rasterYear": 2024, "sensitivity": [2024]}, "strata": {},
         "targets": {"measuredScatter": 0.2, "rmse": 0.3, "absBias": 0.1},
         "margin": {}, "adoptionRule": {"referenceGate": "plus the 2024-only slice."},
@@ -89,7 +91,7 @@ def prereg_v2(v1=None, commit="a" * 40, sha="b" * 64, derived="d" * 64):
                             "parameters": {"fraction": 0.06, "L_km": 20, "d0_km": 10, "beta": 2.5, "rmaxKm": 80},
                             "nearField": {"rule": "N = sum over the block.", "rationale": "Same kernel."}}
     v2["supersedes"] = {"version": 1, "commit": commit, "sha256": sha, "statement": "Only declared changes differ."}
-    forced = (("inputs.vnlGzipSha256", SHA_2024, SHA_2025), ("inputs.vnlDerivedSha256", None, derived),
+    forced = (("inputs.vnlGzipSha256", SHA_PREVIOUS, SHA_2025), ("inputs.vnlDerivedSha256", None, derived),
               ("inputs.vnlSource", None, v2["inputs"]["vnlSource"]), ("window.rasterYear", 2024, 2025),
               ("window.sensitivity", [2024], [2025]), ("window.reportOnlySlices", None, [2024]),
               ("comparatorProtocol.layers[0].vintageMismatch", "versus VNL 2024", "shares a year with VNL 2025"))
@@ -105,11 +107,15 @@ def git(root, *args):
 
 
 class VnlSourceTest(unittest.TestCase):
-    def test_registry_selects_both_vintages_by_hash(self):
-        old, new = zone_profiles.vnl_source(SHA_2024), zone_profiles.vnl_source(SHA_2025)
-        self.assertEqual((old["year"], old["bytes"]), (2024, 328_397_352))
-        self.assertEqual(old["gz"], zone_profiles.VNL)
-        self.assertEqual(old["tiled"], zone_profiles.ROOT / "data/zones/vnl/vnl-2024.tif")
+    def test_registry_holds_only_the_2025_input(self):
+        # Owner decision 2026-12-10, "Drop the 2024 map entirely": one record, no year-2024 record, no aliases.
+        self.assertEqual(list(zone_profiles.VNL_SOURCES), [SHA_2025])
+        self.assertFalse(any(entry["year"] == 2024 for entry in zone_profiles.VNL_SOURCES.values()))
+        self.assertFalse(hasattr(zone_profiles, "VNL"))
+        self.assertFalse(hasattr(zone_profiles, "TILED"))
+        with self.assertRaisesRegex(ValueError, "Unregistered"):
+            zone_profiles.vnl_source(SHA_PREVIOUS)
+        new = zone_profiles.vnl_source(SHA_2025)
         self.assertEqual((new["year"], new["bytes"]), (2025, 340_942_192))
         self.assertEqual(new["name"], "VNL_npp_2025_global_vcmslcfg_v2_c202604011200.average_masked.dat.tif.gz")
         self.assertEqual(new["tiled"], zone_profiles.ROOT / "data/zones/vnl/vnl-2025.tif")
@@ -542,7 +548,7 @@ class ProfilesCheckTest(unittest.TestCase):
 
         with self.assertRaisesRegex(CalibrationError, "no prior run under this preregistration"):
             prior_profiles_hash(self.receipt, "1" * 40, SHA_2025)
-        for commit, source in (("2" * 40, SHA_2025), ("1" * 40, SHA_2024)):
+        for commit, source in (("2" * 40, SHA_2025), ("1" * 40, SHA_PREVIOUS)):
             with self.subTest(commit=commit[0], source=source[:4]):
                 self.write_receipt(commit, source)
                 with self.assertRaisesRegex(CalibrationError, "no prior run under this preregistration"):
@@ -807,7 +813,7 @@ class PreregDrivenEvaluationTest(unittest.TestCase):
     def test_previous_vintage_compares_both_years(self):
         from zone_validation import previous_vintage
 
-        previous = vintage_report(SHA_2024, False, ["absolute held-out bias", "held-out RMSE"], "astr-nine",
+        previous = vintage_report(SHA_PREVIOUS, False, ["absolute held-out bias", "held-out RMSE"], "astr-nine",
                                   ["a", "b", "c"], ["a", "b", "c", "d"])
         with tempfile.TemporaryDirectory() as scratch:
             path, sha = self.write_previous(Path(scratch), previous)
@@ -837,10 +843,34 @@ class PreregDrivenEvaluationTest(unittest.TestCase):
         self.assertFalse(changed["legacyMetricsIdentical"])
         self.assertEqual((changed["verdictChanged"], changed["scaleChanged"]), (True, True))
 
+    def test_previous_vintage_takes_the_archived_year_from_its_pin_not_the_registry(self):
+        import zone_validation
+        from zone_validation import previous_vintage
+
+        self.assertEqual(zone_validation.PREVIOUS_REPORT_YEAR, 2024)
+        previous = vintage_report(SHA_PREVIOUS, False, ["held-out RMSE"], "astr-nine", ["a"], ["a"])
+        current = vintage_report("8" * 64, False, [], "astr-nine", ["a"], ["a"])
+        current["inputHashes"]["vnlSource"] = {"name": "current.tif.gz", "bytes": 1, "year": 2031}
+        lookups = []
+
+        def registry(sha256):
+            lookups.append(sha256)
+            raise ValueError(f"Unregistered VNL input hash {sha256!r}")
+
+        with tempfile.TemporaryDirectory() as scratch:
+            path, sha = self.write_previous(Path(scratch), previous)
+            with patch("zone_validation.PREVIOUS_REPORT", path), patch("zone_validation.PREVIOUS_REPORT_SHA256", sha), \
+                    patch("zone_validation.PREVIOUS_REPORT_YEAR", 2019), patch("zone_profiles.vnl_source", registry):
+                result = previous_vintage(current)
+        self.assertEqual(result["years"], [2019, 2031])
+        self.assertEqual(set(result["adoption"]), {"2019", "2031"})
+        self.assertEqual(lookups, [], "no registry lookup for either report when the years are pinned or recorded")
+        self.assertEqual(zone_validation.vintage_year(vintage_report(SHA_2025, False, [], "astr-nine", ["a"], ["a"])), 2025)
+
     def test_previous_vintage_refuses_a_report_with_another_hash(self):
         from zone_validation import previous_vintage
 
-        previous = vintage_report(SHA_2024, False, ["held-out RMSE"], "astr-nine", ["a"], ["a"])
+        previous = vintage_report(SHA_PREVIOUS, False, ["held-out RMSE"], "astr-nine", ["a"], ["a"])
         with tempfile.TemporaryDirectory() as scratch:
             path, _ = self.write_previous(Path(scratch), previous)
             with patch("zone_validation.PREVIOUS_REPORT", path), \

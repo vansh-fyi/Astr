@@ -11,7 +11,7 @@ Model: Garstang-inspired atmospheric scatter with exponential decay.
 
 Usage:
     pip install scipy  (one-time)
-    python apply_skyglow.py --tif "../VNL NPP 2024 Global Masked Data.tif.gz"
+    python apply_skyglow.py --tif PATH_TO_VNL_GZ
 """
 
 import os
