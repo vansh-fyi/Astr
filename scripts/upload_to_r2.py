@@ -1,138 +1,254 @@
 #!/usr/bin/env python3
-"""
-Upload zones.db to Cloudflare R2 using S3-compatible API.
+"""Upload a versioned zone release to Cloudflare R2 and verify it against its manifest.
 
-Prerequisites:
-1. Install boto3: pip install boto3
-2. Get R2 credentials from Cloudflare Dashboard:
-   - Go to R2 > Manage R2 API Tokens
-   - Create a token with Object Read & Write permissions
-3. Set environment variables:
-   - R2_ACCOUNT_ID: Your Cloudflare account ID
-   - R2_ACCESS_KEY_ID: R2 API token access key
-   - R2_SECRET_ACCESS_KEY: R2 API token secret
-   - R2_BUCKET: Bucket name (default: astr-zones)
+The release goes under its own key, releases/<id>/zones.bin, with its manifest
+at releases/<id>/manifest.json. No other key is written, so the previous
+release object stays where it is (D-14).
+
+Before anything is sent, the local file's size and SHA-256 must equal the
+manifest. After the upload, one HEAD checks the stored size and one streamed
+GET checks the stored SHA-256, pinned to the HEAD's etag. Any difference exits
+non-zero.
+
+Environment (never printed):
+    R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+    R2_BUCKET (optional, default astr-zones)
 
 Usage:
-    python upload_to_r2.py
+    python upload_to_r2.py --release-id zr-... --manifest docs/data/zones/releases/zr-....json \
+        --file data/zones/releases/zr-.../zones.bin --confirm
+    python upload_to_r2.py ... --verify-only --confirm
+    python upload_to_r2.py ... --dry-run
 """
 
-import os
-import sys
+import argparse
 import hashlib
+import json
+import os
 from pathlib import Path
+import sys
 
-try:
-    import boto3
-    from botocore.config import Config
-except ImportError:
-    print("Please install boto3: pip install boto3")
-    sys.exit(1)
+MIB = 1024 * 1024
+DEFAULT_PART_MIB = 64
+SECRET_NAMES = ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "CLOUDFLARE_API_TOKEN")
+
+
+class UploadRefused(Exception):
+    """The local file or manifest does not allow an upload."""
+
+
+class UploadInterrupted(Exception):
+    """The upload stopped part-way. Nothing was activated."""
+
+
+class VerificationFailed(Exception):
+    """The stored object does not match its manifest."""
 
 
 def get_file_sha256(filepath: Path) -> str:
     """Calculate SHA-256 hash of a file."""
     sha256 = hashlib.sha256()
     with open(filepath, 'rb') as f:
-        for chunk in iter(lambda: f.read(8192), b''):
+        for chunk in iter(lambda: f.read(1024 * 1024), b''):
             sha256.update(chunk)
     return sha256.hexdigest()
 
 
-def upload_to_r2():
-    # Configuration from environment
-    account_id = os.environ.get('R2_ACCOUNT_ID')
-    access_key = os.environ.get('R2_ACCESS_KEY_ID')
-    secret_key = os.environ.get('R2_SECRET_ACCESS_KEY')
-    bucket_name = os.environ.get('R2_BUCKET', 'astr-zones')
+def get_file_md5(filepath: Path) -> str:
+    """MD5 of a file, compared with the etag R2 returns for a single-part upload."""
+    md5 = hashlib.md5(usedforsecurity=False)
+    with open(filepath, 'rb') as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b''):
+            md5.update(chunk)
+    return md5.hexdigest()
 
-    if not all([account_id, access_key, secret_key]):
-        print("Missing required environment variables:")
-        print("  R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY")
-        sys.exit(1)
 
-    # Path to zones.db
-    script_dir = Path(__file__).parent
-    zones_db = script_dir.parent / 'data' / 'zones' / 'zones.db'
+def redact(text):
+    """Replace any credential value that appears in text."""
+    text = str(text)
+    for name in SECRET_NAMES:
+        value = os.environ.get(name)
+        if value and len(value) >= 6:
+            text = text.replace(value, f"<{name}>")
+    return text
 
-    if not zones_db.exists():
-        print(f"zones.db not found at: {zones_db}")
-        sys.exit(1)
 
-    file_size = zones_db.stat().st_size
-    print(f"zones.db size: {file_size / (1024**3):.2f} GB")
+def release_keys(release_id):
+    prefix = f"releases/{release_id}/"
+    return prefix + "zones.bin", prefix + "manifest.json"
 
-    # Calculate checksum
-    print("Calculating SHA-256 checksum...")
-    sha256 = get_file_sha256(zones_db)
-    print(f"SHA-256: {sha256}")
 
-    # Create S3 client for R2
-    endpoint_url = f"https://{account_id}.r2.cloudflarestorage.com"
-    
-    s3 = boto3.client(
-        's3',
-        endpoint_url=endpoint_url,
-        aws_access_key_id=access_key,
-        aws_secret_access_key=secret_key,
+def plan_upload(byte_size, part_bytes=None, manifest_puts=1):
+    """Class A operations the upload will spend, counted before anything is sent.
+
+    A single PUT is one Class A. A multipart upload is one create, one per part
+    and one complete. Each manifest PUT is one more.
+    """
+    if part_bytes:
+        parts = -(-byte_size // part_bytes)
+        binary = parts + 2
+    else:
+        parts = 0
+        binary = 1
+    return {"parts": parts, "binaryClassA": binary, "manifestClassA": manifest_puts,
+            "classA": binary + manifest_puts, "classB": 2}
+
+
+def check_local(release_id, manifest, file_path):
+    """Refuse unless the manifest names this release and key and the local bytes match it."""
+    binary_key, _ = release_keys(release_id)
+    if manifest.get("releaseId") != release_id:
+        raise UploadRefused("Manifest is for a different release")
+    if manifest.get("r2Key") != binary_key:
+        raise UploadRefused(f"Manifest key must be {binary_key}")
+    path = Path(file_path)
+    if not path.is_file():
+        raise UploadRefused("Release file not found")
+    if path.stat().st_size != manifest["byteSize"]:
+        raise UploadRefused("Local file size differs from the manifest")
+    if get_file_sha256(path) != manifest["sha256"]:
+        raise UploadRefused("Local file SHA-256 differs from the manifest")
+    return binary_key
+
+
+def r2_client(read_timeout=900):
+    """S3 client for R2. Retries are off so every Class A and B operation is counted."""
+    import boto3
+    from botocore.config import Config
+
+    try:
+        account, key, secret = (os.environ[name] for name in SECRET_NAMES[:3])
+    except KeyError as error:
+        raise UploadRefused(f"Missing environment variable {error.args[0]}") from None
+    return boto3.client(
+        "s3", endpoint_url=f"https://{account}.r2.cloudflarestorage.com", region_name="auto",
+        aws_access_key_id=key, aws_secret_access_key=secret,
         config=Config(
-            signature_version='s3v4',
-            s3={'addressing_style': 'path'},
+            signature_version="s3v4", s3={"addressing_style": "path"},
+            retries={"total_max_attempts": 1}, connect_timeout=30, read_timeout=read_timeout,
+            request_checksum_calculation="when_required", response_checksum_validation="when_required",
         ),
     )
 
-    # Check if bucket exists, create if not
+
+def upload_release(s3, bucket, release_id, manifest, file_path, *, part_bytes=None, spend=lambda **_: None):
+    """Upload the verified local file to releases/<id>/zones.bin.
+
+    `spend(classA=1)` is called before each Class A operation so a caller can
+    stop at its cap. Any error raises UploadInterrupted; an unfinished
+    multipart upload is aborted.
+    """
+    key = check_local(release_id, manifest, file_path)
+    path = Path(file_path)
+    metadata = {"sha256": manifest["sha256"], "release": release_id}
+    upload_id = None
     try:
-        s3.head_bucket(Bucket=bucket_name)
-        print(f"Bucket '{bucket_name}' exists")
-    except:
-        print(f"Creating bucket '{bucket_name}'...")
-        s3.create_bucket(Bucket=bucket_name)
+        if not part_bytes:
+            spend(classA=1)
+            with path.open("rb") as body:
+                response = s3.put_object(Bucket=bucket, Key=key, Body=body, ContentLength=manifest["byteSize"],
+                                         ContentType="application/octet-stream", Metadata=metadata)
+            return {"key": key, "etag": str(response.get("ETag", "")).strip('"'), "parts": 0}
+        spend(classA=1)
+        upload_id = s3.create_multipart_upload(Bucket=bucket, Key=key, ContentType="application/octet-stream",
+                                               Metadata=metadata)["UploadId"]
+        parts = []
+        with path.open("rb") as stream:
+            number = 1
+            while True:
+                chunk = stream.read(part_bytes)
+                if not chunk:
+                    break
+                spend(classA=1)
+                etag = s3.upload_part(Bucket=bucket, Key=key, UploadId=upload_id, PartNumber=number,
+                                      Body=chunk)["ETag"]
+                parts.append({"ETag": etag, "PartNumber": number})
+                number += 1
+        spend(classA=1)
+        response = s3.complete_multipart_upload(Bucket=bucket, Key=key, UploadId=upload_id,
+                                                MultipartUpload={"Parts": parts})
+        return {"key": key, "etag": str(response.get("ETag", "")).strip('"'), "parts": len(parts)}
+    except UploadRefused:
+        raise
+    except Exception as error:
+        if upload_id is not None:
+            try:
+                s3.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=upload_id)
+            except Exception:
+                pass
+        raise UploadInterrupted(f"Upload interrupted: {type(error).__name__}: {redact(error)}") from None
 
-    # Upload with multipart for large files
-    print(f"\nUploading zones.db to R2 bucket '{bucket_name}'...")
-    print("This may take a while for a 5GB file...")
 
-    from boto3.s3.transfer import TransferConfig
+def verify_release(s3, bucket, manifest, *, spend=lambda **_: None):
+    """One HEAD (size) and one etag-pinned streamed GET (SHA-256) against the manifest."""
+    from zone_release_compare import verify_object
 
-    # Use 100MB chunks for multipart upload
-    config = TransferConfig(
-        multipart_threshold=100 * 1024 * 1024,  # 100MB
-        max_concurrency=10,
-        multipart_chunksize=100 * 1024 * 1024,  # 100MB chunks
-    )
+    spend(classB=2)
+    try:
+        return verify_object(s3, bucket, manifest["r2Key"], manifest["byteSize"], manifest["sha256"])
+    except ValueError as error:
+        raise VerificationFailed(str(error)) from None
+    except Exception as error:
+        raise VerificationFailed(f"{type(error).__name__}: {redact(error)}") from None
 
-    # Progress callback
-    uploaded_bytes = [0]
-    
-    def progress_callback(bytes_transferred):
-        uploaded_bytes[0] += bytes_transferred
-        pct = (uploaded_bytes[0] / file_size) * 100
-        print(f"\rProgress: {pct:.1f}% ({uploaded_bytes[0] / (1024**3):.2f} GB)", end='', flush=True)
 
-    s3.upload_file(
-        str(zones_db),
-        bucket_name,
-        'zones.db',
-        Config=config,
-        Callback=progress_callback,
-        ExtraArgs={
-            'ContentType': 'application/octet-stream',
-            'Metadata': {
-                'sha256': sha256,
-            },
-        },
-    )
+def put_manifest(s3, bucket, release_id, manifest_bytes, *, spend=lambda **_: None):
+    """Store the manifest next to its release (one Class A)."""
+    _, key = release_keys(release_id)
+    spend(classA=1)
+    try:
+        s3.put_object(Bucket=bucket, Key=key, Body=manifest_bytes, ContentType="application/json")
+    except Exception as error:
+        raise UploadInterrupted(f"Manifest upload interrupted: {type(error).__name__}: {redact(error)}") from None
+    return key
 
-    print(f"\n\n✓ Upload complete!")
-    print(f"  Bucket: {bucket_name}")
-    print(f"  Object: zones.db")
-    print(f"  SHA-256: {sha256}")
-    print(f"\nNext steps:")
-    print(f"  1. Deploy the Cloudflare Worker: cd cloudflare && wrangler deploy")
-    print(f"  2. Update the API URL in the app:")
-    print(f"     lib/features/data_layer/providers/cached_zone_repository_provider.dart")
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--release-id", required=True)
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--file", type=Path, required=True)
+    parser.add_argument("--verify-only", action="store_true", help="Only HEAD and GET the stored object")
+    parser.add_argument("--part-mib", type=int, default=DEFAULT_PART_MIB,
+                        help="Multipart part size in MiB; 0 sends one PUT")
+    parser.add_argument("--bucket", default=os.environ.get("R2_BUCKET", "astr-zones"))
+    parser.add_argument("--confirm", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+
+    try:
+        manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+        part_bytes = args.part_mib * MIB if args.part_mib else None
+        plan = plan_upload(manifest["byteSize"], part_bytes)
+        binary_key, manifest_key = release_keys(args.release_id)
+        if args.verify_only:
+            print(f"Planned: 0 Class A, 2 Class B (HEAD and GET {binary_key})")
+        else:
+            method = (f"create, {plan['parts']} parts of {args.part_mib} MiB and complete" if plan["parts"]
+                      else "one PUT")
+            print(f"Planned: {plan['classA']} Class A ({method}, plus 1 manifest PUT), 2 Class B (HEAD and GET)")
+            print(f"Keys: {binary_key}, {manifest_key}")
+        if args.dry_run:
+            check_local(args.release_id, manifest, args.file)
+            print("Dry run: local file matches the manifest. Nothing was sent.")
+            return 0
+        if not args.confirm:
+            raise UploadRefused("Uploading requires --confirm")
+        s3 = r2_client()
+        if not args.verify_only:
+            result = upload_release(s3, args.bucket, args.release_id, manifest, args.file, part_bytes=part_bytes)
+            print(f"Uploaded {result['key']}")
+        etag = verify_release(s3, args.bucket, manifest)
+        print(f"Verified size and SHA-256; etag {etag}")
+        if not args.verify_only:
+            stored = {**manifest, "r2Etag": etag}
+            put_manifest(s3, args.bucket, args.release_id, (json.dumps(stored, indent=2) + "\n").encode())
+            print(f"Stored {manifest_key}")
+    except (OSError, KeyError, ValueError, UploadRefused, UploadInterrupted, VerificationFailed) as error:
+        print(redact(error), file=sys.stderr)
+        return 2
+    return 0
 
 
 if __name__ == '__main__':
-    upload_to_r2()
+    sys.exit(main())

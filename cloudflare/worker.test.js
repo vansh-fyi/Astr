@@ -142,7 +142,10 @@ describe('Cloudflare Worker', () => {
                 expect(response.status).toBe(200);
                 expect(await response.json()).toMatchObject({
                     status: 'ok', active: 'legacy-unversioned',
-                    releases: [{ id: 'legacy-unversioned', count: 37528537, byteSize: 750570756 }],
+                    // The legacy release stays bundled as the rollback target next to newer releases.
+                    releases: expect.arrayContaining([
+                        expect.objectContaining({ id: 'legacy-unversioned', count: 37528537, byteSize: 750570756 }),
+                    ]),
                 });
             }
             expect(db.prepare).not.toHaveBeenCalled();
