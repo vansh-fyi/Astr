@@ -52,8 +52,15 @@ ROOT = Path(__file__).resolve().parents[1]
 PREREGISTRATION = ROOT / "docs/data/zones/preregistration.json"
 CALIBRATION_REPORT = ROOT / "docs/data/zones/calibration-report.json"
 REFERENCE_ATMOSPHERE = ROOT / "docs/data/zones/reference-atmosphere.json"
-# Source SHA-256 of check_release plus _audit (commit 90c0ddd). Owner decision 2026-12-09 #4: no check changes.
-RELEASE_CHECKS_SHA256 = "fead2b067ddd50fa9955d69a37623121875040045abe4701d0be58b3aa128211"
+# Source SHA-256 of check_release, _audit, _measured_dark and footprint_pixel_values. Changed deliberately from
+# fead2b06... (commit 90c0ddd, owner decision 2026-12-09 #4) by the owner's ruling at plan 14-15 Task 2
+# (2026-12-10, "Accept and build"): a hole cell whose entire footprint pixel set is zero-radiance VNL pixels
+# is a measured dark cell, reported in measuredDarkCells and not a failure. Any hole with a non-zero footprint
+# pixel, or one that falls back to the centre-pixel rule, still fails; every other check is unchanged.
+RELEASE_CHECKS_SHA256 = "aedfdfdce3cb6f346a583e7dc1c726cdd07f5a15552dac324b6f92388a13ee51"
+RELEASE_CHECK_FUNCTIONS = ("check_release", "_audit", "_measured_dark", "footprint_pixel_values")
+DIAGNOSIS_COLUMNS = ("h3", "lat", "lon", "centreDirect", "footprintDirect", "pixelsInCell", "maxPixelInCell", "scatter",
+                     "nearField", "radiance", "r", "storedBySparseEdge", "storedNeighbours", "minNeighbourR")
 station_near_field = getattr(zone_legacy_recipe, "station_near_field", None)
 
 
@@ -770,6 +777,7 @@ class BuilderTest(unittest.TestCase):
         self.assertFalse(report["ok"])
         self.assertFalse(report["checks"]["perimeter"]["passed"])
         self.assertFalse(report["checks"]["holes"]["passed"])
+        self.assertEqual(report["measuredDarkCells"]["count"], 0, "a deleted lit cell is never measured dark")
 
         outside = np.zeros(1, dtype=REC_V2)
         outside["h3"] = h3.str_to_int(h3.latlng_to_cell(44.99, 10.5, 8))
@@ -800,9 +808,102 @@ class BuilderTest(unittest.TestCase):
         self.assertEqual(len(prints), 6)
         self.assertIn(builder.ALGORITHM_VERSION, str(base.describe()))
 
-    def test_release_checks_are_unchanged(self):
-        source = inspect.getsource(builder.check_release) + inspect.getsource(builder._audit)
+    # Measured dark cells (owner ruling at 14-15 Task 2, 2026-12-10) ------------------------------------
+
+    def dark_cell_raster(self, footprint_value=None):
+        """Uniformly lit raster (FINE pixels) in which every footprint pixel of one cell is 0, except the first
+        one when footprint_value is given."""
+        data = np.full((96, 96), 20.0, dtype=np.float32)
+        left, top = 10.0, 45.2
+        members = footprints(data.shape, left, top, FINE)
+        cell, pixels = choose_cell(members, left, top, FINE, (44.95, 45.05), (10.15, 10.25))
+        for row, col in pixels:
+            data[row, col] = 0.0
+        if footprint_value is not None:
+            data[sorted(pixels)[0]] = footprint_value
+        return write_raster(self.dir, data, left, top, pixel=FINE), cell, pixels
+
+    def test_hole_whose_whole_footprint_is_zero_is_reported_as_measured_dark(self):
+        path, cell, pixels = self.dark_cell_raster()
+        config = make_config(path, parameters=DARK_SCATTER)
+        _, out = self.build(config)
+        self.assertNotIn(cell, keys_of(out))
+        report = builder.check_release(out, config, audit=40)
+        self.assertTrue(report["ok"], report["checks"])
+        holes = report["checks"]["holes"]
+        self.assertTrue(holes["passed"])
+        self.assertEqual((holes["count"], holes["flagged"], holes["measuredDark"]), (0, 1, 1))
+        dark = report["measuredDarkCells"]
+        self.assertEqual(dark["count"], 1)
+        self.assertEqual(dark["cells"], [f"{cell:x}"])
+        self.assertIn("rule", dark)
+        [row] = dark["diagnosis"]
+        for column in DIAGNOSIS_COLUMNS:
+            self.assertIn(column, row)
+        self.assertEqual(row["h3"], f"{cell:x}")
+        self.assertEqual((row["pixelsInCell"], row["maxPixelInCell"]), (len(pixels), 0.0))
+        self.assertGreaterEqual(row["storedNeighbours"], 5)
+        for name in ("header", "sorted", "records", "coverage", "perimeter", "audit"):
+            self.assertTrue(report["checks"][name]["passed"], name)
+
+    def test_hole_with_one_non_zero_footprint_pixel_still_fails(self):
+        path, cell, _ = self.dark_cell_raster(footprint_value=0.01)
+        config = make_config(path, parameters=DARK_SCATTER)
+        _, out = self.build(config)
+        self.assertNotIn(cell, keys_of(out))
+        report = builder.check_release(out, config, audit=0)
+        self.assertFalse(report["ok"])
+        holes = report["checks"]["holes"]
+        self.assertFalse(holes["passed"])
+        self.assertEqual((holes["count"], holes["flagged"], holes["measuredDark"]), (1, 1, 0))
+        self.assertEqual(holes["examples"], [f"{cell:x}"])
+        self.assertEqual(report["measuredDarkCells"]["count"], 0)
+
+    def test_hole_that_falls_back_to_the_centre_pixel_still_fails(self):
+        data = np.full((48, 48), 20.0, dtype=np.float32)
+        left, top = 20.0, 10.3
+        members = footprints(data.shape, left, top, PIXEL)
+        owner = {pixel: c for c, pixels in members.items() for pixel in pixels}
+        for cell in sorted(map(h3.str_to_int, cells_in(9.95, 10.15, 20.1, 20.3))):
+            centre = centre_pixel(cell, left, top, PIXEL)
+            if not members.get(cell) and 4 <= centre[0] < 44 and 4 <= centre[1] < 44 and len(members[owner[centre]]) >= 2:
+                break
+        else:
+            self.fail("no cell without a pixel centre")
+        data[centre] = 0.0
+        path = write_raster(self.dir, data, left, top)
+        config = make_config(path, parameters=DARK_SCATTER)
+        _, out = self.build(config)
+        self.assertNotIn(cell, keys_of(out))
+        report = builder.check_release(out, config, audit=0)
+        self.assertFalse(report["checks"]["holes"]["passed"])
+        self.assertIn(f"{cell:x}", report["checks"]["holes"]["examples"])
+        self.assertNotIn(f"{cell:x}", report["measuredDarkCells"]["cells"])
+
+    def test_without_the_raster_every_flagged_hole_fails(self):
+        path, cell, _ = self.dark_cell_raster()
+        config = make_config(path, parameters=DARK_SCATTER)
+        _, out = self.build(config)
+        bare = dataclasses.replace(config, raster=None, raster_sha256=None)
+        report = builder.check_release(out, bare, evaluate=False, audit=0)
+        self.assertFalse(report["checks"]["holes"]["passed"])
+        self.assertEqual(report["measuredDarkCells"]["count"], 0)
+
+    def test_injected_hole_check_fails_holes_on_a_lit_footprint(self):
+        path = write_raster(self.dir, town(), 10.0, 45.0)
+        config = make_config(path)
+        _, out = self.build(config)
+        result = builder.injected_hole_check(config, out, self.dir / "injected.bin")
+        self.assertFalse(result["holesPassed"])
+        self.assertTrue(result["flagged"])
+        self.assertFalse(result["measuredDark"])
+        self.assertGreater(result["maxPixelInCell"], 0)
+        self.assertFalse((self.dir / "injected.bin").exists())
+
+    def test_release_checks_changed_only_by_the_measured_dark_ruling(self):
+        source = "".join(inspect.getsource(getattr(builder, name)) for name in RELEASE_CHECK_FUNCTIONS)
         self.assertEqual(hashlib.sha256(source.encode()).hexdigest(), RELEASE_CHECKS_SHA256)
+        self.assertEqual(builder.release_checks_sha256(), RELEASE_CHECKS_SHA256)
 
 
 class ReleaseInputsTest(unittest.TestCase):
@@ -980,6 +1081,32 @@ class ReleaseInputsTest(unittest.TestCase):
         written = json.loads((self.evidence / "releases/zr-20261210-legacy-1.json").read_text())
         self.assertEqual(written["sources"]["vnl"]["sha256"], self.gz_sha)
 
+    def test_publish_records_measured_dark_cells_under_checks(self):
+        report_sha = self.pinned()
+        provenance = {"vnlGzipSha256": self.gz_sha, "calibrationReportSha256": report_sha, "preregistrationVersion": 2}
+        rows = [{"h3": f"{i:015x}", "r": 0.25} for i in range(builder.MEASURED_DARK_INLINE + 1)]
+        large = {"ok": True, "checks": {"holes": {"passed": True, "count": 0, "measuredDark": len(rows)}},
+                 "measuredDarkCells": {"count": len(rows), "rule": "rule", "cells": [r["h3"] for r in rows], "diagnosis": rows}}
+        config, run = self.built_run(provenance)
+        manifest = builder.publish(config, run, "zr-20261210-legacy-1", large, "p" * 64)
+        dark = manifest["checks"]["measuredDarkCells"]
+        self.assertEqual(dark["count"], len(rows))
+        self.assertNotIn("cells", dark)
+        listing = self.evidence / "releases/measured-dark/zr-20261210-legacy-1.json"
+        self.assertEqual(dark["listSha256"], sha256_file(listing))
+        self.assertTrue(dark["listPath"].endswith("releases/measured-dark/zr-20261210-legacy-1.json"))
+        written = json.loads(listing.read_text())
+        self.assertEqual((written["releaseId"], written["count"], written["cells"]), ("zr-20261210-legacy-1", len(rows), large["measuredDarkCells"]["cells"]))
+        self.assertEqual(written["diagnosis"], rows)
+        self.assertEqual(manifest["build"]["checkSourceSha256"], RELEASE_CHECKS_SHA256)
+        self.assertEqual(json.loads((self.evidence / "releases/zr-20261210-legacy-1.json").read_text())["checks"]["measuredDarkCells"], dark)
+
+        small = {"ok": True, "checks": {}, "measuredDarkCells": {"count": 1, "rule": "rule", "cells": ["8801"], "diagnosis": rows[:1]}}
+        config, run = self.built_run(provenance)
+        manifest = builder.publish(config, run, "zr-20261210-legacy-2", small, "p" * 64)
+        self.assertEqual(manifest["checks"]["measuredDarkCells"], small["measuredDarkCells"])
+        self.assertFalse((self.evidence / "releases/measured-dark/zr-20261210-legacy-2.json").exists())
+
     def test_publish_refuses_an_unregistered_source_before_moving_the_release(self):
         report_sha = self.pinned()
         provenance = {"vnlGzipSha256": "0" * 64, "calibrationReportSha256": report_sha, "preregistrationVersion": 2}
@@ -1031,7 +1158,12 @@ class ReleaseInputsTest(unittest.TestCase):
         self.assertEqual([c["h3"] for c in revisited], [f"{cell:x}"])
         self.assertIsNotNone(revisited[0]["nearField"])
         self.assertEqual(revisited[0]["previousR"], 0.5)
-        centre = builder.previous_pilot_record(config, {**previous, "algorithm": "astr-release-builder-1", "holesDiagnosis": {}},
+        self.assertFalse(revisited[0]["measuredDark"])
+        dark = builder.previous_pilot_record(config, previous, "7" * 64, None, {"serial": {"count": len(records)}},
+                                             records, [], measured_dark=[f"{cell:x}"])
+        self.assertTrue(dark["revisitedHoles"]["cells"][0]["measuredDark"])
+        self.assertEqual(dark["revisitedHoles"]["measuredDark"], 1)
+        centre =builder.previous_pilot_record(config, {**previous, "algorithm": "astr-release-builder-1", "holesDiagnosis": {}},
                                                "7" * 64, None, {"serial": {"count": 1}}, records, [])
         self.assertEqual(centre["field"], "legacy-scatter-centre-v1")
         named = builder.previous_pilot_record(config, {**previous, "recipe": self.V3, "holesDiagnosis": {}},
