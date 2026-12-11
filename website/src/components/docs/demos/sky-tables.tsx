@@ -344,17 +344,36 @@ export function ZonePlacesTable({
   const source = provenance
     ? `Data: content/data/zone-places-25.json. ${p.provenance}`
     : `Data: content/data/zone-places-25.json, from recheck-25.json (SHA-256 ${p.source.sha256.slice(0, 8)}…).`;
+  // The caption sits outside the scrolling box, as DocTable places it, so the hashes never widen the table.
   return (
-    <DocTable
-      head={["Place", "Landmark", "Zone", "Nearest ground station, km"]}
-      rows={p.rows.map((r) => [
-        r.name,
-        r.landmark,
-        r.zone === null ? "outside coverage" : `${r.zone}${r.implicit ? " (implicit)" : ""}`,
-        f(r.nearestKeptStationKm, 1),
-      ])}
-      caption={`Release ${p.release}. No place has a ground station within ${p.matchRadiusKm} km, so these zones are not checked against measurement. ${source}`}
-    />
+    <figure className="docs-table-figure">
+      <div className="docs-table-wrap">
+        <table className="docs-table">
+          <thead>
+            <tr>
+              <th>Place</th>
+              <th>Landmark</th>
+              <th>Zone</th>
+              <th>Nearest ground station, km</th>
+            </tr>
+          </thead>
+          <tbody>
+            {p.rows.map((r) => (
+              <tr key={r.name}>
+                <td>{r.name}</td>
+                <td>{r.landmark}</td>
+                <td>{r.zone === null ? "outside coverage" : `${r.zone}${r.implicit ? " (implicit)" : ""}`}</td>
+                <td>{f(r.nearestKeptStationKm, 1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <figcaption className="docs-table-caption">
+        Release {p.release}. No place has a ground station within {p.matchRadiusKm} km, so these zones are not checked
+        against measurement. {source}
+      </figcaption>
+    </figure>
   );
 }
 
