@@ -1,0 +1,177 @@
+{
+  "plan": "14-18",
+  "decision": "D-13a, D-14a",
+  "choice": "keep-until",
+  "ownerReply": "Keep it unbound for now",
+  "decidedOn": "2026-12-10",
+  "keepUntil": null,
+  "keepUntilNote": "The owner named no date. The database stays as an unbound archive until the owner chooses to delete it in a quick task.",
+  "retiredOn": "2026-12-11",
+  "databaseStatus": "kept-unbound",
+  "database": {
+    "name": "astr-zones-db",
+    "id": "d00b90d6-9117-4501-9ec8-5213d5ef334d",
+    "bound": false,
+    "deleted": false,
+    "localSqlChunks": "data/zones/zones_part1.sql to zones_part148.sql and data/zones/zones_meta.sql (untracked, about 1.4 GiB), kept",
+    "deleteLater": {
+      "where": "Cloudflare Dashboard -> Storage & Databases -> D1 -> astr-zones-db -> Settings -> Delete, or from cloudflare/: npx wrangler d1 delete astr-zones-db",
+      "thenLocal": "rm data/zones/zones_part*.sql data/zones/zones_meta.sql",
+      "pitfall8": "Once the database is deleted, wrangler rollback to any Worker version that binds it is blocked. That is 8b352bfa-a5aa-491b-adc0-7f6968b3cbd3 (the pre-retirement version) and every earlier one. Versions from 78a145a1-e666-40f1-8906-7e52adda2b18 on do not bind it.",
+      "recreating": "Re-creating it needs a paid plan for the 37.5M-row import, so delete only when no rollback past the retirement is wanted."
+    }
+  },
+  "worker": {
+    "removed": [
+      "the D1 database binding in wrangler.toml",
+      "the legacy-backend variable and its switch in worker.js",
+      "the D1 query on the bare zone route",
+      "the signed 64-bit conversion helper"
+    ],
+    "bareRoute": "handleZoneLookup now reads the active release from R2 (one etag-pinned ranged read, CRC-checked), the same path the schema-2 route uses",
+    "bindingsAfter": [
+      "ZONE_BUCKET (R2 astr-zones)",
+      "ACTIVE_RELEASE = zr-20261210-legacy-1"
+    ],
+    "tooling": {
+      "removed": [
+        "scripts/export_zones_to_sql.py",
+        "scripts/setup_d1.sh"
+      ]
+    },
+    "vitest": "29 of 29"
+  },
+  "workerVersions": {
+    "before": "8b352bfa-a5aa-491b-adc0-7f6968b3cbd3",
+    "beforeMeaning": "pre-retirement version at 100% (binds D1, serves from R2); the rollback target",
+    "after": "78a145a1-e666-40f1-8906-7e52adda2b18",
+    "afterMeaning": "R2-only Worker, no D1 binding"
+  },
+  "deploy": {
+    "startedAt": "2026-12-11T03:58:49Z",
+    "versionReturnedAt": "2026-12-11T03:59:01Z",
+    "fullAt": "2026-12-11T04:01:39Z",
+    "rule": "wait 150 s, then confirm the new version at 100% in wrangler deployments list before any lookup",
+    "fullDetail": "wrangler deployments list: 78a145a1-e666-40f1-8906-7e52adda2b18 at 100% (deployment created 2026-12-11T03:58:57Z), after a 150 s wait"
+  },
+  "budget": {
+    "deploys": {
+      "cap": 1,
+      "used": 1
+    },
+    "workerLookups": {
+      "cap": 10,
+      "used": 10
+    },
+    "healthOrStatsCalls": 0,
+    "d1Requests": 0,
+    "note": "wrangler deployments list and whoami are Cloudflare API reads, not Worker or R2 operations",
+    "classB": {
+      "upperBound": 8
+    }
+  },
+  "lookups": {
+    "count": 10,
+    "classB": 8,
+    "cap": 10,
+    "results": [
+      {
+        "route": "legacy",
+        "h3": "881e35332bfffff",
+        "kind": "stored-3",
+        "status": 200,
+        "expectedStatus": 200,
+        "outcome": "equal",
+        "latencyMs": 1127.0
+      },
+      {
+        "route": "schema2-active",
+        "h3": "881e35332bfffff",
+        "kind": "stored-3",
+        "status": 200,
+        "expectedStatus": 200,
+        "outcome": "equal",
+        "latencyMs": 227.9
+      },
+      {
+        "route": "legacy",
+        "h3": "8811222613fffff",
+        "kind": "stored-6",
+        "status": 200,
+        "expectedStatus": 200,
+        "outcome": "equal",
+        "latencyMs": 302.8
+      },
+      {
+        "route": "schema2-active",
+        "h3": "8811222613fffff",
+        "kind": "stored-6",
+        "status": 200,
+        "expectedStatus": 200,
+        "outcome": "equal",
+        "latencyMs": 197.7
+      },
+      {
+        "route": "legacy",
+        "h3": "882c839a05fffff",
+        "kind": "stored-9",
+        "status": 200,
+        "expectedStatus": 200,
+        "outcome": "equal",
+        "latencyMs": 307.9
+      },
+      {
+        "route": "schema2-active",
+        "h3": "882c839a05fffff",
+        "kind": "stored-9",
+        "status": 200,
+        "expectedStatus": 200,
+        "outcome": "equal",
+        "latencyMs": 184.8
+      },
+      {
+        "route": "legacy",
+        "h3": "8826ccba85fffff",
+        "kind": "absent",
+        "status": 200,
+        "expectedStatus": 200,
+        "outcome": "equal",
+        "latencyMs": 441.0
+      },
+      {
+        "route": "schema2-active",
+        "h3": "8826ccba85fffff",
+        "kind": "absent",
+        "status": 200,
+        "expectedStatus": 200,
+        "outcome": "equal",
+        "latencyMs": 177.2
+      },
+      {
+        "route": "legacy",
+        "h3": "88f2ae5227fffff",
+        "kind": "outside",
+        "status": 404,
+        "expectedStatus": 404,
+        "outcome": "equal",
+        "latencyMs": 130.6
+      },
+      {
+        "route": "schema2-active",
+        "h3": "88f2ae5227fffff",
+        "kind": "outside",
+        "status": 200,
+        "expectedStatus": 200,
+        "outcome": "equal",
+        "latencyMs": 104.1
+      }
+    ],
+    "status": "passed",
+    "release": "zr-20261210-legacy-1",
+    "seed": 14018,
+    "recordedAt": "2026-12-11T04:02:04.092884+00:00",
+    "command": "scripts/.venv/bin/python scripts/zone_release_compare.py retire --spot --confirm",
+    "meaning": "each cell asked on the legacy route and the schema-2 route of the active release; expected answers from the local release file data/zones/releases/zr-20261210-legacy-1/zones.bin"
+  },
+  "verdict": "passed"
+}

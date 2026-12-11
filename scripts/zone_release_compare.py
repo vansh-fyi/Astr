@@ -10,6 +10,7 @@ import math
 import os
 from pathlib import Path
 import random
+import re
 
 import h3
 import numpy as np
@@ -207,6 +208,97 @@ def spot_check(session, base_url, report, max_requests):
     return report
 
 
+# ---------------------------------------------------------------------------
+# Post-retirement spot check (plan 14-18): at most 10 lookups on the active release
+# ---------------------------------------------------------------------------
+
+RETIREMENT = ROOT / "docs/data/zones/d1-retirement.json"
+RETIRE_MAX_LOOKUPS = 10
+RETIRE_SEED = 14018
+RETIRE_STORED_ZONES = (3, 6, 9)
+
+
+def retirement_cells(sample):
+    """One stored cell in each of zones 3, 6 and 9, one absent cell inside coverage, one outside cell."""
+    chosen = []
+    for zone in RETIRE_STORED_ZONES:
+        chosen.append(next(row for row in sample if row["kind"] == f"stored-{zone}"))
+    chosen.append(next(row for row in sample if row["kind"] == "absent"))
+    chosen.append(next(row for row in sample if row["kind"] == "outside"))
+    return chosen
+
+
+def retirement_plan(release, cells, base_url=BASE, max_lookups=RETIRE_MAX_LOOKUPS):
+    """Every lookup the spot check sends, with the answer the local release file predicts.
+
+    Each cell is asked on the legacy route and on the schema-2 route of the active release,
+    so both contracts are checked against the same bytes. Only /zone/ URLs are built.
+    """
+    from zone_release_rehearsal import expected_legacy, expected_schema2, raw_sqm
+
+    plan = []
+    for row in cells:
+        cell = row["h3"]
+        record = release.record(cell)
+        kind = "stored" if row["kind"].startswith("stored-") else row["kind"]
+        if record["kind"] != kind:
+            raise ValueError(f"Cell {cell} is {record['kind']} in the local release, not {kind}")
+        sqm = raw_sqm(release, record) if record["kind"] == "stored" else None
+        class_b = 0 if record["kind"] == "outside" else 1
+        for route, params, expected in (
+            ("legacy", None, expected_legacy(release, cell, record)),
+            ("schema2-active", {"schema": "2"}, expected_schema2(release, cell, record)),
+        ):
+            plan.append({"route": route, "h3": cell, "kind": row["kind"], "release": release.id,
+                         "url": f"{base_url.rstrip('/')}/zone/{cell}", "params": params,
+                         "expect": list(expected), "sqm": sqm, "classB": class_b})
+    if len(plan) > max_lookups or max_lookups > RETIRE_MAX_LOOKUPS:
+        raise ValueError(f"The spot check plans {len(plan)} lookups, over the cap of {RETIRE_MAX_LOOKUPS}")
+    kinds = {entry["kind"] for entry in plan}
+    if "absent" not in kinds or "outside" not in kinds:
+        raise ValueError("The spot check needs one absent and one outside-coverage cell")
+    return plan
+
+
+def retirement_spot(session, plan, confirm=False, max_lookups=RETIRE_MAX_LOOKUPS, clock=None):
+    """Send the planned lookups in order, counting each before it is sent; stop at the first failure."""
+    from zone_release_rehearsal import classify
+
+    if not confirm:
+        raise ValueError("Production lookups require --confirm")
+    if len(plan) > max_lookups or max_lookups > RETIRE_MAX_LOOKUPS:
+        raise ValueError("The plan exceeds the lookup cap")
+    if any("/zone/" not in entry["url"] for entry in plan):
+        raise ValueError("Only /zone/ lookups may be sent")
+    import time
+
+    clock = clock or time.perf_counter
+    report = {"count": 0, "classB": 0, "cap": max_lookups, "results": [], "status": "passed"}
+    for entry in plan:
+        report["count"] += 1
+        report["classB"] += entry["classB"]
+        status, expected = entry["expect"]
+        started = clock()
+        try:
+            response = session.get(entry["url"], params=entry["params"], timeout=20, allow_redirects=False)
+            body = response.json()
+            outcome = classify(status, expected, response.status_code, body, entry["sqm"])
+            observed = response.status_code
+        except (requests.RequestException, ValueError) as error:
+            outcome, observed, body = "mismatch", None, {"error": type(error).__name__}
+        result = {"route": entry["route"], "h3": entry["h3"], "kind": entry["kind"], "status": observed,
+                  "expectedStatus": status, "outcome": outcome,
+                  "latencyMs": round((clock() - started) * 1000, 1)}
+        if outcome == "mismatch":
+            result["body"] = body
+            result["expected"] = expected
+        report["results"].append(result)
+        if outcome == "mismatch":
+            report["status"] = "failed"
+            break
+    return report
+
+
 def verify_object(s3, bucket, key, expected_size, expected_hash):
     metadata = s3.head_object(Bucket=bucket, Key=key)
     if metadata["ContentLength"] != expected_size:
@@ -229,11 +321,55 @@ def verify_object(s3, bucket, key, expected_size, expected_hash):
     return etag.strip('"')
 
 
+def load_active_release(release_id):
+    """The active release's local bytes and bundled metadata, as the rehearsal reads them."""
+    from zone_release_rehearsal import LocalRelease
+
+    contract = json.loads((ROOT / "docs/data/zones/schema-2-contract.json").read_text())
+    meta = json.loads((ROOT / f"cloudflare/releases/{release_id}/release.json").read_text())
+    binary = RELEASE if release_id == RELEASE_ID else ROOT / f"data/zones/releases/{release_id}/zones.bin"
+    if not meta.get("etag"):
+        raise ValueError(f"{release_id} has no verified etag")
+    return LocalRelease(release_id, binary, meta, contract["models"][meta["modelVersion"]])
+
+
+def active_release_id():
+    match = re.search(r'(?m)^ACTIVE_RELEASE\s*=\s*"([^"]+)"', (ROOT / "cloudflare/wrangler.toml").read_text())
+    if not match:
+        raise ValueError("wrangler.toml has no ACTIVE_RELEASE")
+    return match.group(1)
+
+
+def run_retirement_spot(args):
+    """retire --spot: plan (always) and, with --confirm, send at most 10 lookups; record them."""
+    from zone_release_rehearsal import choose_sample
+
+    if not args.spot:
+        raise ValueError("retire runs only as a spot check: pass --spot")
+    release = load_active_release(active_release_id())
+    cells = retirement_cells(choose_sample(release, RETIRE_SEED))
+    plan = retirement_plan(release, cells, args.base_url, min(args.max_requests, RETIRE_MAX_LOOKUPS))
+    print(f"Planned {len(plan)} lookups on {release.id}; at most {sum(e['classB'] for e in plan)} Class B")
+    for entry in plan:
+        print(f"  {entry['route']:<15} {entry['kind']:<9} {entry['h3']} -> {entry['expect'][0]}")
+    if args.dry_run or not args.confirm:
+        return
+    with requests.Session() as session:
+        report = retirement_spot(session, plan, confirm=True, max_lookups=min(args.max_requests, RETIRE_MAX_LOOKUPS))
+    evidence = json.loads(args.evidence.read_text()) if args.evidence.exists() else {}
+    evidence["lookups"] = {**report, "release": release.id, "seed": RETIRE_SEED,
+                           "recordedAt": datetime.now(timezone.utc).isoformat()}
+    write_json(args.evidence, evidence)
+    print(f"Spot check {report['status']}: {report['count']} lookups, {report['classB']} Class B")
+    if report["status"] != "passed":
+        raise SystemExit(1)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("sample", "compare", "verify-object", "record"))
+    parser.add_argument("command", choices=("sample", "compare", "verify-object", "record", "retire"))
     parser.add_argument("--sample", type=Path, default=ROOT / "data/zones/d1-r2-sample.json")
-    parser.add_argument("--evidence", type=Path, default=EVIDENCE)
+    parser.add_argument("--evidence", type=Path, default=None)
     parser.add_argument("--seed", type=int, default=14012)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--confirm", action="store_true")
@@ -243,8 +379,13 @@ def main():
     parser.add_argument("--worker-before")
     parser.add_argument("--worker-after")
     args = parser.parse_args()
+    if args.evidence is None:
+        args.evidence = RETIREMENT if args.command == "retire" else EVIDENCE
 
     try:
+        if args.command == "retire":
+            run_retirement_spot(args)
+            return
         manifest = json.loads(MANIFEST.read_text())
         if args.command == "sample":
             if sha256_file(RELEASE) != manifest["sha256"]:

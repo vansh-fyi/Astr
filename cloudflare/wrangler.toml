@@ -7,15 +7,13 @@ compatibility_date = "2024-12-01"
 binding = "ZONE_BUCKET"
 bucket_name = "astr-zones"
 
-# D1 database binding — zone lookups via SQL
-[[d1_databases]]
-binding = "DB"
-database_name = "astr-zones-db"
-database_id = "d00b90d6-9117-4501-9ec8-5213d5ef334d"
+# Zone lookups are served only from the versioned releases in R2.
+# The SQL database that once answered them was retired from the Worker on
+# 2026-12-11 (plan 14-18) and kept unbound as an archive by owner decision;
+# see docs/data/zones/d1-retirement.json.
 
 [vars]
 ACTIVE_RELEASE = "zr-20261210-legacy-1"
-LEGACY_BACKEND = "r2"
 
 [[rules]]
 type = "Data"
