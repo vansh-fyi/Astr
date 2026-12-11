@@ -1176,6 +1176,81 @@ class ReleaseInputsTest(unittest.TestCase):
         self.assertTrue((run / "merged.bin").exists())
         self.assertFalse((self.dir / "releases").exists())
 
+    # single-use release ids (D-14, CR-02) --------------------------------------------------------
+
+    RELEASE = "zr-20261210-legacy-1"
+
+    def tree(self):
+        """Sorted (path, SHA-256) of every file under the temporary roots; directories are listed with None."""
+        return sorted((str(p.relative_to(self.dir)), sha256_file(p) if p.is_file() else None)
+                      for p in self.dir.rglob("*"))
+
+    def existing_paths(self):
+        return {"release directory": self.dir / "releases" / self.RELEASE,
+                "bundle directory": self.dir / "bundles" / self.RELEASE,
+                "manifest": self.evidence / "releases" / f"{self.RELEASE}.json",
+                "verified-dark list": self.evidence / "releases" / "verified-dark" / f"{self.RELEASE}.json"}
+
+    def make_existing(self, name, path):
+        if name.endswith("directory"):
+            path.mkdir(parents=True)
+            (path / ("zones.bin" if name.startswith("release") else "release.json")).write_bytes(b"live release bytes")
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('{"r2Etag": "live"}\n')
+
+    def test_publish_refuses_an_existing_release_id_before_writing_anything(self):
+        report_sha = self.pinned()
+        provenance = {"vnlGzipSha256": self.gz_sha, "calibrationReportSha256": report_sha, "preregistrationVersion": 2}
+        config, run = self.built_run(provenance)
+        for name, path in self.existing_paths().items():
+            with self.subTest(name):
+                self.make_existing(name, path)
+                before = self.tree()
+                with self.assertRaises(builder.BuildError) as raised:
+                    builder.publish(config, run, self.RELEASE, {"ok": True, "checks": {}}, "p" * 64)
+                message = str(raised.exception)
+                self.assertIn(str(path), message)
+                self.assertIn("single-use", message)
+                self.assertTrue((run / "merged.bin").exists())
+                self.assertEqual(self.tree(), before)
+                if path.is_dir():
+                    shutil.rmtree(path)
+                else:
+                    path.unlink()
+
+    def test_publish_refuses_the_reserved_rollback_id_before_the_pattern_is_consulted(self):
+        report_sha = self.pinned()
+        provenance = {"vnlGzipSha256": self.gz_sha, "calibrationReportSha256": report_sha, "preregistrationVersion": 2}
+        config, run = self.built_run(provenance)
+        before = self.tree()
+        pattern = mock.Mock()
+        pattern.match.side_effect = AssertionError("the id pattern was consulted before the reserved-id refusal")
+        with mock.patch.object(builder, "RELEASE_ID", pattern):
+            with self.assertRaisesRegex(builder.BuildError, "legacy-unversioned is reserved.*single-use"):
+                builder.publish(config, run, "legacy-unversioned", {"ok": True, "checks": {}}, "p" * 64)
+        pattern.match.assert_not_called()
+        self.assertTrue((run / "merged.bin").exists())
+        self.assertEqual(self.tree(), before)
+
+    def test_build_and_resume_refuse_an_existing_id_before_configuration_or_tiles(self):
+        self.pinned()
+        self.make_existing("release directory", self.dir / "releases" / self.RELEASE)
+
+        def never(*_args, **_kwargs):
+            raise AssertionError("config_from_report or build ran for an existing release id")
+
+        for mode in ("build", "resume"):
+            with self.subTest(mode), mock.patch.object(builder, "config_from_report", never), \
+                    mock.patch.object(builder, "build", never), mock.patch("sys.stderr") as stderr:
+                before = self.tree()
+                with self.assertRaises(SystemExit) as raised:
+                    builder.main([mode, "--release-id", self.RELEASE])
+                self.assertEqual(raised.exception.code, 3)
+                written = "".join(call.args[0] for call in stderr.write.call_args_list)
+                self.assertIn("single-use", written)
+                self.assertEqual(self.tree(), before)
+
     # pilot record ----------------------------------------------------------------------------------
 
     def test_station_parity_method_names_the_v3_evaluation(self):
