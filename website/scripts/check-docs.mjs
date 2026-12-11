@@ -858,6 +858,45 @@ function staticChecks() {
   assert(rc.historicalFailures.length === 3, "zone-recheck-25.json: expected the three historical failures");
   ok("content/data: zone calibration strata and bands add up, zone recheck is 25 rows of three kinds, provenance hashes match");
 
+  // The live release's measured accuracy (owner direction 2026-12-11): a reduced copy of committed evidence.
+  // In a full checkout every named original must exist and still hash to the recorded value, so a moved file fails.
+  const acc = JSON.parse(readFileSync(join(ROOT, "content/data/zone-accuracy.json"), "utf8"));
+  assert(JSON.stringify(Object.keys(acc).sort()) === JSON.stringify(["accuracy", "bands", "provenance", "referenceAtmosphere", "release", "sources", "stations"]), "zone-accuracy.json: the key set must be provenance, sources, release, stations, accuracy, bands, referenceAtmosphere");
+  assert(acc.sources.evaluation && acc.sources.feasibility, "zone-accuracy.json: sources must name the evaluation and the feasibility report");
+  const accRepo = existsSync(join(ROOT, "..", "docs/data/zones"));
+  for (const [key, src] of Object.entries(acc.sources)) {
+    assert(/^[0-9a-f]{64}$/.test(src.sha256) && acc.provenance.includes(src.path) && acc.provenance.includes(src.sha256), `zone-accuracy.json: provenance does not name ${key} by path and SHA-256`);
+    if (!accRepo) continue;
+    const now = repoSha(src.path);
+    assert(now !== null, `zone-accuracy.json: ${src.path} is missing from the repository`);
+    assert(now === src.sha256, `zone-accuracy.json: ${src.path} no longer has the recorded SHA-256`);
+  }
+  assert(acc.bands.rows.reduce((n, b) => n + b.stations, 0) === acc.bands.stations, "zone-accuracy.json: band stations must sum to the station count");
+  assert(acc.bands.rows.every((b) => b.status === "measured" || b.status === "not validated"), "zone-accuracy.json: a band status is measured or not validated");
+  assert(acc.accuracy.n === acc.bands.rows.filter((b) => b.status === "measured").reduce((n, b) => n + b.stations, 0), "zone-accuracy.json: accuracy.n must equal the stations in measured bands");
+  assert(acc.stations.total === acc.bands.stations, "zone-accuracy.json: the scored station count and the band station count differ");
+  const measures = acc.accuracy.rows.map((row) => row.measure);
+  assert(measures.length === 5 && ["bias", "mae", "rmse", "exact", "withinOne"].every((m) => measures.filter((x) => x === m).length === 1), "zone-accuracy.json: bias, mae, rmse, exact and withinOne must each appear once");
+  const wrangler = join(ROOT, "..", "cloudflare/wrangler.toml");
+  if (existsSync(wrangler)) {
+    const active = /^ACTIVE_RELEASE\s*=\s*"([^"]+)"/m.exec(readFileSync(wrangler, "utf8"))?.[1];
+    assert(acc.release === active, `zone-accuracy.json: release ${acc.release} is not ACTIVE_RELEASE (${active}) in cloudflare/wrangler.toml`);
+  }
+  ok(`content/data: zone accuracy adds up (${acc.accuracy.n} stations in measured bands), provenance hashes match${accRepo ? "" : " (originals not present)"}`);
+
+  // Zone pages state what is live; the journey stays in the committed evidence (owner direction 2026-12-11).
+  const JOURNEY_MARKERS = ["preregistration", "not adopted", "adoption", "ten-zone", "calibrated chain", "calibrated kernel", "calibrated candidate", "historical", "supersede", "2026-06-14", "D-04", "held-out", "phase 14"];
+  const RELEASE_MARKERS = ["previous release", "legacy-unversioned"];
+  const JOURNEY_SCAN = [
+    ["zone-scale", [...JOURNEY_MARKERS, ...RELEASE_MARKERS]],
+  ];
+  for (const [page, markers] of JOURNEY_SCAN) {
+    const text = readFileSync(join(ROOT, `content/${page}.mdx`), "utf8").toLowerCase();
+    const hits = markers.filter((m) => text.includes(m.toLowerCase()));
+    assert(hits.length === 0, `${page}.mdx narrates history (${hits.join(", ")}); state what is live`);
+  }
+  ok(`journey markers: none in ${JOURNEY_SCAN.map(([page]) => `${page}.mdx`).join(", ")}`);
+
   const skyVec = JSON.parse(readFileSync(join(ROOT, "content/source/test/fixtures/astr_sky_model.vectors.json"), "utf8"));
   assert(skyVec.anchor.v === 19.855, "the moonlight anchor value must be 19.855");
   const zoneVec = JSON.parse(readFileSync(join(ROOT, "content/source/test/fixtures/astr_zone_scale.vectors.json"), "utf8"));

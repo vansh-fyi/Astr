@@ -514,6 +514,52 @@ export function ZoneCalibrationTable({
   );
 }
 
+import accuracyData from "../../../../content/data/zone-accuracy.json";
+
+/** The measured accuracy of the live zone release, read from content/data/zone-accuracy.json. Fails the build when the file does not add up. */
+export function ZoneAccuracyTable({
+  part,
+  provenance = false,
+}: {
+  part: "accuracy" | "bands";
+  /** Print the full provenance. Once per page is enough; the other table prints a short source line. */
+  provenance?: boolean;
+}) {
+  const a = accuracyData;
+  const bandTotal = a.bands.rows.reduce((n, b) => n + b.stations, 0);
+  if (bandTotal !== a.bands.stations) throw new Error("zone-accuracy.json: band stations do not sum to the station count");
+  const measured = a.bands.rows.filter((b) => b.status === "measured").reduce((n, b) => n + b.stations, 0);
+  if (a.accuracy.n !== measured) throw new Error("zone-accuracy.json: the accuracy station count differs from the stations in measured bands");
+  const short = (x: { path: string; sha256: string }): string => `${x.path.split("/").pop()} (SHA-256 ${x.sha256.slice(0, 8)}…)`;
+  const source = provenance
+    ? `Data: content/data/zone-accuracy.json. ${a.provenance}`
+    : `Data: content/data/zone-accuracy.json, from ${short(a.sources.evaluation)} and ${short(a.sources.feasibility)}.`;
+  const zones = (band: string): string => band.replace("-", " to ");
+
+  if (part === "bands") {
+    const t = a.bands.thresholds;
+    return (
+      <DocTable
+        head={["Zones", "Stations", "Qualifying regions", "Status"]}
+        rows={a.bands.rows.map((b) => [zones(b.band), String(b.stations), String(b.qualifyingRegions), b.status === "measured" ? "measured" : "**not validated**"])}
+        caption={`${a.bands.stations} stations in ${a.bands.independentGroups} independent groups. A band is measured when it has at least ${t.stationsPerBand} stations in at least ${t.regionsPerBand} regions, each region with ${t.stationsPerRegionBand} or more. ${source}`}
+      />
+    );
+  }
+  const name: Record<string, string> = { bias: "Bias, mag/arcsec²", mae: "MAE, mag/arcsec²", rmse: "RMSE, mag/arcsec²", exact: "Exact zone", withinOne: "Within one zone" };
+  return (
+    <DocTable
+      head={["Measure", "Value", "95% interval"]}
+      rows={a.accuracy.rows.map((row) => {
+        const share = row.measure === "exact" || row.measure === "withinOne";
+        const show = (x: number): string => (share ? pct(x) : row.measure === "bias" ? signed(x) : f(x, 3));
+        return [name[row.measure], show(row.value), `${show(row.interval95[0])} to ${show(row.interval95[1])}`];
+      })}
+      caption={`Release ${a.release}: ${a.accuracy.n} stations in ${a.accuracy.nGroups} groups, zones ${a.accuracy.zones}. Intervals are 95% bootstrap intervals over the groups. ${source}`}
+    />
+  );
+}
+
 type RecheckRelease = { coverage: string; zone: number | null; ladderZone: number | null; implicit: boolean };
 
 /** The 25-place recheck of the active release, read from content/data/zone-recheck-25.json. Fails the build when the file does not add up. */

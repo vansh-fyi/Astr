@@ -10,10 +10,9 @@ export const meta = {
     { id: "conversions", title: "Conversions" },
     { id: "try", title: "Try it" },
     { id: "edge-cases", title: "Edge cases" },
-    { id: "legacy", title: "The legacy chain" },
-    { id: "impact", title: "What changed (historical)" },
+    { id: "release", title: "The live release" },
     { id: "naming", title: "Names" },
-    { id: "calibration", title: "Calibration and validation" },
+    { id: "accuracy", title: "Accuracy" },
     { id: "implementation", title: "Implementation" },
   ],
 };
@@ -75,7 +74,7 @@ Doubling the artificial component changes its magnitude by 0.753. The change in 
 
 <DocSection id="why" title="Why this ladder">
 
-The upper eight Astr boundaries agree with Falchi et al. at the precision printed in Table 1. Astr uses the exact doubling ladder, so its upper edges of 10.24, 20.48 and 40.96 appear as 10.2, 20.5 and 41 in the atlas. The current Zone 1 combines the six atlas bands below 0.32. Falchi's pristine category is around 1% above natural, and its yellow and orange bands discuss winter and summer Milky Way visibility under the atlas conditions. [Falchi et al. (2016), Results and Table 1](https://doi.org/10.1126/sciadv.1600377).
+The upper eight Astr boundaries agree with Falchi et al. at the precision printed in Table 1. Astr uses the exact doubling ladder, so its upper edges of 10.24, 20.48 and 40.96 appear as 10.2, 20.5 and 41 in the atlas. Zone 1 combines the six atlas bands below 0.32. Falchi's pristine category is around 1% above natural, and its yellow and orange bands discuss winter and summer Milky Way visibility under the atlas conditions. [Falchi et al. (2016), Results and Table 1](https://doi.org/10.1126/sciadv.1600377).
 
 Lorenz uses the same artificial-to-natural ratio with different intervals. LightPollutionMap provides a modelled Sky Brightness layer and a separate VIIRS layer that shows upward radiance. Comparing maps requires a common brightness quantity and the same ground observations to establish relative accuracy. [Lorenz, *Color Scale*](https://djlorenz.github.io/astronomy/lp/colors.html) · [LightPollutionMap, *Help*, questions 22–23](https://www.lightpollutionmap.info/help.html).
 
@@ -99,25 +98,6 @@ Each edge and its source. The printed intervals are Falchi's Table 1; the number
 />
 
 Nine zones, lower-inclusive edges and the exact doubling from $r = 0.32$ are an **Astr choice**, not a published classification.
-
-### Ten-zone proposal
-
-Falchi's 8% boundary gives Astr a published basis for dividing the current Zone 1 into two bands. It is an approximate threshold for astronomical light pollution in the atlas. Above it and below 32%, the second band would capture modest overhead glow that the current Zone 1 groups together with the darkest sites. [Falchi et al. (2016), Results and Table 1](https://doi.org/10.1126/sciadv.1600377).
-
-<DocTable
-  head={["Proposed zone", "Artificial light relative to natural", "Equivalent total zenith brightness"]}
-  rows={[
-    ["1", "Below 8%", "21.92–22.00 mag/arcsec²"],
-    ["2", "8% to below 32%", "21.70–21.92 mag/arcsec²"],
-    ["3–10", "32% and above", "Current zones 2–9 with the same brightness boundaries"],
-  ]}
-/>
-
-The proposed split is about 0.08 mag/arcsec² brighter than the natural reference. It needs validation on held-out dark sites and a release that distinguishes values below 8% from missing data. The current release's sparse threshold is 32%.
-
-The split stays a **proposal**. The active release `zr-20261210-legacy-1` ships the nine-zone profile `astr-nine`: the calibrated chain was not adopted, and the 8% boundary could not be tested on held-out dark sites (see [Calibration and validation](#calibration)).
-
-The earlier specification (version 1.0) used a factor of 2.5 per zone from 0.05 and divided radiance by 0.171. That constant is a luminance in mcd/m², not a satellite radiance in nW/cm²/sr, so its edges did not match the production data.
 
 </DocSection>
 
@@ -152,39 +132,27 @@ NELM is the naked-eye limiting magnitude. The conversion is an approximation tha
   ]}
 />
 
-The coverage comes from the release manifest and follows the extent of the satellite composite. The release builder evaluates every cell at its own centre, so a dark cell no longer depends on a pixel centre falling inside it. Its `holes` check still flags any absent cell with five or more stored neighbours that reach the next edge: in `zr-20261210-legacy-1` it flagged 2,304 cells, and every one was recomputed by an independent path and verified dark (81 with a lit pixel in their footprint, 2,223 with none). The `perimeter` check found no absent neighbour of a stored cell at or above the edge.
+The coverage comes from the release manifest and follows the extent of the satellite composite. The release builder evaluates every cell at its centre. Its `holes` check flagged 2,304 absent cells with five or more stored neighbours that reach the next edge; each was recomputed by an independent path and verified dark, 81 with a lit pixel in the footprint and 2,223 with none. The `perimeter` check found no absent neighbour of a stored cell at or above the edge.
 
 </DocSection>
 
-<DocSection id="legacy" title="The legacy chain">
+<DocSection id="release" title="The live release">
 
-Both releases turn radiance $R$ in nW/cm²/sr (satellite light plus modelled skyglow, see [Light pollution data](/light-pollution)) into a ratio with the fit of the **legacy chain**:
+The live release is `zr-20261210-legacy-1`: model `astr-zone-legacy-ladder-1`, profile `astr-nine`, 37,647,941 stored cells. Each stored cell holds the H3 index, the zone, the radiance and $r$ in 20 bytes (ASTR version 2), sorted by H3 index behind a 16-byte header. Only cells in zone 2 or above are stored.
+
+The radiance $R$ of a cell, in nW/cm²/sr, is satellite light from the VNL 2025 composite plus modelled skyglow. It becomes the ratio with a fixed conversion that has no parameter fitted to ground stations:
 
 $$ \text{SQM} = 22.0 - 1.7\log_{10}(1 + 2R) \quad\Rightarrow\quad r = (1 + 2R)^{0.68} - 1 $$
 
-<AppLadderAxis legacy />
+$r$ is then classified on the ladder above, compared in float32 against the float32 edges. How $R$ is built is on [Light pollution data](/light-pollution).
 
-<LegacyBridgeTable />
-
-The active release `zr-20261210-legacy-1` (model `astr-zone-legacy-ladder-1`) classifies that ratio with the ladder, compared in float32 against the float32 edges. The previous release `legacy-unversioned` (model `astr-zone-legacy-thresholds-2`) classified the radiance with the thresholds in the table above, so the table is historical: it shows how far the thresholds sat from the ladder.
-
-A calibrated chain, $L_{\text{art}} = k\,R_{\text{eff}}$ with $k$ fitted to ground measurements, was measured and **not adopted** (next sections). The legacy chain has no fitted parameter.
-
-</DocSection>
-
-<DocSection id="impact" title="What changed (historical)">
-
-**Historical.** This measured, on 2026-10-09, how the ladder changed the classification of the previous release `legacy-unversioned`, over every one of its stored cells:
-
-<ZoneImpactTable />
-
-In the 2026-06-14 legacy run's 25 places only Anchorage changed zone (8 to 9, at a radiance of 124.66, right on the edge). This measured how the definition changed that release's data. It does not measure accuracy, which is in [Calibration and validation](#calibration).
+The zone assumes the clean-air reference atmosphere, aerosol optical depth 0.05 at 550 nm, the same baseline the sky model uses.
 
 </DocSection>
 
 <DocSection id="naming" title="Names">
 
-The schema-2 answer uses the new names. The legacy route keeps its old names for installed apps, so a rename never silently changes meaning.
+The schema-2 answer uses the names below. The legacy route keeps older names so installed apps keep working, and a rename never silently changes meaning.
 
 <DocTable
   head={["Where", "Name", "Holds"]}
@@ -200,66 +168,27 @@ The schema-2 answer uses the new names. The legacy route keeps its old names for
   ]}
 />
 
-The active release stores each cell as the H3 index, zone, radiance and $r$ in 20 bytes (ASTR version 2), sorted by H3 index behind a 16-byte header. Only cells in zone 2 or above are stored.
-
 </DocSection>
 
-<DocSection id="calibration" title="Calibration and validation">
+<DocSection id="accuracy" title="Accuracy">
 
-Phase 14 ran this protocol and published every result for the active release `zr-20261210-legacy-1`, live since 2026-12-10. Accuracy, measured against ground observations, and formula parity, the Python, Dart and TypeScript implementations agreeing, are reported apart. Parity is not accuracy.
+The zones are compared with Globe at Night sky-meter readings (CC BY 4.0) from 2023-01-01 to 2025-06-30, taken with the Sun at or below −18.5°, the Moon at or below −1°, a clear sky as reported and aerosol optical depth at most 0.05: 277 readings at 167 stations. Nearby stations see the same light, so stations are grouped by resolution-4 cell and the intervals are computed over groups. The Falchi atlas (CC BY-NC) and the Lorenz atlas are used only for comparison.
 
-### Ground data
+Each reading is compared after subtracting a natural-sky term, used for this measurement only. The anchor at 21.6 magSQM/arcsec² for 100 solar flux units is a **proposal** after Kyba et al. (2015); the same-day solar-activity coefficient is a provisional proxy (**unverified**); excluding readings within 20° of the galactic plane is a **proposal**; the 0.20 mag uncertainty is a sensitivity assumption, not a measurement.
 
-- **Data.** Globe at Night sky-meter readings (CC BY 4.0), from 2023-01-01 to 2025-06-30, with the Sun at or below −18.5°, the Moon at or below −1°, a clear sky as reported and aerosol optical depth at most 0.05: 277 readings at 167 stations. The Falchi atlas (CC BY-NC) and the Lorenz atlas are comparison references only, never used to fit a parameter.
-- **Split by region**, not by station, because nearby stations see the same radiance field and would leak. Stations are grouped by resolution-4 cell.
-- **Natural sky.** Each reading is compared after subtracting a natural-sky term, used for validation only. The anchor at 21.6 magSQM/arcsec² for 100 solar flux units is a **proposal** after Kyba et al. (2015); the same-day solar-activity coefficient is a provisional proxy (**unverified**); excluding readings within 20° of the galactic plane is a **proposal**; the 0.20 mag uncertainty is a sensitivity assumption, not a measurement.
+<ZoneAccuracyTable part="accuracy" provenance />
 
-### Preregistration
+About four in ten stations get the exact zone, and about eight in ten are within one zone.
 
-The protocol was frozen as preregistration version 2 at commit `99b4385` before the final round ran. Version 2 exists for two reasons: the owner switched the release input to the VNL 2025 composite, which forced the input hashes, the raster-year slice and the comparator vintage to change, and the fallback field was stated exactly before the round (the near-field term added, the footprint-mean direct term kept). It supersedes version 1 (commit `a9e20de`), whose result is archived unchanged as `calibration-report-2024.json` and cited only as lineage. No figure from it is used or compared here.
+<ZoneAccuracyTable part="bands" />
 
-<ZoneCalibrationTable part="feasibility" provenance />
+Zones 7 to 9 are **not validated**: their 37 stations come from one qualifying region. Only North America, Europe and Oceania have measured bands.
 
-Only North America, Europe and Oceania have bands that can be validated.
+Parity is reported apart from accuracy. The Python, Dart, TypeScript and website vector checks all passed on 2026-12-10: the implementations agree, which says nothing about whether the zones are accurate.
 
-### Held-out result and adoption
+The zones at 25 reference places are listed on [Light pollution data](/light-pollution#validation). No reference place has a ground station within 2 km, so they are not an accuracy figure.
 
-- **Adoption rule.** The calibrated chain replaces the legacy chain only if its held-out error beats the legacy baseline by a stated margin and meets the targets: bias within 0.10 mag/arcsec² and error within 0.30, set before the candidate ran. Falchi's three independent verification datasets had residual standard deviations of 0.13, 0.19 and 0.46 mag/arcsec². These describe different samples and instruments. [Falchi et al. (2016), Table 3](https://doi.org/10.1126/sciadv.1600377).
-- **The candidate.** Only the scale factor $k$ was fitted; the kernel's scale length, reference distance and power were fixed by the preregistration, and the radius (80 or 195 km) was chosen in inner folds.
-
-<ZoneCalibrationTable part="heldOut" />
-
-**Verdict: not adopted.** The candidate failed all three conditions: absolute bias, RMSE and the improvement margin (0.101 mag/arcsec² required, 0.014 achieved). The release therefore uses the legacy chain classified with the ladder, with the near-field term added to its skyglow.
-
-<ZoneCalibrationTable part="strata" />
-
-### The selected profile
-
-The release ships nine zones, `astr-nine`. The recorded reasons are that the calibrated chain did not meet the adoption gate, and that the 8% dark edge could not be tested: after the natural-sky treatment no independent group was clearly below or above it (0 below, 0 above, 18 ambiguous), so its sensitivity, specificity and lower confidence bound could not be computed, and it did not pass every natural-sky sensitivity scenario. An absent cell therefore establishes only $r < 0.32$.
-
-### Measured limits of the release
-
-These are measured on the field the release stores, on the same held-out stations, on the VNL 2025 input. They are the release's limits: they do not meet the targets, and zones 7 to 9 are **not validated**.
-
-<ZoneCalibrationTable part="limits" />
-
-<ZoneCalibrationTable part="steps" />
-
-**Preregistration deviation.** Version 2 says the field is measured in steps F0 to F8. Steps F1 and F5 were **not run**: both need the earlier input, which the owner removed on 2026-12-10 ("Drop the 2024 map entirely"). The preregistration itself is unchanged.
-
-### Reference atmosphere
-
-The zone assumes the release's named reference atmosphere, the same clean-air baseline the sky model uses (aerosol optical depth 0.05), so aerosol is neither counted twice nor left out. The held-out check compared wider aerosol cutoffs and the readings dated 2025 with the primary screen:
-
-<ZoneCalibrationTable part="reference" />
-
-### Places and failures
-
-- **The 25-place recheck** has no accuracy figure: no reference place has a kept ground station within 2 km. Its rows are on [Light pollution data](/light-pollution#validation).
-- **Failure tags.** All 64 failing stations in the calibration report are tagged "cause unconfirmed": the measurements do not isolate a cause. Reykjavik and Ushuaia stay limits with the same tag; Singapore's coordinate placement is fixed.
-- **Parity.** The Python, Dart, TypeScript and website vector checks all passed on 2026-12-10. That shows the implementations agree, not that the zones are accurate.
-
-Known model issues and their measured status are listed under [Limits](/light-pollution#limits). Elevation, mountain screening and the satellite's blindness below 500 nm remain **untested**.
+Elevation, mountain screening and the satellite's blindness below 500 nm are **untested**. See [Limits](/light-pollution#limits).
 
 </DocSection>
 

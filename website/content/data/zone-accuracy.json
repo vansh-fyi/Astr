@@ -1,0 +1,103 @@
+{
+  "provenance": "Reduced copy, made 2026-12-11, of docs/data/zones/fallback-nearfield-evaluation.json (SHA-256 ba7eb20d899d0ddc6a51413f171d5825bea7fb71f9b6fdfffc4f19a5be4e2f54), docs/data/zones/feasibility.json (SHA-256 76415e274fbde97f1c602e228b602d0101e279a8c59c4ccab23dd18d1605fbe2) and docs/data/zones/releases/zr-20261210-legacy-1.json (SHA-256 84d3e2f2c7f410949ab6cc1abd3c0249227edfdc7ce720fe474ffc297f8901c1). Values are copied as recorded; nothing is recomputed or rounded here. A band is \"measured\" where the source records it as validatable.",
+  "sources": {
+    "evaluation": {
+      "path": "docs/data/zones/fallback-nearfield-evaluation.json",
+      "sha256": "ba7eb20d899d0ddc6a51413f171d5825bea7fb71f9b6fdfffc4f19a5be4e2f54"
+    },
+    "feasibility": {
+      "path": "docs/data/zones/feasibility.json",
+      "sha256": "76415e274fbde97f1c602e228b602d0101e279a8c59c4ccab23dd18d1605fbe2"
+    },
+    "release": {
+      "path": "docs/data/zones/releases/zr-20261210-legacy-1.json",
+      "sha256": "84d3e2f2c7f410949ab6cc1abd3c0249227edfdc7ce720fe474ffc297f8901c1"
+    }
+  },
+  "release": "zr-20261210-legacy-1",
+  "stations": {
+    "total": 167,
+    "groups": 107
+  },
+  "accuracy": {
+    "n": 130,
+    "nGroups": 84,
+    "zones": "1 to 6",
+    "rows": [
+      {
+        "measure": "bias",
+        "value": 0.1509462478186167,
+        "interval95": [
+          -0.03569898092070286,
+          0.3717834855463242
+        ]
+      },
+      {
+        "measure": "mae",
+        "value": 0.508094140285778,
+        "interval95": [
+          0.3526000168697576,
+          0.7134774425261932
+        ]
+      },
+      {
+        "measure": "rmse",
+        "value": 1.014553063289932,
+        "interval95": [
+          0.524791225692118,
+          1.466434427563179
+        ]
+      },
+      {
+        "measure": "exact",
+        "value": 0.401360544217687,
+        "interval95": [
+          0.3021541950113379,
+          0.5005668934240364
+        ]
+      },
+      {
+        "measure": "withinOne",
+        "value": 0.780045351473923,
+        "interval95": [
+          0.6947278911564626,
+          0.8571428571428571
+        ]
+      }
+    ]
+  },
+  "bands": {
+    "stations": 167,
+    "independentGroups": 107,
+    "thresholds": {
+      "stationsPerBand": 20,
+      "regionsPerBand": 3,
+      "stationsPerRegionBand": 5
+    },
+    "rows": [
+      {
+        "band": "1-3",
+        "stations": 59,
+        "qualifyingRegions": 3,
+        "status": "measured"
+      },
+      {
+        "band": "4-6",
+        "stations": 71,
+        "qualifyingRegions": 3,
+        "status": "measured"
+      },
+      {
+        "band": "7-9",
+        "stations": 37,
+        "qualifyingRegions": 1,
+        "status": "not validated"
+      }
+    ]
+  },
+  "referenceAtmosphere": {
+    "name": "Phase 13 clean-air reference, AOD550 0.05",
+    "aod550": 0.05,
+    "kV": 0.175985
+  }
+}
