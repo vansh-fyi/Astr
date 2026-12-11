@@ -102,6 +102,58 @@ class ZoneReleaseFormatTest(unittest.TestCase):
         self.assertEqual((manifest["count"], manifest["byteSize"]), (2611, 52236))
 
 
+class WriteBundleTest(unittest.TestCase):
+    """A bundle is never overwritten (D-14, CR-02); only the fixture emitter passes replace=True."""
+
+    BUNDLE_FILES = ("index.bin", "crc.bin", "release.json")
+
+    def setUp(self):
+        scratch = TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.dir = Path(scratch.name)
+        records = np.zeros(3, dtype=fmt.REC_V2)
+        records["h3"] = [1, 2, 3]
+        records["zone"] = 2
+        records["radiance"] = 0.7
+        records["r"] = 0.5
+        self.release = self.dir / "zones.bin"
+        fmt.write_release(self.release, records, 2)
+
+    def write(self, out, **keywords):
+        return fmt.write_bundle(self.release, "zr-20261211-legacy-9", "releases/zr-20261211-legacy-9/zones.bin",
+                                out, {"schemaVersion": 2}, **keywords)
+
+    def snapshot(self, out):
+        return {path.name: path.read_bytes() for path in sorted(out.iterdir())}
+
+    def test_write_bundle_refuses_a_directory_that_already_holds_a_bundle_file(self):
+        for name in self.BUNDLE_FILES:
+            with self.subTest(name):
+                out = self.dir / f"existing-{name}"
+                out.mkdir()
+                (out / name).write_bytes(b"live bundle bytes")
+                before = self.snapshot(out)
+                with self.assertRaisesRegex(fmt.ReleaseFormatError, "never overwritten"):
+                    self.write(out)
+                self.assertEqual(self.snapshot(out), before)
+
+    def test_write_bundle_replaces_an_existing_bundle_only_with_replace_true(self):
+        fresh = self.dir / "fresh"
+        expected_meta = self.write(fresh)
+        expected = self.snapshot(fresh)
+        out = self.dir / "replaced"
+        out.mkdir()
+        for name in self.BUNDLE_FILES:
+            (out / name).write_bytes(b"old fixture bytes")
+        self.assertEqual(self.write(out, replace=True), expected_meta)
+        self.assertEqual(self.snapshot(out), expected)
+
+    def test_write_bundle_writes_beside_a_lone_zones_bin(self):
+        meta = self.write(self.dir)
+        self.assertEqual(meta["etag"], None)
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["crc.bin", "index.bin", "release.json", "zones.bin"])
+
+
 class ReleaseModeTest(unittest.TestCase):
     def test_release_mode_passes_a_valid_file_and_fails_an_unsorted_one(self):
         try:
