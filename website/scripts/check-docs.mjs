@@ -835,28 +835,30 @@ function staticChecks() {
     const original = join(ROOT, "..", path);
     return existsSync(original) ? createHash("sha256").update(readFileSync(original)).digest("hex") : null;
   };
-  const cal = JSON.parse(readFileSync(join(ROOT, "content/data/zone-calibration.json"), "utf8"));
-  for (const key of ["calibrationReport", "evaluation", "feasibility", "lineage"]) {
-    const src = cal.sources[key];
-    assert(/^[0-9a-f]{64}$/.test(src.sha256) && cal.provenance.includes(src.path) && cal.provenance.includes(src.sha256), `zone-calibration.json: provenance does not name ${key} by path and SHA-256`);
-    const now = repoSha(src.path);
-    assert(now === null || now === src.sha256, `zone-calibration.json: ${src.path} no longer has the recorded SHA-256`);
+  // The live release's zone at the 25 reference places (owner direction 2026-12-11): a reduced copy of recheck-25.json.
+  const places = JSON.parse(readFileSync(join(ROOT, "content/data/zone-places-25.json"), "utf8"));
+  assert(JSON.stringify(Object.keys(places).sort()) === JSON.stringify(["matchRadiusKm", "provenance", "release", "rows", "source"]), "zone-places-25.json: the key set must be provenance, source, release, matchRadiusKm, rows");
+  assert(/^[0-9a-f]{64}$/.test(places.source.sha256) && places.provenance.includes(places.source.path) && places.provenance.includes(places.source.sha256), "zone-places-25.json: provenance does not name its source by path and SHA-256");
+  const placesOriginal = join(ROOT, "..", places.source.path);
+  const placesRepo = existsSync(join(ROOT, "..", "docs/data/zones"));
+  if (placesRepo) {
+    const now = repoSha(places.source.path);
+    assert(now !== null, `zone-places-25.json: ${places.source.path} is missing from the repository`);
+    assert(now === places.source.sha256, `zone-places-25.json: ${places.source.path} no longer has the recorded SHA-256`);
   }
-  assert(cal.strata.reduce((n, s) => n + s.candidate.n, 0) === cal.allScored.candidate.n && cal.strata.every((s) => s.candidate.n === s.legacy.n), "zone-calibration.json: stratum station counts must sum to the scored total");
-  assert(cal.feasibility.bands.reduce((n, b) => n + b.stations, 0) === cal.feasibility.stations, "zone-calibration.json: feasibility bands must sum to the station count");
-  assert(cal.heldOut.candidate.n === cal.measuredLimits.n && cal.heldOut.legacy.n === cal.measuredLimits.n, "zone-calibration.json: held-out result and measured limits must use the same stations");
-  assert(cal.decomposition.length === 9 && cal.decomposition.filter((s) => s.status === "notRun").map((s) => s.step).join() === cal.preregistrationDeviation.notRun.join(), "zone-calibration.json: steps F0 to F8 with exactly the recorded not-run steps");
-  const rc = JSON.parse(readFileSync(join(ROOT, "content/data/zone-recheck-25.json"), "utf8"));
-  assert(/^[0-9a-f]{64}$/.test(rc.source.sha256) && rc.provenance.includes(rc.source.path) && rc.provenance.includes(rc.source.sha256), "zone-recheck-25.json: provenance does not name its source by path and SHA-256");
-  const rcNow = repoSha(rc.source.path);
-  assert(rcNow === null || rcNow === rc.source.sha256, `zone-recheck-25.json: ${rc.source.path} no longer has the recorded SHA-256`);
-  assert(rc.rows.length === 25, "zone-recheck-25.json must have 25 rows");
-  const kinds = (kind) => rc.rows.filter((r) => r.kind === kind).length;
-  assert(kinds("measured") + kinds("atlas-only") + kinds("no-data") === 25, "zone-recheck-25.json: every row must be measured, atlas-only or no-data");
-  for (const a of rc.accuracy)
-    assert(a.measuredCities === kinds("measured") && a.atlasOnlyCities === kinds("atlas-only") && a.noDataCities === kinds("no-data"), `zone-recheck-25.json: ${a.releaseId} accuracy counts disagree with the rows`);
-  assert(rc.historicalFailures.length === 3, "zone-recheck-25.json: expected the three historical failures");
-  ok("content/data: zone calibration strata and bands add up, zone recheck is 25 rows of three kinds, provenance hashes match");
+  assert(places.rows.length === 25, "zone-places-25.json must have 25 rows");
+  assert(places.rows.every((r) => (r.zone === null) === (r.coverage === "outside")), "zone-places-25.json: zone must be null exactly when the place is outside the coverage");
+  if (existsSync(placesOriginal)) {
+    const original = JSON.parse(readFileSync(placesOriginal, "utf8"));
+    assert(original.rows.length === places.rows.length, `zone-places-25.json: ${places.source.path} has a different number of rows`);
+    places.rows.forEach((r, i) => {
+      const o = original.rows[i];
+      const live = o?.releases?.[places.release];
+      assert(o?.name === r.name && live !== undefined, `zone-places-25.json: row ${i + 1} (${r.name}) does not match ${places.source.path}`);
+      assert(r.zone === (live.coverage === "outside" ? null : live.ladderZone), `zone-places-25.json: ${r.name} zone ${r.zone} differs from the ${places.release} ladder zone in ${places.source.path}`);
+    });
+  }
+  ok(`content/data: zone places are 25 rows of ${places.release}, zone null only outside the coverage, provenance hash matches${placesRepo ? "" : " (originals not present)"}`);
 
   // The live release's measured accuracy (owner direction 2026-12-11): a reduced copy of committed evidence.
   // In a full checkout every named original must exist and still hash to the recorded value, so a moved file fails.
@@ -890,6 +892,7 @@ function staticChecks() {
   const JOURNEY_SCAN = [
     ["zone-scale", [...JOURNEY_MARKERS, ...RELEASE_MARKERS]],
     ["offline", JOURNEY_MARKERS],
+    ["light-pollution", [...JOURNEY_MARKERS, ...RELEASE_MARKERS]],
   ];
   for (const [page, markers] of JOURNEY_SCAN) {
     const text = readFileSync(join(ROOT, `content/${page}.mdx`), "utf8").toLowerCase();

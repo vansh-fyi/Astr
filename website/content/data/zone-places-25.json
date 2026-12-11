@@ -1,0 +1,211 @@
+{
+  "provenance": "Reduced copy, made 2026-12-11, of docs/data/zones/recheck-25.json (SHA-256 292b053770fbff6bc181f305a67aafe568c8c342e1d9ad007c4fbad6482821b6, created 2026-12-10 by scripts/validate_zones_db.py). Each zone is the ladder zone of release zr-20261210-legacy-1 (SHA-256 959407814b7835619fe2bee3407b49ebe8359cfa5ae5370c9a846e1029e7e284) at the landmark's resolution-8 cell, and is null where the cell centre lies outside the release's coverage. The distance to the nearest kept ground station is copied unrounded.",
+  "source": {
+    "path": "docs/data/zones/recheck-25.json",
+    "sha256": "292b053770fbff6bc181f305a67aafe568c8c342e1d9ad007c4fbad6482821b6"
+  },
+  "release": "zr-20261210-legacy-1",
+  "matchRadiusKm": 2,
+  "rows": [
+    {
+      "name": "New York, USA",
+      "landmark": "New York City Hall",
+      "coverage": "inside",
+      "zone": 9,
+      "implicit": false,
+      "nearestKeptStationKm": 63.558
+    },
+    {
+      "name": "London, UK",
+      "landmark": "Trafalgar Square",
+      "coverage": "inside",
+      "zone": 9,
+      "implicit": false,
+      "nearestKeptStationKm": 183.236
+    },
+    {
+      "name": "Tokyo, Japan",
+      "landmark": "Tokyo Station",
+      "coverage": "inside",
+      "zone": 9,
+      "implicit": false,
+      "nearestKeptStationKm": 5111.57
+    },
+    {
+      "name": "Sydney, Australia",
+      "landmark": "Sydney Town Hall",
+      "coverage": "inside",
+      "zone": 8,
+      "implicit": false,
+      "nearestKeptStationKm": 778.493
+    },
+    {
+      "name": "Paris, France",
+      "landmark": "Hôtel de Ville, Paris",
+      "coverage": "inside",
+      "zone": 8,
+      "implicit": false,
+      "nearestKeptStationKm": 356.002
+    },
+    {
+      "name": "Berlin, Germany",
+      "landmark": "Alexanderplatz",
+      "coverage": "inside",
+      "zone": 8,
+      "implicit": false,
+      "nearestKeptStationKm": 438.462
+    },
+    {
+      "name": "Mumbai, India",
+      "landmark": "Chhatrapati Shivaji Maharaj Terminus",
+      "coverage": "inside",
+      "zone": 8,
+      "implicit": false,
+      "nearestKeptStationKm": 1659.885
+    },
+    {
+      "name": "São Paulo, Brazil",
+      "landmark": "Praça da Sé",
+      "coverage": "inside",
+      "zone": 9,
+      "implicit": false,
+      "nearestKeptStationKm": 1315.064
+    },
+    {
+      "name": "Cairo, Egypt",
+      "landmark": "Tahrir Square",
+      "coverage": "inside",
+      "zone": 9,
+      "implicit": false,
+      "nearestKeptStationKm": 2006.833
+    },
+    {
+      "name": "Cape Town, South Africa",
+      "landmark": "Cape Town City Hall",
+      "coverage": "inside",
+      "zone": 8,
+      "implicit": false,
+      "nearestKeptStationKm": 43.064
+    },
+    {
+      "name": "Death Valley, USA",
+      "landmark": "Furnace Creek Visitor Center",
+      "coverage": "inside",
+      "zone": 4,
+      "implicit": false,
+      "nearestKeptStationKm": 211.922
+    },
+    {
+      "name": "Atacama Desert, Chile",
+      "landmark": "Paranal Observatory",
+      "coverage": "inside",
+      "zone": 1,
+      "implicit": true,
+      "nearestKeptStationKm": 300.765
+    },
+    {
+      "name": "Teide, Canary Islands",
+      "landmark": "Teide Observatory",
+      "coverage": "inside",
+      "zone": 3,
+      "implicit": false,
+      "nearestKeptStationKm": 1636.946
+    },
+    {
+      "name": "Mauna Kea, Hawaii",
+      "landmark": "Mauna Kea summit",
+      "coverage": "inside",
+      "zone": 1,
+      "implicit": true,
+      "nearestKeptStationKm": 3746.364
+    },
+    {
+      "name": "Namib Desert, Namibia",
+      "landmark": "Sesriem",
+      "coverage": "inside",
+      "zone": 1,
+      "implicit": true,
+      "nearestKeptStationKm": 1126.583
+    },
+    {
+      "name": "Antarctica McMurdo",
+      "landmark": "McMurdo Station",
+      "coverage": "outside",
+      "zone": null,
+      "implicit": false,
+      "nearestKeptStationKm": 4590.322
+    },
+    {
+      "name": "Greenland Nuuk",
+      "landmark": "Nuuk Cathedral",
+      "coverage": "inside",
+      "zone": 6,
+      "implicit": false,
+      "nearestKeptStationKm": 2920.703
+    },
+    {
+      "name": "Sahara Desert",
+      "landmark": "Aguenar Airport",
+      "coverage": "inside",
+      "zone": 7,
+      "implicit": false,
+      "nearestKeptStationKm": 1775.76
+    },
+    {
+      "name": "Gobi Desert, Mongolia",
+      "landmark": "Dalanzadgad Airport",
+      "coverage": "inside",
+      "zone": 4,
+      "implicit": false,
+      "nearestKeptStationKm": 2393.203
+    },
+    {
+      "name": "Outback, Australia",
+      "landmark": "Uluru–Kata Tjuta National Park, UNESCO reference point",
+      "coverage": "inside",
+      "zone": 1,
+      "implicit": true,
+      "nearestKeptStationKm": 232.243
+    },
+    {
+      "name": "Reykjavik, Iceland",
+      "landmark": "Reykjavík City Hall",
+      "coverage": "inside",
+      "zone": 8,
+      "implicit": false,
+      "nearestKeptStationKm": 1827.327
+    },
+    {
+      "name": "Singapore",
+      "landmark": "Raffles Place",
+      "coverage": "inside",
+      "zone": 9,
+      "implicit": false,
+      "nearestKeptStationKm": 3132.68
+    },
+    {
+      "name": "Wellington, NZ",
+      "landmark": "Wellington railway station",
+      "coverage": "inside",
+      "zone": 8,
+      "implicit": false,
+      "nearestKeptStationKm": 2572.252
+    },
+    {
+      "name": "Anchorage, Alaska",
+      "landmark": "Anchorage Depot",
+      "coverage": "inside",
+      "zone": 8,
+      "implicit": false,
+      "nearestKeptStationKm": 2908.99
+    },
+    {
+      "name": "Ushuaia, Argentina",
+      "landmark": "Ushuaia International Airport",
+      "coverage": "inside",
+      "zone": 5,
+      "implicit": false,
+      "nearestKeptStationKm": 1608.51
+    }
+  ]
+}

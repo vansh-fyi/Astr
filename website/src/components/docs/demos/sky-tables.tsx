@@ -3,11 +3,9 @@ import { readSource } from "@/lib/source";
 import { assertAstrVectors } from "@/lib/sky-vectors";
 import * as zone from "@/lib/astr-zone";
 import * as sky from "@/lib/astr-sky";
-import impact from "../../../../content/data/zone-impact.json";
 import { DocTable } from "@/components/docs/documentation";
 
 const f = (x: number, d = 2): string => x.toFixed(d);
-const fmt = (n: number): string => n.toLocaleString("en-GB");
 
 /** States whose cells are computed. Short names for the grid. */
 const SHORT: Record<sky.SkyStateName, string> = {
@@ -71,97 +69,6 @@ export function ZoneLadderTable() {
         </tbody>
       </table>
     </div>
-  );
-}
-
-export function LegacyBridgeTable() {
-  assertAstrVectors();
-  return (
-    <div className="docs-table-wrap">
-      <table className="docs-table">
-        <caption>
-          The legacy chain converts radiance R to a ratio with r = (1 + 2R)^0.68 - 1. The ladder edge is shown as the
-          radiance at which that chain reaches it.
-        </caption>
-        <thead>
-          <tr>
-            <th>Zone starts</th>
-            <th>Legacy threshold R</th>
-            <th>Legacy implied r</th>
-            <th>Ladder edge r</th>
-            <th>Ladder edge as R</th>
-            <th>Legacy / ladder</th>
-          </tr>
-        </thead>
-        <tbody>
-          {zone.EDGES.map((edge, i) => {
-            const [threshold, z] = [...zone.LEGACY_THRESHOLDS].reverse()[i];
-            const implied = zone.legacyRatioFromRadiance(threshold);
-            return (
-              <tr key={z}>
-                <td>{z}</td>
-                <td>{threshold}</td>
-                <td>{f(implied)}</td>
-                <td>{edge}</td>
-                <td>{f(zone.legacyRadianceFromRatio(edge), 3)}</td>
-                <td>{f(implied / edge)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-export function ZoneImpactTable() {
-  const m = impact.matrix as number[][];
-  const total = impact.records;
-  const same = m.reduce((n, row, i) => n + row[i], 0);
-  const up = m.reduce((n, row, i) => n + row.reduce((a, v, j) => (j > i ? a + v : a), 0), 0);
-  const down = m.reduce((n, row, i) => n + row.reduce((a, v, j) => (j < i ? a + v : a), 0), 0);
-  if (m.flat().reduce((a, b) => a + b, 0) !== total) throw new Error("zone-impact.json does not sum to its record count");
-  return (
-    <>
-      <ul>
-        <li>
-          <strong>{f((same / total) * 100, 1)}%</strong> of {fmt(total)} stored cells keep their zone.
-        </li>
-        <li>
-          <strong>{f(((total - same) / total) * 100, 1)}%</strong> ({fmt(total - same)}) move by exactly one zone:{" "}
-          {fmt(up)} up and {fmt(down)} down. None moves by more.
-        </li>
-      </ul>
-      <div className="docs-table-wrap">
-        <table className="docs-table">
-          <caption>{impact.provenance}</caption>
-          <thead>
-            <tr>
-              <th>Stored zone</th>
-              <th>Cells</th>
-              <th>Move down one</th>
-              <th>Stay</th>
-              <th>Move up one</th>
-            </tr>
-          </thead>
-          <tbody>
-            {m.map((row, i) => {
-              const n = row.reduce((a, b) => a + b, 0);
-              if (n === 0) return null;
-              return (
-                <tr key={i}>
-                  <td>{i + 1}</td>
-                  <td>{fmt(n)}</td>
-                  <td>{fmt(i > 0 ? row[i - 1] : 0)}</td>
-                  <td>{fmt(row[i])}</td>
-                  <td>{fmt(i < 8 ? row[i + 1] : 0)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </>
   );
 }
 
@@ -287,7 +194,6 @@ export function ExtinctionTable() {
   );
 }
 
-import validation from "../../../../content/data/validation-25.json";
 import { pythonNumber } from "@/lib/source";
 
 const KERNEL_SOURCE = "scripts/apply_skyglow.py";
@@ -370,150 +276,8 @@ export function KernelTable({ fraction, radiance = 40 }: { fraction?: number; ra
   );
 }
 
-export function ValidationTable() {
-  const rows = validation.rows;
-  const pass = rows.filter((r) => r.expected === r.got).length;
-  if (rows.length !== 25) throw new Error("validation-25.json must have 25 rows");
-  return (
-    <div className="docs-table-wrap">
-      <table className="docs-table">
-        <caption>
-          Historical legacy run of 2026-06-14, not the active release and not accuracy: {pass} of {rows.length} matched an
-          expectation derived from the Lorenz atlas, which is model output. {validation.provenance}
-        </caption>
-        <thead>
-          <tr>
-            <th>Place</th>
-            <th>Expected</th>
-            <th>Stored</th>
-            <th>Radiance</th>
-            <th>Ladder zone</th>
-            <th>Note</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.name}>
-              <td>{r.name}</td>
-              <td>{r.expected}</td>
-              <td>{r.got}</td>
-              <td>{r.radiance === null ? "none" : r.radiance}</td>
-              <td>{r.radiance === null ? 1 : zone.zoneFromRatio(zone.legacyRatioFromRadiance(r.radiance))}</td>
-              <td>{r.expected === r.got ? "" : (r.cause ?? "")}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-import calibration from "../../../../content/data/zone-calibration.json";
-import recheck from "../../../../content/data/zone-recheck-25.json";
-
-type Scores = { n: number; nGroups: number; bias: number; mae: number; rmse: number; exact: number; withinOne: number };
-
 const signed = (x: number): string => `${x >= 0 ? "+" : ""}${f(x, 3)}`;
 const pct = (x: number): string => `${f(x * 100, 1)}%`;
-const scoreCells = (s: Pick<Scores, "bias" | "rmse" | "exact" | "withinOne">): string[] => [
-  signed(s.bias),
-  f(s.rmse, 3),
-  pct(s.exact),
-  pct(s.withinOne),
-];
-
-/** The calibration of the active zone release, read from content/data/zone-calibration.json. Fails the build when the file does not add up. */
-export function ZoneCalibrationTable({
-  part,
-  provenance = false,
-}: {
-  part: "feasibility" | "heldOut" | "strata" | "limits" | "steps" | "reference";
-  /** Print the full provenance. Once per page is enough; the other tables print a short source line. */
-  provenance?: boolean;
-}) {
-  const c = calibration;
-  const strataTotal = c.strata.reduce((n, s) => n + s.candidate.n, 0);
-  if (strataTotal !== c.allScored.candidate.n || c.strata.some((s) => s.candidate.n !== s.legacy.n))
-    throw new Error("zone-calibration.json: stratum station counts do not sum to the scored total");
-  const bandTotal = c.feasibility.bands.reduce((n, b) => n + b.stations, 0);
-  if (bandTotal !== c.feasibility.stations) throw new Error("zone-calibration.json: feasibility bands do not sum to the station count");
-  if (c.heldOut.candidate.n !== c.measuredLimits.n || c.heldOut.legacy.n !== c.measuredLimits.n)
-    throw new Error("zone-calibration.json: the held-out result and the measured limits use different station sets");
-  const short = (x: { path: string; sha256: string }): string => `${x.path.split("/").pop()} (SHA-256 ${x.sha256.slice(0, 8)}…)`;
-  const source = provenance
-    ? `Data: content/data/zone-calibration.json. ${c.provenance}`
-    : `Data: content/data/zone-calibration.json, from ${short(c.sources.calibrationReport)} and ${short(c.sources.evaluation)}.`;
-
-  if (part === "feasibility")
-    return (
-      <DocTable
-        head={["Band (zones)", "Stations", "Qualifying regions", "Status"]}
-        rows={c.feasibility.bands.map((b) => [b.band, String(b.stations), String(b.qualifyingRegions), b.status === "validatable" ? "validatable" : "**not validated**"])}
-        caption={`${c.feasibility.stations} stations in ${c.feasibility.independentGroups} independent groups. A band is validatable with at least ${c.feasibility.thresholds.stationsPerBand} stations in at least ${c.feasibility.thresholds.regionsPerBand} regions, each with ${c.feasibility.thresholds.stationsPerRegionBand} or more. ${source}`}
-      />
-    );
-  if (part === "heldOut")
-    return (
-      <DocTable
-        head={["Chain", "Bias, mag/arcsec²", "MAE", "RMSE", "Exact zone", "Within one zone"]}
-        rows={[
-          ["Calibrated candidate", signed(c.heldOut.candidate.bias), f(c.heldOut.candidate.mae, 3), ...scoreCells(c.heldOut.candidate).slice(1)],
-          ["Shipped legacy release, same stations", signed(c.heldOut.legacy.bias), f(c.heldOut.legacy.mae, 3), ...scoreCells(c.heldOut.legacy).slice(1)],
-        ]}
-        caption={`Leave-one-region-out, pooled out-of-fold predictions on ${c.heldOut.candidate.n} held-out stations in ${c.heldOut.candidate.nGroups} groups (bands 1–6). Targets set before the candidate ran: bias within ${c.adoption.targets.absBias}, RMSE at most ${c.adoption.targets.rmse}. ${source}`}
-      />
-    );
-  if (part === "strata")
-    return (
-      <DocTable
-        head={["Region", "Band", "Stations", "Groups", "Candidate bias", "Candidate RMSE", "Legacy bias", "Legacy RMSE"]}
-        rows={c.strata.map((s) => [
-          s.region,
-          s.band,
-          String(s.candidate.n),
-          String(s.candidate.nGroups),
-          signed(s.candidate.bias),
-          f(s.candidate.rmse, 3),
-          signed(s.legacy.bias),
-          f(s.legacy.rmse, 3),
-        ])}
-        caption={`Every scored station (${strataTotal}, the stratum counts sum to it), by region and band, all Globe at Night SQM. Strata with one or two stations are shown but carry no weight on their own. ${source}`}
-      />
-    );
-  if (part === "limits")
-    return (
-      <DocTable
-        head={["Measure", "Value", "95% group bootstrap"]}
-        rows={c.measuredLimits.rows.map((row) => {
-          const share = row.measure === "exact" || row.measure === "withinOne";
-          const show = (x: number): string => (share ? pct(x) : row.measure === "bias" ? signed(x) : f(x, 3));
-          const name: Record<string, string> = { bias: "Bias, mag/arcsec²", mae: "MAE", rmse: "RMSE", exact: "Exact zone", withinOne: "Within one zone" };
-          return [name[row.measure], show(row.value), `${show(row.interval95[0])} to ${show(row.interval95[1])}`];
-        })}
-        caption={`${c.measuredLimits.field}, ${c.measuredLimits.n} held-out stations in ${c.measuredLimits.nGroups} groups, on the ${c.source.year} input. ${c.measuredLimits.meetsTargets ? "Meets" : "Does not meet"} the targets; bands ${c.measuredLimits.notValidatedBands.join(", ")} not validated. ${source}`}
-      />
-    );
-  if (part === "steps")
-    return (
-      <DocTable
-        head={["Step", "Change", "Bias", "RMSE", "Exact", "Within one", "Zones changed (of 130)"]}
-        rows={c.decomposition.map((s) =>
-          s.status === "measured" && s.bias !== undefined && s.rmse !== undefined && s.exact !== undefined && s.withinOne !== undefined
-            ? [s.step, s.change, ...scoreCells({ bias: s.bias, rmse: s.rmse, exact: s.exact, withinOne: s.withinOne }), s.zonesChangedFromPrevious === undefined ? "start point" : String(s.zonesChangedFromPrevious)]
-            : [s.step, s.change, "**not run**", "", "", "", s.reason ?? ""],
-        )}
-        caption={`Each step changes one thing, measured on the same held-out stations. ${c.preregistrationDeviation.attribution} ${source}`}
-      />
-    );
-  return (
-    <DocTable
-      head={["Slice", "Matched groups", "Mean shift, mag/arcsec²", "Status"]}
-      rows={c.referenceAtmosphere.sensitivity.map((s) => [s.slice, String(s.matchedGroups), signed(s.meanShift), s.status])}
-      caption={`Reference atmosphere: ${c.referenceAtmosphere.name}, extinction ${c.referenceAtmosphere.kV} mag per airmass. Each slice is compared with the primary clean-air screen. ${source}`}
-    />
-  );
-}
-
 import accuracyData from "../../../../content/data/zone-accuracy.json";
 
 /** The measured accuracy of the live zone release, read from content/data/zone-accuracy.json. Fails the build when the file does not add up. */
@@ -560,67 +324,36 @@ export function ZoneAccuracyTable({
   );
 }
 
-type RecheckRelease = { coverage: string; zone: number | null; ladderZone: number | null; implicit: boolean };
+import placesData from "../../../../content/data/zone-places-25.json";
 
-/** The 25-place recheck of the active release, read from content/data/zone-recheck-25.json. Fails the build when the file does not add up. */
-export function ZoneRecheckTable({
-  part = "places",
+/** The live release's zone at the 25 reference places, read from content/data/zone-places-25.json. Fails the build when the file does not add up. */
+export function ZonePlacesTable({
   provenance = false,
 }: {
-  part?: "places" | "failures" | "atlas";
-  /** Print the full provenance. Once per page is enough; the other tables print a short source line. */
+  /** Print the full provenance instead of the short source line. */
   provenance?: boolean;
 }) {
-  const rc = recheck;
-  const [active, previous] = rc.releases;
-  if (rc.rows.length !== 25) throw new Error("zone-recheck-25.json must have 25 rows");
-  for (const a of rc.accuracy) {
-    const count = (kind: string): number => rc.rows.filter((r) => r.kind === kind).length;
-    if (a.measuredCities !== count("measured") || a.atlasOnlyCities !== count("atlas-only") || a.noDataCities !== count("no-data"))
-      throw new Error(`zone-recheck-25.json: the ${a.releaseId} accuracy counts disagree with the rows`);
+  const p = placesData;
+  if (p.rows.length !== 25) throw new Error("zone-places-25.json must have 25 rows");
+  for (const r of p.rows) {
+    if ((r.zone === null) !== (r.coverage === "outside"))
+      throw new Error(`zone-places-25.json: ${r.name} must have a zone exactly when it is inside the coverage`);
+    if (r.nearestKeptStationKm <= p.matchRadiusKm)
+      throw new Error(`zone-places-25.json: ${r.name} has a ground station within ${p.matchRadiusKm} km, so the caption no longer holds`);
   }
   const source = provenance
-    ? `Data: content/data/zone-recheck-25.json. ${rc.provenance}`
-    : `Data: content/data/zone-recheck-25.json, from recheck-25.json (SHA-256 ${rc.source.sha256.slice(0, 8)}…).`;
-  const zoneOf = (r: RecheckRelease): string => (r.coverage === "outside" ? "outside coverage" : `${r.ladderZone}${r.implicit ? " (implicit)" : ""}`);
-
-  if (part === "failures")
-    return (
-      <DocTable
-        head={["Place", active, previous, "Atlas (comparison)", "Outcome", "Tag"]}
-        rows={rc.historicalFailures.map((h) => [
-          h.name,
-          String(h.zones[active as keyof typeof h.zones]),
-          String(h.zones[previous as keyof typeof h.zones]),
-          String(h.atlasComparisonZone),
-          h.outcome === "fixed" ? "fixed" : "limit",
-          h.failureTag,
-        ])}
-        caption={`The three places the legacy run missed. None has a kept ground station within ${rc.match.radiusKm} km, so no outcome here is an accuracy claim. ${source}`}
-      />
-    );
-  if (part === "atlas")
-    return (
-      <DocTable
-        head={["Release", "Places inside coverage", "Same zone as the atlas", "Within one zone"]}
-        rows={rc.atlasComparison.releases.map((r) => [r.releaseId, String(r.places), String(r.sameZone), String(r.withinOneZone)])}
-        caption={`${rc.atlasComparison.note} ${source}`}
-      />
-    );
-  const measured = rc.accuracy.find((a) => a.releaseId === rc.releaseUnderTest);
+    ? `Data: content/data/zone-places-25.json. ${p.provenance}`
+    : `Data: content/data/zone-places-25.json, from recheck-25.json (SHA-256 ${p.source.sha256.slice(0, 8)}…).`;
   return (
     <DocTable
-      head={["Place", "Kind", "Nearest kept station, km", active, previous, "Atlas (comparison)", "Tag"]}
-      rows={rc.rows.map((r) => [
+      head={["Place", "Landmark", "Zone", "Nearest ground station, km"]}
+      rows={p.rows.map((r) => [
         r.name,
-        r.kind,
-        r.nearestKeptStationKm === null ? "none" : f(r.nearestKeptStationKm, 1),
-        zoneOf(r.releases[active as keyof typeof r.releases]),
-        zoneOf(r.releases[previous as keyof typeof r.releases]),
-        r.atlasComparisonZone === null ? "none" : String(r.atlasComparisonZone),
-        r.failureTag ?? "",
+        r.landmark,
+        r.zone === null ? "outside coverage" : `${r.zone}${r.implicit ? " (implicit)" : ""}`,
+        f(r.nearestKeptStationKm, 1),
       ])}
-      caption={`${measured?.measuredCities ?? 0} measured, ${measured?.atlasOnlyCities ?? 0} atlas-only, ${measured?.noDataCities ?? 0} no data. ${measured?.note ?? ""} Zones are on the common astr-nine ladder. ${source}`}
+      caption={`Release ${p.release}. No place has a ground station within ${p.matchRadiusKm} km, so these zones are not checked against measurement. ${source}`}
     />
   );
 }

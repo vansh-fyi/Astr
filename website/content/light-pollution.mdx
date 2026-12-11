@@ -2,7 +2,7 @@ export const meta = {
   title: "Light pollution data",
   group: "Sky science",
   description:
-    "How a satellite image of the Earth at night becomes a zone for every 0.7 km² cell, how the release is checked and served, and what it was measured against.",
+    "How a satellite image of the Earth at night becomes a zone for every 0.7 km² cell, how the live release is checked and served, and its limits.",
   sections: [
     { id: "pipeline", title: "The pipeline" },
     { id: "source", title: "Source data" },
@@ -11,7 +11,7 @@ export const meta = {
     { id: "ladder", title: "From radiance to a zone" },
     { id: "format", title: "The release file" },
     { id: "serving", title: "Serving and lookup" },
-    { id: "validation", title: "Validation" },
+    { id: "places", title: "Reference places" },
     { id: "limits", title: "Limits" },
     { id: "regenerate", title: "Regenerating" },
     { id: "implementation", title: "Implementation" },
@@ -53,7 +53,7 @@ The input is the VIIRS Nighttime Lights (VNL) version 2 annual composite for **2
   ]}
 />
 
-The previous release, `legacy-unversioned`, names its own source in its own manifest. Many of the group's products are published under CC BY 4.0 and must be cited. The licence of the exact product used here is still to be confirmed (**unverified**). The raster is not redistributed.
+Many of the group's products are published under CC BY 4.0 and must be cited. The licence of the exact product used here is still to be confirmed (**unverified**). The raster is not redistributed.
 
 Elvidge, C.D., Zhizhin, M., Ghosh, T., Hsu, F.-C., Taneja, J. (2021). Annual time series of global VIIRS nighttime lights derived from monthly averages: 2012 to 2019. *Remote Sensing* 13(5), 922.
 
@@ -86,13 +86,11 @@ $$ N = \frac{1}{s^2}\sum_{p \in B} k(d_p)\,\max(v_p, 0), \qquad E = D + \max(S +
   ]}
 />
 
-The release uses $F = 0.06$, fixed by the preregistration and recorded in the calibration report, not fitted. The table above reads the constants from the historical script `apply_skyglow.py`, whose own default still reads 0.12: the previous release was built by passing `--fraction 0.06` on the command line. This is the table the formula gives for the fraction the release uses:
+The release uses $F = 0.06$, which is not fitted. The parameter table reads `scripts/apply_skyglow.py`, whose default fraction is 0.12, and the release builder uses 0.06. This is the table the formula gives for 0.06:
 
 <KernelFalloff />
 
 <KernelTable fraction={0.06} />
-
-The near-field term changed 7 of the 130 held-out stations' zones when it was measured (step F6 on [Zone scale](/zone-scale#accuracy)).
 
 References: Garstang (1986), PASP 98, 364; Cinzano, Falchi and Elvidge (2001), MNRAS 328, 689.
 
@@ -108,13 +106,13 @@ H3 indices use the full unsigned 64-bit range. The file stores them unsigned, an
 
 <DocSection id="ladder" title="From radiance to a zone">
 
-The release radiance $E$ becomes the ratio $r$ with the fit of the legacy chain, and the ratio becomes a zone on the ladder of [Zone scale](/zone-scale). Both steps are in float32, and a value on an edge belongs to the higher zone. A cell is stored only when $r$ reaches the first edge, 0.32.
+The release radiance $E$ becomes the ratio $r$ with the power law below, and the ratio becomes a zone on the ladder of [Zone scale](/zone-scale). Both steps are in float32, and a value on an edge belongs to the higher zone. A cell is stored only when $r$ reaches the first edge, 0.32.
 
 $$ r = (1 + 2E)^{0.68} - 1 $$
 
 <SourceExcerpt file="scripts/astr_zone.py" symbols={["legacy_ratio_from_radiance", "zone_from_ratio"]} />
 
-The calibrated chain that would have replaced this fit was measured and not adopted. The release's model is `astr-zone-legacy-ladder-1`. The previous release, `legacy-unversioned`, used radiance thresholds instead of the ladder; that chain is described as history on [Zone scale](/zone-scale#release).
+The release's model is `astr-zone-legacy-ladder-1`. The relation has no parameter fitted to ground data. Its measured accuracy is on [Zone scale](/zone-scale#accuracy).
 
 </DocSection>
 
@@ -131,7 +129,7 @@ The calibrated chain that would have replaced this fit was measured and not adop
   ]}
 />
 
-`zr-20261210-legacy-1` holds 37,647,941 records in 752,958,836 bytes, SHA-256 `959407814b7835619fe2bee3407b49ebe8359cfa5ae5370c9a846e1029e7e284`, stored in R2 as `releases/zr-20261210-legacy-1/zones.bin`. The previous release uses version 1 records, with the sky brightness where version 2 has $r$, and stays stored as the rollback target and the offline download.
+`zr-20261210-legacy-1` holds 37,647,941 records in 752,958,836 bytes, SHA-256 `959407814b7835619fe2bee3407b49ebe8359cfa5ae5370c9a846e1029e7e284`, stored in R2 as `releases/zr-20261210-legacy-1/zones.bin`.
 
 Every check passed before publication: header, sorted order, records (each zone equals the float32 ladder of its $r$), coverage (no record outside), holes (2,304 cells flagged, every one recomputed by an independent path and verified dark), perimeter (no absent neighbour of a stored cell reaches the edge) and an audit of 200 cells recomputed independently with no mismatch.
 
@@ -139,65 +137,37 @@ Every check passed before publication: header, sorted order, records (each zone 
 
 <DocSection id="serving" title="Serving and lookup">
 
-A Cloudflare Worker answers every zone lookup from a release in R2. Each release's block index, checksums and identity are bundled into the Worker, so a lookup needs **one ranged read** of one block of at most 20,480 bytes, pinned to the release's etag and checked against its CRC before any value is returned. The D1 database that once answered the bare route was retired on 2026-12-11 and is no longer bound.
+A Cloudflare Worker answers every zone lookup from a release in R2. Each release's block index, checksums and identity are bundled into the Worker, so a lookup needs **one ranged read** of one block of at most 20,480 bytes, pinned to the release's etag and checked against its CRC before any value is returned.
 
 - `GET /zone/{h3}?schema=2` answers with the release identity and the coverage on every answer: `h3`, `release`, `schemaVersion`, `modelVersion`, `coverage`, `zone`, `implicit`, `radiance`, `r` and `sqm`. `&release={id}` pins a release; without it the active release answers.
 - A stored cell answers its values. An absent cell inside the coverage answers zone 1 with `implicit: true` and `rUpperBound: 0.32`, by owner decision. A cell outside the coverage answers `coverage: "outside"` with no zone; it reads nothing from R2.
 - A malformed cell is 400 `invalid_cell`. An unknown pinned release is 409 `release_unavailable`. A release that is unverified, mismatched or corrupt is 503, and a storage failure is 500. None of these is ever zone 1.
 - `GET /zone/{h3}`, the legacy route for installed apps, reads the active release the same way and keeps the old fields: `bortle` is the zone and `ratio` is the radiance.
-- `GET /download` streams the previous release's version 1 file for installed apps; `GET /download?schema=2&release={id}` streams a release's own file. Both carry `X-Astr-Release` and `X-Astr-Sha256`.
+- `GET /download` streams an ASTR version 1 file kept for installed apps (details on [Offline and sync](/offline#missing)); `GET /download?schema=2&release={id}` streams a release's own file. Both carry `X-Astr-Release` and `X-Astr-Sha256`.
 - Answers are cached for an hour, because a release never changes.
 
 The app converts the location to a resolution-8 cell and asks `CachedZoneRepository`. It keeps each answer under its release, follows the active release, and on a failed lookup shows the last value it holds for that cell as stale, with that value's own release. With nothing cached, the zone is unavailable, never zone 1. See [Offline and sync](/offline#zones).
 
 </DocSection>
 
-<DocSection id="validation" title="Validation">
+<DocSection id="places" title="Reference places">
 
-The 25-place recheck of 2026-12-10 read both releases at the cited landmark of each of the 25 reference places. A place counts as **measured** only if a kept ground station lies within 2 km of it. None does: the nearest is 43 km away. So there is **no accuracy figure** for the 25 places. 24 are **atlas-only** and McMurdo, outside the coverage, has **no data**.
+Accuracy is measured against ground stations on [Zone scale](/zone-scale#accuracy). This table gives the live release's zone at the cited landmark of each of 25 reference places.
 
-<ZoneRecheckTable provenance />
-
-### The three failures of the legacy run
-
-Reykjavik and Ushuaia stay limits with the cause unconfirmed: rebuilding the release does not establish a cause, and ground data and radiance from the source date would be needed to attribute one. Singapore's cause was the test coordinate, and using the cited landmark removes it; this is not an accuracy claim either, because no station is near.
-
-<ZoneRecheckTable part="failures" />
-
-### Comparison with the atlas
-
-This compares the releases with model output, not with measurements, so it is not accuracy. Some of the atlas expectations were edited to match the data in the earlier run.
-
-<ZoneRecheckTable part="atlas" />
-
-### Accuracy and parity
-
-Accuracy comes from the held-out ground stations, not from the 25 places. Measured on the field the release stores:
-
-<ZoneCalibrationTable part="limits" provenance />
-
-Formula parity is reported apart: the Python, Dart, TypeScript and website vector checks all passed on 2026-12-10. That shows the implementations agree, not that a zone is right.
-
-### The legacy run of 2026-06-14 (historical)
-
-Before Phase 14, the previous release was compared at the old test coordinates with zones derived from the Lorenz atlas. It is kept as the record of that run. It does not describe the active release and it is not accuracy.
-
-<ValidationTable />
-
-The last column shows the zone each stored radiance would get under the doubling ladder: only Anchorage changes.
+<ZonePlacesTable provenance />
 
 </DocSection>
 
 <DocSection id="limits" title="Limits">
 
-- **Measured limits.** The release does not meet the accuracy targets (bias within 0.10, error within 0.30 mag/arcsec²), and zones 7 to 9 are **not validated**: there were too few stations in too few regions. See [Zone scale](/zone-scale#accuracy).
+- **Measured error.** Against ground stations the zone is exact at about four in ten stations and within one zone at about eight in ten. Zones 7 to 9 are **not validated**. See [Zone scale](/zone-scale#accuracy).
 - **Blue light.** VIIRS does not see below 500 nm, so white LED lighting is under-counted (Falchi et al. 2016). This is **untested** here.
 - **Coverage.** Cells whose centre lies south of −65° or north of 75° have no data, so polar places such as McMurdo are unavailable, never zone 1.
-- **Natural sky.** The zone assumes a fixed natural sky of 22.0 mag/arcsec². The real natural sky changes with solar activity, airglow and the Milky Way; the validation treated this with provisional constants.
-- **Polar and equatorial noise.** Aurora and polar-night noise may inflate high latitudes, and persistent cloud may deflate equatorial cities (**unverified**). Reykjavik and Ushuaia stay limits with the cause unconfirmed.
+- **Natural sky.** The zone assumes a fixed natural sky of 22.0 mag/arcsec². The real natural sky changes with solar activity, airglow and the Milky Way; the accuracy measurement treats this with provisional constants.
+- **High latitudes.** Reykjavik reads one zone brighter and Ushuaia two zones darker than the Lorenz atlas, which is a model, not a measurement. The cause is not confirmed. Aurora and polar-night noise may inflate high latitudes, and persistent cloud may deflate equatorial cities (**unverified**).
 - **Clouds and snow.** Clouds can amplify skyglow near cities up to ten times, and snow changes ground reflection. The zone assumes a clear night.
 - **Kernel geometry.** The scatter uses a fixed 5.55 km coarse pixel, so its east-west footprint shrinks relative to the north-south one away from the equator. Only the near-field term and the direct mean use true distances and areas.
-- **Radius.** The 80 km cutoff is shorter than the 195 km Falchi integrates to. The calibration tested both radii; the release keeps 80 km.
+- **Radius.** The scatter stops at 80 km, shorter than the 195 km Falchi integrates to.
 - **Terrain.** No elevation, mountain screening or varying aerosol is modelled (**untested**).
 - **Staleness.** The data is one annual composite.
 
@@ -222,7 +192,7 @@ python scripts/zone_release_rehearsal.py --release-id <id> --previous-id <previo
 
 A release id is single-use: build, resume, publish and the upload refuse an id that already exists, every write to R2 is conditional, and an existing release is checked with `--verify-only`, never uploaded again.
 
-The commands are from the pipeline's own guide, `scripts/README.md`, which also lists the ground-data stages that come first. The old pipeline, `generate_zones_vnl.py` and `apply_skyglow.py`, built the previous release and no longer builds releases.
+The commands are from the pipeline's own guide, `scripts/README.md`, which also lists the ground-data stages that come first.
 
 </DocSection>
 
