@@ -24,18 +24,28 @@ Current-baseline scope confirmed in conversation; these requirements supersede t
 
 ### Air quality and sky state
 
-- [ ] **AIR-01**: People receive Open-Meteo air-quality data for the shared selected place and instant, with validated hourly AQI/AOD fields, units, grid identity and provenance; the displayed AQI standard is explicitly named.
-- [ ] **AIR-02**: Air-quality requests are deduplicated and bounded with provider backoff, scientifically applicable retention, stale offline recovery and generation-safe writes; missing AQI and missing AOD remain independent states.
-- [ ] **AIR-03**: A documented and validated AOD550 model affects sky-state transparency, observing quality and best-window assessment consistently across moon-up/moon-down conditions, without changing the location baseline zone or treating AQI as optical depth.
-- [ ] **AIR-04**: People see an accessible AQI badge inside the existing cloud-cover bar, with independent loading, stale and unavailable states; cloud percentage and track keep their original meaning.
-- [ ] **AIR-05**: Atmospherics shows the AQI value, named standard/category, valid time, source/freshness and an explanation of aerosol effects; missing aerosol inputs produce disclosed partial/unavailable sky-state results.
+- [x] **AIR-01**: People receive Open-Meteo air-quality data for the shared selected place and instant, with validated hourly AQI/AOD fields, units, grid identity and provenance; the displayed AQI standard is explicitly named.
+- [x] **AIR-02**: Air-quality requests are deduplicated and bounded with provider backoff, scientifically applicable retention, stale offline recovery and generation-safe writes; missing AQI and missing AOD remain independent states.
+- [x] **AIR-03**: A documented and validated AOD550 model affects sky-state transparency, observing quality and best-window assessment consistently across moon-up/moon-down conditions, without changing the location baseline zone or treating AQI as optical depth.
+- [x] **AIR-04**: An accessible AQI badge exists as an optional foot of the cloud-cover bar, with independent loading, stale and unavailable states; cloud percentage and track keep their original meaning. Home does not show it (owner decision 2026-12-08, UAT).
+- [x] **AIR-05**: Atmospherics shows the AQI value with its named standard and category, and a haze readout; missing aerosol inputs produce disclosed partial/unavailable sky-state results. The valid time, the aerosol explanation and the data credit with a link are in a dialog opened by an info button on each readout (owner decision, 2026-12-08); the standard and unit are named there, not on the readout's face. The credit is also on the website Accreditation page, opened from Settings.
 
 ### Zone release
 
-- [ ] **ZREL-01**: Zone calibration uses pinned source/ground data, a verified satellite-radiance-to-sky-brightness method and adoption thresholds fixed before evaluation, with region-held-out validation.
-- [ ] **ZREL-02**: All 25 reference locations are rechecked against the rebuilt dataset, the three historical failures are investigated explicitly, and measured accuracy is reported separately from formula consistency.
-- [ ] **ZREL-03**: People receive zone data with compatible dataset/schema/model identity, validated coverage and integrity; confirmed sparse darkness is distinguishable from missing coverage and requests never mix releases.
-- [ ] **ZREL-04**: Interrupted dataset activation, corruption and storage failures preserve a last usable compatible release; rollback is rehearsed without deleting saved user metadata.
+- [x] **ZREL-01**: Zone calibration uses pinned source/ground data, a verified satellite-radiance-to-sky-brightness method and adoption thresholds fixed before evaluation, with region-held-out validation.
+- [x] **ZREL-02**: All 25 reference locations are rechecked against the rebuilt dataset, the three historical failures are investigated explicitly, and measured accuracy is reported separately from formula consistency.
+- [x] **ZREL-03**: People receive zone data with compatible dataset/schema/model identity, validated coverage and integrity; confirmed sparse darkness is distinguishable from missing coverage and requests never mix releases.
+- [x] **ZREL-04**: Interrupted dataset activation, corruption and storage failures preserve a last usable compatible release; rollback is rehearsed without deleting saved user metadata.
+
+### Natural sky and aurora
+
+- [ ] **NSKY-01**: The live sky state uses a natural sky specific to place, date and time (zodiacal light, galactic background, solar-cycle airglow), each term adopted only after a cited reference check and only if larger than the data can resolve.
+- [ ] **NSKY-02**: Natural-sky terms never change the fixed zone or its dataset; they are a deviation from the 22.0 mag/arcsec² convention and are not counted twice with the zone's reference.
+- [ ] **NSKY-03**: Solar activity comes from NOAA's 10.7 cm flux, cached, with a bundled predicted-cycle fallback labelled "estimated" when the live value is unavailable or too old; implementations, reference vectors and docs agree across Python, Dart and TypeScript.
+- [ ] **AUR-01**: People see an aurora chance for the selected place and time from geomagnetic latitude, space-weather data and the existing viewing conditions, worded as a chance with its limits.
+- [ ] **AUR-02**: Space-weather data is fetched, cached and attributed with a verified provider and terms; missing or stale data shows `--` with the (i) pill and never reads as no aurora.
+- [ ] **NSKY-04**: The complete sky verdict is checked against observers' reports of past nights using that night's actual weather, aerosol and Moon, with thresholds committed before the run; agreement, scatter and excluded reports are published per zone band and limiting cause.
+- [ ] **AUR-03**: The aurora model is validated against a cited Kp-versus-geomagnetic-latitude reference with regression vectors across Python, Dart and TypeScript.
 
 ### Catalogue discovery and data
 
@@ -113,15 +123,22 @@ Requirements approved 2026-10-31. Approved roadmap maps every requirement to exa
 | RUN-02 | Phase 10 | Complete |
 | AST-01 | Phase 11 | Complete |
 | AST-02 | Phase 11 | Complete |
-| AIR-01 | Phase 13 | Pending |
-| AIR-02 | Phase 13 | Pending |
-| AIR-03 | Phase 13 | Pending |
-| AIR-04 | Phase 13 | Pending |
-| AIR-05 | Phase 13 | Pending |
-| ZREL-01 | Phase 14 | Pending |
-| ZREL-02 | Phase 14 | Pending |
-| ZREL-03 | Phase 14 | Pending |
-| ZREL-04 | Phase 14 | Pending |
+| AIR-01 | Phase 13 | Complete |
+| AIR-02 | Phase 13 | Complete |
+| AIR-03 | Phase 13 | Complete |
+| AIR-04 | Phase 13 | Complete |
+| AIR-05 | Phase 13 | Complete |
+| ZREL-01 | Phase 14 | Complete |
+| ZREL-02 | Phase 14 | Complete |
+| ZREL-03 | Phase 14 | Complete |
+| ZREL-04 | Phase 14 | Complete |
+| NSKY-01 | Phase 14.1 | Pending |
+| NSKY-02 | Phase 14.1 | Pending |
+| NSKY-03 | Phase 14.1 | Pending |
+| NSKY-04 | Phase 14.1 | Pending |
+| AUR-01 | Phase 14.1 | Pending |
+| AUR-02 | Phase 14.1 | Pending |
+| AUR-03 | Phase 14.1 | Pending |
 | CAT-01 | Phase 12 | Partial (SC2 owner-accepted deferral: device probe, O3, O4 open) |
 | CAT-02 | Phase 12 | Complete |
 | CAT-03 | Phase 18 | Pending |

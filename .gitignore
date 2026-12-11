@@ -212,3 +212,6 @@ website/src/fonts/Satoshi-*.ttf
 # JPL planetary kernel: fetched and hash-checked by scripts/ephemeris/fetch_app_kernel.sh
 assets/ephemeris/*.bsp
 assets/ephemeris/*.part
+
+# GSD research tool cache
+.planning/research/.cache/

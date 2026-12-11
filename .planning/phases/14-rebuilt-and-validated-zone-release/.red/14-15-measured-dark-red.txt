@@ -1,0 +1,88 @@
+............EFEE.........EE.........E..........E.E..
+======================================================================
+ERROR: test_hole_that_falls_back_to_the_centre_pixel_still_fails (test_build_zone_release.BuilderTest.test_hole_that_falls_back_to_the_centre_pixel_still_fails)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 881, in test_hole_that_falls_back_to_the_centre_pixel_still_fails
+    self.assertNotIn(f"{cell:x}", report["measuredDarkCells"]["cells"])
+                                  ~~~~~~^^^^^^^^^^^^^^^^^^^^^
+KeyError: 'measuredDarkCells'
+
+======================================================================
+ERROR: test_hole_with_one_non_zero_footprint_pixel_still_fails (test_build_zone_release.BuilderTest.test_hole_with_one_non_zero_footprint_pixel_still_fails)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 858, in test_hole_with_one_non_zero_footprint_pixel_still_fails
+    self.assertEqual((holes["count"], holes["flagged"], holes["measuredDark"]), (1, 1, 0))
+                                      ~~~~~^^^^^^^^^^^
+KeyError: 'flagged'
+
+======================================================================
+ERROR: test_injected_hole_check_fails_holes_on_a_lit_footprint (test_build_zone_release.BuilderTest.test_injected_hole_check_fails_holes_on_a_lit_footprint)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 896, in test_injected_hole_check_fails_holes_on_a_lit_footprint
+    result = builder.injected_hole_check(config, out, self.dir / "injected.bin")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'build_zone_release' has no attribute 'injected_hole_check'
+
+======================================================================
+ERROR: test_release_checks_changed_only_by_the_measured_dark_ruling (test_build_zone_release.BuilderTest.test_release_checks_changed_only_by_the_measured_dark_ruling)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 904, in test_release_checks_changed_only_by_the_measured_dark_ruling
+    source = "".join(inspect.getsource(getattr(builder, name)) for name in RELEASE_CHECK_FUNCTIONS)
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 904, in <genexpr>
+    source = "".join(inspect.getsource(getattr(builder, name)) for name in RELEASE_CHECK_FUNCTIONS)
+                                       ~~~~~~~^^^^^^^^^^^^^^^
+AttributeError: module 'build_zone_release' has no attribute '_measured_dark'
+
+======================================================================
+ERROR: test_release_checks_fail_on_hole_out_of_coverage_cell_and_unsorted_file (test_build_zone_release.BuilderTest.test_release_checks_fail_on_hole_out_of_coverage_cell_and_unsorted_file)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 780, in test_release_checks_fail_on_hole_out_of_coverage_cell_and_unsorted_file
+    self.assertEqual(report["measuredDarkCells"]["count"], 0, "a deleted lit cell is never measured dark")
+                     ~~~~~~^^^^^^^^^^^^^^^^^^^^^
+KeyError: 'measuredDarkCells'
+
+======================================================================
+ERROR: test_without_the_raster_every_flagged_hole_fails (test_build_zone_release.BuilderTest.test_without_the_raster_every_flagged_hole_fails)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 890, in test_without_the_raster_every_flagged_hole_fails
+    self.assertEqual(report["measuredDarkCells"]["count"], 0)
+                     ~~~~~~^^^^^^^^^^^^^^^^^^^^^
+KeyError: 'measuredDarkCells'
+
+======================================================================
+ERROR: test_previous_pilot_record_cites_the_replaced_pilot_and_revisits_its_holes_on_the_new_field (test_build_zone_release.ReleaseInputsTest.test_previous_pilot_record_cites_the_replaced_pilot_and_revisits_its_holes_on_the_new_field)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 1161, in test_previous_pilot_record_cites_the_replaced_pilot_and_revisits_its_holes_on_the_new_field
+    self.assertFalse(revisited[0]["measuredDark"])
+                     ~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+KeyError: 'measuredDark'
+
+======================================================================
+ERROR: test_publish_records_measured_dark_cells_under_checks (test_build_zone_release.ReleaseInputsTest.test_publish_records_measured_dark_cells_under_checks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 1087, in test_publish_records_measured_dark_cells_under_checks
+    rows = [{"h3": f"{i:015x}", "r": 0.25} for i in range(builder.MEASURED_DARK_INLINE + 1)]
+                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'build_zone_release' has no attribute 'MEASURED_DARK_INLINE'
+
+======================================================================
+FAIL: test_hole_whose_whole_footprint_is_zero_is_reported_as_measured_dark (test_build_zone_release.BuilderTest.test_hole_whose_whole_footprint_is_zero_is_reported_as_measured_dark)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 832, in test_hole_whose_whole_footprint_is_zero_is_reported_as_measured_dark
+    self.assertTrue(report["ok"], report["checks"])
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : {'header': {'passed': True, 'version': 2, 'count': 1884, 'byteSize': 37696}, 'sorted': {'passed': True}, 'records': {'passed': True, 'invalid': 0, 'nonzeroPadding': 0, 'rule': 'zone = float32 ladder of r; every stored r reaches the sparse edge; finite, non-negative'}, 'coverage': {'passed': True, 'outsideCount': 0, 'firstOutside': None, 'rule': 'H3 cell centre latitude in [-65.0, 75.0]'}, 'holes': {'passed': False, 'count': 1, 'examples': ['881ea68105fffff'], 'absentNeighbours': 1, 'rule': 'no absent in-coverage cell with >= 5 stored neighbours whose minimum r reaches the next edge'}, 'perimeter': {'passed': True, 'evaluated': 1, 'violations': 0, 'examples': [], 'maxAbsentR': 0.0, 'rule': 'every absent ring-1 neighbour of a stored cell evaluates below the sparse edge'}, 'audit': {'passed': True, 'sampled': 40, 'mismatches': 0, 'examples': [], 'method': 'independent station path at seeded random stored and in-domain centres'}}
+
+----------------------------------------------------------------------
+Ran 52 tests in 22.412s
+
+FAILED (failures=1, errors=8)

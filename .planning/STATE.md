@@ -1,19 +1,20 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.1
-current_phase: 13
-current_phase_name: Air quality in sky state and Atmospherics
-status: executing
-stopped_at: Completed 13-05-PLAN.md
-last_updated: "2026-12-08T14:55:15.809Z"
-last_activity: 2026-12-08
-last_activity_desc: Phase 13 execution started
-state_head: 2a8c88c9dd0744371266bb375a7ef2fee0694465
+current_phase: 14
+current_phase_name: Rebuilt and validated zone release
+current_plan: 26
+status: verifying
+stopped_at: Completed 14-20-PLAN.md
+last_updated: "2026-12-11T05:07:39.953Z"
+last_activity: 2026-12-09
+last_activity_desc: Phase 14 execution resumed (wave continue)
+state_head: e41345c03055ce7ebc0c68528ca7cd2db1a880d6
 progress:
-  total_phases: 12
+  total_phases: 13
   completed_phases: 2
-  total_plans: 52
-  completed_plans: 45
+  total_plans: 78
+  completed_plans: 78
 milestone_name: Launch Completion
 ---
 
@@ -24,23 +25,25 @@ milestone_name: Launch Completion
 See: .planning/PROJECT.md (updated 2026-12-08)
 
 **Core value:** Know instantly whether tonight's sky is worth going outside — and if not, know why.
-**Current focus:** Phase 13 — Air quality in sky state and Atmospherics
+**Current focus:** Phase 14 — Rebuilt and validated zone release
 
 **Baseline update, 2026-12-08:** The owner-approved interactive Sky Map is implemented in the current app. Future phases should preserve the centre nav route, shared observer selection, sensor and touch controls, map search/tracking and attribution. The map's search and tile caches have their own coverage. Keep the Objects catalogue work and the map's device and release qualification in their existing phases. [Sky Map implementation and evidence](../docs/catalogue-spec.md#13-interactive-sky-map)
 
 ## Current Position
 
-Phase: 13 (Air quality in sky state and Atmospherics) — EXECUTING
-Plan: 5 of 11
-Status: Ready to execute
-Last activity: 2026-12-08 — Phase 13 execution started
+Current Plan: 26
+Total Plans in Phase: 26
+Phase: 14 (Rebuilt and validated zone release) — EXECUTING
+Plan: 14-20 complete; all 26 plans of Phase 14 have summaries
+Status: Phase complete — ready for verification
+Last activity: 2026-12-09 — Phase 14 execution resumed (wave continue)
 Next step: Discuss or plan Phase 12.
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 29
+- Total plans completed: 40
 - Average duration: — min
 - Total execution time: 0 hours
 
@@ -50,6 +53,7 @@ Next step: Discuss or plan Phase 12.
 |-------|-------|-------|----------|
 | 11 | 14 | - | - |
 | 12 | 15 | - | - |
+| 13 | 11 | - | - |
 
 **Recent Trend:**
 
@@ -104,6 +108,26 @@ Next step: Discuss or plan Phase 12.
 | Phase 13 P07 | 35 min | 3 tasks | 10 files |
 | Phase 13 P02 | 20 min | 2 tasks | 7 files |
 | Phase 13 P05 | 50 min | 2 tasks | 9 files |
+| Phase 13 P08 | 14 min | 3 tasks | 8 files |
+| Phase 13 P03 | 34 min | 2 tasks | 6 files |
+| Phase 13 P09 | 45 min | 2 tasks | 6 files |
+| Phase 13 P04 | 5 min | 2 tasks | 4 files |
+| Phase 13 P06 | 5 min | 2 tasks | 5 files |
+| Phase 13 P10 | 13 min | 3 tasks | 10 files |
+| Phase 13 P11 | 7 min | 2 tasks | 10 files |
+| Phase 14 P14 | 2 min (close-out) | 2 tasks | 6 files |
+| Phase 14 P22 | 1 min (continuation) | 3 tasks | 3 files |
+| Phase 14 P23 | 5min | 2 tasks | 4 files |
+| Phase 14 P24 | 11min | 2 tasks | 4 files |
+| Phase 14 P25 | 8min | 2 tasks | 5 files |
+| Phase 14 P26 | 12min | 3 tasks | 8 files |
+| Phase 14 P15 | 1h50m | 3 tasks | 10 files |
+| Phase 14 P16 | 12 min | 2 tasks | 3 files |
+| Phase 14 P12 | 16 min | 3 tasks | 4 files |
+| Phase 14 P17 | 21min | 3 tasks | 9 files |
+| Phase 14 P18 | 8min | 2 tasks | 8 files |
+| Phase 14 P19 | 13 min | 2 tasks | 12 files |
+| Phase 14 P20 | 21 min | 3 tasks | 17 files |
 
 ## Accumulated Context
 
@@ -195,6 +219,43 @@ Recent decisions affecting current work:
 - [Phase 13]: Plan 13-07: pill tone, readout placeholder and list-row subtitleMaxLines added website first; web list rows now clamp the subtitle to two lines by default to match Flutter
 - [Phase 13]: Plan 13-02: hour cap 200 and AOD cap 5.0 are public named constants (proposals); stamps must be quarter-hour multiples of 900 s so +05:30 and +05:45 zones pass; oversize responses are rejected whole
 - [Phase 13]: 13-05: computed tables on the sky-science pages are registered components reading the TypeScript port and vectors; new section 'aerosols' on sky-brightness holds the aerosol paths, baseline and limits
+- [Phase 13]: 13-08: AQI foot is its own block under the cloud track with its own AstrDataState; AstrCloudBarState is not extended and a null aqi draws today's bar
+- [Phase 13]: 13-08: AstrAqiCategory in astr_widgets.dart is the single owner of the US AQI band table, labels, tones and standard name
+- [Phase 13]: 13-03: refreshInterval 3 h and staleAfter 12 h are named proposals awaiting owner confirmation (RESEARCH A5, OQ2); retention is exactly the weather window
+- [Phase 13]: 13-03: airQualityCanRetry answers Retry from AirQualityUnavailableFailure because no InputLimit exists for air quality; OQ8 (InputRecoveryController) deferred
+- [Phase 13]: 13-09: Foot tests host AstrCloudBar in a scroll view because its Column is main-axis max; the foot fits at w233 and 200 percent text by 2 logical pixels (189 of 191)
+- [Phase 13]: 13-09: Toned pill contrast measured 15.21 (aurora green), 15.34 (sodium airglow), 15.65 (oxygen airglow) to 1 composited over ink; no stop changed
+- [Phase 13]: 13-04: missing, pending or failed air quality is just no forecast for the verdict (no InputLimit, no failed result, never awaited); defaulted dark hours make it Availability.partial
+- [Phase 13]: 13-04: verdict key model string is sky-verdict-3; the provider-test harness defaults air quality to a covering envelope at the reference AOD so original expectations stand
+- [Phase 13]: 13-06: docs state US AQI is display only and the IAC check is clear sky only; Copernicus attribution wording is a proposal for SHIP-02; owner plan docs/air-quality-sky-state-plan.md edited on disk and not force-added
+- [Phase 13]: Plan 10: a loss that prints as 0.0 at one decimal reads No dimming, so the under-0.05-mag rule needs no literal; Retry for air quality comes from airQualityCanRetry and missing values, never CurrentInput.retryable
+- [Phase 14]: 14-14: calibrated chain NOT adopted on 130 held-out stations (bias +0.147 vs target 0.10, RMSE 0.995 vs target 0.30, improvement 0.017 vs 0.101 required); release chain legacy-ladder (astr-zone-legacy-ladder-1), profile astr-nine — Mechanical verdict from preregistration v1 (a9e20de); D-04 publishes a failed adoption as a measured result
+- [Phase 14]: Owner 2026-12-09 for 14-15: the 14-14 legacy fallback metrics were measured on the shipped MAX field; 14-15 re-measures the centre-evaluated fallback on the same held-out stations and metrics and publishes those as the release measured limits; the 14-14 adoption verdict stands — 14-15 preflight build-pilot.json (blocked-before-global-pilot): centre evaluation changes 26 of 130 held-out ladder labels and 3 sparse classifications
+- [Phase 14]: 14-15: legacy fallback re-measured on the builder's centre-evaluated field (fallback-centre-evaluation.json, sha 56a4a1eb): bias +0.163, RMSE 1.022, exact 0.362, within one 0.730 on 130 held-out stations; all 26 label and 3 sparse changes come from centre sampling
+- [Phase 14]: 14-15 pilot gate revised per owner (2026-12-09): the legacy release field's direct term is now the area-weighted mean over the VNL pixels whose centres lie in each res-8 cell (centre pixel when none; scatter unchanged). Re-measured in fallback-footprint-evaluation.json v2 (v1 kept); held-out exact 0.362->0.403, RMSE 1.022->1.019, bias +0.163->+0.175. Re-pilot: parity identical, station parity 167/167, holes 150->4 (still failing); global build remains blocked at Task 2. — Footprint rule = pixel centres in the cell (a partition, same membership the shipped MAX used, exact and deterministic); fingerprint ff57d2dc (astr-release-builder-2, legacy-scatter-footprint-v2). Residual 4 holes: zero VNL pixels inside a lit own 5.55 km block that the zero-centre production kernel excludes.
+- [Phase 14]: 14-22: Owner 2026-12-09 approved preregistration version 2 as drafted ("Approve as drafted"): the 2025 raster-year slice gates the reference check and the 2024 slice is reported only. Version 2 frozen alone at 99b4385d5aee6865545be7a50b4f8cb022aad288; 10 declared changes (9 forced, 1 owner-decided), 0 undeclared; require_committed_prereg accepts it.
+- [Phase 14]: 14-23: 2025 input under preregistration v2: calibrated chain NOT adopted (abs bias, RMSE, improvement margin); legacy-ladder, recipe legacy-scatter-footprint-nearfield-v3, astr-nine; held-out stations (130/167) and legacy metrics identical to 2024
+- [Phase 14]: 14-24: release builder default field is legacy-scatter-footprint-nearfield-v3 (BuildConfig.near own-block); v1/v2 reproducible with near none; live bound adds fraction * coarse mean
+- [Phase 14]: 14-25: release field measured limits on 2025 (F8, 130 stations): bias +0.151, RMSE 1.015, exact 40.1%, within one 78.0%; meetsTargets false; legacy chain released with measured limits (D-04)
+- [Phase 14]: 14-25: owner decisions 2026-12-10 "Drop the 2024 map entirely" and "Record F5 as not run": F1 and F5 notRun, preregistrationDeviation quotes fallbackRecipe.measurement verbatim, preregistration v2 unchanged
+- [Phase 14]: 14-25: near-field step F6 vs F4 changes 7 of 130 held-out labels (11 of 167), all up one zone, no sparse status
+- [Phase 14]: Plan 14-26: the release builder resolves its raster, field and manifest source from the pinned 2025 report through the VNL registry; the 2024 input is removed from the registry and every tracked script (deletion-ready)
+- [Phase 14]: Plan 14-26: the 2025 near-field pilot (same four tiles) is pilot-failed on the hard holes check with 10 cells (zero footprint, r 0.217 to 0.315, stored neighbours r >= 0.67); byte parity and 167/167 station parity hold; the replaced pilot's 4 holes are all stored
+- [Phase 14]: Plan 14-26: the near-field term costs 16.9 us per cell and 65% of tile time; the global wall estimate at 6 workers is 698 s (181 to 1064)
+- [Phase 14]: 14-15 Task 2 owner ruling 2026-12-10 "Accept and build": budget 6 workers, about 2.2 GB RAM, about 2 GB scratch; zero-footprint holes measured dark (superseded at Task 3)
+- [Phase 14]: 14-15 Task 3 owner ruling 2026-12-10 "Verify independently, then publish": a flagged hole cell passes only if the independent station path is float32-identical to the tile path (radiance and r) and below the sparse edge; RAM re-approved up to 3 GB
+- [Phase 14]: zr-20261210-legacy-1 published locally: 37,647,941 records, SHA-256 95940781, every check passed (2,304 flagged cells verified dark, 81 lit-footprint); bundle etag null, not registered, not uploaded (plan 17)
+- [Phase 14]: 14-16: 25-place recheck uses a 2 km match radius; no landmark has a kept ground station, so 24 places are atlas-only, McMurdo is no-data and no accuracy figure is reported
+- [Phase 14]: 14-16: Reykjavik and Ushuaia remain limits tagged cause unconfirmed; Singapore coordinate placement fixed by the landmark coordinate
+- [Phase 14]: 14-12 first run (superseded by the identical clean re-run below): legacy route NOT switched to R2; production D1-vs-R2 sample verdict different (187/201 equal; 14 schema-2 rows answered by the pre-deploy Worker during propagation). D1 keeps serving; Worker rolled back to 8ab24437.
+- [Phase 14]: 14-12: verified R2 etag c6d5f59b6a5902ee08c54c2a2cd8863c-8 for legacy-unversioned committed in the bundle and manifest (full SHA-256 read).
+- [Phase 14]: 14-12: owner-approved clean re-run (2026-12-10) identical, 201/201 pairs and 25/25 spot lookups; legacy route now served from R2 (Worker bb6085e1, LEGACY_BACKEND r2). First run's 14 propagation mismatches kept under firstRun. Rollback target 8ab24437.
+- [Phase 14]: 14-17: zr-20261210-legacy-1 activated (Worker 8b352bfa) after a verified forward, back and forward production rehearsal; 129 Worker requests, 110 Class B, 2 Class A, 3 deploys; legacy-unversioned stays the bundled rollback target
+- [Phase 14]: 14-17: release binary sent in one PUT (2 Class A total) because multipart at 64 MiB plus a manifest PUT needed 15 Class A, over the approved 14
+- [Phase 14]: 14-18: D1 retired from the Worker (78a145a1, R2-only, 10 of 10 lookups); owner 2026-12-10: "Keep it unbound for now": astr-zones-db kept as an unbound archive, no date; delete later via wrangler d1 delete astr-zones-db (blocks rollback to 8b352bfa and earlier)
+- [Phase 14]: 14-19: zone docs describe zr-20261210-legacy-1 as built and measured; scripts/test_zone_docs_consistency.py ties docs to wrangler.toml, manifest, schema-2 contract, Worker profile and licence registry
+- [Phase 14]: 14-19: the F0 shipped-field row stays in the published decomposition as the D-07 comparison; F0-to-F2 is labelled not attributable and no 2024 figure is set against a 2025 figure
+- [Phase 14]: 14-20: validation-25.json and its 22-of-25 check stay unchanged (AGENTS rule 10); pages label it the historical 2026-06-14 legacy run and present the recheck (0 of 25 measured, no accuracy figure) as current
 
 ### Pending Todos
 
@@ -212,6 +273,9 @@ Recent decisions affecting current work:
 - Phase 3: Figma specs for Objects, Forecast, Settings screens are not yet available — will be provided per screen during planning. Home screen spec is ready.
 - Phase 2: Zone validation requires access to reference data sources (djlorenz.github.io or equivalent) — confirm availability before planning
 - ZONE-03 not fully resolved: scatter retune (SCATTER_FRACTION=0.06) had no effect on existing accumulator due to MAX-semantics. 14/25 PASS unchanged. Fix requires accumulator reset + regeneration (~10-20h). Developer decision needed.
+- 14-15 pilot (build-pilot.json, sha 6542875b): holes check fails on 150 centre cells with zero direct radiance inside lit areas (~32k global); owner decision needed before Task 3
+- [Phase 14] Before the 14-23 candidate run: zone_validation.sensitivity_reports hard-codes the 2024-only slice; it must read window.sensitivity ([2025], gating) and window.reportOnlySlices ([2024], reported only) from preregistration version 2.
+- 14-26 pilot failed the hard holes check (10 cells); global build (14-15 Task 3) blocked pending the owner decision at 14-15 Task 2
 
 ### Quick Tasks Completed
 
@@ -226,6 +290,10 @@ Recent decisions affecting current work:
 | 261203-p2m | Documented clear button on the Text field; docs search uses it | 2026-12-03 | ea8046d | — | [261203-p2m-add-a-documented-clear-button-to-the-tex](./quick/261203-p2m-add-a-documented-clear-button-to-the-tex/) |
 | 261208-ilo | Switch icon pack from Ionicons/CupertinoIcons to Tabler across website, Flutter app and sky map | 2026-12-08 | cea52ec | — | [261208-ilo-switch-icon-pack-from-ionicons-cupertino](./quick/261208-ilo-switch-icon-pack-from-ionicons-cupertino/) |
 
+### Roadmap Evolution
+
+- Phase 14.1 inserted after Phase 14: Split from Phase 14 by owner: natural sky in the sky state and aurora chance; Phase 14 keeps the zone release
+
 ## Deferred Items
 
 | Category | Item | Status | Deferred At |
@@ -234,8 +302,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-08T14:55:15.731Z
-Stopped at: Completed 13-05-PLAN.md
+Last session: 2026-12-11T05:07:33.828Z
+Stopped at: Completed 14-20-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.

@@ -1,0 +1,116 @@
+............EFFFFEE.........EE.........E..........E.F..
+======================================================================
+ERROR: test_hole_scan_searches_a_contiguous_key_array (test_build_zone_release.BuilderTest.test_hole_scan_searches_a_contiguous_key_array)
+A strided haystack makes numpy copy the whole key column on every searchsorted call: the global
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 951, in test_hole_scan_searches_a_contiguous_key_array
+    self.assertEqual(report["verifiedDarkCells"]["cells"], [f"{cell:x}"])
+                     ~~~~~~^^^^^^^^^^^^^^^^^^^^^
+KeyError: 'verifiedDarkCells'
+
+======================================================================
+ERROR: test_honest_below_edge_hole_with_a_zero_footprint_passes_as_verified_dark (test_build_zone_release.BuilderTest.test_honest_below_edge_hole_with_a_zero_footprint_passes_as_verified_dark)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 844, in test_honest_below_edge_hole_with_a_zero_footprint_passes_as_verified_dark
+    self.assertEqual((holes["count"], holes["flagged"], holes["verifiedDark"]), (0, 1, 1))
+                                                        ~~~~~^^^^^^^^^^^^^^^^
+KeyError: 'verifiedDark'
+
+======================================================================
+ERROR: test_injected_hole_check_fails_holes_on_a_lit_footprint (test_build_zone_release.BuilderTest.test_injected_hole_check_fails_holes_on_a_lit_footprint)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 961, in test_injected_hole_check_fails_holes_on_a_lit_footprint
+    self.assertFalse(result["verifiedDark"])
+                     ~~~~~~^^^^^^^^^^^^^^^^
+KeyError: 'verifiedDark'
+
+======================================================================
+ERROR: test_release_checks_changed_only_by_the_independent_verification_ruling (test_build_zone_release.BuilderTest.test_release_checks_changed_only_by_the_independent_verification_ruling)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 967, in test_release_checks_changed_only_by_the_independent_verification_ruling
+    source = "".join(inspect.getsource(getattr(builder, name)) for name in RELEASE_CHECK_FUNCTIONS)
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 967, in <genexpr>
+    source = "".join(inspect.getsource(getattr(builder, name)) for name in RELEASE_CHECK_FUNCTIONS)
+                                       ~~~~~~~^^^^^^^^^^^^^^^
+AttributeError: module 'build_zone_release' has no attribute '_verify_dark'
+
+======================================================================
+ERROR: test_release_checks_fail_on_hole_out_of_coverage_cell_and_unsorted_file (test_build_zone_release.BuilderTest.test_release_checks_fail_on_hole_out_of_coverage_cell_and_unsorted_file)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 785, in test_release_checks_fail_on_hole_out_of_coverage_cell_and_unsorted_file
+    self.assertEqual(report["verifiedDarkCells"]["count"], 0, "a deleted lit cell never verifies as dark")
+                     ~~~~~~^^^^^^^^^^^^^^^^^^^^^
+KeyError: 'verifiedDarkCells'
+
+======================================================================
+ERROR: test_without_the_raster_every_flagged_hole_fails (test_build_zone_release.BuilderTest.test_without_the_raster_every_flagged_hole_fails)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 935, in test_without_the_raster_every_flagged_hole_fails
+    self.assertEqual(report["verifiedDarkCells"]["count"], 0)
+                     ~~~~~~^^^^^^^^^^^^^^^^^^^^^
+KeyError: 'verifiedDarkCells'
+
+======================================================================
+ERROR: test_previous_pilot_record_cites_the_replaced_pilot_and_revisits_its_holes_on_the_new_field (test_build_zone_release.ReleaseInputsTest.test_previous_pilot_record_cites_the_replaced_pilot_and_revisits_its_holes_on_the_new_field)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 1221, in test_previous_pilot_record_cites_the_replaced_pilot_and_revisits_its_holes_on_the_new_field
+    self.assertFalse(revisited[0]["verifiedDark"])
+                     ~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+KeyError: 'verifiedDark'
+
+======================================================================
+FAIL: test_hole_that_falls_back_to_the_centre_pixel_is_verified_by_both_paths (test_build_zone_release.BuilderTest.test_hole_that_falls_back_to_the_centre_pixel_is_verified_by_both_paths)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 923, in test_hole_that_falls_back_to_the_centre_pixel_is_verified_by_both_paths
+    self.assertTrue(report["checks"]["holes"]["passed"], report["checks"]["holes"])
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : {'passed': False, 'count': 1, 'examples': ['886bac6045fffff'], 'flagged': 1, 'measuredDark': 0, 'absentNeighbours': 1, 'rule': 'no absent in-coverage cell with >= 5 stored neighbours whose minimum r reaches the next edge, other than a measured dark cell (a flagged cell whose footprint pixel set (the native pixels whose centres lie in the cell) is non-empty and holds only values <= 0 is a measured dark cell: reported, not a failure; a flagged cell with any non-zero footprint pixel, or with no pixel centre (centre-pixel fallback), fails)'}
+
+======================================================================
+FAIL: test_hole_whose_station_path_disagrees_with_the_tile_path_fails (test_build_zone_release.BuilderTest.test_hole_whose_station_path_disagrees_with_the_tile_path_fails)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 878, in test_hole_whose_station_path_disagrees_with_the_tile_path_fails
+    self.assertFalse(report["ok"])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_hole_whose_station_r_reaches_the_edge_fails_even_when_the_paths_agree (test_build_zone_release.BuilderTest.test_hole_whose_station_r_reaches_the_edge_fails_even_when_the_paths_agree)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 902, in test_hole_whose_station_r_reaches_the_edge_fails_even_when_the_paths_agree
+    self.assertFalse(holes["passed"])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_honest_below_edge_hole_with_a_lit_footprint_passes_and_is_counted_lit (test_build_zone_release.BuilderTest.test_honest_below_edge_hole_with_a_lit_footprint_passes_and_is_counted_lit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 863, in test_honest_below_edge_hole_with_a_lit_footprint_passes_and_is_counted_lit
+    self.assertTrue(report["checks"]["holes"]["passed"], report["checks"]["holes"])
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : {'passed': False, 'count': 1, 'examples': ['881ea68105fffff'], 'flagged': 1, 'measuredDark': 0, 'absentNeighbours': 1, 'rule': 'no absent in-coverage cell with >= 5 stored neighbours whose minimum r reaches the next edge, other than a measured dark cell (a flagged cell whose footprint pixel set (the native pixels whose centres lie in the cell) is non-empty and holds only values <= 0 is a measured dark cell: reported, not a failure; a flagged cell with any non-zero footprint pixel, or with no pixel centre (centre-pixel fallback), fails)'}
+
+======================================================================
+FAIL: test_publish_records_verified_dark_cells_under_checks_by_a_list_file (test_build_zone_release.ReleaseInputsTest.test_publish_records_verified_dark_cells_under_checks_by_a_list_file)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hp/Desktop/Work/Repositories/Astr/scripts/test_build_zone_release.py", line 1158, in test_publish_records_verified_dark_cells_under_checks_by_a_list_file
+    self.assertNotIn("cells", dark)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+AssertionError: 'cells' unexpectedly found in {'count': 4, 'rule': 'rule', 'zeroFootprint': 2, 'litFootprint': 2, 'noPixelCentre': 0, 'cells': ['000000000000000', '000000000000001', '000000000000002', '000000000000003'], 'diagnosis': [{'h3': '000000000000000', 'stationR': 0.25, 'footprint': 'lit'}, {'h3': '000000000000001', 'stationR': 0.25, 'footprint': 'zero'}, {'h3': '000000000000002', 'stationR': 0.25, 'footprint': 'zero'}, {'h3': '000000000000003', 'stationR': 0.25, 'footprint': 'lit'}]}
+
+----------------------------------------------------------------------
+Ran 55 tests in 23.266s
+
+FAILED (failures=5, errors=7)

@@ -41,8 +41,8 @@ No separate re-verification loop is required. Existing scientific accuracy, regr
 | 10 | Current baseline and runtime consistency | DOC-01, DOC-02, DOC-03, RUN-01, RUN-02 | Complete (2026-12-02) |
 | 11 | Astronomy contract completion | AST-01, AST-02 | Complete    |
 | 12 | Catalogue source feasibility and repository contracts | CAT-01, CAT-02 | Complete    |
-| 13 | Air quality in sky state and Atmospherics | AIR-01, AIR-02, AIR-03, AIR-04, AIR-05 | In Progress |
-| 14 | Rebuilt and validated zone release | ZREL-01, ZREL-02, ZREL-03, ZREL-04 | Not started |
+| 13 | Air quality in sky state and Atmospherics | AIR-01, AIR-02, AIR-03, AIR-04, AIR-05 | Complete    |
+| 14 | Rebuilt and validated zone release | ZREL-01, ZREL-02, ZREL-03, ZREL-04 | In Progress |
 | 15 | Catalogue artifacts and owned caches | CAT-05, CAT-06 | Not started |
 | 16 | Per-family observing support | CAT-07 | Not started |
 | 17 | ISS tracking in Objects | ISS-01, ISS-02, ISS-03, ISS-04 | Not started |
@@ -224,7 +224,7 @@ Plans:
 **Existing-plan mapping:** B2 and R data integration; C2/C3 component extension
 **Depends on:** Phases 10 and 11; no dependency on catalogue publication
 **Requirements:** AIR-01, AIR-02, AIR-03, AIR-04, AIR-05
-**Plans:** 4/11 plans executed
+**Plans:** 11/11 plans complete
 
 Plans:
 **Wave 1**
@@ -234,21 +234,21 @@ Plans:
 **Wave 2** *(blocked on Wave 1 completion)*
 - [x] 13-02-PLAN.md — Air-quality source: entities, full response validation, IAirQualitySource with provenance
 - [x] 13-05-PLAN.md — Website: TypeScript aerosol port under the shared vectors and the sky-science derivation pages
-- [ ] 13-08-PLAN.md — Website components: cloud-bar AQI foot, conditions card, hero data-state notes
+- [x] 13-08-PLAN.md — Website components: cloud-bar AQI foot, conditions card, hero data-state notes
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 13-03-PLAN.md — Air-quality cache repository, Hive box, keyed providers, foreground refresh
-- [ ] 13-09-PLAN.md — Flutter design mirror (byte for byte) and widget tests
+- [x] 13-03-PLAN.md — Air-quality cache repository, Hive box, keyed providers, foreground refresh
+- [x] 13-09-PLAN.md — Flutter design mirror (byte for byte) and widget tests
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 13-04-PLAN.md — Verdict integration: haze cause, defaulted-hour disclosure, non-blocking provider
+- [x] 13-04-PLAN.md — Verdict integration: haze cause, defaulted-hour disclosure, non-blocking provider
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 13-06-PLAN.md — Docs: synthesis spec, runtime contract, next steps, NOTICE attribution
-- [ ] 13-10-PLAN.md — Screens: conditions card badge, Atmospherics readouts and rows, hero haze cause and disclosure
+- [x] 13-06-PLAN.md — Docs: synthesis spec, runtime contract, next steps, NOTICE attribution
+- [x] 13-10-PLAN.md — Screens: conditions card badge, Atmospherics readouts and rows, hero haze cause and disclosure
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 13-11-PLAN.md — Weather-clouds page, source manifest and sync, full verification and owner-confirmation list
+- [x] 13-11-PLAN.md — Weather-clouds page, source manifest and sync, full verification and owner-confirmation list
 
 **Success criteria:**
 
@@ -269,7 +269,66 @@ Plans:
 **Existing-plan mapping:** B3/B4 scientific and dataset-release acceptance
 **Depends on:** Phases 10 and 11; atmospheric conventions from Phase 13 accounted for before accepting calibration
 **Requirements:** ZREL-01, ZREL-02, ZREL-03, ZREL-04
-**Plans:** Not created — ready for phase discussion/planning.
+**Plans:** 26/26 plans executed in 16 waves (planned 2026-12-09; gap plans 14-21 to 14-26 added 2026-12-09 for the owner's switch to the VNL 2025 input and the near-field term; 14-25, 14-26, 14-15, 14-19 and 14-20 revised 2026-12-10 when the owner dropped the 2024 raster; 14-15 resumes at its Task 2 gate after them; owner checkpoints in 14-01, 14-02, 14-04, 14-06, 14-12, 14-13, 14-15, 14-17, 14-18 and 14-22)
+
+Plans:
+**Wave 1**
+- [x] 14-01-PLAN.md — Owner decides the schema-2 contract; tracer: one cell from ASTR v2 file through the R2 ranged lookup to the app parse (ZREL-03)
+- [x] 14-02-PLAN.md — Step zero: free-tier budgets and the ranged-read billing measurement (ZREL-03, ZREL-04)
+- [x] 14-03-PLAN.md — Cite the published ladder, bind the nine-zone edges and test the proposed 8% boundary (ZREL-01)
+- [x] 14-04-PLAN.md — Owner picks ground sources; acquire, filter and freeze readings with hashes (ZREL-01)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 14-05-PLAN.md — 25 cited reference coordinates and the three failures investigated in D-08 order (ZREL-02)
+- [x] 14-06-PLAN.md — Natural-sky and haze inputs per reading; owner decides the reference atmosphere (D-18) (ZREL-01)
+- [x] 14-07-PLAN.md — Worker: full schema-2 contract, coverage, legacy route on D1 or R2, legacy release bundled (ZREL-03, ZREL-04)
+- [x] 14-08-PLAN.md — App model rename, Hive fields 5-9 with migration proof, complete schema-2 parse (ZREL-03, ZREL-04)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 14-09-PLAN.md — Natural-sky subtraction, reference-atmosphere equality, feasibility gate and legacy baseline (ZREL-01)
+- [x] 14-10-PLAN.md — Release-keyed app cache and the saved-metadata rehearsal harness (ZREL-03, ZREL-04)
+- [x] 14-11-PLAN.md — Sky verdict consumes the release's r (ZREL-03)
+- [x] 14-12-PLAN.md — Owner-gated D1-versus-R2 bounded sample and legacy route moved to R2 (ZREL-03, ZREL-04)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 14-13-PLAN.md — Preregistration drafted, owner-approved and committed alone (ZREL-01)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [x] 14-14-PLAN.md — Identifiable calibration, common-station atlas benchmark, dark-site skill, and nine-versus-ten verdict (ZREL-01)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [x] 14-21-PLAN.md — Gap: 2025 input ignored, registered by hash, tiled and audited; tracer through both field paths; 2024 report kept at a versioned path (ZREL-01)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [x] 14-22-PLAN.md — Gap: preregistration version 2 with declared changes and the near-field fallback recipe, owner-approved and committed alone (ZREL-01)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [x] 14-23-PLAN.md — Gap: 14-14 measurement re-run on VNL 2025 (profiles, held-out evaluation, D-06, verdict, scale, benchmark) (ZREL-01)
+- [x] 14-24-PLAN.md — Gap: near-field term in the fallback recipe, station and tile paths, conservative live bound (ZREL-01, ZREL-03)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [x] 14-25-PLAN.md — Gap: release field re-measured on 2025 alone with a separate near-field step; the input-year step is recorded as not run because the owner removed the 2024 raster on 2026-12-10 (ZREL-01)
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [x] 14-26-PLAN.md — Gap: builder wired to the 2025 inputs; 2024 raster removed from the registry and every script, with a deletion-readiness gate; representative pilot re-run with a new resource budget (ZREL-01, ZREL-03)
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [x] 14-15-PLAN.md — Parallel resumable tile builder, byte-identical pilot, owner build gate, full release build and bundle (ZREL-01, ZREL-03); Task 1 done on 2024, resumes at the Task 2 gate on the 2025 pilot
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [x] 14-16-PLAN.md — 25-place recheck on measured evidence; accuracy and parity reported apart (ZREL-02)
+
+**Wave 13** *(blocked on Wave 12 completion)*
+- [x] 14-17-PLAN.md — Owner-gated upload, activation and production rollback rehearsal (ZREL-03, ZREL-04)
+
+**Wave 14** *(blocked on Wave 13 completion)*
+- [x] 14-18-PLAN.md — D1 retired; owner decides database deletion (ZREL-03)
+
+**Wave 15** *(blocked on Wave 14 completion)*
+- [x] 14-19-PLAN.md — Specs, runtime contracts, R2 release guide, NOTICE and a docs consistency test (ZREL-01..04)
+
+**Wave 16** *(blocked on Wave 15 completion)*
+- [x] 14-20-PLAN.md — Website pages and data, mirror sync, full website sequence and phase evidence run (ZREL-01..04)
 
 **Success criteria:**
 
@@ -279,10 +338,33 @@ Plans:
 4. Interrupted activation, corrupt artifacts and storage failures preserve a usable compatible release; rollback rehearsal protects saved metadata.
 5. Zone specifications, pipeline/source provenance, release manifests, website explanations and live consumer fields agree before dataset acceptance.
 
+6. Report aligned Astr, legacy and reference-map performance on held-out ground stations, or report an evidenced comparison blocker without claiming comparative accuracy. Only adopt ten zones if the calibrated chain and the preregistered dark-edge test pass.
+7. Before global generation, a representative pilot proves byte-identical serial, parallel and interrupted/resumed builds and establishes a bounded worker, memory, scratch and wall-time budget.
+
 **Documentation scope:** docs/astr_zone_scale.md, docs/skyglow_propagation.md, docs/runtime-contracts.md; validation records, website light-pollution/offline pages, release manifests.
 **Code scope:** Zone pipeline and datasets; zone service/repository/cache schema; migration, integrity and activation/rollback code.
 **Step acceptance:** Mandatory documentation/code/mirror/evidence gate above, including working source-backed React/TypeScript and Flutter examples for affected components/calculations; include the affected files and actual checks in every task summary.
 **Design verification:** Implement in-scope design improvements directly during this phase’s verify-work, with matching docs/code and necessary change-specific checks in that same session. No separate fix-planning or re-verification cycle.
+
+### Phase 14.1: Natural sky and aurora chance (INSERTED)
+
+**Goal:** Make the live sky state's natural sky specific to place, date and time, and add an aurora chance indicator, without changing the fixed zone.
+**Requirements:** NSKY-01, NSKY-02, NSKY-03, NSKY-04, AUR-01, AUR-02, AUR-03
+**Depends on:** Phase 14 (fixed zone baseline and matching reference atmosphere, 14-CONTEXT D-16a, D-17, D-18)
+**Plans:** Not created — context captured in `14.1-CONTEXT.md`; ready for planning.
+
+**Success criteria:**
+
+1. Zodiacal light, galactic background and solar-cycle airglow are each evaluated against cited references; a term enters the sky state only if validated and larger than the data can resolve, and remaining uncertainty is reported.
+2. The natural-sky terms change only the live sky state, expressed as a deviation from the 22.0 mag/arcsec² convention, so the zone and its dataset are unchanged and nothing is counted twice.
+3. Solar activity falls back to a bundled predicted cycle labelled "estimated" when the cached NOAA value is unavailable or too old; missing space-weather data for aurora is shown as unavailable, never as no aurora.
+4. People see an aurora chance, only for places where it can matter, that combines geomagnetic latitude, space-weather data and the viewing conditions, reads as a chance, states its limits and credits NOAA SWPC as the source of the underlying data.
+5. Python, Dart and TypeScript implementations, reference vectors, docs and website pages agree before acceptance.
+6. Once the model is complete, Astr's full verdict is compared with observers' reports for past nights using that night's actual inputs, under thresholds committed before the run; agreement and scatter are reported per zone band and limiting cause.
+
+**Documentation scope:** docs/astr_sky_synthesis.md, docs/runtime-contracts.md; website sky-science and sky-brightness pages; data credits; verdict validation report.
+**Code scope:** Sky model natural term (three implementations); space-weather source, repository and cache; aurora indicator using existing components.
+**Step acceptance:** Mandatory documentation/code/mirror/evidence gate above, including working source-backed React/TypeScript and Flutter examples for affected components/calculations; include the affected files and actual checks in every task summary.
 
 ### Phase 15: Catalogue artifacts and owned caches
 
