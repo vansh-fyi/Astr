@@ -101,7 +101,7 @@ H3 index. Only cells in zone 2 or above are stored.
 
 - `apply_skyglow.py` and `generate_zones_vnl.py` built the previous release, `legacy-unversioned`, with the
   legacy radiance thresholds and a maximum-per-cell accumulator. They no longer build releases; see
-  [docs/skyglow_propagation.md](../docs/skyglow_propagation.md#historical-the-legacy-pipeline-legacy-unversioned).
+  [docs/skyglow_propagation.md](../docs/skyglow_propagation.md).
   `apply_skyglow.py` still defaults to the original 0.12 scatter fraction; production used 0.06.
 - The D1 export and import tooling was removed when D1 was retired from the Worker on 2026-12-11
   (`docs/data/zones/d1-retirement.json`).

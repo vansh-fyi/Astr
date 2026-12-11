@@ -38,8 +38,7 @@ zone definition and the release's measured accuracy are in [astr_zone_scale.md](
 | Build fingerprint, release-check source | `e0b289f455d35659019e958a2b3c1bc8370aca6377a090423494400abdb33e07`, `1b42c915c8b12095a89aa7ec3f3b2c54c4eb03c43b8b85d5931445ccdb521efe` |
 | Verified-dark list (2,304 cells) | `docs/data/zones/releases/verified-dark/zr-20261210-legacy-1.json`, SHA-256 `99bdc7f363046a6259dc0df0728fb9cdd530a3635d30481e93279a9dd1431427` |
 
-The nine-zone profile was selected because the calibrated chain was not adopted and the 8% dark edge could
-not be validated ([astr_zone_scale.md §1](astr_zone_scale.md#ten-zone-proposal-not-adopted)). The scale the
+The release uses the nine-zone profile `astr-nine` ([astr_zone_scale.md §1](astr_zone_scale.md#1-what-a-zone-is)). The scale the
 manifest names, the Worker's profile (`docs/data/zones/schema-2-contract.json` `models`) and the calibration
 report's `scaleDecision` agree; `scripts/test_zone_docs_consistency.py` checks that, and checks this table
 against the manifest.

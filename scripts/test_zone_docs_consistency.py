@@ -38,7 +38,7 @@ RETIRED_TOOLING = ("export_zones_to_sql.py", "setup_d1.sh", "LEGACY_BACKEND", "t
 JOURNEY_MARKERS = ("preregistration", "not adopted", "adoption", "ten-zone", "calibrated chain",
                    "calibrated kernel", "calibrated candidate", "historical", "supersede", "2026-06-14",
                    "D-04", "held-out", "phase 14", "previous release")
-DOCUMENTS_WITHOUT_JOURNEY = (ZONE_SPEC,)
+DOCUMENTS_WITHOUT_JOURNEY = (ZONE_SPEC, SKYGLOW)
 
 
 def read(path):
@@ -293,6 +293,11 @@ class RetiredBackendTest(unittest.TestCase):
         self.assertIn(retirement["databaseStatus"], text)
         self.assertIn(retirement["database"]["name"], text)
         self.assertIn(retirement["workerVersions"]["after"], text)
+
+    def test_release_guide_states_release_ids_are_single_use(self):
+        text = read(SETUP)
+        self.assertIn("single-use", text)
+        self.assertIn("If-None-Match", text)
 
     def test_release_guide_names_the_rollback_evidence_and_every_rehearsed_version(self):
         text = read(SETUP)
