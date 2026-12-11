@@ -829,6 +829,35 @@ function staticChecks() {
   assert(valid.rows.length === 25 && valid.rows.filter((r) => r.expected === r.got).length === 22, "validation-25.json must be 25 rows with 22 matches");
   ok("content/data: zone impact sums to its record count, validation set is 25 places with 22 matches");
 
+  // Phase 14 release data: reduced copies of committed reports, each with its provenance and SHA-256.
+  // When the repository's originals are present, the recorded hashes must still be theirs.
+  const repoSha = (path) => {
+    const original = join(ROOT, "..", path);
+    return existsSync(original) ? createHash("sha256").update(readFileSync(original)).digest("hex") : null;
+  };
+  const cal = JSON.parse(readFileSync(join(ROOT, "content/data/zone-calibration.json"), "utf8"));
+  for (const key of ["calibrationReport", "evaluation", "feasibility", "lineage"]) {
+    const src = cal.sources[key];
+    assert(/^[0-9a-f]{64}$/.test(src.sha256) && cal.provenance.includes(src.path) && cal.provenance.includes(src.sha256), `zone-calibration.json: provenance does not name ${key} by path and SHA-256`);
+    const now = repoSha(src.path);
+    assert(now === null || now === src.sha256, `zone-calibration.json: ${src.path} no longer has the recorded SHA-256`);
+  }
+  assert(cal.strata.reduce((n, s) => n + s.candidate.n, 0) === cal.allScored.candidate.n && cal.strata.every((s) => s.candidate.n === s.legacy.n), "zone-calibration.json: stratum station counts must sum to the scored total");
+  assert(cal.feasibility.bands.reduce((n, b) => n + b.stations, 0) === cal.feasibility.stations, "zone-calibration.json: feasibility bands must sum to the station count");
+  assert(cal.heldOut.candidate.n === cal.measuredLimits.n && cal.heldOut.legacy.n === cal.measuredLimits.n, "zone-calibration.json: held-out result and measured limits must use the same stations");
+  assert(cal.decomposition.length === 9 && cal.decomposition.filter((s) => s.status === "notRun").map((s) => s.step).join() === cal.preregistrationDeviation.notRun.join(), "zone-calibration.json: steps F0 to F8 with exactly the recorded not-run steps");
+  const rc = JSON.parse(readFileSync(join(ROOT, "content/data/zone-recheck-25.json"), "utf8"));
+  assert(/^[0-9a-f]{64}$/.test(rc.source.sha256) && rc.provenance.includes(rc.source.path) && rc.provenance.includes(rc.source.sha256), "zone-recheck-25.json: provenance does not name its source by path and SHA-256");
+  const rcNow = repoSha(rc.source.path);
+  assert(rcNow === null || rcNow === rc.source.sha256, `zone-recheck-25.json: ${rc.source.path} no longer has the recorded SHA-256`);
+  assert(rc.rows.length === 25, "zone-recheck-25.json must have 25 rows");
+  const kinds = (kind) => rc.rows.filter((r) => r.kind === kind).length;
+  assert(kinds("measured") + kinds("atlas-only") + kinds("no-data") === 25, "zone-recheck-25.json: every row must be measured, atlas-only or no-data");
+  for (const a of rc.accuracy)
+    assert(a.measuredCities === kinds("measured") && a.atlasOnlyCities === kinds("atlas-only") && a.noDataCities === kinds("no-data"), `zone-recheck-25.json: ${a.releaseId} accuracy counts disagree with the rows`);
+  assert(rc.historicalFailures.length === 3, "zone-recheck-25.json: expected the three historical failures");
+  ok("content/data: zone calibration strata and bands add up, zone recheck is 25 rows of three kinds, provenance hashes match");
+
   const skyVec = JSON.parse(readFileSync(join(ROOT, "content/source/test/fixtures/astr_sky_model.vectors.json"), "utf8"));
   assert(skyVec.anchor.v === 19.855, "the moonlight anchor value must be 19.855");
   const zoneVec = JSON.parse(readFileSync(join(ROOT, "content/source/test/fixtures/astr_zone_scale.vectors.json"), "utf8"));

@@ -4,22 +4,25 @@ import zoneContract from '../docs/data/zones/schema-2-contract.json' with { type
 
 /**
  * Cloudflare Worker for ASTR Zone API
- * 
- * Serves versioned zone releases from R2. The bare zone route can still use D1.
- * The legacy offline download is pinned to the compatible ASTR v1 object.
- * 
- * API:
- *   GET /zone/{h3_index_hex}  → { bortle, ratio, sqm } or missing coverage
- *   GET /health, /stats      → active release and bundled metadata (no storage reads)
- *   GET /download             → streams zones.db from R2 (for offline mode)
- * 
- * wrangler.toml bindings:
- *   DB          → D1 database "astr-zones-db"
- *   ZONE_BUCKET → R2 bucket "astr-zones" (for /download endpoint)
  *
- * Cost rule: every D1 query here reads at most one row. D1 bills rows read,
- * and `count(*)` on the zones table reads all 37.5M of them, over the free
- * daily limit in one public request. Never count the table in a handler.
+ * Serves every zone answer from versioned, integrity-checked releases in R2.
+ * Each lookup is one etag-pinned ranged read of a single block, checked
+ * against the bundled CRC table before any value is returned.
+ * The legacy offline download is pinned to the compatible ASTR v1 object.
+ *
+ * The SQL database that once answered the bare zone route was retired on
+ * 2026-12-11 (plan 14-18): the Worker no longer binds or queries it, and the
+ * bare route reads the active release from R2 like the schema-2 route does.
+ *
+ * API:
+ *   GET /zone/{h3_index_hex}            → { bortle, ratio, sqm } from the active release
+ *   GET /zone/{h3_index_hex}?schema=2   → schema-2 answer (optionally &release={id})
+ *   GET /health, /stats                 → active release and bundled metadata (no storage reads)
+ *   GET /download                       → streams zones.db from R2 (for offline mode)
+ *
+ * wrangler.toml:
+ *   ZONE_BUCKET    → R2 bucket "astr-zones"
+ *   ACTIVE_RELEASE → id of the bundled release that answers unpinned requests
  */
 
 // Cache zone data for 1 hour (it's static satellite data)
@@ -207,15 +210,8 @@ export function createWorker(releases) {
                 const releaseId = url.searchParams.get('release');
                 return handleReleaseLookup(h3Hex, releaseId, releases, env);
             }
-            if (env.LEGACY_BACKEND === 'r2') {
-                if (!validateCell(h3Hex)) return jsonResponse({ reason: 'invalid_cell', h3: h3Hex }, 400);
-                return handleReleaseLookup(h3Hex, null, releases, env, true);
-            }
-            if (!/^[0-9a-f]+$/.test(h3Hex)) return jsonResponse({ reason: 'invalid_cell', h3: h3Hex }, 400);
-            if (isValidCell(h3Hex) && inCoverage(releases[DEFAULT_ACTIVE], h3Hex) === false) {
-                return jsonResponse({ reason: 'outside_coverage', h3: h3Hex }, 404);
-            }
-            return handleZoneLookup(h3Hex, env);
+            if (!validateCell(h3Hex)) return jsonResponse({ reason: 'invalid_cell', h3: h3Hex }, 400);
+            return handleZoneLookup(h3Hex, releases, env);
         }
 
         if (path === '/health' || path === '/stats') {
@@ -250,58 +246,20 @@ export default createWorker(BUNDLED_RELEASES);
 // ============================================================================
 
 /**
- * Look up zone data for a given H3 hex index.
- * 
- * D1 table schema:
- *   zones(h3 INTEGER PRIMARY KEY, zone INTEGER, radiance REAL, sqm REAL)
- * 
- * "h3" is stored as a signed 64-bit integer (SQLite INTEGER).
- * We convert the hex string to a BigInt, then to a signed int for SQL.
+ * Look up zone data for a given H3 hex index on the bare (legacy) route.
  *
- * The validated global table stores only lit cells, so a cell with no row is
- * a dark site: it is answered as implicit Zone 1 (ratio 0, sky brightness
- * 22.0) with `implicit: true`, by owner decision of 2026-11-07 (see
- * website/content/light-pollution.mdx and zone-scale.mdx). Only the
- * not-found path is implicit; a D1 error is still a 500 and never Zone 1.
+ * Reads the active release from R2 and answers in the legacy shape
+ * { bortle, ratio, sqm, h3 }. A release stores only lit cells, so a cell
+ * inside coverage with no record is a dark site: it is answered as implicit
+ * Zone 1 (ratio 0, sky brightness 22.0) with `implicit: true`, by owner
+ * decision of 2026-11-07 (see website/content/light-pollution.mdx and
+ * zone-scale.mdx). A cell outside the release's coverage is a 404
+ * `outside_coverage`. Only the not-found path is implicit: an unverified,
+ * mismatched or corrupt release and a storage error are typed errors, never
+ * Zone 1.
  */
-async function handleZoneLookup(h3Hex, env) {
-    try {
-        // Convert hex to BigInt, then to signed 64-bit for D1 (SQLite stores signed)
-        const h3BigInt = BigInt('0x' + h3Hex);
-
-        // Convert unsigned to signed 64-bit representation
-        const h3Signed = toSigned64(h3BigInt);
-
-        const row = await env.DB.prepare(
-            'SELECT zone, radiance, sqm FROM zones WHERE h3 = ?'
-        ).bind(h3Signed.toString()).first();
-
-        if (row) {
-            return jsonResponse({
-                bortle: row.zone,
-                ratio: Math.round(row.radiance * 100) / 100,
-                sqm: Math.round(row.sqm * 100) / 100,
-                h3: h3Hex,
-            }, 200, {
-                'Cache-Control': `public, max-age=${CACHE_TTL}`,
-            });
-        }
-
-        // The table stores only lit cells: an absent cell is implicit Zone 1.
-        return jsonResponse({
-            bortle: IMPLICIT_ZONE.bortle,
-            ratio: IMPLICIT_ZONE.ratio,
-            sqm: IMPLICIT_ZONE.sqm,
-            h3: h3Hex,
-            implicit: true,
-        }, 200, {
-            'Cache-Control': `public, max-age=${CACHE_TTL}`,
-        });
-
-    } catch (error) {
-        console.error('Zone lookup error:', error);
-        return jsonResponse({ error: 'Internal server error' }, 500);
-    }
+function handleZoneLookup(h3Hex, releases, env) {
+    return handleReleaseLookup(h3Hex, null, releases, env, true);
 }
 
 
@@ -355,31 +313,4 @@ async function handleDownload(env) {
         console.error('Download error:', e);
         return jsonResponse({ error: 'Download failed' }, 500);
     }
-}
-
-
-// ============================================================================
-// Helpers
-// ============================================================================
-
-/**
- * Convert an unsigned 64-bit BigInt to signed 64-bit representation.
- * 
- * SQLite/D1 stores INTEGER as signed. H3 indices use the full unsigned
- * 64-bit range, so values with the high bit set appear negative in SQL.
- */
-function toSigned64(unsigned) {
-    const MAX_UINT64 = (1n << 64n) - 1n;
-    const MAX_INT64 = (1n << 63n) - 1n;
-
-    if (unsigned > MAX_UINT64) {
-        throw new Error('Value exceeds uint64 range');
-    }
-
-    if (unsigned > MAX_INT64) {
-        // High bit set → negative in signed representation
-        return unsigned - (1n << 64n);
-    }
-
-    return unsigned;
 }

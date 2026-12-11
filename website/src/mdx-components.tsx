@@ -25,7 +25,7 @@ import { RadiusScale, SpacingScale } from "@/components/docs/demos/spacing-scale
 import { ScaleSource } from "@/components/docs/demos/scale-source";
 import { SourceExcerpt, SourceFile } from "@/components/docs/demos/source-file";
 import { SkyCalculator, ZoneCalculator } from "@/components/docs/demos/sky-calculators";
-import { AerosolLossTable, AerosolMoonTable, ExtinctionTable, IacCheck, KernelParameters, KernelTable, LegacyBridgeTable, MoonGrid, ValidationTable, VectorStatus, ZoneImpactTable, ZoneLadderTable } from "@/components/docs/demos/sky-tables";
+import { AerosolLossTable, AerosolMoonTable, ExtinctionTable, IacCheck, KernelParameters, KernelTable, LegacyBridgeTable, MoonGrid, ValidationTable, VectorStatus, ZoneCalibrationTable, ZoneImpactTable, ZoneLadderTable, ZoneRecheckTable } from "@/components/docs/demos/sky-tables";
 import { AppLadderAxis, AppMoonCostChart, AppNightStrip } from "@/components/app/science";
 import { KernelFalloff } from "@/components/docs/viz/kernel-chart";
 import { AppCardPair, AppCloudAqiRetryExample, AppCloudBar, AppCloudBarNarrow, AppConditionsCard, AppFrame, AppHeroRegion, AppHighlights, AppMoonCard, AppSkyHero, AppSkyState, AppStage, AppVisibilityCard } from "@/components/app/app-widgets";
@@ -130,8 +130,10 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
     LegacyBridgeTable,
     MoonGrid,
     VectorStatus,
+    ZoneCalibrationTable,
     ZoneImpactTable,
     ZoneLadderTable,
+    ZoneRecheckTable,
     ScaleSource,
     DartSource,
     OpacityDemo,

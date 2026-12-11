@@ -156,7 +156,7 @@ The app converts the location to a resolution-8 cell and asks `CachedZoneReposit
 
 The 25-place recheck of 2026-12-10 read both releases at the cited landmark of each of the 25 reference places. A place counts as **measured** only if a kept ground station lies within 2 km of it. None does: the nearest is 43 km away. So there is **no accuracy figure** for the 25 places. 24 are **atlas-only** and McMurdo, outside the coverage, has **no data**.
 
-<ZoneRecheckTable />
+<ZoneRecheckTable provenance />
 
 ### The three failures of the legacy run
 
@@ -174,7 +174,7 @@ This compares the releases with model output, not with measurements, so it is no
 
 Accuracy comes from the held-out ground stations, not from the 25 places. Measured on the field the release stores:
 
-<ZoneCalibrationTable part="limits" />
+<ZoneCalibrationTable part="limits" provenance />
 
 Formula parity is reported apart: the Python, Dart, TypeScript and website vector checks all passed on 2026-12-10. That shows the implementations agree, not that a zone is right.
 
