@@ -1,0 +1,592 @@
+{
+  "provenance": "Reduced copy, made 2026-12-11, of docs/data/zones/calibration-report.json (SHA-256 752a98deb87eb07cfa74e324654d3a76cfc7ffdf6ef621750223395514527512, created 2026-12-09, preregistration version 2 at commit 99b4385d5aee6865545be7a50b4f8cb022aad288), docs/data/zones/fallback-nearfield-evaluation.json (SHA-256 ba7eb20d899d0ddc6a51413f171d5825bea7fb71f9b6fdfffc4f19a5be4e2f54, created 2026-12-10) and docs/data/zones/feasibility.json (SHA-256 76415e274fbde97f1c602e228b602d0101e279a8c59c4ccab23dd18d1605fbe2). Both report hashes are the ones the release manifest docs/data/zones/releases/zr-20261210-legacy-1.json records. Figures are rounded to three decimals; nothing is recomputed. Lineage only: preregistration version 1 (commit a9e20de71ace489a10f02cf104ed2395b1c04d05) and its archived report docs/data/zones/calibration-report-2024.json (SHA-256 651fcb5d03458c84e8b4c444c50b16c9ff9bd79c686478b77cb6e6cfff1163d6), not adopted; none of its figures is used.",
+  "sources": {
+    "calibrationReport": {
+      "path": "docs/data/zones/calibration-report.json",
+      "sha256": "752a98deb87eb07cfa74e324654d3a76cfc7ffdf6ef621750223395514527512",
+      "createdOn": "2026-12-09"
+    },
+    "evaluation": {
+      "path": "docs/data/zones/fallback-nearfield-evaluation.json",
+      "sha256": "ba7eb20d899d0ddc6a51413f171d5825bea7fb71f9b6fdfffc4f19a5be4e2f54",
+      "createdOn": "2026-12-10"
+    },
+    "feasibility": {
+      "path": "docs/data/zones/feasibility.json",
+      "sha256": "76415e274fbde97f1c602e228b602d0101e279a8c59c4ccab23dd18d1605fbe2"
+    },
+    "lineage": {
+      "path": "docs/data/zones/calibration-report-2024.json",
+      "sha256": "651fcb5d03458c84e8b4c444c50b16c9ff9bd79c686478b77cb6e6cfff1163d6",
+      "use": "lineage only, no figures"
+    }
+  },
+  "release": "zr-20261210-legacy-1",
+  "source": {
+    "name": "VNL_npp_2025_global_vcmslcfg_v2_c202604011200.average_masked.dat.tif.gz",
+    "year": 2025,
+    "sha256": "55cdc85dab51a26b2806071c2efee49314d1d8bb235581df2b0a03574c95e3ab"
+  },
+  "preregistration": {
+    "version": 2,
+    "commit": "99b4385d5aee6865545be7a50b4f8cb022aad288",
+    "supersedes": {
+      "version": 1,
+      "commit": "a9e20de71ace489a10f02cf104ed2395b1c04d05"
+    },
+    "why": [
+      "The owner switched the release input to the VNL 2025 masked composite (2026-12-09 #1), which forced the input hashes, the raster-year slice and the comparator vintage to change.",
+      "The fallback recipe was stated exactly before the 2025 round: the near-field term is added (2026-12-09 #2) and the footprint-mean direct term is kept (2026-12-09 #3)."
+    ]
+  },
+  "feasibility": {
+    "stations": 167,
+    "independentGroups": 107,
+    "thresholds": {
+      "stationsPerBand": 20,
+      "regionsPerBand": 3,
+      "stationsPerRegionBand": 5
+    },
+    "bands": [
+      {
+        "band": "1-3",
+        "stations": 59,
+        "qualifyingRegions": 3,
+        "status": "validatable"
+      },
+      {
+        "band": "4-6",
+        "stations": 71,
+        "qualifyingRegions": 3,
+        "status": "validatable"
+      },
+      {
+        "band": "7-9",
+        "stations": 37,
+        "qualifyingRegions": 1,
+        "status": "not validated"
+      }
+    ]
+  },
+  "heldOut": {
+    "candidate": {
+      "n": 130,
+      "nGroups": 84,
+      "bias": 0.149,
+      "mae": 0.45,
+      "rmse": 0.999,
+      "exact": 0.469,
+      "withinOne": 0.814
+    },
+    "legacy": {
+      "n": 130,
+      "nGroups": 84,
+      "bias": 0.087,
+      "mae": 0.537,
+      "rmse": 1.013,
+      "exact": 0.362,
+      "withinOne": 0.711
+    }
+  },
+  "allScored": {
+    "candidate": {
+      "n": 167,
+      "nGroups": 107,
+      "bias": 0.226,
+      "mae": 0.568,
+      "rmse": 1.106,
+      "exact": 0.45,
+      "withinOne": 0.813
+    },
+    "legacy": {
+      "n": 167,
+      "nGroups": 107,
+      "bias": 0.19,
+      "mae": 0.657,
+      "rmse": 1.139,
+      "exact": 0.34,
+      "withinOne": 0.734
+    }
+  },
+  "strata": [
+    {
+      "region": "africa-and-middle-east",
+      "band": "7-9",
+      "source": "globe-at-night-sqm/SQM",
+      "candidate": {
+        "n": 2,
+        "nGroups": 2,
+        "bias": 0.817,
+        "mae": 0.817,
+        "rmse": 0.847,
+        "exact": 0.0,
+        "withinOne": 1.0
+      },
+      "legacy": {
+        "n": 2,
+        "nGroups": 2,
+        "bias": 0.826,
+        "mae": 0.826,
+        "rmse": 0.925,
+        "exact": 0.0,
+        "withinOne": 1.0
+      }
+    },
+    {
+      "region": "east-asia",
+      "band": "1-3",
+      "source": "globe-at-night-sqm/SQM",
+      "candidate": {
+        "n": 1,
+        "nGroups": 1,
+        "bias": 1.24,
+        "mae": 1.24,
+        "rmse": 1.24,
+        "exact": 0.0,
+        "withinOne": 0.0
+      },
+      "legacy": {
+        "n": 1,
+        "nGroups": 1,
+        "bias": 1.291,
+        "mae": 1.291,
+        "rmse": 1.291,
+        "exact": 0.0,
+        "withinOne": 0.0
+      }
+    },
+    {
+      "region": "europe",
+      "band": "1-3",
+      "source": "globe-at-night-sqm/SQM",
+      "candidate": {
+        "n": 9,
+        "nGroups": 9,
+        "bias": -0.107,
+        "mae": 0.3,
+        "rmse": 0.389,
+        "exact": 0.444,
+        "withinOne": 0.667
+      },
+      "legacy": {
+        "n": 9,
+        "nGroups": 9,
+        "bias": -0.047,
+        "mae": 0.328,
+        "rmse": 0.394,
+        "exact": 0.444,
+        "withinOne": 0.667
+      }
+    },
+    {
+      "region": "europe",
+      "band": "4-6",
+      "source": "globe-at-night-sqm/SQM",
+      "candidate": {
+        "n": 8,
+        "nGroups": 7,
+        "bias": 0.046,
+        "mae": 0.417,
+        "rmse": 0.639,
+        "exact": 0.5,
+        "withinOne": 0.786
+      },
+      "legacy": {
+        "n": 8,
+        "nGroups": 7,
+        "bias": 0.104,
+        "mae": 0.322,
+        "rmse": 0.439,
+        "exact": 0.286,
+        "withinOne": 0.786
+      }
+    },
+    {
+      "region": "europe",
+      "band": "7-9",
+      "source": "globe-at-night-sqm/SQM",
+      "candidate": {
+        "n": 2,
+        "nGroups": 2,
+        "bias": 0.737,
+        "mae": 1.104,
+        "rmse": 1.328,
+        "exact": 0.5,
+        "withinOne": 1.0
+      },
+      "legacy": {
+        "n": 2,
+        "nGroups": 2,
+        "bias": 1.091,
+        "mae": 1.167,
+        "rmse": 1.598,
+        "exact": 0.5,
+        "withinOne": 1.0
+      }
+    },
+    {
+      "region": "latin-america",
+      "band": "7-9",
+      "source": "globe-at-night-sqm/SQM",
+      "candidate": {
+        "n": 4,
+        "nGroups": 3,
+        "bias": 0.822,
+        "mae": 0.982,
+        "rmse": 1.587,
+        "exact": 0.667,
+        "withinOne": 1.0
+      },
+      "legacy": {
+        "n": 4,
+        "nGroups": 3,
+        "bias": 0.683,
+        "mae": 0.95,
+        "rmse": 1.522,
+        "exact": 0.667,
+        "withinOne": 1.0
+      }
+    },
+    {
+      "region": "north-america",
+      "band": "1-3",
+      "source": "globe-at-night-sqm/SQM",
+      "candidate": {
+        "n": 36,
+        "nGroups": 27,
+        "bias": 0.23,
+        "mae": 0.411,
+        "rmse": 1.223,
+        "exact": 0.463,
+        "withinOne": 0.852
+      },
+      "legacy": {
+        "n": 36,
+        "nGroups": 27,
+        "bias": 0.225,
+        "mae": 0.48,
+        "rmse": 1.239,
+        "exact": 0.333,
+        "withinOne": 0.778
+      }
+    },
+    {
+      "region": "north-america",
+      "band": "4-6",
+      "source": "globe-at-night-sqm/SQM",
+      "candidate": {
+        "n": 57,
+        "nGroups": 38,
+        "bias": 0.207,
+        "mae": 0.544,
+        "rmse": 1.021,
+        "exact": 0.338,
+        "withinOne": 0.811
+      },
+      "legacy": {
+        "n": 57,
+        "nGroups": 38,
+        "bias": 0.076,
+        "mae": 0.676,
+        "rmse": 1.029,
+        "exact": 0.272,
+        "withinOne": 0.684
+      }
+    },
+    {
+      "region": "north-america",
+      "band": "7-9",
+      "source": "globe-at-night-sqm/SQM",
+      "candidate": {
+        "n": 29,
+        "nGroups": 21,
+        "bias": 0.298,
+        "mae": 0.883,
+        "rmse": 1.318,
+        "exact": 0.349,
+        "withinOne": 0.746
+      },
+      "legacy": {
+        "n": 29,
+        "nGroups": 21,
+        "bias": 0.293,
+        "mae": 0.971,
+        "rmse": 1.387,
+        "exact": 0.23,
+        "withinOne": 0.746
+      }
+    },
+    {
+      "region": "oceania",
+      "band": "1-3",
+      "source": "globe-at-night-sqm/SQM",
+      "candidate": {
+        "n": 13,
+        "nGroups": 7,
+        "bias": -0.2,
+        "mae": 0.2,
+        "rmse": 0.259,
+        "exact": 0.8,
+        "withinOne": 1.0
+      },
+      "legacy": {
+        "n": 13,
+        "nGroups": 7,
+        "bias": -0.138,
+        "mae": 0.162,
+        "rmse": 0.232,
+        "exact": 0.857,
+        "withinOne": 1.0
+      }
+    },
+    {
+      "region": "oceania",
+      "band": "4-6",
+      "source": "globe-at-night-sqm/SQM",
+      "candidate": {
+        "n": 6,
+        "nGroups": 4,
+        "bias": 0.036,
+        "mae": 0.254,
+        "rmse": 0.428,
+        "exact": 0.75,
+        "withinOne": 0.875
+      },
+      "legacy": {
+        "n": 6,
+        "nGroups": 4,
+        "bias": -0.68,
+        "mae": 0.729,
+        "rmse": 0.824,
+        "exact": 0.0,
+        "withinOne": 0.125
+      }
+    }
+  ],
+  "adoption": {
+    "adopted": false,
+    "failedConditions": [
+      "absolute held-out bias",
+      "held-out RMSE",
+      "held-out improvement margin"
+    ],
+    "targets": {
+      "absBias": 0.1,
+      "rmse": 0.3
+    },
+    "requiredRmseImprovement": 0.101,
+    "achievedRmseImprovement": 0.014,
+    "chain": "legacy-ladder",
+    "modelVersion": "astr-zone-legacy-ladder-1",
+    "recipe": "legacy-scatter-footprint-nearfield-v3",
+    "parameters": {
+      "fraction": 0.06,
+      "L_km": 20,
+      "d0_km": 10,
+      "beta": 2.5,
+      "rmaxKm": 80
+    }
+  },
+  "candidateFit": {
+    "parameters": {
+      "k": 0.0635,
+      "L_km": 100,
+      "d0_km": 1,
+      "beta": 2,
+      "rmaxKm": 195
+    }
+  },
+  "scaleDecision": {
+    "profile": "astr-nine",
+    "reasons": [
+      "calibrated chain did not meet the adoption gate",
+      "independent groups per side",
+      "regions with independent support on both sides",
+      "sensitivity",
+      "specificity",
+      "lower confidence bound",
+      "dark edge did not pass all natural-sky sensitivity scenarios"
+    ],
+    "darkEdge": {
+      "groupsBelow": 0,
+      "groupsAbove": 0,
+      "ambiguous": 18
+    }
+  },
+  "notValidatedBands": [
+    "7-9"
+  ],
+  "referenceAtmosphere": {
+    "name": "Phase 13 clean-air reference, AOD550 0.05",
+    "aod550": 0.05,
+    "kV": 0.175985,
+    "matchesSkyModel": true,
+    "sensitivity": [
+      {
+        "slice": "AOD≤0.08",
+        "status": "supported",
+        "meanShift": -0.012,
+        "matchedGroups": 84
+      },
+      {
+        "slice": "AOD≤0.10",
+        "status": "supported",
+        "meanShift": -0.016,
+        "matchedGroups": 84
+      },
+      {
+        "slice": "2025 only",
+        "status": "supported",
+        "meanShift": 0.003,
+        "matchedGroups": 30
+      }
+    ]
+  },
+  "measuredLimits": {
+    "field": "F8 (release field)",
+    "n": 130,
+    "nGroups": 84,
+    "rows": [
+      {
+        "measure": "bias",
+        "value": 0.151,
+        "interval95": [
+          -0.036,
+          0.372
+        ]
+      },
+      {
+        "measure": "mae",
+        "value": 0.508,
+        "interval95": [
+          0.353,
+          0.713
+        ]
+      },
+      {
+        "measure": "rmse",
+        "value": 1.015,
+        "interval95": [
+          0.525,
+          1.466
+        ]
+      },
+      {
+        "measure": "exact",
+        "value": 0.401,
+        "interval95": [
+          0.302,
+          0.501
+        ]
+      },
+      {
+        "measure": "withinOne",
+        "value": 0.78,
+        "interval95": [
+          0.695,
+          0.857
+        ]
+      }
+    ],
+    "meetsTargets": false,
+    "notValidatedBands": [
+      "7-9"
+    ]
+  },
+  "decomposition": [
+    {
+      "step": "F0",
+      "change": "Shipped legacy-unversioned field, as served",
+      "status": "measured",
+      "bias": 0.087,
+      "rmse": 1.013,
+      "exact": 0.362,
+      "withinOne": 0.711
+    },
+    {
+      "step": "F1",
+      "change": "Implementation",
+      "status": "notRun",
+      "reason": "not run: the owner removed the earlier input on 2026-12-10"
+    },
+    {
+      "step": "F2",
+      "change": "Centre sampling on the 2025 input",
+      "status": "measured",
+      "bias": 0.135,
+      "rmse": 1.02,
+      "exact": 0.366,
+      "withinOne": 0.78,
+      "zonesChangedFromPrevious": 29
+    },
+    {
+      "step": "F3",
+      "change": "Builder numerics",
+      "status": "measured",
+      "bias": 0.135,
+      "rmse": 1.02,
+      "exact": 0.366,
+      "withinOne": 0.78,
+      "zonesChangedFromPrevious": 0
+    },
+    {
+      "step": "F4",
+      "change": "Footprint-mean direct term",
+      "status": "measured",
+      "bias": 0.139,
+      "rmse": 1.017,
+      "exact": 0.411,
+      "withinOne": 0.798,
+      "zonesChangedFromPrevious": 14
+    },
+    {
+      "step": "F5",
+      "change": "Input year",
+      "status": "notRun",
+      "reason": "not run: the owner removed the earlier input on 2026-12-10"
+    },
+    {
+      "step": "F6",
+      "change": "Near-field term",
+      "status": "measured",
+      "bias": 0.129,
+      "rmse": 1.013,
+      "exact": 0.401,
+      "withinOne": 0.78,
+      "zonesChangedFromPrevious": 7
+    },
+    {
+      "step": "F7",
+      "change": "float32 r",
+      "status": "measured",
+      "bias": 0.129,
+      "rmse": 1.013,
+      "exact": 0.401,
+      "withinOne": 0.78,
+      "zonesChangedFromPrevious": 0
+    },
+    {
+      "step": "F8",
+      "change": "Sparse omission (the release field)",
+      "status": "measured",
+      "bias": 0.151,
+      "rmse": 1.015,
+      "exact": 0.401,
+      "withinOne": 0.78,
+      "zonesChangedFromPrevious": 0
+    }
+  ],
+  "preregistrationDeviation": {
+    "notRun": [
+      "F1",
+      "F5"
+    ],
+    "ownerDecision": {
+      "date": "2026-12-10",
+      "statement": "Drop the 2024 map entirely",
+      "recordedAs": "Record F5 as not run"
+    },
+    "preregistrationUnchanged": true,
+    "attribution": "The change from F0 to F2 combines the implementation, input year and centre sampling changes and cannot be split. Steps F2 to F8 are each measured on the 2025 input."
+  }
+}

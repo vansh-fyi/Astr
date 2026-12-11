@@ -2,14 +2,14 @@ export const meta = {
   title: "Light pollution data",
   group: "Sky science",
   description:
-    "How a satellite image of the Earth at night becomes a zone for every 0.7 km² cell, and how the app looks it up.",
+    "How a satellite image of the Earth at night becomes a zone for every 0.7 km² cell, how the release is checked and served, and what it was measured against.",
   sections: [
     { id: "pipeline", title: "The pipeline" },
     { id: "source", title: "Source data" },
     { id: "skyglow", title: "Skyglow" },
     { id: "cells", title: "H3 cells" },
-    { id: "thresholds", title: "Zones from radiance" },
-    { id: "format", title: "The zones.db file" },
+    { id: "ladder", title: "From radiance to a zone" },
+    { id: "format", title: "The release file" },
     { id: "serving", title: "Serving and lookup" },
     { id: "validation", title: "Validation" },
     { id: "limits", title: "Limits" },
@@ -20,24 +20,40 @@ export const meta = {
 
 <DocSection id="pipeline" title="The pipeline">
 
-A satellite looks down and measures light that escapes upwards. A person on the ground looks up and sees light scattered through the air from cities tens of kilometres away. The pipeline turns the first into an estimate of the second, one cell at a time.
+A satellite looks down and measures light that escapes upwards. A person on the ground looks up and sees light scattered through the air from cities tens of kilometres away. The release builder turns the first into an estimate of the second at the centre of every cell. The active release is `zr-20261210-legacy-1`, live since 2026-12-10.
 
 <Flow steps={[
-  { title: "Read", text: <>The annual night-lights image is read in strips of 200 rows. Each pixel above a small floor becomes an H3 cell, keeping the maximum radiance per cell in a disk-backed accumulator. <code>generate_zones_vnl.py</code></> },
-  { title: "Downsample", text: <>The image is block-averaged by a factor of 12 into a coarse grid of about 5.5 km pixels. <code>apply_skyglow.py</code></> },
-  { title: "Scatter", text: <>A scatter kernel is convolved with the coarse grid (FFT) to estimate skyglow from every lit pixel within 80 km. <code>apply_skyglow.py</code></> },
-  { title: "Rescan", text: <>The full-resolution image is read again. Each pixel gets its direct radiance plus the scatter from the coarse grid. Cells at or above 0.25 nW/cm²/sr are kept. <code>apply_skyglow.py</code></> },
-  { title: "Write", text: <>Cells are sorted by H3 index and written to a binary <code>zones.db</code> with a zone, the radiance and a sky brightness per cell. <code>apply_skyglow.py</code></> },
-  { title: "Publish", text: <>The file is split into SQL parts for the D1 database and uploaded to R2 for download. <code>export_zones_to_sql.py</code>, <code>upload_to_r2.py</code></>, outcome: true },
+  { title: "Select", text: <>The annual night-lights composite is chosen by its registered SHA-256, never by a file name, and converted twice into a tiled raster; both conversions must give the same hash. <code>calibrate_zones.py prepare-raster</code></> },
+  { title: "Coarse grid", text: <>The raster is averaged in aligned blocks of 12 by 12 pixels, about 5.55 km, the grid the skyglow is computed on. <code>zone_legacy_recipe.py</code></> },
+  { title: "Scatter", text: <>The scatter kernel is correlated with the coarse grid to estimate the skyglow from every lit block within 80 km, wrapping round in longitude. <code>zone_legacy_recipe.py</code></> },
+  { title: "Live blocks", text: <>A conservative bound marks the coarse blocks where some cell could reach the first zone edge: the brightest pixel any centre in the block can see, dilated by the footprint radius, plus the block's scatter and near-field bound. Only those blocks are evaluated. <code>build_zone_release.py</code></> },
+  { title: "Evaluate centres", text: <>Every H3 cell centre in a live block gets its direct light, the scatter at its coarse block and the near-field term of that block. There is no accumulator and no maximum over pixels. <code>build_zone_release.py</code></> },
+  { title: "Write", text: <>Cells that reach zone 2 are sorted by H3 index and written as one ASTR version 2 file with the zone, the radiance and the ratio per cell. <code>zone_release_format.py</code></> },
+  { title: "Check", text: <>The file must pass every release check: header, order, records, coverage, holes, perimeter and an independent audit. <code>build_zone_release.py check_release</code></> },
+  { title: "Publish", text: <>The verified file goes to R2 under its release id; its block index and checksums are bundled into the Worker, and a deploy makes it the active release. <code>upload_to_r2.py</code></>, outcome: true },
 ]} />
 
-Cells below the floor are not stored. A location that is not in the file is a dark site and counts as zone 1.
+A cell that is not stored, with its centre inside the release's coverage, is a dark site: implicit zone 1. A cell outside the coverage has no data and is never zone 1.
 
 </DocSection>
 
 <DocSection id="source" title="Source data">
 
-The input is the VIIRS Nighttime Lights annual composite for 2024 from the Earth Observation Group at the Colorado School of Mines, a 15 arc-second global grid of average radiance in nW/cm²/sr. Many of the group's products are published under CC BY 4.0 and must be cited. The licence of the exact 2024 product used here is still to be confirmed (**unverified**).
+The input is the VIIRS Nighttime Lights (VNL) version 2 annual composite for **2025**, masked, from the Earth Observation Group at the Colorado School of Mines: a 15 arc-second global grid of average radiance in nW/cm²/sr. The release manifest pins it:
+
+<DocTable
+  head={["Manifest field", "Value"]}
+  rows={[
+    ["`sources.vnl.name`", "`VNL_npp_2025_global_vcmslcfg_v2_c202604011200.average_masked.dat.tif.gz`"],
+    ["`sources.vnl.year`", "2025"],
+    ["`sources.vnl.bytes`", "340,942,192"],
+    ["`sources.vnl.sha256`", "`55cdc85dab51a26b2806071c2efee49314d1d8bb235581df2b0a03574c95e3ab`"],
+    ["`sources.derivedRasterSha256`", "`f90938fabe23991efb8a09f108e6fe03d61d61a3fd8e2ff5c6f61a058376a29e`"],
+    ["`coverage`", "H3 cell centre latitude from −65° to 75°, inclusive, the extent of the composite"],
+  ]}
+/>
+
+The previous release, `legacy-unversioned`, names its own source in its own manifest. Many of the group's products are published under CC BY 4.0 and must be cited. The licence of the exact product used here is still to be confirmed (**unverified**). The raster is not redistributed.
 
 Elvidge, C.D., Zhizhin, M., Ghosh, T., Hsu, F.-C., Taneja, J. (2021). Annual time series of global VIIRS nighttime lights derived from monthly averages: 2012 to 2019. *Remote Sensing* 13(5), 922.
 
@@ -45,17 +61,38 @@ Elvidge, C.D., Zhizhin, M., Ghosh, T., Hsu, F.-C., Taneja, J. (2021). Annual tim
 
 <DocSection id="skyglow" title="Skyglow">
 
-Each lit source pixel adds a little light at the observer. The kernel is Garstang-type: an exponential loss with distance, then a power-law falloff.
+Each lit source adds a little light at the observer. The kernel is Garstang-type: an exponential loss with distance, then a power-law falloff.
 
-$$ k(d) = \frac{F\,e^{-d/L}}{1 + (d/d_0)^{\beta}}, \qquad \text{skyglow} = \sum_i R_i\,k(d_i) \quad (d_i \le 80\ \text{km}) $$
+$$ k(d) = \frac{F\,e^{-d/L}}{1 + (d/d_0)^{\beta}}, \qquad S = \sum_i C_i\,k(d_i) \quad (d_i \le 80\ \text{km}) $$
 
 <KernelParameters />
 
-Production data was regenerated with $F = 0.06$ instead of the script's default. That run reset the accumulator and passed `--fraction 0.06` on the command line, so the script's own default still reads 0.12 and a plain run does not reproduce the data. The earlier documentation also listed a table of distances that did not follow from the formula. This is the table the formula gives for the production fraction:
+The kernel's centre weight is zero, so the coarse block a cell sits in adds nothing to $S$. The release adds that block back as a near-field term $N$, the same kernel over the block's own pixels at their true distance from the cell centre, and takes the direct light $D$ as the mean over the pixels whose centres lie in the cell:
+
+$$ N = \frac{1}{s^2}\sum_{p \in B} k(d_p)\,\max(v_p, 0), \qquad E = D + \max(S + N,\ 0) $$
+
+<DocTable
+  head={["Symbol", "Meaning", "Unit"]}
+  rows={[
+    ["$C_i$", "mean radiance of coarse block $i$", "nW/cm²/sr"],
+    ["$d$, $d_i$, $d_p$", "distance from the cell centre (to a coarse block, to a pixel)", "km"],
+    ["$S$", "scatter at the coarse block holding the cell centre", "nW/cm²/sr"],
+    ["$B$", "that coarse block's own $s \\times s$ native pixels", "none"],
+    ["$s$", "block size, 12 native pixels", "none"],
+    ["$v_p$", "radiance of native pixel $p$", "nW/cm²/sr"],
+    ["$N$", "near-field term over $B$", "nW/cm²/sr"],
+    ["$D$", "area-weighted mean radiance of the pixels whose centres lie in the cell (the centre pixel if none does)", "nW/cm²/sr"],
+    ["$E$", "release radiance, stored as $R$; $D$ and $\\max(S + N, 0)$ are each rounded to float32 before they are added", "nW/cm²/sr"],
+  ]}
+/>
+
+The release uses $F = 0.06$, fixed by the preregistration and recorded in the calibration report, not fitted. The table above reads the constants from the historical script `apply_skyglow.py`, whose own default still reads 0.12: the previous release was built by passing `--fraction 0.06` on the command line. This is the table the formula gives for the fraction the release uses:
 
 <KernelFalloff />
 
 <KernelTable fraction={0.06} />
+
+The near-field term changed 7 of the 130 held-out stations' zones when it was measured (step F6 on [Zone scale](/zone-scale#calibration)).
 
 References: Garstang (1986), PASP 98, 364; Cinzano, Falchi and Elvidge (2001), MNRAS 328, 689.
 
@@ -63,82 +100,127 @@ References: Garstang (1986), PASP 98, 364; Cinzano, Falchi and Elvidge (2001), M
 
 <DocSection id="cells" title="H3 cells">
 
-Cells use Uber's H3 grid at resolution 8: hexagons of about 0.74 km² with an edge of about 0.46 km. A latitude and longitude maps to one 64-bit cell index, so a lookup is a single key. The app and the pipeline both use resolution 8.
+Cells use Uber's H3 grid at resolution 8: hexagons of about 0.74 km² with an edge of about 0.46 km. A latitude and longitude maps to one 64-bit cell index, so a lookup is a single key. The app, the release builder and the Worker all use resolution 8, and the Worker rejects any other resolution.
 
-H3 indices use the full unsigned 64-bit range, but SQLite and D1 store signed integers, so the worker converts between them.
-
-</DocSection>
-
-<DocSection id="thresholds" title="Zones from radiance">
-
-The stored zone comes from radiance thresholds, and the stored sky brightness from a fit. These are the **legacy chain**, described with the new definition on [Zone scale](/zone-scale).
-
-<SourceExcerpt file="scripts/generate_zones_vnl.py" symbols={["ZONE_THRESHOLDS", "radiance_to_zone", "radiance_to_sqm"]} />
-
-The comment on the thresholds still says "Bortle", which is a leftover from an earlier name. The zones are Astr zones and are not Bortle classes.
+H3 indices use the full unsigned 64-bit range. The file stores them unsigned, and the Worker compares them as unsigned 64-bit integers.
 
 </DocSection>
 
-<DocSection id="format" title="The zones.db file">
+<DocSection id="ladder" title="From radiance to a zone">
+
+The release radiance $E$ becomes the ratio $r$ with the fit of the legacy chain, and the ratio becomes a zone on the ladder of [Zone scale](/zone-scale). Both steps are in float32, and a value on an edge belongs to the higher zone. A cell is stored only when $r$ reaches the first edge, 0.32.
+
+$$ r = (1 + 2E)^{0.68} - 1 $$
+
+<SourceExcerpt file="scripts/astr_zone.py" symbols={["legacy_ratio_from_radiance", "zone_from_ratio"]} />
+
+The calibrated chain that would have replaced this fit was measured and not adopted. The release's model is `astr-zone-legacy-ladder-1`. The previous release, `legacy-unversioned`, used radiance thresholds instead of the ladder; that chain is described as history on [Zone scale](/zone-scale#legacy).
+
+</DocSection>
+
+<DocSection id="format" title="The release file">
 
 <DocTable
   head={["Part", "Size", "Content"]}
   rows={[
-    ["Header", "16 bytes", "The ASCII bytes `ASTR`, a version word (`01 00 00 00`), then the record count as an unsigned 64-bit little-endian integer"],
-    ["Record", "20 bytes", "H3 index (unsigned 64-bit), zone (1 byte), radiance (32-bit float), sky brightness (32-bit float), 3 bytes of padding, all little-endian"],
-    ["Order", "", "Sorted by H3 index, so a lookup is a binary search"],
-    ["Stored", "", "Only cells in zone 2 or above; absence means zone 1"],
+    ["Header", "16 bytes", "The ASCII bytes `ASTR`, the version byte 2, three zero bytes, then the record count as an unsigned 64-bit little-endian integer"],
+    ["Record", "20 bytes", "H3 index (unsigned 64-bit), zone (1 byte), radiance $R$ (32-bit float), ratio $r$ (32-bit float), 3 reserved zero bytes, all little-endian"],
+    ["Order", "", "Sorted by H3 index, strictly increasing"],
+    ["Blocks", "1,024 records", "The Worker bundles the first H3 index of every block and a CRC-32 of every block"],
+    ["Stored", "", "Only cells in zone 2 or above; an absent cell inside the coverage is implicit zone 1"],
   ]}
 />
 
-The current file holds 37,528,537 records in 750,570,756 bytes (716 MB).
+`zr-20261210-legacy-1` holds 37,647,941 records in 752,958,836 bytes, SHA-256 `959407814b7835619fe2bee3407b49ebe8359cfa5ae5370c9a846e1029e7e284`, stored in R2 as `releases/zr-20261210-legacy-1/zones.bin`. The previous release uses version 1 records, with the sky brightness where version 2 has $r$, and stays stored as the rollback target and the offline download.
+
+Every check passed before publication: header, sorted order, records (each zone equals the float32 ladder of its $r$), coverage (no record outside), holes (2,304 cells flagged, every one recomputed by an independent path and verified dark), perimeter (no absent neighbour of a stored cell reaches the edge) and an audit of 200 cells recomputed independently with no mismatch.
 
 </DocSection>
 
 <DocSection id="serving" title="Serving and lookup">
 
-A Cloudflare Worker answers `GET /zone/{h3 hex}` from a D1 table `zones(h3, zone, radiance, sqm)` and returns JSON. For a cell that is not in the table it answers zone 1 with `implicit: true`, which matches the app's local behaviour. Responses are cached for an hour, because the data is static. `GET /download` streams the whole file from R2.
+A Cloudflare Worker answers every zone lookup from a release in R2. Each release's block index, checksums and identity are bundled into the Worker, so a lookup needs **one ranged read** of one block of at most 20,480 bytes, pinned to the release's etag and checked against its CRC before any value is returned. The D1 database that once answered the bare route was retired on 2026-12-11 and is no longer bound.
 
-The app converts the location to a resolution-8 cell, then asks `CachedZoneRepository`: a Hive cache first, then the Worker, then an expired cache entry if the network fails, then the dark-site default. Cache entries expire after a year. See [Offline and sync](/offline).
+- `GET /zone/{h3}?schema=2` answers with the release identity and the coverage on every answer: `h3`, `release`, `schemaVersion`, `modelVersion`, `coverage`, `zone`, `implicit`, `radiance`, `r` and `sqm`. `&release={id}` pins a release; without it the active release answers.
+- A stored cell answers its values. An absent cell inside the coverage answers zone 1 with `implicit: true` and `rUpperBound: 0.32`, by owner decision. A cell outside the coverage answers `coverage: "outside"` with no zone; it reads nothing from R2.
+- A malformed cell is 400 `invalid_cell`. An unknown pinned release is 409 `release_unavailable`. A release that is unverified, mismatched or corrupt is 503, and a storage failure is 500. None of these is ever zone 1.
+- `GET /zone/{h3}`, the legacy route for installed apps, reads the active release the same way and keeps the old fields: `bortle` is the zone and `ratio` is the radiance.
+- `GET /download` streams the previous release's version 1 file for installed apps; `GET /download?schema=2&release={id}` streams a release's own file. Both carry `X-Astr-Release` and `X-Astr-Sha256`.
+- Answers are cached for an hour, because a release never changes.
+
+The app converts the location to a resolution-8 cell and asks `CachedZoneRepository`. It keeps each answer under its release, follows the active release, and on a failed lookup shows the last value it holds for that cell as stale, with that value's own release. With nothing cached, the zone is unavailable, never zone 1. See [Offline and sync](/offline#zones).
 
 </DocSection>
 
 <DocSection id="validation" title="Validation">
 
-The final check before deployment compared 25 places across continents, urban cores and dark sites, against expectations derived from the Lorenz light-pollution atlas.
+The 25-place recheck of 2026-12-10 read both releases at the cited landmark of each of the 25 reference places. A place counts as **measured** only if a kept ground station lies within 2 km of it. None does: the nearest is 43 km away. So there is **no accuracy figure** for the 25 places. 24 are **atlas-only** and McMurdo, outside the coverage, has **no data**.
+
+<ZoneRecheckTable />
+
+### The three failures of the legacy run
+
+Reykjavik and Ushuaia stay limits with the cause unconfirmed: rebuilding the release does not establish a cause, and ground data and radiance from the source date would be needed to attribute one. Singapore's cause was the test coordinate, and using the cited landmark removes it; this is not an accuracy claim either, because no station is near.
+
+<ZoneRecheckTable part="failures" />
+
+### Comparison with the atlas
+
+This compares the releases with model output, not with measurements, so it is not accuracy. Some of the atlas expectations were edited to match the data in the earlier run.
+
+<ZoneRecheckTable part="atlas" />
+
+### Accuracy and parity
+
+Accuracy comes from the held-out ground stations, not from the 25 places. Measured on the field the release stores:
+
+<ZoneCalibrationTable part="limits" />
+
+Formula parity is reported apart: the Python, Dart, TypeScript and website vector checks all passed on 2026-12-10. That shows the implementations agree, not that a zone is right.
+
+### The legacy run of 2026-06-14 (historical)
+
+Before Phase 14, the previous release was compared at the old test coordinates with zones derived from the Lorenz atlas. It is kept as the record of that run. It does not describe the active release and it is not accuracy.
 
 <ValidationTable />
 
-The last column shows the zone each stored radiance would get under the doubling ladder: only Anchorage changes. The three mismatches are traced to the satellite data, not to the scatter model, and no change to the scatter parameters can fix them.
+The last column shows the zone each stored radiance would get under the doubling ladder: only Anchorage changes.
 
 </DocSection>
 
 <DocSection id="limits" title="Limits">
 
-- **Blue light.** VIIRS does not see below 500 nm, so white LED lighting is under-counted (Falchi et al. 2016).
-- **Clouds and snow.** Clouds can amplify skyglow near cities up to ten times, and snow changes ground reflection. The model assumes a clear night.
-- **Polar and equatorial noise.** Aurora and polar-night noise inflate high latitudes, and persistent cloud deflates equatorial cities.
-- **Kernel geometry.** The kernel uses a fixed 5.55 km pixel, so its east-west footprint shrinks relative to the north-south one away from the equator.
-- **Near field.** Scatter inside a coarse pixel is excluded, so light from the immediate neighbourhood of a cell may be under-counted.
-- **Radius.** The 80 km cutoff is shorter than the 195 km Falchi integrates to.
-- **Terrain.** No elevation, mountain screening or varying aerosol is modelled.
-- **Staleness.** The data is one annual composite and is regenerated yearly.
+- **Measured limits.** The release does not meet the accuracy targets (bias within 0.10, error within 0.30 mag/arcsec²), and zones 7 to 9 are **not validated**: there were too few stations in too few regions. See [Zone scale](/zone-scale#calibration).
+- **Blue light.** VIIRS does not see below 500 nm, so white LED lighting is under-counted (Falchi et al. 2016). This is **untested** here.
+- **Coverage.** Cells whose centre lies south of −65° or north of 75° have no data, so polar places such as McMurdo are unavailable, never zone 1.
+- **Natural sky.** The zone assumes a fixed natural sky of 22.0 mag/arcsec². The real natural sky changes with solar activity, airglow and the Milky Way; the validation treated this with provisional constants.
+- **Polar and equatorial noise.** Aurora and polar-night noise may inflate high latitudes, and persistent cloud may deflate equatorial cities (**unverified**). Reykjavik and Ushuaia stay limits with the cause unconfirmed.
+- **Clouds and snow.** Clouds can amplify skyglow near cities up to ten times, and snow changes ground reflection. The zone assumes a clear night.
+- **Kernel geometry.** The scatter uses a fixed 5.55 km coarse pixel, so its east-west footprint shrinks relative to the north-south one away from the equator. Only the near-field term and the direct mean use true distances and areas.
+- **Radius.** The 80 km cutoff is shorter than the 195 km Falchi integrates to. The calibration tested both radii; the release keeps 80 km.
+- **Terrain.** No elevation, mountain screening or varying aerosol is modelled (**untested**).
+- **Staleness.** The data is one annual composite.
 
 </DocSection>
 
 <DocSection id="regenerate" title="Regenerating">
 
-Changing a scatter parameter downwards needs the accumulator reset, because it keeps the maximum value per cell. The retune to 0.06 took 17 batches of ten strips at about 3.5 minutes each, around 54 minutes in total.
+The release stages run in this order, from the repository root with the scripts' own virtual environment. Each stage reads the committed output of the stages before it. Stages that reach the Cloudflare account run only with the owner's approval and need `--confirm`.
 
 ```text
-python scripts/generate_zones_vnl.py --tif <VNL annual composite>
-python scripts/apply_skyglow.py --tif <VNL annual composite> --accum zones_accumulator.db \
-    --fraction 0.06 --reset-accum --batch 10
-python scripts/export_zones_to_sql.py
-python scripts/upload_to_r2.py
+python scripts/calibrate_zones.py prepare-raster --source-sha256 <gz SHA-256> --determinism
+python scripts/calibrate_zones.py validate-prereg
+python scripts/calibrate_zones.py candidate
+python scripts/zone_fallback_evaluation.py
+python scripts/build_zone_release.py pilot --workers 4
+python scripts/build_zone_release.py build --release-id <id> --workers 6
+python scripts/test_zone_release.py --release data/zones/releases/<id>/zones.bin
+python scripts/validate_zones_db.py --release <path>=<manifest> --run-parity
+python scripts/upload_to_r2.py --release-id <id> --manifest <manifest> --file <zones.bin>
+python scripts/zone_release_rehearsal.py --release-id <id> --previous-id <previous>
 ```
 
-The commands are from the pipeline's own guide in `archive/data-pipeline/README.md`; the flag names are in the scripts below.
+The commands are from the pipeline's own guide, `scripts/README.md`, which also lists the ground-data stages that come first. The old pipeline, `generate_zones_vnl.py` and `apply_skyglow.py`, built the previous release and no longer builds releases.
 
 </DocSection>
 
@@ -147,12 +229,15 @@ The commands are from the pipeline's own guide in `archive/data-pipeline/README.
 These are excerpts of the real files, cut out by name, copied into the site and checked against the repository on every build.
 
 <CodeTabs labels={["Pipeline (Python)", "Service (JavaScript and Dart)"]} second={<>
-<SourceExcerpt file="cloudflare/worker.js" symbols={["handleZoneLookup", "toSigned64"]} />
-<SourceExcerpt file="lib/features/data_layer/services/remote_zone_service.dart" symbols={["getZoneData"]} />
+<SourceExcerpt file="cloudflare/worker.js" symbols={["handleZoneLookup", "handleReleaseLookup", "createWorker"]} />
+<SourceExcerpt file="lib/features/data_layer/services/remote_zone_service.dart" symbols={["getReleaseZone"]} />
 <SourceExcerpt file="lib/features/data_layer/repositories/cached_zone_repository.dart" symbols={["getZone", "_load"]} />
 </>}>
 
-<SourceExcerpt file="scripts/apply_skyglow.py" symbols={["create_scatter_kernel", "write_zones_db"]} />
+<SourceExcerpt file="scripts/apply_skyglow.py" symbols={["create_scatter_kernel"]} />
+<SourceExcerpt file="scripts/zone_legacy_recipe.py" symbols={["near_field"]} />
+<SourceExcerpt file="scripts/zone_release_format.py" symbols={["write_release", "lookup"]} />
+<SourceExcerpt file="scripts/build_zone_release.py" symbols={["check_release"]} />
 
 </CodeTabs>
 
