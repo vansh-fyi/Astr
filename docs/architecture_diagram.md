@@ -20,8 +20,7 @@ flowchart TB
 
     subgraph Backend["☁️ Cloudflare Edge"]
         CW["Worker API<br/>(zone, health, stats, download)"]
-        D1["D1 Database<br/>(SQLite · zones table)"]
-        R2["R2 Storage<br/>(zones.db for offline)"]
+        R2["R2 Storage<br/>(versioned zone releases · offline zones.db)"]
     end
 
     subgraph External["🌐 External APIs"]
@@ -35,7 +34,6 @@ flowchart TB
     RP --> HS
     BS --> WS
     ZS --> CW
-    CW --> D1
     CW --> R2
     WS --> OM
 ```
@@ -75,18 +73,19 @@ flowchart LR
     end
 
     subgraph Edge["☁️ Cloudflare"]
-        W["Worker"] --> DB["D1 SQLite"]
+        W["Worker<br/>(bundled block index + CRC)"] --> DB["R2 release<br/>(zr-20261210-legacy-1)"]
     end
 
     Cache -->|Cache Miss| W
-    DB -->|"SELECT WHERE h3 = ?"| W
+    DB -->|"one ranged read of one block"| W
     W -->|JSON| Cache
     Cache --> Zone["ZoneData<br/>(bortle, sqm, ratio)"]
 ```
 
-- If D1 returns no row → Zone 1 (pristine dark sky, implicit)
-- Database only stores Zone ≥ 2 (saves billions of empty records)
-- H3 resolution 7 (~5.2 km² hexagons) for global coverage
+- A cell with no record inside the release's coverage → implicit Zone 1; a cell outside coverage → missing coverage, never Zone 1
+- Releases store only Zone ≥ 2 (saves billions of empty records)
+- H3 resolution 8 (~0.74 km² hexagons)
+- D1 served lookups until it was retired from the Worker on 2026-12-11 (`docs/data/zones/d1-retirement.json`)
 
 ---
 

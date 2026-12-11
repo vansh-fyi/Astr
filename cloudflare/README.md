@@ -1,41 +1,45 @@
 # ASTR Zones API — Cloudflare Worker
 
-Serves light pollution zone data via a JSON API, backed by Cloudflare D1 (SQLite).
+Serves light pollution zone data from versioned, integrity-checked zone releases in R2. The active release is
+set by `ACTIVE_RELEASE` in `wrangler.toml` (now `zr-20261210-legacy-1`, live since 2026-12-10). The SQL
+database that once answered lookups was retired from the Worker on 2026-12-11 and is kept unbound as an
+archive (`docs/data/zones/d1-retirement.json`).
 
-## Quick Start
+Building, uploading, activating and rolling back a release: [docs/cloudflare_d1_setup.md](../docs/cloudflare_d1_setup.md)
+(the R2 release guide; the file name is kept for links). The full answer contract:
+[docs/runtime-contracts.md](../docs/runtime-contracts.md#zone-failure-semantics).
+
+## Quick start
 
 ```bash
 cd cloudflare
-npm install
-
-# 1. Login to Cloudflare
+npm ci
 npx wrangler login
-
-# 2. Create the D1 database
-npx wrangler d1 create astr-zones-db
-# Copy the database_id into wrangler.toml
-
-# 3. Generate & import zone data (see scripts/setup_d1.sh)
-cd ../scripts && ./setup_d1.sh
-
-# 4. Deploy the Worker
-cd ../cloudflare && npx wrangler deploy
-
-# 5. Verify
-curl https://astr-zones.<YOUR_SUBDOMAIN>.workers.dev/health
-curl https://astr-zones.<YOUR_SUBDOMAIN>.workers.dev/zone/882a100d63fffff
+npx vitest run                 # Worker tests, no network
+npx wrangler deploy --dry-run  # bundle size check
 ```
+
+Deploys are production steps: each needs the owner's approval and is checked with
+`npx wrangler deployments list` (the new version at 100%) before any lookup. Do not call `/health` or
+`/stats` as a check from scripts; the cost rules are in the release guide.
 
 ## API
 
-| Endpoint | Description | Response |
-|---|---|---|
-| `GET /zone/{h3hex}` | Zone lookup | `{ bortle, ratio, sqm, h3 }`, plus `implicit: true` for an absent cell |
-| `GET /health` | D1 reachable and zones present (reads one row) | `{ status: "ok" }` |
-| `GET /stats` | Record count stored at import (reads one row; `null` with `reason: "not_recorded"` until `zones_meta.sql` is loaded) | `{ records, backend: "d1" }` |
-| `GET /download` | Stream zones.db from R2 | Binary file (~913 MB) |
+| Endpoint | Response |
+|---|---|
+| `GET /zone/{h3}?schema=2[&release={id}]` | Schema-2 answer: `h3`, `release`, `schemaVersion`, `modelVersion`, `coverage`, `zone`, `implicit`, `radiance`, `r`, `sqm` (and `rUpperBound` for an implicit cell) |
+| `GET /zone/{h3}` | Legacy answer for installed apps: `{ bortle, ratio, sqm, h3 }`, where `bortle` is the Astr zone and `ratio` holds the radiance |
+| `GET /download` | The `legacy-unversioned` ASTR v1 object, for installed apps' offline mode |
+| `GET /download?schema=2&release={id}` | That release's object, with `X-Astr-Release` and `X-Astr-Sha256` |
+| `GET /health`, `GET /stats` | The active release and the bundled releases' ids, counts, sizes and hashes; no storage read |
 
-**Absent-cell behavior:** If an H3 index is absent from the table, the Worker answers HTTP 200 with implicit Zone 1 (`bortle: 1`, `ratio: 0`, `sqm: 22.0`, the requested `h3` and `implicit: true`), because the validated global table stores only lit cells and a place with no row is a dark site (owner decision of 2026-11-07). A D1 error stays HTTP 500. The app also accepts the older answer, HTTP 404 with `reason: "missing_coverage"` for the requested cell, which the currently deployed Worker still sends, and treats it as implicit Zone 1 as well; any other 404, a timeout, offline, 429, 5xx or a malformed body stays unavailable and does not yield Zone 1. This source change is not deployed; a deploy needs the owner's explicit confirmation.
+**Coverage.** A release stores only cells in zone 2 or above and declares its coverage (H3 cell centre
+latitude in [-65, 75]). A cell inside coverage with no record is implicit Zone 1 (owner decision of
+2026-11-07): schema 2 answers `implicit: true`, the legacy route `bortle: 1`, `ratio: 0`, `sqm: 22.0` and
+`implicit: true`. A cell outside coverage is missing coverage, never Zone 1: schema 2 answers
+`coverage: "outside"` with a null zone, the legacy route answers 404 `outside_coverage`. Errors (400
+`invalid_cell`, 409 `release_unavailable`, 503 `release_unverified`, `release_mismatch` or `release_corrupt`,
+500 `storage_error`) are never Zone 1.
 
 ## Architecture
 
@@ -43,21 +47,25 @@ curl https://astr-zones.<YOUR_SUBDOMAIN>.workers.dev/zone/882a100d63fffff
 Flutter App → CachedZoneRepository → RemoteZoneService
                                           ↓ HTTPS
                                     Cloudflare Worker
-                                          ↓ SQL query
-                                    D1 database (zones table)
+                                    (bundled block index and CRC table per release)
+                                          ↓ one etag-pinned ranged read of one block
+                                    R2: releases/<id>/zones.bin
 
-Offline Mode:
-  Settings → Download → R2 /download endpoint → local zones.db
-           → ZoneDataService (binary search, no network needed)
+Offline mode:
+  Settings → Download → /download → local zones.db (ASTR v1, legacy-unversioned)
 ```
 
-Zone lookups are a single `SELECT * FROM zones WHERE h3 = ?` query on D1. The `/download` endpoint streams `zones.db` from R2 for the app's optional offline mode.
+Each lookup binary-searches the bundled block index, reads one block of 1,024 records from R2 pinned to the
+release's etag, checks it against the bundled CRC, then binary-searches the block. Bundles live in
+`releases/<id>/` and are registered in `releases/index.js`; the previous release stays bundled as the
+rollback target.
 
-## Local Development
+## Local development
 
 ```bash
 npx wrangler dev
-# Then test: curl http://localhost:8787/health
+curl "http://localhost:8787/zone/882a100d63fffff?schema=2"
 ```
 
-> Note: `wrangler dev` uses local D1 by default. Run SQL imports with `--local` flag for dev.
+`wrangler dev` uses a local R2 simulation by default, which holds no release object until you put one
+there; use `--remote` only with the owner's approval.

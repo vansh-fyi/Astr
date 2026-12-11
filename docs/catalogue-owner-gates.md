@@ -7,7 +7,7 @@ Nothing in this document was run by an agent. No value in the records it points 
 ## Rules
 
 - Agents never call Cloudflare, any production endpoint or any third-party data provider. The owner stages every third-party input file. Every step below is the owner's.
-- The Worker health and stats routes are not to be used by any catalogue step, and no catalogue step uses any Worker route at all. The Worker's zone table holds about 37.5 million D1 rows, and a scan of it breached the free daily limit on 2026-10-12. Even though the current handlers read one row each, the catalogue needs no D1 and no Worker.
+- The Worker health and stats routes are not to be used by any catalogue step, and no catalogue step uses any Worker route at all. The Worker's zone data used to sit in about 37.5 million D1 rows, and a scan of it breached the free daily limit on 2026-10-12. D1 was retired from the Worker on 2026-12-11 and the health and stats routes now read no storage, but the catalogue still needs no Worker.
 - Reply "done" with the values, or "deferred". A deferred step leaves its gate open. Deferral is a valid outcome, and Phase 12 closes without waiting for any step here.
 - A deferred or unrun step is never recorded as done. The bucket-gate state is computed from the fields by `scripts/catalogue_capacity_check.py`, never typed by hand.
 - Wording used across the documents. The design gives bounded exposure with a documented kill switch. Cloudflare budget alerts are informational and are not a cap. The kill switch limits further exposure and cannot refund charges already billed. This document does not promise a spend of zero.

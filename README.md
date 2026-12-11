@@ -96,7 +96,7 @@ lib/
 | **Swiss Ephemeris (sweph)** | Precise planetary position calculations |
 | **H3 (h3_flutter)** | Hexagonal geospatial indexing for zone lookups |
 | **SQLite (sqflite)** | Star catalog and DSO database |
-| **Cloudflare Workers + D1** | Zone data API backend |
+| **Cloudflare Workers + R2** | Zone data API backend (versioned zone releases) |
 | **Open-Meteo** | Weather forecast data |
 
 ---
@@ -177,13 +177,13 @@ The test suite includes unit tests for astronomical calculations, widget tests f
 
 ## Backend
 
-The zone data API runs on Cloudflare Workers with D1 (SQLite):
+The zone data API runs on Cloudflare Workers and serves versioned zone releases from R2. The active release is `zr-20261210-legacy-1` (VNL 2025), live since 2026-12-10. D1 was retired from the Worker on 2026-12-11.
 
 ```
-Flutter App -> Cached Zone Repository -> Cloudflare Worker -> D1 Database
+Flutter App -> Cached Zone Repository -> Cloudflare Worker -> R2 release (one ranged read per lookup)
 ```
 
-See [`cloudflare/README.md`](cloudflare/README.md) for deployment setup and [`docs/cloudflare_d1_setup.md`](docs/cloudflare_d1_setup.md) for the data import guide.
+See [`cloudflare/README.md`](cloudflare/README.md) for the Worker and [`docs/cloudflare_d1_setup.md`](docs/cloudflare_d1_setup.md) for the R2 release setup and activation guide.
 
 ---
 

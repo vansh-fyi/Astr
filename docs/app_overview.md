@@ -52,8 +52,8 @@ Astr is a stargazing planner that helps you find the best times and places to ob
 
 | Data | Source | Update Frequency |
 |------|--------|-----------------|
-| Light Pollution | VIIRS DNB VNL v2 (NOAA) + Skyglow model | Static (annual satellite composite) |
-| Zone Lookup | Cloudflare D1 via Workers API | On-demand per location change |
+| Light Pollution | VIIRS VNL v2 annual composite, 2025 (Earth Observation Group) + skyglow model | Static versioned release (`zr-20261210-legacy-1`) |
+| Zone Lookup | Cloudflare Workers API, versioned releases in R2 | On-demand per location change |
 | Weather | Open-Meteo API (direct, no API key) | Hourly with local cache |
 | Celestial Positions | Swiss Ephemeris (sweph) | Real-time calculation |
 | Geocoding | Open-Meteo Geocoding API | On location search |
@@ -97,7 +97,7 @@ See [astr_zone_scale.md](astr_zone_scale.md) for the formula and [skyglow_propag
 | Geospatial | h3_flutter 0.7 (Uber H3) |
 | Animations | Rive, flutter_animate |
 | Analytics | Microsoft Clarity |
-| Backend | Cloudflare Workers + D1 (SQLite) |
+| Backend | Cloudflare Workers + R2 (zone releases) |
 | Data Pipeline | Python (VIIRS processing, skyglow convolution) |
 
 ---
@@ -106,7 +106,7 @@ See [astr_zone_scale.md](astr_zone_scale.md) for the formula and [skyglow_propag
 
 | Feature | Native (Android/iOS) | Web (PWA) |
 |---------|---------------------|-----------|
-| Zone lookup | Cloudflare D1 API | Cloudflare D1 API |
+| Zone lookup | Cloudflare Worker (R2 releases) | Cloudflare Worker (R2 releases) |
 | Offline data | Optional download | Not available |
 | Background sync | WorkManager / BGTask | Not supported |
 | Location | GPS via geolocator | Browser Geolocation API |
