@@ -68,7 +68,7 @@ void main() async {
 
   // Configure Microsoft Clarity
   final ClarityConfig clarityConfig = ClarityConfig(
-    projectId: 'ujfp0i4u4p',
+    projectId: 'zrenesc32b',
     logLevel: LogLevel.None, // Use LogLevel.Verbose for debugging
   );
 

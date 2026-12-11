@@ -2,11 +2,12 @@ export const meta = {
   title: "Privacy Policy",
   group: "Legal",
   description:
-    "What Astr uses your location and device for, which services it contacts, what stays on your phone, and what Astr never collects.",
+    "How Astr uses your location, what stays on your device, and what Astr sends to third-party services, including Microsoft Clarity.",
   sections: [
     { id: "summary", title: "In short" },
     { id: "device", title: "What stays on your device" },
     { id: "network", title: "What leaves your device" },
+    { id: "analytics", title: "Usage analytics and session replay" },
     { id: "permissions", title: "Permissions" },
     { id: "never", title: "What Astr does not do" },
     { id: "control", title: "Your choices and deleting data" },
@@ -16,15 +17,13 @@ export const meta = {
   ],
 };
 
-Effective 8 December 2026. This page describes the Astr app for iOS and Android. It was written from what the app
-does today and is updated when that changes.
+Effective 11 December 2026. This page describes the Astr app for iOS and Android.
 
 <DocSection id="summary" title="In short">
 
-Astr has no accounts, no advertising, no analytics and no crash-reporting service. It uses your location to work out
-how good the sky is where you are, and it fetches weather, air quality and light-pollution data from the services
-listed below, which means those services receive the coordinates of a place whenever Astr asks them about it.
-Everything else is calculated, and kept, on your phone.
+Astr requires no account and shows no ads. It uses your location to work out how good the sky is where you are.
+When Astr fetches weather, air quality or light-pollution data, it sends the coordinates of the place or a cell code
+derived from them. Astr also uses Microsoft Clarity to understand how people use the app and diagnose problems.
 
 </DocSection>
 
@@ -41,7 +40,8 @@ Everything else is calculated, and kept, on your phone.
   ]}
 />
 
-None of this is sent to Astr, because Astr has no server that stores personal data.
+Astr keeps saved places and settings in local app storage. The network requests and usage analytics described below
+can contain information related to what you view or do in the app.
 
 </DocSection>
 
@@ -68,6 +68,23 @@ Each service handles requests under its own terms and privacy policy, which Astr
 
 </DocSection>
 
+<DocSection id="analytics" title="Usage analytics and session replay">
+
+When the app starts, it initializes Microsoft Clarity. Clarity sends usage data to Microsoft over an encrypted
+connection. This can include taps and gestures, screen layout, app errors, app and operating system versions,
+device model and display information, approximate country or region, and identifiers Clarity generates to group
+activity into sessions. Clarity uses that data to reconstruct session replays. Astr uses the replays and usage
+reports to find confusing interactions and diagnose errors.
+
+Astr does not give Clarity a name or email address to identify you.
+
+Microsoft says it generally keeps recordings for 30 days. Favorites and a sample of recordings may be kept for
+up to nine months. [Microsoft Privacy Statement](https://privacy.microsoft.com/en-us/privacystatement) ·
+[Clarity data collection](https://learn.microsoft.com/en-us/clarity/mobile-sdk/sdk-google-playstore-privacy-guidance) ·
+[Clarity recording retention](https://learn.microsoft.com/en-us/clarity/mobile-sdk/sdk-session-list)
+
+</DocSection>
+
 <DocSection id="permissions" title="Permissions">
 
 - **Location.** Used to calculate what is visible from where you are. The app asks while you use it. It can also be
@@ -86,28 +103,27 @@ hand.
 
 - It does not create an account or ask for your name, email address or phone number.
 - It does not show advertising or sell or share data for advertising.
-- It does not include analytics, tracking or crash-reporting software.
-- It does not build a profile of you or follow you between apps or websites.
 
 </DocSection>
 
 <DocSection id="control" title="Your choices and deleting data">
 
-Delete a saved location in the app to remove it. Uninstalling the app removes everything it stored on your device.
-Because Astr holds no personal data on a server, there is nothing further for it to delete. Requests already made to
-the third-party services above are subject to those services' own retention.
+Delete a saved location in the app to remove it from Astr. Uninstalling Astr removes its local app data. Data already
+sent to third-party services is subject to their retention policies. To ask about access to or deletion of Clarity
+data, email [design@vansh.fyi](mailto:design@vansh.fyi). We can contact Microsoft Clarity Support about the request.
 
 </DocSection>
 
 <DocSection id="children" title="Children">
 
-Astr is not directed at children and does not knowingly collect personal information from anyone.
+Astr is not directed at children. If you believe a child’s information was collected through Astr, contact
+[design@vansh.fyi](mailto:design@vansh.fyi) so we can look into it.
 
 </DocSection>
 
 <DocSection id="changes" title="Changes to this policy">
 
-If the app starts to collect or send something new, this page is updated first and the effective date above changes.
+When Astr’s data practices change, we update this page and its effective date.
 
 </DocSection>
 
