@@ -154,8 +154,11 @@ class FakeS3:
         self.parts.append(Body)
         return {"ETag": f'"{md5(Body).hexdigest()}"'}
 
-    def complete_multipart_upload(self, Bucket, Key, UploadId, MultipartUpload):
+    def complete_multipart_upload(self, Bucket, Key, UploadId, MultipartUpload, IfNoneMatch=None):
         self.calls.append(("complete_multipart_upload", Key))
+        self.conditions.append(("complete_multipart_upload", Key, IfNoneMatch))
+        if IfNoneMatch == "*" and Key in self.objects:
+            raise precondition_failed("CompleteMultipartUpload")
         data = b"".join(self.parts)
         self.objects[Key] = (data, f"multi-{len(self.parts)}")
         return {"ETag": f'"multi-{len(self.parts)}"'}
@@ -387,6 +390,94 @@ class UploadTest(RehearsalCase):
         self.assertIn("single-use", err)
         self.assertEqual(s3.calls, [("put_object", key)])
         self.assertEqual(s3.objects[key], (b"live bytes", "live-etag"))
+
+    def test_multipart_completion_is_conditional(self):
+        s3 = FakeS3()
+        result = upload_release(s3, "bucket", NEW, self.manifest(), self.paths.binary, part_bytes=1024)
+        key = f"releases/{NEW}/zones.bin"
+        self.assertGreater(result["parts"], 1)
+        self.assertEqual(s3.conditions, [("complete_multipart_upload", key, "*")])
+
+    def test_a_refused_multipart_completion_is_aborted_then_refused(self):
+        key = f"releases/{NEW}/zones.bin"
+        s3 = FakeS3()
+        s3.objects[key] = (b"live bytes", "live-etag")
+        with self.assertRaisesRegex(UploadRefused, "never replaced"):
+            upload_release(s3, "bucket", NEW, self.manifest(), self.paths.binary, part_bytes=1024)
+        self.assertEqual(s3.calls[-2][0], "complete_multipart_upload")
+        self.assertEqual(s3.calls[-1][0], "abort_multipart_upload")
+        self.assertEqual(s3.objects[key], (b"live bytes", "live-etag"))
+
+    def test_the_manifest_put_is_conditional_and_an_existing_manifest_is_refused(self):
+        key = f"releases/{NEW}/manifest.json"
+        s3 = FakeS3()
+        self.assertEqual(upload_to_r2.put_manifest(s3, "bucket", NEW, b'{"first": true}\n'), key)
+        self.assertEqual(s3.conditions, [("put_object", key, "*")])
+        with self.assertRaisesRegex(UploadRefused, "never replaced"):
+            upload_to_r2.put_manifest(s3, "bucket", NEW, b'{"second": true}\n')
+        self.assertEqual(s3.objects[key][0], b'{"first": true}\n')
+
+
+class LocalRefusalTest(RehearsalCase):
+    """Ids that are bundled with an etag, active or the rollback release are refused before any request.
+
+    Every case uses its own temporary root, never the repository's wrangler.toml or Worker bundle.
+    """
+
+    ACTIVE = "zr-20990202-legacy-1"
+
+    def make_root(self, active=ACTIVE, bundles=None):
+        root = Path(tempfile.mkdtemp(dir=self.tmp.name))
+        cloudflare = root / "cloudflare"
+        cloudflare.mkdir(parents=True)
+        if active is not None:
+            (cloudflare / "wrangler.toml").write_text(
+                f'name = "astr-zones"\n# ACTIVE_RELEASE = "commented-out"\n\n[vars]\nACTIVE_RELEASE = "{active}"\n',
+                encoding="utf-8")
+        for release_id, etag in (bundles or {}).items():
+            write(cloudflare / "releases" / release_id / "release.json", {"id": release_id, "etag": etag})
+        return root
+
+    def manifest_for(self, release_id):
+        manifest = json.loads(self.paths.manifest.read_text())
+        return {**manifest, "releaseId": release_id, "r2Key": f"releases/{release_id}/zones.bin"}
+
+    def assert_refused(self, release_id, root, message):
+        s3 = FakeS3()
+        with self.assertRaisesRegex(UploadRefused, message):
+            upload_release(s3, "bucket", release_id, self.manifest_for(release_id), self.paths.binary, root=root)
+        self.assertEqual(s3.calls, [])
+
+    def assert_uploaded(self, release_id, root):
+        s3 = FakeS3()
+        upload_release(s3, "bucket", release_id, self.manifest_for(release_id), self.paths.binary, root=root)
+        self.assertEqual(s3.calls, [("put_object", f"releases/{release_id}/zones.bin")])
+
+    def test_a_bundled_release_with_an_etag_is_refused(self):
+        root = self.make_root(bundles={NEW: "c35e8477a3dc888d4b280d759326968a"})
+        self.assert_refused(NEW, root, "bundled etag")
+
+    def test_the_active_release_is_refused(self):
+        self.assert_refused(self.ACTIVE, self.make_root(), "active release")
+
+    def test_the_bundled_rollback_release_is_refused(self):
+        self.assertEqual(upload_to_r2.ROLLBACK_RELEASE_ID, OLD)
+        self.assert_refused(OLD, self.make_root(), "rollback release")
+
+    def test_a_bundle_with_a_null_etag_is_not_refused(self):
+        self.assert_uploaded(NEW, self.make_root(bundles={NEW: None}))
+
+    def test_a_missing_wrangler_toml_or_active_line_is_not_a_refusal(self):
+        self.assert_uploaded(NEW, self.make_root(active=None))
+        root = self.make_root()
+        (root / "cloudflare/wrangler.toml").write_text('name = "astr-zones"\n', encoding="utf-8")
+        self.assert_uploaded(NEW, root)
+
+    def test_refusals_are_redacted(self):
+        with mock.patch.dict("os.environ", {"R2_ACCOUNT_ID": OLD}):
+            with self.assertRaises(UploadRefused) as caught:
+                upload_to_r2.refuse_existing_release(OLD, {}, root=self.make_root())
+        self.assertNotIn(OLD, str(caught.exception))
 
 
 class RunnerTest(RehearsalCase):
