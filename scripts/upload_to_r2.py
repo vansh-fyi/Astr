@@ -2,8 +2,23 @@
 """Upload a versioned zone release to Cloudflare R2 and verify it against its manifest.
 
 The release goes under its own key, releases/<id>/zones.bin, with its manifest
-at releases/<id>/manifest.json. No other key is written, so the previous
-release object stays where it is (D-14).
+at releases/<id>/manifest.json. No other key is written (D-14).
+
+A release id is single-use. An upload is not safe to repeat: replacing a stored
+object changes its etag, and the Worker then answers every lookup for that
+release with 503 release_mismatch. So the tool never replaces an object.
+
+Refused locally, before any request:
+    - a manifest that already records r2Etag;
+    - the bundled rollback release, legacy-unversioned;
+    - the id named by ACTIVE_RELEASE in cloudflare/wrangler.toml;
+    - an id whose cloudflare/releases/<id>/release.json has a non-null etag.
+
+Every write is conditional with If-None-Match '*': the single PUT of
+zones.bin, the multipart completion and the manifest PUT. If R2 answers 412
+because the key exists, the upload is refused (exit 2) and an unfinished
+multipart upload is aborted. To check a release that is already stored, use
+--verify-only, which only reads.
 
 Before anything is sent, the local file's size and SHA-256 must equal the
 manifest. After the upload, one HEAD checks the stored size and one streamed
@@ -26,11 +41,16 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sys
 
 MIB = 1024 * 1024
 DEFAULT_PART_MIB = 64
 SECRET_NAMES = ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "CLOUDFLARE_API_TOKEN")
+REPO_ROOT = Path(__file__).resolve().parents[1]
+# The Worker's bundled rollback release. Its object must never be replaced.
+ROLLBACK_RELEASE_ID = "legacy-unversioned"
+ACTIVE_RELEASE_LINE = re.compile(r'^[ \t]*ACTIVE_RELEASE[ \t]*=[ \t]*"([^"\n]*)"', re.MULTILINE)
 
 
 class UploadRefused(Exception):
@@ -111,14 +131,46 @@ def check_local(release_id, manifest, file_path):
     return binary_key
 
 
-def refuse_existing_release(release_id, manifest):
-    """Refuse, before anything is sent, a release that is already uploaded (D-14, CR-01).
+def active_release(root):
+    """ACTIVE_RELEASE from root/cloudflare/wrangler.toml, or None when the file or line is missing."""
+    try:
+        text = (Path(root) / "cloudflare" / "wrangler.toml").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    match = ACTIVE_RELEASE_LINE.search(text)
+    return match.group(1) if match else None
 
-    A release id is single-use: its object is never replaced.
+
+def bundled_etag(root, release_id):
+    """The etag in root/cloudflare/releases/<id>/release.json, or None when there is no bundle."""
+    path = Path(root) / "cloudflare" / "releases" / release_id / "release.json"
+    if not path.is_file():
+        return None
+    bundle = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(bundle, dict):
+        raise UploadRefused(f"cloudflare/releases/{release_id}/release.json is not a release bundle")
+    return bundle.get("etag")
+
+
+def refuse_existing_release(release_id, manifest, *, root=REPO_ROOT):
+    """Refuse, before anything is sent, a release that may already exist in R2 (D-14, CR-01).
+
+    A release id is single-use: its object is never replaced. Refused, in order:
+    a manifest that records r2Etag, the bundled rollback release, the id named by
+    ACTIVE_RELEASE in wrangler.toml, and an id whose Worker bundle has an etag.
     """
+    tail = "A release id is single-use; use --verify-only to check it."
     if manifest.get("r2Etag"):
-        raise UploadRefused(redact(f"Release {release_id} is already uploaded. A release id is single-use; "
-                                   "use --verify-only to check it."))
+        reason = f"Release {release_id} is already uploaded."
+    elif release_id == ROLLBACK_RELEASE_ID:
+        reason = f"{release_id} is the bundled rollback release."
+    elif release_id == active_release(root):
+        reason = f"{release_id} is the active release in wrangler.toml."
+    elif bundled_etag(root, release_id) is not None:
+        reason = f"{release_id} has a bundled etag in cloudflare/releases/{release_id}/release.json."
+    else:
+        return
+    raise UploadRefused(redact(f"{reason} {tail}"))
 
 
 def is_refused_write(error):
@@ -164,7 +216,8 @@ def r2_client(read_timeout=900):
     )
 
 
-def upload_release(s3, bucket, release_id, manifest, file_path, *, part_bytes=None, spend=lambda **_: None):
+def upload_release(s3, bucket, release_id, manifest, file_path, *, part_bytes=None, spend=lambda **_: None,
+                   root=REPO_ROOT):
     """Upload the verified local file to releases/<id>/zones.bin.
 
     `spend(classA=1)` is called before each Class A operation so a caller can
@@ -173,7 +226,7 @@ def upload_release(s3, bucket, release_id, manifest, file_path, *, part_bytes=No
     error raises UploadInterrupted. An unfinished multipart upload is aborted.
     """
     key = check_local(release_id, manifest, file_path)
-    refuse_existing_release(release_id, manifest)
+    refuse_existing_release(release_id, manifest, root=root)
     path = Path(file_path)
     metadata = {"sha256": manifest["sha256"], "release": release_id}
     upload_id = None
@@ -202,7 +255,7 @@ def upload_release(s3, bucket, release_id, manifest, file_path, *, part_bytes=No
                 number += 1
         spend(classA=1)
         response = s3.complete_multipart_upload(Bucket=bucket, Key=key, UploadId=upload_id,
-                                                MultipartUpload={"Parts": parts})
+                                                MultipartUpload={"Parts": parts}, IfNoneMatch="*")
         return {"key": key, "etag": str(response.get("ETag", "")).strip('"'), "parts": len(parts)}
     except UploadRefused:
         raise
@@ -231,12 +284,14 @@ def verify_release(s3, bucket, manifest, *, spend=lambda **_: None):
 
 
 def put_manifest(s3, bucket, release_id, manifest_bytes, *, spend=lambda **_: None):
-    """Store the manifest next to its release (one Class A)."""
+    """Store the manifest next to its release (one Class A, conditional: an existing manifest is refused)."""
     _, key = release_keys(release_id)
     spend(classA=1)
     try:
-        s3.put_object(Bucket=bucket, Key=key, Body=manifest_bytes, ContentType="application/json")
+        s3.put_object(Bucket=bucket, Key=key, Body=manifest_bytes, ContentType="application/json", IfNoneMatch="*")
     except Exception as error:
+        if is_refused_write(error):
+            raise existing_object_refusal(key) from None
         raise UploadInterrupted(f"Manifest upload interrupted: {type(error).__name__}: {redact(error)}") from None
     return key
 
