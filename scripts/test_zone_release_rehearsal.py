@@ -6,6 +6,7 @@ emulation answering from the local fixture releases) and the subprocess runner
 on the last compatible release.
 """
 
+import contextlib
 from hashlib import md5, sha256
 import io
 import json
@@ -16,6 +17,7 @@ import unittest
 from unittest import mock
 import uuid
 
+from botocore.exceptions import ClientError
 import h3
 import numpy as np
 
@@ -110,17 +112,28 @@ class FakeBody:
         self.closed = True
 
 
+def precondition_failed(operation):
+    """The answer R2 gives a conditional write (If-None-Match '*') on a key that exists."""
+    return ClientError({"Error": {"Code": "PreconditionFailed",
+                                  "Message": "At least one of the pre-conditions you specified did not hold"},
+                        "ResponseMetadata": {"HTTPStatusCode": 412}}, operation)
+
+
 class FakeS3:
     def __init__(self, fail_put=False, corrupt=False, fail_part=None):
         self.objects = {}
         self.calls = []
+        self.conditions = []
         self.fail_put = fail_put
         self.corrupt = corrupt
         self.fail_part = fail_part
 
-    def put_object(self, Bucket, Key, Body, **kwargs):
+    def put_object(self, Bucket, Key, Body, IfNoneMatch=None, **kwargs):
         self.calls.append(("put_object", Key))
+        self.conditions.append(("put_object", Key, IfNoneMatch))
         data = Body if isinstance(Body, bytes) else Body.read()
+        if IfNoneMatch == "*" and Key in self.objects:
+            raise precondition_failed("PutObject")
         if self.fail_put and Key.endswith("zones.bin"):
             raise ConnectionError("connection reset part-way")
         etag = md5(data).hexdigest()
@@ -314,6 +327,66 @@ class UploadTest(RehearsalCase):
     def test_secrets_are_redacted(self):
         with mock.patch.dict("os.environ", {"R2_SECRET_ACCESS_KEY": "s3cr3t-value"}):
             self.assertNotIn("s3cr3t-value", upload_to_r2.redact("error s3cr3t-value here"))
+
+    # CR-01 (D-14): a release id is single-use and an existing object is never replaced.
+
+    def run_main(self, s3, manifest_path, *extra):
+        """main() with the R2 client replaced by the fake; building a real client fails the test."""
+        err, out = io.StringIO(), io.StringIO()
+        with mock.patch.object(upload_to_r2, "r2_client", return_value=s3), \
+                mock.patch("boto3.client", side_effect=AssertionError("a real client was built")), \
+                mock.patch.dict("os.environ", {"R2_ACCOUNT_ID": "acct-0123456789"}), \
+                contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+            code = upload_to_r2.main(["--release-id", NEW, "--manifest", str(manifest_path),
+                                      "--file", str(self.paths.binary), *extra])
+        self.assertNotIn("acct-0123456789", err.getvalue() + out.getvalue())
+        return code, err.getvalue()
+
+    def uploaded_manifest(self):
+        manifest = self.manifest()
+        manifest["r2Etag"] = "c35e8477a3dc888d4b280d759326968a"
+        path = Path(self.tmp.name) / "uploaded-manifest.json"
+        write(path, manifest)
+        return manifest, path
+
+    def test_a_manifest_with_an_etag_is_refused_before_any_request(self):
+        manifest, path = self.uploaded_manifest()
+        s3 = FakeS3()
+        with self.assertRaisesRegex(UploadRefused, "single-use"):
+            upload_release(s3, "bucket", NEW, manifest, self.paths.binary)
+        self.assertEqual(s3.calls, [])
+        for extra in (["--part-mib", "0", "--confirm"], ["--confirm"], ["--dry-run"]):
+            code, err = self.run_main(s3, path, *extra)
+            self.assertEqual(code, 2)
+            self.assertIn("--verify-only", err)
+        self.assertEqual(s3.calls, [])
+
+    def test_a_fresh_release_uploads_with_one_conditional_put(self):
+        s3 = FakeS3()
+        upload_release(s3, "bucket", NEW, self.manifest(), self.paths.binary)
+        key = f"releases/{NEW}/zones.bin"
+        self.assertEqual(s3.conditions, [("put_object", key, "*")])
+        self.assertEqual(s3.objects[key][0], self.paths.binary.read_bytes())
+
+    def test_an_existing_object_is_refused_by_the_conditional_put_and_left_unchanged(self):
+        key = f"releases/{NEW}/zones.bin"
+        s3 = FakeS3()
+        s3.objects[key] = (b"live bytes", "live-etag")
+        with self.assertRaisesRegex(UploadRefused, "never replaced"):
+            upload_release(s3, "bucket", NEW, self.manifest(), self.paths.binary)
+        self.assertEqual(s3.conditions, [("put_object", key, "*")])
+        self.assertEqual(s3.objects[key], (b"live bytes", "live-etag"))
+
+    def test_main_refuses_an_existing_object_with_exit_code_2(self):
+        key = f"releases/{NEW}/zones.bin"
+        s3 = FakeS3()
+        s3.objects[key] = (b"live bytes", "live-etag")
+        code, err = self.run_main(s3, self.paths.manifest, "--part-mib", "0", "--confirm")
+        self.assertEqual(code, 2)
+        self.assertIn(key, err)
+        self.assertIn("single-use", err)
+        self.assertEqual(s3.calls, [("put_object", key)])
+        self.assertEqual(s3.objects[key], (b"live bytes", "live-etag"))
 
 
 class RunnerTest(RehearsalCase):

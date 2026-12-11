@@ -111,6 +111,39 @@ def check_local(release_id, manifest, file_path):
     return binary_key
 
 
+def refuse_existing_release(release_id, manifest):
+    """Refuse, before anything is sent, a release that is already uploaded (D-14, CR-01).
+
+    A release id is single-use: its object is never replaced.
+    """
+    if manifest.get("r2Etag"):
+        raise UploadRefused(redact(f"Release {release_id} is already uploaded. A release id is single-use; "
+                                   "use --verify-only to check it."))
+
+
+def is_refused_write(error):
+    """True when R2 refused a conditional write because the key already exists (HTTP 412)."""
+    try:
+        from botocore.exceptions import ClientError
+    except ImportError:
+        return False
+    if not isinstance(error, ClientError):
+        return False
+    response = getattr(error, "response", None)
+    if not isinstance(response, dict):
+        return False
+    details = response.get("Error")
+    metadata = response.get("ResponseMetadata")
+    code = details.get("Code") if isinstance(details, dict) else None
+    status = metadata.get("HTTPStatusCode") if isinstance(metadata, dict) else None
+    return code == "PreconditionFailed" or status == 412
+
+
+def existing_object_refusal(key):
+    return UploadRefused(redact(f"{key} already exists. An existing object is never replaced and a release id "
+                                "is single-use; use --verify-only to read it."))
+
+
 def r2_client(read_timeout=900):
     """S3 client for R2. Retries are off so every Class A and B operation is counted."""
     import boto3
@@ -135,10 +168,12 @@ def upload_release(s3, bucket, release_id, manifest, file_path, *, part_bytes=No
     """Upload the verified local file to releases/<id>/zones.bin.
 
     `spend(classA=1)` is called before each Class A operation so a caller can
-    stop at its cap. Any error raises UploadInterrupted; an unfinished
-    multipart upload is aborted.
+    stop at its cap. Every write is conditional (If-None-Match '*'), so an
+    existing object is refused with UploadRefused, never replaced. Any other
+    error raises UploadInterrupted. An unfinished multipart upload is aborted.
     """
     key = check_local(release_id, manifest, file_path)
+    refuse_existing_release(release_id, manifest)
     path = Path(file_path)
     metadata = {"sha256": manifest["sha256"], "release": release_id}
     upload_id = None
@@ -147,7 +182,8 @@ def upload_release(s3, bucket, release_id, manifest, file_path, *, part_bytes=No
             spend(classA=1)
             with path.open("rb") as body:
                 response = s3.put_object(Bucket=bucket, Key=key, Body=body, ContentLength=manifest["byteSize"],
-                                         ContentType="application/octet-stream", Metadata=metadata)
+                                         ContentType="application/octet-stream", Metadata=metadata,
+                                         IfNoneMatch="*")
             return {"key": key, "etag": str(response.get("ETag", "")).strip('"'), "parts": 0}
         spend(classA=1)
         upload_id = s3.create_multipart_upload(Bucket=bucket, Key=key, ContentType="application/octet-stream",
@@ -176,6 +212,8 @@ def upload_release(s3, bucket, release_id, manifest, file_path, *, part_bytes=No
                 s3.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=upload_id)
             except Exception:
                 pass
+        if is_refused_write(error):
+            raise existing_object_refusal(key) from None
         raise UploadInterrupted(f"Upload interrupted: {type(error).__name__}: {redact(error)}") from None
 
 
@@ -218,6 +256,8 @@ def main(argv=None):
 
     try:
         manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+        if not args.verify_only:
+            refuse_existing_release(args.release_id, manifest)
         part_bytes = args.part_mib * MIB if args.part_mib else None
         plan = plan_upload(manifest["byteSize"], part_bytes)
         binary_key, manifest_key = release_keys(args.release_id)
