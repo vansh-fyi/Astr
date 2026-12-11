@@ -85,6 +85,7 @@ The website has extensive pre-existing uncommitted documentation/component chang
 | Screen chrome from Phase 11 UAT: screen header 34 above / 21 below, title centred, header controls on the 21 margin; tab screens scroll their header away with an optional pinned strip; the shell clips pages 13 inside the nav bar | Owner direction during verify-work, implemented website-first | Confirmed by owner 2026-12-06 |
 | Twilight deferred | No validated distributable model selected; owner chose to defer | Confirmed by owner |
 | Interactive Sky Map in the current app | The owner approved bringing the map forward on 2026-12-08 | Implemented baseline; device and release qualification remain open |
+| zr-20261210-legacy-1 is the launch zone dataset | Owner accepted the live release with its published measured accuracy and limits; docs describe the live release only (UAT 2026-12-11) | Confirmed by owner |
 
 ## Evolution
 
