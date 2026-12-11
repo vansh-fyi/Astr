@@ -1,240 +1,115 @@
-# H3 Data Pipeline Scripts
+# Zone Data Pipeline Scripts
 
-This directory contains Python scripts for generating the production `zones.db` binary database used by the Astr app for light pollution data.
+This directory holds the scripts that build, validate and publish the Astr zone releases, plus other
+project tooling (catalogue, sky map and ephemeris scripts, which keep their own notes).
 
-## Overview
+The active zone release is `zr-20261210-legacy-1`, built from the VNL 2025 masked composite with the legacy
+ladder and the near-field field, live since 2026-12-10. What it is and how accurate it is:
+[docs/astr_zone_scale.md](../docs/astr_zone_scale.md). How it is served:
+[docs/runtime-contracts.md](../docs/runtime-contracts.md#zone-failure-semantics). How a release is uploaded,
+activated and rolled back: [docs/cloudflare_d1_setup.md](../docs/cloudflare_d1_setup.md) (the R2 release
+guide; the file name is kept for links).
 
-The ETL (Extract, Transform, Load) pipeline downloads NASA VIIRS nighttime lights data and converts it to H3-indexed light pollution zones.
+## Setup
 
-**Data Flow:**
-1. Download NASA VNP46A2 tiles (Black Marble nighttime lights) → HDF5 format
-2. Extract radiance values from HDF5 grids
-3. Convert pixel coordinates (lat/lon) → H3 Resolution 8 indices
-4. Calculate Bortle class and SQM values from radiance
-5. Write binary `zones.db` with sorted H3 indices for binary search
-
-## Scripts
-
-### `generate_h3_db_v2.py` ⭐ RECOMMENDED
-**Purpose**: Full production ETL pipeline for generating zones.db from NASA VIIRS data with **correct MODIS sinusoidal projection handling**.
-
-> [!IMPORTANT]
-> This version fixes a critical bug in v1 where tile coordinates were incorrectly calculated using simple equirectangular math instead of proper MODIS sinusoidal projection. Use this version for production data generation.
-
-**Requirements**:
 ```bash
-pip install -r requirements.txt
+python3 -m venv scripts/.venv
+scripts/.venv/bin/pip install -r scripts/requirements.txt
 ```
 
-**Setup**:
-1. Create NASA Earthdata account: https://urs.earthdata.nasa.gov/users/new
-2. Get App Key from LAADS DAAC: https://ladsweb.modaps.eosdis.nasa.gov/profile/
-3. Add to `backend/.env`:
-   ```
-   NASA_EARTHDATA_APP_KEY=your_app_key_here
-   ```
+`requirements.txt` still lists the older ETL's dependencies. The zone pipeline also imports `rasterio`,
+`scipy` and, for the R2 upload, `boto3`, which are installed in the existing `scripts/.venv` but not pinned in
+that file **(unverified: no pinned list for the zone pipeline yet)**.
 
-**Usage**:
+Run every command below from the repository root with `scripts/.venv/bin/python`. Large inputs and
+outputs live in the gitignored `data/zones/`; the evidence each stage writes is committed under
+`docs/data/zones/`.
+
+## Zone release pipeline
+
+The stages run in this order. Each one reads the committed output of the stages before it. Several
+(`calibrate_zones.py natural` and `profiles`, `zone_fallback_evaluation.py`, `validate_zones_db.py`) have a
+`--check` mode that rebuilds the output and compares it with the committed one. Stages marked **network** make
+capped requests to public services; stages marked **production** reach the Cloudflare account and run only
+with the owner's approval of their budget (`docs/data/zones/free-tier-budget.json`).
+
+| # | Command | Writes |
+|---|---|---|
+| 1 | `scripts/zone_ground/acquire.py` (**network**) | Globe at Night CSV files and `acquisition.json` in `data/zones/ground/raw/` |
+| 2 | `scripts/zone_ground/freeze.py` (`--verify` to re-check) | `docs/data/zones/ground-snapshot.json`, `ground-readings.csv` (filtered, attributed and hashed) |
+| 3 | `scripts/zone_ground/natural_inputs.py acquire` (**network**, `--max-requests` cap) | F10.7 and archived CAMS aerosol inputs for each reading |
+| 4 | `scripts/zone_ground/natural_inputs.py table` | `docs/data/zones/natural-inputs.json`, `ground-inputs.csv` |
+| 5 | `scripts/calibrate_zones.py natural` | `ground-treated.csv`, `reference-atmosphere.json` |
+| 6 | `scripts/calibrate_zones.py feasibility` | `feasibility.json` (bands that can and cannot be validated) |
+| 7 | `scripts/calibrate_zones.py baseline` | `legacy-baseline.json` (the shipped release on the ground stations) |
+| 8 | `scripts/calibrate_zones.py prepare-raster --source-sha256 <gz SHA-256> --determinism` | Tiled raster and receipt in `data/zones/`, converted twice and required identical |
+| 9 | `scripts/calibrate_zones.py input-audit` | `vnl-input-audit.json` (grid and pixel census of the registered inputs) |
+| 10 | `scripts/calibrate_zones.py validate-prereg` | Nothing; refuses an uncommitted or inconsistent `preregistration.json` |
+| 11 | `scripts/calibrate_zones.py profiles` | Station radiance profiles in `data/zones/` |
+| 12 | `scripts/calibrate_zones.py candidate` | `calibration-report.json`, `comparator-benchmark.json` (held-out result and adoption verdict) |
+| 13 | `scripts/zone_fallback_evaluation.py` | `fallback-nearfield-evaluation.json` (the release field's measured limits and step decomposition) |
+| 14 | `scripts/build_zone_release.py pilot --workers 4` | `build-pilot.json` (must be pilot-passed) |
+| 15 | `scripts/build_zone_release.py build --release-id <id> --workers 6` (`resume` continues from kept shards) | `data/zones/releases/<id>/zones.bin`, `docs/data/zones/releases/<id>.json`, the verified-dark list, `cloudflare/releases/<id>/` |
+| 16 | `scripts/test_zone_release.py --release data/zones/releases/<id>/zones.bin` | Nothing; exit 0 only when every release check passes |
+| 17 | `scripts/validate_zones_db.py --release <path>=<manifest> --run-parity` | `recheck-25.json` (the 25 reference places and formula parity) |
+| 18 | `scripts/zone_release_compare.py` `sample`, `compare`, `verify-object`, `record` (**production**) | `d1-r2-comparison.json` (the 14-12 equivalence check of the two backends) |
+| 19 | `scripts/upload_to_r2.py --release-id <id> --manifest <manifest> --file <zones.bin>` (**production**) | `releases/<id>/zones.bin` and `manifest.json` in R2, verified by size and full SHA-256 |
+| 20 | `scripts/zone_release_rehearsal.py --release-id <id> --previous-id <previous>` (**production**) | `rehearsal.json`; flips forward, back and forward, then commits `ACTIVE_RELEASE` |
+| 21 | `scripts/zone_release_compare.py retire --spot` (**production**, 10 lookups) | `d1-retirement.json` lookups (the 14-18 post-retirement check) |
+
+The production stages take `--dry-run` (sends nothing) and need `--confirm` to send anything.
+
+**The VNL input is selected by its registered hash, never by a file name.** `scripts/zone_profiles.py`
+holds the registry (`VNL_SOURCES`); the active release's input is the 2025 masked composite with gz SHA-256
+`55cdc85dab51a26b2806071c2efee49314d1d8bb235581df2b0a03574c95e3ab`. The builder and the evaluation read the
+hash from the committed calibration report, so a stage cannot silently run on another raster.
+
+**What does not run any more.** Steps 1 to 13 ran once for this release; the preregistration (version 2,
+commit `99b4385`) froze the protocol before step 12. Steps F1 and F5 of the decomposition in step 13 were
+not run (owner decision 2026-12-10, see `docs/astr_zone_scale.md` section 7.5).
+
+### Tests
+
 ```bash
-# Install dependencies (including pyproj for projection math)
-pip install -r scripts/requirements.txt
-
-# Run the pipeline (processes in batches, restart to continue)
-python3 scripts/generate_h3_db_v2.py
+scripts/.venv/bin/python scripts/test_astr_zone.py              # zone ladder vectors (formula parity)
+scripts/.venv/bin/python scripts/test_zone_ground.py
+scripts/.venv/bin/python scripts/test_calibrate_zones.py
+scripts/.venv/bin/python scripts/test_zone_fallback_evaluation.py
+scripts/.venv/bin/python scripts/test_zone_legacy_recipe.py
+scripts/.venv/bin/python scripts/test_build_zone_release.py
+scripts/.venv/bin/python scripts/test_zone_release.py
+scripts/.venv/bin/python scripts/test_validate_zones_db.py
+scripts/.venv/bin/python scripts/test_zone_release_compare.py
+scripts/.venv/bin/python scripts/test_zone_release_rehearsal.py
+scripts/.venv/bin/python scripts/test_zone_docs_consistency.py  # docs agree with the release artifacts
 ```
 
-**Key Improvement**: Uses `pyproj` library to properly transform from MODIS sinusoidal projection (meters) to WGS84 lat/lon before calculating H3 indices. The validation step at startup confirms projection accuracy for major cities.
+They run on local fixtures and fakes, with no production call.
 
-**Output**:
-- Downloads HDF5 files to `NASA_VIIRS/` directory (gitignored)
-- Generates `data/zones/zones.db` binary database
-- Prints SHA-256 hash for updating `BinaryReaderService.expectedZonesDbHash`
+## Release format
 
----
+Releases are ASTR binaries: a 16-byte header (`ASTR`, version, record count) and 20-byte records sorted by
+H3 index. Only cells in zone 2 or above are stored.
 
-### `generate_h3_db.py` ⚠️ DEPRECATED
-**Purpose**: Original ETL pipeline with **incorrect tile coordinate calculation**.
+- **ASTR v2** (`zr-20261210-legacy-1`): `h3:u64, zone:u8, radiance:f32, r:f32, reserved:3`, little-endian,
+  1,024 records per block. Defined in `docs/data/zones/schema-2-contract.json` (`astrV2`) and implemented in
+  `scripts/zone_release_format.py`.
+- **ASTR v1** (`legacy-unversioned`, still the offline `/download`): `h3:u64, zone:u8, radiance:f32, sqm:f32,
+  pad:3`.
 
-> [!CAUTION]  
-> This script has a bug where it assumes a simple 10° equirectangular grid instead of the MODIS sinusoidal projection. H3 indices generated are for wrong coordinates. Use `generate_h3_db_v2.py` instead.
+## Historical scripts
 
-**Tile Coverage**:
-MODIS sinusoidal grid tiles cover ~10° × ~10° regions:
-- Horizontal (h): 0-35 (West to East, 36 tiles)
-- Vertical (v): 0-17 (North to South, 18 tiles)
-- Example: h24v06 covers northern India/Nepal region
+- `apply_skyglow.py` and `generate_zones_vnl.py` built the previous release, `legacy-unversioned`, with the
+  legacy radiance thresholds and a maximum-per-cell accumulator. They no longer build releases; see
+  [docs/skyglow_propagation.md](../docs/skyglow_propagation.md#historical-the-legacy-pipeline-legacy-unversioned).
+  `apply_skyglow.py` still defaults to the original 0.12 scatter fraction; production used 0.06.
+- The D1 export and import tooling was removed when D1 was retired from the Worker on 2026-12-11
+  (`docs/data/zones/d1-retirement.json`).
+- The earlier NASA VNP46A2 (Black Marble) tile pipeline and its placeholder generator are no longer in this
+  directory; they are in git history only.
 
-Find your region: https://modis-land.gsfc.nasa.gov/MODLAND_grid.html
+## Security notes
 
-
----
-
-### `generate_placeholder_zones_db.py`
-**Purpose**: Generate a minimal test zones.db with 10 sample H3 indices for development/testing.
-
-**Usage**:
-```bash
-python3 scripts/generate_placeholder_zones_db.py
-```
-
-**Output**:
-- `data/zones/zones.db` (216 bytes: 16-byte header + 10 × 20-byte records)
-- Prints SHA-256 hash
-- Contains sample data covering Bortle classes 1-9
-
-**Use Case**: Development and testing without downloading full NASA dataset.
-
----
-
-## Binary Format Specification
-
-### zones.db Structure (Story 1.3 Architecture)
-
-**Header (16 bytes):**
-```
-Offset 0-3:   Magic "ASTR" (4 bytes ASCII)
-Offset 4-7:   Version = 1 (uint32 little-endian)
-Offset 8-15:  Record Count (uint64 little-endian)
-```
-
-**Records (20 bytes each, sorted by H3 index):**
-```
-Offset 0-7:   H3 Index (uint64 little-endian)
-Offset 8:     Bortle Class 1-9 (uint8)
-Offset 9-12:  Light Pollution Ratio (float32 little-endian, 0-10 scale)
-Offset 13-16: SQM value (float32 little-endian, mag/arcsec²)
-Offset 17-19: Reserved (3 bytes, zeros)
-```
-
-**Rationale**: Records include H3 index to enable O(log n) binary search for sparse spatial data. See Story 1.3 architecture fix documentation for details.
-
-**Example**:
-For 4 million H3 cells:
-- File size: 16 + (4M × 20) = ~80 MB
-- Lookup time: ~22 binary search iterations = ~100μs
-- Meets NFR-01 performance requirement (< 100ms)
-
----
-
-## Data Sources
-
-**NASA VNP46A2 (VIIRS Black Marble):**
-- **Source**: Suomi NPP satellite Day/Night Band (DNB)
-- **Resolution**: 500m pixels
-- **Coverage**: Global, daily
-- **Format**: HDF5 tiles (MODIS sinusoidal grid)
-- **Key Dataset**: `DNB_BRDF-Corrected_NTL` (radiance in nW/cm²/sr)
-- **Documentation**: https://viirsland.gsfc.nasa.gov/Products/NASA/BlackMarble.html
-
-**H3 Spatial Indexing:**
-- **System**: Uber H3 hexagonal hierarchical spatial index
-- **Resolution**: 8 (~0.7 km² per hexagon)
-- **Documentation**: https://h3geo.org/
-
----
-
-## Conversion Formulas
-
-### Radiance → MPSAS (Magnitudes Per Square Arcsecond)
-```python
-# Placeholder approximation (needs calibration with scientific literature)
-if radiance <= 0:
-    mpsas = 22.0  # Pristine dark sky
-else:
-    mpsas = 22.0 - 2.5 * log10(radiance + 1)
-```
-
-**Note**: This formula is a rough approximation for MVP. Production should use calibrated conversion from scientific papers (e.g., Falchi et al. 2016).
-
-### MPSAS → Bortle Scale
-```python
-if mpsas >= 21.69: return 1  # Excellent dark sky
-elif mpsas >= 21.50: return 2
-elif mpsas >= 21.30: return 3
-elif mpsas >= 20.49: return 4
-elif mpsas >= 19.10: return 5
-elif mpsas >= 18.50: return 6
-elif mpsas >= 18.00: return 7
-elif mpsas >= 16.50: return 8
-else: return 9  # Inner-city sky
-```
-
-Source: International Dark-Sky Association (IDA) Bortle Scale
-
----
-
-## Troubleshooting
-
-### Authentication Errors
-**Problem**: `Auth Check Failed: HTTP 401`
-
-**Solution**:
-1. Verify NASA Earthdata account is active
-2. Generate new App Key at https://ladsweb.modaps.eosdis.nasa.gov/profile/
-3. Check `backend/.env` has correct `NASA_EARTHDATA_APP_KEY`
-4. Ensure no extra whitespace in the key value
-
-### No Files Found
-**Problem**: `No files found for tile h24v06`
-
-**Solution**:
-1. Check tile identifier is correct (use MODIS grid map)
-2. Verify target date has available data (VNP46A2 starts from 2012)
-3. Try different day of year (some days may have gaps)
-
-### HDF5 Structure Errors
-**Problem**: `DNB_BRDF-Corrected_NTL dataset not found`
-
-**Solution**:
-1. Check HDF5 file structure manually: `h5dump -n <file.h5>`
-2. Verify file is VNP46A2 product (not VNP46A1 or other variant)
-3. File may be corrupted - re-download
-
-### Memory Issues
-**Problem**: Script crashes with memory error on large tiles
-
-**Solution**:
-1. Process tiles one at a time (modify script to iterate)
-2. Use chunked reading for HDF5 (update `process_tile()`)
-3. Increase system swap space
-
----
-
-## Performance Notes
-
-**Processing Time** (approximate):
-- Single 1200×1200 tile: ~2-5 minutes
-- 10 global tiles: ~30-60 minutes
-- Full global dataset: Several hours (not recommended for MVP)
-
-**Disk Space**:
-- Single HDF5 tile: ~50-100 MB
-- 10 tiles: ~500 MB - 1 GB
-- zones.db output: ~80 MB for 4M H3 cells
-
-**Optimization Tips**:
-- Start with 1-2 test tiles
-- Use recent dates (better data quality)
-- Consider monthly composites instead of daily for cleaner data
-
----
-
-## References
-
-- **Architecture**: `_bmad-output/project-planning-artifacts/architecture.md`
-- **Story 1.3**: Binary format and ZoneDataService implementation
-- **Story 1.6**: This ETL pipeline implementation
-- **Epic 1 Retrospective**: `_bmad-output/implementation-artifacts/epic-1-retro-2025-12-27.md`
-
----
-
-## Security Notes
-
-**Credentials**:
-- NEVER commit `backend/.env` to git (already gitignored)
-- NEVER hardcode App Keys in scripts
-- Rotate keys if accidentally exposed
-
-**Data Validation**:
-- zones.db integrity verified via SHA-256 hash on app startup
-- Hash must be updated in `BinaryReaderService.expectedZonesDbHash` after regeneration
+- Credentials come from the environment only (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
+  Wrangler's login) and are redacted from every error. Never commit them.
+- Never commit `data/zones/` (rasters, release binaries, shards); it is gitignored.

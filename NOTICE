@@ -12,13 +12,58 @@ data. See docs/catalogue-spec.md and docs/catalogue-d0-report.md (owner decision
 Data and services in use today
 --------------------------------------------------------------------------------
 
-VIIRS Nighttime Lights (VNL) v2 annual composite, 2024
+VIIRS Nighttime Lights (VNL) v2 annual composite, 2025
   Earth Observation Group, Payne Institute for Public Policy, Colorado School of Mines.
   https://eogdata.mines.edu/products/vnl/
-  Used to derive the Astr zone data. EOG publishes many VNL products under CC BY 4.0; the exact licence of
-  the product used here is to be confirmed against EOG's licence document.
+  File VNL_npp_2025_global_vcmslcfg_v2_c202604011200.average_masked.dat.tif.gz (340,942,192 bytes, SHA-256
+  55cdc85dab51a26b2806071c2efee49314d1d8bb235581df2b0a03574c95e3ab). Used to derive the active Astr zone
+  release, zr-20261210-legacy-1 (docs/data/zones/releases/zr-20261210-legacy-1.json). The previous release,
+  legacy-unversioned, still served as the installed apps' offline download and kept as the rollback target,
+  was derived from an earlier VNL v2 annual composite named in its own manifest
+  (docs/data/zones/releases/legacy-unversioned.json). The raster itself is not redistributed.
+  EOG publishes many VNL products under CC BY 4.0; the exact licence of the product used here is to be
+  confirmed against EOG's licence document.
   Cite: Elvidge, C.D., Zhizhin, M., Ghosh, T., Hsu, F.-C., Taneja, J. (2021). Annual time series of global
   VIIRS nighttime lights derived from monthly averages: 2012 to 2019. Remote Sensing 13(5), 922.
+
+Zone calibration and validation data (Phase 14)
+  The zone release was validated against ground readings; the files below are committed under
+  docs/data/zones/. Each source's licence was checked as recorded in ground-snapshot.json and
+  natural-inputs.json (registry ids in brackets).
+
+  Globe at Night [globe-at-night-sqm]
+    Globe at Night, NSF NOIRLab, CC BY 4.0. Astr filtered the published observations.
+    Sky Quality Meter readings from the published GaN2023.csv, GaN2024.csv and GaN2025.csv files,
+    https://globeatnight.org/maps-data/ ("Globe at Night data is made available under a Creative Commons
+    Attribution 4.0 International License", checked 2026-12-09). Licence:
+    https://creativecommons.org/licenses/by/4.0/
+    Changes: Astr kept readings from 2023-01-01 to 2025-06-30 with the Sun at or below -18.5 degrees, the
+    Moon at or below -1 degree and a clear sky, removed invalid coordinates and duplicates, and added a
+    natural-sky treatment and an aerosol screen (ground-readings.csv, ground-inputs.csv, ground-treated.csv).
+
+  Penticton 10.7 cm solar flux (F10.7) [penticton-f107]
+    Daily observed flux from Space Weather Canada,
+    https://www.spaceweather.gc.ca/solar_flux_data/daily_flux_values/fluxtable.txt, used for the
+    provisional natural-sky solar term. Licence as registered: Open Government Licence – Canada,
+    https://open.canada.ca/en/open-government-licence-canada, checked at
+    https://donnees-data.asc-csa.gc.ca/dataset/cfd2331e-6d68-41c0-9cf2-f2e9c4d68eb7
+    Contains information licensed under the Open Government Licence – Canada.
+
+  CAMS aerosol optical depth via Open-Meteo [cams_global]
+    Archived aerosol optical depth at 550 nm from the Copernicus Atmosphere Monitoring Service (CAMS)
+    global product, delivered by Open-Meteo.com under CC BY 4.0, used for the clean-air screen (AOD550 at
+    most 0.05). Attribution requirement as registered: "All users of Open-Meteo data must provide a clear
+    attribution to CAMS ENSEMBLE data provider as well as a reference to Open-Meteo."
+    https://open-meteo.com/en/docs/air-quality-api#citation
+
+  TESS-W photometer network
+    Comparison only, not included: no in-window TESS-W file with verified file-level licensing and
+    matching station metadata was established for the snapshot (ground-snapshot.json sourceDecision).
+
+  Comparison references, never fitted and never redistributed
+    Falchi et al. (2016), The new world atlas of artificial night sky brightness (CC BY-NC 4.0), and the
+    Lorenz light pollution atlas. Natural-sky constants are cited from Kyba et al. (2015), Krisciunas et al.
+    (2007) and Alarcon et al. (2021); see docs/astr_zone_scale.md section 7.
 
 Weather data
   Weather data by Open-Meteo.com, licensed CC BY 4.0. https://open-meteo.com/
@@ -181,8 +226,8 @@ Planned data sources (not yet shipped)
 
 JPL Small-Body Database, Minor Planet Center orbits, CelesTrak GP data,
 Gaia DR3 (CC BY-NC 3.0 IGO; strictly non-commercial use with attribution), Hipparcos/Tycho-2,
-OpenNGC (CC BY-SA 4.0), HyperLEDA, SIMBAD, NED,
-Globe at Night (CC BY 4.0). Each will be listed here with its licence when it is first included.
+OpenNGC (CC BY-SA 4.0), HyperLEDA, SIMBAD, NED. Each will be listed here with its licence when it is
+first included. (Globe at Night is in use for zone calibration since Phase 14; see above.)
 
 Gaia terms checked 2026-10-10: https://www.cosmos.esa.int/web/gaia-users/license
 and https://www.cosmos.esa.int/web/esdc/terms-and-conditions. Preserve the non-commercial
