@@ -32,6 +32,14 @@ PIPELINE = ROOT / "scripts/README.md"
 # Removed by plan 14-18 (D1 retirement). The current-system documents must not name them.
 RETIRED_TOOLING = ("export_zones_to_sql.py", "setup_d1.sh", "LEGACY_BACKEND", "toSigned64")
 
+# Owner direction 2026-12-11 (G-14-2): the zone reference documents state what is live and how it
+# is calculated, not how the release came about. Case-insensitive substrings, shared with the
+# website's check (website/scripts/check-docs.mjs JOURNEY_MARKERS plus "previous release").
+JOURNEY_MARKERS = ("preregistration", "not adopted", "adoption", "ten-zone", "calibrated chain",
+                   "calibrated kernel", "calibrated candidate", "historical", "supersede", "2026-06-14",
+                   "D-04", "held-out", "phase 14", "previous release")
+DOCUMENTS_WITHOUT_JOURNEY = (ZONE_SPEC,)
+
 
 def read(path):
     return path.read_text(encoding="utf-8")
@@ -122,7 +130,9 @@ class ManifestIdentityTest(unittest.TestCase):
             with self.subTest(field=field):
                 self.assertIn(value, text)
 
-    def test_zone_spec_names_the_source_model_and_preregistration(self):
+    def test_zone_spec_names_the_source_model_and_scale(self):
+        # Owner direction 2026-12-11 (G-14-2): the specification describes the live release only,
+        # so it no longer names the preregistration commit. The release guide still does (above).
         text = read(ZONE_SPEC)
         m = self.manifest
         for field, value in {
@@ -130,8 +140,40 @@ class ManifestIdentityTest(unittest.TestCase):
             "sources.vnl.year": str(m["sources"]["vnl"]["year"]),
             "modelVersion": m["modelVersion"],
             "zoneScale.id": m["zoneScale"]["id"],
-            "preregistrationCommit": m["calibration"]["preregistrationCommit"],
         }.items():
+            with self.subTest(field=field):
+                self.assertIn(value, text)
+
+    def test_zone_spec_states_the_measured_accuracy(self):
+        """The accuracy figures come from the evaluation file the manifest names by hash."""
+        path = EVIDENCE / "fallback-nearfield-evaluation.json"
+        self.assertEqual(sha256(path.read_bytes()).hexdigest(),
+                         self.manifest["calibration"]["fallbackEvaluationSha256"])
+        limits = load(path)["measuredLimits"]
+        interval = limits["interval95"]
+
+        def pct(value):
+            return f"{value * 100:.1f}%"
+
+        expected = {
+            "bias": f"{limits['bias']:+.3f}",
+            "mae": f"{limits['mae']:.3f}",
+            "rmse": f"{limits['rmse']:.3f}",
+            "exact": pct(limits["exact"]),
+            "withinOne": pct(limits["withinOne"]),
+            "n": f"{limits['n']} stations",
+            "nGroups": f"{limits['nGroups']} groups",
+            "bias interval": f"{interval['bias'][0]:+.3f} to {interval['bias'][1]:+.3f}",
+            "mae interval": f"{interval['mae'][0]:.3f} to {interval['mae'][1]:.3f}",
+            "rmse interval": f"{interval['rmse'][0]:.3f} to {interval['rmse'][1]:.3f}",
+            "exact interval": f"{pct(interval['exact'][0])} to {pct(interval['exact'][1])}",
+            "withinOne interval": f"{pct(interval['withinOne'][0])} to {pct(interval['withinOne'][1])}",
+        }
+        for band in limits["notValidatedBands"]:
+            low, high = band.split("-")
+            expected[f"band {band}"] = f"zones {low} to {high}"
+        text = read(ZONE_SPEC)
+        for field, value in expected.items():
             with self.subTest(field=field):
                 self.assertIn(value, text)
 
@@ -258,6 +300,24 @@ class RetiredBackendTest(unittest.TestCase):
         for step, version in load(EVIDENCE / "rehearsal.json")["workerVersions"].items():
             with self.subTest(step=step):
                 self.assertIn(version, text)
+
+
+class JourneyMarkerTest(unittest.TestCase):
+    """The reference documents describe the live release, not the history behind it."""
+
+    def test_reference_documents_contain_no_journey_marker(self):
+        for path in DOCUMENTS_WITHOUT_JOURNEY:
+            text = read(path).lower()
+            for marker in JOURNEY_MARKERS:
+                with self.subTest(path=path.name, marker=marker):
+                    self.assertNotIn(marker.lower(), text)
+
+    def test_reference_documents_do_not_name_the_rollback_release(self):
+        rollback = load(EVIDENCE / "releases/legacy-unversioned.json")["releaseId"]
+        self.assertNotEqual(rollback, active_release_id())
+        for path in DOCUMENTS_WITHOUT_JOURNEY:
+            with self.subTest(path=path.name):
+                self.assertNotIn(rollback, read(path))
 
 
 class PipelineNotesTest(unittest.TestCase):
