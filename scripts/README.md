@@ -49,11 +49,11 @@ with the owner's approval of their budget (`docs/data/zones/free-tier-budget.jso
 | 12 | `scripts/calibrate_zones.py candidate` | `calibration-report.json`, `comparator-benchmark.json` (held-out result and adoption verdict) |
 | 13 | `scripts/zone_fallback_evaluation.py` | `fallback-nearfield-evaluation.json` (the release field's measured limits and step decomposition) |
 | 14 | `scripts/build_zone_release.py pilot --workers 4` | `build-pilot.json` (must be pilot-passed) |
-| 15 | `scripts/build_zone_release.py build --release-id <id> --workers 6` (`resume` continues from kept shards) | `data/zones/releases/<id>/zones.bin`, `docs/data/zones/releases/<id>.json`, the verified-dark list, `cloudflare/releases/<id>/` |
+| 15 | `scripts/build_zone_release.py build --release-id <id> --workers 6` (`resume` continues from kept shards; the id is single-use and an existing release is refused) | `data/zones/releases/<id>/zones.bin`, `docs/data/zones/releases/<id>.json`, the verified-dark list, `cloudflare/releases/<id>/` |
 | 16 | `scripts/test_zone_release.py --release data/zones/releases/<id>/zones.bin` | Nothing; exit 0 only when every release check passes |
 | 17 | `scripts/validate_zones_db.py --release <path>=<manifest> --run-parity` | `recheck-25.json` (the 25 reference places and formula parity) |
 | 18 | `scripts/zone_release_compare.py` `sample`, `compare`, `verify-object`, `record` (**production**) | `d1-r2-comparison.json` (the 14-12 equivalence check of the two backends) |
-| 19 | `scripts/upload_to_r2.py --release-id <id> --manifest <manifest> --file <zones.bin>` (**production**) | `releases/<id>/zones.bin` and `manifest.json` in R2, verified by size and full SHA-256 |
+| 19 | `scripts/upload_to_r2.py --release-id <id> --manifest <manifest> --file <zones.bin>` (**production**; the id is single-use: an uploaded, bundled, active or `legacy-unversioned` release is refused and every write is conditional, so check an existing one with `--verify-only`) | `releases/<id>/zones.bin` and `manifest.json` in R2, verified by size and full SHA-256 |
 | 20 | `scripts/zone_release_rehearsal.py --release-id <id> --previous-id <previous>` (**production**) | `rehearsal.json`; flips forward, back and forward, then commits `ACTIVE_RELEASE` |
 | 21 | `scripts/zone_release_compare.py retire --spot` (**production**, 10 lookups) | `d1-retirement.json` lookups (the 14-18 post-retirement check) |
 

@@ -87,7 +87,10 @@ scripts/.venv/bin/python scripts/build_zone_release.py pilot --workers 4
 scripts/.venv/bin/python scripts/build_zone_release.py build --release-id zr-YYYYMMDD-legacy-N --workers 6
 ```
 
-Release ids follow `^zr-[0-9]{8}-(cal|legacy)-[1-9][0-9]*$`. A successful build writes:
+Release ids follow `^zr-[0-9]{8}-(cal|legacy)-[1-9][0-9]*$`. A release id is single-use: build and resume
+refuse an id whose release directory, bundle, manifest or verified-dark list already exists, before any
+tile work, and publish refuses it again before it writes anything. `legacy-unversioned` is never a build
+target. A successful build writes:
 
 - the binary `data/zones/releases/<id>/zones.bin` (gitignored, never committed);
 - the manifest `docs/data/zones/releases/<id>.json` and the verified-dark list;
@@ -118,9 +121,16 @@ scripts/.venv/bin/python scripts/upload_to_r2.py --release-id <id> \
 The script refuses a file whose size or SHA-256 differs from the manifest. It uploads
 `releases/<id>/zones.bin`, verifies the stored object by one HEAD (size) and one etag-pinned streamed read
 (full SHA-256), and only then stores the manifest, with the verified etag as `r2Etag`, at
-`releases/<id>/manifest.json`. No other key is written. `--verify-only --confirm` repeats the verification
-without uploading. The script defaults to 64 MiB multipart parts (one Class A per part plus two);
-`--part-mib 0` sends one PUT, as the rehearsal runner does: the `zr-20261210-legacy-1` upload cost 2 Class A in
+`releases/<id>/manifest.json`.
+
+A release id is single-use. Before any request the script refuses an id whose manifest already has an
+`r2Etag`, whose bundle `release.json` already has an etag, that `ACTIVE_RELEASE` names, or that is
+`legacy-unversioned`. Every write is conditional: the single PUT, the multipart completion and the
+manifest PUT send `If-None-Match: *`, so R2 never replaces an existing object. An existing release is
+checked with `--verify-only --confirm`, which repeats the verification without uploading; it is never
+uploaded again.
+
+The script defaults to 64 MiB multipart parts (one Class A per part plus two); `--part-mib 0` sends one PUT, as the rehearsal runner does: the `zr-20261210-legacy-1` upload cost 2 Class A in
 total.
 
 ## 5. Bundle and register
