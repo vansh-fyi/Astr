@@ -269,7 +269,7 @@ Plans:
 **Existing-plan mapping:** B3/B4 scientific and dataset-release acceptance
 **Depends on:** Phases 10 and 11; atmospheric conventions from Phase 13 accounted for before accepting calibration
 **Requirements:** ZREL-01, ZREL-02, ZREL-03, ZREL-04
-**Plans:** 31/32 plans executed in 21 waves (gap plans 14-27 to 14-32 added 2026-12-11 for UAT gaps G-14-2 and G-14-3: zone docs describe the live release only, the launch decision is recorded, and the release tooling refuses to overwrite a release; planned 2026-12-09; gap plans 14-21 to 14-26 added 2026-12-09 for the owner's switch to the VNL 2025 input and the near-field term; 14-25, 14-26, 14-15, 14-19 and 14-20 revised 2026-12-10 when the owner dropped the 2024 raster; 14-15 resumes at its Task 2 gate after them; owner checkpoints in 14-01, 14-02, 14-04, 14-06, 14-12, 14-13, 14-15, 14-17, 14-18 and 14-22)
+**Plans:** 32/32 plans executed in 21 waves (gap plans 14-27 to 14-32 added 2026-12-11 for UAT gaps G-14-2 and G-14-3: zone docs describe the live release only, the launch decision is recorded, and the release tooling refuses to overwrite a release; planned 2026-12-09; gap plans 14-21 to 14-26 added 2026-12-09 for the owner's switch to the VNL 2025 input and the near-field term; 14-25, 14-26, 14-15, 14-19 and 14-20 revised 2026-12-10 when the owner dropped the 2024 raster; 14-15 resumes at its Task 2 gate after them; owner checkpoints in 14-01, 14-02, 14-04, 14-06, 14-12, 14-13, 14-15, 14-17, 14-18 and 14-22)
 
 Plans:
 **Wave 1**
@@ -344,7 +344,7 @@ Plans:
 - [x] 14-31-PLAN.md — Gap G-14-2: website /light-pollution rewritten with the 25-places table (zone-places-25.json); history tables and old data files removed; full website sequence (ZREL-01..04)
 
 **Wave 21** *(blocked on Wave 20 completion)*
-- [ ] 14-32-PLAN.md — Gap G-14-2: zone spec, skyglow doc and runtime contract mirrors rewritten; docs consistency test on the new contract (ZREL-01..04)
+- [x] 14-32-PLAN.md — Gap G-14-2: zone spec, skyglow doc and runtime contract mirrors rewritten; docs consistency test on the new contract (ZREL-01..04)
 
 **Success criteria:**
 

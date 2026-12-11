@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 14
 current_phase_name: Rebuilt and validated zone release
-current_plan: 6
+current_plan: 7
 status: executing
-stopped_at: Completed 14-31-PLAN.md
-last_updated: "2026-12-11T18:27:41.161Z"
+stopped_at: Completed 14-32-PLAN.md
+last_updated: "2026-12-11T18:33:27.168Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 14 execution started
-state_head: 4b3a465f52f555a287d356915d1f1c0427a16996
+state_head: 2d11e441f33e025e135492018884e93c6ffc230a
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 84
-  completed_plans: 83
+  completed_plans: 84
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 ## Current Position
 
-Current Plan: 6
+Current Plan: 7
 Total Plans in Phase: 32
 Phase: 14 (Rebuilt and validated zone release) — EXECUTING
-Plan: 6 of 32
+Plan: 7 of 32
 Status: Ready to execute
 Last activity: 2026-12-11 — Phase 14 execution started
 Next step: Discuss or plan Phase 12.
@@ -133,6 +133,7 @@ Next step: Discuss or plan Phase 12.
 | Phase 14 P29 | continuation | 3 tasks | 11 files |
 | Phase 14 P30 | 35min | 2 tasks | 9 files |
 | Phase 14 P31 | 8min | 2 tasks | 8 files |
+| Phase 14 P32 | 4min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -269,6 +270,7 @@ Recent decisions affecting current work:
 - [Phase 14]: 14-30: /zone-scale is reference documentation of zr-20261210-legacy-1; accuracy read from website/content/data/zone-accuracy.json (hash-checked against docs/data/zones, release manifest named as the reference-atmosphere source); check-docs JOURNEY_SCAN fails zone-scale.mdx or offline.mdx if they narrate history
 - [Phase 14]: 14-31: ZonePlacesTable is a hand-written docs-table because the unchanged /light-pollution HTTP assertion counts plain <tr> rows (>=40); it wraps rather than stacks at 500 px, caption outside the scroll box
 - [Phase 14]: 14-31: zone-places-25.json is checked row by row against docs/data/zones/recheck-25.json, not only by hash
+- [Phase 14]: 14-32: docs/astr_zone_scale.md and docs/skyglow_propagation.md describe only zr-20261210-legacy-1; test_zone_docs_consistency.py reads the accuracy figures from fallback-nearfield-evaluation.json (hash-tied to the manifest) and fails on journey markers or the rollback release id in either document
 
 ### Pending Todos
 
@@ -315,8 +317,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-11T18:27:41.050Z
-Stopped at: Completed 14-31-PLAN.md
+Last session: 2026-12-11T18:33:27.052Z
+Stopped at: Completed 14-32-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
