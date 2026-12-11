@@ -44,9 +44,9 @@ export const meta = {
 <DocTable
   head={["Part", "Status"]}
   rows={[
-    ["Zone scale", "**Specified, with tests.** Python and Dart implementations pass shared vectors. The data behind it is the legacy chain until calibration."],
+    ["Zone scale", "**Specified, with tests.** Python and Dart implementations pass shared vectors. The live release `zr-20261210-legacy-1` classifies $r$ on this scale; its measured accuracy is on [Zone scale](/zone-scale#accuracy)."],
     ["Moonlight, sky brightness and sky states", "**Specified, with tests.** Not wired into the app yet; the app still uses the older scoring."],
-    ["Light pollution pipeline", "**As built.** Documented from the scripts; calibration against ground measurements is not done."],
+    ["Light pollution pipeline", "**As built.** Documented from the scripts. Its accuracy against ground stations is published on [Zone scale](/zone-scale#accuracy)."],
     ["Weather and clouds", "**As built.** Layered clouds, transparency and a physical seeing estimate are proposals."],
     ["Planets and the sky", "**As built, with tests.** JPL DE442s read by the app's own code, checked against CSPICE. Release builds are still to be inspected."],
     ["Graphs", "**As built.** Definitions under the sky model are proposals."],
@@ -71,7 +71,7 @@ export const meta = {
     ["CelesTrak", "satellites (planned)", "free general-perturbation data"],
     ["Gaia DR3 (ESA)", "stars (planned)", "CC BY-NC 3.0 IGO: non-commercial use with credit; authorisation is needed for any use that gains financially"],
     ["OpenNGC", "deep-sky objects (planned)", "CC BY-SA 4.0"],
-    ["Globe at Night", "calibration (planned)", "CC BY 4.0"],
+    ["Globe at Night", "accuracy measurement of the zone release", "CC BY 4.0"],
     ["Falchi et al. 2016 atlas, Lorenz atlas", "comparison only", "Falchi is CC BY-NC; never used to fit or redistributed"],
   ]}
 />

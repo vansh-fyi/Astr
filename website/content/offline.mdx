@@ -169,13 +169,13 @@ Zones come from immutable, versioned releases (live: `zr-20261210-legacy-1`). Th
   { title: "The release-keyed cache", text: <>Keyed <code>zone_&lt;release&gt;_&lt;H3 cell in hex&gt;</code>. Between discoveries, an answer for the active release younger than 365 days is used without a request.</> },
   { title: "Discovery", text: <>On the first lookup of a session, then at most once a day, a lookup without a pinned release finds the active release and answers the cell. A new release is adopted only after a valid answer from it. A failed discovery waits 2 minutes before the next.</> },
   { title: "The pinned lookup", text: <>Other cells are fetched from the active release, with a 10-second timeout. If that release is no longer served (409 <code>release_unavailable</code>), the app discovers the active release again.</> },
-  { title: "The stale fallback", text: <>If the lookup fails, the cell's value from the active release, then the previous one, then the older unversioned cache is shown as stale, with its own release as provenance. It is never relabelled fresh.</> },
+  { title: "The stale fallback", text: <>If the lookup fails, the cell's value is taken from the active release, then the previous release, then the unversioned entry written by older app versions, and shown as stale with its own release as provenance. It is never relabelled fresh.</> },
   { title: "Unavailable", text: <>With nothing cached the zone is unavailable and the verdict that needs it is withheld. No network never means zone 1.</>, outcome: true },
 ]} />
 
 Two answers are not failures. A cell absent from the release with its centre inside the coverage is implicit zone 1, by owner decision: it is an answer, so there is no Retry. A cell outside the coverage is missing coverage, never zone 1, and it wins over a stale value.
 
-The active and previous release ids are kept in the preferences box under `zone_active_release` and `zone_previous_release`. The key `zone_explicit_v1_<hex>` from before releases is read only, as the release `legacy-unversioned`. After a lookup that adopts or follows a release, the cell's older keys are deleted, and a bounded prune removes at most 500 keys of releases that are neither active nor previous. A new release or a rollback needs no app update: the app follows the active release at its next discovery. Saved places are never touched.
+The active and previous release ids are kept in the preferences box under `zone_active_release` and `zone_previous_release`. The key `zone_explicit_v1_<hex>` is the key older app versions wrote; it is read only, as the release `legacy-unversioned`. After a lookup that adopts or follows a release, the cell's older keys are deleted, and a bounded prune removes at most 500 keys of releases that are neither active nor previous. A new release or a rollback needs no app update: the app follows the active release at its next discovery. Saved places are never touched.
 
 </DocSection>
 
@@ -225,7 +225,7 @@ Positions, rise and set times, moon phase and the night window need no network (
 
 <DocSection id="missing" title="Not built yet">
 
-- **Full zone download.** The Worker's `/download` route streams the previous release's 716 MB version 1 file for installed apps, and `/download?schema=2&release={id}` streams a release's own file with its identity headers. Nothing in the app calls either today, so a new place with no network has no zone: it is unavailable.
+- **Full zone download.** The Worker's `/download` route streams the 716 MB ASTR version 1 file of release `legacy-unversioned` for installed apps, and `/download?schema=2&release={id}` streams a release's own file with its identity headers. Nothing in the app calls either today, so a new place with no network has no zone: it is unavailable.
 - **Offline weather beyond the cache.** There is no model that predicts weather offline, so the forecast is only as old as the last fetch.
 - **Object packs.** The plan is a small bundled core plus downloadable country or region packs for faint stars and deep-sky objects, versioned and checked by hash. See the [overview](/sky-science).
 - **Smaller zone packs.** The active release is 752,958,836 bytes, too large to bundle. Regional packs of the same cells are a likely replacement for a single global file (**proposal**).

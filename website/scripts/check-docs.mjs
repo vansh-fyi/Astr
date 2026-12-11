@@ -889,6 +889,7 @@ function staticChecks() {
   const RELEASE_MARKERS = ["previous release", "legacy-unversioned"];
   const JOURNEY_SCAN = [
     ["zone-scale", [...JOURNEY_MARKERS, ...RELEASE_MARKERS]],
+    ["offline", JOURNEY_MARKERS],
   ];
   for (const [page, markers] of JOURNEY_SCAN) {
     const text = readFileSync(join(ROOT, `content/${page}.mdx`), "utf8").toLowerCase();

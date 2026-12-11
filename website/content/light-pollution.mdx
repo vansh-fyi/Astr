@@ -92,7 +92,7 @@ The release uses $F = 0.06$, fixed by the preregistration and recorded in the ca
 
 <KernelTable fraction={0.06} />
 
-The near-field term changed 7 of the 130 held-out stations' zones when it was measured (step F6 on [Zone scale](/zone-scale#calibration)).
+The near-field term changed 7 of the 130 held-out stations' zones when it was measured (step F6 on [Zone scale](/zone-scale#accuracy)).
 
 References: Garstang (1986), PASP 98, 364; Cinzano, Falchi and Elvidge (2001), MNRAS 328, 689.
 
@@ -114,7 +114,7 @@ $$ r = (1 + 2E)^{0.68} - 1 $$
 
 <SourceExcerpt file="scripts/astr_zone.py" symbols={["legacy_ratio_from_radiance", "zone_from_ratio"]} />
 
-The calibrated chain that would have replaced this fit was measured and not adopted. The release's model is `astr-zone-legacy-ladder-1`. The previous release, `legacy-unversioned`, used radiance thresholds instead of the ladder; that chain is described as history on [Zone scale](/zone-scale#legacy).
+The calibrated chain that would have replaced this fit was measured and not adopted. The release's model is `astr-zone-legacy-ladder-1`. The previous release, `legacy-unversioned`, used radiance thresholds instead of the ladder; that chain is described as history on [Zone scale](/zone-scale#release).
 
 </DocSection>
 
@@ -190,7 +190,7 @@ The last column shows the zone each stored radiance would get under the doubling
 
 <DocSection id="limits" title="Limits">
 
-- **Measured limits.** The release does not meet the accuracy targets (bias within 0.10, error within 0.30 mag/arcsec²), and zones 7 to 9 are **not validated**: there were too few stations in too few regions. See [Zone scale](/zone-scale#calibration).
+- **Measured limits.** The release does not meet the accuracy targets (bias within 0.10, error within 0.30 mag/arcsec²), and zones 7 to 9 are **not validated**: there were too few stations in too few regions. See [Zone scale](/zone-scale#accuracy).
 - **Blue light.** VIIRS does not see below 500 nm, so white LED lighting is under-counted (Falchi et al. 2016). This is **untested** here.
 - **Coverage.** Cells whose centre lies south of −65° or north of 75° have no data, so polar places such as McMurdo are unavailable, never zone 1.
 - **Natural sky.** The zone assumes a fixed natural sky of 22.0 mag/arcsec². The real natural sky changes with solar activity, airglow and the Milky Way; the validation treated this with provisional constants.
