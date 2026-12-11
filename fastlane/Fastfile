@@ -1,0 +1,42 @@
+default_platform(:android)
+
+platform :android do
+  before_all do
+    credentials = ENV.fetch(
+      "GOOGLE_APPLICATION_CREDENTIALS", "~/.config/astr/gcloud/application_default_credentials.json"
+    )
+    path = File.expand_path(credentials)
+    UI.user_error!("Google Play credentials are missing at #{path}. See the repository README.") unless File.file?(path)
+    ENV["GOOGLE_APPLICATION_CREDENTIALS"] = path
+  end
+
+  desc "Read Astr's current Google Play internal testing version codes"
+  lane :play_check do
+    version_codes = google_play_track_version_codes(
+      package_name: "com.astr.vansh.fyi",
+      track: "internal"
+    )
+    UI.message("Internal testing version codes: #{version_codes.join(', ')}")
+  end
+
+  desc "Upload a signed Astr app bundle to Google Play internal testing"
+  lane :play_internal do |options|
+    bundle = File.expand_path(
+      options[:aab] || "../build/app/outputs/bundle/release/app-release.aab",
+      __dir__
+    )
+    UI.user_error!("Signed app bundle is missing at #{bundle}") unless File.file?(bundle)
+
+    upload_to_play_store(
+      package_name: "com.astr.vansh.fyi",
+      track: "internal",
+      release_status: "completed",
+      aab: bundle,
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_changelogs: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+end

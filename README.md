@@ -156,6 +156,36 @@ flutter build ios --release
 flutter build web --release
 ```
 
+### Google Play internal testing
+
+Astr's release service account has **View app information (read-only)** and
+**Release apps to testing tracks** for `com.astr.vansh.fyi`. Fastlane uses
+short-lived credentials from service account impersonation.
+
+With the Google Cloud CLI installed, sign in once as a user with **Service Account
+Token Creator** on the Astr release service account. This keeps Astr's local
+credentials in a separate directory outside the repository.
+
+```bash
+CLOUDSDK_CONFIG="$HOME/.config/astr/gcloud" gcloud auth application-default login \
+  --project=seventh-atom-517413-p3 \
+  --impersonate-service-account=astr-play-release@seventh-atom-517413-p3.iam.gserviceaccount.com \
+  --disable-quota-project
+```
+
+With [Fastlane](https://docs.fastlane.tools/) installed, run from the repository root.
+
+```bash
+fastlane android play_check
+# Replace 2 with the next unused Android version code.
+flutter build appbundle --release --build-number=2
+fastlane android play_internal
+```
+
+`play_check` reads the internal track. `play_internal` sends the signed bundle
+from Flutter's release output to internal testers. Pass `aab:/absolute/path/to/app.aab`
+to upload a different signed bundle.
+
 ---
 
 ## Testing
@@ -201,12 +231,11 @@ See [`cloudflare/README.md`](cloudflare/README.md) for the Worker and [`docs/clo
 
 ## Privacy
 
-- **Location data** is used only for astronomical calculations and weather lookups. It is not shared with third parties.
-- **No user accounts** are required. All preferences are stored locally on-device with AES-256 encryption.
-- **Analytics**: Microsoft Clarity is used for anonymous usage analytics. No personal data is collected.
-- **Network requests** go only to Open-Meteo (weather), Open-Meteo Geocoding (location search), and Cloudflare (zone data).
+- **Location data** is used for sky calculations and for requests to weather, air quality, geocoding, and zone services.
+- **No user accounts** are required. Preferences are stored on the device.
+- **Analytics.** Astr uses Microsoft Clarity for usage analytics and session replay without asking for your name or email. Clarity uses generated identifiers to link activity to sessions. The privacy policy explains what is sent and how to request deletion.
 
-[Privacy Policy](https://astr.app/privacy) | [Terms of Service](https://astr.app/terms)
+[Privacy Policy](https://astr.vansh.fyi/privacy) | [Terms of Service](https://astr.vansh.fyi/terms)
 
 ---
 

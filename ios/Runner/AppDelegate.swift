@@ -3,19 +3,23 @@ import Flutter
 import UIKit
 
 @main
-@objc class AppDelegate: FlutterAppDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterPluginRegistrant {
   private let skyOrientation = SkyOrientation()
 
   override func application(
     _ application: UIApplication,
-    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+    willFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    GeneratedPluginRegistrant.register(with: self)
-    if let registrar = registrar(forPlugin: "AstrSkyOrientation") {
+    pluginRegistrant = self
+    return super.application(application, willFinishLaunchingWithOptions: launchOptions)
+  }
+
+  func register(with registry: FlutterPluginRegistry) {
+    GeneratedPluginRegistrant.register(with: registry)
+    if let registrar = registry.registrar(forPlugin: "AstrSkyOrientation") {
       FlutterEventChannel(name: "astr/sky_orientation", binaryMessenger: registrar.messenger())
         .setStreamHandler(skyOrientation)
     }
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 }
 

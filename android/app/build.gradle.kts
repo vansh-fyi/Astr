@@ -1,8 +1,27 @@
+import com.android.build.api.dsl.LibraryExtension
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.isFile) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+}
+
+val riveProject = project(":rive_common")
+riveProject.pluginManager.withPlugin("com.android.library") {
+    // Rive's NDK defaults to 4 KB alignment for its native text library.
+    riveProject.extensions.configure<LibraryExtension>("android") {
+        defaultConfig.externalNativeBuild.cmake.arguments.add(
+            "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
+        )
+    }
 }
 
 android {
@@ -20,7 +39,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.astr.app"
+        applicationId = "com.astr.vansh.fyi"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -28,19 +47,19 @@ android {
     }
 
     signingConfigs {
-        // Release signing: create key.properties in android/ with:
-        //   storePassword=<password>
-        //   keyPassword=<password>
-        //   keyAlias=upload
-        //   storeFile=<path-to-keystore>
-        // Then uncomment the release signingConfig below.
+        if (keystorePropertiesFile.isFile) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
-            // For production release, configure signing in signingConfigs above
-            // and replace this with: signingConfig = signingConfigs.getByName("release")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

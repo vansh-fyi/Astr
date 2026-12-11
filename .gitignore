@@ -72,6 +72,10 @@ star-map/
 # Service account files
 svc-keyfile.json
 
+# Fastlane generated reports
+/fastlane/README.md
+/fastlane/report.xml
+
 # Lockfiles
 Podfile.lock
 pubspec.lock

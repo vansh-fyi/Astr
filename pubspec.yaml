@@ -183,6 +183,7 @@ flutter:
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
+  remove_alpha_ios: true
   image_path: "assets/favicon/Icon.png"
   min_sdk_android: 21
   # AC#8: Blue-800 background (#1E40AF)
