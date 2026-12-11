@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 14
 current_phase_name: Rebuilt and validated zone release
-current_plan: 26
-status: verifying
-stopped_at: Completed 14-20-PLAN.md
-last_updated: "2026-12-11T05:07:39.953Z"
-last_activity: 2026-12-09
-last_activity_desc: Phase 14 execution resumed (wave continue)
-state_head: e41345c03055ce7ebc0c68528ca7cd2db1a880d6
+current_plan: 2
+status: executing
+stopped_at: Completed 14-27-PLAN.md
+last_updated: "2026-12-11T12:52:57.520Z"
+last_activity: 2026-12-11
+last_activity_desc: Phase 14 execution started
+state_head: c279e191afa3416941b1bd4a421c83f324d90a9e
 progress:
   total_phases: 13
   completed_phases: 2
-  total_plans: 78
-  completed_plans: 78
+  total_plans: 84
+  completed_plans: 79
 milestone_name: Launch Completion
 ---
 
@@ -31,12 +31,12 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 ## Current Position
 
-Current Plan: 26
-Total Plans in Phase: 26
+Current Plan: 2
+Total Plans in Phase: 32
 Phase: 14 (Rebuilt and validated zone release) — EXECUTING
-Plan: 14-20 complete; all 26 plans of Phase 14 have summaries
-Status: Phase complete — ready for verification
-Last activity: 2026-12-09 — Phase 14 execution resumed (wave continue)
+Plan: 2 of 32
+Status: Ready to execute
+Last activity: 2026-12-11 — Phase 14 execution started
 Next step: Discuss or plan Phase 12.
 
 ## Performance Metrics
@@ -128,6 +128,7 @@ Next step: Discuss or plan Phase 12.
 | Phase 14 P18 | 8min | 2 tasks | 8 files |
 | Phase 14 P19 | 13 min | 2 tasks | 12 files |
 | Phase 14 P20 | 21 min | 3 tasks | 17 files |
+| Phase 14 P27 | 4min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -256,6 +257,7 @@ Recent decisions affecting current work:
 - [Phase 14]: 14-19: zone docs describe zr-20261210-legacy-1 as built and measured; scripts/test_zone_docs_consistency.py ties docs to wrangler.toml, manifest, schema-2 contract, Worker profile and licence registry
 - [Phase 14]: 14-19: the F0 shipped-field row stays in the published decomposition as the D-07 comparison; F0-to-F2 is labelled not attributable and no 2024 figure is set against a 2025 figure
 - [Phase 14]: 14-20: validation-25.json and its 22-of-25 check stay unchanged (AGENTS rule 10); pages label it the historical 2026-06-14 legacy run and present the recheck (0 of 25 measured, no accuracy figure) as current
+- [Phase 14]: 14-27: upload_to_r2.py never replaces a release object: local refusal on r2Etag, legacy-unversioned, ACTIVE_RELEASE and a bundled non-null etag; IfNoneMatch '*' on the single PUT, multipart completion and manifest PUT; a 412 becomes UploadRefused (exit 2) and an unfinished multipart upload is aborted
 
 ### Pending Todos
 
@@ -302,8 +304,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-11T05:07:33.828Z
-Stopped at: Completed 14-20-PLAN.md
+Last session: 2026-12-11T12:52:57.412Z
+Stopped at: Completed 14-27-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
