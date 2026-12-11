@@ -128,9 +128,21 @@ def lookup(path, h3):
     return None
 
 
-def write_bundle(release_path, release_id, r2_key, out_dir, extra):
+BUNDLE_FILES = ("index.bin", "crc.bin", "release.json")
+
+
+def write_bundle(release_path, release_id, r2_key, out_dir, extra, *, replace=False):
+    """Write index.bin, crc.bin and release.json into out_dir.
+
+    A bundle is never overwritten (D-14, CR-02): unless replace is True, a directory that already holds any bundle
+    file is refused before anything is written. Only emit_fixture, which regenerates a test fixture, passes it."""
     version, count = read_header(release_path)
     out = Path(out_dir)
+    if not replace:
+        existing = [name for name in BUNDLE_FILES if (out / name).exists()]
+        if existing:
+            raise ReleaseFormatError(f"{out} already holds {', '.join(existing)}; a bundle is never overwritten "
+                                     "and a release id is single-use")
     out.mkdir(parents=True, exist_ok=True)
     (out / "index.bin").write_bytes(build_index(open_records(release_path)))
     (out / "crc.bin").write_bytes(build_crc(release_path))
@@ -176,7 +188,7 @@ def emit_fixture(out_dir):
         "schemaVersion": 2,
         "modelVersion": "astr-zone-calibrated-1",
         "coverage": {"rule": "H3 cell centre latitude", "latMin": -65, "latMax": 75},
-    })
+    }, replace=True)
 
 
 def main(argv=None):

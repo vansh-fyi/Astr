@@ -220,6 +220,8 @@ python scripts/upload_to_r2.py --release-id <id> --manifest <manifest> --file <z
 python scripts/zone_release_rehearsal.py --release-id <id> --previous-id <previous>
 ```
 
+A release id is single-use: build, resume, publish and the upload refuse an id that already exists, every write to R2 is conditional, and an existing release is checked with `--verify-only`, never uploaded again.
+
 The commands are from the pipeline's own guide, `scripts/README.md`, which also lists the ground-data stages that come first. The old pipeline, `generate_zones_vnl.py` and `apply_skyglow.py`, built the previous release and no longer builds releases.
 
 </DocSection>

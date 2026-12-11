@@ -1670,10 +1670,31 @@ def resource_budget(config, metas, parallel, parallel_wall, serial_wall, workers
 # Publication (plan 14-15 Task 3) ---------------------------------------------------------------
 
 RELEASE_ID = re.compile(r"^zr-[0-9]{8}-(cal|legacy)-[1-9][0-9]*$")
+# D-14, CR-02: the rollback dataset is never a build target.
+RESERVED_RELEASE_IDS = frozenset({"legacy-unversioned"})
+
+
+def refuse_existing_release_id(release_id):
+    """Raise BuildError when the id is reserved or any file of a release with this id already exists.
+
+    A release id is single-use (D-14, owner ruling at UAT 2026-12-11, CR-02). The module roots are read at call
+    time so tests can point them at temporary directories."""
+    if release_id in RESERVED_RELEASE_IDS:
+        raise BuildError(f"Release id {release_id} is reserved and is never a build target. "
+                         "A release id is single-use; choose a new id.")
+    for path in (RELEASE_ROOT / release_id, BUNDLE_ROOT / release_id, EVIDENCE / "releases" / f"{release_id}.json",
+                 EVIDENCE / "releases" / "verified-dark" / f"{release_id}.json"):
+        if path.exists():
+            shown = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
+            raise BuildError(f"Release {release_id} already exists at {shown}. "
+                             "A release id is single-use; choose a new id.")
 
 
 def publish(config, run, release_id, checks_report, pilot_sha256, extra=None):
-    """Move the validated file into place and write the manifest and Worker bundle (no upload)."""
+    """Move the validated file into place and write the manifest and Worker bundle (no upload).
+
+    Refuses a reserved or existing release id before anything is moved or written."""
+    refuse_existing_release_id(release_id)
     if not RELEASE_ID.match(release_id) or ("-cal-" in release_id) != (config.chain == "calibrated"):
         raise BuildError("Release id does not follow the contract pattern for this chain")
     if not checks_report["ok"]:
@@ -1768,6 +1789,9 @@ def main(argv=None):
             report = check_release(args.path, config_for_release(args.path), audit=args.audit)
             print(json.dumps(report, indent=2, default=_json_default))
             return 0 if report["ok"] else 1
+        if args.mode in ("build", "resume"):
+            # CR-02: refuse an id that cannot be published before any configuration or tile work.
+            refuse_existing_release_id(args.release_id)
         config = config_from_report(args.tile)
         if args.mode == "plan":
             document = plan(config, BUILD_ROOT / f"plan-{config.fingerprint()[:16]}.json")
