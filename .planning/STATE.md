@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 14
 current_phase_name: Rebuilt and validated zone release
-current_plan: 4
+current_plan: 5
 status: executing
-stopped_at: Completed 14-29-PLAN.md
-last_updated: "2026-12-11T18:08:29.112Z"
+stopped_at: Completed 14-30-PLAN.md
+last_updated: "2026-12-11T18:17:44.453Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 14 execution started
-state_head: 7dd322e8245b64a2b1c000aacc9aecf4c1bc18e5
+state_head: fda71e4145fc51f0a24c47cc05a67a33c4ec6fc6
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 84
-  completed_plans: 81
+  completed_plans: 82
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 ## Current Position
 
-Current Plan: 4
+Current Plan: 5
 Total Plans in Phase: 32
 Phase: 14 (Rebuilt and validated zone release) — EXECUTING
-Plan: 4 of 32
+Plan: 5 of 32
 Status: Ready to execute
 Last activity: 2026-12-11 — Phase 14 execution started
 Next step: Discuss or plan Phase 12.
@@ -131,6 +131,7 @@ Next step: Discuss or plan Phase 12.
 | Phase 14 P27 | 4min | 2 tasks | 3 files |
 | Phase 14 P28 | 3min | 2 tasks | 3 files |
 | Phase 14 P29 | continuation | 3 tasks | 11 files |
+| Phase 14 P30 | 35min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -264,6 +265,7 @@ Recent decisions affecting current work:
 - [Phase 14]: UI safety gate overridden by owner (2026-12-11) for gap waves 18-21: Phase 14 has no UI-SPEC; remaining plans only rewrite website doc pages and tables, no new app UI
 - [Phase 14]: 14-29: a release id is single-use; publish, build and resume refuse an existing or reserved id before any write, and build/resume refuse before config_from_report
 - [Phase 14]: 14-29: write_bundle refuses an existing bundle unless replace=True, which only emit_fixture passes
+- [Phase 14]: 14-30: /zone-scale is reference documentation of zr-20261210-legacy-1; accuracy read from website/content/data/zone-accuracy.json (hash-checked against docs/data/zones, release manifest named as the reference-atmosphere source); check-docs JOURNEY_SCAN fails zone-scale.mdx or offline.mdx if they narrate history
 
 ### Pending Todos
 
@@ -310,8 +312,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-11T18:08:29.001Z
-Stopped at: Completed 14-29-PLAN.md
+Last session: 2026-12-11T18:17:44.333Z
+Stopped at: Completed 14-30-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
