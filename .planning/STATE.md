@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 14
 current_phase_name: Rebuilt and validated zone release
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 14-27-PLAN.md
-last_updated: "2026-12-11T12:52:57.520Z"
+stopped_at: Completed 14-28-PLAN.md
+last_updated: "2026-12-11T12:56:36.556Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 14 execution started
-state_head: c279e191afa3416941b1bd4a421c83f324d90a9e
+state_head: e4b42a5d6abe709a7751b4e1ad6f871d71c2dbfa
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 84
-  completed_plans: 79
+  completed_plans: 80
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 ## Current Position
 
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 32
 Phase: 14 (Rebuilt and validated zone release) — EXECUTING
-Plan: 2 of 32
+Plan: 3 of 32
 Status: Ready to execute
 Last activity: 2026-12-11 — Phase 14 execution started
 Next step: Discuss or plan Phase 12.
@@ -129,6 +129,7 @@ Next step: Discuss or plan Phase 12.
 | Phase 14 P19 | 13 min | 2 tasks | 12 files |
 | Phase 14 P20 | 21 min | 3 tasks | 17 files |
 | Phase 14 P27 | 4min | 2 tasks | 3 files |
+| Phase 14 P28 | 3min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -258,6 +259,7 @@ Recent decisions affecting current work:
 - [Phase 14]: 14-19: the F0 shipped-field row stays in the published decomposition as the D-07 comparison; F0-to-F2 is labelled not attributable and no 2024 figure is set against a 2025 figure
 - [Phase 14]: 14-20: validation-25.json and its 22-of-25 check stay unchanged (AGENTS rule 10); pages label it the historical 2026-06-14 legacy run and present the recheck (0 of 25 measured, no accuracy figure) as current
 - [Phase 14]: 14-27: upload_to_r2.py never replaces a release object: local refusal on r2Etag, legacy-unversioned, ACTIVE_RELEASE and a bundled non-null etag; IfNoneMatch '*' on the single PUT, multipart completion and manifest PUT; a 412 becomes UploadRefused (exit 2) and an unfinished multipart upload is aborted
+- [Phase 14]: 14-28: owner 2026-12-11 (UAT test 2, G-14-2): zr-20261210-legacy-1 is the launch zone dataset, released with its measured accuracy (130 stations, zones 1 to 6: bias +0.151, RMSE 1.015, exact 40.1%, within one 78.0%) and limits (zones 7 to 9 not validated); execution-readiness B3, next-steps B3, phase B acceptance and the settled note agree; PROJECT.md Key Decisions row added — Owner accepted the live release and asked that the docs simply state what is out there
 
 ### Pending Todos
 
@@ -304,8 +306,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-11T12:52:57.412Z
-Stopped at: Completed 14-27-PLAN.md
+Last session: 2026-12-11T12:56:31.939Z
+Stopped at: Completed 14-28-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.

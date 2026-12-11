@@ -269,7 +269,7 @@ Plans:
 **Existing-plan mapping:** B3/B4 scientific and dataset-release acceptance
 **Depends on:** Phases 10 and 11; atmospheric conventions from Phase 13 accounted for before accepting calibration
 **Requirements:** ZREL-01, ZREL-02, ZREL-03, ZREL-04
-**Plans:** 27/32 plans executed in 21 waves (gap plans 14-27 to 14-32 added 2026-12-11 for UAT gaps G-14-2 and G-14-3: zone docs describe the live release only, the launch decision is recorded, and the release tooling refuses to overwrite a release; planned 2026-12-09; gap plans 14-21 to 14-26 added 2026-12-09 for the owner's switch to the VNL 2025 input and the near-field term; 14-25, 14-26, 14-15, 14-19 and 14-20 revised 2026-12-10 when the owner dropped the 2024 raster; 14-15 resumes at its Task 2 gate after them; owner checkpoints in 14-01, 14-02, 14-04, 14-06, 14-12, 14-13, 14-15, 14-17, 14-18 and 14-22)
+**Plans:** 28/32 plans executed in 21 waves (gap plans 14-27 to 14-32 added 2026-12-11 for UAT gaps G-14-2 and G-14-3: zone docs describe the live release only, the launch decision is recorded, and the release tooling refuses to overwrite a release; planned 2026-12-09; gap plans 14-21 to 14-26 added 2026-12-09 for the owner's switch to the VNL 2025 input and the near-field term; 14-25, 14-26, 14-15, 14-19 and 14-20 revised 2026-12-10 when the owner dropped the 2024 raster; 14-15 resumes at its Task 2 gate after them; owner checkpoints in 14-01, 14-02, 14-04, 14-06, 14-12, 14-13, 14-15, 14-17, 14-18 and 14-22)
 
 Plans:
 **Wave 1**
@@ -332,7 +332,7 @@ Plans:
 
 **Wave 17** *(gap closure, UAT 2026-12-11; blocked on Wave 16 completion)*
 - [x] 14-27-PLAN.md — Gap G-14-3 (CR-01): upload_to_r2.py refuses an uploaded, bundled, active or rollback release id and makes every R2 write conditional; fake-only tests (ZREL-03, ZREL-04)
-- [ ] 14-28-PLAN.md — Gap G-14-2: owner launch decision recorded (zr-20261210-legacy-1 is the launch zone dataset) in execution-readiness B3, next-steps and PROJECT.md (ZREL-01, ZREL-02)
+- [x] 14-28-PLAN.md — Gap G-14-2: owner launch decision recorded (zr-20261210-legacy-1 is the launch zone dataset) in execution-readiness B3, next-steps and PROJECT.md (ZREL-01, ZREL-02)
 
 **Wave 18** *(blocked on Wave 17 completion)*
 - [ ] 14-29-PLAN.md — Gap G-14-3 (CR-02): publish, build and write_bundle refuse an existing release; /light-pollution then the guides say a release id is single-use; mirrors synced (ZREL-03, ZREL-04)
