@@ -2,7 +2,7 @@ export const meta = {
   title: "Zone scale",
   group: "Sky science",
   description:
-    "Nine zones of artificial sky brightness, each twice the one before, defined on the ratio of artificial to natural light.",
+    "Nine zones defined by the ratio of artificial zenith brightness to a reference natural sky.",
   sections: [
     { id: "definition", title: "Definition" },
     { id: "ladder", title: "The ladder" },
@@ -24,7 +24,7 @@ A zone is a band of **artificial sky brightness relative to the natural sky**, a
 
 $$ r = \frac{L_{\text{art}}}{L_{\text{nat}}}, \qquad L_{\text{nat}} = 174\ \mu\text{cd/m}^2 \;\equiv\; 22.0\ \text{mag/arcsec}^2 $$
 
-The value 174 µcd/m² for a natural sky is from Falchi et al. (2016). Zero means a natural sky, and one means artificial light equals the natural background.
+Zero means the model adds no artificial light. One means the artificial light equals the reference natural background. The reference of 174 µcd/m² corresponds to 22.0 mag/arcsec². [Falchi et al. (2016), *The new world atlas of artificial night sky brightness*, Table 1](https://doi.org/10.1126/sciadv.1600377).
 
 <DocTable
   head={["Symbol", "Meaning", "Unit"]}
@@ -69,17 +69,32 @@ The nine visibility cards, as the app shows them: the zone, a sky label and the 
 
 <ZoneLadderTable />
 
-A doubling is 0.753 magnitudes, so adjacent zones differ by about three quarters of a magnitude of sky brightness.
+Doubling the artificial component changes its magnitude by 0.753. The change in total sky brightness also depends on the natural background, so the gap is smaller at the dark end.
 
 </DocSection>
 
 <DocSection id="why" title="Why this ladder">
 
-1. **It reproduces the production data.** Converting the radiance thresholds that built the current `zones.db` into ratios gives edges within 0.87 to 1.25 times the ladder (table below).
-2. **It matches a published scale.** The Falchi et al. (2016) atlas classes artificial light as a ratio to natural: below 0.01, 0.01 to 0.02, 0.02 to 0.04, 0.04 to 0.08, 0.08 to 0.16, 0.16 to 0.32, with the Milky Way lost at about 1.28 to 2.56 and a top class above about 41 (over 7130 µcd/m²). The doubling between the quoted values is inferred, so confirm it against the paper's legend (**unverified**).
-3. **The zones land on things you can see.** Zone 4 is the band where the Milky Way fades, and zone 9 is the top class. Zone 1 merges the six darkest published classes, because below $r = 0.32$ the sky is within a third of natural and the differences are not usable.
+The upper eight Astr boundaries agree with Falchi et al. at the precision printed in Table 1. Astr uses the exact doubling ladder, so its upper edges of 10.24, 20.48 and 40.96 appear as 10.2, 20.5 and 41 in the atlas. The current Zone 1 combines the six atlas bands below 0.32. Falchi's pristine category is around 1% above natural, and its yellow and orange bands discuss winter and summer Milky Way visibility under the atlas conditions. [Falchi et al. (2016), Results and Table 1](https://doi.org/10.1126/sciadv.1600377).
 
-Zones are not Bortle classes, and the scale does not use Bortle terms.
+Lorenz uses the same artificial-to-natural ratio with different intervals. LightPollutionMap provides a modelled Sky Brightness layer and a separate VIIRS layer that shows upward radiance. Comparing maps requires a common brightness quantity and the same ground observations to establish relative accuracy. [Lorenz, *Color Scale*](https://djlorenz.github.io/astronomy/lp/colors.html) · [LightPollutionMap, *Help*, questions 22–23](https://www.lightpollutionmap.info/help.html).
+
+Astr does not use Bortle classes. [John E. Bortle (2001), *Introducing the Bortle Dark-Sky Scale*](https://www.skyandtelescope.org/wp-content/uploads/BortleDarkSkyScale.pdf).
+
+### Ten-zone proposal
+
+Falchi's 8% boundary gives Astr a published basis for dividing the current Zone 1 into two bands. It is an approximate threshold for astronomical light pollution in the atlas. Above it and below 32%, the second band would capture modest overhead glow that the current Zone 1 groups together with the darkest sites. [Falchi et al. (2016), Results and Table 1](https://doi.org/10.1126/sciadv.1600377).
+
+<DocTable
+  head={["Proposed zone", "Artificial light relative to natural", "Equivalent total zenith brightness"]}
+  rows={[
+    ["1", "Below 8%", "21.92–22.00 mag/arcsec²"],
+    ["2", "8% to below 32%", "21.70–21.92 mag/arcsec²"],
+    ["3–10", "32% and above", "Current zones 2–9 with the same brightness boundaries"],
+  ]}
+/>
+
+The proposed split is about 0.08 mag/arcsec² brighter than the natural reference. It needs validation on held-out dark sites and a release that distinguishes values below 8% from missing data. The current release's sparse threshold is 32%.
 
 The earlier specification (version 1.0) used a factor of 2.5 per zone from 0.05 and divided radiance by 0.171. That constant is a luminance in mcd/m², not a satellite radiance in nW/cm²/sr, so its edges did not match the production data.
 
@@ -91,7 +106,7 @@ $$ \text{SQM} = 22.0 - 2.5\log_{10}(1 + r) \qquad r = 10^{0.4\,(22.0 - \text{SQM
 
 $$ \text{NELM} = 7.93 - 5\log_{10}\!\left(10^{\,4.316 - \text{SQM}/5} + 1\right) $$
 
-NELM is the naked-eye limiting magnitude, an empirical fit between sky-meter readings and observers' limiting magnitudes (Unihedron and AAVSO). It is informative: the zone definition does not depend on it. A real sky meter includes starlight above the 22.0 baseline, so dark-site readings sit a little brighter than 22.0 and must be adjusted before comparison.
+NELM is the naked-eye limiting magnitude. The conversion is an approximation that gives a sense of what those brightness values might mean for an observer. When comparing with actual sky-meter readings, account for the natural light recorded by the instrument. [Unihedron, *SQM-LE Operator’s Manual*, equation 2.3](https://www.unihedron.com/projects/darksky/cd/SQM-LE/SQM-LE_Users_manual.pdf#page=14) · [Falchi et al. (2016), Materials and Methods](https://doi.org/10.1126/sciadv.1600377).
 
 </DocSection>
 
@@ -163,7 +178,7 @@ The goal is to replace the legacy fit with a physical chain whose error is measu
 - **Parameters to fit.** The scale factor $k$ and the kernel's fraction, scale length, power and reference distance. Test whether the 80 km kernel radius truncates real skyglow, since Falchi integrates to 195 km.
 - **Split by region**, not by station, because nearby stations see the same radiance field and would leak.
 - **Metrics** per stratum and overall: bias, mean error and root-mean-square error in mag/arcsec², the zone confusion matrix, the share within one zone, and the station count.
-- **Adoption rule.** The calibrated chain replaces the legacy chain only if its held-out error beats the legacy baseline by a stated margin. Proposed targets, to be set after the baseline is measured: bias within 0.10 mag/arcsec² and error within 0.30. For reference, Falchi reports a residual of 0.15 for the atlas.
+- **Adoption rule.** The calibrated chain replaces the legacy chain only if its held-out error beats the legacy baseline by a stated margin. Proposed targets, to be set after the baseline is measured: bias within 0.10 mag/arcsec² and error within 0.30. Falchi's three independent verification datasets had residual standard deviations of 0.13, 0.19 and 0.46 mag/arcsec². These describe different samples and instruments. [Falchi et al. (2016), Table 3](https://doi.org/10.1126/sciadv.1600377).
 - **Failure tags.** Every failing station gets a cause: aurora or polar noise, equatorial cloud, snow, altitude, local lighting or no data. Reykjavik, Singapore and Ushuaia in the 25-city check already fail this way.
 
 Model issues to test, found by reading the code: the kernel uses a fixed 5.55 km pixel, so its east-west footprint is distorted away from the equator; scatter inside the coarse pixel is excluded; the radius stops at 80 km; no elevation, mountain screening or aerosol variation is modelled; VIIRS is blind below 500 nm, so white LEDs are under-counted; and clouds can amplify skyglow near cities up to ten times (Falchi 2016).
