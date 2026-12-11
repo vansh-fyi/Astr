@@ -14,3 +14,22 @@ This follow-through implements the planning decisions from [14-REVIEWS.md](14-RE
 ### Claim boundaries
 
 Use the artificial-to-natural zenith ratio as the physical quantity. Describe the selection of nine or ten display zones as Astr's classification decision. Treat the comparison maps as models and test them against measurements. Keep current ground accuracy, class agreement, website and app formula parity, and the effect of rounding or substituting a value for sparse records distinguishable in the final report. [Falchi et al. (2016), Results and Table 1](https://doi.org/10.1126/sciadv.1600377) · [Lorenz, Color Scale](https://djlorenz.github.io/astronomy/lp/colors.html) · [LightPollutionMap, Sky Brightness methods](https://www.lightpollutionmap.info/help.html).
+
+## Code review of the gap closure (14-REVIEW.md, 2026-12-12)
+
+CR-01 and CR-02 from the earlier code review are fixed (plans 14-27 and 14-29). The review of the gap-closure changes found 0 critical, 5 warning and 7 info findings. All are open until the owner triages them.
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| WR-01 Documented order "upload, then rehearsal" can no longer complete | warning | open |
+| WR-02 A failure after `zones.bin` is stored leaves the release id stuck | warning | open |
+| WR-03 Overwrite protection on multipart completion is untested against R2 | warning | open |
+| WR-04 Accuracy bands are the previous release's zone per station, not the live one | warning | open |
+| WR-05 `build` and `resume` don't validate id format or chain before a long build | warning | open |
+| IN-01 `scripts/README.md` links a removed section | info | open |
+| IN-02 Reference pages no longer say the release misses its accuracy targets | info | open |
+| IN-03 Places data not tied to `ACTIVE_RELEASE`; two fields checked per row | info | open |
+| IN-04 Rehearsal refusal reads the real repo; upload doesn't validate id format | info | open |
+| IN-05 A failure part-way through `publish` uses up the id | info | open |
+| IN-06 `ZonePlacesTable` builds its own markup; mid-module imports | info | open |
+| IN-07 boto3/botocore not pinned | info | open |
