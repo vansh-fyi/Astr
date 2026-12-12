@@ -5,11 +5,11 @@ current_phase: 14
 current_phase_name: Rebuilt and validated zone release
 current_plan: 7
 status: executing
-stopped_at: Completed 14-32-PLAN.md
-last_updated: "2026-12-11T18:33:27.168Z"
+stopped_at: Phase 14.1 context updated
+last_updated: "2026-12-12T09:09:08.895Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 14 execution started
-state_head: 2d11e441f33e025e135492018884e93c6ffc230a
+state_head: f907cb1fb8e1aed06f775a5fe2c1e76722fcec3a
 progress:
   total_phases: 13
   completed_phases: 2
@@ -317,9 +317,9 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-11T18:33:27.052Z
-Stopped at: Completed 14-32-PLAN.md
-Resume file: None
+Last session: 2026-12-12T09:09:08.753Z
+Stopped at: Phase 14.1 context updated
+Resume file: .planning/phases/14.1-natural-sky-and-aurora-chance/14.1-CONTEXT.md
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
 Next action: Plan Phase 12 (Catalogue source feasibility and repository contracts).
