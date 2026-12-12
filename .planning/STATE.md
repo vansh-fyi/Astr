@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: "14.1"
 current_phase_name: Natural sky and aurora chance
-current_plan: 17
+current_plan: 18
 status: executing
-stopped_at: Completed 14.1-16-PLAN.md
-last_updated: "2026-12-12T16:01:54.311Z"
+stopped_at: Completed 14.1-17-PLAN.md
+last_updated: "2026-12-12T16:17:45.159Z"
 last_activity: 2026-12-12
 last_activity_desc: Phase 14.1 execution resumed (wave continue)
-state_head: b5f3c673928819634d8d1aa9d93c44876499a6cd
+state_head: 1228d74be6f548069fe979d0c44843ee89de0794
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 103
-  completed_plans: 101
+  completed_plans: 102
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 ## Current Position
 
-Current Plan: 17
+Current Plan: 18
 Total Plans in Phase: 19
 Phase: 14.1 (Natural sky and aurora chance) — EXECUTING
-Plan: 17 of 19
+Plan: 18 of 19
 Status: Ready to execute
 Last activity: 2026-12-12 — Phase 14.1 execution resumed (wave continue)
 Next step: Execute 14.1-12-PLAN.md.
@@ -149,6 +149,7 @@ Next step: Execute 14.1-12-PLAN.md.
 | Phase 14.1 P14 | 8 min | 2 tasks | 7 files |
 | Phase 14.1 P15 | 25 min | 2 tasks | 4 files |
 | Phase 14.1 P16 | 61 min | 2 tasks | 5 files |
+| Phase 14.1 P17 | 12 min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -310,6 +311,8 @@ Recent decisions affecting current work:
 - [Phase 14.1]: 14.1-15: verdict preregistration committed alone (df9fb5a) before any data; only airglow adopted so the single ablation equals the Phase 13 baseline; missing flux, elevation or AOD excludes a report, never fills it
 - [Phase 14.1]: 14.1-16: the committed preregistration overrides plan text on the flux window (30 UTC days ending on the report date, at least 24 present) and on the elevation source (raw Elevation(m))
 - [Phase 14.1]: 14.1-16: Set B per-stratum target shrank 40 to 37 (units 1,570 to 1,469) because the preregistered floor N=38 still passed the 1,500-unit cap; run used 4,182 of 4,500 location units with no failed request
+- [Phase 14.1]: 14.1-17: the preregistered verdict check passed the paired comparison, so no natural term was switched off (adoption.switchOff empty); the Set A absolute-bias gate failed at 0.491 mag against 0.30 and is published as a measured limit, not tuned
+- [Phase 14.1]: 14.1-17: verdict-check.json records codeCommit rather than the git HEAD so that --check stays byte-identical after the results commit
 
 ### Pending Todos
 
@@ -356,8 +359,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-12T16:01:54.201Z
-Stopped at: Completed 14.1-16-PLAN.md
+Last session: 2026-12-12T16:17:45.025Z
+Stopped at: Completed 14.1-17-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
