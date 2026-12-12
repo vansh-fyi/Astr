@@ -219,5 +219,110 @@ class AerosolModelTest(unittest.TestCase):
             self.assertIn(key, V)
 
 
+class NaturalTermTest(unittest.TestCase):
+    """Phase 14.1: the solar-cycle airglow term, a deviation from the 22.0 convention."""
+
+    def test_constants(self):
+        c = V["natural_constants"]
+        self.assertEqual(s.GAMMA_MAG_PER_SFU, c["gamma_mag_per_sfu"])
+        self.assertEqual(s.F_REF, c["f_ref"])
+        self.assertEqual(s.NATURAL_MIN, c["natural_min"])
+        self.assertEqual(s.NATURAL_ENABLE_AIRGLOW, c["enable_airglow"])
+        self.assertEqual(c["resolvable_mag"], 0.13)
+        for word in ("Patat 2008", "Noll 2012", "unverified", "0.1304"):
+            self.assertIn(word, c["description"])
+
+    def test_the_term_is_zero_at_the_reference_and_exactly_one(self):
+        self.assertEqual(s.delta_airglow(129), 0.0)
+        self.assertEqual(s.natural_term(129), 1.0)
+        self.assertEqual(s.natural_term(None), 1.0)
+        self.assertEqual(s.natural_term(), 1.0)
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            self.assertEqual(s.natural_term(bad), 1.0, "a missing or unusable flux is the reference, never zero flux")
+
+    def test_the_term_never_falls_below_the_floor(self):
+        self.assertEqual(s.natural_term(-1000.0), s.NATURAL_MIN)
+        self.assertGreaterEqual(s.natural_term(0.0), s.NATURAL_MIN)
+
+    def test_natural_airglow(self):
+        t = V["natural_airglow"]
+        for c in t["cases"]:
+            self.assertAlmostEqual(s.delta_airglow(c["f30"]), c["delta"], delta=t["tolerance"], msg=str(c))
+            self.assertAlmostEqual(s.natural_term(c["f30"]), c["natural"], delta=t["tolerance"], msg=str(c))
+            if c.get("same_as_no_natural"):
+                self.assertEqual(c["delta"], 0.0)
+                self.assertEqual(c["natural"], 1.0)
+                self.assertEqual(s.natural_term(c["f30"]), 1.0)
+
+    def _hour(self, c, with_natural=True):
+        aod = c["aod550"]
+        loss = 0.0 if aod is None else s.aerosol_loss_mag(aod)
+        if with_natural:
+            return s.hour_quality(c["dark"], c["cloud"], c["r_art"], c["b_moon"], loss, natural=c["natural"])
+        return s.hour_quality(c["dark"], c["cloud"], c["r_art"], c["b_moon"], loss)
+
+    def test_natural_hours(self):
+        t = V["natural_hours"]
+        for c in t["cases"]:
+            h = self._hour(c)
+            e = c["expected"]
+            self.assertAlmostEqual(h["sqm"], e["sqm"], delta=t["tolerance"], msg=c["name"])
+            self.assertAlmostEqual(h["nelm"], e["nelm"], delta=t["tolerance"], msg=c["name"])
+            self.assertAlmostEqual(h["r_eq"], e["r_eq"], delta=t["tolerance"], msg=c["name"])
+            self.assertEqual(h["usable"], e["usable"], c["name"])
+            self.assertEqual(h["natural"], c["natural"], c["name"])
+            self.assertEqual(s.instant_state(h), e["state"], c["name"])
+            if c.get("same_as_no_natural"):
+                self.assertEqual(h, self._hour(c, with_natural=False), c["name"])
+
+    def test_natural_hours_window_cases(self):
+        t = V["natural_hours"]
+        for c in t["window_cases"]:
+            hours = [s.hour_quality(h["dark"], h["cloud"], h["r_art"], h["b_moon"],
+                                    0.0 if h["aod550"] is None else s.aerosol_loss_mag(h["aod550"]), c["natural"])
+                     for h in c["hours"]]
+            bw = s.best_window(hours)
+            self.assertEqual(None if bw is None else list(bw), c["best_window"], c["name"])
+            res = s.night_state(hours)
+            self.assertEqual(None if res is None else res[0], c["state"], c["name"])
+            self.assertEqual(None if res is None or res[1] is None else list(res[1]), c["window"], c["name"])
+
+    def test_equal_utility_windows_keep_the_earlier_one(self):
+        c = next(c for c in V["natural_hours"]["window_cases"] if "equal-utility" in c["name"])
+        self.assertEqual(c["best_window"], [0, 3])
+
+    def test_a_flux_moves_the_state_at_a_ladder_edge(self):
+        base = next(c for c in V["natural_hours"]["cases"] if c["name"] == "zone 1, natural 1.0")
+        high = next(c for c in V["natural_hours"]["cases"] if "200 sfu: the state is worse" in c["name"])
+        self.assertEqual(base["r_art"], high["r_art"])
+        self.assertNotEqual(base["expected"]["state"], high["expected"]["state"])
+
+    def test_r_eq_carries_the_natural_deviation(self):
+        h = s.hour_quality(True, 0.1, 0.9, 0.3, natural=1.2)
+        self.assertAlmostEqual(h["r_eq"], 0.9 + 0.3 + 0.2, delta=1e-12)
+        self.assertEqual(s.hour_quality(True, 0.1, 0.9, 0.3, natural=0.5)["r_eq"], 0.9 + 0.3 - 0.5)
+        self.assertEqual(s.hour_quality(True, 0.1, 0.0, 0.0, natural=0.5)["r_eq"], 0.0, "r_eq is never negative")
+
+    def test_omitted_natural_is_bit_identical(self):
+        self.assertEqual(s.sqm_effective(0.9, 0.3), s.sqm_effective(0.9, 0.3, 0.0, natural=1.0))
+        self.assertEqual(s.hour_quality(True, 0.1, 0.9, 0.3), s.hour_quality(True, 0.1, 0.9, 0.3, 0.0, 1.0))
+        self.assertEqual(s.hour_quality(True, 0.1, 0.9, 0.3)["r_eq"], 0.9 + 0.3)
+        self.assertEqual(s.why(0.1, 0.0, 20.0), s.why(0.1, 0.0, 20.0, 0.0, None, 1.0))
+        self.assertEqual(s.why(0.1, 0.0, 0.0)["light_loss"], 0.0)
+
+    def test_natural_why(self):
+        t = V["natural_why"]
+        for c in t["cases"]:
+            w = s.why(c["cloud"], c["r_art"], c["r_eff"], c["aerosol_loss"], c["r_eq"], c["natural"])
+            self.assertEqual(w["primary"], c["primary"], c["name"])
+            self.assertAlmostEqual(w["light_loss"], c["light_loss"], delta=t["tolerance"], msg=c["name"])
+            self.assertAlmostEqual(w["moon_loss"], c["moon_loss"], delta=t["tolerance"], msg=c["name"])
+            self.assertAlmostEqual(w["haze_loss"], c["haze_loss"], delta=t["tolerance"], msg=c["name"])
+
+    def test_the_new_keys_do_not_disturb_the_old_ones(self):
+        for key in ("natural_constants", "natural_airglow", "natural_hours", "natural_why", "aerosol_hours", "why"):
+            self.assertIn(key, V)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

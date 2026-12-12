@@ -386,6 +386,169 @@ void main() {
       });
     });
 
+    group('natural sky (phase 14.1)', () {
+      SkyHour naturalHour(Map<String, dynamic> c, {bool withNatural = true}) {
+        final double? aod = c['aod550'] == null ? null : n(c['aod550']);
+        final double loss = aod == null ? 0 : AstrSkyModel.aerosolLossMag(aod);
+        return withNatural
+            ? AstrSkyModel.hourQuality(
+                dark: c['dark'] as bool,
+                cloud: n(c['cloud']),
+                rArt: n(c['r_art']),
+                bMoon: n(c['b_moon']),
+                aerosolLoss: loss,
+                natural: n(c['natural']),
+              )
+            : AstrSkyModel.hourQuality(
+                dark: c['dark'] as bool,
+                cloud: n(c['cloud']),
+                rArt: n(c['r_art']),
+                bMoon: n(c['b_moon']),
+                aerosolLoss: loss,
+              );
+      }
+
+      test('constants are the unverified proposals the vectors assert', () {
+        final Map<String, dynamic> c = v['natural_constants'] as Map<String, dynamic>;
+        expect(AstrSkyModel.gammaMagPerSfu, n(c['gamma_mag_per_sfu']));
+        expect(AstrSkyModel.fRef, n(c['f_ref']));
+        expect(AstrSkyModel.naturalMin, n(c['natural_min']));
+        expect(AstrSkyModel.naturalEnableAirglow, c['enable_airglow']);
+        expect(n(c['resolvable_mag']), 0.13);
+        for (final String word in <String>['Patat 2008', 'Noll 2012', 'unverified', '0.1304']) {
+          expect(c['description'] as String, contains(word));
+        }
+      });
+
+      test('the term is exactly 1 at the reference flux and for a missing or unusable flux', () {
+        expect(AstrSkyModel.deltaAirglow(129), 0.0);
+        expect(AstrSkyModel.naturalTerm(129), 1.0);
+        expect(AstrSkyModel.naturalTerm(null), 1.0);
+        for (final double bad in <double>[double.nan, double.infinity, double.negativeInfinity]) {
+          expect(AstrSkyModel.naturalTerm(bad), 1.0, reason: 'a missing flux is the reference, never zero flux');
+        }
+        expect(AstrSkyModel.naturalTerm(-1000), AstrSkyModel.naturalMin);
+        expect(AstrSkyModel.naturalTerm(0), greaterThanOrEqualTo(AstrSkyModel.naturalMin));
+      });
+
+      test('natural airglow', () {
+        final Map<String, dynamic> t = v['natural_airglow'] as Map<String, dynamic>;
+        for (final Map<String, dynamic> c in cases(t['cases'])) {
+          expect(AstrSkyModel.deltaAirglow(n(c['f30'])), closeTo(n(c['delta']), n(t['tolerance'])), reason: '$c');
+          expect(AstrSkyModel.naturalTerm(n(c['f30'])), closeTo(n(c['natural']), n(t['tolerance'])), reason: '$c');
+          if (c['same_as_no_natural'] == true) {
+            expect(n(c['delta']), 0.0);
+            expect(n(c['natural']), 1.0);
+            expect(AstrSkyModel.naturalTerm(n(c['f30'])), 1.0);
+          }
+        }
+      });
+
+      test('natural hours', () {
+        final Map<String, dynamic> t = v['natural_hours'] as Map<String, dynamic>;
+        for (final Map<String, dynamic> c in cases(t['cases'])) {
+          final SkyHour h = naturalHour(c);
+          final Map<String, dynamic> e = c['expected'] as Map<String, dynamic>;
+          expect(h.sqm, closeTo(n(e['sqm']), n(t['tolerance'])), reason: '${c['name']}');
+          expect(h.nelm, closeTo(n(e['nelm']), n(t['tolerance'])), reason: '${c['name']}');
+          expect(h.rEq, closeTo(n(e['r_eq']), n(t['tolerance'])), reason: '${c['name']}');
+          expect(h.usable, e['usable'], reason: '${c['name']}');
+          expect(h.natural, n(c['natural']), reason: '${c['name']}');
+          expect(AstrSkyModel.instantState(h), state(e['state']), reason: '${c['name']}');
+          if (c['same_as_no_natural'] == true) {
+            final SkyHour base = naturalHour(c, withNatural: false);
+            expect(h.sqm, base.sqm, reason: '${c['name']}');
+            expect(h.nelm, base.nelm, reason: '${c['name']}');
+            expect(h.rEq, base.rEq, reason: '${c['name']}');
+            expect(h.usable, base.usable, reason: '${c['name']}');
+            expect(h.utility, base.utility, reason: '${c['name']}');
+            expect(h.natural, base.natural, reason: '${c['name']}');
+            expect(h.aerosolLoss, base.aerosolLoss, reason: '${c['name']}');
+          }
+        }
+      });
+
+      test('natural window cases: equal utility keeps the earlier window', () {
+        final Map<String, dynamic> t = v['natural_hours'] as Map<String, dynamic>;
+        for (final Map<String, dynamic> c in cases(t['window_cases'])) {
+          final List<SkyHour> hours = <SkyHour>[
+            for (final Map<String, dynamic> h in cases(c['hours']))
+              AstrSkyModel.hourQuality(
+                dark: h['dark'] as bool,
+                cloud: n(h['cloud']),
+                rArt: n(h['r_art']),
+                bMoon: n(h['b_moon']),
+                aerosolLoss: h['aod550'] == null ? 0 : AstrSkyModel.aerosolLossMag(n(h['aod550'])),
+                natural: n(c['natural']),
+              ),
+          ];
+          final List<dynamic>? bw = c['best_window'] as List<dynamic>?;
+          expect(AstrSkyModel.bestWindow(hours), bw == null ? isNull : SkyWindow(bw[0] as int, bw[1] as int),
+              reason: '${c['name']}');
+          final NightSky? res = AstrSkyModel.nightState(hours);
+          expect(res?.state, state(c['state']), reason: '${c['name']}');
+          final List<dynamic>? w = c['window'] as List<dynamic>?;
+          expect(res?.window, w == null ? isNull : SkyWindow(w[0] as int, w[1] as int), reason: '${c['name']}');
+        }
+        final Map<String, dynamic> equal =
+            cases(t['window_cases']).firstWhere((Map<String, dynamic> c) => (c['name'] as String).contains('equal-utility'));
+        expect(equal['best_window'], <int>[0, 3]);
+      });
+
+      test('a flux moves the state at a ladder edge', () {
+        final Map<String, dynamic> t = v['natural_hours'] as Map<String, dynamic>;
+        final List<Map<String, dynamic>> all = cases(t['cases']);
+        final Map<String, dynamic> base = all.firstWhere((Map<String, dynamic> c) => c['name'] == 'zone 1, natural 1.0');
+        final Map<String, dynamic> high =
+            all.firstWhere((Map<String, dynamic> c) => (c['name'] as String).contains('200 sfu: the state is worse'));
+        expect(n(base['r_art']), n(high['r_art']));
+        expect((base['expected'] as Map<String, dynamic>)['state'], isNot((high['expected'] as Map<String, dynamic>)['state']));
+      });
+
+      test('rEq carries the natural deviation and is never negative', () {
+        final SkyHour h = AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.9, bMoon: 0.3, natural: 1.2);
+        expect(h.rEq, closeTo(0.9 + 0.3 + 0.2, 1e-12));
+        expect(AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.9, bMoon: 0.3, natural: 0.5).rEq, 0.9 + 0.3 - 0.5);
+        expect(AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0, bMoon: 0, natural: 0.5).rEq, 0.0);
+      });
+
+      test('omitting natural is bit-identical to natural 1', () {
+        // A runtime 1.0 (the missing-flux reference), so the explicit argument is not a redundant constant.
+        final double one = AstrSkyModel.naturalTerm(null);
+        expect(AstrSkyModel.sqmEffective(0.9, bMoon: 0.3), AstrSkyModel.sqmEffective(0.9, bMoon: 0.3, natural: one));
+        final SkyHour a = AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.9, bMoon: 0.3);
+        final SkyHour b = AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.9, bMoon: 0.3, natural: one);
+        expect(a.sqm, b.sqm);
+        expect(a.nelm, b.nelm);
+        expect(a.rEq, 0.9 + 0.3);
+        expect(a.rEq, b.rEq);
+        expect(a.natural, 1.0);
+        final SkyCause w0 = AstrSkyModel.why(cloud: 0.1, rArt: 0, rEff: 20);
+        final SkyCause w1 = AstrSkyModel.why(cloud: 0.1, rArt: 0, rEff: 20, natural: one);
+        expect(w1.primary, w0.primary);
+        expect(w1.lightLoss, w0.lightLoss);
+        expect(w1.moonLoss, w0.moonLoss);
+      });
+
+      test('natural why', () {
+        final Map<String, dynamic> t = v['natural_why'] as Map<String, dynamic>;
+        for (final Map<String, dynamic> c in cases(t['cases'])) {
+          final SkyCause w = AstrSkyModel.why(
+            cloud: n(c['cloud']),
+            rArt: n(c['r_art']),
+            rEff: n(c['r_eff']),
+            aerosolLoss: n(c['aerosol_loss']),
+            rEq: n(c['r_eq']),
+            natural: n(c['natural']),
+          );
+          expect(w.primary, c['primary'], reason: '${c['name']}');
+          expect(w.lightLoss, closeTo(n(c['light_loss']), n(t['tolerance'])), reason: '${c['name']}');
+          expect(w.moonLoss, closeTo(n(c['moon_loss']), n(t['tolerance'])), reason: '${c['name']}');
+          expect(w.hazeLoss, closeTo(n(c['haze_loss']), n(t['tolerance'])), reason: '${c['name']}');
+        }
+      });
+    });
+
     test('moon hours', () {
       final Map<String, dynamic> t = v['moon_hours'] as Map<String, dynamic>;
       for (final Map<String, dynamic> c in cases(t['cases'])) {
