@@ -318,17 +318,16 @@ final FutureProvider<CurrentInput<AuroraReading>> auroraInputResultProvider =
     FutureProvider<CurrentInput<AuroraReading>>((Ref ref) async {
   final ObserverInputKey? key = ref.watch(auroraInputKeyProvider);
   if (key == null || key.instant == null) return const CurrentInput<AuroraReading>.pending(null);
-  // Watched whole, like air quality: a minute tick re-evaluates against the clock, so a forecast that has passed
-  // its 6 hour limit stops being shown within a minute. The cache's own gates keep this free.
-  final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
-  if (observer == null) return CurrentInput<AuroraReading>.pending(key);
+  final GeoLocation? place =
+      ref.watch(astrContextProvider.select((AsyncValue<AstrContext> state) => state.asData?.value.location));
+  if (place == null) return CurrentInput<AuroraReading>.pending(key);
   try {
     ref.watch(spaceWeatherRevisionProvider);
     final DataEnvelope<KpForecast> envelope = await ref.watch(spaceWeatherRepositoryProvider).getKpForecast();
     final (AuroraReading? reading, AuroraUnavailableFailure? failure) = AuroraEligibility.evaluate(
       forecast: envelope.payload,
       instant: key.instant!,
-      place: observer.location,
+      place: place,
       fetchedAt: envelope.provenance?.fetchedAt,
     );
     if (reading != null) {
@@ -432,6 +431,24 @@ final Provider<CurrentInput<AuroraReading>> auroraInputStateProvider = Provider<
   if (retrying || (result.isLoading && !quiet)) return CurrentInput<AuroraReading>.pending(key);
   final CurrentInput<AuroraReading> settled = settledForKey(result, key);
   final AuroraReading? reading = settled.value;
+  final DateTime? fetchedAt = reading?.fetchedAt ?? settled.provenance?.fetchedAt;
+  if (fetchedAt != null) {
+    final DateTime now = ref.watch(observerClockProvider)().toUtc();
+    final Duration age = now.difference(fetchedAt);
+    if (age.isNegative || age >= CachedSpaceWeatherRepository.kpMaxAge) {
+      // A routine reload may retain an older result while its replacement is in flight.
+      return CurrentInput<AuroraReading>.failed(
+        key,
+        const AuroraUnavailableFailure(message: 'Space weather is not available right now.'),
+        availability: Availability.unavailable,
+      );
+    }
+    final Timer expiry = Timer(CachedSpaceWeatherRepository.kpMaxAge - age, () {
+      ref.invalidate(auroraInputResultProvider);
+      ref.invalidateSelf();
+    });
+    ref.onDispose(expiry.cancel);
+  }
   if (reading == null) return settled;
   final AuroraBlocker blocker = ref.watch(auroraViewingProvider).blocker;
   return CurrentInput<AuroraReading>.ready(key, reading.withBlocker(blocker),

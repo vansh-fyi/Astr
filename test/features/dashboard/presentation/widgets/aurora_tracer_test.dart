@@ -90,6 +90,7 @@ void main() {
     final List<Uri> opened = <Uri>[];
     await tester.pumpWidget(ProviderScope(
       overrides: <Override>[
+        observerClockProvider.overrideWithValue(() => DateTime.utc(2025, 1, 1, 7)),
         astrContextProvider.overrideWith(() => FixedObserver(place)),
         qualifiedObservingEphemerisProvider.overrideWithValue(sky),
         astroEngineProvider.overrideWithValue(positions),

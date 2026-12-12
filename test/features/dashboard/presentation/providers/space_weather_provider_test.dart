@@ -576,6 +576,41 @@ void main() {
         expect(state.value!.fetchedAt, t0);
       });
 
+      for (final bool replacementIsPending in <bool>[false, true]) {
+        testWidgets('a fixed hour drops Kp at expiry, with replacement pending: $replacementIsPending',
+            (WidgetTester tester) async {
+          kpOk();
+          await tester.runAsync(() => repo.refreshKpForecast());
+          final Completer<DataEnvelope<KpForecast>> refresh = Completer<DataEnvelope<KpForecast>>();
+          if (replacementIsPending) {
+            scriptKp(() => refresh.future);
+          } else {
+            kpFails(FailureReason.offline);
+          }
+          now = t0.add(CachedSpaceWeatherRepository.kpMaxAge).subtract(const Duration(seconds: 1));
+          final ProviderContainer container = containerAt(tromso);
+          await container.read(astrContextProvider.future);
+          container.listen(auroraInputStateProvider, (_, __) {});
+          await container.read(auroraInputResultProvider.future);
+          expect(container.read(auroraInputStateProvider).hasValue, isTrue);
+          final ObserverInputKey? key = container.read(auroraInputKeyProvider);
+
+          now = now.add(const Duration(seconds: 1));
+          await tester.pump(const Duration(seconds: 1));
+          expect(container.read(auroraInputKeyProvider), key);
+          expectUnavailable(container.read(auroraInputStateProvider));
+          if (replacementIsPending) {
+            expect(container.read(auroraInputResultProvider).isLoading, isTrue);
+            refresh.complete(const DataEnvelope<KpForecast>.failed(FailureReason.offline));
+            await container.read(auroraInputResultProvider.future);
+            await tester.pump(const Duration(milliseconds: 1));
+            expectUnavailable(container.read(auroraInputStateProvider));
+          }
+          container.dispose();
+          await tester.pump(const Duration(milliseconds: 1));
+        });
+      }
+
       test('an hour past the coverage is unsupported and Retry is not offered', () async {
         kpOk();
         final CurrentInput<AuroraReading> state =
