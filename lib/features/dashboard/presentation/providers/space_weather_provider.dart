@@ -443,8 +443,9 @@ final Provider<CurrentInput<AuroraReading>> auroraInputStateProvider = Provider<
       );
     }
     final Timer expiry = Timer(CachedSpaceWeatherRepository.kpMaxAge - age, () {
-      ref.invalidate(auroraInputResultProvider);
-      ref.invalidateSelf();
+      ref
+        ..invalidate(auroraInputResultProvider)
+        ..invalidateSelf();
     });
     ref.onDispose(expiry.cancel);
   }

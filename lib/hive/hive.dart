@@ -33,6 +33,8 @@ Box<WeatherCacheEntry>? get spaceWeatherCacheBox {
   if (!Hive.isBoxOpen(_spaceWeatherBoxName)) return null;
   try {
     return Hive.box<WeatherCacheEntry>(_spaceWeatherBoxName);
+    // Hive reports an open box with the wrong type as a HiveError.
+    // ignore: avoid_catching_errors
   } on HiveError {
     return null;
   }

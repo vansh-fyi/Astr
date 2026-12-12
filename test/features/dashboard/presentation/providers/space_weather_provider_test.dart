@@ -187,8 +187,8 @@ void main() {
       now = t0.add(CachedSpaceWeatherRepository.fluxMaxAge).subtract(const Duration(seconds: 1));
       await tester.runAsync(() => repo.refreshSolarFlux());
 
-      final ProviderContainer container = containerFor(withTable: table());
-      container.listen(solarFluxInputProvider, (_, __) {});
+      final ProviderContainer container = containerFor(withTable: table())
+        ..listen(solarFluxInputProvider, (_, __) {});
       expect(container.read(solarFluxInputProvider).requireValue.provenance, SolarFluxProvenance.live);
 
       now = now.add(const Duration(seconds: 1));
@@ -200,8 +200,8 @@ void main() {
 
     testWidgets('mounted fallback takes the new month at UTC midnight', (WidgetTester tester) async {
       now = DateTime.utc(2026, 12, 31, 23, 59, 59);
-      final ProviderContainer container = containerFor(withTable: table());
-      container.listen(solarFluxInputProvider, (_, __) {});
+      final ProviderContainer container = containerFor(withTable: table())
+        ..listen(solarFluxInputProvider, (_, __) {});
       expect(container.read(solarFluxInputProvider).requireValue.f30, 121);
 
       now = now.add(const Duration(seconds: 1));

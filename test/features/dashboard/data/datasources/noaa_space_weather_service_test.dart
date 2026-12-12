@@ -150,10 +150,10 @@ void main() {
     test('streaming past the cumulative byte cap cancels without waiting for the body to end', () async {
       final Completer<void> stoppedReading = Completer<void>();
       final StreamController<Uint8List> body =
-          StreamController<Uint8List>(onCancel: stoppedReading.complete);
+          StreamController<Uint8List>(onCancel: stoppedReading.complete)
+            ..add(Uint8List(NoaaSpaceWeatherService.maxBytes))
+            ..add(Uint8List(1));
       addTearDown(body.close);
-      body.add(Uint8List(NoaaSpaceWeatherService.maxBytes));
-      body.add(Uint8List(1));
       late RequestOptions seen;
 
       await expectLater(
