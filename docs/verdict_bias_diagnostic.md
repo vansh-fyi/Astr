@@ -57,3 +57,7 @@ scripts/.venv/bin/python scripts/verdict_check.py --check
 The SQM error does not depend on how dark the predicted sky is (slope −0.04 over a 17.25 to 21.98 range), so a constant offset is the right form. Held-out bias stays below 0.30 in every split, though the January to April 2025 interval reaches −0.316 at its lower end. Zone bands 7–9 remain the weak spot (bias −0.307, 70% within 1.0 mag after the offsets).
 
 What this does not show. Set A already carries the failed gate, and the July to December 2025 sample was already examined for these same offsets, so none of it is an untouched test. The 2025 error is larger than the earlier years (−0.564 against −0.491 overall, and the later sample's SQM bias of +0.586 against +0.434), which points to drift that a constant fitted to older reports would not follow. A production change needs a newly preregistered candidate, with its constants frozen before any new report is read and scored once on reports dated after everything examined so far.
+
+## Confirmatory test
+
+[Confirmatory test of the two frozen offsets](offset_confirmation.md) is the preregistered test of both constants on these 395 reports, with the aerosol completed for all of them.
