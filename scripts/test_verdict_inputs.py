@@ -557,6 +557,20 @@ class GuardTests(OfflineCase):
         with self.assertRaises(ValueError):
             vi.fetch("https://astr-zones.workers.dev/health")
 
+    def test_the_fetch_rejects_a_redirect_response_without_another_request(self):
+        source = vi.FLUX_URL
+        with mock.patch.object(vi.subprocess, "check_output", return_value=b"Moved\n302") as curl:
+            with self.assertRaisesRegex(OSError, "HTTP 200"):
+                vi.fetch(source)
+            curl.assert_called_once_with([
+                "curl", "--disable", "--fail", "--silent", "--show-error", "--proto", "=https",
+                "--max-time", "35", "--write-out", "\n%{http_code}", "--url", source,
+            ])
+
+    def test_the_fetch_preserves_a_successful_binary_body(self):
+        with mock.patch.object(vi.subprocess, "check_output", return_value=b"line\nline\n\n200"):
+            self.assertEqual(vi.fetch(vi.FLUX_URL), b"line\nline\n")
+
     def test_aod_and_flux_parsers_are_the_phase_14_ones(self):
         self.assertIs(vi.load_aod, natural_inputs.load_aod)
         self.assertIs(vi.batch_groups, natural_inputs.batch_groups)

@@ -166,9 +166,18 @@ def check_host(url):
 
 
 def fetch(url):
-    """The single place a request leaves the machine; the host check runs before anything is sent."""
+    """Fetch only the checked URL. Reject redirects before a different URL can be requested."""
     check_host(url)
-    return natural_inputs.fetch(url)
+    # The first curl option disables the caller's curl configuration. A
+    # redirect is a failed request, so retries stay within the same charged URL.
+    response = subprocess.check_output([
+        "curl", "--disable", "--fail", "--silent", "--show-error", "--proto", "=https",
+        "--max-time", "35", "--write-out", "\n%{http_code}", "--url", url,
+    ])
+    body, _, status = response.rpartition(b"\n")
+    if status != b"200":
+        raise OSError("historical source did not return HTTP 200")
+    return body
 
 
 class RequestCounter:
