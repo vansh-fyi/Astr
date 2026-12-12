@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: "14.1"
 current_phase_name: Natural sky and aurora chance
-current_plan: 8
+current_plan: 9
 status: executing
-stopped_at: Completed 14.1-06-PLAN.md
-last_updated: "2026-12-12T11:32:41.466Z"
+stopped_at: Completed 14.1-07-PLAN.md
+last_updated: "2026-12-12T11:39:50.260Z"
 last_activity: 2026-12-12
 last_activity_desc: Phase 14.1 execution started
-state_head: cb23c153e7a861cbc4f9209d55aa3620cab07879
+state_head: 0c5f04c14291bd5c72127f3c0838e9dd665e184c
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 103
-  completed_plans: 91
+  completed_plans: 92
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 ## Current Position
 
-Current Plan: 8
+Current Plan: 9
 Total Plans in Phase: 19
 Phase: 14.1 (Natural sky and aurora chance) — EXECUTING
-Plan: 8 of 19
+Plan: 9 of 19
 Status: Ready to execute
 Last activity: 2026-12-12 — Phase 14.1 execution started
 Next step: Discuss or plan Phase 12.
@@ -141,6 +141,7 @@ Next step: Discuss or plan Phase 12.
 | Phase 14.1 P05 | 25 min | 2 tasks | 10 files |
 | Phase 14.1 P19 | 10 min | 1 tasks | 4 files |
 | Phase 14.1 P06 | 7 min | 2 tasks | 8 files |
+| Phase 14.1 P07 | 25 min | 3 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -290,6 +291,8 @@ Recent decisions affecting current work:
 - [Phase 14.1]: Plan 19: 12-month refusal measured in calendar months from the release month (last month >= release month + 12); builder fetch restricted to https services.swpc.noaa.gov
 - [Phase 14.1]: 14.1-06: reset() is the epoch trigger on the global flux cache; the cache re-validates every payload before write and every entry before read
 - [Phase 14.1]: 14.1-06: a flux write failure keeps the previous value and backs off on the weather ladder; solarFluxInputProvider awaits only the local table asset, never weather or the network
+- [Phase 14.1]: 14.1-07: natural term is one airglow value per night (no per-hour geometry, naturalDeviation not invented); applied only for a finite place and finite positive flux, else reference
+- [Phase 14.1]: 14.1-07: D-36 boundary tested at exact bounds 82.57 and 175.43 sfu; a night with no dark hour reports reference provenance and no disclosure; verdict key sky-verdict-5
 
 ### Pending Todos
 
@@ -336,8 +339,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-12T11:32:41.350Z
-Stopped at: Completed 14.1-06-PLAN.md
+Last session: 2026-12-12T11:39:50.139Z
+Stopped at: Completed 14.1-07-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
