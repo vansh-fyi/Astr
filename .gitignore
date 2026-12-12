@@ -124,6 +124,7 @@ docs/data/*
 
 # Phase 14.1 end-to-end verdict check: the preregistration and, later, its report.
 !docs/data/verdict/
+/docs/data/verdict/.acquisition-staging-*/
 
 # Phase 14 evidence and release manifests. Raw zone data remains ignored.
 !docs/data/zones/

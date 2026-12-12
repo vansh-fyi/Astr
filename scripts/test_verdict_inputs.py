@@ -817,10 +817,57 @@ class EndToEndTests(OfflineCase):
                         "the retry must come after later batches were tried once")
 
     def test_a_second_run_is_refused_and_makes_no_request(self):
+        published = {name: (self.out / name).read_bytes() for name in vi.OUTPUT_NAMES}
         calls = len(self.world.calls)
         with self.assertRaises(vi.RunError):
             vi.run(self.doc, self.world.paths(), commit="a" * 40, get=self.world.get, sleep=lambda s: None)
         self.assertEqual(len(self.world.calls), calls)
+        self.assertEqual({name: (self.out / name).read_bytes() for name in vi.OUTPUT_NAMES}, published)
+
+    def test_an_interruption_at_publication_leaves_every_output_unreadable_and_can_be_retried(self):
+        with tempfile.TemporaryDirectory() as other:
+            out_dir = Path(other)
+            output_bytes = {name: (self.out / name).read_bytes() for name in vi.OUTPUT_NAMES}
+
+            def interrupted(staged, destination):
+                self.assertEqual(vi.check_outputs(staged), [])
+                self.assertEqual(destination, out_dir / vi.ACQUISITION_DIR)
+                self.assertTrue(all((out_dir / name).is_symlink() for name in vi.OUTPUT_NAMES))
+                self.assertFalse(any((out_dir / name).is_file() for name in vi.OUTPUT_NAMES))
+                raise OSError("simulated interruption before the publish rename")
+
+            with mock.patch.object(Path, "rename", autospec=True, side_effect=interrupted):
+                with self.assertRaisesRegex(OSError, "simulated interruption"):
+                    vi._publish_acquisition(out_dir, output_bytes)
+            self.assertFalse(any((out_dir / name).is_file() for name in vi.OUTPUT_NAMES))
+            self.assertEqual(list(out_dir.glob(".acquisition-staging-*")), [])
+
+            vi._publish_acquisition(out_dir, output_bytes)
+            self.assertEqual(vi.check_outputs(out_dir), [])
+            self.assertEqual({name: (out_dir / name).read_bytes() for name in vi.OUTPUT_NAMES}, output_bytes)
+
+    def test_inconsistent_staged_outputs_are_never_published(self):
+        with tempfile.TemporaryDirectory() as other:
+            out_dir = Path(other)
+            output_bytes = {name: (self.out / name).read_bytes() for name in vi.OUTPUT_NAMES}
+            output_bytes["verdict-inputs.csv"] += b"\n"
+            with self.assertRaisesRegex(vi.RunError, "failed validation"):
+                vi._publish_acquisition(out_dir, output_bytes)
+            self.assertEqual(list(out_dir.iterdir()), [])
+
+    def test_legacy_regular_outputs_stay_readable_and_are_never_replaced(self):
+        with tempfile.TemporaryDirectory() as other:
+            out_dir = Path(other)
+            output_bytes = {name: (self.out / name).read_bytes() for name in vi.OUTPUT_NAMES}
+            for name, content in output_bytes.items():
+                (out_dir / name).write_bytes(content)
+            self.assertEqual(vi.check_outputs(out_dir), [])
+            before = len(self.world.calls)
+            with self.assertRaisesRegex(vi.RunError, "legacy acquisition evidence"):
+                vi.run(self.doc, self.world.paths()._replace(out_dir=out_dir), commit="a" * 40,
+                       get=self.world.get, sleep=self.waits.append)
+            self.assertEqual(len(self.world.calls), before)
+            self.assertEqual({name: (out_dir / name).read_bytes() for name in vi.OUTPUT_NAMES}, output_bytes)
 
     def test_check_accepts_the_outputs_and_names_a_tampered_one(self):
         self.assertEqual(vi.check_outputs(self.out, self.world.paths().cache_dir), [])

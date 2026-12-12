@@ -18,6 +18,9 @@ total; at least 0.2 s between requests (and 0.15 s per location unit, to stay un
 minute); each failed request retried at most once; responses cached by sha256 of the URL so a rerun asks for
 nothing again; --run refuses to run a second time.
 
+New acquisitions stage the three evidence files beside the destination and publish the complete
+generation in one rename. The existing top-level filenames are relative links for new runs.
+
 Usage:
     python3 scripts/zone_ground/verdict_inputs.py --plan    # selection and unit counts, no network
     python3 scripts/zone_ground/verdict_inputs.py --run     # the one capped acquisition (network)
@@ -27,6 +30,7 @@ Usage:
 import argparse
 import csv
 import hashlib
+import io
 import json
 import math
 import os
@@ -34,6 +38,7 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 from collections import Counter, namedtuple
 from datetime import date, datetime, timedelta, timezone
@@ -91,6 +96,8 @@ WINDOW_START = date(2023, 1, 1)
 WINDOW_END = date(2025, 12, 31)
 IMPLICIT_SOURCE = "implicit-zone-1-r0"   # an absent cell inside coverage: zone 1 and the preregistered r of 0
 STORED_SOURCE = "release-stored"
+ACQUISITION_DIR = "acquisition"
+OUTPUT_NAMES = ("verdict-inputs.csv", "exclusions-acquisition.json", "acquisition-receipts.json")
 
 COLUMNS = ("set", "readingId", "utc", "lat", "lon", "h3", "limitingMag", "cloudClass", "sqm", "sunAlt", "moonAlt",
            "moonIllumination", "zoneR", "rSource", "aod550", "aodSource", "f30", "cloudForecast", "cloudEra5",
@@ -698,12 +705,6 @@ def _fmt(value, digits=6):
     return f"{value:.{digits}f}"
 
 
-def _write_atomic(path, text):
-    temp = path.with_suffix(path.suffix + ".tmp")
-    temp.write_text(text, encoding="utf-8")
-    temp.replace(path)
-
-
 def build_set_a(doc, paths, release, daily, raw_by_id):
     """Kept rows and exclusions of the frozen Set A. A blank aod550 or a missing raw elevation excludes the row."""
     with paths.ground_inputs.open(newline="", encoding="utf-8") as stream:
@@ -829,16 +830,51 @@ def prepare(doc, paths, release, altitudes=sun_moon.altitudes):
     return reports, selection, take(selection.strata, n), n, info
 
 
-def _output_sha(path):
-    return file_hash(path)
+def _check_output_alias(path):
+    if path.is_symlink():
+        if path.readlink() == Path(ACQUISITION_DIR) / path.name:
+            return
+        raise RunError(f"{path} points outside the expected acquisition layout")
+    if path.exists():
+        raise RunError(f"{path} already exists; refusing to replace legacy acquisition evidence")
+
+
+def _publish_acquisition(out_dir, output_bytes):
+    """Validate a complete generation before exposing it at the stable output paths."""
+    destination = out_dir / ACQUISITION_DIR
+    with tempfile.TemporaryDirectory(prefix=".acquisition-staging-", dir=out_dir) as staging:
+        staged = Path(staging)
+        for name in OUTPUT_NAMES:
+            (staged / name).write_bytes(output_bytes[name])
+        problems = check_outputs(staged)
+        if problems:
+            raise RunError("staged acquisition failed validation: " + " | ".join(problems))
+
+        # The aliases are unreadable until the one directory rename publishes
+        # their targets. A retry can reuse aliases left by an interrupted run.
+        for name in OUTPUT_NAMES:
+            alias = out_dir / name
+            _check_output_alias(alias)
+            if not alias.is_symlink():
+                try:
+                    alias.symlink_to(Path(ACQUISITION_DIR) / name)
+                except FileExistsError:
+                    _check_output_alias(alias)
+        if destination.exists() or destination.is_symlink():
+            raise RunError(f"{destination} already exists; refusing to replace an acquisition")
+        # On a concurrent publication a populated destination also makes the
+        # rename fail, preserving the other run's complete generation.
+        staged.rename(destination)
 
 
 def run(doc, paths, *, commit, get=fetch, sleep=time.sleep, counter=None, altitudes=sun_moon.altitudes):
     """The capped acquisition: writes verdict-inputs.csv, exclusions-acquisition.json, acquisition-receipts.json."""
     paths = Paths(*[Path(item) for item in paths])
-    receipts_path = paths.out_dir / "acquisition-receipts.json"
-    if receipts_path.exists():
-        raise RunError(f"{receipts_path} exists: the network step runs once; use --check to validate it")
+    destination = paths.out_dir / ACQUISITION_DIR
+    if destination.exists() or destination.is_symlink():
+        raise RunError(f"{destination} exists: the network step runs once; use --check to validate it")
+    for name in OUTPUT_NAMES:
+        _check_output_alias(paths.out_dir / name)
     counter = counter or RequestCounter()
     acquirer = Acquirer(get, counter, Pacer(sleep))
     paths.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -875,11 +911,11 @@ def run(doc, paths, *, commit, get=fetch, sleep=time.sleep, counter=None, altitu
         release.close()
 
     rows = sorted(kept_a + kept_b, key=lambda row: (row["set"], row["readingId"]))
-    csv_path = paths.out_dir / "verdict-inputs.csv"
-    with csv_path.open("w", newline="", encoding="utf-8") as stream:
+    with io.StringIO(newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=COLUMNS, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
+        csv_bytes = stream.getvalue().encode("utf-8")
 
     def by_reason(excluded):
         return {code: len(excluded.get(code, [])) for code in EXCLUSION_ORDER}
@@ -903,8 +939,8 @@ def run(doc, paths, *, commit, get=fetch, sleep=time.sleep, counter=None, altitu
                         "meaning": "kept Set B reports with no ERA5 value; they stay in the primary run and drop "
                                    "out of the ERA5 sensitivity run only"},
     }
-    exclusions_path = paths.out_dir / "exclusions-acquisition.json"
-    _write_atomic(exclusions_path, json.dumps(exclusions, indent=2, sort_keys=True) + "\n")
+    exclusions_bytes = (json.dumps(exclusions, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    output_bytes = {OUTPUT_NAMES[0]: csv_bytes, OUTPUT_NAMES[1]: exclusions_bytes}
 
     set_a_ids = {row["readingId"] for row in kept_a}
     set_a_report_ids = _read_ids(paths.ground_csv)
@@ -937,13 +973,13 @@ def run(doc, paths, *, commit, get=fetch, sleep=time.sleep, counter=None, altitu
                     "keptBInKeptA": len({row["readingId"] for row in kept_b} & set_a_ids)},
         "requestsLog": log,
         "cacheFiles": {"count": len(log), "listingSha256": hashlib.sha256(listing.encode()).hexdigest()},
-        "outputs": {"verdict-inputs.csv": _output_sha(csv_path),
-                    "exclusions-acquisition.json": _output_sha(exclusions_path)},
+        "outputs": {name: hashlib.sha256(content).hexdigest() for name, content in output_bytes.items()},
         "licences": {key: LICENCE_REGISTER[key] for key in ("open-meteo-historical-forecast", "open-meteo-era5",
                                                             "cams_global", "penticton-f107")},
         "notes": list(NOTES),
     }
-    _write_atomic(receipts_path, json.dumps(receipts, indent=2, sort_keys=True) + "\n")
+    output_bytes[OUTPUT_NAMES[2]] = (json.dumps(receipts, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    _publish_acquisition(paths.out_dir, output_bytes)
     return {"rows": receipts["rows"], "requests": receipts["requests"], "capBound": receipts["capBound"],
             "targetUsed": n}
 
@@ -998,7 +1034,7 @@ def check_outputs(out_dir, cache_dir=None):
     """Problems found validating the three outputs against each other and the receipts (empty list when sound)."""
     out_dir = Path(out_dir)
     problems = []
-    names = ("verdict-inputs.csv", "exclusions-acquisition.json", "acquisition-receipts.json")
+    names = OUTPUT_NAMES
     for name in names:
         if not (out_dir / name).is_file():
             problems.append(f"{name} is missing")
