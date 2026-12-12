@@ -43,9 +43,9 @@ Current-baseline scope confirmed in conversation; these requirements supersede t
 - [x] **NSKY-02**: Natural-sky terms never change the fixed zone or its dataset; they are a deviation from the 22.0 mag/arcsec² convention and are not counted twice with the zone's reference.
 - [x] **NSKY-03**: Solar activity comes from NOAA's 10.7 cm flux, cached, with a bundled predicted-cycle fallback labelled "estimated" when the live value is unavailable or too old; implementations, reference vectors and docs agree across Python, Dart and TypeScript.
 - [x] **AUR-01**: People see an aurora chance for the selected place and time from geomagnetic latitude, space-weather data and the existing viewing conditions, worded as a chance with its limits.
-- [ ] **AUR-02**: Space-weather data is fetched, cached and attributed with a verified provider and terms; missing or stale data shows `--` with the (i) pill and never reads as no aurora.
+- [x] **AUR-02**: Space-weather data is fetched, cached and attributed with a verified provider and terms; missing or stale data shows `--` with the (i) pill and never reads as no aurora.
 - [ ] **NSKY-04**: The complete sky verdict is checked against observers' reports of past nights using that night's actual weather, aerosol and Moon, with thresholds committed before the run; agreement, scatter and excluded reports are published per zone band and limiting cause.
-- [ ] **AUR-03**: The aurora model is validated against a cited Kp-versus-geomagnetic-latitude reference with regression vectors across Python, Dart and TypeScript.
+- [x] **AUR-03**: The aurora model is validated against a cited Kp-versus-geomagnetic-latitude reference with regression vectors across Python, Dart and TypeScript.
 
 ### Catalogue discovery and data
 
@@ -137,8 +137,8 @@ Requirements approved 2026-10-31. Approved roadmap maps every requirement to exa
 | NSKY-03 | Phase 14.1 | Complete |
 | NSKY-04 | Phase 14.1 | Pending |
 | AUR-01 | Phase 14.1 | Complete |
-| AUR-02 | Phase 14.1 | Pending |
-| AUR-03 | Phase 14.1 | Pending |
+| AUR-02 | Phase 14.1 | Complete |
+| AUR-03 | Phase 14.1 | Complete |
 | CAT-01 | Phase 12 | Partial (SC2 owner-accepted deferral: device probe, O3, O4 open) |
 | CAT-02 | Phase 12 | Complete |
 | CAT-03 | Phase 18 | Pending |
