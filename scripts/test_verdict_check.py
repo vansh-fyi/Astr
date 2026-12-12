@@ -356,8 +356,9 @@ class ConfusionTests(unittest.TestCase):
 
 class GateTests(unittest.TestCase):
     def paired(self, failed=False):
-        slices = {"overall": {"failed": failed, "difference": 0.01, "threshold": 0.05},
-                  "causeNoneOrLight": {"failed": False, "difference": 0.0, "threshold": 0.05}}
+        slices = {"overall": {"failed": failed, "difference": 0.01, "threshold": 0.05, "n": 10, "evaluable": True},
+                  "causeNoneOrLight": {"failed": False, "difference": 0.0, "threshold": 0.05, "n": 10,
+                                       "evaluable": True}}
         return {"slices": slices, "failed": failed}
 
     def errors(self, inside, total=100, bias=0.0):
@@ -794,8 +795,10 @@ class ScriptShapeTests(unittest.TestCase):
             self.assertNotIn(name, self.source)
 
     def test_the_script_has_no_network_import(self):
-        for name in ("urllib", "http.client", "requests", "socket", "subprocess.check_output([\"curl\""):
-            self.assertNotIn(name, self.source, name)
+        imports = re.findall(r"^\s*(?:import|from)\s+([A-Za-z_][\w.]*)", self.source, re.MULTILINE)
+        for banned in ("urllib", "http", "requests", "socket", "ftplib", "smtplib", "ssl"):
+            self.assertFalse([name for name in imports if name.split(".")[0] == banned], banned)
+        self.assertNotIn("curl", self.source)
 
     def test_the_run_makes_no_network_call(self):
         with mock.patch.object(natural_inputs, "fetch", side_effect=AssertionError("network used")):
