@@ -125,7 +125,11 @@ class AuroraModelTest(unittest.TestCase):
         table = V["assessment"]
         for case in table["cases"]:
             with self.subTest(name=case["name"]):
-                assessment = aurora.assess(number(case["kp"]), case["lat"], case["lon"], **viewing(case))
+                latitude = number(case["lat"])
+                longitude = number(case["lon"])
+                if "eligible" in case:
+                    self.assertIs(aurora.eligible(latitude, longitude), case["eligible"])
+                assessment = aurora.assess(number(case["kp"]), latitude, longitude, **viewing(case))
                 expected = case["expected"]
                 if expected is None:
                     self.assertIsNone(assessment)

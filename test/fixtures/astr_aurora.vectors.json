@@ -628,7 +628,10 @@
       {"name": "Minneapolis", "kp": 8, "lat": 44.98, "lon": -93.27, "sun_altitude_deg": null, "cloud_fraction": null, "moon_altitude_deg": null, "moon_illumination": null, "zone": 7, "expected": {"level": "possible", "blocker": "zone", "k_need": 6.301227106204624, "dipole_latitude": 53.49386446897688}},
       {"name": "Hobart", "kp": 7.67, "lat": -42.88, "lon": 147.33, "sun_altitude_deg": null, "cloud_fraction": null, "moon_altitude_deg": null, "moon_illumination": null, "zone": null, "expected": {"level": "possible", "blocker": "none", "k_need": 7.082086062001002, "dipole_latitude": -49.58956968999499}},
       {"name": "Mumbai", "kp": 9, "lat": 19.08, "lon": 72.88, "sun_altitude_deg": 0, "cloud_fraction": 0.8, "moon_altitude_deg": 20, "moon_illumination": 0.8, "zone": 8, "expected": null},
-      {"name": "Tromso, invalid Kp", "kp": "NaN", "lat": 69.65, "lon": 18.96, "sun_altitude_deg": null, "cloud_fraction": null, "moon_altitude_deg": null, "moon_illumination": null, "zone": null, "expected": null}
+      {"name": "Tromso, invalid Kp", "kp": "NaN", "lat": 69.65, "lon": 18.96, "sun_altitude_deg": null, "cloud_fraction": null, "moon_altitude_deg": null, "moon_illumination": null, "zone": null, "expected": null},
+      {"name": "non-finite latitude", "kp": 9, "lat": "NaN", "lon": 18.96, "eligible": false, "expected": null},
+      {"name": "non-finite longitude", "kp": 9, "lat": 69.65, "lon": "Infinity", "eligible": false, "expected": null},
+      {"name": "latitude out of range", "kp": 9, "lat": 91, "lon": 18.96, "eligible": false, "expected": null}
     ]
   },
   "kp_bin": {
