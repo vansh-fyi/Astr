@@ -1,0 +1,340 @@
+{
+  "comment": "Test vectors for scripts/astr_aurora.py, lib/core/utils/astr_aurora_model.dart and website/src/lib/astr-aurora.ts. Spec: docs/astr_aurora_chance.md. Generated once from the Python reference; the aacgm_v2_110km field is informational (computed in the Phase 14.1 research session) and is never asserted.",
+  "constants": {
+    "description": "IGRF-14 centred dipole at epoch 2025.0 and the eligibility threshold",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "name": "g10",
+        "value": -29350.0
+      },
+      {
+        "name": "g11",
+        "value": -1410.3
+      },
+      {
+        "name": "h11",
+        "value": 4545.5
+      },
+      {
+        "name": "b0",
+        "value": 29733.365371918466
+      },
+      {
+        "name": "pole_lat_deg",
+        "value": 80.78936073373424
+      },
+      {
+        "name": "pole_lon_deg",
+        "value": 287.2371774461527
+      },
+      {
+        "name": "eligible_min_deg",
+        "value": 45.0
+      }
+    ]
+  },
+  "dipole_latitude": {
+    "description": "Centred-dipole geomagnetic latitude in degrees for the 20 worked places of the research, both hemispheres",
+    "tolerance": 1e-06,
+    "aacgm_v2_note": "aacgm_v2_110km is AACGM-v2 at 110 km computed once in the research session; informational, not asserted",
+    "cases": [
+      {
+        "name": "Tromso",
+        "lat": 69.65,
+        "lon": 18.96,
+        "phi": 67.49163258121354,
+        "aacgm_v2_110km": 67.3
+      },
+      {
+        "name": "Reykjavik",
+        "lat": 64.15,
+        "lon": -21.94,
+        "phi": 68.81581473099506,
+        "aacgm_v2_110km": 64.2
+      },
+      {
+        "name": "Fairbanks",
+        "lat": 64.84,
+        "lon": -147.72,
+        "phi": 65.66002464881389,
+        "aacgm_v2_110km": 65.2
+      },
+      {
+        "name": "Edinburgh",
+        "lat": 55.95,
+        "lon": -3.19,
+        "phi": 58.11892925799345,
+        "aacgm_v2_110km": 53.1
+      },
+      {
+        "name": "Minneapolis",
+        "lat": 44.98,
+        "lon": -93.27,
+        "phi": 53.49386446897688,
+        "aacgm_v2_110km": 54.2
+      },
+      {
+        "name": "New York",
+        "lat": 40.71,
+        "lon": -74.01,
+        "phi": 49.91808145931877,
+        "aacgm_v2_110km": 48.9
+      },
+      {
+        "name": "Denver",
+        "lat": 39.74,
+        "lon": -104.99,
+        "phi": 47.322605965886055,
+        "aacgm_v2_110km": 48.1
+      },
+      {
+        "name": "London",
+        "lat": 51.51,
+        "lon": -0.13,
+        "phi": 53.35616112211831,
+        "aacgm_v2_110km": 47.7
+      },
+      {
+        "name": "Hobart",
+        "lat": -42.88,
+        "lon": 147.33,
+        "phi": -49.58956968999499,
+        "aacgm_v2_110km": -53.7
+      },
+      {
+        "name": "Launceston",
+        "lat": -41.44,
+        "lon": 147.14,
+        "phi": -48.18935051802457,
+        "aacgm_v2_110km": -52.2
+      },
+      {
+        "name": "Dunedin",
+        "lat": -45.87,
+        "lon": 170.5,
+        "phi": -49.345249038695066,
+        "aacgm_v2_110km": -53.1
+      },
+      {
+        "name": "Christchurch",
+        "lat": -43.53,
+        "lon": 172.64,
+        "phi": -46.732185042736944,
+        "aacgm_v2_110km": -50.3
+      },
+      {
+        "name": "Ushuaia",
+        "lat": -54.8,
+        "lon": -68.3,
+        "phi": -45.612269807333355,
+        "aacgm_v2_110km": -42.3
+      },
+      {
+        "name": "Melbourne",
+        "lat": -37.81,
+        "lon": 144.96,
+        "phi": -44.84303144968944,
+        "aacgm_v2_110km": -48.6
+      },
+      {
+        "name": "Wellington",
+        "lat": -41.29,
+        "lon": 174.78,
+        "phi": -44.21114061358098,
+        "aacgm_v2_110km": -47.6
+      },
+      {
+        "name": "Punta Arenas",
+        "lat": -53.16,
+        "lon": -70.91,
+        "phi": -43.95335402742687,
+        "aacgm_v2_110km": -40.7
+      },
+      {
+        "name": "Auckland",
+        "lat": -36.85,
+        "lon": 174.76,
+        "phi": -39.8633296604189,
+        "aacgm_v2_110km": -43.1
+      },
+      {
+        "name": "Madrid",
+        "lat": 40.42,
+        "lon": -3.7,
+        "phi": 43.12335663352297,
+        "aacgm_v2_110km": 33.4
+      },
+      {
+        "name": "Mumbai",
+        "lat": 19.08,
+        "lon": 72.88,
+        "phi": 11.407970473194831,
+        "aacgm_v2_110km": 15.5
+      },
+      {
+        "name": "Bali (Denpasar)",
+        "lat": -8.65,
+        "lon": 115.22,
+        "phi": -17.768355812444266,
+        "aacgm_v2_110km": -18.1
+      }
+    ]
+  },
+  "eligibility": {
+    "description": "Whether the aurora row exists for the place (|phi| >= 45.0); no worked place lies within 0.05 degrees of the line",
+    "tolerance": 0,
+    "cases": [
+      {
+        "name": "Tromso",
+        "lat": 69.65,
+        "lon": 18.96,
+        "eligible": true
+      },
+      {
+        "name": "Reykjavik",
+        "lat": 64.15,
+        "lon": -21.94,
+        "eligible": true
+      },
+      {
+        "name": "Fairbanks",
+        "lat": 64.84,
+        "lon": -147.72,
+        "eligible": true
+      },
+      {
+        "name": "Edinburgh",
+        "lat": 55.95,
+        "lon": -3.19,
+        "eligible": true
+      },
+      {
+        "name": "Minneapolis",
+        "lat": 44.98,
+        "lon": -93.27,
+        "eligible": true
+      },
+      {
+        "name": "New York",
+        "lat": 40.71,
+        "lon": -74.01,
+        "eligible": true
+      },
+      {
+        "name": "Denver",
+        "lat": 39.74,
+        "lon": -104.99,
+        "eligible": true
+      },
+      {
+        "name": "London",
+        "lat": 51.51,
+        "lon": -0.13,
+        "eligible": true
+      },
+      {
+        "name": "Hobart",
+        "lat": -42.88,
+        "lon": 147.33,
+        "eligible": true
+      },
+      {
+        "name": "Launceston",
+        "lat": -41.44,
+        "lon": 147.14,
+        "eligible": true
+      },
+      {
+        "name": "Dunedin",
+        "lat": -45.87,
+        "lon": 170.5,
+        "eligible": true
+      },
+      {
+        "name": "Christchurch",
+        "lat": -43.53,
+        "lon": 172.64,
+        "eligible": true
+      },
+      {
+        "name": "Ushuaia",
+        "lat": -54.8,
+        "lon": -68.3,
+        "eligible": true
+      },
+      {
+        "name": "Melbourne",
+        "lat": -37.81,
+        "lon": 144.96,
+        "eligible": false
+      },
+      {
+        "name": "Wellington",
+        "lat": -41.29,
+        "lon": 174.78,
+        "eligible": false
+      },
+      {
+        "name": "Punta Arenas",
+        "lat": -53.16,
+        "lon": -70.91,
+        "eligible": false
+      },
+      {
+        "name": "Auckland",
+        "lat": -36.85,
+        "lon": 174.76,
+        "eligible": false
+      },
+      {
+        "name": "Madrid",
+        "lat": 40.42,
+        "lon": -3.7,
+        "eligible": false
+      },
+      {
+        "name": "Mumbai",
+        "lat": 19.08,
+        "lon": 72.88,
+        "eligible": false
+      },
+      {
+        "name": "Bali (Denpasar)",
+        "lat": -8.65,
+        "lon": 115.22,
+        "eligible": false
+      }
+    ]
+  },
+  "latitude_level": {
+    "description": "The latitude-level test, inclusive at 45.0 and exclusive just below, both signs",
+    "tolerance": 0,
+    "cases": [
+      {
+        "phi": 45.0,
+        "eligible": true
+      },
+      {
+        "phi": 44.999999,
+        "eligible": false
+      },
+      {
+        "phi": -45.0,
+        "eligible": true
+      },
+      {
+        "phi": -44.999999,
+        "eligible": false
+      },
+      {
+        "phi": 0,
+        "eligible": false
+      },
+      {
+        "phi": 90,
+        "eligible": true
+      }
+    ]
+  }
+}

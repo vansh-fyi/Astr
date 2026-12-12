@@ -52,6 +52,7 @@ import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
 import 'package:astr/features/dashboard/domain/repositories/i_light_pollution_service.dart';
 import 'package:astr/features/dashboard/presentation/providers/air_quality_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
+import 'package:astr/features/dashboard/presentation/providers/space_weather_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
 import 'package:astr/features/dashboard/presentation/widgets/atmospherics_sheet.dart';
@@ -318,6 +319,9 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: <Override>[
         astrContextProvider.overrideWith(() => observer),
+        // This harness isolates the other readouts. The aurora tracer uses the real
+        // eligibility provider with Tromso, Mumbai and Denpasar.
+        auroraEligibleProvider.overrideWithValue(false),
         qualifiedObservingEphemerisProvider.overrideWithValue(adapter ?? typed),
         if (now != null) observerClockProvider.overrideWithValue(() => now),
         astroEngineProvider.overrideWithValue(positions),

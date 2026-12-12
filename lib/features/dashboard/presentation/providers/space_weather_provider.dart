@@ -5,7 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_ce/hive.dart';
 
-import '../../../context/presentation/providers/astr_context_provider.dart' show observerClockProvider;
+import '../../../../core/utils/astr_aurora_model.dart';
+import '../../../context/domain/entities/astr_context.dart' show AstrContext;
+import '../../../context/domain/entities/geo_location.dart' show GeoLocation;
+import '../../../context/presentation/providers/astr_context_provider.dart' show astrContextProvider, observerClockProvider;
 import '../../data/datasources/noaa_space_weather_service.dart';
 import '../../data/models/weather_cache_entry.dart';
 import '../../data/repositories/cached_space_weather_repository.dart';
@@ -28,7 +31,10 @@ import 'weather_provider.dart' show dioProvider;
 // as a measurement. Whether to tell the user the value is estimated is the D-36 rule
 // ([SolarFluxResolver.airglowDisclosable]), applied by the verdict, not here.
 //
-// Later plans extend this file with the geomagnetic (Kp) providers; this one holds the flux only.
+// The flux providers above hold the flux only. The one exception to "never reads the observer context" is
+// [auroraEligibleProvider] at the end, which reads the selected place and nothing else: it decides whether
+// the aurora row exists (D-40) and touches no repository, cache or network. Later plans add the geomagnetic
+// (Kp) providers, which are only ever read after that decision says the row exists.
 
 /// The path of the bundled predicted solar-cycle table, registered in pubspec.yaml and built by
 /// scripts/build_solar_cycle_table.py.
@@ -86,4 +92,15 @@ final FutureProvider<SolarFluxInput> solarFluxInputProvider = FutureProvider<Sol
     debugPrint('[SolarFluxInput] falling back to the reference flux: $error');
     return SolarFluxInput.reference;
   }
+});
+
+/// Whether the aurora row exists for the selected place (D-40): a pure function of the place's latitude and
+/// longitude through [AstrAuroraModel.eligible], false while no observer is loaded.
+///
+/// It reads no repository, no cache and no network and depends on nothing but the place, so the answer never
+/// depends on a fetch, a date, an hour or a forecast and cannot flicker across nights. For an ineligible place
+/// the Atmospherics sheet builds no aurora cell, pill, hint or credit at all.
+final Provider<bool> auroraEligibleProvider = Provider<bool>((Ref ref) {
+  final GeoLocation? place = ref.watch(astrContextProvider.select((AsyncValue<AstrContext> v) => v.valueOrNull?.location));
+  return place != null && AstrAuroraModel.eligible(place.latitude, place.longitude);
 });
