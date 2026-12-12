@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: "14.1"
 current_phase_name: Natural sky and aurora chance
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 14.1-01-PLAN.md
-last_updated: "2026-12-12T10:54:09.841Z"
+stopped_at: Completed 14.1-02-PLAN.md
+last_updated: "2026-12-12T11:03:12.741Z"
 last_activity: 2026-12-12
 last_activity_desc: Phase 14.1 execution started
-state_head: 418bef5e36e5e26387e513665c8c512442670a5e
+state_head: fd3d5e4d42663b2f4ce92553693724bfd583d92c
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 103
-  completed_plans: 85
+  completed_plans: 86
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 ## Current Position
 
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 19
 Phase: 14.1 (Natural sky and aurora chance) — EXECUTING
-Plan: 2 of 19
+Plan: 3 of 19
 Status: Ready to execute
 Last activity: 2026-12-12 — Phase 14.1 execution started
 Next step: Discuss or plan Phase 12.
@@ -135,6 +135,7 @@ Next step: Discuss or plan Phase 12.
 | Phase 14 P31 | 8min | 2 tasks | 8 files |
 | Phase 14 P32 | 4min | 2 tasks | 6 files |
 | Phase 14.1 P01 | 6 min | 2 tasks | 13 files |
+| Phase 14.1 P02 | 6 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -274,6 +275,8 @@ Recent decisions affecting current work:
 - [Phase 14]: 14-32: docs/astr_zone_scale.md and docs/skyglow_propagation.md describe only zr-20261210-legacy-1; test_zone_docs_consistency.py reads the accuracy figures from fallback-nearfield-evaluation.json (hash-tied to the manifest) and fails on journey markers or the rollback release id in either document
 - [Phase 14.1]: 14.1-01: natural term is a deviation from the 22.0 convention; gamma 0.0028 mag/sfu and F_REF 129 sfu applied as unverified proposals; missing flux is the reference (n = 1.0)
 - [Phase 14.1]: 14.1-01: phase work is on branch gsd/phase-14.1-natural-sky-and-aurora-chance because main is protected and no override is set; website edits committed separately from app edits per website/AGENTS.md
+- [Phase 14.1]: Plan 14.1-02: zodiacal light and integrated starlight dropped by D-21 (Leinert 1998 tables not obtainable lawfully within the 8-fetch cap); the model ships airglow only
+- [Phase 14.1]: Plan 14.1-02: solar-cycle airglow adopted at 0.0028 mag/sfu, P90 0.161 mag predicted and 0.168 mag observed against a 0.13 mag resolution; flips to drop at Patat's 0.0017 slope (stated sensitivity)
 
 ### Pending Todos
 
@@ -320,8 +323,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-12T10:54:09.738Z
-Stopped at: Completed 14.1-01-PLAN.md
+Last session: 2026-12-12T11:03:12.636Z
+Stopped at: Completed 14.1-02-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
