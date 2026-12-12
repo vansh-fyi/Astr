@@ -28,6 +28,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "zone_ground"))
 
 import astr_sky  # noqa: E402
+import astr_zone  # noqa: E402
 import natural_inputs  # noqa: E402
 import verdict_check as vc  # noqa: E402
 import verdict_inputs  # noqa: E402
@@ -99,10 +100,24 @@ class ModelHourTests(unittest.TestCase):
             self.assertEqual(row["chart"] - hour["nelm"], result["e"], row["readingId"])
 
     def test_a_dark_clear_unpolluted_sky_gives_the_reference_limiting_magnitude(self):
+        # The uncalibrated model (the switch pinned off through constants(), the way every research script runs it).
         row = make_row(zoneR=0.0, moonAlt=-30.0, aod550=0.05, f30=astr_sky.F_REF)
-        result = vc.model_hour(row, vc.FULL)
+        with vc.constants({"CALIBRATION_ENABLED": False}):
+            result = vc.model_hour(row, vc.FULL)
         expected = 7.93 - 5.0 * math.log10(10.0 ** (4.316 - 22.0 / 5.0) + 1.0)   # NELM of a 22.0 sky
         self.assertAlmostEqual(expected, result["nelm"], places=9)
+        self.assertEqual("milkyWayVisible", result["state"])
+        self.assertEqual("none", result["cause"])
+
+    def test_a_dark_clear_unpolluted_sky_gives_the_calibrated_limiting_magnitude(self):
+        # The calibrated twin: the SQM offset lowers the sky brightness once, the chart offset is added to the
+        # reported limiting magnitude only, and the state is the one the calibrated ratio gives (zone 2, Milky Way).
+        row = make_row(zoneR=0.0, moonAlt=-30.0, aod550=0.05, f30=astr_sky.F_REF)
+        result = vc.model_hour(row, vc.FULL)
+        sqm = 22.0 - astr_sky.SQM_OFFSET_MAG
+        self.assertAlmostEqual(result["sqm"], sqm, places=9)
+        self.assertAlmostEqual(astr_zone.nelm_from_sqm(sqm) + astr_sky.CHART_OFFSET_MAG, result["nelm"], places=9)
+        self.assertAlmostEqual(result["nelm"], 6.268284214010202, places=9)
         self.assertEqual("milkyWayVisible", result["state"])
         self.assertEqual("none", result["cause"])
 

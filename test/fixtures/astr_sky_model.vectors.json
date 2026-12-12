@@ -241,27 +241,27 @@
       {
         "r_art": 0,
         "b_moon": 0,
-        "sqm": 22.0
+        "sqm": 21.689513595694528
       },
       {
         "r_art": 1,
         "b_moon": 0,
-        "sqm": 21.247425010840047
+        "sqm": 20.936938606534575
       },
       {
         "r_art": 0,
         "b_moon": 3,
-        "sqm": 20.494850021680094
+        "sqm": 20.184363617374622
       },
       {
         "r_art": 0.32,
         "b_moon": 0.32,
-        "sqm": 21.462890379880754
+        "sqm": 21.152403975575282
       },
       {
         "r_art": 41,
         "b_moon": 0,
-        "sqm": 17.941876774005248
+        "sqm": 17.631390369699776
       }
     ]
   },
@@ -1315,10 +1315,10 @@
         "aod550": 0.05,
         "expected": {
           "aerosol_loss": 0.0,
-          "nelm": 6.281997829142869,
+          "nelm": 5.900732751074362,
           "usable": true,
-          "r_eq": 0.9,
-          "state": "milkyWayVisible"
+          "r_eq": 1.528996117828671,
+          "state": "starrySkies"
         }
       },
       {
@@ -1330,9 +1330,9 @@
         "aod550": 0.15,
         "expected": {
           "aerosol_loss": 0.10857,
-          "nelm": 6.173427829142868,
+          "nelm": 5.792162751074362,
           "usable": true,
-          "r_eq": 1.283980653382863,
+          "r_eq": 2.006839668303677,
           "state": "starrySkies"
         }
       },
@@ -1345,10 +1345,10 @@
         "aod550": 0.3,
         "expected": {
           "aerosol_loss": 0.271425,
-          "nelm": 6.305922218815681,
+          "nelm": 5.945806575680399,
           "usable": true,
-          "r_eq": 0.8225169761278697,
-          "state": "milkyWayVisible"
+          "r_eq": 1.3491235743561347,
+          "state": "starrySkies"
         }
       },
       {
@@ -1360,9 +1360,9 @@
         "aod550": 0.6,
         "expected": {
           "aerosol_loss": 0.597135,
-          "nelm": 5.980212218815681,
+          "nelm": 5.620096575680399,
           "usable": true,
-          "r_eq": 2.114647877579382,
+          "r_eq": 2.9088371183938757,
           "state": "starrySkies"
         }
       },
@@ -1376,9 +1376,9 @@
         "same_as_no_aerosol": true,
         "expected": {
           "aerosol_loss": 0.0,
-          "nelm": 6.577347218815681,
+          "nelm": 6.217231575680398,
           "usable": true,
-          "r_eq": 0.1,
+          "r_eq": 0.4641556471639676,
           "state": "milkyWayVisible"
         }
       },
@@ -1392,9 +1392,9 @@
         "moon": "full moon at 40 degrees altitude, sea level",
         "expected": {
           "aerosol_loss": 0.597135,
-          "nelm": 3.3652251543875575,
+          "nelm": 2.8911534725574652,
           "usable": false,
-          "r_eq": 74.98159023417534,
+          "r_eq": 98.95145152544865,
           "state": "fewStars"
         }
       },
@@ -1408,9 +1408,9 @@
         "moon": "half moon (phase angle 90) at 40 degrees altitude, sea level",
         "expected": {
           "aerosol_loss": 0.271425,
-          "nelm": 5.418265842791514,
+          "nelm": 5.00278584675498,
           "usable": true,
-          "r_eq": 5.993244959436807,
+          "r_eq": 8.157451044083778,
           "state": "planetsVisible"
         }
       },
@@ -1425,9 +1425,9 @@
         "same_as_no_aerosol": true,
         "expected": {
           "aerosol_loss": 0.0,
-          "nelm": 4.302661787920122,
+          "nelm": 3.836674317344147,
           "usable": true,
-          "r_eq": 26.40777835641868,
+          "r_eq": 35.48113950615344,
           "state": "fewStars"
         }
       },
@@ -1440,9 +1440,9 @@
         "aod550": 0.3,
         "expected": {
           "aerosol_loss": 0.271425,
-          "nelm": 6.305922218815681,
+          "nelm": 5.945806575680399,
           "usable": false,
-          "r_eq": 0.8225169761278697,
+          "r_eq": 1.3491235743561347,
           "state": null
         }
       }
@@ -2222,15 +2222,15 @@
         "name": "zone 1, natural 1.0",
         "dark": true,
         "cloud": 0.1,
-        "r_art": 1.25,
+        "r_art": 0.6,
         "b_moon": 0.0,
         "aod550": null,
         "natural": 1.0,
         "expected": {
-          "sqm": 21.119543704721593,
-          "nelm": 6.182439819415334,
+          "sqm": 21.179213639054716,
+          "nelm": 6.0045910539039005,
           "usable": true,
-          "r_eq": 1.25,
+          "r_eq": 1.1296809413294073,
           "state": "milkyWayVisible"
         }
       },
@@ -2238,15 +2238,15 @@
         "name": "zone 1, natural at 200 sfu: the state is worse",
         "dark": true,
         "cloud": 0.1,
-        "r_art": 1.25,
+        "r_art": 0.6,
         "b_moon": 0.0,
         "aod550": null,
         "natural": 1.2009363769052246,
         "expected": {
-          "sqm": 21.0266699057923,
-          "nelm": 6.130607649881348,
+          "sqm": 21.05076766962439,
+          "nelm": 5.933518214949639,
           "usable": true,
-          "r_eq": 1.4509363769052246,
+          "r_eq": 1.397137424026182,
           "state": "starrySkies"
         }
       },
@@ -2260,11 +2260,11 @@
         "natural": 1.0,
         "same_as_no_natural": true,
         "expected": {
-          "sqm": 21.143943297944485,
-          "nelm": 6.195894360643122,
+          "sqm": 20.833456893639013,
+          "nelm": 5.80902064237913,
           "usable": true,
-          "r_eq": 1.2,
-          "state": "milkyWayVisible"
+          "r_eq": 1.928311294327935,
+          "state": "starrySkies"
         }
       },
       {
@@ -2276,10 +2276,10 @@
         "aod550": null,
         "natural": 0.8156803497361488,
         "expected": {
-          "sqm": 22.095640263901632,
-          "nelm": 6.667400415179727,
+          "sqm": 21.78515385959616,
+          "nelm": 6.314372772870415,
           "usable": true,
-          "r_eq": 0.0,
+          "r_eq": 0.21881686823932633,
           "state": "milkyWayVisible"
         }
       },
@@ -2292,11 +2292,11 @@
         "aod550": null,
         "natural": 1.055650116580994,
         "expected": {
-          "sqm": 21.11682066179107,
-          "nelm": 6.180934060443889,
+          "sqm": 20.8063342574856,
+          "nelm": 5.793109764815692,
           "usable": true,
-          "r_eq": 1.255650116580994,
-          "state": "milkyWayVisible"
+          "r_eq": 2.0023844147437497,
+          "state": "starrySkies"
         }
       },
       {
@@ -2308,11 +2308,11 @@
         "aod550": 0.3,
         "natural": 1.2009363769052246,
         "expected": {
-          "sqm": 21.71435985589548,
-          "nelm": 6.219565925843844,
+          "sqm": 21.40387345159001,
+          "nelm": 5.852944256713296,
           "usable": true,
-          "r_eq": 1.1141246323676368,
-          "state": "milkyWayVisible"
+          "r_eq": 1.7313091044780462,
+          "state": "starrySkies"
         }
       },
       {
@@ -2324,11 +2324,11 @@
         "aod550": 0.3,
         "natural": 1.0,
         "expected": {
-          "sqm": 21.89651828710444,
-          "nelm": 6.305922218815681,
+          "sqm": 21.586031882798967,
+          "nelm": 5.945806575680399,
           "usable": true,
-          "r_eq": 0.8225169761278697,
-          "state": "milkyWayVisible"
+          "r_eq": 1.3491235743561347,
+          "state": "starrySkies"
         }
       },
       {
@@ -2340,10 +2340,10 @@
         "aod550": null,
         "natural": 1.2009363769052246,
         "expected": {
-          "sqm": 21.71435985589548,
-          "nelm": 6.490990925843843,
+          "sqm": 21.40387345159001,
+          "nelm": 6.124369256713296,
           "usable": false,
-          "r_eq": 0.30093637690522457,
+          "r_eq": 0.7316121298607423,
           "state": null
         }
       }
@@ -2488,56 +2488,56 @@
           {
             "dark": true,
             "cloud": 0.05,
-            "r_art": 1.25,
+            "r_art": 0.6,
             "b_moon": 0.0,
             "aod550": null
           },
           {
             "dark": true,
             "cloud": 0.05,
-            "r_art": 1.25,
+            "r_art": 0.6,
             "b_moon": 0.0,
             "aod550": null
           },
           {
             "dark": true,
             "cloud": 0.05,
-            "r_art": 1.25,
+            "r_art": 0.6,
             "b_moon": 0.0,
             "aod550": null
           },
           {
             "dark": true,
             "cloud": 0.05,
-            "r_art": 1.25,
+            "r_art": 0.6,
             "b_moon": 0.0,
             "aod550": null
           },
           {
             "dark": true,
             "cloud": 0.05,
-            "r_art": 1.25,
+            "r_art": 0.6,
             "b_moon": 0.0,
             "aod550": null
           },
           {
             "dark": true,
             "cloud": 0.05,
-            "r_art": 1.25,
+            "r_art": 0.6,
             "b_moon": 0.0,
             "aod550": null
           },
           {
             "dark": true,
             "cloud": 0.05,
-            "r_art": 1.25,
+            "r_art": 0.6,
             "b_moon": 0.0,
             "aod550": null
           },
           {
             "dark": true,
             "cloud": 0.05,
-            "r_art": 1.25,
+            "r_art": 0.6,
             "b_moon": 0.0,
             "aod550": null
           }
@@ -2559,56 +2559,56 @@
           {
             "dark": true,
             "cloud": 0.05,
-            "r_art": 1.25,
+            "r_art": 0.6,
             "b_moon": 0.0,
             "aod550": null
           },
           {
             "dark": true,
             "cloud": 0.05,
-            "r_art": 1.25,
+            "r_art": 0.6,
             "b_moon": 0.0,
             "aod550": null
           },
           {
             "dark": true,
             "cloud": 0.05,
-            "r_art": 1.25,
+            "r_art": 0.6,
             "b_moon": 0.0,
             "aod550": null
           },
           {
             "dark": true,
             "cloud": 0.05,
-            "r_art": 1.25,
+            "r_art": 0.6,
             "b_moon": 0.0,
             "aod550": null
           },
           {
             "dark": true,
             "cloud": 0.05,
-            "r_art": 1.25,
+            "r_art": 0.6,
             "b_moon": 0.0,
             "aod550": null
           },
           {
             "dark": true,
             "cloud": 0.05,
-            "r_art": 1.25,
+            "r_art": 0.6,
             "b_moon": 0.0,
             "aod550": null
           },
           {
             "dark": true,
             "cloud": 0.05,
-            "r_art": 1.25,
+            "r_art": 0.6,
             "b_moon": 0.0,
             "aod550": null
           },
           {
             "dark": true,
             "cloud": 0.05,
-            "r_art": 1.25,
+            "r_art": 0.6,
             "b_moon": 0.0,
             "aod550": null
           }
@@ -2771,6 +2771,313 @@
         "light_loss": 0.04166680296099656,
         "moon_loss": 0.0,
         "haze_loss": 0.597135
+      }
+    ]
+  },
+  "calibration_constants": {
+    "description": "The calibration (2026-12-13) to Globe at Night reports, not a physical explanation. The SQM offset is a brightness factor G on the total, so sqm_effective subtracts it once on raw ratios and the ratios the states are chosen from are G (n + r) - n and G b (calibrated_ratios). The chart offset is added to the reported limiting magnitude only (nelm, the usable cutoff, utility) and is never an input to a ratio or a state. The hour keys r_art and b_moon carry the calibrated ratios, r_eq is built from the limiting magnitude without the chart offset. Computed by scripts/regenerate_sky_vectors.py from scripts/astr_sky.py; the constants equal docs/data/verdict/offset-confirmation-prereg.json frozenConstants and docs/data/verdict/calibration-decisions.json.",
+    "enabled": true,
+    "sqm_offset_mag": 0.3104864043054718,
+    "chart_offset_mag": -0.21063229299089667,
+    "brightness_factor": 1.3310505883308796,
+    "tolerance": 1e-12
+  },
+  "calibration_ratios": {
+    "description": "calibrated_ratios(r_art, b_moon, natural) gives the ratios the states are chosen from: G (natural + r_art) - natural and G b_moon.",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "r_art": 0.0,
+        "b_moon": 0.0,
+        "natural": 1.0,
+        "calibrated_r_art": 0.33105058833087964,
+        "calibrated_b_moon": 0.0
+      },
+      {
+        "r_art": 0.9,
+        "b_moon": 0.0,
+        "natural": 1.0,
+        "calibrated_r_art": 1.528996117828671,
+        "calibrated_b_moon": 0.0
+      },
+      {
+        "r_art": 0.9,
+        "b_moon": 0.3,
+        "natural": 1.0,
+        "calibrated_r_art": 1.528996117828671,
+        "calibrated_b_moon": 0.3993151764992639
+      },
+      {
+        "r_art": 0.9,
+        "b_moon": 0.3,
+        "natural": 1.2,
+        "calibrated_r_art": 1.5952062354948475,
+        "calibrated_b_moon": 0.3993151764992639
+      },
+      {
+        "r_art": 12.0,
+        "b_moon": 3.0,
+        "natural": 0.8,
+        "calibrated_r_art": 16.237447530635258,
+        "calibrated_b_moon": 3.993151764992639
+      },
+      {
+        "r_art": 3.0,
+        "b_moon": 38.96,
+        "natural": 1.0,
+        "calibrated_r_art": 4.3242023533235185,
+        "calibrated_b_moon": 51.85773092137107
+      },
+      {
+        "r_art": 40.0,
+        "b_moon": 0.0,
+        "natural": 1.0,
+        "calibrated_r_art": 53.573074121566066,
+        "calibrated_b_moon": 0.0
+      },
+      {
+        "r_art": 0.1,
+        "b_moon": 0.0,
+        "natural": 0.5,
+        "calibrated_r_art": 0.2986303529985278,
+        "calibrated_b_moon": 0.0
+      }
+    ]
+  },
+  "calibration_zone_states": {
+    "description": "The nine representative zone ratios (0, the geometric mean of consecutive zone edges, twice the last edge), clear sky c = 0.1, no moon, natural 1: the state without the calibration (state_off) and with it (state_on). Only zones 3 and 5 change.",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "zone": 1,
+        "r": 0.0,
+        "calibrated_r": 0.33105058833087964,
+        "state_off": "milkyWayVisible",
+        "state_on": "milkyWayVisible"
+      },
+      {
+        "zone": 2,
+        "r": 0.4525483399593904,
+        "calibrated_r": 0.9334153224819892,
+        "state_off": "milkyWayVisible",
+        "state_on": "milkyWayVisible"
+      },
+      {
+        "zone": 3,
+        "r": 0.9050966799187808,
+        "calibrated_r": 1.5357800566330986,
+        "state_off": "milkyWayVisible",
+        "state_on": "starrySkies"
+      },
+      {
+        "zone": 4,
+        "r": 1.8101933598375617,
+        "calibrated_r": 2.7405095249353177,
+        "state_off": "starrySkies",
+        "state_on": "starrySkies"
+      },
+      {
+        "zone": 5,
+        "r": 3.6203867196751234,
+        "calibrated_r": 5.149968461539755,
+        "state_off": "starrySkies",
+        "state_on": "planetsVisible"
+      },
+      {
+        "zone": 6,
+        "r": 7.240773439350247,
+        "calibrated_r": 9.968886334748632,
+        "state_off": "planetsVisible",
+        "state_on": "planetsVisible"
+      },
+      {
+        "zone": 7,
+        "r": 14.481546878700494,
+        "calibrated_r": 19.606722081166385,
+        "state_off": "planetsVisible",
+        "state_on": "planetsVisible"
+      },
+      {
+        "zone": 8,
+        "r": 28.963093757400987,
+        "calibrated_r": 38.88239357400189,
+        "state_off": "fewStars",
+        "state_on": "fewStars"
+      },
+      {
+        "zone": 9,
+        "r": 81.92,
+        "calibrated_r": 109.37071478439654,
+        "state_off": "tooMuchLight",
+        "state_on": "tooMuchLight"
+      }
+    ]
+  },
+  "calibration_hours": {
+    "description": "hour_quality(dark, cloud, r_art, b_moon, aerosol_loss_mag(aod550), natural) with the calibration on; aod550 null means no aerosol loss. r_art and b_moon in expected are the calibrated ratios, nelm is the reported limiting magnitude, state is instant_state of the hour.",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "name": "haze: zone 3 moonless, AOD 0.30, r_eq from the loss and the calibrated sky",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.9,
+        "b_moon": 0.0,
+        "aod550": 0.3,
+        "natural": 1.0,
+        "expected": {
+          "sqm": 20.992629593312454,
+          "nelm": 5.6293077510743625,
+          "r_art": 1.528996117828671,
+          "b_moon": 0.0,
+          "r_eq": 2.8556186797144747,
+          "usable": true,
+          "state": "starrySkies"
+        }
+      },
+      {
+        "name": "haze: zone 5 with a half moon, AOD 0.60, natural at 200 sfu",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 3.0,
+        "b_moon": 3.701259833603351,
+        "aod550": 0.6,
+        "natural": 1.2009363769052246,
+        "expected": {
+          "sqm": 19.445144073306903,
+          "nelm": 4.297229123953756,
+          "r_art": 4.390722459115069,
+          "b_moon": 4.926564079083194,
+          "r_eq": 20.65755885699022,
+          "usable": true,
+          "state": "fewStars"
+        }
+      },
+      {
+        "name": "chart offset only: usable flips at the cutoff (3.675 before the offset, 3.464 reported)",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 40.0,
+        "aod550": null,
+        "natural": 1.0,
+        "expected": {
+          "sqm": 17.654909041004355,
+          "nelm": 3.4644146447572934,
+          "r_art": 0.4641556471639676,
+          "b_moon": 53.242023533235184,
+          "r_eq": 53.706179180399154,
+          "usable": false,
+          "state": "fewStars"
+        }
+      },
+      {
+        "name": "chart offset only: usable just above the cutoff (3.511 reported)",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 38.0,
+        "aod550": null,
+        "natural": 1.0,
+        "expected": {
+          "sqm": 17.70907170220486,
+          "nelm": 3.510861787297098,
+          "r_art": 0.4641556471639676,
+          "b_moon": 50.57992235657343,
+          "r_eq": 51.0440780037374,
+          "usable": true,
+          "state": "fewStars"
+        }
+      },
+      {
+        "name": "zone 9 boundary: a zone 8 ratio of 40 now reads Too much light",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 40.0,
+        "b_moon": 0.0,
+        "aod550": null,
+        "natural": 1.0,
+        "expected": {
+          "sqm": 17.65755395389519,
+          "nelm": 3.466686609904759,
+          "r_art": 53.573074121566066,
+          "b_moon": 0.0,
+          "r_eq": 53.573074121566066,
+          "usable": false,
+          "state": "tooMuchLight"
+        }
+      },
+      {
+        "name": "zone 9 boundary: the moon alone cannot create Too much light",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 20.0,
+        "b_moon": 12.0,
+        "aod550": null,
+        "natural": 1.0,
+        "expected": {
+          "sqm": 17.89322874599981,
+          "nelm": 3.6675221405537233,
+          "r_art": 26.952062354948474,
+          "b_moon": 15.972607059970557,
+          "r_eq": 42.92466941491903,
+          "usable": true,
+          "state": "fewStars"
+        }
+      },
+      {
+        "name": "zone 1 moonless: calibrated ratios at no artificial light",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.0,
+        "b_moon": 0.0,
+        "aod550": null,
+        "natural": 1.0,
+        "expected": {
+          "sqm": 21.689513595694528,
+          "nelm": 6.268284214010202,
+          "r_art": 0.33105058833087964,
+          "b_moon": 0.0,
+          "r_eq": 0.33105058833087964,
+          "usable": true,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "natural at 50 sfu with a moon: the natural term enters the calibrated ratio",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 3.0,
+        "b_moon": 0.5,
+        "aod550": null,
+        "natural": 0.8156803497361488,
+        "expected": {
+          "sqm": 20.101890420105885,
+          "nelm": 5.351750900503364,
+          "r_art": 4.263183224662729,
+          "b_moon": 0.6655252941654398,
+          "r_eq": 4.744388868564318,
+          "usable": true,
+          "state": "starrySkies"
+        }
+      },
+      {
+        "name": "not dark: no state, the reported limiting magnitude still carries the offset",
+        "dark": false,
+        "cloud": 0.1,
+        "r_art": 0.9,
+        "b_moon": 0.0,
+        "aod550": null,
+        "natural": 1.0,
+        "expected": {
+          "sqm": 20.992629593312454,
+          "nelm": 5.900732751074362,
+          "r_art": 1.528996117828671,
+          "b_moon": 0.0,
+          "r_eq": 1.528996117828671,
+          "usable": false,
+          "state": null
+        }
       }
     ]
   }

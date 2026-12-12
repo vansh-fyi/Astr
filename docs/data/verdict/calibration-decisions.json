@@ -1,0 +1,49 @@
+{
+  "constants": {
+    "chartOffsetMag": -0.21063229299089667,
+    "sqmOffsetMag": 0.3104864043054718
+  },
+  "decidedBy": "owner, 2026-12-13",
+  "design": {
+    "chartOffset": "added to the reported limiting magnitude only (the readout, the usable cutoff and the star-count utility); never an input to r_art, b_moon, r_eq or any state",
+    "sqmOffset": "a brightness factor G = 10^(0.4 * sqmOffsetMag) on the total natural + artificial + moon + twilight: sqm_effective subtracts the offset once on raw ratios; the ratios the states are chosen from become G (n + r) - n and G (n + r + b) - 1",
+    "unchanged": "state thresholds, zone edges, the stored zone of each place, the zone release, the cloud thresholds, NELM_USABLE_MIN"
+  },
+  "enable": {
+    "calibration": true
+  },
+  "evidence": "docs/offset_confirmation.md: the held-out test passed its gate at 0.201 mag on 395 reports (249 H3 cells, 7 regions); both constants were fitted on frozen Set A only (1,887 gated rows). docs/verdict_bias_diagnostic.md is the earlier exploratory diagnosis.",
+  "frozenSource": {
+    "key": "frozenConstants",
+    "path": "docs/data/verdict/offset-confirmation-prereg.json",
+    "rule": "scripts/test_astr_sky.py asserts both constants equal frozenConstants exactly; the file is never edited.",
+    "sha256": "a0effd9ae75c0a57c1c163d2ba1220507db363c708ae1dc1ab4fb2b61a823f91"
+  },
+  "label": "calibration to Globe at Night reports, not a physical explanation",
+  "limits": "partial prior exposure; zone band 7-9 absolute mean 0.301 mag (above 0.30); only North America (192 cells) and Europe (25 cells) are validated regions; the 2025 error is larger than 2023-2024 (-0.564 against -0.491 mag; SQM bias +0.586 against +0.434), so a fixed constant may not follow it; same observer population and release as the frozen reports, not an independent source; the chart value is an integer; the aerosol is an archive of forecasts",
+  "rule": "Research scripts that call scripts/astr_sky.py run the uncalibrated model through verdict_check.constants({\"CALIBRATION_ENABLED\": False}) or work at uncalibratedModelCommit. The preregistered studies describe the uncalibrated model at that commit and are never edited. See scripts/calibration_research_note.md.",
+  "uncalibratedModelCommit": "50784cd7724b7f61b68ab7e933a9a4ed3cb03ea6",
+  "uncalibratedModelFiles": [
+    {
+      "path": "scripts/astr_sky.py",
+      "sha256": "3da19d3aa8519bf46cc91f2f21b04be6a8c66a332617f7a0d1dd5640d8c5c926"
+    },
+    {
+      "path": "scripts/astr_zone.py",
+      "sha256": "3893d3fb1b5d5ee5a64fa6ce1963fdcdb2841822fa08df26e5b92faec365ca94"
+    },
+    {
+      "path": "test/fixtures/astr_sky_model.vectors.json",
+      "sha256": "59a3b391081abbaffe726917a755d92d82295e4ae127bcfe85d976a5e7c577b1"
+    },
+    {
+      "path": "docs/data/natural/natural-term-decisions.json",
+      "sha256": "4525bc7572949a008273cca0f1f7b19af1e830494d651f9c416dad5ebf06ca3e"
+    }
+  ],
+  "uncalibratedVectorsCopy": {
+    "path": "test/fixtures/astr_sky_model.uncalibrated.vectors.json",
+    "rule": "verbatim copy of the vectors before the calibration; its sha256 equals the one preregistered for test/fixtures/astr_sky_model.vectors.json.",
+    "sha256": "59a3b391081abbaffe726917a755d92d82295e4ae127bcfe85d976a5e7c577b1"
+  }
+}

@@ -1,0 +1,2777 @@
+{
+  "spec": "docs/astr_sky_synthesis.md",
+  "version": "1.0",
+  "description": "Test vectors for the Astr sky synthesis model. Numeric tolerances are absolute.",
+  "anchor": {
+    "description": "Published check value from the specsim documentation for the Krisciunas & Schaefer (1991) model: obs zenith 20, moon zenith 70, separation 50, moon_phase 0.25 (phase angle 45), k 0.15 gives 19.855 mag/arcsec^2 (rounded to 3 decimals).",
+    "obs_zenith": 20,
+    "moon_zenith": 70,
+    "separation": 50,
+    "phase_angle": 45,
+    "k_v": 0.15,
+    "v": 19.855,
+    "tolerance": 0.0005
+  },
+  "scattering_airmass": {
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "zenith": 0,
+        "x": 1.0
+      },
+      {
+        "zenith": 30,
+        "x": 1.1470786693528088
+      },
+      {
+        "zenith": 60,
+        "x": 1.8898223650461357
+      },
+      {
+        "zenith": 89,
+        "x": 4.981824398856556
+      },
+      {
+        "zenith": 90,
+        "x": 4.999999999999998
+      }
+    ]
+  },
+  "phase_angle_from_illumination": {
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "illumination": 1,
+        "degrees": 0.0
+      },
+      {
+        "illumination": 0.75,
+        "degrees": 59.99999999999999
+      },
+      {
+        "illumination": 0.5,
+        "degrees": 90.0
+      },
+      {
+        "illumination": 0.25,
+        "degrees": 120.00000000000001
+      },
+      {
+        "illumination": 0,
+        "degrees": 180.0
+      }
+    ]
+  },
+  "pressure_ratio": {
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "elevation_m": 0,
+        "ratio": 1.0
+      },
+      {
+        "elevation_m": 500,
+        "ratio": 0.9421251816300449
+      },
+      {
+        "elevation_m": 2400,
+        "ratio": 0.7463671967658141
+      },
+      {
+        "elevation_m": 4000,
+        "ratio": 0.6083415390482032
+      }
+    ]
+  },
+  "extinction_k_v": {
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "aod550": 0,
+        "elevation_m": 0,
+        "k": 0.1217
+      },
+      {
+        "aod550": 0.1,
+        "elevation_m": 0,
+        "k": 0.23027000000000003
+      },
+      {
+        "aod550": 0.03,
+        "elevation_m": 2400,
+        "k": 0.12746201269814655
+      },
+      {
+        "aod550": 0.02,
+        "elevation_m": 2400,
+        "k": 0.11660501269814655
+      }
+    ]
+  },
+  "moon_brightness_v": {
+    "tolerance": 1e-09,
+    "below_horizon": {
+      "moon_zenith": 90,
+      "result": null
+    },
+    "cases": [
+      {
+        "obs_zenith": 0,
+        "moon_zenith": 30,
+        "separation": 30,
+        "phase_angle": 0.0,
+        "k_v": 0.15,
+        "v": 18.00803292006097
+      },
+      {
+        "obs_zenith": 0,
+        "moon_zenith": 60,
+        "separation": 60,
+        "phase_angle": 0.0,
+        "k_v": 0.15,
+        "v": 18.834026761285198
+      },
+      {
+        "obs_zenith": 0,
+        "moon_zenith": 30,
+        "separation": 30,
+        "phase_angle": 90.0,
+        "k_v": 0.15,
+        "v": 20.610456071894298
+      },
+      {
+        "obs_zenith": 0,
+        "moon_zenith": 60,
+        "separation": 60,
+        "phase_angle": 143.13010235415598,
+        "k_v": 0.25,
+        "v": 23.916944598457555
+      },
+      {
+        "obs_zenith": 0,
+        "moon_zenith": 85,
+        "separation": 85,
+        "phase_angle": 0.0,
+        "k_v": 0.12,
+        "v": 19.65671815229243
+      }
+    ]
+  },
+  "moon_ratio": {
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "obs_zenith": 0,
+        "moon_zenith": 30,
+        "separation": 30,
+        "phase_angle": 0.0,
+        "k_v": 0.15,
+        "ratio": 39.517260691707925
+      },
+      {
+        "obs_zenith": 0,
+        "moon_zenith": 60,
+        "separation": 60,
+        "phase_angle": 0.0,
+        "k_v": 0.15,
+        "ratio": 18.466700066026984
+      },
+      {
+        "obs_zenith": 0,
+        "moon_zenith": 60,
+        "separation": 60,
+        "phase_angle": 90.0,
+        "k_v": 0.15,
+        "ratio": 1.6804284853242843
+      },
+      {
+        "obs_zenith": 0,
+        "moon_zenith": 60,
+        "separation": 60,
+        "phase_angle": 143.13010235415598,
+        "k_v": 0.25,
+        "ratio": 0.17108902864681907
+      },
+      {
+        "obs_zenith": 0,
+        "moon_zenith": 95,
+        "separation": 95,
+        "phase_angle": 0.0,
+        "k_v": 0.15,
+        "ratio": 0.0
+      }
+    ]
+  },
+  "angular_separation": {
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "alt1": 90,
+        "az1": 0,
+        "alt2": 0,
+        "az2": 0,
+        "degrees": 90.0
+      },
+      {
+        "alt1": 45,
+        "az1": 10,
+        "alt2": 45,
+        "az2": 10,
+        "degrees": 0.0
+      },
+      {
+        "alt1": 0,
+        "az1": 0,
+        "alt2": 0,
+        "az2": 180,
+        "degrees": 180.0
+      },
+      {
+        "alt1": 30,
+        "az1": 90,
+        "alt2": 60,
+        "az2": 90,
+        "degrees": 30.0
+      }
+    ]
+  },
+  "sqm_effective": {
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "r_art": 0,
+        "b_moon": 0,
+        "sqm": 22.0
+      },
+      {
+        "r_art": 1,
+        "b_moon": 0,
+        "sqm": 21.247425010840047
+      },
+      {
+        "r_art": 0,
+        "b_moon": 3,
+        "sqm": 20.494850021680094
+      },
+      {
+        "r_art": 0.32,
+        "b_moon": 0.32,
+        "sqm": 21.462890379880754
+      },
+      {
+        "r_art": 41,
+        "b_moon": 0,
+        "sqm": 17.941876774005248
+      }
+    ]
+  },
+  "relative_star_count": {
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "nelm": 6.6215,
+        "relative": 0.9964569097674081
+      },
+      {
+        "nelm": 5.5,
+        "relative": 0.28849515437481077
+      },
+      {
+        "nelm": 4.5,
+        "relative": 0.09552972401042431
+      },
+      {
+        "nelm": 3.5,
+        "relative": 0.031632864646494216
+      }
+    ]
+  },
+  "sky_state": [
+    {
+      "cloud": 0.1,
+      "r_art": 0.0,
+      "r_eff": 0.0,
+      "state": "milkyWayVisible"
+    },
+    {
+      "cloud": 0.1,
+      "r_art": 0.0,
+      "r_eff": 1.27,
+      "state": "milkyWayVisible"
+    },
+    {
+      "cloud": 0.1,
+      "r_art": 0.0,
+      "r_eff": 1.28,
+      "state": "starrySkies"
+    },
+    {
+      "cloud": 0.1,
+      "r_art": 1.0,
+      "r_eff": 5.11,
+      "state": "starrySkies"
+    },
+    {
+      "cloud": 0.1,
+      "r_art": 0.0,
+      "r_eff": 5.12,
+      "state": "planetsVisible"
+    },
+    {
+      "cloud": 0.1,
+      "r_art": 0.0,
+      "r_eff": 20.47,
+      "state": "planetsVisible"
+    },
+    {
+      "cloud": 0.1,
+      "r_art": 0.0,
+      "r_eff": 20.48,
+      "state": "fewStars"
+    },
+    {
+      "cloud": 0.1,
+      "r_art": 30.0,
+      "r_eff": 30.0,
+      "state": "fewStars"
+    },
+    {
+      "cloud": 0.1,
+      "r_art": 41.0,
+      "r_eff": 41.0,
+      "state": "tooMuchLight"
+    },
+    {
+      "cloud": 0.1,
+      "r_art": 0.0,
+      "r_eff": 100.0,
+      "state": "fewStars"
+    },
+    {
+      "cloud": 0.1,
+      "r_art": 41.0,
+      "r_eff": 100.0,
+      "state": "tooMuchLight"
+    },
+    {
+      "cloud": 0.3,
+      "r_art": 0.0,
+      "r_eff": 0.0,
+      "state": "milkyWayVisible"
+    },
+    {
+      "cloud": 0.31,
+      "r_art": 0.0,
+      "r_eff": 0.0,
+      "state": "starrySkies"
+    },
+    {
+      "cloud": 0.5,
+      "r_art": 0.0,
+      "r_eff": 0.0,
+      "state": "starrySkies"
+    },
+    {
+      "cloud": 0.51,
+      "r_art": 0.0,
+      "r_eff": 0.0,
+      "state": "planetsVisible"
+    },
+    {
+      "cloud": 0.7,
+      "r_art": 0.0,
+      "r_eff": 0.0,
+      "state": "planetsVisible"
+    },
+    {
+      "cloud": 0.71,
+      "r_art": 0.0,
+      "r_eff": 0.0,
+      "state": "cloudy"
+    },
+    {
+      "cloud": 0.9,
+      "r_art": 41.0,
+      "r_eff": 41.0,
+      "state": "cloudy"
+    },
+    {
+      "cloud": 0.6,
+      "r_art": 0.0,
+      "r_eff": 10.0,
+      "state": "planetsVisible"
+    },
+    {
+      "cloud": 0.6,
+      "r_art": 0.0,
+      "r_eff": 40.0,
+      "state": "fewStars"
+    }
+  ],
+  "night_state": {
+    "description": "Each hour is [dark, cloud, r_art, b_moon]. window is [start, end) or null.",
+    "cases": [
+      {
+        "name": "six clear dark hours at a dark site",
+        "hours": [
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ]
+        ],
+        "window": [
+          0,
+          6
+        ],
+        "state": "milkyWayVisible"
+      },
+      {
+        "name": "cloud gap splits the night; the longer clear run covers 3 of 6 dark hours, so the whole night speaks and there is no window",
+        "hours": [
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.9,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ]
+        ],
+        "window": null,
+        "state": "milkyWayVisible"
+      },
+      {
+        "name": "one usable hour is not a window; mean cloud 0.63 caps the state",
+        "hours": [
+          [
+            true,
+            0.9,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.9,
+            0,
+            0
+          ]
+        ],
+        "window": null,
+        "state": "planetsVisible"
+      },
+      {
+        "name": "a thoroughly cloudy night has no window and is cloudy",
+        "hours": [
+          [
+            true,
+            0.9,
+            0,
+            0
+          ],
+          [
+            true,
+            0.9,
+            0,
+            0
+          ],
+          [
+            true,
+            0.9,
+            0,
+            0
+          ],
+          [
+            true,
+            0.9,
+            0,
+            0
+          ]
+        ],
+        "window": null,
+        "state": "cloudy"
+      },
+      {
+        "name": "moon rises during the night at a dark site",
+        "hours": [
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0.3
+          ],
+          [
+            true,
+            0.1,
+            0,
+            3
+          ],
+          [
+            true,
+            0.1,
+            0,
+            15
+          ]
+        ],
+        "window": [
+          0,
+          6
+        ],
+        "state": "starrySkies"
+      },
+      {
+        "name": "no astronomical night",
+        "hours": [
+          [
+            false,
+            0.1,
+            0,
+            0
+          ],
+          [
+            false,
+            0.1,
+            0,
+            0
+          ],
+          [
+            false,
+            0.1,
+            0,
+            0
+          ],
+          [
+            false,
+            0.1,
+            0,
+            0
+          ]
+        ],
+        "window": null,
+        "state": null
+      },
+      {
+        "name": "ties go to the earlier window, but two equal runs cover 2 of 5 dark hours, so the whole night speaks and there is no window",
+        "hours": [
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.9,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ]
+        ],
+        "window": null,
+        "state": "milkyWayVisible"
+      },
+      {
+        "name": "city sky has no usable window but still gets a state",
+        "hours": [
+          [
+            true,
+            0.1,
+            150,
+            0
+          ],
+          [
+            true,
+            0.1,
+            150,
+            0
+          ],
+          [
+            true,
+            0.1,
+            150,
+            0
+          ],
+          [
+            true,
+            0.1,
+            150,
+            0
+          ]
+        ],
+        "window": null,
+        "state": "tooMuchLight"
+      },
+      {
+        "name": "daylight hours are ignored",
+        "hours": [
+          [
+            false,
+            0.1,
+            0,
+            0
+          ],
+          [
+            false,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ]
+        ],
+        "window": [
+          2,
+          5
+        ],
+        "state": "milkyWayVisible"
+      },
+      {
+        "name": "a window of 5 of 8 dark hours (0.625) speaks for the night",
+        "hours": [
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.9,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ]
+        ],
+        "window": [
+          3,
+          8
+        ],
+        "state": "milkyWayVisible"
+      },
+      {
+        "name": "a window of 3 of 5 dark hours (0.6) does not; the whole night speaks, mean cloud 0.34",
+        "hours": [
+          [
+            true,
+            0.5,
+            0,
+            0
+          ],
+          [
+            true,
+            0.9,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ]
+        ],
+        "window": null,
+        "state": "starrySkies"
+      },
+      {
+        "name": "Test place: the run 19:00 to 23:00 covers 5 of 10 dark hours, the mean cloud over all ten is 0.724",
+        "hours": [
+          [
+            true,
+            0.44,
+            0,
+            0
+          ],
+          [
+            true,
+            0.34,
+            0,
+            0
+          ],
+          [
+            true,
+            0.69,
+            0,
+            0
+          ],
+          [
+            true,
+            0.51,
+            0,
+            0
+          ],
+          [
+            true,
+            0.6,
+            0,
+            0
+          ],
+          [
+            true,
+            0.8,
+            0,
+            0
+          ],
+          [
+            true,
+            0.98,
+            0,
+            0
+          ],
+          [
+            true,
+            0.99,
+            0,
+            0
+          ],
+          [
+            true,
+            0.91,
+            0,
+            0
+          ],
+          [
+            true,
+            0.98,
+            0,
+            0
+          ]
+        ],
+        "window": null,
+        "state": "cloudy"
+      }
+    ]
+  },
+  "best_window": {
+    "description": "Each hour is [dark, cloud, r_art, b_moon]. window is [start, end) or null. This is the run selection alone: the greatest summed utility, at least 2 hours, ties to the earlier run. Whether the run speaks for the night is night_state.",
+    "cases": [
+      {
+        "name": "cloud gap splits the night; the longer clear run wins",
+        "hours": [
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.9,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ]
+        ],
+        "window": [
+          3,
+          6
+        ]
+      },
+      {
+        "name": "ties go to the earlier window",
+        "hours": [
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.9,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ]
+        ],
+        "window": [
+          0,
+          2
+        ]
+      },
+      {
+        "name": "one usable hour is not a window",
+        "hours": [
+          [
+            true,
+            0.9,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.9,
+            0,
+            0
+          ]
+        ],
+        "window": null
+      },
+      {
+        "name": "daylight hours are ignored",
+        "hours": [
+          [
+            false,
+            0.1,
+            0,
+            0
+          ],
+          [
+            false,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ],
+          [
+            true,
+            0.1,
+            0,
+            0
+          ]
+        ],
+        "window": [
+          2,
+          5
+        ]
+      }
+    ]
+  },
+  "instant_state": [
+    {
+      "hour": [
+        true,
+        0.1,
+        0,
+        0
+      ],
+      "state": "milkyWayVisible"
+    },
+    {
+      "hour": [
+        true,
+        0.1,
+        0,
+        15
+      ],
+      "state": "planetsVisible"
+    },
+    {
+      "hour": [
+        false,
+        0.1,
+        0,
+        0
+      ],
+      "state": null
+    },
+    {
+      "hour": [
+        true,
+        0.8,
+        0,
+        0
+      ],
+      "state": "cloudy"
+    }
+  ],
+  "moon_hours": {
+    "cases": [
+      {
+        "dark": [
+          true,
+          true,
+          true,
+          false
+        ],
+        "moon_altitude": [
+          10,
+          -5,
+          0,
+          30
+        ],
+        "up": 1,
+        "down": 2
+      },
+      {
+        "dark": [
+          false,
+          false
+        ],
+        "moon_altitude": [
+          40,
+          40
+        ],
+        "up": 0,
+        "down": 0
+      }
+    ]
+  },
+  "why": {
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "cloud": 0.1,
+        "r_art": 0.0,
+        "r_eff": 0.0,
+        "primary": "none",
+        "light_loss": 0.0,
+        "moon_loss": 0.0
+      },
+      {
+        "cloud": 0.1,
+        "r_art": 0.0,
+        "r_eff": 20.0,
+        "primary": "moon",
+        "light_loss": 0.0,
+        "moon_loss": 2.090340011199748
+      },
+      {
+        "cloud": 0.1,
+        "r_art": 30.0,
+        "r_eff": 30.0,
+        "primary": "light",
+        "light_loss": 2.4312291949700455,
+        "moon_loss": 0.0
+      },
+      {
+        "cloud": 0.9,
+        "r_art": 0.0,
+        "r_eff": 0.0,
+        "primary": "cloud",
+        "light_loss": 0.0,
+        "moon_loss": 0.0
+      },
+      {
+        "cloud": 0.6,
+        "r_art": 0.0,
+        "r_eff": 0.0,
+        "primary": "cloud",
+        "light_loss": 0.0,
+        "moon_loss": 0.0
+      },
+      {
+        "cloud": 0.1,
+        "r_art": 3.0,
+        "r_eff": 3.5,
+        "primary": "light",
+        "light_loss": 0.8095278226806748,
+        "moon_loss": 0.08047342216383413
+      },
+      {
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "r_eff": 0.1,
+        "primary": "none",
+        "light_loss": 0.04736419149327542,
+        "moon_loss": 0.0
+      },
+      {
+        "cloud": 0.1,
+        "r_art": 60.0,
+        "r_eff": 150.0,
+        "primary": "light",
+        "light_loss": 3.0516198592707937,
+        "moon_loss": 0.8750168659173916
+      }
+    ]
+  },
+  "aerosol_constants": {
+    "description": "Proposals, asserted by every implementation. aod_reference is the clean-air reference atmosphere and the missing-data default (not a typical value; real sites run from about 0.03 upward). aod_tested_max is the AOD above which the Krisciunas-Schaefer fit and the haze response are outside tested territory (unverified); it is flagged, never clamped.",
+    "aod_reference": 0.05,
+    "aod_tested_max": 0.5
+  },
+  "aerosol_loss_mag": {
+    "description": "Limiting-magnitude loss at the zenith: 1.0857 * max(AOD - aod_reference, 0).",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "aod550": 0.03,
+        "loss": 0.0
+      },
+      {
+        "aod550": 0.05,
+        "loss": 0.0
+      },
+      {
+        "aod550": 0.1,
+        "loss": 0.05428500000000001
+      },
+      {
+        "aod550": 0.3,
+        "loss": 0.271425
+      },
+      {
+        "aod550": 1.0,
+        "loss": 1.031415
+      }
+    ]
+  },
+  "sqm_from_nelm": {
+    "description": "Exact inverse of nelm_from_sqm. round_trip: sqm_from_nelm(nelm_from_sqm(sqm)) returns sqm.",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "nelm": 6.624711410308956,
+        "sqm": 22.0
+      },
+      {
+        "nelm": 6.384481628898438,
+        "sqm": 21.5
+      },
+      {
+        "nelm": 5.818387477411248,
+        "sqm": 20.5
+      },
+      {
+        "nelm": 4.772297735930498,
+        "sqm": 19.0
+      },
+      {
+        "nelm": 3.9680555741943446,
+        "sqm": 18.0
+      },
+      {
+        "nelm": 6.0,
+        "sqm": 20.79997557458062
+      },
+      {
+        "nelm": 5.0,
+        "sqm": 19.302134051847233
+      },
+      {
+        "nelm": 4.0,
+        "sqm": 18.038141875960445
+      }
+    ],
+    "round_trip": {
+      "tolerance": 1e-09,
+      "sqm": [
+        22.0,
+        21.5,
+        20.5,
+        19.0,
+        18.0
+      ]
+    }
+  },
+  "extinction_k_v_aerosol": {
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "aod550": 0.05,
+        "elevation_m": 0,
+        "k": 0.175985
+      },
+      {
+        "aod550": 0.3,
+        "elevation_m": 0,
+        "k": 0.44741
+      },
+      {
+        "aod550": 0.1,
+        "elevation_m": 2400,
+        "k": 0.20346101269814656
+      }
+    ]
+  },
+  "iac_check": {
+    "description": "Whole-formula reference check, valid for clear sky only (AOD about 0.03) and silent about haze: the model k at AOD 0.03 and 2400 m against the IAC measured median V-band night-time extinction at Roque de los Muchachos, 0.130 mag per airmass. Source: IAC, Atmospheric extinction and aerosol optical depth (iac.es). It supports the extinction formula only at clean-sky AOD; it is not a hazy-sky validation.",
+    "aod550": 0.03,
+    "elevation_m": 2400,
+    "measured_k": 0.13,
+    "tolerance": 0.005
+  },
+  "aerosol_hours": {
+    "description": "Each case builds hour_quality(dark, cloud, r_art, b_moon, aerosol_loss=aerosol_loss_mag(aod550)). b_moon is the scattered moonlight computed at that hour's AOD for the stated moon geometry (observer at the zenith, sea level); expected.state is instant_state of the hour (null when not dark). same_as_no_aerosol cases must equal hour_quality without the aerosol argument, bit for bit.",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "name": "zone 3 moonless, AOD at the reference",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.9,
+        "b_moon": 0.0,
+        "aod550": 0.05,
+        "expected": {
+          "aerosol_loss": 0.0,
+          "nelm": 6.281997829142869,
+          "usable": true,
+          "r_eq": 0.9,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "zone 3 moonless, AOD 0.15",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.9,
+        "b_moon": 0.0,
+        "aod550": 0.15,
+        "expected": {
+          "aerosol_loss": 0.10857,
+          "nelm": 6.173427829142868,
+          "usable": true,
+          "r_eq": 1.283980653382863,
+          "state": "starrySkies"
+        }
+      },
+      {
+        "name": "zone 1 moonless, AOD 0.30",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 0.0,
+        "aod550": 0.3,
+        "expected": {
+          "aerosol_loss": 0.271425,
+          "nelm": 6.305922218815681,
+          "usable": true,
+          "r_eq": 0.8225169761278697,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "zone 1 moonless, AOD 0.60",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 0.0,
+        "aod550": 0.6,
+        "expected": {
+          "aerosol_loss": 0.597135,
+          "nelm": 5.980212218815681,
+          "usable": true,
+          "r_eq": 2.114647877579382,
+          "state": "starrySkies"
+        }
+      },
+      {
+        "name": "zone 1 moonless, AOD 0.03 (below the reference, no gain)",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 0.0,
+        "aod550": 0.03,
+        "same_as_no_aerosol": true,
+        "expected": {
+          "aerosol_loss": 0.0,
+          "nelm": 6.577347218815681,
+          "usable": true,
+          "r_eq": 0.1,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "zone 1 full moon 40 degrees, AOD 0.60 is unusable",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 38.960429049356115,
+        "aod550": 0.6,
+        "moon": "full moon at 40 degrees altitude, sea level",
+        "expected": {
+          "aerosol_loss": 0.597135,
+          "nelm": 3.3652251543875575,
+          "usable": false,
+          "r_eq": 74.98159023417534,
+          "state": "fewStars"
+        }
+      },
+      {
+        "name": "zone 1 half moon 40 degrees, AOD 0.30",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 3.701259833603351,
+        "aod550": 0.3,
+        "moon": "half moon (phase angle 90) at 40 degrees altitude, sea level",
+        "expected": {
+          "aerosol_loss": 0.271425,
+          "nelm": 5.418265842791514,
+          "usable": true,
+          "r_eq": 5.993244959436807,
+          "state": "planetsVisible"
+        }
+      },
+      {
+        "name": "zone 1 full moon 40 degrees, AOD at the reference equals the no-aerosol hour",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 26.30777835641868,
+        "aod550": 0.05,
+        "moon": "full moon at 40 degrees altitude, sea level",
+        "same_as_no_aerosol": true,
+        "expected": {
+          "aerosol_loss": 0.0,
+          "nelm": 4.302661787920122,
+          "usable": true,
+          "r_eq": 26.40777835641868,
+          "state": "fewStars"
+        }
+      },
+      {
+        "name": "not dark, AOD 0.30 has no state",
+        "dark": false,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 0.0,
+        "aod550": 0.3,
+        "expected": {
+          "aerosol_loss": 0.271425,
+          "nelm": 6.305922218815681,
+          "usable": false,
+          "r_eq": 0.8225169761278697,
+          "state": null
+        }
+      }
+    ]
+  },
+  "aerosol_moon_sensitivity": {
+    "description": "Scattered moonlight b_moon (natural units) against AOD for a moon at the stated zenith angle and phase angle, observer at the zenith, sea level, separation equal to the moon zenith angle. The response is non-monotone in AOD by physics (haze first adds air to scatter from, then removes more moonlight than it scatters); the 10 degree altitude full-moon series rises then falls and is kept as a regression that fails if someone clamps it. Rows above aod_tested_max are outside tested territory and are flagged, not clamped. Zenith 80 / phase 0 is the 10 degree altitude full moon.",
+    "tolerance": 1e-09,
+    "non_monotone_series": [
+      {
+        "moon_zenith": 80,
+        "phase_angle": 0.0
+      }
+    ],
+    "rows": [
+      {
+        "moon_zenith": 20,
+        "phase_angle": 0.0,
+        "aod550": 0.0,
+        "elevation_m": 0,
+        "b_moon": 45.2467618779257
+      },
+      {
+        "moon_zenith": 20,
+        "phase_angle": 0.0,
+        "aod550": 0.05,
+        "elevation_m": 0,
+        "b_moon": 60.55028145539557
+      },
+      {
+        "moon_zenith": 20,
+        "phase_angle": 0.0,
+        "aod550": 0.15,
+        "elevation_m": 0,
+        "b_moon": 83.90070337882692
+      },
+      {
+        "moon_zenith": 20,
+        "phase_angle": 0.0,
+        "aod550": 0.3,
+        "elevation_m": 0,
+        "b_moon": 104.8141559701761
+      },
+      {
+        "moon_zenith": 20,
+        "phase_angle": 0.0,
+        "aod550": 0.6,
+        "elevation_m": 0,
+        "b_moon": 114.97615336392406
+      },
+      {
+        "moon_zenith": 20,
+        "phase_angle": 0.0,
+        "aod550": 1.0,
+        "elevation_m": 0,
+        "b_moon": 99.08299918296136
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 0.0,
+        "aod550": 0.0,
+        "elevation_m": 0,
+        "b_moon": 20.10802122466793
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 0.0,
+        "aod550": 0.05,
+        "elevation_m": 0,
+        "b_moon": 26.30777835641868
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 0.0,
+        "aod550": 0.15,
+        "elevation_m": 0,
+        "b_moon": 34.842231659637825
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 0.0,
+        "aod550": 0.3,
+        "elevation_m": 0,
+        "b_moon": 40.674182692395746
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 0.0,
+        "aod550": 0.6,
+        "elevation_m": 0,
+        "b_moon": 38.960429049356115
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 0.0,
+        "aod550": 1.0,
+        "elevation_m": 0,
+        "b_moon": 28.022347651954473
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 90.0,
+        "aod550": 0.0,
+        "elevation_m": 0,
+        "b_moon": 1.829785047064295
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 90.0,
+        "aod550": 0.05,
+        "elevation_m": 0,
+        "b_moon": 2.3939491071852785
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 90.0,
+        "aod550": 0.15,
+        "elevation_m": 0,
+        "b_moon": 3.1705653074875397
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 90.0,
+        "aod550": 0.3,
+        "elevation_m": 0,
+        "b_moon": 3.701259833603351
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 90.0,
+        "aod550": 0.6,
+        "elevation_m": 0,
+        "b_moon": 3.5453120774641635
+      },
+      {
+        "moon_zenith": 50,
+        "phase_angle": 90.0,
+        "aod550": 1.0,
+        "elevation_m": 0,
+        "b_moon": 2.549971085880935
+      },
+      {
+        "moon_zenith": 70,
+        "phase_angle": 0.0,
+        "aod550": 0.0,
+        "elevation_m": 0,
+        "b_moon": 12.63869167181536
+      },
+      {
+        "moon_zenith": 70,
+        "phase_angle": 0.0,
+        "aod550": 0.05,
+        "elevation_m": 0,
+        "b_moon": 15.690506764764626
+      },
+      {
+        "moon_zenith": 70,
+        "phase_angle": 0.0,
+        "aod550": 0.15,
+        "elevation_m": 0,
+        "b_moon": 18.711076925936712
+      },
+      {
+        "moon_zenith": 70,
+        "phase_angle": 0.0,
+        "aod550": 0.3,
+        "elevation_m": 0,
+        "b_moon": 18.662580387665503
+      },
+      {
+        "moon_zenith": 70,
+        "phase_angle": 0.0,
+        "aod550": 0.6,
+        "elevation_m": 0,
+        "b_moon": 13.049583770330363
+      },
+      {
+        "moon_zenith": 70,
+        "phase_angle": 0.0,
+        "aod550": 1.0,
+        "elevation_m": 0,
+        "b_moon": 6.169323471833327
+      },
+      {
+        "moon_zenith": 80,
+        "phase_angle": 0.0,
+        "aod550": 0.0,
+        "elevation_m": 0,
+        "b_moon": 9.839650621713352
+      },
+      {
+        "moon_zenith": 80,
+        "phase_angle": 0.0,
+        "aod550": 0.05,
+        "elevation_m": 0,
+        "b_moon": 11.477837598244571
+      },
+      {
+        "moon_zenith": 80,
+        "phase_angle": 0.0,
+        "aod550": 0.15,
+        "elevation_m": 0,
+        "b_moon": 12.084063020132145
+      },
+      {
+        "moon_zenith": 80,
+        "phase_angle": 0.0,
+        "aod550": 0.3,
+        "elevation_m": 0,
+        "b_moon": 9.998216275115016
+      },
+      {
+        "moon_zenith": 80,
+        "phase_angle": 0.0,
+        "aod550": 0.6,
+        "elevation_m": 0,
+        "b_moon": 4.810838430160087
+      },
+      {
+        "moon_zenith": 80,
+        "phase_angle": 0.0,
+        "aod550": 1.0,
+        "elevation_m": 0,
+        "b_moon": 1.3817390209335128
+      }
+    ]
+  },
+  "aerosol_why": {
+    "description": "why(cloud, r_art, r_eff, aerosol_loss, r_eq). primary is cloud, then haze (haze_loss at least 0.25 mag and greater than both moon_loss and light_loss), then moon, then light, then none. haze_loss equals aerosol_loss. r_eq is the transparency-equivalent total ratio of the hour. A proposal until validated.",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "name": "haze is the cause over a dark moonless site",
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "r_eff": 0.1,
+        "aerosol_loss": 0.597135,
+        "r_eq": 2.114647877579382,
+        "primary": "haze",
+        "light_loss": 0.04736419149327542,
+        "moon_loss": 0.0,
+        "haze_loss": 0.597135
+      },
+      {
+        "name": "cloud outranks haze",
+        "cloud": 0.8,
+        "r_art": 0.1,
+        "r_eff": 0.1,
+        "aerosol_loss": 0.597135,
+        "r_eq": 2.114647877579382,
+        "primary": "cloud",
+        "light_loss": 0.04736419149327542,
+        "moon_loss": 0.0,
+        "haze_loss": 0.597135
+      },
+      {
+        "name": "haze below the noticeable cut is not named",
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "r_eff": 0.1,
+        "aerosol_loss": 0.21714000000000003,
+        "r_eq": 0.6556430061140208,
+        "primary": "none",
+        "light_loss": 0.04736419149327542,
+        "moon_loss": 0.0,
+        "haze_loss": 0.21714000000000003
+      },
+      {
+        "name": "moon outranks smaller haze",
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "r_eff": 20.1,
+        "aerosol_loss": 0.271425,
+        "r_eq": 27.800620535927912,
+        "primary": "moon",
+        "light_loss": 0.04736419149327542,
+        "moon_loss": 2.04705492467863,
+        "haze_loss": 0.271425
+      },
+      {
+        "name": "light outranks smaller haze",
+        "cloud": 0.1,
+        "r_art": 20.0,
+        "r_eff": 20.0,
+        "aerosol_loss": 0.271425,
+        "r_eq": 27.66822899963424,
+        "primary": "light",
+        "light_loss": 2.090340011199748,
+        "moon_loss": 0.0,
+        "haze_loss": 0.271425
+      },
+      {
+        "name": "moon, no aerosol",
+        "cloud": 0.1,
+        "r_art": 0.0,
+        "r_eff": 20.0,
+        "aerosol_loss": 0.0,
+        "r_eq": 20.0,
+        "primary": "moon",
+        "light_loss": 0.0,
+        "moon_loss": 2.090340011199748,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "light, no aerosol",
+        "cloud": 0.1,
+        "r_art": 30.0,
+        "r_eff": 30.0,
+        "aerosol_loss": 0.0,
+        "r_eq": 30.0,
+        "primary": "light",
+        "light_loss": 2.4312291949700455,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "none, clear and clean",
+        "cloud": 0.1,
+        "r_art": 0.0,
+        "r_eff": 0.0,
+        "aerosol_loss": 0.0,
+        "r_eq": 0.0,
+        "primary": "none",
+        "light_loss": 0.0,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "haze just above the noticeable cut",
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "r_eff": 0.1,
+        "aerosol_loss": 0.2501,
+        "r_eq": 0.7555073607159737,
+        "primary": "haze",
+        "light_loss": 0.04736419149327542,
+        "moon_loss": 0.0,
+        "haze_loss": 0.2501
+      }
+    ]
+  },
+  "aerosol_night_state": {
+    "description": "Each hour is an object with dark, cloud, r_art, b_moon and aod550 (b_moon computed at that hour's AOD for a full moon at 40 degrees altitude, observer at the zenith, sea level, where a moon is up). The night is night_state of hour_quality(..., aerosol_loss_mag(aod550)); window is [start, end) or null. Haze can shorten or remove the best window by making moon hours unusable.",
+    "cases": [
+      {
+        "name": "moonless dark night, clean air: one long window",
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          }
+        ],
+        "state": "milkyWayVisible",
+        "window": [
+          0,
+          8
+        ]
+      },
+      {
+        "name": "moonless dark night, haze AOD 0.60: same window, worse state",
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          }
+        ],
+        "state": "starrySkies",
+        "window": [
+          0,
+          8
+        ]
+      },
+      {
+        "name": "late full moon, clean air: every hour usable",
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 26.30777835641868,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 26.30777835641868,
+            "aod550": 0.05
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 26.30777835641868,
+            "aod550": 0.05
+          }
+        ],
+        "state": "planetsVisible",
+        "window": [
+          0,
+          8
+        ]
+      },
+      {
+        "name": "late full moon, haze AOD 0.60: haze makes the moon hours unusable and shortens the window",
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          }
+        ],
+        "state": "starrySkies",
+        "window": [
+          0,
+          5
+        ]
+      },
+      {
+        "name": "full moon all night, haze AOD 0.60: no usable hour, state from every dark hour",
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 38.960429049356115,
+            "aod550": 0.6
+          }
+        ],
+        "state": "fewStars",
+        "window": null
+      },
+      {
+        "name": "not dark at all has no verdict",
+        "hours": [
+          {
+            "dark": false,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.3
+          },
+          {
+            "dark": false,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.3
+          },
+          {
+            "dark": false,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.3
+          },
+          {
+            "dark": false,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": 0.3
+          }
+        ],
+        "state": null,
+        "window": null
+      }
+    ]
+  },
+  "natural_constants": {
+    "description": "Proposals, asserted by every implementation (Phase 14.1). Patat 2008 (A&A 481, 575) Table 4 gives 0.0017 mag per sfu and Noll 2012 (A&A 543, A92) Table 5 gives 0.0044; gamma 0.0028 and F_REF 129 sfu are unverified proposals between them. The input is the trailing 30-day mean of NOAA's 10.7 cm solar flux. resolvable_mag is the smallest sky-brightness change worth acting on: 0.13 mag, tied to the measured between-night scatter of 0.1304 mag in docs/data/zones/preregistration.json. At Patat's slope the airglow term is below it, at the central and upper slopes it is above it.",
+    "gamma_mag_per_sfu": 0.0028,
+    "f_ref": 129.0,
+    "natural_min": 0.5,
+    "enable_airglow": true,
+    "enable_zodiacal": false,
+    "enable_starlight": false,
+    "resolvable_mag": 0.13,
+    "tolerance": 1e-09
+  },
+  "natural_airglow": {
+    "description": "delta_airglow(F30) = 10^(0.4 * gamma * (F30 - F_REF)) - 1 and natural_term(F30) = max(natural_min, 1 + delta). Patat 2008 (A&A 481, 575) Table 4 gives 0.0017 mag per sfu and Noll 2012 (A&A 543, A92) Table 5 gives 0.0044; gamma 0.0028 and F_REF 129 sfu are unverified proposals between them. At F30 equal to F_REF the delta is exactly 0 and the natural term exactly 1.0, the same as omitting it.",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "f30": 50,
+        "delta": -0.18431965026385122,
+        "natural": 0.8156803497361488
+      },
+      {
+        "f30": 70,
+        "delta": -0.1411447000597561,
+        "natural": 0.8588552999402439
+      },
+      {
+        "f30": 100,
+        "delta": -0.07205977763015825,
+        "natural": 0.9279402223698417
+      },
+      {
+        "f30": 110,
+        "delta": -0.047817928383377395,
+        "natural": 0.9521820716166226
+      },
+      {
+        "f30": 129,
+        "delta": 0.0,
+        "natural": 1.0,
+        "same_as_no_natural": true
+      },
+      {
+        "f30": 150,
+        "delta": 0.05565011658099395,
+        "natural": 1.055650116580994
+      },
+      {
+        "f30": 176,
+        "delta": 0.1288597802783893,
+        "natural": 1.1288597802783893
+      },
+      {
+        "f30": 200,
+        "delta": 0.2009363769052246,
+        "natural": 1.2009363769052246
+      },
+      {
+        "f30": 250,
+        "delta": 0.36621799090531537,
+        "natural": 1.3662179909053154
+      }
+    ]
+  },
+  "natural_hours": {
+    "description": "hour_quality(dark, cloud, r_art, b_moon, aerosol_loss_mag(aod550), natural) for the cases, where aod550 null means no aerosol loss. expected.state is instant_state of the hour (null when not dark). Cases with same_as_no_natural must equal hour_quality without the natural argument as a whole object. window_cases are nights: best_window is the run selection alone (equal utility keeps the earlier run), window and state are night_state. Patat 2008 (A&A 481, 575) Table 4 gives 0.0017 mag per sfu and Noll 2012 (A&A 543, A92) Table 5 gives 0.0044; gamma 0.0028 and F_REF 129 sfu are unverified proposals between them.",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "name": "zone 1, natural 1.0",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 1.25,
+        "b_moon": 0.0,
+        "aod550": null,
+        "natural": 1.0,
+        "expected": {
+          "sqm": 21.119543704721593,
+          "nelm": 6.182439819415334,
+          "usable": true,
+          "r_eq": 1.25,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "zone 1, natural at 200 sfu: the state is worse",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 1.25,
+        "b_moon": 0.0,
+        "aod550": null,
+        "natural": 1.2009363769052246,
+        "expected": {
+          "sqm": 21.0266699057923,
+          "nelm": 6.130607649881348,
+          "usable": true,
+          "r_eq": 1.4509363769052246,
+          "state": "starrySkies"
+        }
+      },
+      {
+        "name": "natural exactly 1.0 equals the hour with no natural term",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.9,
+        "b_moon": 0.3,
+        "aod550": null,
+        "natural": 1.0,
+        "same_as_no_natural": true,
+        "expected": {
+          "sqm": 21.143943297944485,
+          "nelm": 6.195894360643122,
+          "usable": true,
+          "r_eq": 1.2,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "dark site, quiet sun (natural at 50 sfu)",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 0.0,
+        "aod550": null,
+        "natural": 0.8156803497361488,
+        "expected": {
+          "sqm": 22.095640263901632,
+          "nelm": 6.667400415179727,
+          "usable": true,
+          "r_eq": 0.0,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "zone 3 with a moon, natural at 150 sfu",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.9,
+        "b_moon": 0.3,
+        "aod550": null,
+        "natural": 1.055650116580994,
+        "expected": {
+          "sqm": 21.11682066179107,
+          "nelm": 6.180934060443889,
+          "usable": true,
+          "r_eq": 1.255650116580994,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "aerosol loss and natural at 200 sfu",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 0.0,
+        "aod550": 0.3,
+        "natural": 1.2009363769052246,
+        "expected": {
+          "sqm": 21.71435985589548,
+          "nelm": 6.219565925843844,
+          "usable": true,
+          "r_eq": 1.1141246323676368,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "aerosol loss and natural 1.0 (r_eq from the loss alone)",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 0.0,
+        "aod550": 0.3,
+        "natural": 1.0,
+        "expected": {
+          "sqm": 21.89651828710444,
+          "nelm": 6.305922218815681,
+          "usable": true,
+          "r_eq": 0.8225169761278697,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "not dark: no instant state",
+        "dark": false,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 0.0,
+        "aod550": null,
+        "natural": 1.2009363769052246,
+        "expected": {
+          "sqm": 21.71435985589548,
+          "nelm": 6.490990925843843,
+          "usable": false,
+          "r_eq": 0.30093637690522457,
+          "state": null
+        }
+      }
+    ],
+    "window_cases": [
+      {
+        "name": "constant natural, one long window",
+        "natural": 1.2009363769052246,
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          }
+        ],
+        "best_window": [
+          0,
+          8
+        ],
+        "state": "milkyWayVisible",
+        "window": [
+          0,
+          8
+        ]
+      },
+      {
+        "name": "constant natural, equal-utility windows: the earlier one wins",
+        "natural": 1.2009363769052246,
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.8,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          }
+        ],
+        "best_window": [
+          0,
+          3
+        ],
+        "state": "milkyWayVisible",
+        "window": null
+      },
+      {
+        "name": "zone 1 night at 129 sfu",
+        "natural": 1.0,
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          }
+        ],
+        "best_window": [
+          0,
+          8
+        ],
+        "state": "milkyWayVisible",
+        "window": [
+          0,
+          8
+        ]
+      },
+      {
+        "name": "zone 1 night at 200 sfu: worse state",
+        "natural": 1.2009363769052246,
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          }
+        ],
+        "best_window": [
+          0,
+          8
+        ],
+        "state": "starrySkies",
+        "window": [
+          0,
+          8
+        ]
+      }
+    ]
+  },
+  "natural_why": {
+    "description": "why(cloud, r_art, r_eff, aerosol_loss, r_eq, natural). r_eq is r_eff + (natural - 1), as the verdict builds it, and the three losses are measured against the hour's natural sky. primary is cloud, then haze, then moon, then light, then none. Patat 2008 (A&A 481, 575) Table 4 gives 0.0017 mag per sfu and Noll 2012 (A&A 543, A92) Table 5 gives 0.0044; gamma 0.0028 and F_REF 129 sfu are unverified proposals between them.",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "name": "light, natural 0.9",
+        "natural": 0.9,
+        "cloud": 0.1,
+        "r_art": 3.0,
+        "r_eff": 3.0,
+        "aerosol_loss": 0.0,
+        "r_eq": 2.9,
+        "primary": "light",
+        "light_loss": 0.8433977282741187,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "moon, natural 0.9",
+        "natural": 0.9,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "r_eff": 20.1,
+        "aerosol_loss": 0.0,
+        "r_eq": 20.0,
+        "primary": "moon",
+        "light_loss": 0.05093767819259476,
+        "moon_loss": 2.090340011199748,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "none, natural 0.9",
+        "natural": 0.9,
+        "cloud": 0.1,
+        "r_art": 0.05,
+        "r_eff": 0.05,
+        "aerosol_loss": 0.0,
+        "r_eq": -0.049999999999999975,
+        "primary": "none",
+        "light_loss": 0.025953444889958988,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "cloud, natural 0.9",
+        "natural": 0.9,
+        "cloud": 0.8,
+        "r_art": 0.1,
+        "r_eff": 0.1,
+        "aerosol_loss": 0.0,
+        "r_eq": 2.7755575615628914e-17,
+        "primary": "cloud",
+        "light_loss": 0.05093767819259476,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "cloud caps the state, natural 0.9",
+        "natural": 0.9,
+        "cloud": 0.4,
+        "r_art": 0.05,
+        "r_eff": 0.05,
+        "aerosol_loss": 0.0,
+        "r_eq": -0.049999999999999975,
+        "primary": "cloud",
+        "light_loss": 0.025953444889958988,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "light, natural 1.2",
+        "natural": 1.2,
+        "cloud": 0.1,
+        "r_art": 3.0,
+        "r_eff": 3.0,
+        "aerosol_loss": 0.0,
+        "r_eq": 3.2,
+        "primary": "light",
+        "light_loss": 0.7509747808373888,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "moon, natural 1.2",
+        "natural": 1.2,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "r_eff": 20.1,
+        "aerosol_loss": 0.0,
+        "r_eq": 20.3,
+        "primary": "moon",
+        "light_loss": 0.04166680296099656,
+        "moon_loss": 1.9691839220237632,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "none, natural 1.2",
+        "natural": 1.2,
+        "cloud": 0.1,
+        "r_art": 0.05,
+        "r_eff": 0.05,
+        "aerosol_loss": 0.0,
+        "r_eq": 0.24999999999999994,
+        "primary": "none",
+        "light_loss": 0.021141719358587885,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "cloud, natural 1.2",
+        "natural": 1.2,
+        "cloud": 0.8,
+        "r_art": 0.1,
+        "r_eff": 0.1,
+        "aerosol_loss": 0.0,
+        "r_eq": 0.29999999999999993,
+        "primary": "cloud",
+        "light_loss": 0.04166680296099656,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "cloud caps the state, natural 1.2",
+        "natural": 1.2,
+        "cloud": 0.4,
+        "r_art": 0.05,
+        "r_eff": 0.05,
+        "aerosol_loss": 0.0,
+        "r_eq": 0.24999999999999994,
+        "primary": "cloud",
+        "light_loss": 0.021141719358587885,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "haze, natural 1.2",
+        "natural": 1.2,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "r_eff": 0.1,
+        "aerosol_loss": 0.597135,
+        "r_eq": 0.29999999999999993,
+        "primary": "haze",
+        "light_loss": 0.04166680296099656,
+        "moon_loss": 0.0,
+        "haze_loss": 0.597135
+      }
+    ]
+  }
+}

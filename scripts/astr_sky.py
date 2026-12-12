@@ -3,12 +3,24 @@
 Spec: docs/astr_sky_synthesis.md. Test vectors: test/fixtures/astr_sky_model.vectors.json.
 The Dart implementation (lib/core/utils/astr_sky_model.dart) must give the same results.
 
+Calibration (2026-12-13, docs/astr_sky_synthesis.md section 2 and 8): two constants fixed in advance in
+docs/data/verdict/offset-confirmation-prereg.json are applied behind one switch, CALIBRATION_ENABLED. It is a
+calibration to Globe at Night reports, not a physical explanation. The SQM offset is a brightness factor G on the TOTAL
+brightness: sqm_effective subtracts it once (callers pass raw ratios), and the ratios the six states are chosen from
+become r_art = G (n + r) - n and r_eq = G (n + r + b) - 1 (calibrated_ratios). The chart offset moves only the reported
+limiting magnitude, the usable cutoff and the star-count utility; it is never an input to r_art, b_moon, r_eq or any
+state. State thresholds, zone edges, cloud thresholds and the stored zone are not changed. With the switch off every
+offset is 0 and G is 1 and the results are bit for bit the earlier ones (test/fixtures/astr_sky_model.uncalibrated.
+vectors.json). Research scripts that need the uncalibrated model run it with
+verdict_check.constants({"CALIBRATION_ENABLED": False}); see scripts/calibration_research_note.md.
+
 Everything is expressed in natural units: 1.0 is the natural zenith sky brightness, the 22.0 mag/arcsec^2
 convention.
   r       artificial brightness / natural brightness (the Astr zone quantity, see astr_zone.py)
   b_moon  scattered moonlight / natural brightness
   natural the natural term n: a deviation from the 22.0 convention (Phase 14.1), 1.0 when nothing is known
   total   natural + r + b_moon
+(The hour dict keys r_art and b_moon carry the calibrated ratios; sqm_effective takes the raw ones.)
 The natural term replaces the constant 1.0, it is never added on top of it, so the average natural sky is not
 counted twice. Omitting it (natural=1.0) gives exactly the earlier results.
 
@@ -59,6 +71,15 @@ NATURAL_ENABLE_AIRGLOW = True  # switch-off constant for the adoption rule: Fals
 # table, geometry or placeholder for them. They are asserted equal to that decisions file by the tests.
 NATURAL_ENABLE_ZODIACAL = False
 NATURAL_ENABLE_STARLIGHT = False
+
+# --- Calibration (2026-12-13): a calibration to observer reports, not a physical explanation ---
+# The two offsets are exactly the constants frozen in docs/data/verdict/offset-confirmation-prereg.json (key
+# frozenConstants; evidence in docs/offset_confirmation.md and docs/verdict_bias_diagnostic.md, limits there too).
+# The switch and both constants are pinned to docs/data/verdict/calibration-decisions.json by the tests, the way the
+# NATURAL_ENABLE_* switches are pinned to docs/data/natural/natural-term-decisions.json.
+CALIBRATION_ENABLED = True     # switch: False makes every offset 0 and G 1, so the model is the uncalibrated one exactly
+SQM_OFFSET_MAG = 0.3104864043054718     # mag/arcsec^2, subtracted from SQM_eff; brightness factor G on the total
+CHART_OFFSET_MAG = -0.21063229299089667  # mag, added to the REPORTED limiting magnitude only (readout, cutoff, utility)
 
 STATES = ("milkyWayVisible", "starrySkies", "planetsVisible", "fewStars", "cloudy", "tooMuchLight")
 
@@ -130,9 +151,33 @@ def natural_term(f30=None):
     return max(NATURAL_MIN, 1.0 + delta_airglow(f30))
 
 
-def sqm_effective(r_art, b_moon=0.0, b_twilight=0.0, natural=1.0):
-    """Effective sky brightness in mag/arcsec^2: natural + artificial + moon + twilight, in natural units."""
+def sqm_brightness_factor():
+    """G = 10^(0.4 * SQM_OFFSET_MAG): the SQM offset as a brightness factor on the total, 1.0 when the switch is off."""
+    if not CALIBRATION_ENABLED:
+        return 1.0
+    return 10.0 ** (0.4 * SQM_OFFSET_MAG)
+
+
+def calibrated_ratios(r_art, b_moon, natural=1.0):
+    """(r_art, b_moon) the six states are chosen from: (G (n + r) - n, G b), unchanged when the switch is off."""
+    if not CALIBRATION_ENABLED:
+        return r_art, b_moon
+    g = sqm_brightness_factor()
+    return g * (natural + r_art) - natural, g * b_moon
+
+
+def _sqm_without_offset(r_art, b_moon=0.0, b_twilight=0.0, natural=1.0):
+    """Sky brightness of a total in natural units, with no calibration offset: for ratios that are already calibrated."""
     return REFERENCE_SQM - 2.5 * math.log10(natural + max(r_art, 0.0) + max(b_moon, 0.0) + max(b_twilight, 0.0))
+
+
+def sqm_effective(r_art, b_moon=0.0, b_twilight=0.0, natural=1.0):
+    """Effective sky brightness in mag/arcsec^2: natural + artificial + moon + twilight, in natural units, less the
+    calibration SQM offset (once). Callers pass RAW ratios."""
+    sqm = _sqm_without_offset(r_art, b_moon, b_twilight, natural)
+    if not CALIBRATION_ENABLED:
+        return sqm
+    return sqm - SQM_OFFSET_MAG
 
 
 def aerosol_loss_mag(aod550):
@@ -156,15 +201,23 @@ def relative_star_count(nelm):
 
 
 def hour_quality(dark, cloud, r_art, b_moon, aerosol_loss=0.0, natural=1.0):
-    """Per-hour values. cloud is a fraction 0..1. aerosol_loss (mag) is taken off nelm only. natural is the
-    natural term n (1.0 is the convention). Returns a dict."""
+    """Per-hour values from RAW ratios. cloud is a fraction 0..1. aerosol_loss (mag) is taken off nelm only. natural
+    is the natural term n (1.0 is the convention). Returns a dict.
+
+    With the calibration on: sqm carries the SQM offset (applied once, to the raw ratios); the keys r_art and b_moon
+    carry the calibrated ratios the states are chosen from; nelm is the REPORTED limiting magnitude, the haze-reduced
+    value plus CHART_OFFSET_MAG, and usable and utility read it. r_eq never uses the chart-shifted value, so no state
+    depends on the chart offset."""
     sqm = sqm_effective(r_art, b_moon, natural=natural)
-    nelm = nelm_from_sqm(sqm) - aerosol_loss
+    nelm_sqm = nelm_from_sqm(sqm) - aerosol_loss        # the limiting magnitude the state ladder is consistent with
+    nelm = nelm_sqm + CHART_OFFSET_MAG if CALIBRATION_ENABLED else nelm_sqm   # reported scale: readout, cutoff, utility
     usable = bool(dark) and cloud <= CLOUD_USABLE_MAX and nelm >= NELM_USABLE_MIN
     utility = (1.0 - cloud) * relative_star_count(nelm) if usable else 0.0
+    r_art, b_moon = calibrated_ratios(r_art, b_moon, natural)
     # r_eq carries the natural deviation (natural - 1), which is 0.0 exactly at the convention; with an aerosol
-    # loss it already does, through sqm.
-    r_eq = max(0.0, r_art + b_moon + (natural - 1.0)) if aerosol_loss == 0.0 else ratio_from_sqm(sqm_from_nelm(nelm))
+    # loss it already does, through sqm. It is built from nelm_sqm, never from the chart-shifted nelm.
+    r_eq = (max(0.0, r_art + b_moon + (natural - 1.0)) if aerosol_loss == 0.0
+            else ratio_from_sqm(sqm_from_nelm(nelm_sqm)))
     return {"dark": bool(dark), "cloud": cloud, "r_art": r_art, "b_moon": b_moon,
             "sqm": sqm, "nelm": nelm, "usable": usable, "utility": utility,
             "aerosol_loss": aerosol_loss, "r_eq": r_eq, "natural": natural}
@@ -271,13 +324,15 @@ def why(cloud, r_art, r_eff, aerosol_loss=0.0, r_eq=None, natural=1.0):
     that is larger than both the moon and light losses), then moon, then light.
     The state is evaluated with r_eq when given (transparency-equivalent ratio), else r_eff.
     natural is the natural term of the hours: the three losses are measured against that natural sky.
+    The ratios are an hour's (or a mean of hours') already calibrated ratios, so the losses are measured without the
+    SQM offset: it is never subtracted a second time.
     """
     r_state = r_eff if r_eq is None else r_eq
     state = sky_state(cloud, r_art, r_state)
     capped = state == "cloudy" or state != sky_state(0.0, r_art, r_state)
-    nelm_natural = nelm_from_sqm(sqm_effective(0.0, natural=natural))
-    nelm_art = nelm_from_sqm(sqm_effective(r_art, natural=natural))
-    nelm_all = nelm_from_sqm(sqm_effective(r_eff, natural=natural))
+    nelm_natural = nelm_from_sqm(_sqm_without_offset(0.0, natural=natural))
+    nelm_art = nelm_from_sqm(_sqm_without_offset(r_art, natural=natural))
+    nelm_all = nelm_from_sqm(_sqm_without_offset(r_eff, natural=natural))
     light_loss = nelm_natural - nelm_art
     moon_loss = nelm_art - nelm_all
     haze_loss = aerosol_loss
