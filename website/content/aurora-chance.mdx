@@ -20,11 +20,16 @@ latitude is at least 45°. The boundary is inclusive. Astr uses a centred dipole
 Edinburgh, Minneapolis and Hobart meet the rule. The 45° boundary is an Astr proposal based on NOAA's
 G4 scale. [NOAA Space Weather Scales](https://www.spaceweather.gov/noaa-scales-explanation)
 
+The table reproduces the NOAA rows that set the thresholds. The port computes the threshold column from the
+dipole latitude that NOAA gives, and the build fails if it differs from the NOAA Kp. The G4 row is the 45° boundary.
+
+<AuroraReferenceTable />
+
 </DocSection>
 
 <DocSection id="chance" title="How to read the chance">
 
-The planned readout pairs a chance word with the rounded Kp for the selected hour. For example,
+The readout pairs a chance word with the rounded Kp for the selected hour. For example,
 **Possible, Kp 5** illustrates what the model would show for Edinburgh at Kp 5.
 The model keeps the index in thirds and uses the margin above the threshold for the place.
 
@@ -53,13 +58,18 @@ The proposed threshold is zero from 66° onward. [Carbary (2005), Table 1](https
   ]}
 />
 
+Kp 3, 5 and 7 below illustrate the bands for the five example places. They are not forecasts. Each place meets
+the rule, so each row has a word at every Kp shown.
+
+<AuroraChanceTable />
+
 The words are unverified proposals. The sky verdict and best window are independent of the aurora chance.
 
 </DocSection>
 
 <DocSection id="viewing" title="Viewing conditions">
 
-Astr plans to show one viewing note, taking the first condition that applies. Missing inputs contribute no note.
+Astr shows one viewing note, taking the first condition that applies. Missing inputs contribute no note.
 The note leaves the chance word and the row's eligibility unchanged. All four thresholds are unverified
 proposals.
 
@@ -78,11 +88,10 @@ proposals.
 <DocSection id="data" title="Data and credit">
 
 The readout uses the NOAA SWPC three-day Kp product. Its three-hour bins start in UTC. The info dialog
-will give the valid time in the place's time zone and say whether that bin is observed, estimated or forecast.
+gives the valid time in the place's time zone and say whether that bin is observed, estimated or forecast.
 The proposed refresh interval is one hour and the maximum cache age is six hours.
 
-An eligible row currently shows `--` while the forecast integration is in progress. With the forecast wired,
-missing or expired data will show `--` and **Space weather not available**. An hour past coverage will say
+Missing or expired data shows `--` and **Space weather not available**. An hour past coverage says
 **No space weather that far ahead**. Retry is reserved for recoverable requests.
 
 Space weather data: NOAA Space Weather Prediction Center ([spaceweather.gov](https://www.spaceweather.gov/)).

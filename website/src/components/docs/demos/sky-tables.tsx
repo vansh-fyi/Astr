@@ -3,6 +3,7 @@ import { readSource } from "@/lib/source";
 import { assertAstrVectors } from "@/lib/sky-vectors";
 import * as zone from "@/lib/astr-zone";
 import * as sky from "@/lib/astr-sky";
+import * as aurora from "@/lib/astr-aurora";
 import { DocTable } from "@/components/docs/documentation";
 
 const f = (x: number, d = 2): string => x.toFixed(d);
@@ -565,6 +566,135 @@ export function NaturalSkyTable() {
               </tr>
             );
           })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const mathHead = (tex: string): { __html: string } => ({ __html: katex.renderToString(tex, { throwOnError: true }) });
+
+type AuroraReference = {
+  noaaSource: string;
+  noaaFetchedOn: string;
+  noaaRows: { level: string; kp: string; aurora: string }[];
+  rampStatus: string;
+};
+const auroraReference = (): AuroraReference =>
+  JSON.parse(readSource("docs/data/aurora/kp-latitude-reference.json"));
+
+const AURORA_WORDS: Record<aurora.AuroraLevel, string> = {
+  likely: "Likely",
+  possible: "Possible",
+  unlikely: "Unlikely",
+  veryUnlikely: "Very unlikely",
+};
+
+/**
+ * The cited NOAA check (AUR-03). Every K_need cell is the port's value, and the build fails if it
+ * disagrees with the NOAA Kp or the latitude read from the reference file's own text.
+ */
+export function AuroraReferenceTable() {
+  assertAstrVectors();
+  const ref = auroraReference();
+  if (ref.rampStatus !== "provisional" && ref.rampStatus !== "cited")
+    throw new Error(`kp-latitude-reference.json: ramp status ${ref.rampStatus} is neither provisional nor cited`);
+  const rows = ["G2", "G3", "G4", "G5"].map((level) => {
+    const row = ref.noaaRows.find((r) => r.level === level);
+    if (!row) throw new Error(`kp-latitude-reference.json has no NOAA row ${level}`);
+    const latitude = /typically (\d+)° geomagnetic lat/.exec(row.aurora);
+    const noaaKp = /^Kp = (\d+)/.exec(row.kp);
+    if (!latitude || !noaaKp) throw new Error(`kp-latitude-reference.json: cannot read latitude and Kp from ${level}`);
+    const phi = Number(latitude[1]);
+    const need = aurora.kNeed(phi);
+    if (need !== Number(noaaKp[1])) throw new Error(`AuroraReferenceTable: K_need at ${phi}° is ${need}, NOAA ${level} says ${row.kp}`);
+    return { level, noaa: row, phi, need };
+  });
+  return (
+    <div className="docs-table-wrap">
+      <table className="docs-table">
+        <caption>
+          Source: NOAA Space Weather Scales, {ref.noaaSource}, read on {ref.noaaFetchedOn}. The threshold column is computed by the port and the build fails if it differs from the NOAA Kp. Ramp above 55° (Carbary, 2005 fit):{" "}
+          {ref.rampStatus}. NOAA gives these latitudes as typical, not exact. The chance levels are Astr proposals and are not
+          validated against observations.
+        </caption>
+        <thead>
+          <tr>
+            <th>NOAA level</th>
+            <th>NOAA text</th>
+            <th>Dipole latitude used, °</th>
+            <th dangerouslySetInnerHTML={mathHead("K_{\\mathrm{need}}")} />
+            <th>NOAA Kp</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.level}>
+              <td>{r.level}</td>
+              <td>{r.noaa.aurora}</td>
+              <td>{r.phi}</td>
+              <td>{f(r.need ?? Number.NaN, 0)}</td>
+              <td>{r.noaa.kp}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const AURORA_PLACES = ["Tromso", "Fairbanks", "Edinburgh", "Minneapolis", "Hobart"];
+const AURORA_KPS = [3, 5, 7];
+
+/**
+ * The chance word for places that meet the rule, at three illustrative Kp values. Every place is read from the
+ * shared eligibility vectors and the build fails if the port does not find it eligible (D-40).
+ */
+export function AuroraChanceTable() {
+  assertAstrVectors();
+  const cases: { name: string; lat: number; lon: number; eligible: boolean }[] = JSON.parse(
+    readSource("test/fixtures/astr_aurora.vectors.json"),
+  ).eligibility.cases;
+  const places = AURORA_PLACES.map((name) => {
+    const c = cases.find((x) => x.name === name);
+    if (!c || !c.eligible || !aurora.eligible(c.lat, c.lon))
+      throw new Error(`AuroraChanceTable: ${name} is not an eligible place in the shared vectors`);
+    const phi = aurora.dipoleLatitudeDeg(c.lat, c.lon);
+    const words = AURORA_KPS.map((kp) => {
+      const a = aurora.assess(kp, c.lat, c.lon);
+      if (!a || a.blocker !== "none") throw new Error(`AuroraChanceTable: no assessment for ${name} at Kp ${kp}`);
+      return AURORA_WORDS[a.level];
+    });
+    return { name, phi, need: aurora.kNeed(phi), words };
+  });
+  return (
+    <div className="docs-table-wrap">
+      <table className="docs-table">
+        <caption>
+          Kp 3, 5 and 7 illustrate the level bands. They are not forecasts and not a validation, and no viewing note is applied.
+          The levels are unverified proposals.
+        </caption>
+        <thead>
+          <tr>
+            <th>Place</th>
+            <th>Dipole latitude, °</th>
+            <th dangerouslySetInnerHTML={mathHead("K_{\\mathrm{need}}")} />
+            {AURORA_KPS.map((kp) => (
+              <th key={kp}>Kp {kp}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {places.map((p) => (
+            <tr key={p.name}>
+              <td>{p.name}</td>
+              <td>{f(Math.abs(p.phi), 1)}</td>
+              <td>{f(p.need ?? Number.NaN, 2)}</td>
+              {p.words.map((w, i) => (
+                <td key={AURORA_KPS[i]}>{w}</td>
+              ))}
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
