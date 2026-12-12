@@ -219,6 +219,51 @@ class AerosolModelTest(unittest.TestCase):
             self.assertIn(key, V)
 
 
+DECISIONS = json.loads((Path(__file__).resolve().parent.parent / "docs" / "data" / "natural" / "natural-term-decisions.json").read_text())
+
+
+class NaturalDecisionsTest(unittest.TestCase):
+    """D-21 and D-38: the model carries exactly the terms docs/data/natural/natural-term-decisions.json adopts.
+    A dropped term leaves only its switch-off constant, never a table, geometry or a placeholder."""
+
+    def test_enable_flags_equal_the_decisions_file(self):
+        e = DECISIONS["enable"]
+        self.assertEqual(s.NATURAL_ENABLE_AIRGLOW, e["airglow"])
+        self.assertEqual(s.NATURAL_ENABLE_ZODIACAL, e["zodiacal"])
+        self.assertEqual(s.NATURAL_ENABLE_STARLIGHT, e["starlight"])
+        c = V["natural_constants"]
+        self.assertEqual((c["enable_airglow"], c["enable_zodiacal"], c["enable_starlight"]),
+                         (e["airglow"], e["zodiacal"], e["starlight"]))
+
+    def test_enable_flags_follow_the_term_decisions(self):
+        for term, flag in (("zodiacal", s.NATURAL_ENABLE_ZODIACAL), ("starlight", s.NATURAL_ENABLE_STARLIGHT)):
+            self.assertEqual(DECISIONS["terms"][term]["decision"] == "adopt", flag, term)
+            self.assertEqual(DECISIONS["enable"][term], flag, term)
+
+    def test_a_dropped_term_leaves_no_table_geometry_or_placeholder(self):
+        names = [n for n in dir(s) if not n.startswith("__")]
+        for term, prefixes in (("zodiacal", ("ZODIACAL_", "zodiacal_", "Z_MEAN")),
+                               ("starlight", ("STARLIGHT_", "starlight_", "I_MEAN", "natural_ladder"))):
+            if DECISIONS["enable"][term]:
+                continue
+            for n in names:
+                self.assertFalse(n.startswith(prefixes), f"{term} is dropped but {n} exists")
+        if not (DECISIONS["enable"]["zodiacal"] or DECISIONS["enable"]["starlight"]):
+            for n in ("days_since_j2000", "sun_ecliptic_longitude_deg", "zenith_equatorial_deg", "ecliptic_from_equatorial",
+                      "galactic_from_equatorial", "helioecliptic_deg", "natural_deviation", "N22_S10V", "Z_MEAN", "I_MEAN"):
+                self.assertFalse(hasattr(s, n), f"both terms are dropped but {n} exists")
+            self.assertNotIn("natural_ladder", s.hour_quality.__code__.co_varnames[: s.hour_quality.__code__.co_argcount])
+            for key in ("natural_geometry", "natural_tables", "natural_zodiacal", "natural_starlight", "natural_ensemble",
+                        "natural_term", "natural_state_ladder"):
+                self.assertNotIn(key, V, key)
+
+    def test_the_airglow_only_model_is_unchanged(self):
+        # With both diffuse terms dropped the natural term is the airglow term alone.
+        self.assertEqual(s.natural_term(None), 1.0)
+        for f30 in (70.3, 129.0, 245.6):
+            self.assertEqual(s.natural_term(f30), max(s.NATURAL_MIN, 1.0 + s.delta_airglow(f30)))
+
+
 class NaturalTermTest(unittest.TestCase):
     """Phase 14.1: the solar-cycle airglow term, a deviation from the 22.0 convention."""
 
@@ -228,6 +273,8 @@ class NaturalTermTest(unittest.TestCase):
         self.assertEqual(s.F_REF, c["f_ref"])
         self.assertEqual(s.NATURAL_MIN, c["natural_min"])
         self.assertEqual(s.NATURAL_ENABLE_AIRGLOW, c["enable_airglow"])
+        self.assertEqual(s.NATURAL_ENABLE_ZODIACAL, c["enable_zodiacal"])
+        self.assertEqual(s.NATURAL_ENABLE_STARLIGHT, c["enable_starlight"])
         self.assertEqual(c["resolvable_mag"], 0.13)
         for word in ("Patat 2008", "Noll 2012", "unverified", "0.1304"):
             self.assertIn(word, c["description"])

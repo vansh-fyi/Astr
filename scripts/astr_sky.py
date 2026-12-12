@@ -54,6 +54,11 @@ GAMMA_MAG_PER_SFU = 0.0028     # mag per sfu (unverified) central of Patat 0.001
 F_REF = 129.0                  # sfu, mean of cycles 19-23 (Noll 2012) (unverified)
 NATURAL_MIN = 0.5              # the natural term never drops below half the convention (proposal)
 NATURAL_ENABLE_AIRGLOW = True  # switch-off constant for the adoption rule: False makes delta_airglow 0
+# Zodiacal light and integrated starlight (Leinert et al. 1998) are dropped under D-21: docs/data/natural/
+# natural-term-decisions.json records "no lawful table", so the model carries these two switch-off constants and no
+# table, geometry or placeholder for them. They are asserted equal to that decisions file by the tests.
+NATURAL_ENABLE_ZODIACAL = False
+NATURAL_ENABLE_STARLIGHT = False
 
 STATES = ("milkyWayVisible", "starrySkies", "planetsVisible", "fewStars", "cloudy", "tooMuchLight")
 
