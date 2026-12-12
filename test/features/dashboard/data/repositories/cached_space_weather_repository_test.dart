@@ -121,6 +121,173 @@ void main() {
     });
   });
 
+  group('the planetary Kp cache', () {
+    const String key = 'kp_forecast';
+    KpForecast forecast(double value) => KpForecast(<KpBin>[
+          for (int i = 0; i < 40; i++)
+            KpBin(start: t0.add(Duration(hours: 3 * i)), kp: value, status: KpStatus.predicted),
+        ]);
+    DataEnvelope<KpForecast> okKp(double value) =>
+        DataEnvelope<KpForecast>(availability: Availability.available, payload: forecast(value));
+    void scriptKp(Future<DataEnvelope<KpForecast>> Function() build) =>
+        when(() => source.fetchKpForecast()).thenAnswer((_) => build());
+
+    test('serves Kp before 60 minutes and refreshes exactly at the age boundary', () async {
+      int kpRequests = 0;
+      scriptKp(() async => okKp(++kpRequests == 1 ? 2.33 : 3.67));
+      final DataEnvelope<KpForecast> first = await repo.getKpForecast();
+      expect(first.payload, forecast(2.33));
+      expect(first.provenance?.fetchedAt, t0);
+      expect(box.keys, <String>[key]);
+      expect(box.get(key)?.h3Index, 'global');
+
+      now = t0.add(const Duration(minutes: 59));
+      await repo.refreshKpDue();
+      expect((await repo.getKpForecast()).payload, forecast(2.33));
+      expect((await repo.refreshKpForecast(explicit: true)).payload, forecast(2.33));
+      expect(kpRequests, 1);
+
+      now = t0.add(const Duration(minutes: 60));
+      await repo.refreshKpDue();
+      expect(repo.usableKpForecast(), forecast(3.67));
+      expect(kpRequests, 2);
+      expect(requests(), 0);
+    });
+
+    test('keeps a good entry after failure and returns no payload from age six hours', () async {
+      scriptKp(() async => okKp(2.33));
+      await repo.getKpForecast();
+      final WeatherCacheEntry? first = box.get(key);
+      scriptKp(() async => const DataEnvelope<KpForecast>.failed(FailureReason.malformedResponse));
+      now = t0.add(const Duration(hours: 5, minutes: 59));
+      final DataEnvelope<KpForecast> retained = await repo.refreshKpForecast();
+      expect(repo.usableKpForecast(), forecast(2.33));
+      expect(retained.payload, forecast(2.33));
+      expect(retained.reason, FailureReason.malformedResponse);
+      expect(retained.availability, Availability.available);
+
+      now = t0.add(const Duration(hours: 6));
+      expect(repo.usableKpForecast(), isNull);
+      final DataEnvelope<KpForecast> expired = await repo.getKpForecast();
+      expect(expired.payload, isNull);
+      expect(expired.reason, FailureReason.malformedResponse);
+      expect(box.get(key), same(first));
+      expect(requests(), 0);
+    });
+
+    test('deduplicates independently and refreshDue only requests flux', () async {
+      final Completer<DataEnvelope<KpForecast>> pending = Completer<DataEnvelope<KpForecast>>();
+      scriptKp(() => pending.future);
+      await repo.refreshDue();
+      verifyNever(() => source.fetchKpForecast());
+      expect(requests(), 1);
+
+      final Future<DataEnvelope<KpForecast>> first = repo.refreshKpForecast();
+      final Future<DataEnvelope<KpForecast>> second = repo.refreshKpForecast(explicit: true);
+      expect(identical(first, second), isTrue);
+      await repo.refreshDue();
+      expect(requests(), 1);
+      pending.complete(okKp(2.33));
+      expect((await first).payload, forecast(2.33));
+      expect((await second).payload, forecast(2.33));
+      verify(() => source.fetchKpForecast()).called(1);
+    });
+
+    test('discards late Kp replies after reset', () async {
+      final Completer<DataEnvelope<KpForecast>> pending = Completer<DataEnvelope<KpForecast>>();
+      scriptKp(() => pending.future);
+      final Future<DataEnvelope<KpForecast>> lateReply = repo.refreshKpForecast();
+      await repo.reset();
+      scriptKp(() async => okKp(3.67));
+      await repo.refreshKpForecast();
+
+      pending.complete(okKp(2.33));
+      expect((await lateReply).payload, isNull);
+      expect(repo.usableKpForecast(), forecast(3.67));
+    });
+
+    test('deletes a corrupt or foreign-schema Kp entry alone', () async {
+      await repo.getSolarFlux();
+      for (final String json in <String>['{', '{"schema":2}']) {
+        await box.put(key, WeatherCacheEntry(
+          h3Index: 'global', date: t0, fetchedAt: t0, cacheKey: key, jsonData: json,
+        ));
+        expect(repo.usableKpForecast(), isNull);
+        await pumpEventQueue();
+        expect(box.keys, <String>[CachedSpaceWeatherRepository.fluxKey]);
+        expect(repo.usableSolarFlux(), a);
+      }
+    });
+
+    test('passes transport Retry and persistence backoff through independently of flux', () async {
+      repo.dispose();
+      repo = build(flaky);
+      scriptKp(() async => const DataEnvelope<KpForecast>.failed(FailureReason.timeout));
+      expect((await repo.refreshKpForecast()).reason, FailureReason.timeout);
+      scriptKp(() async => okKp(2.33));
+      expect((await repo.refreshKpForecast()).reason, FailureReason.timeout);
+      expect((await repo.refreshKpForecast(explicit: true)).payload, forecast(2.33));
+      await repo.refreshDue();
+      expect(repo.usableSolarFlux(), a);
+
+      now = t0.add(const Duration(minutes: 60));
+      flaky.failPuts = true;
+      scriptKp(() async => okKp(3.67));
+      expect((await repo.refreshKpForecast()).reason, FailureReason.persistenceFailure);
+      expect(repo.usableKpForecast(), forecast(2.33));
+      expect((await repo.refreshKpForecast(explicit: true)).reason, FailureReason.persistenceFailure);
+      expect(repo.usableSolarFlux(), a);
+      verify(() => source.fetchKpForecast()).called(3);
+      expect(requests(), 1);
+    });
+
+    test('deletes a stored forecast whose values left the verified range', () async {
+      scriptKp(() async => okKp(2.33));
+      await repo.getKpForecast();
+      final WeatherCacheEntry entry = box.get(key)!;
+      final Map<String, dynamic> data = jsonDecode(entry.jsonData) as Map<String, dynamic>;
+      ((data['bins'] as List<dynamic>).first as Map<String, dynamic>)['kp'] = 9.5;
+      await box.put(key, WeatherCacheEntry(
+        h3Index: entry.h3Index, date: entry.date, fetchedAt: entry.fetchedAt, cacheKey: key, jsonData: jsonEncode(data),
+      ));
+      expect(repo.usableKpForecast(), isNull);
+      await pumpEventQueue();
+      expect(box.keys, isEmpty);
+    });
+
+    test('never stores a forecast with too few bins and keeps the previous good one', () async {
+      scriptKp(() async => okKp(2.33));
+      await repo.getKpForecast();
+      final KpForecast short = KpForecast(<KpBin>[
+        for (int i = 0; i < 39; i++)
+          KpBin(start: t0.add(Duration(hours: 3 * i)), kp: 5, status: KpStatus.predicted),
+      ]);
+      scriptKp(() async => DataEnvelope<KpForecast>(availability: Availability.available, payload: short));
+      now = t0.add(const Duration(minutes: 60));
+      final DataEnvelope<KpForecast> result = await repo.refreshKpForecast();
+      expect(result.reason, FailureReason.malformedResponse);
+      expect(result.payload, forecast(2.33));
+      expect(repo.usableKpForecast(), forecast(2.33));
+    });
+
+    test('keeps the backoff and failure count of each product apart', () async {
+      scriptKp(() async => throw StateError('programming error in the source'));
+      final DataEnvelope<KpForecast> failedKp = await repo.refreshKpForecast();
+      expect(failedKp.reason, FailureReason.providerUnavailable);
+      expect(failedKp.payload, isNull);
+      // The Kp wait does not delay the first flux request.
+      expect((await repo.refreshSolarFlux()).payload, a);
+
+      now = t0.add(const Duration(hours: 24));
+      stub(() async => failed(FailureReason.offline));
+      expect((await repo.refreshSolarFlux()).reason, FailureReason.offline);
+      // The flux wait does not delay a Kp request whose own wait is over.
+      scriptKp(() async => okKp(2.33));
+      expect((await repo.refreshKpForecast()).payload, forecast(2.33));
+      verify(() => source.fetchKpForecast()).called(2);
+    });
+  });
+
   group('a good fetch', () {
     test('is stored once under the global key and getSolarFlux returns it as a usable envelope', () async {
       final DataEnvelope<SolarFlux30Day> result = await repo.getSolarFlux();

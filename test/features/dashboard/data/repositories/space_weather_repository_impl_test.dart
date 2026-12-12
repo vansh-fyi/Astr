@@ -21,6 +21,9 @@ class ScriptedService extends NoaaSpaceWeatherService {
 
   @override
   Future<Map<String, dynamic>> getSolarFlux30Day() => answer();
+
+  @override
+  Future<Map<String, dynamic>> getKpForecast() => answer();
 }
 
 void main() {
@@ -79,6 +82,77 @@ void main() {
       expect(provenance.fetchedAt, tNow);
       expect(provenance.coveredFrom, DateTime.utc(2026, 11, 12, 20));
       expect(provenance.coveredUntil, DateTime.utc(2026, 12, 11, 20));
+    });
+  });
+
+  group('the planetary Kp product', () {
+    List<dynamic> kpRows() => loadJson('test/fixtures/space_weather/kp_forecast_ok.json') as List<dynamic>;
+
+    test('retains NOAA fetch time, model, coverage and bin status', () async {
+      final DataEnvelope<KpForecast> result = await returning(kpRows()).fetchKpForecast();
+      expect(result.availability, Availability.available);
+      expect(result.reason, isNull);
+      final KpForecast forecast = result.payload!;
+      expect(forecast.bins, hasLength(81));
+      expect(forecast.binFor(DateTime.utc(2026, 12, 12, 3))?.kp, 3.67);
+      expect(forecast.binFor(DateTime.utc(2026, 12, 12, 13))?.status, KpStatus.estimated);
+      expect(forecast.binFor(DateTime.utc(2026, 12, 13, 2, 59))?.status, KpStatus.predicted);
+      expect(result.provenance, Provenance(
+        provider: 'noaa-swpc',
+        schemaVersion: 1,
+        upstreamId: KpForecast.productId,
+        modelVersion: 'noaa-planetary-k-index-forecast',
+        fetchedAt: tNow,
+        coveredFrom: DateTime.utc(2026, 12, 5),
+        coveredUntil: DateTime.utc(2026, 12, 15, 3),
+      ));
+    });
+
+    test('does not collapse malformed, transport and HTTP failures into a valid forecast', () async {
+      final List<(ISpaceWeatherSource, FailureReason)> cases = <(ISpaceWeatherSource, FailureReason)>[
+        (returning(shape('kp_null')), FailureReason.malformedResponse),
+        (returning(kpRows(), status: 429), FailureReason.rateLimited),
+        (returning(kpRows(), status: 503), FailureReason.providerUnavailable),
+        (returning(kpRows(), status: 404), FailureReason.unsupportedRequest),
+        (failingWith(DioExceptionType.receiveTimeout), FailureReason.timeout),
+        (failingWith(DioExceptionType.connectionError), FailureReason.offline),
+      ];
+      for (final (ISpaceWeatherSource source, FailureReason reason) in cases) {
+        final DataEnvelope<KpForecast> result = await source.fetchKpForecast();
+        expect(result.reason, reason);
+        expect(result.payload, isNull);
+      }
+    });
+
+    test('rejects a parsed map that is internally inconsistent instead of repairing it', () async {
+      final List<Map<String, dynamic>> maps = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'time': <String>['2026-12-12T06:00:00.000Z'],
+          'kp': <double>[1, 3],
+          'status': <String>['estimated'],
+        },
+        <String, dynamic>{
+          'time': <String>['2026-12-12T06:00:00.000Z'],
+          'kp': <double>[1],
+          'status': <String>['forecast'],
+        },
+        <String, dynamic>{
+          'time': <String>['2026-12-12T06:00:00.000Z'],
+          'kp': <double>[9.5],
+          'status': <String>['estimated'],
+        },
+        <String, dynamic>{
+          'time': <String>['2026-12-12T06:30:00.000Z'],
+          'kp': <double>[1],
+          'status': <String>['estimated'],
+        },
+        <String, dynamic>{'time': 'not a list', 'kp': <double>[1], 'status': <String>['estimated']},
+      ];
+      for (final Map<String, dynamic> map in maps) {
+        final DataEnvelope<KpForecast> result = await scripted(() async => map).fetchKpForecast();
+        expect(result.reason, FailureReason.malformedResponse, reason: '$map');
+        expect(result.payload, isNull);
+      }
     });
   });
 
