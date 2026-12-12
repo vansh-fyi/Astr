@@ -117,3 +117,9 @@ scripts/.venv/bin/python scripts/offset_confirmation_score.py --check-report
 ```
 
 The design is [offset-confirmation-prereg.json](data/verdict/offset-confirmation-prereg.json), the receipt is [offset-confirmation-aerosol.json](data/verdict/offset-confirmation-aerosol.json) and the result is [offset-confirmation-results.json](data/verdict/offset-confirmation-results.json).
+
+## Later decision: the offsets were applied as a calibration (2026-12-13)
+
+The sentences above stand as written: "This result does not support a production correction, and none is made or proposed" and "No production correction follows from this result and none is proposed" describe what this test alone could support. On 2026-12-13 the owner decided to apply the two constants to the sky model as a calibration, with the evidence and the limits above, behind one switch (`CALIBRATION_ENABLED`, see [the sky synthesis](astr_sky_synthesis.md#calibration)). **It is a calibration to Globe at Night reports, not a physical explanation.** About 17 percent of observer report hours change state, and a zone 3 place and a zone 5 place change state at their representative ratios.
+
+The results in this document describe the uncalibrated model at commit `50784cd7724b7f61b68ab7e933a9a4ed3cb03ea6`, the commit before the change. The four reproduction commands above exit 0 at that commit. They do not run on the calibrated tree, where their model-hash guard refuses by design. The calibrated before/after on the same frozen reports is published as a separate post-hoc result, `docs/calibration_before_after.md`, and replaces none of the frozen files.

@@ -281,3 +281,8 @@ python3 scripts/verdict_check.py --check
 `verdict_check.py --check` re-runs the whole check in memory and requires the committed results file to be byte identical. It refuses to run if the preregistration is not committed and unmodified, if the model files do not hash to the recorded values, or if the acquired inputs do not match their receipts. `verdict_inputs.py --check` verifies the acquisition receipts without any network call. The check itself makes no network call.
 
 Related: `docs/astr_sky_synthesis.md` sections 13 and 14, and the validation section of `website/content/sky-brightness.mdx`.
+
+## Later decision: a calibration was applied (2026-12-13)
+
+Every figure in this report describes the uncalibrated model at commit `50784cd7724b7f61b68ab7e933a9a4ed3cb03ea6`, the commit before the change, and none of it is edited. On 2026-12-13 the owner decided to apply the two confirmed offsets (SQM `0.3104864043054718` mag/arcsec², chart `-0.21063229299089667` mag) as a calibration to Globe at Night reports, not a physical explanation. The three `--check` commands above exit 0 at that commit and refuse on the calibrated tree by design, because the model files no longer hash to the preregistered values. The calibrated before/after on the same frozen reports is a separate post-hoc result, `docs/calibration_before_after.md`; it never replaces the preregistered results.
+

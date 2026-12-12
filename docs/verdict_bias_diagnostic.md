@@ -61,3 +61,7 @@ What this does not show. Set A already carries the failed gate, and the July to 
 ## Confirmatory test
 
 [Confirmatory test of the two frozen offsets](offset_confirmation.md) is the preregistered test of both constants on these 395 reports, with the aerosol completed for all of them.
+
+## Later decision: the offsets were applied as a calibration (2026-12-13)
+
+The follow-up above says its exploratory results could not support a production correction. That describes what the diagnostic alone could support and stands. After the confirmatory test passed its preregistered gate, the owner decided on 2026-12-13 to apply the two constants to the sky model as a calibration to Globe at Night reports, not a physical explanation (see [the sky synthesis](astr_sky_synthesis.md#calibration)). This diagnostic and its numbers describe the uncalibrated model at commit `50784cd7724b7f61b68ab7e933a9a4ed3cb03ea6`. Run it only through `constants({"CALIBRATION_ENABLED": False})` or at that commit; `scripts/calibration_research_note.md` says why.

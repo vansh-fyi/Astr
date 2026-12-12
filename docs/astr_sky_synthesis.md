@@ -1,6 +1,6 @@
 # Astr Sky Synthesis: Specification
 
-**Version:** 1.2 (draft for owner review; Phase 14.1)
+**Version:** 1.3 (draft for owner review; calibration applied 2026-12-13)
 **Status:** The method and the moonlight model are settled. The threshold values marked **(proposal)** are
 starting points to tune. Decisions D1 (zone ladder) and D2 (hero shows the best window plus a "right now" chip)
 are applied.
@@ -46,6 +46,36 @@ Luminances add, magnitudes do not, which is why the sum is taken in natural unit
 ([source](https://en.wikipedia.org/wiki/Limiting_magnitude)).
 
 The Sun's twilight contribution is not modelled in v1. The model is gated to astronomical night (§6).
+
+### Calibration to observer reports (2026-12-13)
+
+The equation above is the model before the calibration. Two constants, fixed in advance and tested once on held-out
+reports ([offset_confirmation.md](offset_confirmation.md)), are applied on top of it by one switch,
+`CALIBRATION_ENABLED` (shipped on). **It is a calibration to Globe at Night reports, not a physical explanation** of
+where the earlier overestimate of the limiting magnitude came from. Its evidence and its limits are in §8
+("Calibration") and §13.
+
+| Symbol | Meaning |
+|---|---|
+| `o_sqm` | the SQM offset, `0.3104864043054718` mag/arcsec² |
+| `G` | the brightness factor of that offset, `10^(0.4 o_sqm)`, about 1.331 |
+| `o_chart` | the chart offset, `-0.21063229299089667` mag, on the reported limiting-magnitude scale only |
+| `r_art`, `b_cal` | the calibrated artificial and moon ratios the states are chosen from |
+
+The SQM offset is a brightness factor on the **total** brightness, natural + artificial + moon + twilight:
+
+    SQM_eff  = 22.0 - 2.5 log10(n + r + b_moon) - o_sqm
+    r_art    = G (n + r) - n                       (the calibrated artificial ratio)
+    b_cal    = G b_moon                            (the calibrated moon ratio)
+    r_eq     = G (n + r + b_moon) - 1              (the calibrated total ratio, no haze)
+    r_eq     = ratio_from_sqm(sqm_from_nelm(NELM_eff))   (with haze; NELM_eff from the SQM_eff above, never the chart-shifted one)
+
+`r_eq` equals `r_art + b_cal + (n - 1)`, so it carries the natural deviation as before. With `n = 1` these are
+`G (1 + r) - 1` and `G (1 + r + b_moon) - 1`. The calibrated ratios are what the six states of §8 are read from; the
+state thresholds, the zone edges, the stored zone of each place, the zone release and the cloud thresholds are **not
+changed**. `NELM_eff` is computed from the calibrated `SQM_eff` as before, minus the haze loss (§5). The chart offset
+is added once, to the reported limiting magnitude only (§7), and is never an input to `r_art`, `b_cal`, `r_eq` or any
+state. With the switch off every offset is 0 and `G` is 1, and the model is the one above, bit for bit.
 
 ### Natural sky (Phase 14.1)
 
@@ -354,12 +384,21 @@ and is future work.
 
 For each hour, with `c` the cloud fraction:
 
-    usable  = dark  and  c <= 0.70  and  NELM_eff >= 3.5                       (proposal)
-    utility = (1 - c) * 10^(0.48 (NELM_eff - NELM_natural))     when usable, else 0
+    NELM_rep = NELM_eff + o_chart                                              (the reported limiting magnitude)
+    usable   = dark  and  c <= 0.70  and  NELM_rep >= 3.5                      (proposal)
+    utility  = (1 - c) * 10^(0.48 (NELM_rep - NELM_natural))    when usable, else 0
 
 Here `NELM_eff` includes the haze loss: it is the §2 value minus `aerosol_loss` (§5), and equals the §2 value when
 there is no aerosol term. An hour made unusable by haze (for example a moonlit hour under an AOD that pushes
-`NELM_eff` below 3.5) therefore shortens or removes the best window, and `utility` falls with the same reduced value.
+`NELM_rep` below 3.5) therefore shortens or removes the best window, and `utility` falls with the same reduced value.
+
+`NELM_rep` is the limiting magnitude the app reports and the one the usable cutoff and the star-count utility read. It
+is `NELM_eff` shifted by the chart offset `o_chart = -0.21063229299089667` mag (a drop of about 0.21 mag), applied
+here and nowhere else (§2). The cutoff 3.5 is unchanged. `NELM_natural` keeps its reference, the limiting magnitude
+at 22.0 mag/arcsec², so the relative star count itself is unchanged and `utility` carries a uniform factor
+`10^(0.48 o_chart)`, about 0.792. That is a literal reading of "the chart offset applies to the readout, the cutoff
+and the star count" and is recorded here as a choice, not a measurement. It changes no ratio, so it changes no hour's
+state; what it can change is which hours are usable, and therefore a night's window (§8, "Calibration").
 
 `utility` is the expected number of naked-eye stars you can see relative to a natural clear sky: the clear fraction
 times the star-count ratio. The slope 0.48 is the logarithmic slope of commonly cited all-sky star counts
@@ -377,6 +416,8 @@ proposal.
 The state is a function of the cloud fraction `c`, the artificial ratio `r`, and `r_eff = r + b_moon`. The moon
 pushes the sky into a worse **effective zone**, using the zone ladder from the zone spec. With an aerosol loss
 (§5) the ratio used is `r_eq`, the transparency-equivalent ratio, which equals `r + b_moon` when the loss is 0.
+With the calibration (§2) the `r`, `r_eff` and `r_eq` read here are the calibrated ratios `r_art`, `r_art + b_cal`
+and `r_eq` of §2, not the zone's own ratio.
 
 | Order | Condition | State |
 |---|---|---|
@@ -394,11 +435,73 @@ otherwise it becomes Planets visible. The cuts 0.30, 0.50 and 0.70 are the value
 **Moon cannot create "Too much light".** That state describes light pollution. A moon-driven worst case is Few
 stars.
 
-**Why the bands are where they are.** With no moon and clear sky, zones 1 to 3 have a limiting magnitude of 6.2 or
-better and the Milky Way is intact; zones 4 and 5 are Falchi's Milky Way fading band and beyond (limiting magnitude
-5.5 to 6.2); zones 6 and 7 leave the brightest stars and planets (4.5 to 5.5); zone 8 leaves few stars (3.9 to
-4.5); zone 9 is the top class (below 3.9). The state boundaries are zone boundaries, so the zone and the verdict never
-disagree on a moonless night.
+**Why the bands are where they are.** The bands follow the zone ladder. Read from the zone ratio itself (no moon, clear
+sky, before the calibration), zones 1 to 3 have a limiting magnitude of 6.2 or better and the Milky Way is intact;
+zones 4 and 5 are Falchi's Milky Way fading band and beyond (limiting magnitude 5.5 to 6.2); zones 6 and 7 leave the
+brightest stars and planets (4.5 to 5.5); zone 8 leaves few stars (3.9 to 4.5); zone 9 is the top class (below 3.9).
+The state boundaries are zone boundaries of the **calibrated** ratio, which is brighter than the stored zone's ratio
+by the factor `G` (§2). The verdict can therefore sit one zone worse than the stored zone on a moonless clear night:
+a zone 3 place reads Starry sky and a zone 5 place reads Planets visible, while the stored zone, the zone edges and
+the state thresholds are unchanged. The reported limiting magnitudes also sit about 0.4 mag below the figures above.
+
+### Calibration
+
+Two constants fixed in advance (§2) are applied to the sky model: the SQM offset `0.3104864043054718` mag/arcsec²,
+as a brightness factor `G` of about 1.331 on the total brightness, and the chart offset `-0.21063229299089667` mag
+on the reported limiting magnitude only. Applying them is an owner decision dated 2026-12-13. **It is a calibration
+to Globe at Night reports, not a physical explanation of the error.**
+
+*Evidence.* The offsets were fitted on the frozen Set A reports only (1,887 gated rows), then tested once on 395
+held-out reports (249 H3 cells, 7 regions) against a gate fixed in advance: the absolute mean signed error was 0.201
+mag against 0.30, the gate passed ([offset_confirmation.md](offset_confirmation.md),
+[verdict_bias_diagnostic.md](verdict_bias_diagnostic.md)). The two earlier studies each said what they alone could
+support: the diagnostic that its exploratory results could not support a production correction, and the confirmation
+that no production correction followed from its result and none was proposed. Those sentences stand; the decision to
+apply the offsets is the owner's, made afterwards.
+
+*Limits.* The test had partial prior exposure. Zone band 7-9 has an absolute mean of 0.301 mag, just above 0.30.
+Only North America (192 cells) and Europe (25 cells) are validated regions, and North America holds 327 of the 395
+reports, so this is mostly a North American result. The 2025 error is larger than the 2023-2024 error (-0.564 against
+-0.491 mag; SQM bias +0.586 against +0.434), so a fixed constant may not follow it. The held-out reports come from the
+same observer population and release as the frozen reports, so they are not an independent source. The chart value is
+an integer, and the aerosol is an archive of forecasts. Nothing here says the offsets hold for every city or for
+future reports.
+
+*Nine zones at their representative ratios (clear sky, no moon, `n = 1`).* The representative ratio is 0 for zone 1,
+the geometric mean of the two zone edges for zones 2 to 8, and twice the last edge for zone 9. `r'` is the calibrated
+ratio `G (1 + r) - 1`.
+
+| Zone | `r` | `r'` | Zone of `r'` | State before | State after |
+|---|---:|---:|---:|---|---|
+| 1 | 0 | 0.3311 | 2 | Milky Way visible | Milky Way visible |
+| 2 | 0.4525 | 0.9334 | 3 | Milky Way visible | Milky Way visible |
+| 3 | 0.9051 | 1.5358 | 4 | Milky Way visible | **Starry sky** |
+| 4 | 1.8102 | 2.7405 | 5 | Starry sky | Starry sky |
+| 5 | 3.6204 | 5.1500 | 6 | Starry sky | **Planets visible** |
+| 6 | 7.2408 | 9.9689 | 6 | Planets visible | Planets visible |
+| 7 | 14.4815 | 19.6067 | 7 | Planets visible | Planets visible |
+| 8 | 28.9631 | 38.8824 | 8 | Few stars | Few stars |
+| 9 | 81.9200 | 109.3707 | 9 | Too much light | Too much light |
+
+At these ratios zones 3 and 5 change state and the other seven keep theirs.
+
+*How many report hours change state.* On the 3,448 frozen report hours (Set A 1,893, Set B 1,555), **573 hours (16.6
+percent, about 17 percent) change state.** By the stored zone band: 208 of 914 in zones 1-3, 132 of 1,360 in zones
+4-6 and 233 of 1,174 in zones 7-9. The changes are Planets visible to Few stars (218), Milky Way visible to Starry sky
+(192), Starry sky to Planets visible (118) and Few stars to Too much light (45). The usable flag flips on 130 of the
+3,448 hours, and the reported limiting magnitude falls by 0.425 mag on average (range -0.49 to -0.36). These are hour
+states of real report places and hours, not a prediction for tonight.
+
+*The chart offset and the night state.* The chart offset is never an input to any ratio, so it cannot change an
+hour's state. It does lower the reported limiting magnitude that the usable cutoff reads, so an hour can stop being
+usable; usable hours decide the best window, and the window's mean ratios set the night state. A night's window, and
+through it its state, can therefore move because of the chart offset. The size of that effect is measured, and the
+measurement is published in `docs/calibration_before_after.md`; the figure is not assumed here.
+
+*Reproducing the preregistered studies.* The preregistered results describe the uncalibrated model at its frozen
+commit, 50784cd7724b7f61b68ab7e933a9a4ed3cb03ea6. Their scripts refuse to run on a changed model, by design; they
+reproduce at that commit. The calibrated before/after on the same frozen reports is published separately as a
+post-hoc result.
 
 ### What is limiting the sky
 
@@ -447,20 +550,22 @@ night state already includes it through `r_eff`.
 
 ## 10. Worked examples
 
-Computed by the reference code with `c = 0.1` and `k = 0.15`. Each cell shows the state, the effective sky
-brightness in mag/arcsec² and the limiting magnitude. Moon positions are altitude above the horizon.
+Computed by the reference code with `c = 0.1` and `k = 0.15`, with the calibration on (§2). Each cell shows the
+state, the effective sky brightness in mag/arcsec² and the reported limiting magnitude. Moon positions are altitude
+above the horizon. The zone shown is the stored zone, and `r` is the zone ratio before the calibration.
 
 | Site | No moon | 10% crescent, 40° | Half, 40° | Full, 20° | Full, 40° | Full, 70° |
 |---|---|---|---|---|---|---|
-| Zone 1 (r = 0.1) | Milky Way (21.9, 6.6) | Milky Way (21.7, 6.5) | Starry (20.7, 6.0) | Planets (19.0, 4.8) | Few stars (18.5, 4.4) | Few stars (17.7, 3.7) |
-| Zone 3 (r = 0.9) | Milky Way (21.3, 6.3) | Milky Way (21.2, 6.2) | Starry (20.5, 5.8) | Planets (19.0, 4.7) | Few stars (18.5, 4.4) | Few stars (17.6, 3.7) |
-| Zone 5 (r = 3) | Starry (20.5, 5.8) | Starry (20.5, 5.8) | Planets (20.0, 5.5) | Planets (18.8, 4.6) | Few stars (18.4, 4.3) | Few stars (17.6, 3.6) |
-| Zone 7 (r = 12) | Planets (19.2, 4.9) | Planets (19.2, 4.9) | Planets (19.0, 4.8) | Few stars (18.4, 4.3) | Few stars (18.1, 4.0) | Few stars (17.4, 3.5) |
-| Zone 8 (r = 30) | Few stars (18.3, 4.2) | Few stars (18.3, 4.2) | Few stars (18.2, 4.1) | Few stars (17.9, 3.8) | Few stars (17.7, 3.7) | Few stars (17.2, 3.3) |
-| Zone 9 (r = 60) | Too much light (17.5, 3.6) | Too much light (17.5, 3.6) | Too much light (17.5, 3.5) | Too much light (17.3, 3.4) | Too much light (17.2, 3.3) | Too much light (16.9, 3.0) |
+| Zone 1 (r = 0.1) | Milky Way (21.6, 6.2) | Milky Way (21.4, 6.1) | Starry (20.4, 5.6) | Planets (18.7, 4.3) | Few stars (18.2, 3.9) | Few stars (17.3, 3.2) |
+| Zone 3 (r = 0.9) | Starry (21.0, 5.9) | Starry (20.9, 5.8) | Starry (20.2, 5.4) | Few stars (18.7, 4.3) | Few stars (18.2, 3.9) | Few stars (17.3, 3.2) |
+| Zone 5 (r = 3) | Starry (20.2, 5.4) | Starry (20.1, 5.4) | Planets (19.7, 5.1) | Few stars (18.5, 4.2) | Few stars (18.1, 3.8) | Few stars (17.3, 3.1) |
+| Zone 7 (r = 12) | Planets (18.9, 4.5) | Planets (18.9, 4.5) | Planets (18.7, 4.4) | Few stars (18.1, 3.8) | Few stars (17.8, 3.6) | Few stars (17.1, 3.0) |
+| Zone 8 (r = 30) | Few stars (18.0, 3.7) | Few stars (18.0, 3.7) | Few stars (17.9, 3.7) | Few stars (17.5, 3.4) | Few stars (17.3, 3.2) | Few stars (16.9, 2.8) |
+| Zone 9 (r = 60) | Too much light (17.2, 3.1) | Too much light (17.2, 3.1) | Too much light (17.2, 3.1) | Too much light (17.0, 2.9) | Too much light (16.9, 2.8) | Too much light (16.5, 2.5) |
 
 Reading it: a high full moon takes a pristine site to about the limiting magnitude of a zone 8 city, which matches
-experience that a full moon wipes out the Milky Way. In a bright city the moon barely matters.
+experience that a full moon wipes out the Milky Way. In a bright city the moon barely matters. The zone 3 and zone 5
+rows read one state worse than their stored zone on the moonless column (§8, "Calibration").
 
 ## 11. Graphs (definitions to implement)
 
@@ -488,6 +593,16 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
 
 ## 13. Known limits
 
+- **Calibration (2026-12-13).** The two offsets are a calibration to Globe at Night reports and not a physical
+  explanation. The held-out test passed its gate at 0.201 mag on 395 reports (249 H3 cells, 7 regions), with partial
+  prior exposure; zone band 7-9 has an absolute mean of 0.301 mag (above 0.30); only North America (192 cells) and
+  Europe (25 cells) are validated regions, so this is mostly a North American result; the 2025 error is larger than
+  2023-2024 (-0.564 against -0.491 mag), so a fixed constant may not follow it; the reports come from the same
+  observer population and release as the frozen ones, so they are not an independent source; the chart value is an
+  integer and the aerosol an archive of forecasts. About 17 percent of observer report hours change state (§8).
+- **The chart offset and the usable cutoff.** The chart offset does not move any hour's state, but it moves the usable
+  cutoff and so can move a night's best window and state (§8, "Calibration"). Whether that is wanted is an owner
+  question; it is implemented as pinned.
 - Twilight sky brightness is not modelled; the model is gated at -18°.
 - Moonlight is modelled in the V band, not the SQM band.
 - Clouds are one number per hour from a forecast model; moonlit clouds and cloud-amplified skyglow near cities are
@@ -604,6 +719,20 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
 - **Not done:** a check of `γ`, `F_REF` or the 0.13 mag resolution against an independent measurement.
 
 ## 15. Changelog
+
+- **1.3 (2026-12-13):** Calibration (§2, §7, §8). The two confirmed offsets are applied behind one switch,
+  `CALIBRATION_ENABLED`, shipped on in the Python reference, the Dart model and the website's TypeScript port, pinned
+  to `docs/data/verdict/calibration-decisions.json` the way the natural-term enable flags are pinned. The SQM offset
+  `0.3104864043054718` is a brightness factor `G` on the total brightness, so `SQM_eff` falls by that amount and the
+  ratios the states are chosen from become `G (n + r) - n` and `G (n + r + b_moon) - 1`; the chart offset
+  `-0.21063229299089667` moves only the reported limiting magnitude, the usable cutoff and the star-count utility. It
+  is a calibration to Globe at Night reports, not a physical explanation. About 17 percent of observer report hours
+  change state, and a zone 3 place now reads Starry sky and a zone 5 place Planets visible at their representative
+  ratios. `astr_zone`, the zone edges, the state thresholds, the cloud thresholds and the zone release are
+  unchanged. New vector keys: `calibration_constants`, `calibration_ratios`, `calibration_zone_states`,
+  `calibration_hours`; the switch-off vectors are kept verbatim in
+  `test/fixtures/astr_sky_model.uncalibrated.vectors.json`. The verdict key model string is `sky-verdict-6`. The
+  preregistered results describe the uncalibrated model at commit `50784cd7724b7f61b68ab7e933a9a4ed3cb03ea6`.
 
 - **1.2 (Phase 14.1, 2026-12-12):** Natural sky (§2). The constant `1` becomes the natural term `n`, a deviation
   from the 22.0 mag/arcsec² convention that is exactly 1.0 when nothing is known, so `total = n + r + b_moon` and

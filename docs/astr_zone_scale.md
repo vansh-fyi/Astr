@@ -103,6 +103,10 @@ magnitude. When comparing with actual SQM readings, account for the natural ligh
 instrument, including starlight. [Unihedron, *SQM-LE Operator’s Manual*,
 equation 2.3](https://www.unihedron.com/projects/darksky/cd/SQM-LE/SQM-LE_Users_manual.pdf#page=14) · [Falchi et al. (2016), Materials and Methods](https://doi.org/10.1126/sciadv.1600377).
 
+The zone and these conversions are not calibrated. The sky verdict applies a separate calibration to the ratio its
+states are chosen from, downstream of the zone; the stored zone, the zone edges and the zone release are not
+changed by it. See [the sky synthesis](astr_sky_synthesis.md#calibration).
+
 ## 3. Edge cases
 
 | Input | Result |
