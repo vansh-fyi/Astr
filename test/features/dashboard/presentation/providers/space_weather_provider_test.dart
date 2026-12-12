@@ -41,7 +41,7 @@ class SourceMock extends Mock implements ISpaceWeatherSource {}
 
 class _NoLightService extends Mock implements ILightPollutionService {}
 
-/// A measured zone of [zone] for one place only.
+/// A measured zone of `zone` for one place only.
 class _ZoneAt extends VisibilityNotifier {
   _ZoneAt(GeoLocation place, int zone) : super(_NoLightService()) {
     state = VisibilityState(
@@ -344,11 +344,15 @@ void main() {
         ]);
     DataEnvelope<KpForecast> okKp({double Function(int)? kp}) =>
         DataEnvelope<KpForecast>(availability: Availability.available, payload: kpForecast(kp: kp));
-    void scriptKp(Future<DataEnvelope<KpForecast>> Function() build) =>
-        when(() => source.fetchKpForecast()).thenAnswer((_) => build());
+    // Every Kp fetch the source sees is counted here (mocktail's verify forgets calls it has already checked).
+    int kpCalls = 0;
+    void scriptKp(Future<DataEnvelope<KpForecast>> Function() build) => when(() => source.fetchKpForecast()).thenAnswer((_) {
+          kpCalls++;
+          return build();
+        });
     void kpOk({double Function(int)? kp}) => scriptKp(() async => okKp(kp: kp));
     void kpFails(FailureReason reason) => scriptKp(() async => DataEnvelope<KpForecast>.failed(reason));
-    int kpRequests() => verify(() => source.fetchKpForecast()).callCount;
+    int kpRequests() => kpCalls;
 
     ProviderContainer containerAt(GeoLocation place,
         {DateTime? date, List<Override> extra = const <Override>[], bool handViewing = true}) {
@@ -377,7 +381,10 @@ void main() {
       return c.read(auroraInputStateProvider);
     }
 
-    setUp(() => now = t0);
+    setUp(() {
+      now = t0;
+      kpCalls = 0;
+    });
 
     group('eligibility comes first (D-40)', () {
       for (final (String, GeoLocation) p in <(String, GeoLocation)>[('Mumbai', mumbai), ('Denpasar', denpasar)]) {
@@ -554,7 +561,7 @@ void main() {
       test('the last covered hour is still a reading and the first uncovered one is not', () async {
         kpOk();
         expect((await settled(containerAt(tromso, date: DateTime.utc(2026, 12, 16, 23, 59)))).hasValue, isTrue);
-        final CurrentInput<AuroraReading> past = await settled(containerAt(tromso, date: DateTime.utc(2026, 12, 17, 0, 0)));
+        final CurrentInput<AuroraReading> past = await settled(containerAt(tromso, date: DateTime.utc(2026, 12, 17)));
         expect(past.hasValue, isFalse);
         expect((past.error! as AuroraUnavailableFailure).unsupported, isTrue);
       });
@@ -609,9 +616,9 @@ void main() {
                 moonIlluminatedFraction: lit)).$1!.blocker;
         expect(moon(20, 0.8), AuroraBlocker.moon);
         expect(moon(0.01, 0.5), AuroraBlocker.moon);
-        expect(moon(0.0, 0.5), AuroraBlocker.none, reason: 'altitude 0.0 is not above the horizon');
+        expect(moon(0, 0.5), AuroraBlocker.none, reason: 'altitude 0.0 is not above the horizon');
         expect(moon(20, 0.49), AuroraBlocker.none);
-        expect(moon(-10, 1.0), AuroraBlocker.none);
+        expect(moon(-10, 1), AuroraBlocker.none);
       });
 
       test('the zone note starts at zone 7', () {
