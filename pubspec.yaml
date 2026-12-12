@@ -117,6 +117,8 @@ flutter:
     # Only the catalogue: zone data comes from the Cloudflare Worker, and the
     # pipeline writes its files to data/zones/, outside the bundle.
     - assets/db/astr.db
+    # Predicted monthly F10.7 fallback for the airglow term; built by scripts/build_solar_cycle_table.py.
+    - assets/data/solar_cycle_predicted.json
     - assets/icons/planets/
     - assets/icons/stars/
     - assets/icons/constellations/
