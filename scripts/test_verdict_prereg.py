@@ -1,0 +1,180 @@
+"""Tests for scripts/verdict_prereg.py (plan 14.1-15, D-28, D-37).
+
+Covers the three behaviours later scripts rely on: validate accepts the committed preregistration and
+rejects a tampered one, require_committed refuses an uncommitted or modified file, and
+verify_model_unchanged names the model file whose recorded sha256 no longer matches.
+"""
+
+import contextlib
+import copy
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import verdict_prereg as vp  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+REAL = ROOT / vp.PREREG_RELATIVE
+
+
+def committed_document():
+    return json.loads(REAL.read_text())
+
+
+def git(root, *args):
+    subprocess.run(["git", *args], cwd=root, check=True, capture_output=True, text=True)
+
+
+def make_repo(directory):
+    root = Path(directory)
+    git(root, "init", "-q")
+    git(root, "config", "user.email", "test@example.com")
+    git(root, "config", "user.name", "Test")
+    git(root, "config", "commit.gpgsign", "false")
+    return root
+
+
+class ValidateTests(unittest.TestCase):
+    def test_accepts_the_committed_preregistration(self):
+        vp.validate(committed_document())
+
+    def test_rejects_a_results_key(self):
+        for key in ("results", "candidateResults", "verdictCheck"):
+            document = committed_document()
+            document[key] = {"share": 0.9}
+            with self.assertRaises(vp.PreregError, msg=key):
+                vp.validate(document)
+
+    def test_rejects_a_missing_required_key(self):
+        self.assertTrue(vp.REQUIRED_KEYS)
+        for key in sorted(vp.REQUIRED_KEYS):
+            document = committed_document()
+            del document[key]
+            with self.assertRaises(vp.PreregError, msg=key):
+                vp.validate(document)
+
+    def test_rejects_a_gate_looser_than_the_committed_numbers(self):
+        share = committed_document()
+        share["gates"]["setA"]["minShareWithin1Mag"] = 0.70
+        bias = committed_document()
+        bias["gates"]["setA"]["maxAbsBias"] = 0.40
+        for document in (share, bias):
+            with self.assertRaises(vp.PreregError):
+                vp.validate(document)
+
+    def test_rejects_a_set_b_stratum_count_other_than_48(self):
+        document = committed_document()
+        document["sets"]["B"]["strata"]["count"] = 47
+        with self.assertRaises(vp.PreregError):
+            vp.validate(document)
+        document = committed_document()
+        document["sets"]["B"]["strata"]["dimensions"]["zoneBand"] = ["1-3", "4-6"]
+        with self.assertRaises(vp.PreregError):
+            vp.validate(document)
+
+    def test_rejects_a_changed_seed_or_target(self):
+        for key, value in (("seed", 1), ("perStratumTarget", 41)):
+            document = committed_document()
+            document["sets"]["B"][key] = value
+            with self.assertRaises(vp.PreregError, msg=key):
+                vp.validate(document)
+
+    def test_does_not_modify_its_input(self):
+        document = committed_document()
+        before = copy.deepcopy(document)
+        vp.validate(document)
+        self.assertEqual(before, document)
+
+
+class RequireCommittedTests(unittest.TestCase):
+    def test_returns_the_commit_for_a_committed_unmodified_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = make_repo(directory)
+            path = root / "prereg.json"
+            path.write_text("{}\n")
+            git(root, "add", "prereg.json")
+            git(root, "commit", "-q", "-m", "prereg")
+            expected = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+            self.assertEqual(expected, vp.require_committed(path, root))
+            self.assertEqual(40, len(expected))
+
+    def test_raises_for_a_file_with_uncommitted_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = make_repo(directory)
+            path = root / "prereg.json"
+            path.write_text("{}\n")
+            git(root, "add", "prereg.json")
+            git(root, "commit", "-q", "-m", "prereg")
+            path.write_text('{"changed": true}\n')
+            with self.assertRaises(vp.PreregError):
+                vp.require_committed(path, root)
+
+    def test_raises_for_a_file_with_no_commit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = make_repo(directory)
+            (root / "other.txt").write_text("x\n")
+            git(root, "add", "other.txt")
+            git(root, "commit", "-q", "-m", "other")
+            path = root / "prereg.json"
+            path.write_text("{}\n")
+            with self.assertRaises(vp.PreregError):
+                vp.require_committed(path, root)
+            git(root, "add", "prereg.json")
+            with self.assertRaises(vp.PreregError):
+                vp.require_committed(path, root)
+
+
+class ModelHashTests(unittest.TestCase):
+    def document_for(self, root, names):
+        files = []
+        for name in names:
+            (root / name).write_text(f"content of {name}\n")
+            files.append({"path": name, "sha256": vp.file_sha256(root / name)})
+        return {"inputs": {"modelUnderTest": {"files": files}}}
+
+    def test_passes_when_every_hash_matches(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            document = self.document_for(root, ["a.py", "b.json"])
+            vp.verify_model_unchanged(document, root)
+
+    def test_raises_with_the_file_name_when_a_hash_no_longer_matches(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            document = self.document_for(root, ["a.py", "b.json"])
+            (root / "b.json").write_text("changed\n")
+            with self.assertRaises(vp.PreregError) as caught:
+                vp.verify_model_unchanged(document, root)
+            self.assertIn("b.json", str(caught.exception))
+            self.assertNotIn("a.py", str(caught.exception))
+
+    def test_raises_for_a_missing_model_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            document = self.document_for(root, ["a.py"])
+            (root / "a.py").unlink()
+            with self.assertRaises(vp.PreregError) as caught:
+                vp.verify_model_unchanged(document, root)
+            self.assertIn("a.py", str(caught.exception))
+
+    def test_the_committed_model_files_still_match(self):
+        vp.verify_model_unchanged(committed_document(), ROOT)
+
+
+class CheckCommandTests(unittest.TestCase):
+    def test_check_prints_the_forty_character_commit_hash(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = vp.main(["--check"])
+        self.assertEqual(0, code)
+        self.assertRegex(out.getvalue().strip().splitlines()[-1], r"^[0-9a-f]{40}$")
+
+
+if __name__ == "__main__":
+    unittest.main()
