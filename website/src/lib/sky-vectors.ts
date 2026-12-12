@@ -127,5 +127,65 @@ export function assertAstrVectors(): void {
     eq(res ? res.state : null, c.state, `aerosol night: ${c.name}`);
     eq(JSON.stringify(res?.window ?? null), JSON.stringify(c.window), `aerosol window: ${c.name}`);
   }
+
+  // Natural sky (Phase 14.1): the solar-cycle airglow term, the same cases Python (NaturalTermTest) and Dart run.
+  const nc: J = s.natural_constants;
+  eq(sky.GAMMA_MAG_PER_SFU, nc.gamma_mag_per_sfu, "natural constant gamma_mag_per_sfu");
+  eq(sky.F_REF, nc.f_ref, "natural constant f_ref");
+  eq(sky.NATURAL_MIN, nc.natural_min, "natural constant natural_min");
+  eq(sky.NATURAL_ENABLE_AIRGLOW, nc.enable_airglow, "natural constant enable_airglow");
+  eq(nc.resolvable_mag, 0.13, "natural constant resolvable_mag");
+  for (const word of ["Patat 2008", "Noll 2012", "unverified", "0.1304"]) eq(String(nc.description).includes(word), true, `natural_constants cites ${word}`);
+  for (const c of s.natural_airglow.cases) {
+    close(sky.deltaAirglow(c.f30), c.delta, s.natural_airglow.tolerance, `airglow delta(${c.f30})`);
+    close(sky.naturalTerm(c.f30), c.natural, s.natural_airglow.tolerance, `natural term(${c.f30})`);
+    if (c.same_as_no_natural) {
+      eq(sky.deltaAirglow(c.f30), 0, `airglow delta at the reference flux(${c.f30})`);
+      eq(sky.naturalTerm(c.f30), 1, `natural term at the reference flux(${c.f30})`);
+    }
+  }
+  eq(sky.naturalTerm(), 1, "natural term with no flux");
+  eq(sky.naturalTerm(null), 1, "natural term with a null flux");
+  eq(sky.naturalTerm(Number.NaN), 1, "natural term with a NaN flux is the reference, never zero flux");
+  eq(sky.naturalTerm(Number.POSITIVE_INFINITY), 1, "natural term with an infinite flux is the reference");
+  eq(sky.naturalTerm(-1000), sky.NATURAL_MIN, "natural term floor");
+  const naturalHour = (c: J, withNatural: boolean): sky.SkyHour => {
+    const loss = c.aod550 === null ? 0 : sky.aerosolLossMag(c.aod550);
+    return withNatural ? sky.hourQuality(c.dark, c.cloud, c.r_art, c.b_moon, loss, c.natural) : sky.hourQuality(c.dark, c.cloud, c.r_art, c.b_moon, loss);
+  };
+  for (const c of s.natural_hours.cases) {
+    const h = naturalHour(c, true);
+    const e = c.expected;
+    const tol = s.natural_hours.tolerance;
+    close(h.sqm, e.sqm, tol, `natural hour sqm: ${c.name}`);
+    close(h.nelm, e.nelm, tol, `natural hour nelm: ${c.name}`);
+    close(h.rEq, e.r_eq, tol, `natural hour r_eq: ${c.name}`);
+    eq(h.usable, e.usable, `natural hour usable: ${c.name}`);
+    eq(h.natural, c.natural, `natural hour natural: ${c.name}`);
+    eq(sky.instantState(h), e.state, `natural hour state: ${c.name}`);
+    if (c.same_as_no_natural) eq(JSON.stringify(h), JSON.stringify(naturalHour(c, false)), `natural hour equals no natural: ${c.name}`);
+  }
+  for (const c of s.natural_hours.window_cases) {
+    const hours = c.hours.map((h: J) => sky.hourQuality(h.dark, h.cloud, h.r_art, h.b_moon, h.aod550 === null ? 0 : sky.aerosolLossMag(h.aod550), c.natural));
+    eq(JSON.stringify(sky.bestWindow(hours)), JSON.stringify(c.best_window), `natural best window: ${c.name}`);
+    const res = sky.nightState(hours);
+    eq(res ? res.state : null, c.state, `natural night: ${c.name}`);
+    eq(JSON.stringify(res?.window ?? null), JSON.stringify(c.window), `natural window: ${c.name}`);
+  }
+  eq(
+    JSON.stringify(s.natural_hours.window_cases.find((c: J) => String(c.name).includes("equal-utility"))?.best_window),
+    JSON.stringify([0, 3]),
+    "equal-utility windows keep the earlier one",
+  );
+  eq(JSON.stringify(sky.hourQuality(true, 0.1, 0.9, 0.3)), JSON.stringify(sky.hourQuality(true, 0.1, 0.9, 0.3, 0, 1)), "omitted natural is the natural 1 hour");
+  eq(sky.hourQuality(true, 0.1, 0.9, 0.3).rEq, 0.9 + 0.3, "omitted natural leaves r_eq exactly r_art + b_moon");
+  eq(sky.sqmEffective(0.9, 0.3), sky.sqmEffective(0.9, 0.3, 0, 1), "omitted natural leaves sqm_eff unchanged");
+  for (const c of s.natural_why.cases) {
+    const w = sky.why(c.cloud, c.r_art, c.r_eff, c.aerosol_loss, c.r_eq, c.natural);
+    eq(w.primary, c.primary, `natural why: ${c.name}`);
+    close(w.lightLoss, c.light_loss, s.natural_why.tolerance, `natural light loss: ${c.name}`);
+    close(w.moonLoss, c.moon_loss, s.natural_why.tolerance, `natural moon loss: ${c.name}`);
+    close(w.hazeLoss, c.haze_loss, s.natural_why.tolerance, `natural haze loss: ${c.name}`);
+  }
   checked = true;
 }

@@ -19,6 +19,18 @@ export const AOD_REFERENCE = 0.05;
 /** Proposal, unverified: above this AOD the Krisciunas and Schaefer fit and the haze response are outside tested territory. */
 export const AOD_TESTED_MAX = 0.5;
 
+// Natural sky (Phase 14.1): the solar-cycle airglow deviation from the 22.0 convention,
+// deltaAirglow = 10^(0.4 * gamma * (F30 - F_REF)) - 1, with F30 the trailing 30-day mean of NOAA's 10.7 cm flux.
+// Patat 2008 (A&A 481, 575) Table 4 gives 0.0017 mag per sfu, Noll 2012 (A&A 543, A92) Table 5 gives 0.0044.
+/** Proposal, unverified: airglow slope in mag per sfu, the central value between Patat 0.0017 and Noll 0.0044. */
+export const GAMMA_MAG_PER_SFU = 0.0028;
+/** Proposal, unverified: reference flux in sfu, the mean of cycles 19 to 23 (Noll 2012). The deviation is 0 here. */
+export const F_REF = 129;
+/** Proposal: the natural term never drops below half the convention. */
+export const NATURAL_MIN = 0.5;
+/** Switch-off constant for the adoption rule: false makes the airglow deviation 0. */
+export const NATURAL_ENABLE_AIRGLOW = true;
+
 const RAYLEIGH_K_SEA_LEVEL = 0.1057;
 const OZONE_K = 0.016;
 const TAU_TO_K = 1.0857;
@@ -83,8 +95,17 @@ export function angularSeparationDeg(alt1: number, az1: number, alt2: number, az
   return deg(Math.acos(Math.max(-1, Math.min(1, c))));
 }
 
-export const sqmEffective = (rArt: number, bMoon = 0, bTwilight = 0): number =>
-  REFERENCE_SQM - 2.5 * Math.log10(1 + Math.max(rArt, 0) + Math.max(bMoon, 0) + Math.max(bTwilight, 0));
+/** Solar-cycle airglow deviation from the 22.0 convention. Exactly 0 at F_REF. */
+export const deltaAirglow = (f30: number): number =>
+  NATURAL_ENABLE_AIRGLOW ? 10 ** (0.4 * GAMMA_MAG_PER_SFU * (f30 - F_REF)) - 1 : 0;
+
+/** The natural term n = max(NATURAL_MIN, 1 + deltaAirglow). A missing or non-finite flux is the reference, never zero flux: exactly 1. */
+export const naturalTerm = (f30?: number | null): number =>
+  f30 === undefined || f30 === null || !Number.isFinite(f30) ? 1 : Math.max(NATURAL_MIN, 1 + deltaAirglow(f30));
+
+/** natural is the natural term; 1 is the convention and gives the earlier result exactly. */
+export const sqmEffective = (rArt: number, bMoon = 0, bTwilight = 0, natural = 1): number =>
+  REFERENCE_SQM - 2.5 * Math.log10(natural + Math.max(rArt, 0) + Math.max(bMoon, 0) + Math.max(bTwilight, 0));
 
 /** Limiting-magnitude loss at the zenith from aerosol above AOD_REFERENCE: 1.0857 times the excess, 0 below it. */
 export const aerosolLossMag = (aod550: number): number => TAU_TO_K * Math.max(aod550 - AOD_REFERENCE, 0);
@@ -110,17 +131,25 @@ export interface SkyHour {
   utility: number;
   /** Limiting-magnitude loss from aerosol above the reference, in mag. 0 when there is none. */
   aerosolLoss: number;
-  /** Transparency-equivalent total ratio. Equal to rArt + bMoon exactly when aerosolLoss is 0. Bookkeeping, not light. */
+  /**
+   * Transparency-equivalent total ratio. Equal to rArt + bMoon exactly when aerosolLoss is 0 and natural is 1; it also
+   * carries the natural deviation natural - 1. Bookkeeping, not light.
+   */
   rEq: number;
+  /** The natural term of this hour: a deviation from the 22.0 convention, 1 when nothing is known. */
+  natural: number;
 }
 
-/** aerosolLoss (mag) is taken off the limiting magnitude only; the sky brightness is never dimmed by extinction. */
-export function hourQuality(dark: boolean, cloud: number, rArt: number, bMoon: number, aerosolLoss = 0): SkyHour {
-  const sqm = sqmEffective(rArt, bMoon);
+/**
+ * aerosolLoss (mag) is taken off the limiting magnitude only; the sky brightness is never dimmed by extinction.
+ * natural is the natural term (see naturalTerm); 1 gives the earlier result bit for bit.
+ */
+export function hourQuality(dark: boolean, cloud: number, rArt: number, bMoon: number, aerosolLoss = 0, natural = 1): SkyHour {
+  const sqm = sqmEffective(rArt, bMoon, 0, natural);
   const nelm = nelmFromSqm(sqm) - aerosolLoss;
   const usable = dark && cloud <= CLOUD_USABLE_MAX && nelm >= NELM_USABLE_MIN;
-  const rEq = aerosolLoss === 0 ? rArt + bMoon : ratioFromSqm(sqmFromNelm(nelm));
-  return { dark, cloud, rArt, bMoon, sqm, nelm, usable, utility: usable ? (1 - cloud) * relativeStarCount(nelm) : 0, aerosolLoss, rEq };
+  const rEq = aerosolLoss === 0 ? Math.max(0, rArt + bMoon + (natural - 1)) : ratioFromSqm(sqmFromNelm(nelm));
+  return { dark, cloud, rArt, bMoon, sqm, nelm, usable, utility: usable ? (1 - cloud) * relativeStarCount(nelm) : 0, aerosolLoss, rEq, natural };
 }
 
 export function bestWindow(hours: SkyHour[], minHours = MIN_WINDOW_HOURS): [number, number] | null {
@@ -183,6 +212,7 @@ export type SkyCause = "cloud" | "haze" | "moon" | "light" | "none";
  * What limits the sky. Cloud first (when it makes the state cloudy or caps it), then haze (a loss of at least
  * LOSS_NOTICEABLE_MAG that is larger than both the moon and light losses), then moon, then light.
  * The state is evaluated with rEq when given (transparency-equivalent ratio), else rEff.
+ * natural is the natural term of the hours: the three losses are measured against that natural sky.
  */
 export function why(
   cloud: number,
@@ -190,13 +220,14 @@ export function why(
   rEff: number,
   aerosolLoss = 0,
   rEq?: number,
+  natural = 1,
 ): { primary: SkyCause; lightLoss: number; moonLoss: number; hazeLoss: number } {
   const rState = rEq ?? rEff;
   const state = skyState(cloud, rArt, rState);
   const capped = state === "cloudy" || state !== skyState(0, rArt, rState);
-  const nelmNatural = nelmFromSqm(REFERENCE_SQM);
-  const nelmArt = nelmFromSqm(sqmEffective(rArt));
-  const nelmAll = nelmFromSqm(sqmEffective(rEff));
+  const nelmNatural = nelmFromSqm(sqmEffective(0, 0, 0, natural));
+  const nelmArt = nelmFromSqm(sqmEffective(rArt, 0, 0, natural));
+  const nelmAll = nelmFromSqm(sqmEffective(rEff, 0, 0, natural));
   const lightLoss = nelmNatural - nelmArt;
   const moonLoss = nelmArt - nelmAll;
   const hazeLoss = aerosolLoss;

@@ -3,10 +3,14 @@
 Spec: docs/astr_sky_synthesis.md. Test vectors: test/fixtures/astr_sky_model.vectors.json.
 The Dart implementation (lib/core/utils/astr_sky_model.dart) must give the same results.
 
-Everything is expressed in natural units: 1.0 is the natural zenith sky brightness (22.0 mag/arcsec^2).
+Everything is expressed in natural units: 1.0 is the natural zenith sky brightness, the 22.0 mag/arcsec^2
+convention.
   r       artificial brightness / natural brightness (the Astr zone quantity, see astr_zone.py)
   b_moon  scattered moonlight / natural brightness
-  total   1 + r + b_moon
+  natural the natural term n: a deviation from the 22.0 convention (Phase 14.1), 1.0 when nothing is known
+  total   natural + r + b_moon
+The natural term replaces the constant 1.0, it is never added on top of it, so the average natural sky is not
+counted twice. Omitting it (natural=1.0) gives exactly the earlier results.
 
 Aerosols (proposal, see the spec): an hour may carry aerosol_loss, the limiting-magnitude loss from aerosol
 optical depth above AOD_REFERENCE. It lowers nelm only; the sky brightness (sqm) is never dimmed by extinction.
@@ -40,6 +44,16 @@ AOD_TESTED_MAX = 0.5           # proposal (unverified): above this the Krisciuna
 RAYLEIGH_K_SEA_LEVEL = 0.1057  # 1.0857 * 0.0973 (unverified individually)
 OZONE_K = 0.016                # (unverified individually)
 TAU_TO_K = 1.0857              # 2.5 log10(e)
+
+# --- Natural sky (Phase 14.1): the solar-cycle airglow deviation ---
+# delta_airglow = 10^(0.4 * gamma * (F30 - F_REF)) - 1, where F30 is the trailing 30-day mean of NOAA's 10.7 cm
+# solar flux (the input Patat 2008 found correlates best). It is 0 at F_REF, so the term only deviates from the
+# 22.0 convention. Patat 2008 (A&A 481, 575) Table 4 gives 0.0017 mag per sfu, Noll 2012 (A&A 543, A92) Table 5
+# gives 0.0044; the central value below is a proposal between them, plus or minus 40 percent.
+GAMMA_MAG_PER_SFU = 0.0028     # mag per sfu (unverified) central of Patat 0.0017 and Noll 0.0044
+F_REF = 129.0                  # sfu, mean of cycles 19-23 (Noll 2012) (unverified)
+NATURAL_MIN = 0.5              # the natural term never drops below half the convention (proposal)
+NATURAL_ENABLE_AIRGLOW = True  # switch-off constant for the adoption rule: False makes delta_airglow 0
 
 STATES = ("milkyWayVisible", "starrySkies", "planetsVisible", "fewStars", "cloudy", "tooMuchLight")
 
@@ -96,9 +110,24 @@ def angular_separation_deg(alt1_deg, az1_deg, alt2_deg, az2_deg):
     return math.degrees(math.acos(max(-1.0, min(1.0, c))))
 
 
-def sqm_effective(r_art, b_moon=0.0, b_twilight=0.0):
+def delta_airglow(f30):
+    """Solar-cycle airglow deviation from the 22.0 convention: 10^(0.4 * gamma * (F30 - F_REF)) - 1. 0 at F_REF."""
+    if not NATURAL_ENABLE_AIRGLOW:
+        return 0.0
+    return 10.0 ** (0.4 * GAMMA_MAG_PER_SFU * (f30 - F_REF)) - 1.0
+
+
+def natural_term(f30=None):
+    """The natural term n = max(NATURAL_MIN, 1 + delta_airglow). A missing or non-finite flux is the reference
+    (F_REF), never zero flux, and gives exactly 1.0."""
+    if f30 is None or not math.isfinite(f30):
+        return 1.0
+    return max(NATURAL_MIN, 1.0 + delta_airglow(f30))
+
+
+def sqm_effective(r_art, b_moon=0.0, b_twilight=0.0, natural=1.0):
     """Effective sky brightness in mag/arcsec^2: natural + artificial + moon + twilight, in natural units."""
-    return REFERENCE_SQM - 2.5 * math.log10(1.0 + max(r_art, 0.0) + max(b_moon, 0.0) + max(b_twilight, 0.0))
+    return REFERENCE_SQM - 2.5 * math.log10(natural + max(r_art, 0.0) + max(b_moon, 0.0) + max(b_twilight, 0.0))
 
 
 def aerosol_loss_mag(aod550):
@@ -121,16 +150,19 @@ def relative_star_count(nelm):
     return 10.0 ** (STAR_COUNT_SLOPE * (nelm - nelm_from_sqm(REFERENCE_SQM)))
 
 
-def hour_quality(dark, cloud, r_art, b_moon, aerosol_loss=0.0):
-    """Per-hour values. cloud is a fraction 0..1. aerosol_loss (mag) is taken off nelm only. Returns a dict."""
-    sqm = sqm_effective(r_art, b_moon)
+def hour_quality(dark, cloud, r_art, b_moon, aerosol_loss=0.0, natural=1.0):
+    """Per-hour values. cloud is a fraction 0..1. aerosol_loss (mag) is taken off nelm only. natural is the
+    natural term n (1.0 is the convention). Returns a dict."""
+    sqm = sqm_effective(r_art, b_moon, natural=natural)
     nelm = nelm_from_sqm(sqm) - aerosol_loss
     usable = bool(dark) and cloud <= CLOUD_USABLE_MAX and nelm >= NELM_USABLE_MIN
     utility = (1.0 - cloud) * relative_star_count(nelm) if usable else 0.0
-    r_eq = r_art + b_moon if aerosol_loss == 0.0 else ratio_from_sqm(sqm_from_nelm(nelm))
+    # r_eq carries the natural deviation (natural - 1), which is 0.0 exactly at the convention; with an aerosol
+    # loss it already does, through sqm.
+    r_eq = max(0.0, r_art + b_moon + (natural - 1.0)) if aerosol_loss == 0.0 else ratio_from_sqm(sqm_from_nelm(nelm))
     return {"dark": bool(dark), "cloud": cloud, "r_art": r_art, "b_moon": b_moon,
             "sqm": sqm, "nelm": nelm, "usable": usable, "utility": utility,
-            "aerosol_loss": aerosol_loss, "r_eq": r_eq}
+            "aerosol_loss": aerosol_loss, "r_eq": r_eq, "natural": natural}
 
 
 def best_window(hours, min_hours=MIN_WINDOW_HOURS):
@@ -225,7 +257,7 @@ def instant_state(hour):
     return sky_state(hour["cloud"], hour["r_art"], hour["r_eq"])
 
 
-def why(cloud, r_art, r_eff, aerosol_loss=0.0, r_eq=None):
+def why(cloud, r_art, r_eff, aerosol_loss=0.0, r_eq=None, natural=1.0):
     """What limits the sky: a dict with primary ('cloud', 'haze', 'moon', 'light' or 'none') and the losses.
 
     light_loss, moon_loss and haze_loss are limiting-magnitude losses in magnitudes: light pollution against a
@@ -233,13 +265,14 @@ def why(cloud, r_art, r_eff, aerosol_loss=0.0, r_eq=None):
     Cloud is named when it makes the state cloudy or caps it, then haze (a loss of at least LOSS_NOTICEABLE_MAG
     that is larger than both the moon and light losses), then moon, then light.
     The state is evaluated with r_eq when given (transparency-equivalent ratio), else r_eff.
+    natural is the natural term of the hours: the three losses are measured against that natural sky.
     """
     r_state = r_eff if r_eq is None else r_eq
     state = sky_state(cloud, r_art, r_state)
     capped = state == "cloudy" or state != sky_state(0.0, r_art, r_state)
-    nelm_natural = nelm_from_sqm(REFERENCE_SQM)
-    nelm_art = nelm_from_sqm(sqm_effective(r_art))
-    nelm_all = nelm_from_sqm(sqm_effective(r_eff))
+    nelm_natural = nelm_from_sqm(sqm_effective(0.0, natural=natural))
+    nelm_art = nelm_from_sqm(sqm_effective(r_art, natural=natural))
+    nelm_all = nelm_from_sqm(sqm_effective(r_eff, natural=natural))
     light_loss = nelm_natural - nelm_art
     moon_loss = nelm_art - nelm_all
     haze_loss = aerosol_loss

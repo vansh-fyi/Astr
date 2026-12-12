@@ -19,6 +19,7 @@ class SkyHour {
     required this.utility,
     required this.aerosolLoss,
     required this.rEq,
+    this.natural = 1,
   });
 
   /// The Sun is at or below -18 degrees.
@@ -50,7 +51,12 @@ class SkyHour {
   /// Transparency-equivalent total ratio: what [rArt] plus [bMoon] would have to be for the sky to
   /// give [nelm]. Exactly `rArt + bMoon` when [aerosolLoss] is 0. Bookkeeping so the zone ladder can
   /// state the effect of haze on the stars. It is not light: [sqm] is never dimmed by extinction.
+  /// It also carries the natural deviation `natural - 1`, which is exactly 0 at the convention.
   final double rEq;
+
+  /// The natural term of this hour: a deviation from the 22.0 mag/arcsec² convention (1.0 is the
+  /// convention). See [AstrSkyModel.naturalTerm].
+  final double natural;
 }
 
 /// What limits the sky, from [AstrSkyModel.why].
@@ -136,6 +142,21 @@ abstract final class AstrSkyModel {
   /// Sun altitude at or below which the sky is dark, in degrees.
   static const double sunAltitudeDark = -18;
 
+  /// Solar-cycle airglow slope in mag per sfu of 10.7 cm flux (unverified). A proposal at the central
+  /// value between Patat 2008 (A&A 481, 575, Table 4: 0.0017) and Noll 2012 (A&A 543, A92, Table 5:
+  /// 0.0044), plus or minus 40 percent.
+  static const double gammaMagPerSfu = 0.0028;
+
+  /// Reference solar flux in sfu: the mean of cycles 19 to 23 (Noll 2012) (unverified). The airglow
+  /// deviation is exactly 0 here.
+  static const double fRef = 129;
+
+  /// The natural term never drops below this (proposal).
+  static const double naturalMin = 0.5;
+
+  /// Switch-off constant for the adoption rule: false makes [deltaAirglow] 0.
+  static const bool naturalEnableAirglow = true;
+
   static const double _rayleighKSeaLevel = 0.1057;
   static const double _ozoneK = 0.016;
   static const double _tauToK = 1.0857;
@@ -208,10 +229,26 @@ abstract final class AstrSkyModel {
     return _deg(math.acos(c.clamp(-1.0, 1.0)));
   }
 
+  /// Solar-cycle airglow deviation from the 22.0 convention: `10^(0.4 γ (F30 - F_REF)) - 1`, where
+  /// [f30] is the trailing 30-day mean of NOAA's 10.7 cm flux. Exactly 0 at [fRef].
+  static double deltaAirglow(double f30) {
+    if (!naturalEnableAirglow) return 0;
+    return math.pow(10, 0.4 * gammaMagPerSfu * (f30 - fRef)).toDouble() - 1;
+  }
+
+  /// The natural term `n = max(naturalMin, 1 + deltaAirglow)`, a deviation from the 22.0 convention
+  /// so the average natural sky is never counted twice. A null or non-finite flux is the reference
+  /// ([fRef]), never zero flux, and gives exactly 1.
+  static double naturalTerm(double? f30) {
+    if (f30 == null || !f30.isFinite) return 1;
+    return math.max(naturalMin, 1 + deltaAirglow(f30));
+  }
+
   /// Effective sky brightness in mag/arcsec²: natural + artificial + moon + twilight, in natural units.
-  static double sqmEffective(double rArt, {double bMoon = 0, double bTwilight = 0}) =>
+  /// [natural] is the natural term; 1 is the convention.
+  static double sqmEffective(double rArt, {double bMoon = 0, double bTwilight = 0, double natural = 1}) =>
       AstrZoneScale.referenceSqm -
-      2.5 * _log10(1 + math.max(rArt, 0) + math.max(bMoon, 0) + math.max(bTwilight, 0));
+      2.5 * _log10(natural + math.max(rArt, 0) + math.max(bMoon, 0) + math.max(bTwilight, 0));
 
   /// Limiting-magnitude loss at the zenith from aerosol above [aodReference]: `1.0857 * (AOD - ref)`,
   /// 0 at or below the reference. Only the excess is charged, because the zone scale and the
@@ -230,15 +267,17 @@ abstract final class AstrSkyModel {
       math.pow(10, starCountSlope * (nelm - AstrZoneScale.nelmFromSqm(AstrZoneScale.referenceSqm))).toDouble();
 
   /// Per-hour values. [cloud] is a fraction 0 to 1. [aerosolLoss] (from [aerosolLossMag]) is taken
-  /// off the limiting magnitude only; `sqm` stays the physical sky brightness.
+  /// off the limiting magnitude only; `sqm` stays the physical sky brightness. [natural] is the
+  /// natural term (see [naturalTerm]); 1 gives the earlier result bit for bit.
   static SkyHour hourQuality({
     required bool dark,
     required double cloud,
     required double rArt,
     required double bMoon,
     double aerosolLoss = 0,
+    double natural = 1,
   }) {
-    final double sqm = sqmEffective(rArt, bMoon: bMoon);
+    final double sqm = sqmEffective(rArt, bMoon: bMoon, natural: natural);
     final double nelm = AstrZoneScale.nelmFromSqm(sqm) - aerosolLoss;
     final bool usable = dark && cloud <= cloudUsableMax && nelm >= nelmUsableMin;
     final double utility = usable ? (1 - cloud) * relativeStarCount(nelm) : 0;
@@ -252,8 +291,12 @@ abstract final class AstrSkyModel {
       usable: usable,
       utility: utility,
       aerosolLoss: aerosolLoss,
-      // Identical to the no-aerosol result when the loss is 0, bit for bit.
-      rEq: aerosolLoss == 0 ? rArt + bMoon : AstrZoneScale.ratioFromSqm(sqmFromNelm(nelm)),
+      // Identical to the no-aerosol result when the loss is 0, bit for bit. The natural deviation
+      // `natural - 1` is exactly 0 at the convention; with a loss it is already carried through sqm.
+      rEq: aerosolLoss == 0
+          ? math.max(0, rArt + bMoon + (natural - 1))
+          : AstrZoneScale.ratioFromSqm(sqmFromNelm(nelm)),
+      natural: natural,
     );
   }
 
@@ -307,20 +350,22 @@ abstract final class AstrSkyModel {
   /// What limits the sky. Cloud is named when it makes the state cloudy or caps it, then haze (an
   /// [aerosolLoss] of at least [lossNoticeableMag] that is larger than both the moon and light losses),
   /// then moon, then light. The state is judged with [rEq] (the transparency-equivalent ratio) when
-  /// given, else [rEff]. The haze rule is a proposal until validated.
+  /// given, else [rEff]. [natural] is the natural term of the hours: the three losses are measured
+  /// against that natural sky. The haze rule is a proposal until validated.
   static SkyCause why({
     required double cloud,
     required double rArt,
     required double rEff,
     double aerosolLoss = 0,
     double? rEq,
+    double natural = 1,
   }) {
     final double rState = rEq ?? rEff;
     final SkyState state = skyState(cloud: cloud, rArt: rArt, rEff: rState);
     final bool capped = state == SkyState.cloudy || state != skyState(cloud: 0, rArt: rArt, rEff: rState);
-    final double nelmNatural = AstrZoneScale.nelmFromSqm(AstrZoneScale.referenceSqm);
-    final double nelmArt = AstrZoneScale.nelmFromSqm(sqmEffective(rArt));
-    final double nelmAll = AstrZoneScale.nelmFromSqm(sqmEffective(rEff));
+    final double nelmNatural = AstrZoneScale.nelmFromSqm(sqmEffective(0, natural: natural));
+    final double nelmArt = AstrZoneScale.nelmFromSqm(sqmEffective(rArt, natural: natural));
+    final double nelmAll = AstrZoneScale.nelmFromSqm(sqmEffective(rEff, natural: natural));
     final double lightLoss = nelmNatural - nelmArt;
     final double moonLoss = nelmArt - nelmAll;
     final double hazeLoss = aerosolLoss;

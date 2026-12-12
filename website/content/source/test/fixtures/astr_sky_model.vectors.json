@@ -2150,5 +2150,626 @@
         "window": null
       }
     ]
+  },
+  "natural_constants": {
+    "description": "Proposals, asserted by every implementation (Phase 14.1). Patat 2008 (A&A 481, 575) Table 4 gives 0.0017 mag per sfu and Noll 2012 (A&A 543, A92) Table 5 gives 0.0044; gamma 0.0028 and F_REF 129 sfu are unverified proposals between them. The input is the trailing 30-day mean of NOAA's 10.7 cm solar flux. resolvable_mag is the smallest sky-brightness change worth acting on: 0.13 mag, tied to the measured between-night scatter of 0.1304 mag in docs/data/zones/preregistration.json. At Patat's slope the airglow term is below it, at the central and upper slopes it is above it.",
+    "gamma_mag_per_sfu": 0.0028,
+    "f_ref": 129.0,
+    "natural_min": 0.5,
+    "enable_airglow": true,
+    "resolvable_mag": 0.13,
+    "tolerance": 1e-09
+  },
+  "natural_airglow": {
+    "description": "delta_airglow(F30) = 10^(0.4 * gamma * (F30 - F_REF)) - 1 and natural_term(F30) = max(natural_min, 1 + delta). Patat 2008 (A&A 481, 575) Table 4 gives 0.0017 mag per sfu and Noll 2012 (A&A 543, A92) Table 5 gives 0.0044; gamma 0.0028 and F_REF 129 sfu are unverified proposals between them. At F30 equal to F_REF the delta is exactly 0 and the natural term exactly 1.0, the same as omitting it.",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "f30": 50,
+        "delta": -0.18431965026385122,
+        "natural": 0.8156803497361488
+      },
+      {
+        "f30": 70,
+        "delta": -0.1411447000597561,
+        "natural": 0.8588552999402439
+      },
+      {
+        "f30": 100,
+        "delta": -0.07205977763015825,
+        "natural": 0.9279402223698417
+      },
+      {
+        "f30": 110,
+        "delta": -0.047817928383377395,
+        "natural": 0.9521820716166226
+      },
+      {
+        "f30": 129,
+        "delta": 0.0,
+        "natural": 1.0,
+        "same_as_no_natural": true
+      },
+      {
+        "f30": 150,
+        "delta": 0.05565011658099395,
+        "natural": 1.055650116580994
+      },
+      {
+        "f30": 176,
+        "delta": 0.1288597802783893,
+        "natural": 1.1288597802783893
+      },
+      {
+        "f30": 200,
+        "delta": 0.2009363769052246,
+        "natural": 1.2009363769052246
+      },
+      {
+        "f30": 250,
+        "delta": 0.36621799090531537,
+        "natural": 1.3662179909053154
+      }
+    ]
+  },
+  "natural_hours": {
+    "description": "hour_quality(dark, cloud, r_art, b_moon, aerosol_loss_mag(aod550), natural) for the cases, where aod550 null means no aerosol loss. expected.state is instant_state of the hour (null when not dark). Cases with same_as_no_natural must equal hour_quality without the natural argument as a whole object. window_cases are nights: best_window is the run selection alone (equal utility keeps the earlier run), window and state are night_state. Patat 2008 (A&A 481, 575) Table 4 gives 0.0017 mag per sfu and Noll 2012 (A&A 543, A92) Table 5 gives 0.0044; gamma 0.0028 and F_REF 129 sfu are unverified proposals between them.",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "name": "zone 1, natural 1.0",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 1.25,
+        "b_moon": 0.0,
+        "aod550": null,
+        "natural": 1.0,
+        "expected": {
+          "sqm": 21.119543704721593,
+          "nelm": 6.182439819415334,
+          "usable": true,
+          "r_eq": 1.25,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "zone 1, natural at 200 sfu: the state is worse",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 1.25,
+        "b_moon": 0.0,
+        "aod550": null,
+        "natural": 1.2009363769052246,
+        "expected": {
+          "sqm": 21.0266699057923,
+          "nelm": 6.130607649881348,
+          "usable": true,
+          "r_eq": 1.4509363769052246,
+          "state": "starrySkies"
+        }
+      },
+      {
+        "name": "natural exactly 1.0 equals the hour with no natural term",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.9,
+        "b_moon": 0.3,
+        "aod550": null,
+        "natural": 1.0,
+        "same_as_no_natural": true,
+        "expected": {
+          "sqm": 21.143943297944485,
+          "nelm": 6.195894360643122,
+          "usable": true,
+          "r_eq": 1.2,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "dark site, quiet sun (natural at 50 sfu)",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 0.0,
+        "aod550": null,
+        "natural": 0.8156803497361488,
+        "expected": {
+          "sqm": 22.095640263901632,
+          "nelm": 6.667400415179727,
+          "usable": true,
+          "r_eq": 0.0,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "zone 3 with a moon, natural at 150 sfu",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.9,
+        "b_moon": 0.3,
+        "aod550": null,
+        "natural": 1.055650116580994,
+        "expected": {
+          "sqm": 21.11682066179107,
+          "nelm": 6.180934060443889,
+          "usable": true,
+          "r_eq": 1.255650116580994,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "aerosol loss and natural at 200 sfu",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 0.0,
+        "aod550": 0.3,
+        "natural": 1.2009363769052246,
+        "expected": {
+          "sqm": 21.71435985589548,
+          "nelm": 6.219565925843844,
+          "usable": true,
+          "r_eq": 1.1141246323676368,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "aerosol loss and natural 1.0 (r_eq from the loss alone)",
+        "dark": true,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 0.0,
+        "aod550": 0.3,
+        "natural": 1.0,
+        "expected": {
+          "sqm": 21.89651828710444,
+          "nelm": 6.305922218815681,
+          "usable": true,
+          "r_eq": 0.8225169761278697,
+          "state": "milkyWayVisible"
+        }
+      },
+      {
+        "name": "not dark: no instant state",
+        "dark": false,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "b_moon": 0.0,
+        "aod550": null,
+        "natural": 1.2009363769052246,
+        "expected": {
+          "sqm": 21.71435985589548,
+          "nelm": 6.490990925843843,
+          "usable": false,
+          "r_eq": 0.30093637690522457,
+          "state": null
+        }
+      }
+    ],
+    "window_cases": [
+      {
+        "name": "constant natural, one long window",
+        "natural": 1.2009363769052246,
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          }
+        ],
+        "best_window": [
+          0,
+          8
+        ],
+        "state": "milkyWayVisible",
+        "window": [
+          0,
+          8
+        ]
+      },
+      {
+        "name": "constant natural, equal-utility windows: the earlier one wins",
+        "natural": 1.2009363769052246,
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.8,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.1,
+            "r_art": 0.1,
+            "b_moon": 0.0,
+            "aod550": null
+          }
+        ],
+        "best_window": [
+          0,
+          3
+        ],
+        "state": "milkyWayVisible",
+        "window": null
+      },
+      {
+        "name": "zone 1 night at 129 sfu",
+        "natural": 1.0,
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          }
+        ],
+        "best_window": [
+          0,
+          8
+        ],
+        "state": "milkyWayVisible",
+        "window": [
+          0,
+          8
+        ]
+      },
+      {
+        "name": "zone 1 night at 200 sfu: worse state",
+        "natural": 1.2009363769052246,
+        "hours": [
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          },
+          {
+            "dark": true,
+            "cloud": 0.05,
+            "r_art": 1.25,
+            "b_moon": 0.0,
+            "aod550": null
+          }
+        ],
+        "best_window": [
+          0,
+          8
+        ],
+        "state": "starrySkies",
+        "window": [
+          0,
+          8
+        ]
+      }
+    ]
+  },
+  "natural_why": {
+    "description": "why(cloud, r_art, r_eff, aerosol_loss, r_eq, natural). r_eq is r_eff + (natural - 1), as the verdict builds it, and the three losses are measured against the hour's natural sky. primary is cloud, then haze, then moon, then light, then none. Patat 2008 (A&A 481, 575) Table 4 gives 0.0017 mag per sfu and Noll 2012 (A&A 543, A92) Table 5 gives 0.0044; gamma 0.0028 and F_REF 129 sfu are unverified proposals between them.",
+    "tolerance": 1e-09,
+    "cases": [
+      {
+        "name": "light, natural 0.9",
+        "natural": 0.9,
+        "cloud": 0.1,
+        "r_art": 3.0,
+        "r_eff": 3.0,
+        "aerosol_loss": 0.0,
+        "r_eq": 2.9,
+        "primary": "light",
+        "light_loss": 0.8433977282741187,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "moon, natural 0.9",
+        "natural": 0.9,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "r_eff": 20.1,
+        "aerosol_loss": 0.0,
+        "r_eq": 20.0,
+        "primary": "moon",
+        "light_loss": 0.05093767819259476,
+        "moon_loss": 2.090340011199748,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "none, natural 0.9",
+        "natural": 0.9,
+        "cloud": 0.1,
+        "r_art": 0.05,
+        "r_eff": 0.05,
+        "aerosol_loss": 0.0,
+        "r_eq": -0.049999999999999975,
+        "primary": "none",
+        "light_loss": 0.025953444889958988,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "cloud, natural 0.9",
+        "natural": 0.9,
+        "cloud": 0.8,
+        "r_art": 0.1,
+        "r_eff": 0.1,
+        "aerosol_loss": 0.0,
+        "r_eq": 2.7755575615628914e-17,
+        "primary": "cloud",
+        "light_loss": 0.05093767819259476,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "cloud caps the state, natural 0.9",
+        "natural": 0.9,
+        "cloud": 0.4,
+        "r_art": 0.05,
+        "r_eff": 0.05,
+        "aerosol_loss": 0.0,
+        "r_eq": -0.049999999999999975,
+        "primary": "cloud",
+        "light_loss": 0.025953444889958988,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "light, natural 1.2",
+        "natural": 1.2,
+        "cloud": 0.1,
+        "r_art": 3.0,
+        "r_eff": 3.0,
+        "aerosol_loss": 0.0,
+        "r_eq": 3.2,
+        "primary": "light",
+        "light_loss": 0.7509747808373888,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "moon, natural 1.2",
+        "natural": 1.2,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "r_eff": 20.1,
+        "aerosol_loss": 0.0,
+        "r_eq": 20.3,
+        "primary": "moon",
+        "light_loss": 0.04166680296099656,
+        "moon_loss": 1.9691839220237632,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "none, natural 1.2",
+        "natural": 1.2,
+        "cloud": 0.1,
+        "r_art": 0.05,
+        "r_eff": 0.05,
+        "aerosol_loss": 0.0,
+        "r_eq": 0.24999999999999994,
+        "primary": "none",
+        "light_loss": 0.021141719358587885,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "cloud, natural 1.2",
+        "natural": 1.2,
+        "cloud": 0.8,
+        "r_art": 0.1,
+        "r_eff": 0.1,
+        "aerosol_loss": 0.0,
+        "r_eq": 0.29999999999999993,
+        "primary": "cloud",
+        "light_loss": 0.04166680296099656,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "cloud caps the state, natural 1.2",
+        "natural": 1.2,
+        "cloud": 0.4,
+        "r_art": 0.05,
+        "r_eff": 0.05,
+        "aerosol_loss": 0.0,
+        "r_eq": 0.24999999999999994,
+        "primary": "cloud",
+        "light_loss": 0.021141719358587885,
+        "moon_loss": 0.0,
+        "haze_loss": 0.0
+      },
+      {
+        "name": "haze, natural 1.2",
+        "natural": 1.2,
+        "cloud": 0.1,
+        "r_art": 0.1,
+        "r_eff": 0.1,
+        "aerosol_loss": 0.597135,
+        "r_eq": 0.29999999999999993,
+        "primary": "haze",
+        "light_loss": 0.04166680296099656,
+        "moon_loss": 0.0,
+        "haze_loss": 0.597135
+      }
+    ]
   }
 }
