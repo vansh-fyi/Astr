@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: "14.1"
 current_phase_name: Natural sky and aurora chance
-current_plan: 18
+current_plan: 19
 status: executing
-stopped_at: Completed 14.1-17-PLAN.md
-last_updated: "2026-12-12T16:17:45.159Z"
+stopped_at: Completed 14.1-18-PLAN.md
+last_updated: "2026-12-12T16:27:41.491Z"
 last_activity: 2026-12-12
 last_activity_desc: Phase 14.1 execution resumed (wave continue)
-state_head: 1228d74be6f548069fe979d0c44843ee89de0794
+state_head: ab39890ed822b6e5cce7d06682090f172da88861
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 103
-  completed_plans: 102
+  completed_plans: 103
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 ## Current Position
 
-Current Plan: 18
+Current Plan: 19
 Total Plans in Phase: 19
 Phase: 14.1 (Natural sky and aurora chance) — EXECUTING
-Plan: 18 of 19
+Plan: 19 of 19
 Status: Ready to execute
 Last activity: 2026-12-12 — Phase 14.1 execution resumed (wave continue)
 Next step: Execute 14.1-12-PLAN.md.
@@ -150,6 +150,7 @@ Next step: Execute 14.1-12-PLAN.md.
 | Phase 14.1 P15 | 25 min | 2 tasks | 4 files |
 | Phase 14.1 P16 | 61 min | 2 tasks | 5 files |
 | Phase 14.1 P17 | 12 min | 3 tasks | 3 files |
+| Phase 14.1 P18 | 35min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -313,6 +314,8 @@ Recent decisions affecting current work:
 - [Phase 14.1]: 14.1-16: Set B per-stratum target shrank 40 to 37 (units 1,570 to 1,469) because the preregistered floor N=38 still passed the 1,500-unit cap; run used 4,182 of 4,500 location units with no failed request
 - [Phase 14.1]: 14.1-17: the preregistered verdict check passed the paired comparison, so no natural term was switched off (adoption.switchOff empty); the Set A absolute-bias gate failed at 0.491 mag against 0.30 and is published as a measured limit, not tuned
 - [Phase 14.1]: 14.1-17: verdict-check.json records codeCommit rather than the git HEAD so that --check stays byte-identical after the results commit
+- [Phase 14.1]: 14.1-18: the failed Set A absolute-bias gate (0.491 mag against at most 0.30) is published as failed and a measured limit in the report, the synthesis and the website; no term switched off
+- [Phase 14.1]: 14.1-18: the verdict result lives as a section of the sky-brightness page (no new route); OQ10 free-tier licence flagged for the owner, not solved
 
 ### Pending Todos
 
@@ -359,8 +362,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-12T16:17:45.025Z
-Stopped at: Completed 14.1-17-PLAN.md
+Last session: 2026-12-12T16:27:41.379Z
+Stopped at: Completed 14.1-18-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
