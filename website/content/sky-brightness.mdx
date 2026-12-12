@@ -191,7 +191,7 @@ Otherwise the fallback changes the sky by less than the model can resolve, and i
 
 **Status.** The airglow term is implemented in the Python, Dart and TypeScript reference implementations and held to their shared vectors. In the app, the Dart code reads the NOAA flux, caches it, falls back to the bundled predicted table and then to the reference, and feeds the live verdict; the excerpts under [Implementation](#implementation) show those types and the table builder. That plumbing exists in Dart only, since it is app wiring and not part of the sky formulas, so the shared vectors do not cover it.
 
-**What the evidence is.** Nothing in this section is validated against the sky. The adopted term rests on two published references and on the regression vectors that the Python, Dart and TypeScript implementations share, which show that the three agree and not that the model matches the sky. Astr's ground data cannot resolve the natural terms below about 0.3 mag of limiting magnitude, so the end-to-end check planned for this model can only test that the term does not make the agreement worse. That check is not done.
+**What the evidence is.** Nothing in this section is validated against the sky. The adopted term rests on two published references and on the regression vectors that the Python, Dart and TypeScript implementations share, which show that the three agree and not that the model matches the sky. Astr's ground data cannot resolve the natural terms below about 0.3 mag of limiting magnitude, so the end-to-end check of this model can only test that the term does not make the agreement worse. That check has been run and the term did not make the agreement worse (see [Validation plan](#validation)); it did not measure the term.
 
 **What it does not reach.** The forecast rating and the DARKNESS readout of the atmospherics sheet use the older scoring and do not include the natural term until the legacy readouts are replaced (Phase 19). The verdict's state, best window and limiting magnitude do include it, so the two can differ by a few tenths of a magnitude in the meantime.
 
@@ -242,9 +242,25 @@ A high full moon takes a pristine site to about the limiting magnitude of a zone
 <DocSection id="validation" title="Validation plan">
 
 1. **Moonlight.** Compare the effective sky brightness with Globe at Night and sky-meter network readings taken with the moon up (the data record date and time, so the moon can be computed), in dark and suburban strata. Report bias and error in mag/arcsec².
-2. **Limiting magnitude.** Compare the model's limiting magnitude with observers' reports for the same nights. The natural term cannot be resolved by this ground data below about 0.3 mag of limiting magnitude, so for it the planned end-to-end check only tests that the term does not make the agreement worse. Not done.
+2. **Limiting magnitude. Run, with one failed gate.** The model's limiting magnitude was compared with observers' reports for the same nights, in the preregistered end-to-end check below. The natural term cannot be resolved by this ground data below about 0.3 mag of limiting magnitude, so for it the check only tests that the term does not make the agreement worse.
 3. **Cloud.** Compare forecast cover with satellite cloud masks for the sampled nights.
 4. **Haze.** Compare the modelled limiting-magnitude loss and the moonlight response with observers' reports and sky-meter readings on hazy and clear nights with a measured optical depth. Not done.
+
+**The end-to-end check against Globe at Night.** The full model was run for each Globe at Night report with archived forecast weather, a CAMS aerosol optical depth, the solar flux and the live zone release's value at the place, and its limiting magnitude was compared with the observer's chart number. Set A is the frozen set of clear, moonless, dark reports, which isolates the zone, the aerosol and the natural sky. Set B is a seeded, stratified, capped sample of the raw reports, which keeps cloud and the Moon and is reported only, with no gate. The thresholds, the sets and the gates were committed before any data was acquired, and the commit is named in the first caption. The table is read from the committed results file; every figure in it is a result of that run, and none is typed on this page. The full report, with every band, cause, hemisphere and confusion matrix, is `docs/verdict_validation.md` in the repository, and the results file is `docs/data/verdict/verdict-check.json`.
+
+<VerdictCheckTable />
+
+**What the result says.** The gate on the absolute bias of Set A **failed**, and it is published as a measured limit of the model: the model predicts fainter limiting magnitudes than observers report, most in the brightest zone band. The gate was not relaxed and nothing was refitted to improve it. The gate on the share of reports within 1.0 mag and both paired comparisons passed. The paired comparison is the full model against the Phase 13 model without the natural term, so a pass means the airglow term does not make the agreement worse. It is not evidence that the term is right. No natural term was switched off, because the preregistered rule switches one off only when the paired comparison fails. Set B agrees far less well. The model's limiting magnitude is a clear-sky value (cloud acts on the state and the window, not on it) while Set B includes cloud, which fits the larger bias in the cloudier reports; but the bias is also large where the observer reported clear, and the check did not isolate the cause.
+
+**What the check cannot say.**
+
+- It cannot validate aurora. Aurora never enters the model under test, and the aurora chance is not tested here.
+- It cannot resolve natural-term effects below about 0.3 mag of limiting magnitude. The airglow term is supported by the references cited above and by the non-worsening result, not measured by this check.
+- It shows agreement and scatter, not the accuracy of any single night.
+- The inputs are archived forecasts, not observed weather. The cloud is an archived model forecast, the sensitivity run with ERA5 reanalysis cloud is reported in the results file, and the aerosol is CAMS through Open-Meteo's archive of forecasts.
+- The Globe at Night chart number is an integer, and taking chart number $n$ as a limiting magnitude of $n$ is an **unverified** assumption. Observers also differ from one another, which sets a floor on agreement; the three measures of it are in the results file.
+- The gates are assumptions committed in advance, and they are loose relative to the observer scatter. Passing one is not a statement of accuracy.
+- The check used Open-Meteo's non-commercial free tier for research, and nothing from it ships in the app. The app's own use of that tier in a store release is a pre-existing licensing question for the owner. It is flagged here and not solved.
 
 </DocSection>
 

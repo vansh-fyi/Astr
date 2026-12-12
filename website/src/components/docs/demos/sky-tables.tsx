@@ -700,3 +700,117 @@ export function AuroraChanceTable() {
     </div>
   );
 }
+
+type VerdictStat = {
+  n: number;
+  stations: number;
+  regions: number;
+  status?: string;
+  "within0.5": number | null;
+  "within1.0": number | null;
+  bias: number | null;
+  robustScatter: number | null;
+  rmse: number | null;
+};
+type VerdictGate = { n: number; passed: boolean; threshold: number; value: number; signedBias?: number };
+type VerdictSlice = { n: number; rmseBaseline: number; rmseFull: number; difference: number; threshold: number; failed: boolean };
+type VerdictCheck = {
+  preregistrationCommit: string;
+  provenance: { preregistrationCommit: string };
+  statistics: { A: VerdictStat; B: VerdictStat };
+  bands: {
+    A: { release: Record<string, VerdictStat>; measuredSqm: Record<string, VerdictStat>; notValidatedRule: { label: string; minStations: number; minRegions: number } };
+    B: { release: Record<string, VerdictStat> };
+  };
+  gates: { assumption: string; looseness: string; verdicts: Record<string, VerdictGate> };
+  adoption: { switchOff: string[]; adoptedTerms: string[] };
+  pairedComparison: { rows: number; slices: Record<string, VerdictSlice> };
+  exclusions: {
+    acquisition: {
+      setA: { reports: number; excluded: number; kept: number; byReason: Record<string, number> };
+      setB: { excluded: number; kept: number; byReason: Record<string, number> };
+    };
+  };
+};
+type VerdictPrereg = { gates: { setA: { maxAbsBias: number; minShareWithin1Mag: number } } };
+
+const vcount = (x: number): string => x.toLocaleString("en-GB");
+const vnum = (x: number | null, digits = 3): string => (x === null ? "n/a" : f(x, digits));
+const vsigned = (x: number | null): string => (x === null ? "n/a" : signed(x));
+const vsigned4 = (x: number): string => `${x >= 0 ? "+" : ""}${f(x, 4)}`;
+const vreasons = (byReason: Record<string, number>): string => {
+  const parts = Object.entries(byReason)
+    .filter(([, count]) => count > 0)
+    .map(([reason, count]) => `${reason} ${vcount(count)}`);
+  return parts.length > 0 ? parts.join(", ") : "none";
+};
+
+/**
+ * The preregistered end-to-end verdict check, read from the committed results file and the committed
+ * preregistration (both mirrored through the source manifest). It holds no number of its own: a gate is passed or
+ * failed as the file says, a band is labelled as the file says, and the build fails when the file does not add up.
+ */
+export function VerdictCheckTable() {
+  const r: VerdictCheck = JSON.parse(readSource("docs/data/verdict/verdict-check.json"));
+  const pre: VerdictPrereg = JSON.parse(readSource("docs/data/verdict/preregistration.json"));
+  const gv = r.gates.verdicts;
+  const bias = gv["setA.maxAbsBias"];
+  const share = gv["setA.minShareWithin1Mag"];
+  const pairedAll = gv["pairedComparison.overall"];
+  const pairedCause = gv["pairedComparison.causeNoneOrLight"];
+  if (!bias || !share || !pairedAll || !pairedCause) throw new Error("verdict-check.json: a preregistered gate verdict is missing");
+  if (r.provenance.preregistrationCommit !== r.preregistrationCommit) throw new Error("verdict-check.json: the two preregistration commits differ");
+  if (pre.gates.setA.maxAbsBias !== bias.threshold || pre.gates.setA.minShareWithin1Mag !== share.threshold)
+    throw new Error("verdict-check.json and preregistration.json disagree on the Set A gate thresholds");
+  if (bias.passed !== (bias.value <= bias.threshold) || share.passed !== (share.value >= share.threshold) || pairedAll.passed !== (pairedAll.value <= pairedAll.threshold) || pairedCause.passed !== (pairedCause.value <= pairedCause.threshold))
+    throw new Error("verdict-check.json: a gate verdict does not follow from its value and threshold");
+  const xa = r.exclusions.acquisition.setA;
+  const xb = r.exclusions.acquisition.setB;
+  if (xa.kept + xa.excluded !== xa.reports || r.statistics.A.n !== xa.kept) throw new Error("verdict-check.json: the Set A counts do not add up");
+  if (r.statistics.B.n !== xb.kept) throw new Error("verdict-check.json: the Set B count does not add up");
+  const rule = r.bands.A.notValidatedRule;
+  const verdict = (g: VerdictGate): string => (g.passed ? "passed" : "**failed**");
+  const failed = Object.entries(gv).filter(([, g]) => !g.passed).map(([name]) => name);
+  const label = (stat: VerdictStat): string => (stat.status === "validatable" ? "validatable" : `**${rule.label}**`);
+  const full = r.pairedComparison.slices.overall;
+  const cause = r.pairedComparison.slices.causeNoneOrLight;
+  if (!full || !cause) throw new Error("verdict-check.json: a paired comparison slice is missing");
+  const switchedOff = r.adoption.switchOff.length > 0 ? `Switched off: ${r.adoption.switchOff.join(", ")}.` : "No natural term was switched off, so there is no post-hoc re-run.";
+
+  const bandRows: string[][] = [];
+  const addBands = (set: string, basis: string, bands: Record<string, VerdictStat>) => {
+    for (const [band, stat] of Object.entries(bands))
+      bandRows.push([set, basis, band.replace("-", " to "), vcount(stat.n), vcount(stat.stations), vcount(stat.regions), vnum(stat["within1.0"]), vsigned(stat.bias), vnum(stat.rmse), label(stat)]);
+  };
+  addBands("A", "live release zone", r.bands.A.release);
+  addBands("A", "measured SQM", r.bands.A.measuredSqm);
+  addBands("B", "live release zone", r.bands.B.release);
+
+  const setRow = (name: string, s: VerdictStat): string[] => [name, vcount(s.n), vcount(s.stations), vcount(s.regions), vnum(s["within0.5"]), vnum(s["within1.0"]), vsigned(s.bias), vnum(s.robustScatter), vnum(s.rmse)];
+
+  return (
+    <>
+      <DocTable
+        head={["Set", "Reports", "Stations", "Regions", "Within 0.5 mag", "Within 1.0 mag", "Bias, mag", "Robust scatter, mag", "RMSE, mag"]}
+        rows={[setRow("A", r.statistics.A), setRow("B", r.statistics.B)]}
+        caption={`The error is the observer's chart number minus the model's limiting magnitude. Preregistration commit ${r.preregistrationCommit}. Excluded reports, counted by reason: Set A ${vcount(xa.excluded)} of ${vcount(xa.reports)} (${vreasons(xa.byReason)}), Set B ${vcount(xb.excluded)} (${vreasons(xb.byReason)}). The inputs are archived forecasts, not observed weather. The table shows agreement and scatter, not the accuracy of any single night, and the check cannot validate aurora. Data: docs/data/verdict/verdict-check.json.`}
+      />
+      <DocTable
+        head={["Set", "Basis", "Zones", "Reports", "Stations", "Regions", "Within 1.0 mag", "Bias, mag", "RMSE, mag", "Status"]}
+        rows={bandRows}
+        caption={`Band basis: the live release's zone at the place (implicit zone 1 included), never the legacy dataset's zone; Set A is also shown by the zone of its measured sky brightness. A band with fewer than ${rule.minStations} stations or ${rule.minRegions} regions is labelled ${rule.label}.`}
+      />
+      <DocTable
+        head={["Gate", "Rule", "Reports", "Value", "Threshold", "Result"]}
+        rows={[
+          ["`setA.minShareWithin1Mag`", "Set A, cause none or light: share within 1.0 mag, at least", vcount(share.n), vnum(share.value), vnum(share.threshold, 2), verdict(share)],
+          ["`setA.maxAbsBias`", "Set A, cause none or light: absolute bias, at most", vcount(bias.n), `${vnum(bias.value)} (signed ${vsigned(bias.signedBias ?? null)})`, vnum(bias.threshold, 2), verdict(bias)],
+          ["`pairedComparison.overall`", `RMSE of the full model ${vnum(full.rmseFull, 4)} minus the Phase 13 baseline ${vnum(full.rmseBaseline, 4)}, not above the margin`, vcount(pairedAll.n), vsigned4(pairedAll.value), vnum(pairedAll.threshold, 4), verdict(pairedAll)],
+          ["`pairedComparison.causeNoneOrLight`", `The same on cause none or light: ${vnum(cause.rmseFull, 4)} minus ${vnum(cause.rmseBaseline, 4)}`, vcount(pairedCause.n), vsigned4(pairedCause.value), vnum(pairedCause.threshold, 4), verdict(pairedCause)],
+          ["Set B", "Reported only, no gate", vcount(r.statistics.B.n), "", "", "not gated"],
+        ]}
+        caption={`${failed.length > 0 ? `Not met: ${failed.join(", ")}. A gate that is not met is published as a measured limit and was never changed afterwards.` : "Every preregistered gate was met."} ${switchedOff} ${r.gates.assumption}. ${r.gates.looseness}`}
+      />
+    </>
+  );
+}

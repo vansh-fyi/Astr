@@ -14,6 +14,8 @@
     "scripts/astr_aurora.py",
     "scripts/build_solar_cycle_table.py",
     "docs/data/natural/natural-term-decisions.json",
+    "docs/data/verdict/verdict-check.json",
+    "docs/data/verdict/preregistration.json",
     "docs/data/aurora/kp-latitude-reference.json",
     "scripts/apply_skyglow.py",
     "scripts/generate_zones_vnl.py",
