@@ -1,6 +1,6 @@
 # Astr Sky Synthesis: Specification
 
-**Version:** 1.2 (draft for owner review; Phase 14.1 in progress)
+**Version:** 1.2 (draft for owner review; Phase 14.1)
 **Status:** The method and the moonlight model are settled. The threshold values marked **(proposal)** are
 starting points to tune. Decisions D1 (zone ladder) and D2 (hero shows the best window plus a "right now" chip)
 are applied.
@@ -57,7 +57,7 @@ touched, and the average natural sky is already inside the convention, so adding
 would count it twice (decisions D-18 and D-20). By construction `n` averages 1.0 over the reference ensemble, and
 `n = 1` reproduces every earlier result bit for bit.
 
-    n         = max(0.5, 1 + δ_airglow + …)
+    n         = max(0.5, 1 + δ_airglow)
     δ_airglow = 10^(0.4 γ (F30 - F_REF)) - 1
 
 | Symbol | Meaning | Value |
@@ -67,8 +67,26 @@ would count it twice (decisions D-18 and D-20). By construction `n` averages 1.0
 | `γ` | airglow slope in mag per sfu | 0.0028 **(unverified)**, plus or minus 40 percent |
 | `δ_airglow` | the airglow deviation from the convention | 0 at `F_REF`, so `n` is exactly 1.0 there |
 
-The airglow term is the only one decided here so far. The zodiacal light and starlight terms are decided in this
-phase, see `docs/data/natural/natural-term-decisions.json`; nothing is claimed about their outcome in this section.
+**The model is airglow only.** The solar-cycle airglow is the one natural term the evidence adopts. The zodiacal
+light and the integrated starlight were evaluated and are dropped under D-21 (see "Terms evaluated in Phase 14.1"
+below): the table they need (Leinert et al. 1998, A&A Suppl. 127, 1, doi:10.1051/aas:1998105) could not be obtained
+lawfully, and a table is never digitised, typed from memory or replaced by a stand-in. The attempt log and the
+outcome (both tables unavailable) are in `docs/data/natural/leinert-source.json`. Neither term is in `n`, in the
+state ladder or in any result. If the owner places a lawful copy of the tables in the repository, the evidence step
+can be re-run and the decision revisited; until then nothing in this document or in the app depends on them.
+
+**Inputs.** The airglow term needs one input, `F30` (see "Solar flux input" below). It needs no place and no time
+geometry, so the natural term is the same for every place on the night. **Unavailable input.** A flux that is
+missing, too old, malformed or past the bundled table is never zero: the term uses `F_REF`, so `n` is exactly 1.0,
+and the result records the provenance `reference` (or `estimated`, see below).
+
+**Reference ensemble.** `n` is a deviation from the convention, so its mean over the reference ensemble is 1.0 by
+construction. The ensemble, as committed in `docs/data/natural/natural-term-evidence.json`, is: latitude within 65
+degrees, the Sun at or below -18 degrees, weighted by the cosine of latitude (equal area), one year, and
+`F = F_REF`. For airglow `δ_airglow` is 0 at `F_REF`, so the ensemble mean of `n` is exactly 1.0 without any
+recorded constant. The two ensemble means that a table-based term would have needed, `Z_MEAN` and `I_MEAN`, are
+**not recorded** (null, with the reason "no lawful table (D-21)"), and the S10(V) zero point 27.78 used by the table
+path of the evidence script is **unverified** and affects no shipped result.
 
 - **The 30-day mean is the input** because Patat 2008 (A&A 481, 575) found the trailing mean of the 10.7 cm flux
   correlates best with the airglow brightness. A single day's flux is not used.
@@ -79,10 +97,12 @@ phase, see `docs/data/natural/natural-term-decisions.json`; nothing is claimed a
   TypeScript, `gammaMagPerSfu` and `fRef` in Dart), asserted by the shared vectors, so they can be changed in one
   place.
 - **The sensitivity is real.** The smallest sky change worth acting on is 0.13 mag, the measured between-night
-  scatter of 0.1304 mag (`docs/data/zones/preregistration.json`). At Patat's slope the airglow term stays below it
-  over the months of the last two decades (the 90th percentile of the monthly deviation was about 0.10 mag); at the
-  central and upper slopes it is above it (about 0.17 and 0.26 mag). Those percentiles were computed in the
-  Phase 14.1 research from NOAA's monthly flux file and were not re-run for this section.
+  scatter of 0.1304 mag (`docs/data/zones/preregistration.json`); 0.13 mag is a **proposal** that uses that scatter
+  as a proxy for what the model can resolve (**unverified** as a proxy). The 90th percentile of the absolute airglow
+  deviation, from NOAA's monthly flux (`docs/data/natural/natural-term-evidence.json`), is 0.161 mag over the 49
+  predicted months 2026-12 to 2030-12 and 0.168 mag over the 266 observed months 2004-10 to 2026-11 at the central
+  slope; at Patat's slope 0.0017 it is 0.098 and 0.102 mag (below the resolution) and at Noll's slope 0.0044 it is
+  0.253 and 0.264 mag. The term is therefore adopted at the central and upper slopes and would not be at Patat's.
 - **A missing flux is the reference, never zero flux.** With no value `n` is exactly 1.0, the same as the model
   without the term, and the result must say that the natural term was not measured.
 - **Floor.** `n` never falls below 0.5 (proposal), so no input can make the sky better than half the convention.
@@ -94,11 +114,83 @@ phase, see `docs/data/natural/natural-term-decisions.json`; nothing is claimed a
   use the legacy qualitative service, not this model. The forecast rating and the DARKNESS value stay on the legacy
   service, so the natural term cannot reach them until Phase 19, and nothing legacy is patched here. The Home
   verdict and the Atmospherics reading can therefore differ by a few tenths of a magnitude in the meantime.
+- **No new readout.** The natural term is folded into the verdict. The sheet's MPSAS value and its bars are the
+  zone's and are unchanged by it, and no natural-sky readout or pill is added (D-35).
+
+### Terms evaluated in Phase 14.1
+
+Every candidate natural term was held to one rule, committed before the evidence was computed and stored verbatim in
+`docs/data/natural/natural-term-decisions.json`: **adopt a term when (a) a peer-reviewed reference gives its form and
+size, (b) the 90th percentile of its absolute SQM deviation over the app's domain (latitude -70 to 70, every
+astronomically dark hour, 2026 to 2030, measured from the model's own reference mean) is at least 0.13 mag, and (c) it
+can be held to shared vectors in three languages; otherwise document it and leave it out (D-21).** The table below is
+generated from that file, not typed from memory: the decision, the reason and the citation are the file's own words.
+
+| Term | Decision | Reason | Citation |
+|---|---|---|---|
+| `airglowSolarCycle` | **adopt** | R1(b): the 90th percentile of the absolute SQM deviation is 0.161 mag at the central slope 0.0028 mag/sfu over the predicted months 2026-12 to 2030-12 and 0.168 mag over the observed months 2004-10 to 2026-11, against a resolution of 0.13 mag. Sensitivity: at 0.0017 mag/sfu (Patat) it is 0.098 (predicted) and 0.102 (observed), which is below the resolution; at 0.0044 mag/sfu (Noll) it is 0.253 and 0.264. R1(a): Patat 2008 and Noll 2012 give the form and size. R1(c): held to shared vectors in three languages by plan 14.1-01. The slope is the stated sensitivity of this term, not a fitted value. | Patat 2008, A&A 481, 575 (arXiv:0801.2270) Table 4 and section 4.1: V full-cycle excursion 0.30 mag over 80 to 240 sfu (0.0017 mag/sfu), 30-day mean flux correlates best; Noll et al. 2012, A&A 543, A92 (arXiv:1205.2003) Table 5 and section 4.3.2: model V 22.0, 21.8, 21.6 mag at 90, 130, 180 sfu (0.0044 mag/sfu), reference flux 129 sfu. Central slope 0.0028 mag/sfu is a proposal between them (RESEARCH A3, unverified). |
+| `zodiacal` | **drop** | no lawful table (D-21): the Leinert et al. 1998 table could not be obtained lawfully (docs/data/natural/leinert-source.json), and a table is never digitised, typed from memory or replaced by a stand-in, so the term is left out and the model ships airglow only. | Leinert et al. 1998, A&A Suppl. 127, 1, doi:10.1051/aas:1998105 (form: brightness against ecliptic latitude and helioecliptic longitude); size: 27.5% of mean zenith V flux at 40N, larger near the Equator (Masana et al. 2021, MNRAS 501, 5443, Table 4 and section 8.2); about 50% of the moonless V sky at Paranal, 1 sigma variation about 0.1 mag (Noll et al. 2012, sections 3.3 and 5.2). |
+| `starlight` | **drop** | no lawful table (D-21): the Leinert et al. 1998 table could not be obtained lawfully (docs/data/natural/leinert-source.json), and a table is never digitised, typed from memory or replaced by a stand-in, so the term is left out and the model ships airglow only. | Leinert et al. 1998, A&A Suppl. 127, 1 (integrated starlight, Pioneer based); size: up to 1 mag at the zenith near the Galactic centre, about 0.4 mag elsewhere in the plane, negligible for \|b\| >= 40 deg (Alarcon et al. 2021, ApJ, arXiv:2105.01066, section 3.2.3); 21.7% + 2.9% of mean zenith flux at 40N (Masana et al. 2021, Table 4). |
+| `airglowSeasonal` | **drop** | Sites disagree on the semiannual oscillation and its amplitude of about 0.1 mag is below the 0.13 mag resolution. Documented as a limit of 0.1 mag. | Patat 2008, section 5 (semiannual oscillation, maxima Apr-May and Oct); Alarcon et al. 2021, section 5.3 (0.1 mag amplitude, brightening near the equinoxes); Benn and Ellison 1998 as quoted by Patat 2008 section 5 (dark-of-moon sky does not vary significantly, 0.1 mag or less, with season at La Palma). |
+| `airglowLatitude` | **drop** | Not quantified in any source read, so no form and size exist (R1(a) is not met). Documented. | Noll et al. 2012, section 5.2, citing Davis and Smith 1965 (continuum depends significantly on geographic latitude); Masana et al. 2021, section 6 (geomagnetic latitude for the [OI] 630 nm line); no formula read. |
+| `airglowNightDecay` | **drop** | No evidence for a systematic darkening in the first hours of the night (the Walker effect); the reported decay is compatible with insufficient zodiacal subtraction. | Alarcon et al. 2021, section 6 (no evidence for systematic darkening during the first hours of the night, compatible with insufficient zodiacal subtraction). |
+| `airglowShortTerm` | **not-modelled** | Variability of up to 20% in tens of minutes and 10 to 50% over a night cannot be predicted from place and time. It is reported as irreducible scatter of about 0.13 to 0.14 mag, which sets the floor of any verdict agreement. | Alarcon et al. 2021, section 3.3.1 (up to 20% in tens of minutes); Krisciunas et al. 2007, section 4 (10 to 50% on a night). |
+| `aodDependenceDiffuse` | **omit** | A constant extinction factor cancels in the normalisation and no AOD dependence of the diffuse terms is added in this version. Stated as a limit. | Noll et al. 2012, section 3.3 (zodiacal light has an effective extinction factor f_ext of at most about 0.75, so it is attenuated less than a star). |
+| `auroraBrightening` | **drop** | No cited relation between Kp or auroral power and zenith V brightness was found and aurora is storm-driven, not smooth in place and time. No size is claimed. Aurora never changes the verdict (D-34); the limit is tagged in the text. | No cited relation between Kp or auroral power and zenith V brightness was found (RESEARCH, Aurora and the natural term, Q4); D-24 and D-34 keep aurora out of the verdict. |
+
+Nothing in the table is validated against the sky. The evidence for the one adopted term is the cited references and
+the regression vectors shared by the three implementations; the sizes of the dropped terms are the cited authors'
+figures and no number of Astr's own was computed for them (**unverified** here).
+
+**No aurora term enters the sky model.** Aurora never changes the verdict (D-34). The only aurora wording in this
+document is the dropped-term row above and its tagged limit, which the decisions file stores as: "At geomagnetic
+latitudes where aurora is possible the natural sky can be brighter than modelled during auroral activity; this is not
+modelled."
+
+### Solar flux input
+
+The airglow term needs a trailing 30-day mean of the 10.7 cm solar flux that is never missing and never silent
+(decision D-22). The runtime side (cache, box, provenance, tests) is in
+[runtime-contracts.md](runtime-contracts.md#solar-flux-input-phase-141). This section is the rule set. The refresh
+interval, the age limits, the validation bounds and the 12-month table rule are **proposals**, not measurements; the
+flux source, cache and bundled table are specified here and are built in later plans of this phase.
+
+| Rule | Value | Basis |
+|---|---|---|
+| Product | NOAA SWPC `products/10cm-flux-30-day.json`, 30 daily values (about 1.4 KB), read directly from `services.swpc.noaa.gov`, never through the Worker | Smallest product that carries a trailing window; Patat 2008 §4.1 found the 30-day mean correlates better than the previous day's flux |
+| Input | the mean of the 30 values, `F30` | |
+| Refresh due | 24 hours after the last success **(proposal)** | Flux is a daily product and the monthly mean moves by a median 3.9 sfu per month |
+| Too old | 30 days **(proposal)**: an older cached value is not used and the bundled table is | Month to month, the monthly mean F10.7 changed by a median 3.9, 90th percentile 18.5, 95th percentile about 22.7 and at most 48.9 sfu over 266 months (2004 to 2026; 22.6 by linear interpolation of the same file). 22.7 sfu is 0.063 mag at the central slope, half the 0.13 mag resolution |
+| Shape validation | an array of 20 to 40 objects; `time_tag` a naive UTC stamp, strictly increasing; `flux` finite and within 50 to 400; newest stamp within 3 days of the fetch; body at most 64 KB. Anything else is rejected, the previous good value is kept or the fallback is used, and nothing is zero-filled | NOAA changed the shape of this very file on 2026-03-31 (SCN 26-21), so a parser must fail loudly and not guess |
+| Bundled table | `assets/data/solar_cycle_predicted.json`, built from NOAA's predicted solar cycle at release time; the build refuses a table whose last month is less than 12 months after the release date | NOAA's file ends 2030-12 today, 49 months ahead |
+| Beyond the table | the airglow term uses `F_REF` (`δ_airglow = 0`) and the result counts as estimated | A missing month is never zero flux |
+
+Accuracy of the fallback: the predicted monthly flux minus the observed one for 2026-06 to 2026-11 was -10.1, -10.5,
++7.1, +16.7, +12.7 and +10.8 sfu, which is at most 0.047 mag at the central slope and 0.073 mag at the upper slope,
+below the 0.13 mag resolution. The bundled table is a **refresh at each app release** (a release step that the build
+enforces), not an in-app refresh.
+
+**Provenance.** The flux that reaches the model is one of three: `live` (a usable cached 30-day mean), `estimated`
+(the bundled table's value for the month) or `reference` (`F_REF`, counted as estimated). A flux is never missing.
+
+**When "estimated" is shown (D-36).** The estimated label is disclosed to the user only when the value came from the
+bundled table or the reference **and** the airglow term's own size, in magnitudes, is at least the resolution:
+
+    |γ (F - F_REF)| ≥ 0.13 mag     (F ≤ 82.6 sfu or F ≥ 175.4 sfu at γ = 0.0028 and F_REF = 129)
+
+The two bounds are `129 ∓ 0.13 / 0.0028`, that is 82.57 and 175.43. A flux from the live source is never disclosed as
+estimated, and at the reference the term is 0 so it is never shown. The rule is in magnitude space because the
+resolution is a magnitude. The natural-unit form quoted in the research, `|10^(0.4 γ (F - F_REF)) - 1| ≥ 0.128` with
+`F ≤ 83` or `F ≥ 175`, is a rounded approximation of this rule and is replaced by it. The 0.13 mag value is a
+**proposal** (see the sensitivity bullet above). When the label is not disclosed the fallback is still recorded in the
+result's provenance and in these documents. The label joins the existing note on the verdict's inputs; no new pill or
+readout is added (D-35). For scale, a flux of 110 sfu shifts the sky by 0.053 mag, which is silent.
 
 ## 3. Inputs per hour
 
 | Input | Source | Used for |
 |---|---|---|
+| 30-day solar flux `F30` | NOAA SWPC 10.7 cm flux, or the bundled predicted table, or `F_REF` (provenance `live`, `estimated` or `reference`) | the natural term `n` (§2), one value for the night |
 | Sun altitude | ephemeris | `dark` = at or below -18° |
 | Moon altitude, azimuth, illuminated fraction | ephemeris | `b_moon` |
 | Total cloud cover | forecast (Open-Meteo `cloud_cover`) | cloud fraction `c` = percent / 100 |
@@ -143,7 +235,8 @@ object's visibility graph it is the **object's direction**, with `ρ` from `angu
 the moon and the object.
 
 **Caveats.** The fit is in the V band while an SQM meter is broader. It ignores moonlight reflected from
-clouds, airglow variation, the zodiacal light, and the sky's dependence on the observer's altitude.
+clouds and the sky's dependence on the observer's altitude. The model around it carries the solar-cycle airglow only
+(§2); the other airglow variations and the zodiacal light are not modelled (§13).
 
 ## 5. Extinction and aerosols
 
@@ -420,6 +513,29 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
 - A missing AOD is computed on the default and disclosed as a partial verdict; whether the disclosure is shown while
   the first forecast for a place is still loading is a presentation choice, not settled here.
 - US AQI is shown for information and is not used in the calculation.
+- **Airglow slope (Phase 14.1).** The term is sensitive to the slope `γ`. Patat's 0.0017 mag per sfu gives a 90th
+  percentile deviation of about 0.10 mag, below the 0.13 mag resolution; the central 0.0028 and Noll's 0.0044 give
+  0.16 to 0.17 and 0.25 to 0.26 mag, above it (§2). `γ = 0.0028`, `F_REF = 129` sfu and the 0.13 mag resolution used
+  as a proxy for what the model can resolve are **unverified** proposals, and the airglow term is the model's only
+  natural term.
+- **Dropped terms.** The zodiacal light (27.5 percent of the mean zenith V flux at 40 degrees north, more near the
+  equator, Masana et al. 2021) and the integrated starlight (up to 1 mag at the zenith near the Galactic centre, about
+  0.4 mag elsewhere in the Milky Way's plane, negligible beyond 40 degrees of Galactic latitude, Alarcon et al. 2021)
+  are real and are **not modelled**, because the table they need could not be obtained lawfully (D-21). The
+  semiannual airglow oscillation (about 0.1 mag, sites disagree), the geographic-latitude dependence of the airglow
+  (not quantified in any source read), the first-hours-of-night decay (no evidence) and a dependence of the diffuse
+  terms on aerosol optical depth are not modelled either. The natural sky therefore stays the convention's average
+  everywhere, apart from the solar-cycle term.
+- **Irreducible scatter.** Airglow varies by up to 20 percent in tens of minutes and 10 to 50 percent over a night
+  (Alarcon et al. 2021; Krisciunas et al. 2007), which is 0.13 to 0.14 mag of scatter that no place-and-time model can
+  predict. It sets the floor of any agreement between a verdict and a measurement.
+- **Aurora.** At geomagnetic latitudes where aurora is possible the natural sky can be brighter than modelled during
+  auroral activity; this is not modelled.
+- **Unverified assumptions.** The S10(V) zero point 27.78 and the reference-ensemble definition (§2) belong to the
+  evidence step and are **unverified**; no shipped result depends on the zero point.
+- **Legacy readouts.** The forecast rating (`ForecastLogic.calculateStarRating`) and the Atmospherics DARKNESS value
+  use the legacy qualitative service and do not receive the natural term until Phase 19. No legacy code is changed in
+  Phase 14.1.
 
 ## 14. Validation plan (proposal)
 
@@ -432,6 +548,12 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
 4. **Cloud.** Compare forecast cover with satellite cloud masks for the sampled nights.
 5. **Haze.** Compare the modelled limiting-magnitude loss and the moonlight response with observers' reports and
    sky-meter readings on hazy and clear nights with a measured AOD. **Not done.**
+6. **Natural terms.** Astr's ground data cannot resolve the natural terms below about 0.3 mag of limiting magnitude,
+   while the airglow term is 0.10 to 0.26 mag of sky brightness at its 90th percentile (§2). They are therefore checked
+   by the cited references (Patat 2008, Noll 2012), by the regression vectors shared by the three implementations, and
+   by a non-worsening test in the end-to-end check of the whole sky model, which compares the verdict with and without
+   the natural term against Astr's ground readings and requires that the term does not make the agreement worse
+   (D-28). **Not done**; the end-to-end check is a later plan of this phase and fills this item.
 
 **Evidence in hand for the aerosol model (Phase 13).**
 
@@ -447,14 +569,39 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
 - **Not part of this phase:** measured sky data (SQM or station readings). The haze response, the 0.05 reference and
   the 0.5 tested range remain unvalidated by observation.
 
+**Evidence in hand for the natural sky (Phase 14.1).**
+
+- **R1 evidence, `docs/data/natural/natural-term-evidence.json`.** The 90th percentile of the absolute airglow
+  deviation over 266 observed months (2004-10 to 2026-11) and 49 predicted months (2026-12 to 2030-12) of NOAA's
+  monthly flux, at three slopes, with the median and the flux percentiles, reproduced byte for byte by
+  `python3 scripts/natural_term_evidence.py --check`. It shows the size of the term, not that the term is right.
+- **Decisions, `docs/data/natural/natural-term-decisions.json`.** One adopt or drop decision per candidate term
+  under the rule of §2, the enable flags (airglow on, zodiacal light and starlight off) and the outcome of the
+  Leinert 1998 search (`docs/data/natural/leinert-source.json`, both tables unavailable).
+- **Regression vectors.** `natural_constants`, `natural_airglow`, `natural_hours` and `natural_why`, shared by
+  Python, Dart and the website's TypeScript port. They show the implementations agree, not that the model matches the
+  sky.
+- **Not done:** any comparison with measured sky data for the natural term, and a check of `γ`, `F_REF` or the
+  0.13 mag resolution against an independent measurement.
+
 ## 15. Changelog
 
-- **1.2 (Phase 14.1 in progress):** Natural sky (§2). The constant `1` becomes the natural term `n`, a deviation
-  from the 22.0 mag/arcsec² convention that is exactly 1.0 when nothing is known. First term: the solar-cycle
-  airglow, `δ_airglow = 10^(0.4 γ (F30 - F_REF)) - 1` with `γ = 0.0028` mag per sfu and `F_REF = 129` sfu, both
-  unverified proposals between Patat 2008 and Noll 2012. `r_eq` carries `n - 1`. Omitting the term leaves every earlier
-  vector bit-identical. New vector keys: `natural_constants`, `natural_airglow`, `natural_hours`, `natural_why`. The
-  forecast rating and the DARKNESS readout stay on the legacy service until Phase 19.
+- **1.2 (Phase 14.1, 2026-12-12):** Natural sky (§2). The constant `1` becomes the natural term `n`, a deviation
+  from the 22.0 mag/arcsec² convention that is exactly 1.0 when nothing is known, so `total = n + r + b_moon` and
+  every earlier result is unchanged when the term is omitted. The one adopted term is the solar-cycle airglow,
+  `δ_airglow = 10^(0.4 γ (F30 - F_REF)) - 1` with `γ = 0.0028` mag per sfu and `F_REF = 129` sfu, both unverified
+  proposals between Patat 2008 and Noll 2012. The zodiacal light and the integrated starlight were evaluated and are
+  dropped under D-21 because the Leinert 1998 tables could not be obtained lawfully; the model is airglow only. Every
+  other candidate term is documented in "Terms evaluated in Phase 14.1" (§2), where the decision, reason and
+  citation come from `docs/data/natural/natural-term-decisions.json`. `r_eq` carries `n - 1`. The zone, its dataset
+  and `r` are unchanged. New section "Solar flux input" (§2): NOAA's 30-day 10.7 cm flux, refreshed after 24 hours,
+  too old at 30 days, strictly validated, with a bundled predicted table as the fallback and the provenance `live`,
+  `estimated` or `reference`; the "estimated" disclosure rule is `|γ (F - F_REF)| ≥ 0.13` mag. New vector keys:
+  `natural_constants`, `natural_airglow`, `natural_hours`, `natural_why`. The forecast rating and the DARKNESS
+  readout stay on the legacy service until Phase 19. The verdict key model string is `sky-verdict-5`. **Documentation
+  correction:** the 1.1 entry names `sky-verdict-3`, but the key in the code at that time was `sky-verdict-4`
+  (`lib/features/dashboard/presentation/providers/sky_verdict_provider.dart`); 1.1 is left as written and this entry
+  records the right history.
 
 - **1.1 (2026-12-08):** Aerosol model (§5). AOD at 550 nm from the CAMS forecast enters moonlight through the real
   `k_V` and the stars through a limiting-magnitude loss of `1.0857 max(AOD - 0.05, 0)`; `SQM_eff` is never dimmed;

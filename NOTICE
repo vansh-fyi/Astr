@@ -84,6 +84,20 @@ Air quality data
   The exact Copernicus attribution wording for these products is a proposal, not a verified sentence; it is to
   be re-verified at release (SHIP-02), and no further claim about it is made here.
 
+Solar flux data (Phase 14.1)
+  The solar-cycle airglow term of the natural sky uses the trailing 30-day mean of the 10.7 cm solar radio flux
+  (F10.7) from the NOAA Space Weather Prediction Center, read directly by the app from
+  https://services.swpc.noaa.gov/products/10cm-flux-30-day.json, and a predicted monthly flux table built from
+  https://services.swpc.noaa.gov/json/solar-cycle/predicted-solar-cycle.json and bundled with each release
+  (assets/data/solar_cycle_predicted.json, which records the source and its SHA-256). NOAA data on government
+  servers is public domain (owner decision D-25, terms checked 2026-12-09). NOAA asks for attribution and forbids
+  implying NOAA endorsement or affiliation and presenting modified data as original NOAA data: the natural sky is
+  Astr's own estimate based on NOAA SWPC data, it is not a NOAA product and NOAA does not endorse it.
+  The flux series is the 10.7 cm flux measured at Penticton, Canada (see the Penticton entry above, Open Government
+  Licence - Canada, which is recorded for the Space Weather Canada file used in zone calibration and is not claimed
+  here for NOAA's copy). Whether NOAA's 30-day product carries the observed or the adjusted Penticton value is not
+  verified.
+
 H3 geospatial indexing
   Uber H3, Apache-2.0, through the h3_flutter package. https://h3geo.org/
 
