@@ -182,7 +182,10 @@ void main() {
       expect(hazy.cause!.hazeLoss, closeTo(AstrSkyModel.aerosolLossMag(0.60), 1e-9));
       expect(hazy.cause!.hazeLoss, greaterThanOrEqualTo(AstrSkyModel.lossNoticeableMag));
       expect(hazy.cause!.moonLoss, 0);
-      expect(hazy.cause!.lightLoss, 0);
+      // A zone ratio of 0 is a calibrated artificial ratio of G - 1 = 0.331 (2026-12-13), so the light loss is the
+      // limiting-magnitude step from the natural sky to 22.0 - 2.5 log10(G) (Python why(): 0.14579490330785738).
+      // It is below the 0.25 mag naming threshold, so the cause stays haze.
+      expect(hazy.cause!.lightLoss, closeTo(0.14579490330785738, 1e-9));
       expect(hazy.now, hazy.state, reason: 'the right-now chip uses the same transparency-equivalent ratio');
       expect(hazy.aerosolDefaultedHours, 0);
     });
@@ -248,14 +251,20 @@ void main() {
       expect(at(0.60).state, SkyState.starrySkies);
     });
 
-    test('moon up at 20 degrees: a modest haze takes the state from planets to few stars', () {
-      expect(at(0.05, moon: 20, illumination: 1).state, SkyState.planetsVisible);
-      expect(at(0.15, moon: 20, illumination: 1).state, SkyState.fewStars);
+    test('moon up at 15 degrees: a modest haze takes the state from planets to few stars', () {
+      // The Moon altitude was 20 degrees before the calibration (2026-12-13). At 20 degrees the calibrated night
+      // reads Few stars already at AOD 0.05 (Python reference), so the step is at 15 degrees: Planets visible at
+      // AOD 0.05 and Few stars at AOD 0.15.
+      expect(at(0.05, moon: 15, illumination: 1).state, SkyState.planetsVisible);
+      expect(at(0.15, moon: 15, illumination: 1).state, SkyState.fewStars);
     });
 
     test('a bright high moon: the clear night keeps its window and hazy hours remove it', () {
-      final SkyVerdict clear = at(0.05, moon: 60, illumination: 1);
-      final SkyVerdict hazy = at(0.15, moon: 60, illumination: 1);
+      // The Moon altitude was 60 degrees before the calibration (2026-12-13). At 60 degrees the calibrated clear
+      // night has no window either (Python reference: reported nelm below 3.5 on every hour), so the step is at
+      // 45 degrees: the window (2, 10) at AOD 0.05 and none at AOD 0.15.
+      final SkyVerdict clear = at(0.05, moon: 45, illumination: 1);
+      final SkyVerdict hazy = at(0.15, moon: 45, illumination: 1);
       expect(clear.windowStart, t0.add(const Duration(hours: 2)));
       expect(clear.windowEnd, t0.add(const Duration(hours: 10)));
       expect(hazy.windowStart, isNull);
@@ -265,8 +274,10 @@ void main() {
     });
 
     test('hazy hours near a high moon drop out of the window and shorten it', () {
-      // The Moon is up for the last two dark hours only.
-      double moonAt(int i) => i >= 8 ? 60 : -30;
+      // The Moon is up for the last two dark hours only. Its altitude was 60 degrees before the calibration
+      // (2026-12-13); at 60 degrees the clear night already loses those two hours (Python reference: window
+      // (2, 8)), so the altitude is 40 degrees: window (2, 10) at AOD 0.05 and (2, 8) at AOD 0.15.
+      double moonAt(int i) => i >= 8 ? 40 : -30;
       List<SkyHourInput> hours(double aod) => night(aod: aod, moonAt: moonAt);
       SkyVerdict v(double aod) => run(hours(aod), illumination: 1).$1!;
 
@@ -339,8 +350,11 @@ void main() {
   group('natural sky term', () {
     const double lat = 51.5;
     const double lon = -0.1;
-    // A Zone 1 night near the ladder edge: milkyWayVisible at the reference flux, worse at 200 sfu.
-    const double edgeRArt = 1.25;
+    // A Zone 1 night near the ladder edge: milkyWayVisible at the reference flux, worse at 200 sfu. The ratio was
+    // 1.25 before the calibration (2026-12-13), which now reads Starry sky at every flux (Python reference: night
+    // state starrySkies at 129 and 200 sfu). At 0.6 the calibrated night is milkyWayVisible at 129 sfu and
+    // starrySkies at 200 sfu.
+    const double edgeRArt = 0.6;
 
     SkyVerdict at({
       List<SkyHourInput>? hours,

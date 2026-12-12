@@ -28,16 +28,20 @@ class SkyHour {
   /// Cloud cover as a fraction, 0 to 1.
   final double cloud;
 
-  /// Artificial brightness over natural brightness.
+  /// The artificial ratio the six states are chosen from: `G (n + r) - n` with the calibration on
+  /// ([AstrSkyModel.calibratedRatios]), the raw zone ratio with it off.
   final double rArt;
 
-  /// Scattered moonlight over natural brightness.
+  /// The scattered-moonlight ratio the states are chosen from: `G b` with the calibration on, the raw
+  /// ratio with it off.
   final double bMoon;
 
-  /// Effective sky brightness in mag/arcsec².
+  /// Effective sky brightness in mag/arcsec², less the calibration SQM offset (applied once, to the raw ratios).
   final double sqm;
 
-  /// Naked-eye limiting magnitude: the limit for [sqm] less [aerosolLoss].
+  /// The REPORTED naked-eye limiting magnitude: the limit for [sqm] less [aerosolLoss], plus the calibration
+  /// chart offset ([AstrSkyModel.chartOffsetMag]). The usable cutoff and the star-count utility read this scale.
+  /// No state ratio does: see [rEq].
   final double nelm;
 
   final bool usable;
@@ -49,9 +53,11 @@ class SkyHour {
   final double aerosolLoss;
 
   /// Transparency-equivalent total ratio: what [rArt] plus [bMoon] would have to be for the sky to
-  /// give [nelm]. Exactly `rArt + bMoon` when [aerosolLoss] is 0. Bookkeeping so the zone ladder can
-  /// state the effect of haze on the stars. It is not light: [sqm] is never dimmed by extinction.
-  /// It also carries the natural deviation `natural - 1`, which is exactly 0 at the convention.
+  /// give the limiting magnitude before the chart offset. Exactly `rArt + bMoon` (the calibrated ratios)
+  /// when [aerosolLoss] is 0. Bookkeeping so the zone ladder can state the effect of haze on the stars.
+  /// It is not light: [sqm] is never dimmed by extinction. It also carries the natural deviation
+  /// `natural - 1`, which is exactly 0 at the convention. It never uses the chart offset, so no state
+  /// depends on it.
   final double rEq;
 
   /// The natural term of this hour: a deviation from the 22.0 mag/arcsec² convention (1.0 is the
@@ -110,6 +116,15 @@ class NightSky {
 /// Spec: `docs/astr_sky_synthesis.md`. Test vectors: `test/fixtures/astr_sky_model.vectors.json`.
 /// The Python reference (`scripts/astr_sky.py`) must give the same results.
 ///
+/// Calibration (2026-12-13), behind one switch, [calibrationEnabled]: two constants fixed in advance in
+/// `docs/data/verdict/offset-confirmation-prereg.json` are applied as a calibration to Globe at Night
+/// reports, not a physical explanation. The SQM offset is a brightness factor G on the TOTAL brightness:
+/// [sqmEffective] subtracts it once (callers pass raw ratios) and the ratios the six states are chosen
+/// from become `G (n + r) - n` and `G b` ([calibratedRatios]). The chart offset moves only the reported
+/// limiting magnitude, the usable cutoff and the star-count utility; it is never an input to a ratio or a
+/// state. State thresholds, zone edges, cloud thresholds and the stored zone are not changed. With the
+/// switch off every offset is 0 and G is 1, and the results are bit for bit the earlier ones.
+///
 /// Everything is in natural units: 1.0 is the natural zenith sky brightness (22.0 mag/arcsec²).
 abstract final class AstrSkyModel {
   static const double cloudUsableMax = 0.70;
@@ -163,6 +178,20 @@ abstract final class AstrSkyModel {
 
   /// Integrated starlight is dropped under D-21 for the same reason as [naturalEnableZodiacal].
   static const bool naturalEnableStarlight = false;
+
+  /// The calibration switch (2026-12-13). False makes every offset 0 and G 1, so the model is the
+  /// uncalibrated one exactly. Pinned to `docs/data/verdict/calibration-decisions.json` by the shared vectors.
+  static const bool calibrationEnabled = true;
+
+  /// SQM offset in mag/arcsec², subtracted from [sqmEffective]; a brightness factor [sqmBrightnessFactor]
+  /// on the total. Exactly the constant frozen in `docs/data/verdict/offset-confirmation-prereg.json`
+  /// (key `frozenConstants`). A calibration to observer reports, not a physical explanation.
+  static const double sqmOffsetMag = 0.3104864043054718;
+
+  /// Chart offset in magnitudes, added to the REPORTED limiting magnitude only: the readout, the usable
+  /// cutoff [nelmUsableMin] and the star-count utility. Never an input to a ratio or a state. Frozen
+  /// in `docs/data/verdict/offset-confirmation-prereg.json`.
+  static const double chartOffsetMag = -0.21063229299089667;
 
   static const double _rayleighKSeaLevel = 0.1057;
   static const double _ozoneK = 0.016;
@@ -251,11 +280,35 @@ abstract final class AstrSkyModel {
     return math.max(naturalMin, 1 + deltaAirglow(f30));
   }
 
-  /// Effective sky brightness in mag/arcsec²: natural + artificial + moon + twilight, in natural units.
-  /// [natural] is the natural term; 1 is the convention.
-  static double sqmEffective(double rArt, {double bMoon = 0, double bTwilight = 0, double natural = 1}) =>
+  /// G = 10^(0.4 * [sqmOffsetMag]): the SQM offset as a brightness factor on the total, exactly 1 when
+  /// the switch is off.
+  static double get sqmBrightnessFactor {
+    if (!calibrationEnabled) return 1;
+    return math.pow(10, 0.4 * sqmOffsetMag).toDouble();
+  }
+
+  /// The `(rArt, bMoon)` the six states are chosen from: `(G (n + r) - n, G b)`, unchanged when the
+  /// switch is off. [natural] is the natural term; 1 is the convention.
+  static (double, double) calibratedRatios(double rArt, double bMoon, {double natural = 1}) {
+    if (!calibrationEnabled) return (rArt, bMoon);
+    final double g = sqmBrightnessFactor;
+    return (g * (natural + rArt) - natural, g * bMoon);
+  }
+
+  /// Sky brightness of a total in natural units with no calibration offset: for ratios that are already
+  /// calibrated (see [why]).
+  static double _sqmWithoutOffset(double rArt, {double bMoon = 0, double bTwilight = 0, double natural = 1}) =>
       AstrZoneScale.referenceSqm -
       2.5 * _log10(natural + math.max(rArt, 0) + math.max(bMoon, 0) + math.max(bTwilight, 0));
+
+  /// Effective sky brightness in mag/arcsec²: natural + artificial + moon + twilight, in natural units,
+  /// less the calibration SQM offset (once). Callers pass RAW ratios. [natural] is the natural term; 1 is
+  /// the convention.
+  static double sqmEffective(double rArt, {double bMoon = 0, double bTwilight = 0, double natural = 1}) {
+    final double sqm = _sqmWithoutOffset(rArt, bMoon: bMoon, bTwilight: bTwilight, natural: natural);
+    if (!calibrationEnabled) return sqm;
+    return sqm - sqmOffsetMag;
+  }
 
   /// Limiting-magnitude loss at the zenith from aerosol above [aodReference]: `1.0857 * (AOD - ref)`,
   /// 0 at or below the reference. Only the excess is charged, because the zone scale and the
@@ -273,9 +326,14 @@ abstract final class AstrSkyModel {
   static double relativeStarCount(double nelm) =>
       math.pow(10, starCountSlope * (nelm - AstrZoneScale.nelmFromSqm(AstrZoneScale.referenceSqm))).toDouble();
 
-  /// Per-hour values. [cloud] is a fraction 0 to 1. [aerosolLoss] (from [aerosolLossMag]) is taken
-  /// off the limiting magnitude only; `sqm` stays the physical sky brightness. [natural] is the
+  /// Per-hour values from RAW ratios. [cloud] is a fraction 0 to 1. [aerosolLoss] (from [aerosolLossMag])
+  /// is taken off the limiting magnitude only; `sqm` is never dimmed by extinction. [natural] is the
   /// natural term (see [naturalTerm]); 1 gives the earlier result bit for bit.
+  ///
+  /// With the calibration on: `sqm` carries the SQM offset (applied once, to the raw ratios); `rArt` and
+  /// `bMoon` of the result carry the calibrated ratios the states are chosen from; `nelm` is the REPORTED
+  /// limiting magnitude, the haze-reduced value plus [chartOffsetMag], and `usable` and `utility` read it;
+  /// `rEq` never uses the chart-shifted value, so no state depends on the chart offset.
   static SkyHour hourQuality({
     required bool dark,
     required double cloud,
@@ -285,14 +343,17 @@ abstract final class AstrSkyModel {
     double natural = 1,
   }) {
     final double sqm = sqmEffective(rArt, bMoon: bMoon, natural: natural);
-    final double nelm = AstrZoneScale.nelmFromSqm(sqm) - aerosolLoss;
+    // The limiting magnitude the state ladder is consistent with, and the reported scale (chart offset added).
+    final double nelmSqm = AstrZoneScale.nelmFromSqm(sqm) - aerosolLoss;
+    final double nelm = calibrationEnabled ? nelmSqm + chartOffsetMag : nelmSqm;
     final bool usable = dark && cloud <= cloudUsableMax && nelm >= nelmUsableMin;
     final double utility = usable ? (1 - cloud) * relativeStarCount(nelm) : 0;
+    final (double, double) calibrated = calibratedRatios(rArt, bMoon, natural: natural);
     return SkyHour(
       dark: dark,
       cloud: cloud,
-      rArt: rArt,
-      bMoon: bMoon,
+      rArt: calibrated.$1,
+      bMoon: calibrated.$2,
       sqm: sqm,
       nelm: nelm,
       usable: usable,
@@ -300,9 +361,10 @@ abstract final class AstrSkyModel {
       aerosolLoss: aerosolLoss,
       // Identical to the no-aerosol result when the loss is 0, bit for bit. The natural deviation
       // `natural - 1` is exactly 0 at the convention; with a loss it is already carried through sqm.
+      // Built from nelmSqm, never from the chart-shifted nelm.
       rEq: aerosolLoss == 0
-          ? math.max(0, rArt + bMoon + (natural - 1))
-          : AstrZoneScale.ratioFromSqm(sqmFromNelm(nelm)),
+          ? math.max(0, calibrated.$1 + calibrated.$2 + (natural - 1))
+          : AstrZoneScale.ratioFromSqm(sqmFromNelm(nelmSqm)),
       natural: natural,
     );
   }
@@ -358,7 +420,9 @@ abstract final class AstrSkyModel {
   /// [aerosolLoss] of at least [lossNoticeableMag] that is larger than both the moon and light losses),
   /// then moon, then light. The state is judged with [rEq] (the transparency-equivalent ratio) when
   /// given, else [rEff]. [natural] is the natural term of the hours: the three losses are measured
-  /// against that natural sky. The haze rule is a proposal until validated.
+  /// against that natural sky. The ratios are an hour's (or a mean of hours') already calibrated ratios,
+  /// so the losses are measured without the SQM offset: it is never subtracted a second time. The haze
+  /// rule is a proposal until validated.
   static SkyCause why({
     required double cloud,
     required double rArt,
@@ -370,9 +434,9 @@ abstract final class AstrSkyModel {
     final double rState = rEq ?? rEff;
     final SkyState state = skyState(cloud: cloud, rArt: rArt, rEff: rState);
     final bool capped = state == SkyState.cloudy || state != skyState(cloud: 0, rArt: rArt, rEff: rState);
-    final double nelmNatural = AstrZoneScale.nelmFromSqm(sqmEffective(0, natural: natural));
-    final double nelmArt = AstrZoneScale.nelmFromSqm(sqmEffective(rArt, natural: natural));
-    final double nelmAll = AstrZoneScale.nelmFromSqm(sqmEffective(rEff, natural: natural));
+    final double nelmNatural = AstrZoneScale.nelmFromSqm(_sqmWithoutOffset(0, natural: natural));
+    final double nelmArt = AstrZoneScale.nelmFromSqm(_sqmWithoutOffset(rArt, natural: natural));
+    final double nelmAll = AstrZoneScale.nelmFromSqm(_sqmWithoutOffset(rEff, natural: natural));
     final double lightLoss = nelmNatural - nelmArt;
     final double moonLoss = nelmArt - nelmAll;
     final double hazeLoss = aerosolLoss;

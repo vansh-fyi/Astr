@@ -1,8 +1,13 @@
 // Checks AstrSkyModel against test/fixtures/astr_sky_model.vectors.json, the same
 // vectors that scripts/test_astr_sky.py runs against the Python reference.
+//
+// Calibration (2026-12-13): the vectors are regenerated from the Python reference with the calibration on.
+// The calibration group below mirrors CalibrationTest in scripts/test_astr_sky.py; the identities that held only
+// without the calibration are rewritten to the calibrated ones, each with its Python counterpart named.
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:astr/core/design/astr_layout.dart';
 import 'package:astr/core/engine/models/sky_state.dart';
@@ -296,15 +301,27 @@ void main() {
       });
 
       test('without aerosol loss rEq is exactly rArt + bMoon and sqm is never dimmed', () {
+        // Calibrated twin of the uncalibrated identity (Python: test_no_aerosol_loss_keeps_r_eq_exact_and_nelm_falls_by_the_loss).
+        // The hour keys carry the calibrated ratios, so rEq is their sum, which is G (1 + 0.9 + 0.3) - 1.
         final SkyHour h0 = AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.9, bMoon: 0.3);
-        expect(h0.rEq, 0.9 + 0.3);
+        expect(h0.rEq, closeTo(AstrSkyModel.sqmBrightnessFactor * (1 + 0.9 + 0.3) - 1, 1e-12));
+        expect(h0.rEq, closeTo(h0.rArt + h0.bMoon, 1e-12));
         expect(h0.aerosolLoss, 0);
         final SkyHour h1 = AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.9, bMoon: 0.3, aerosolLoss: 0.4);
         expect(h0.nelm - h1.nelm, closeTo(0.4, 1e-12));
         expect(h1.sqm, h0.sqm);
         expect(h1.rEq, greaterThan(h0.rEq));
-        expect(AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.1, bMoon: 40).usable, isTrue);
-        expect(AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.1, bMoon: 40, aerosolLoss: 1).usable, isFalse);
+      });
+
+      test('haze can flip usable at the reported cutoff', () {
+        // Calibrated twin of the uncalibrated (rArt 0.1, bMoon 40) case, with inputs near the cutoff computed by
+        // the Python reference (Python: test_haze_can_flip_usable): reported nelm 3.5109 usable, unusable at 1 mag of haze.
+        final SkyHour clear = AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.1, bMoon: 38);
+        expect(clear.usable, isTrue);
+        expect(clear.nelm, closeTo(3.5109, 1e-4));
+        expect(AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.1, bMoon: 38, aerosolLoss: 1).usable, isFalse);
+        // The uncalibrated pair (bMoon 40) is now unusable with no haze at all: a chart-offset effect.
+        expect(AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.1, bMoon: 40).usable, isFalse);
       });
 
       test('the tested range is flagged, not clamped', () {
@@ -508,21 +525,26 @@ void main() {
       });
 
       test('rEq carries the natural deviation and is never negative', () {
+        // Calibrated twin (Python: test_r_eq_carries_the_natural_deviation): rEq is the sum of the calibrated
+        // ratios plus natural - 1, which is G (n + r + b) - 1.
+        final double g = AstrSkyModel.sqmBrightnessFactor;
         final SkyHour h = AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.9, bMoon: 0.3, natural: 1.2);
-        expect(h.rEq, closeTo(0.9 + 0.3 + 0.2, 1e-12));
-        expect(AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.9, bMoon: 0.3, natural: 0.5).rEq, 0.9 + 0.3 - 0.5);
+        expect(h.rEq, closeTo(g * (1.2 + 0.9 + 0.3) - 1, 1e-12));
+        final SkyHour half = AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.9, bMoon: 0.3, natural: 0.5);
+        expect(half.rEq, closeTo(g * (0.5 + 0.9 + 0.3) - 1, 1e-12));
         expect(AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0, bMoon: 0, natural: 0.5).rEq, 0.0);
       });
 
       test('omitting natural is bit-identical to natural 1', () {
         // A runtime 1.0 (the missing-flux reference), so the explicit argument is not a redundant constant.
+        // Calibrated twin (Python: test_omitted_natural_is_bit_identical): rEq is the sum of the calibrated keys.
         final double one = AstrSkyModel.naturalTerm(null);
         expect(AstrSkyModel.sqmEffective(0.9, bMoon: 0.3), AstrSkyModel.sqmEffective(0.9, bMoon: 0.3, natural: one));
         final SkyHour a = AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.9, bMoon: 0.3);
         final SkyHour b = AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.9, bMoon: 0.3, natural: one);
         expect(a.sqm, b.sqm);
         expect(a.nelm, b.nelm);
-        expect(a.rEq, 0.9 + 0.3);
+        expect(a.rEq, a.rArt + a.bMoon);
         expect(a.rEq, b.rEq);
         expect(a.natural, 1.0);
         final SkyCause w0 = AstrSkyModel.why(cloud: 0.1, rArt: 0, rEff: 20);
@@ -548,6 +570,165 @@ void main() {
           expect(w.moonLoss, closeTo(n(c['moon_loss']), n(t['tolerance'])), reason: '${c['name']}');
           expect(w.hazeLoss, closeTo(n(c['haze_loss']), n(t['tolerance'])), reason: '${c['name']}');
         }
+      });
+    });
+
+    group('calibration (2026-12-13)', () {
+      final Map<String, dynamic> cc = v['calibration_constants'] as Map<String, dynamic>;
+      final double g = AstrSkyModel.sqmBrightnessFactor;
+
+      test('the switch and both offsets equal calibration_constants and the frozen digits', () {
+        expect(AstrSkyModel.calibrationEnabled, cc['enabled']);
+        expect(AstrSkyModel.calibrationEnabled, isTrue);
+        expect(AstrSkyModel.sqmOffsetMag, n(cc['sqm_offset_mag']));
+        expect(AstrSkyModel.chartOffsetMag, n(cc['chart_offset_mag']));
+        // The digits frozen in docs/data/verdict/offset-confirmation-prereg.json frozenConstants.
+        expect(AstrSkyModel.sqmOffsetMag, 0.3104864043054718);
+        expect(AstrSkyModel.chartOffsetMag, -0.21063229299089667);
+        expect(g, closeTo(n(cc['brightness_factor']), n(cc['tolerance'])));
+        expect(g, closeTo(math.pow(10, 0.4 * 0.3104864043054718), 1e-12));
+        for (final String word in <String>['calibration', 'not a physical explanation']) {
+          expect(cc['description'] as String, contains(word));
+        }
+      });
+
+      test('calibratedRatios equals every calibration_ratios row', () {
+        final Map<String, dynamic> t = v['calibration_ratios'] as Map<String, dynamic>;
+        for (final Map<String, dynamic> c in cases(t['cases'])) {
+          final (double, double) r = AstrSkyModel.calibratedRatios(n(c['r_art']), n(c['b_moon']), natural: n(c['natural']));
+          expect(r.$1, closeTo(n(c['calibrated_r_art']), n(t['tolerance'])), reason: '$c');
+          expect(r.$2, closeTo(n(c['calibrated_b_moon']), n(t['tolerance'])), reason: '$c');
+        }
+        expect(AstrSkyModel.calibratedRatios(0.9, 0.3),
+            AstrSkyModel.calibratedRatios(0.9, 0.3, natural: AstrSkyModel.naturalTerm(null)));
+      });
+
+      test('the nine representative zones: only zone 3 and zone 5 change state', () {
+        final Map<String, dynamic> t = v['calibration_zone_states'] as Map<String, dynamic>;
+        final Map<int, (SkyState, SkyState)> changed = <int, (SkyState, SkyState)>{};
+        for (final Map<String, dynamic> c in cases(t['cases'])) {
+          final double r = n(c['r']);
+          final (double, double) cal = AstrSkyModel.calibratedRatios(r, 0);
+          expect(cal.$1, closeTo(n(c['calibrated_r']), n(t['tolerance'])), reason: '$c');
+          final SkyState on = AstrSkyModel.skyState(cloud: 0.1, rArt: cal.$1, rEff: cal.$1 + cal.$2);
+          // The state without the calibration is the zone ladder at the raw ratio.
+          final SkyState off = AstrSkyModel.skyState(cloud: 0.1, rArt: r, rEff: r);
+          expect(on, state(c['state_on']), reason: '$c');
+          expect(off, state(c['state_off']), reason: '$c');
+          // The shipped hour (raw in, calibrated keys) reads the same state.
+          expect(
+            AstrSkyModel.instantState(AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: r, bMoon: 0)),
+            on,
+            reason: '$c',
+          );
+          if (on != off) changed[c['zone'] as int] = (off, on);
+        }
+        expect(changed, <int, (SkyState, SkyState)>{
+          3: (SkyState.milkyWayVisible, SkyState.starrySkies),
+          5: (SkyState.starrySkies, SkyState.planetsVisible),
+        });
+      });
+
+      test('hourQuality equals every calibration_hours row field by field', () {
+        final Map<String, dynamic> t = v['calibration_hours'] as Map<String, dynamic>;
+        for (final Map<String, dynamic> c in cases(t['cases'])) {
+          final double? aod = c['aod550'] == null ? null : n(c['aod550']);
+          final SkyHour h = AstrSkyModel.hourQuality(
+            dark: c['dark'] as bool,
+            cloud: n(c['cloud']),
+            rArt: n(c['r_art']),
+            bMoon: n(c['b_moon']),
+            aerosolLoss: aod == null ? 0 : AstrSkyModel.aerosolLossMag(aod),
+            natural: n(c['natural']),
+          );
+          final Map<String, dynamic> e = c['expected'] as Map<String, dynamic>;
+          final double tol = n(t['tolerance']);
+          expect(h.sqm, closeTo(n(e['sqm']), tol), reason: '${c['name']}');
+          expect(h.nelm, closeTo(n(e['nelm']), tol), reason: '${c['name']}');
+          expect(h.rArt, closeTo(n(e['r_art']), tol), reason: '${c['name']}');
+          expect(h.bMoon, closeTo(n(e['b_moon']), tol), reason: '${c['name']}');
+          expect(h.rEq, closeTo(n(e['r_eq']), tol), reason: '${c['name']}');
+          expect(h.usable, e['usable'], reason: '${c['name']}');
+          expect(AstrSkyModel.instantState(h)?.name, e['state'], reason: '${c['name']}');
+        }
+      });
+
+      test('hour identities: the offset is applied once and the chart offset moves the reported scale', () {
+        final SkyHour h = AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.9, bMoon: 0.3);
+        expect(h.rArt, closeTo(g * (1 + 0.9) - 1, 1e-12));
+        expect(h.bMoon, closeTo(g * 0.3, 1e-12));
+        expect(h.rEq, closeTo(g * (1 + 0.9 + 0.3) - 1, 1e-12));
+        final double sqm = 22 - 2.5 * math.log(2.2) / math.ln10 - 0.3104864043054718;
+        expect(h.sqm, closeTo(sqm, 1e-12));
+        expect(h.nelm, closeTo(AstrZoneScale.nelmFromSqm(sqm) + AstrSkyModel.chartOffsetMag, 1e-12));
+        expect(AstrZoneScale.nelmFromSqm(sqm) - h.nelm, closeTo(0.2106, 1e-4));
+        // sqmEffective takes raw ratios and subtracts the offset once.
+        expect(AstrSkyModel.sqmEffective(0.9, bMoon: 0.3), closeTo(sqm, 1e-12));
+        expect(AstrSkyModel.sqmEffective(0), closeTo(22 - 0.3104864043054718, 1e-12));
+      });
+
+      test('the chart offset never reaches a ratio, a state or r_eq; only nelm, usable and utility use it', () {
+        int flips = 0;
+        for (final double cloud in <double>[0, 0.3, 0.6, 0.7]) {
+          for (final double r in <double>[0, 0.1, 0.9, 3, 12, 30]) {
+            for (final double b in <double>[0, 0.3, 3, 20, 30, 36, 38, 40, 45]) {
+              for (final double loss in <double>[0, 0.2, 1]) {
+                final SkyHour h = AstrSkyModel.hourQuality(dark: true, cloud: cloud, rArt: r, bMoon: b, aerosolLoss: loss);
+                final double nelmSqm = h.nelm - AstrSkyModel.chartOffsetMag;
+                // r_eq is the calibrated sum with no loss, else the ratio of the limiting magnitude WITHOUT the chart offset.
+                final (double, double) cal = AstrSkyModel.calibratedRatios(r, b);
+                expect(h.rArt, cal.$1);
+                expect(h.bMoon, cal.$2);
+                if (loss == 0) {
+                  expect(h.rEq, math.max(0, cal.$1 + cal.$2 + 0));
+                } else {
+                  final double viaNelm = AstrZoneScale.ratioFromSqm(AstrSkyModel.sqmFromNelm(nelmSqm));
+                  expect(h.rEq, closeTo(viaNelm, 1e-9 * math.max(1, viaNelm)));
+                }
+                // usable and utility read the reported scale.
+                expect(h.usable, cloud <= AstrSkyModel.cloudUsableMax && h.nelm >= AstrSkyModel.nelmUsableMin);
+                if (h.usable) {
+                  expect(h.utility, (1 - cloud) * AstrSkyModel.relativeStarCount(h.nelm));
+                } else {
+                  expect(h.utility, 0);
+                }
+                if (!h.usable && nelmSqm >= AstrSkyModel.nelmUsableMin && cloud <= AstrSkyModel.cloudUsableMax) flips++;
+              }
+            }
+          }
+        }
+        expect(flips, greaterThan(0), reason: 'at least one grid hour flips usable only because of the chart offset');
+        expect(AstrSkyModel.nelmUsableMin, 3.5);
+      });
+
+      test('utility carries the uniform chart factor 10^(0.48 chart offset)', () {
+        final SkyHour h = AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.1, bMoon: 0);
+        final double unshifted = (1 - 0.1) * AstrSkyModel.relativeStarCount(h.nelm - AstrSkyModel.chartOffsetMag);
+        expect(h.utility / unshifted, closeTo(math.pow(10, AstrSkyModel.starCountSlope * AstrSkyModel.chartOffsetMag), 1e-12));
+      });
+
+      test('r_eq with haze uses the limiting magnitude without the chart offset', () {
+        final SkyHour clear = AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.9, bMoon: 0.3);
+        for (final double loss in <double>[0.05, 0.4, 1]) {
+          final SkyHour h = AstrSkyModel.hourQuality(dark: true, cloud: 0.1, rArt: 0.9, bMoon: 0.3, aerosolLoss: loss);
+          final double expected =
+              AstrZoneScale.ratioFromSqm(AstrSkyModel.sqmFromNelm(h.nelm - AstrSkyModel.chartOffsetMag));
+          expect(h.rEq, closeTo(expected, 1e-12));
+          final double shifted = AstrZoneScale.ratioFromSqm(AstrSkyModel.sqmFromNelm(h.nelm));
+          expect((h.rEq - shifted).abs(), greaterThan(1e-3));
+          expect(h.rEq, greaterThan(clear.rEq));
+        }
+      });
+
+      test('why measures losses without the offset, so the calibrated hour means are not offset twice', () {
+        for (final double natural in <double>[1, 1.2]) {
+          final SkyCause w = AstrSkyModel.why(cloud: 0.1, rArt: 3, rEff: 20, natural: natural);
+          double nelm(double ratio) =>
+              AstrZoneScale.nelmFromSqm(22 - 2.5 * math.log(natural + math.max(ratio, 0)) / math.ln10);
+          expect(w.lightLoss, closeTo(nelm(0) - nelm(3), 1e-12));
+          expect(w.moonLoss, closeTo(nelm(3) - nelm(20), 1e-12));
+        }
+        // The why, aerosol_why and natural_why vectors are unchanged by the calibration (checked by the groups above).
       });
     });
 

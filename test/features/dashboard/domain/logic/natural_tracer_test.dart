@@ -39,7 +39,10 @@ void main() {
           ),
       ];
 
-  SkyVerdict verdict({double? flux, bool passFlux = true, double rArt = 1.25}) {
+  // The zone ratio sits just under a ladder edge so that 200 sfu crosses it. With the calibration (2026-12-13) the
+  // earlier 1.25 reads Starry sky at every flux (Python reference: calibrated r_eq 1.9949 at 129 sfu, 2.2623 at 200 sfu),
+  // so the ratio is 0.6: calibrated r_eq 1.1297 at 129 sfu (Milky Way visible) and 1.3971 at 200 sfu (Starry sky).
+  SkyVerdict verdict({double? flux, bool passFlux = true, double rArt = 0.6}) {
     final List<SkyHourInput> hours = night();
     final (SkyVerdict? v, SkyVerdictGap? gap) = passFlux
         ? SkyVerdictCalculator.compute(
@@ -150,8 +153,12 @@ void main() {
       bMoon: 0,
       natural: AstrSkyModel.naturalTerm(60),
     );
-    final double limit = AstrZoneScale.referenceSqm - 2.5 * math.log(AstrSkyModel.naturalMin) / math.ln10;
+    // With the calibration (2026-12-13) the reported sky brightness carries the SQM offset once, so both bounds
+    // move down by it. Python: sqm_effective(0, natural=natural_term(60)) = 21.88271359569453, the convention
+    // 22.0 less the offset is 21.689513595694528 and the natural floor 22.442088584854484.
+    final double limit =
+        AstrZoneScale.referenceSqm - 2.5 * math.log(AstrSkyModel.naturalMin) / math.ln10 - AstrSkyModel.sqmOffsetMag;
     expect(darkest.sqm, lessThanOrEqualTo(limit));
-    expect(darkest.sqm, greaterThan(AstrZoneScale.referenceSqm));
+    expect(darkest.sqm, greaterThan(AstrZoneScale.referenceSqm - AstrSkyModel.sqmOffsetMag));
   });
 }

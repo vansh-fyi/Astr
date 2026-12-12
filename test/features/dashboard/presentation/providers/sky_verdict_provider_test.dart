@@ -22,7 +22,7 @@ import 'package:astr/core/utils/astr_zone_scale.dart';
 //
 // Phase 14.1 (14.1-07; D-19, D-22, D-35, D-36): the natural term for the selected place runs on the
 // solar flux input, read as an AsyncValue and never awaited. A pending, failed or estimated flux never
-// makes the verdict partial, stale or unavailable; the key model string is sky-verdict-5.
+// makes the verdict partial, stale or unavailable; the key model string is sky-verdict-6.
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
@@ -742,7 +742,7 @@ void main() {
       final ProviderContainer container = containerFor(sky: TypedSky(), engine: PhaseEngine());
       await container.read(astrContextProvider.future);
       await pump();
-      expect(container.read(skyVerdictInputKeyProvider)!.model, 'sky-verdict-5');
+      expect(container.read(skyVerdictInputKeyProvider)!.model, 'sky-verdict-6');
     });
 
     test('air quality covering the night: every dark hour is measured and the verdict is available', () async {
@@ -957,11 +957,11 @@ void main() {
     const SolarFluxInput live200 = SolarFluxInput(f30: 200, provenance: SolarFluxProvenance.live);
     const SolarFluxInput estimated70 = SolarFluxInput(f30: 70, provenance: SolarFluxProvenance.estimated);
 
-    test('the key model string is sky-verdict-5', () async {
+    test('the key model string is sky-verdict-6', () async {
       final ProviderContainer container = containerFor(sky: TypedSky(), engine: PhaseEngine());
       await container.read(astrContextProvider.future);
       await pump();
-      expect(container.read(skyVerdictInputKeyProvider)!.model, 'sky-verdict-5');
+      expect(container.read(skyVerdictInputKeyProvider)!.model, 'sky-verdict-6');
     });
 
     test('a live flux reaches the calculator for the selected place and the verdict stays available', () async {
