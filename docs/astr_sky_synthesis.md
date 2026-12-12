@@ -176,7 +176,7 @@ enforces), not an in-app refresh.
 **When "estimated" is shown (D-36).** The estimated label is disclosed to the user only when the value came from the
 bundled table or the reference **and** the airglow term's own size, in magnitudes, is at least the resolution:
 
-    |γ (F - F_REF)| ≥ 0.13 mag     (F ≤ 82.6 sfu or F ≥ 175.4 sfu at γ = 0.0028 and F_REF = 129)
+    |γ (F - F_REF)| ≥ 0.13 mag     (F ≤ 82.57 sfu or F ≥ 175.43 sfu at γ = 0.0028 and F_REF = 129)
 
 The two bounds are `129 ∓ 0.13 / 0.0028`, that is 82.57 and 175.43. A flux from the live source is never disclosed as
 estimated, and at the reference the term is 0 so it is never shown. The rule is in magnitude space because the
