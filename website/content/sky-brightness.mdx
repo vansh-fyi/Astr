@@ -8,6 +8,7 @@ export const meta = {
     { id: "moonlight", title: "Moonlight" },
     { id: "extinction", title: "Extinction" },
     { id: "aerosols", title: "Haze and the baseline" },
+    { id: "natural-sky", title: "The natural sky" },
     { id: "darkness", title: "Darkness" },
     { id: "examples", title: "Worked examples" },
     { id: "try", title: "Try it" },
@@ -45,6 +46,8 @@ Light adds as luminance, not as magnitudes. So every contribution is expressed i
 $$ \text{SQM}_{\text{eff}} = 22.0 - 2.5\log_{10}(1 + r + b_{\text{moon}}) \qquad \text{NELM}_{\text{eff}} = 7.93 - 5\log_{10}\!\left(10^{\,4.316 - \text{SQM}_{\text{eff}}/5} + 1\right) $$
 
 SQM is the brightness of the sky in magnitudes per square arcsecond. NELM is the naked-eye limiting magnitude, the faintest star an observer can see, from an empirical fit between sky-meter readings and observers' reports (Unihedron and AAVSO).
+
+The constant 1 in the sum is the convention that the natural sky is always 22.0 mag/arcsec². [The natural sky](#natural-sky) replaces it with a term $n$ that is exactly 1 when nothing is known, so the sum becomes $n + r + b_{\text{moon}}$.
 
 <VectorStatus />
 
@@ -134,6 +137,62 @@ This is a documented baseline change, not a bug. With the moon down, the baselin
 
 </DocSection>
 
+<DocSection id="natural-sky" title="The natural sky">
+
+The 1 in the sum at the top of this page is a convention, not a measurement: the [zone scale](/zone-scale) takes the natural zenith sky to be 22.0 mag/arcsec² always. The real natural sky changes with the solar cycle, the zodiacal light and the Milky Way. The model replaces the 1 with a natural term $n$, and it does so as a **deviation from the convention**, never as an absolute brightness added on top of it. The average natural sky is already inside the convention, so adding all of it again would count it twice.
+
+$$ \text{total} = n + r + b_{\text{moon}} \qquad n = \max\!\left(0.5,\ 1 + \delta_{\text{airglow}}\right) $$
+
+$$ \delta_{\text{airglow}} = 10^{\,0.4\,\gamma\,(F_{30} - F_{\text{ref}})} - 1 $$
+
+<DocTable
+  head={["Symbol", "Meaning", "Unit"]}
+  rows={[
+    ["$n$", "the natural term: the natural sky as a deviation from the 22.0 convention, exactly 1 when nothing is known, never below 0.5 (a proposal)", "none"],
+    ["$\\delta_{\\text{airglow}}$", "the airglow deviation, 0 at the reference flux", "none"],
+    ["$F_{30}$", "trailing 30-day mean of the 10.7 cm solar radio flux", "sfu (solar flux units)"],
+    ["$F_{\\text{ref}}$", "reference flux, the mean of solar cycles 19 to 23 (Noll et al. 2012): 129 (**unverified**)", "sfu"],
+    ["$\\gamma$", "airglow slope: 0.0028, plus or minus 40 percent (**unverified**; a proposal between Patat 2008 at 0.0017 and Noll et al. 2012 at 0.0044)", "mag per sfu"],
+  ]}
+/>
+
+**The zone is untouched.** The zone, its dataset and the artificial ratio $r$ are read exactly as before. At the reference flux $n$ is exactly 1, and with the term left out every earlier result is reproduced bit for bit. The transparency-equivalent ratio carries the term, as $r_{\text{eq}} = \max(0,\ r + b_{\text{moon}} + (n - 1))$ when there is no haze loss, so a night close to the edge of a state can move by one state. The atmospherics sheet's sky brightness in MPSAS and its bars are the zone's and do not change, and no natural-sky readout or pill is added: the natural sky is folded into the verdict and explained here.
+
+**Which terms are in the model.** Each candidate term was held to one rule, written before the evidence was computed. A term is adopted when a peer-reviewed reference gives its form and size, when the 90th percentile of its absolute deviation over the app's domain (latitude −70° to 70°, every astronomically dark hour, 2026 to 2030, measured from the model's own reference mean) is at least 0.13 mag, and when it can be held to shared test vectors in three languages. Otherwise it is documented and left out. The 0.13 mag is a **proposal**: it takes the measured between-night scatter of the zone data, 0.1304 mag, as a stand-in for what the model can resolve (**unverified** as a stand-in).
+
+<DocTable
+  head={["Term", "Decision", "Why"]}
+  rows={[
+    ["Solar-cycle airglow (`airglowSolarCycle`)", "**Adopted**", "The 90th percentile of its deviation is 0.161 mag over the predicted months 2026-12 to 2030-12 and 0.168 mag over the observed months 2004-10 to 2026-11, against a resolution of 0.13 mag. At Patat's slope of 0.0017 it would be 0.098 and 0.102 mag, below the resolution, and at Noll's 0.0044 it would be 0.253 and 0.264 mag. Patat 2008 (A&A 481, 575) and Noll et al. 2012 (A&A 543, A92) give its form and size."],
+    ["Zodiacal light (`zodiacal`)", "**Dropped**", "No lawful table. The table the term needs, Leinert et al. 1998 (A&A Suppl. 127, 1), could not be obtained lawfully, and a table is never digitised, typed from memory or replaced by a stand-in. The literature puts the zodiacal light at 27.5 percent of the mean zenith V flux at 40° north, more near the equator (Masana et al. 2021); it is real and it is not modelled."],
+    ["Integrated starlight (`starlight`)", "**Dropped**", "No lawful table, for the same reason. The literature puts it at up to 1 mag at the zenith near the Galactic centre, about 0.4 mag elsewhere in the plane of the Milky Way and negligible beyond 40° of Galactic latitude (Alarcon et al. 2021); it is real and it is not modelled."],
+    ["Semiannual airglow oscillation (`airglowSeasonal`)", "**Dropped**", "Sites disagree, and its amplitude of about 0.1 mag is below 0.13."],
+    ["Airglow and geographic latitude (`airglowLatitude`)", "**Dropped**", "Not quantified in any source read, so there is no form and size to adopt."],
+    ["Airglow decay in the first hours of the night (`airglowNightDecay`)", "**Dropped**", "No evidence of a systematic darkening; the reported decay is compatible with an incomplete subtraction of the zodiacal light."],
+    ["Short-term airglow variability (`airglowShortTerm`)", "**Not modelled**", "It changes by up to 20 percent in tens of minutes and 10 to 50 percent over a night, and cannot be predicted from place and time. It is irreducible scatter of about 0.13 to 0.14 mag, which sets the floor of any agreement between a verdict and a measurement."],
+    ["Aerosol dependence of the diffuse terms (`aodDependenceDiffuse`)", "**Omitted**", "A constant extinction factor cancels in the normalisation, and no dependence on the optical depth is added. Stated as a limit."],
+    ["Aurora brightening (`auroraBrightening`)", "**Dropped**", "No cited relation between auroral activity and the zenith sky brightness was found, so no size is claimed. At geomagnetic latitudes where aurora is possible the natural sky can be brighter than modelled during auroral activity; this is not modelled."],
+  ]}
+/>
+
+The shipped natural sky is therefore the solar-cycle airglow only. If a lawful copy of the Leinert tables is placed in the repository, the evidence step can be run again and the two dropped terms reconsidered; until then nothing here depends on them.
+
+**The solar flux.** The airglow follows the Sun's 11-year cycle, and the input is the trailing 30-day mean of the 10.7 cm solar radio flux, which Patat 2008 found correlates best with the airglow. The app reads the flux published by NOAA's Space Weather Prediction Center directly, about once a day, and never uses a value older than 30 days. When there is no usable value (offline, a failed fetch, a payload that does not have the expected shape), it uses a table of predicted monthly flux bundled with each release, and past the end of that table the reference flux, which gives exactly 1. The input is never zero and never missing, and a fallback is never silent in the result: it records whether the flux was live, estimated from the table or the reference. The refresh interval of 24 hours, the age limit of 30 days, the validation bounds and the rule that a release's table must reach 12 months past its release date are **proposals**.
+
+The word *estimated* is shown to the user only when it matters: when the value came from the table or the reference and the term's own size is at least the resolution,
+
+$$ \left|\gamma\,(F - F_{\text{ref}})\right| \ge 0.13\ \text{mag} \quad\Longleftrightarrow\quad F \le 82.6\ \text{sfu}\ \text{ or }\ F \ge 175.4\ \text{sfu}\ \ \text{(central slope)} $$
+
+Otherwise the fallback changes the sky by less than the model can resolve, and it is recorded without being shown. A flux read from the live source is never called estimated.
+
+**Status.** The airglow term is implemented in the Python, Dart and TypeScript reference implementations and held to their shared vectors. The flux source, its cache, the bundled table and the wiring into the live verdict are specified here and are not built yet.
+
+**What the evidence is.** Nothing in this section is validated against the sky. The adopted term rests on two published references and on the regression vectors that the Python, Dart and TypeScript implementations share, which show that the three agree and not that the model matches the sky. Astr's ground data cannot resolve the natural terms below about 0.3 mag of limiting magnitude, so the end-to-end check planned for this model can only test that the term does not make the agreement worse. That check is not done.
+
+**What it does not reach.** The forecast rating and the DARKNESS readout of the atmospherics sheet use the older scoring and do not include the natural term until the legacy readouts are replaced (Phase 19). The verdict's state, best window and limiting magnitude do include it, so the two can differ by a few tenths of a magnitude in the meantime.
+
+</DocSection>
+
 <DocSection id="darkness" title="Darkness">
 
 An hour is **dark** when the Sun is at or below −18°. Between sunset and that point the sky is still lit by the Sun, so there is no verdict and the app shows twilight or day. How bright the sky is during twilight is measured by Patat et al. (2006) at Paranal, and modelling it is future work.
@@ -162,7 +221,10 @@ A high full moon takes a pristine site to about the limiting magnitude of a zone
 
 - Twilight brightness is not modelled; the model is gated at −18°.
 - Moonlight is modelled in the V band, while a sky meter is broader.
-- Moonlight reflected from clouds, airglow variation, the zodiacal light and the observer's altitude are ignored.
+- Moonlight reflected from clouds and the observer's altitude are ignored.
+- The natural sky is the solar-cycle airglow only. The zodiacal light and the integrated starlight are real and are not modelled, because the table they need could not be obtained lawfully. The semiannual airglow oscillation, the airglow's dependence on latitude, its decay in the first hours of the night, its short-term variability (an irreducible scatter of about 0.13 to 0.14 mag), the aerosol dependence of the diffuse terms and auroral brightening are not modelled either. See [The natural sky](#natural-sky).
+- The airglow slope 0.0028 mag per sfu, the reference flux 129 sfu and the 0.13 mag resolution are **unverified** proposals. At Patat's slope the term stays below the resolution; at the central and upper slopes it is above it.
+- The forecast rating and the DARKNESS readout use the older scoring and do not include the natural term until Phase 19.
 - The artificial ratio $r$ comes from satellite data, so its error carries through.
 - The Rayleigh and ozone constants are not individually verified.
 - Haze is a loss at the zenith only. It is not modelled as a change of the sky brightness, as a function of altitude above the horizon, or as scattered skyglow.
@@ -176,7 +238,7 @@ A high full moon takes a pristine site to about the limiting magnitude of a zone
 <DocSection id="validation" title="Validation plan">
 
 1. **Moonlight.** Compare the effective sky brightness with Globe at Night and sky-meter network readings taken with the moon up (the data record date and time, so the moon can be computed), in dark and suburban strata. Report bias and error in mag/arcsec².
-2. **Limiting magnitude.** Compare the model's limiting magnitude with observers' reports for the same nights.
+2. **Limiting magnitude.** Compare the model's limiting magnitude with observers' reports for the same nights. The natural term cannot be resolved by this ground data below about 0.3 mag of limiting magnitude, so for it the planned end-to-end check only tests that the term does not make the agreement worse. Not done.
 3. **Cloud.** Compare forecast cover with satellite cloud masks for the sampled nights.
 4. **Haze.** Compare the modelled limiting-magnitude loss and the moonlight response with observers' reports and sky-meter readings on hazy and clear nights with a measured optical depth. Not done.
 

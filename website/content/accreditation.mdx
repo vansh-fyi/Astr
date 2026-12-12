@@ -4,7 +4,7 @@ export const meta = {
   description:
     "The people and organisations whose data, catalogues, artwork, software and typefaces Astr uses, with their licences.",
   sections: [
-    { id: "weather", title: "Weather and air quality" },
+    { id: "weather", title: "Weather, air quality and solar flux" },
     { id: "sky", title: "Star map and catalogues" },
     { id: "positions", title: "Positions and calculations" },
     { id: "light", title: "Light pollution" },
@@ -17,7 +17,7 @@ export const meta = {
 Astr stands on other people's work. This page credits it. Licences are as stated by each source; where Astr has
 adapted something, the entry says so.
 
-<DocSection id="weather" title="Weather and air quality">
+<DocSection id="weather" title="Weather, air quality and solar flux">
 
 - **Weather data by [Open-Meteo.com](https://open-meteo.com/)**, licensed
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Subject to Open-Meteo's
@@ -26,6 +26,14 @@ adapted something, the entry says so.
   [Open-Meteo.com](https://open-meteo.com/en/docs/air-quality-api) under CC BY 4.0. The exact attribution sentence
   Copernicus requires for these products has not yet been verified against its terms and is confirmed before release
   (**unverified**).
+- **Solar flux.** The airglow term of the natural sky uses the 10.7 cm solar radio flux from the NOAA Space Weather
+  Prediction Center ([services.swpc.noaa.gov](https://services.swpc.noaa.gov/)), and a predicted monthly table built
+  from NOAA's predicted solar cycle. NOAA data on government servers is public domain. NOAA asks for attribution and
+  forbids implying its endorsement: the natural sky is Astr's own estimate based on NOAA SWPC data, it is not a NOAA
+  product and NOAA does not endorse it. The flux series is the 10.7 cm flux measured at Penticton, Canada (Open
+  Government Licence - Canada is recorded for the Space Weather Canada file used in zone calibration and is not
+  claimed for NOAA's copy). Whether NOAA's 30-day product carries the observed or the adjusted Penticton value is not
+  verified.
 
 </DocSection>
 

@@ -31,7 +31,7 @@ export const meta = {
     ["Darkness", "How dark is this place, in any weather?", "[Zone scale](/zone-scale), [Light pollution data](/light-pollution)"],
     ["Atmosphere", "What is the air doing tonight?", "[Weather and clouds](/weather-clouds)"],
     ["Celestial mechanics", "Where is everything, and when?", "[Planets and the sky](/planets-sky)"],
-    ["Synthesis", "How good is the sky each hour, and what is limiting it?", "[Moonlight and sky brightness](/sky-brightness), [Sky states](/sky-states)"],
+    ["Synthesis", "How good is the sky each hour, and what is limiting it? Includes the natural sky: the solar-cycle airglow as a deviation from the 22.0 convention", "[Moonlight and sky brightness](/sky-brightness), [The natural sky](/sky-brightness#natural-sky), [Sky states](/sky-states)"],
     ["Presentation", "Graphs, the hero state, later the star map", "[Graphs](/graphs)"],
     ["Delivery", "What works offline, and how it stays fresh", "[Offline and sync](/offline), [Catalogue lookup](/catalogue-paths)"],
   ]}
@@ -46,6 +46,7 @@ export const meta = {
   rows={[
     ["Zone scale", "**Specified, with tests.** Python and Dart implementations pass shared vectors. The live release `zr-20261210-legacy-1` classifies $r$ on this scale; its measured accuracy is on [Zone scale](/zone-scale#accuracy)."],
     ["Moonlight, sky brightness and sky states", "**Specified, with tests.** Not wired into the app yet; the app still uses the older scoring."],
+    ["The natural sky", "**Specified; the airglow term is implemented and tested.** The solar-cycle airglow is the only natural term. The zodiacal light and the integrated starlight were evaluated and dropped because no lawful table could be obtained. The solar flux source, its cache and the bundled table are specified and not built yet. The constants are **unverified** proposals. See [The natural sky](/sky-brightness#natural-sky)."],
     ["Light pollution pipeline", "**As built.** Documented from the scripts. Its accuracy against ground stations is published on [Zone scale](/zone-scale#accuracy)."],
     ["Weather and clouds", "**As built.** Layered clouds, transparency and a physical seeing estimate are proposals."],
     ["Planets and the sky", "**As built, with tests.** JPL DE442s read by the app's own code, checked against CSPICE. Release builds are still to be inspected."],
@@ -65,6 +66,7 @@ export const meta = {
     ["VIIRS Nighttime Lights (Earth Observation Group, Colorado School of Mines)", "light pollution", "many products are CC BY 4.0, cite Elvidge et al. 2021; the licence of the exact 2025 product is to be confirmed"],
     ["Open-Meteo", "weather", "CC BY 4.0; the free tier is for non-commercial use, which the app is"],
     ["Open-Meteo Air Quality (CAMS)", "aerosol optical depth at 550 nm (in use); the US AQI is also fetched, for display only", "credit CAMS, the Copernicus Atmosphere Monitoring Service, as served by Open-Meteo under its CC BY 4.0 terms and the same non-commercial free tier; the exact attribution wording is to be confirmed (**unverified**)"],
+    ["NOAA Space Weather Prediction Center", "the 10.7 cm solar radio flux for the natural sky's airglow term (specified, not built yet), and a bundled predicted table as the fallback", "NOAA data on government servers is public domain (owner decision, terms checked 2026-12-09); NOAA asks for attribution and forbids implying its endorsement, so the natural sky is credited as Astr's own estimate based on NOAA SWPC data"],
     ["JPL DE442s (through NAIF)", "positions of the Sun, Moon and planets", "NAIF permits redistribution of unmodified kernels; shipped unmodified"],
     ["ERFA 2.0.1, Astronomy Engine 2.1.19", "Earth orientation; planet magnitudes", "BSD 3-clause; MIT"],
     ["JPL Small-Body Database, Minor Planet Center", "orbits (planned)", "US government data and public orbit files; confirm each statement"],
@@ -76,7 +78,7 @@ export const meta = {
   ]}
 />
 
-Aerosol optical depth is the only air-quality value that enters the sky calculation, and the AQI never does. The derivation, the baseline it changes and the limits are in [Moonlight and sky brightness](/sky-brightness#aerosols). The AQI is a health index shown for information and is not used in the sky calculation.
+The solar flux enters the sky calculation only through the airglow term of [the natural sky](/sky-brightness#natural-sky). Aerosol optical depth is the only air-quality value that enters the sky calculation, and the AQI never does. The derivation, the baseline it changes and the limits are in [Moonlight and sky brightness](/sky-brightness#aerosols). The AQI is a health index shown for information and is not used in the sky calculation.
 
 </DocSection>
 

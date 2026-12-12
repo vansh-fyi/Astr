@@ -26,6 +26,7 @@ export const meta = {
     ["$c$", "cloud cover as a fraction of the sky, 0 to 1", "none"],
     ["$r$", "artificial brightness over natural brightness at the place", "none"],
     ["$b_{\\text{moon}}$", "scattered moonlight over natural brightness", "none"],
+    ["$n$", "the natural term, a deviation from the 22.0 convention: exactly 1 when nothing is known (see [The natural sky](/sky-brightness#natural-sky))", "none"],
     ["$r_{\\text{eff}}$", "$r + b_{\\text{moon}}$, the artificial and moon light together", "none"],
     ["$\\tau_{550},\\ \\tau_{\\text{ref}}$", "aerosol optical depth at 550 nm, and the clean-air reference 0.05 (a proposal)", "none"],
     ["$\\Delta_{\\text{haze}}$", "limiting magnitude lost to aerosol above the reference, at the zenith", "magnitude"],
@@ -55,6 +56,7 @@ The verdict comes from four ingredients: the **place** (how much artificial ligh
     ["Aerosol optical depth at 550 nm", "forecast (CAMS through Open-Meteo Air Quality), or the documented default 0.05 when there is none (a proposal: a clean-air reference, so a missing forecast reads as clear air; the screens say the result is partial)", "extinction $k_V$ in the moonlight term, and the haze loss $\\Delta_{\\text{haze}}$"],
     ["Elevation", "forecast response or an elevation model", "extinction $k_V$"],
     ["Artificial light", "zone data: the release's ratio $r$ for the cell", "$r$"],
+    ["Solar flux", "the trailing 30-day mean of NOAA's 10.7 cm flux, or a bundled predicted table, or the reference flux when neither is available (see [The natural sky](/sky-brightness#natural-sky))", "the natural term $n$, one value for the night"],
   ]}
 />
 
@@ -86,7 +88,7 @@ Here $n_{\text{window}}$ is the hours in the best window and $n_{\text{dark}}$ i
 
 <DocSection id="states" title="The six states">
 
-The state is a function of the cloud fraction $c$, the artificial ratio $r$ and the effective ratio, which is $r_{\text{eff}} = r + b_{\text{moon}}$ when there is no haze and $r_{\text{eq}}$ when there is. The moon and the haze push the sky into a worse **effective zone**, using the ladder from [Zone scale](/zone-scale).
+The state is a function of the cloud fraction $c$, the artificial ratio $r$ and the effective ratio, which is $r_{\text{eff}} = r + b_{\text{moon}}$ when there is no haze and $r_{\text{eq}}$ when there is. The moon and the haze push the sky into a worse **effective zone**, using the ladder from [Zone scale](/zone-scale). The natural term moves it too: the effective ratio also carries $n - 1$ (see [The natural sky](/sky-brightness#natural-sky)), so a night close to the edge of a state can move by one state. At the reference flux $n - 1 = 0$ and nothing changes.
 
 <DocTable
   head={["Order", "Condition", "State"]}
@@ -199,6 +201,8 @@ Today's evaluation, for reference:
 - The haze threshold (a loss of at least 0.25 mag, larger than the moon and light losses) and the order of the haze cause are proposals.
 - The tested range of 0.5 optical depth is a proposal and unverified. Above it the Krisciunas and Schaefer fit and the haze response are not trusted, and the value is not clamped. Only the HAZE readout says "Above tested range"; the verdict does not flag it, a known limit.
 - The haze loss is a zenith figure, and a column optical depth overstates the aerosol above a high site. See [Haze and the baseline](/sky-brightness#aerosols).
+- The natural term is the solar-cycle airglow only; its slope, its reference flux and the 0.13 magnitude resolution it is judged against are **unverified** proposals. The zodiacal light and the integrated starlight are not modelled. See [The natural sky](/sky-brightness#natural-sky).
+- The forecast rating and the DARKNESS readout of the atmospherics sheet use the older scoring and do not include the natural term until Phase 19. The verdict on Home and those two readings can therefore differ by a few tenths of a magnitude in the meantime.
 
 </DocSection>
 

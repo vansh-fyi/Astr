@@ -125,7 +125,7 @@ The weights 0.7 and 0.3 and the cut-off 0.8 are fixed numbers with no stated bas
   ]}
 />
 
-The darkness value is the zone's sky brightness minus a moon penalty of $4 \times i \times \sin(a)$ while the moon is up, where $i$ is the illuminated fraction and $a$ the moon's altitude. Its labels are Excellent from 21.5, Good from 21.0, Fair from 20.0, Poor from 19.0 and Very Poor below. The penalty is a heuristic, not a physical model; the [sky model](/sky-brightness) replaces it.
+The darkness value is the zone's sky brightness minus a moon penalty of $4 \times i \times \sin(a)$ while the moon is up, where $i$ is the illuminated fraction and $a$ the moon's altitude. Its labels are Excellent from 21.5, Good from 21.0, Fair from 20.0, Poor from 19.0 and Very Poor below. The penalty is a heuristic, not a physical model; the [sky model](/sky-brightness) replaces it. The sheet's visibility readout (its MPSAS value and its bars) and this darkness readout use that older reading and do not include the [natural sky](/sky-brightness#natural-sky) term: the natural term changes the verdict, not these readouts, and no readout for it is added.
 
 **Hourly forecast list.** Up to 24 rows starting from half an hour before the selected time (the current time when no time is selected). Each row shows the time in the observed place's zone, cloud cover in percent, temperature, wind speed and the seeing label, and the hour holding the current instant keeps an accent wash at magnitude four and carries no words.
 
