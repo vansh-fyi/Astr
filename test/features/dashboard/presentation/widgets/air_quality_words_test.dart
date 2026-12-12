@@ -271,4 +271,64 @@ void main() {
       expect(s.canRetry, isFalse);
     });
   });
+
+  // 14.1-07 (D-35, D-36): one short part joins the existing statement when the solar flux was
+  // estimated by more than the model can resolve. It is the last part and it never offers a Retry.
+  group('statement with the estimated solar activity part', () {
+    const String part = 'Solar activity estimated';
+    AirQualityStatement? say(CurrentInput<AirQualityReading> input, {bool estimated = false, int defaulted = 0}) =>
+        AirQualityWords.statement(input,
+            location: london, now: now, defaultedDarkHours: defaulted, airglowEstimated: estimated);
+
+    test('false is byte-identical to the statement without the argument, for every existing case', () {
+      final List<CurrentInput<AirQualityReading>> inputs = <CurrentInput<AirQualityReading>>[
+        ready(reading()),
+        ready(reading(stale: true)),
+        ready(reading(aqi: null, fetchedAt: old)),
+        ready(reading(aod: null)),
+        ready(reading(stale: true, aqi: null, aod: null, fetchedAt: old)),
+        failed(),
+        failed(unsupported: true, retryable: false),
+        const CurrentInput<AirQualityReading>.pending(null),
+      ];
+      for (final CurrentInput<AirQualityReading> input in inputs) {
+        for (final int defaulted in <int>[0, 3]) {
+          final AirQualityStatement? plain =
+              AirQualityWords.statement(input, location: london, now: now, defaultedDarkHours: defaulted);
+          final AirQualityStatement? flagged = say(input, defaulted: defaulted);
+          expect(flagged?.text, plain?.text);
+          expect(flagged?.canRetry, plain?.canRetry);
+        }
+      }
+    });
+
+    test('with nothing else to say it is the single part and offers no Retry', () {
+      final AirQualityStatement s = say(ready(reading()), estimated: true)!;
+      expect(s.text, part);
+      expect(s.canRetry, isFalse);
+    });
+
+    test('it is appended last, joined with the middle dot, and does not touch Retry', () {
+      final AirQualityStatement plain = say(ready(reading(aqi: null, fetchedAt: old)))!;
+      final AirQualityStatement s = say(ready(reading(aqi: null, fetchedAt: old)), estimated: true)!;
+      expect(s.text, '${plain.text} · $part');
+      expect(s.canRetry, plain.canRetry);
+
+      final AirQualityStatement all = say(ready(reading(stale: true, aqi: null)), estimated: true, defaulted: 2)!;
+      expect(
+        all.text,
+        'Air quality updated 09:00 · Air quality unavailable · Haze unavailable for some hours, assuming clear air · $part',
+      );
+    });
+
+    test('an unsupported date keeps its own statement and gains the part last, with no Retry', () {
+      final AirQualityStatement s = say(failed(unsupported: true, retryable: false), estimated: true)!;
+      expect(s.text, 'Air quality not supported for this date · $part');
+      expect(s.canRetry, isFalse);
+    });
+
+    test('while air quality loads there is still nothing to say', () {
+      expect(say(const CurrentInput<AirQualityReading>.pending(null), estimated: true), isNull);
+    });
+  });
 }

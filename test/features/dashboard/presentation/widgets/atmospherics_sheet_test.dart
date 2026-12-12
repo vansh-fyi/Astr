@@ -303,6 +303,7 @@ void main() {
     JplObservingEphemeris? adapter,
     CurrentInput<AirQualityReading>? aq,
     int defaultedHours = 0,
+    bool airglowEstimated = false,
     Future<bool> Function(Uri)? opener,
     bool realAirQuality = false,
     List<Override> extra = const <Override>[],
@@ -340,7 +341,8 @@ void main() {
                 now: null,
                 darkHours: 8,
                 moonUpHours: 3,
-                aerosolDefaultedHours: defaultedHours))),
+                aerosolDefaultedHours: defaultedHours,
+                airglowEstimated: airglowEstimated))),
         ...extra,
         weatherForecastProvider.overrideWith((Ref ref) async {
           final GeoLocation place = (await ref.watch(astrContextProvider.future)).location;
@@ -1085,10 +1087,12 @@ void main() {
       WidgetTester tester,
       CurrentInput<AirQualityReading>? aq, {
       int defaulted = 0,
+      bool estimated = false,
       Future<bool> Function(Uri)? opener,
       List<Override> extra = const <Override>[],
     }) async {
-      await pumpSheet(tester, now: clock, aq: aq, defaultedHours: defaulted, opener: opener, extra: extra);
+      await pumpSheet(
+          tester, now: clock, aq: aq, defaultedHours: defaulted, airglowEstimated: estimated, opener: opener, extra: extra);
       forecasts.reply(london);
       await settle(tester);
     }
@@ -1213,6 +1217,39 @@ void main() {
       expect(
         statement(tester),
         'Air quality updated 09:00 · Air quality unavailable · Haze unavailable for some hours, assuming clear air',
+      );
+      expect(statementPill, findsOneWidget);
+    });
+
+    testWidgets('an estimated solar flux that matters adds exactly one statement part and no new readout or pill',
+        (WidgetTester tester) async {
+      await open(tester, ready(reading()));
+      final List<String> labels =
+          tester.widgetList<AstrReadout>(find.byType(AstrReadout)).map((AstrReadout r) => r.label).toList();
+      final AstrReadout darkness = readout(tester, 'DARKNESS');
+      final int pills = find.byType(AstrPill).evaluate().length;
+      expect(statement(tester), isNull, reason: 'a covered fresh hour with a measured flux says nothing');
+
+      await open(tester, ready(reading()), estimated: true);
+      expect(statement(tester), 'Solar activity estimated');
+      expect(statementPill, findsOneWidget);
+      expect(find.byType(AstrPill).evaluate().length, pills + 1, reason: 'the one statement pill, nothing else');
+      expect(
+        tester.widgetList<AstrReadout>(find.byType(AstrReadout)).map((AstrReadout r) => r.label).toList(),
+        labels,
+      );
+      final AstrReadout darknessAfter = readout(tester, 'DARKNESS');
+      expect((darknessAfter.state, darknessAfter.value, darknessAfter.detail),
+          (darkness.state, darkness.value, darkness.detail));
+      expect(retry, findsNothing);
+    });
+
+    testWidgets('the estimated part joins the other parts last, in the same pill', (WidgetTester tester) async {
+      await open(tester, ready(reading(stale: true, aqi: null)), defaulted: 2, estimated: true);
+      expect(
+        statement(tester),
+        'Air quality updated 09:00 · Air quality unavailable · Haze unavailable for some hours, assuming clear air'
+        ' · Solar activity estimated',
       );
       expect(statementPill, findsOneWidget);
     });
