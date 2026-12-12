@@ -122,6 +122,9 @@ docs/data/*
 # Phase 14.1 natural-sky evidence (Leinert outcome, flux months, term decisions).
 !docs/data/natural/
 
+# Phase 14.1 end-to-end verdict check: the preregistration and, later, its report.
+!docs/data/verdict/
+
 # Phase 14 evidence and release manifests. Raw zone data remains ignored.
 !docs/data/zones/
 docs/data/zones/*
