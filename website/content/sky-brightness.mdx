@@ -177,6 +177,10 @@ $$ \delta_{\text{airglow}} = 10^{\,0.4\,\gamma\,(F_{30} - F_{\text{ref}})} - 1 $
 
 The shipped natural sky is therefore the solar-cycle airglow only. If a lawful copy of the Leinert tables is placed in the repository, the evidence step can be run again and the two dropped terms reconsidered; until then nothing here depends on them.
 
+For the adopted term, the port gives the following. The deviation is the term's own size, $n$ is what enters the sum, and the last column is the zenith brightness the sum would give with no artificial light and no moon.
+
+<NaturalSkyTable />
+
 **The solar flux.** The airglow follows the Sun's 11-year cycle, and the input is the trailing 30-day mean of the 10.7 cm solar radio flux, which Patat 2008 found correlates best with the airglow. The app reads the flux published by NOAA's Space Weather Prediction Center directly, about once a day, and never uses a value older than 30 days. When there is no usable value (offline, a failed fetch, a payload that does not have the expected shape), it uses a table of predicted monthly flux bundled with each release, and past the end of that table the reference flux, which gives exactly 1. The input is never zero and never missing, and a fallback is never silent in the result: it records whether the flux was live, estimated from the table or the reference. The refresh interval of 24 hours, the age limit of 30 days, the validation bounds and the rule that a release's table must reach 12 months past its release date are **proposals**.
 
 The word *estimated* is shown to the user only when it matters: when the value came from the table or the reference and the term's own size is at least the resolution,
@@ -185,7 +189,7 @@ $$ \left|\gamma\,(F - F_{\text{ref}})\right| \ge 0.13\ \text{mag} \quad\Longleft
 
 Otherwise the fallback changes the sky by less than the model can resolve, and it is recorded without being shown. A flux read from the live source is never called estimated.
 
-**Status.** The airglow term is implemented in the Python, Dart and TypeScript reference implementations and held to their shared vectors. The flux source, its cache, the bundled table and the wiring into the live verdict are specified here and are not built yet.
+**Status.** The airglow term is implemented in the Python, Dart and TypeScript reference implementations and held to their shared vectors. In the app, the Dart code reads the NOAA flux, caches it, falls back to the bundled predicted table and then to the reference, and feeds the live verdict; the excerpts under [Implementation](#implementation) show those types and the table builder. That plumbing exists in Dart only, since it is app wiring and not part of the sky formulas, so the shared vectors do not cover it.
 
 **What the evidence is.** Nothing in this section is validated against the sky. The adopted term rests on two published references and on the regression vectors that the Python, Dart and TypeScript implementations share, which show that the three agree and not that the model matches the sky. Astr's ground data cannot resolve the natural terms below about 0.3 mag of limiting magnitude, so the end-to-end check planned for this model can only test that the term does not make the agreement worse. That check is not done.
 

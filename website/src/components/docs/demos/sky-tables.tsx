@@ -496,3 +496,77 @@ export function AerosolLossTable() {
     </div>
   );
 }
+
+/** The model's name for each adopted natural term, and the port function that gives its deviation. A term the decisions file adopts without an entry here fails the build, so a column cannot be forgotten. */
+const NATURAL_COLUMNS: Record<string, { label: string; deviation: (f30: number) => number }> = {
+  airglowSolarCycle: { label: "Airglow deviation", deviation: sky.deltaAirglow },
+};
+const NATURAL_FLUXES = [70, 129, 176];
+/** The places and date the plan named; the table says why they change nothing now. */
+const NATURAL_PLACES = ["Tromso", "Edinburgh", "Phoenix", "Bali", "Cape Town"];
+
+/**
+ * The natural term n for a few 30-day solar fluxes, computed by the TypeScript port. One column per term that
+ * docs/data/natural/natural-term-decisions.json marks adopt, and none for a dropped term (D-21).
+ */
+export function NaturalSkyTable() {
+  assertAstrVectors();
+  const decisions: {
+    enable: Record<string, boolean>;
+    resolutionMag: number;
+    terms: Record<string, { decision: string }>;
+  } = JSON.parse(readSource("docs/data/natural/natural-term-decisions.json"));
+  const adopted = Object.entries(decisions.terms)
+    .filter(([, t]) => t.decision === "adopt")
+    .map(([key]) => key);
+  for (const key of adopted)
+    if (!NATURAL_COLUMNS[key]) throw new Error(`natural-term-decisions.json adopts ${key} but NaturalSkyTable has no column for it`);
+  if (decisions.enable.airglow !== sky.NATURAL_ENABLE_AIRGLOW || decisions.enable.zodiacal !== sky.NATURAL_ENABLE_ZODIACAL || decisions.enable.starlight !== sky.NATURAL_ENABLE_STARLIGHT)
+    throw new Error("natural-term-decisions.json and the TypeScript port disagree on which natural terms are on");
+  if (decisions.resolutionMag !== 0.13) throw new Error("natural-term-decisions.json: the resolution is no longer 0.13 mag, so the caption is stale");
+  return (
+    <div className="docs-table-wrap">
+      <table className="docs-table">
+        <caption>
+          Computed by the port with the airglow slope {sky.GAMMA_MAG_PER_SFU} mag per sfu and the reference flux {sky.F_REF} sfu, both{" "}
+          <strong>unverified</strong> proposals. Zenith brightness is 22.0 − 2.5 log10(n) at r = 0. The resolution of the model is{" "}
+          {decisions.resolutionMag} mag (a proposal), so a term below it is shown but not worth telling a user about. There is a column
+          only for an adopted term: the zodiacal light and the integrated starlight are dropped and have none. Because the adopted term
+          takes the flux alone, the values are the same at {NATURAL_PLACES.join(", ")} and at every hour, on 2027-01-15 or any other
+          night. The values are illustrations, not validation.
+        </caption>
+        <thead>
+          <tr>
+            <th>30-day flux, sfu</th>
+            {adopted.map((key) => (
+              <th key={key}>{NATURAL_COLUMNS[key].label}</th>
+            ))}
+            <th>Natural term n</th>
+            <th>Size of the term, mag</th>
+            <th>Zenith brightness, mag/arcsec²</th>
+          </tr>
+        </thead>
+        <tbody>
+          {NATURAL_FLUXES.map((flux) => {
+            const n = sky.naturalTerm(flux);
+            const size = Math.abs(sky.GAMMA_MAG_PER_SFU * (flux - sky.F_REF));
+            return (
+              <tr key={flux}>
+                <td>{flux}</td>
+                {adopted.map((key) => (
+                  <td key={key}>{signed(NATURAL_COLUMNS[key].deviation(flux))}</td>
+                ))}
+                <td>{f(n, 3)}</td>
+                <td>
+                  {f(size, 3)}
+                  {size >= decisions.resolutionMag ? " (at or above the resolution)" : " (below the resolution)"}
+                </td>
+                <td>{f(sky.sqmEffective(0, 0, 0, n), 2)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
