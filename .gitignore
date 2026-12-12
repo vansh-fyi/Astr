@@ -119,6 +119,9 @@ docs/data/*
 !docs/data/barycentre-offset-bound.json
 !docs/data/ephemeris-centre-candidates.json
 
+# Phase 14.1 natural-sky evidence (Leinert outcome, flux months, term decisions).
+!docs/data/natural/
+
 # Phase 14 evidence and release manifests. Raw zone data remains ignored.
 !docs/data/zones/
 docs/data/zones/*

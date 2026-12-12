@@ -1,0 +1,144 @@
+{
+  "attempts": [
+    {
+      "date": "2026-12-12",
+      "licence": "GPL-3.0 (read from the GitHub licence endpoint)",
+      "n": 1,
+      "reason": "GPL-3.0 is on the rejected list (GPL, LGPL, AGPL or absent). The repository was not opened further and no value was read from it.",
+      "result": "rejected",
+      "route": "b",
+      "url": "https://api.github.com/repos/lsst/rubin_sim/license"
+    },
+    {
+      "date": "2026-12-12",
+      "licence": null,
+      "n": 2,
+      "reason": "The repository search for the words leinert and zodiacal light returned zero items, so it named no further open implementation.",
+      "result": "no-result",
+      "route": "b",
+      "url": "https://api.github.com/search/repositories?q=leinert+zodiacal+light&per_page=8"
+    },
+    {
+      "date": "2026-12-12",
+      "licence": "per repository: CoreySpohn/skyscapes MIT, timcoor/SkyScapes MIT, MayaMaya4096/Enhanced-Skyscapes-Atmosphere-Generator GPL-3.0, the rest none",
+      "n": 3,
+      "reason": "RESEARCH names a skyscapes Leinert module. Only CoreySpohn/skyscapes mentions Leinert 1998 (its README lists LeinertZodi). It is the candidate; GPL-3.0 and unlicensed results were not used.",
+      "result": "candidate-found",
+      "route": "b",
+      "url": "https://api.github.com/search/repositories?q=skyscapes+in:name&per_page=8"
+    },
+    {
+      "date": "2026-12-12",
+      "licence": "MIT (LICENSE read in full, copyright 2026 Corey Spohn)",
+      "n": 4,
+      "reason": "The licence is on the permitted list. The attribution text to keep for NOTICE would be the copyright line and the permission notice of this file.",
+      "result": "licence-accepted",
+      "route": "b",
+      "url": "https://raw.githubusercontent.com/CoreySpohn/skyscapes/main/LICENSE"
+    },
+    {
+      "date": "2026-12-12",
+      "licence": "MIT",
+      "n": 5,
+      "reason": "HTTP 404: the guessed module path src/skyscapes/background/leinert.py does not exist. No retry against a refusal.",
+      "result": "not-found",
+      "route": "b",
+      "url": "https://raw.githubusercontent.com/CoreySpohn/skyscapes/main/src/skyscapes/background/leinert.py"
+    },
+    {
+      "date": "2026-12-12",
+      "licence": "MIT",
+      "n": 6,
+      "reason": "HTTP 200. The page lists only top-level entries (src/skyscapes, docs, tests, tools) and the README line 'LeinertZodi (full sightline-dependent Leinert+1998)'. It does not name the file that holds the table.",
+      "result": "no-table",
+      "route": "b",
+      "url": "https://github.com/CoreySpohn/skyscapes/tree/main"
+    },
+    {
+      "date": "2026-12-12",
+      "licence": "MIT",
+      "n": 7,
+      "reason": "HTTP 400: the file-list endpoint was refused. No retry.",
+      "result": "refused",
+      "route": "b",
+      "url": "https://github.com/CoreySpohn/skyscapes/tree-list/main"
+    },
+    {
+      "date": "2026-12-12",
+      "licence": "MIT",
+      "n": 8,
+      "reason": "HTTP 404: the guessed module path src/skyscapes/backgrounds/zodi.py does not exist. This was the eighth and last fetch the plan allows, so neither a further path nor route c could be tried.",
+      "result": "not-found",
+      "route": "b",
+      "url": "https://raw.githubusercontent.com/CoreySpohn/skyscapes/main/src/skyscapes/backgrounds/zodi.py"
+    }
+  ],
+  "attribution": {
+    "starlight": null,
+    "zodiacal": null
+  },
+  "checks": {
+    "note": "No table was obtained, so no check was run. A check is recorded only for an obtained table, and every one of the five must be true for it.",
+    "starlight": null,
+    "zodiacal": null
+  },
+  "createdOn": "2026-12-12",
+  "fetchBudget": {
+    "hosts": {
+      "api.github.com": 3,
+      "github.com": 2,
+      "raw.githubusercontent.com": 3
+    },
+    "limit": 8,
+    "limitPerHost": 3,
+    "used": 8
+  },
+  "licence": {
+    "starlight": null,
+    "zodiacal": null
+  },
+  "localSearch": {
+    "date": "2026-12-12",
+    "find": "find . -iname '*leinert*' (excluding node_modules and .git) over the whole repository, plus a listing of docs/ and the repository root",
+    "result": "no owner-placed file named leinert exists, so route a yields nothing",
+    "route": "a"
+  },
+  "nextStep": "To adopt the zodiacal and starlight terms, the owner places a lawful copy of the Leinert et al. 1998 tables (for example docs/references/leinert1998.pdf) and Task 1 is re-run from route a. Until then D-21 drops both terms and the shipped model carries airglow only.",
+  "outcome": {
+    "starlight": "unavailable",
+    "zodiacal": "unavailable"
+  },
+  "route": {
+    "starlight": "none: route a found no file, route b did not reach a table within the 8-fetch cap (GPL source rejected, MIT source reached but its table file was not located), route c was not attempted because the cap was spent",
+    "zodiacal": "none: same as starlight"
+  },
+  "rule": {
+    "acceptedLicences": [
+      "MIT",
+      "BSD-2-Clause",
+      "BSD-3-Clause",
+      "Apache-2.0",
+      "ISC",
+      "CC0-1.0",
+      "CC-BY-4.0",
+      "a file the owner placed"
+    ],
+    "checks": [
+      "1 axes and units recorded as printed, with the conversion to S10(V) written out",
+      "2 smoothness: no interior value differs from the mean of its grid neighbours by more than a factor of 1.5 outside the near-Sun columns, flagged cells re-read",
+      "3 monotonicity: at helioecliptic longitude 90 degrees or more the zodiacal brightness does not increase with ecliptic latitude",
+      "4 Noll et al. 2012 anchor: typical zodiacal brightness about 1.7 times the ecliptic-pole value, accepted between 1.2 and 2.4 for the mean over |beta| of 30 degrees or less",
+      "5 sha256 of the source file or the page images recorded"
+    ],
+    "fallback": "A table that is unavailable or fails any check is dropped by D-21. No placeholder, no digitised figure, no value typed from memory.",
+    "fetchBudget": "at most 8 HTTP fetches in total and at most 3 per host, no retry against a refusal, no attempt to get round a publisher block",
+    "rejectedLicences": "GPL, LGPL, AGPL, unlicensed or unclear",
+    "routeOrder": [
+      "a: an owner-placed file under docs/ or the repository root whose name contains leinert",
+      "b: an open implementation with a permissive licence (Rubin skybrightness zodiacal component, skyscapes leinert module, one further search)",
+      "c: the free journal page scans for bibcode 1998A&AS..127....1L (doi 10.1051/aas:1998105), transcribed twice and required to agree to the last printed digit"
+    ],
+    "stopAt": "the first route that yields a table passing every check"
+  },
+  "sourceSha256": null
+}
