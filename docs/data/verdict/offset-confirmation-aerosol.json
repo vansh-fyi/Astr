@@ -1,0 +1,5540 @@
+{
+  "caps": {
+    "httpRequests": 400,
+    "locationUnits": 600
+  },
+  "codeCommit": "159ae8b5f7605ea4f9577503820d7dd9b0b490a9",
+  "counts": {
+    "excluded": 0,
+    "excludedByReason": {},
+    "matched": 395,
+    "matchedBySource": {
+      "cache": 35,
+      "fetched": 360
+    },
+    "rows": 395
+  },
+  "failedRequests": [],
+  "finishedAt": "2026-12-12T19:55:17Z",
+  "holdout": {
+    "alreadyCached": 15,
+    "gridDayKeys": 250,
+    "missing": 235,
+    "rowIdsSha256": "c4b6df12bebe2c64a21ff56de81c262480e701dd37235d5755678bcf844671f5",
+    "rows": 395
+  },
+  "host": "air-quality-api.open-meteo.com",
+  "preregistrationCommit": "c9008504fbc001ba3e1cdeef516eec507c1a4139",
+  "preregistrationCommitDate": "2026-12-13T01:19:00+05:30",
+  "reason": null,
+  "requests": {
+    "aborted": false,
+    "cacheHits": 0,
+    "capBound": false,
+    "failed": 0,
+    "http": 83,
+    "planned": 83,
+    "plannedUnits": 235,
+    "units": 235
+  },
+  "requestsLog": [
+    {
+      "api": "cams-global",
+      "bytes": 850,
+      "cached": false,
+      "file": "4f3c797fe208ad8cd18b723605592336cb316845ba92dac0ce1ad62d1ff0dd4d.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=27.2&longitude=-112.4&start_date=2025-07-17&end_date=2025-07-17&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "08b7c960fa05fa0b17b7aede17be2b2338940cb5a414a321c79b53a12a8e7d07"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 3453,
+      "cached": false,
+      "file": "6f5924881816b3d2c0a984b70069177663f1861d24b5e26d324c3788aa804261.json",
+      "locations": 4,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=-26.8%2C38.0%2C40.0%2C40.4&longitude=152.8%2C-78.4%2C9.6%2C-74.8&start_date=2025-07-19&end_date=2025-07-19&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "ab4594e008d5f466ca01cb57492d08ba90839914eb1df50bd66f7aaf94f6819a"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 3446,
+      "cached": false,
+      "file": "05aabb355b1d62b4ac9d27e6c1c2d5251ae47e4e942ef855a97da7aedb9130fc.json",
+      "locations": 4,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=18.0%2C37.6%2C38.0%2C38.4&longitude=-66.8%2C-94.4%2C-78.4%2C-90.4&start_date=2025-07-20&end_date=2025-07-20&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "edc94ecdd7266b155b6b5a825f4908e112daef6238c73f293a10479ba0eea0d8"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 846,
+      "cached": false,
+      "file": "a088790af5bea860f341e67c6d3eeb88635d83c2a3477856ff319840dc7d4217.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.6&longitude=-94.4&start_date=2025-07-22&end_date=2025-07-22&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "73245d5574a0d900b6b6cbc4b5ad569a5008a9be705d9d7851b8fdde79366467"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 851,
+      "cached": false,
+      "file": "74b2db0096770bb80bc32bb8d302be9d7949f11b496bbe66a8aa676fd18ad61f.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=43.2&longitude=-72.4&start_date=2025-07-23&end_date=2025-07-23&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "deb5fd1c4cac27f22d0cd0ca123330d16a344087c2adc047ce90d30f57119bc3"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 5201,
+      "cached": false,
+      "file": "fecd217a9daaff38eda190320ff8cf5c75547490d4a386107c85642b8abe226c.json",
+      "locations": 6,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=30.8%2C37.2%2C38.4%2C38.8%2C39.6%2C40.0&longitude=-98.0%2C-78.4%2C-90.4%2C-93.6%2C-94.8%2C-92.8&start_date=2025-07-24&end_date=2025-07-24&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "b8164c1185d8925e141b4f68478296a1bb3aff6dc732dbe75be0980289be114d"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 845,
+      "cached": false,
+      "file": "1978eb02fb2e2c96eba46f09eaeac600736055d5566c33ea6ea6af4f46b850dd.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=44.0&longitude=-73.2&start_date=2025-07-25&end_date=2025-07-25&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "5741cfbaafb9912096c0d940a4a7c58d143651f57de655cfcdcd89db083bd872"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 1717,
+      "cached": false,
+      "file": "cc947d0446e533d8872b28b2ba0600a19ce49f5e791ca66162ecf42d444259f1.json",
+      "locations": 2,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=44.0%2C46.0&longitude=3.2%2C-0.8&start_date=2025-07-26&end_date=2025-07-26&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "67e37bbca6b0f28964add9073c0b14b97a76f80323bfce52fdbd2fc6d24b9078"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 851,
+      "cached": false,
+      "file": "82ba80f609e3ac5af761abdb8e7934df72e15b44052664696303934a1a0ca3b0.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=41.6&longitude=-81.6&start_date=2025-07-28&end_date=2025-07-28&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "d1b1b14ec7cd39c94d8516194e4876daff3b2d47f1e744f291daf0ad7a8c582f"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 851,
+      "cached": false,
+      "file": "d6c2ab644c6b30862d65b304a56d6d3be533e35fc0fa02f7e7b2f4fdb376bc2b.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=13.2&longitude=-59.6&start_date=2025-07-29&end_date=2025-07-29&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "53585b9e9b08ccb3d0973f6289b31f8c12e1652f0058bd91e3dd0a0790aa5d7d"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 1719,
+      "cached": false,
+      "file": "1be5f90df62be1abc91934f3e421d4dabdc14f8c027c2958253d1f61cd10905e.json",
+      "locations": 2,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=38.4%2C42.8&longitude=-90.4%2C-6.0&start_date=2025-07-30&end_date=2025-07-30&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "4bfb7eb155eb5d81b9f2e48d765116481fd0dc1c400ce2f225a002fc2ad60116"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 2585,
+      "cached": false,
+      "file": "7568c71cb5f4b55bdae24c8b8c98633ec097e4561ba07cb0b622fc345cf37689.json",
+      "locations": 3,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=-42.8%2C38.4%2C41.6&longitude=146.4%2C-90.4%2C-81.6&start_date=2025-08-16&end_date=2025-08-16&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "2dda918e9a7f907378fc3f8528ebb834a92ef46d28a10f7cd044ded7a6767de8"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 5212,
+      "cached": false,
+      "file": "96cc63aad5b83224a5397ea9cc48f9a77417119c3c1c962f7e2def9bed441d1d.json",
+      "locations": 6,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=-30.4%2C26.8%2C27.2%2C27.6%2C38.8%2C48.8&longitude=-71.2%2C-112.0%2C-112.8%2C-112.8%2C-92.4%2C2.4&start_date=2025-08-17&end_date=2025-08-17&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "36f7bd4d5dfbfe7e46a1b878757d4cda1f0e10dbb56eca56c9397f3121ee7e53"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 2590,
+      "cached": false,
+      "file": "3c76aa96007dee43026b7577cf14cca96599c009c6a867714ab6cecdf09b37a5.json",
+      "locations": 3,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=36.8%2C39.6%2C45.6&longitude=-92.4%2C-84.4%2C-122.8&start_date=2025-08-19&end_date=2025-08-19&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "2595b03ac12f8d138a28d60782aa90d43ed4f1e3e0b0b45495e6481d93c3ac9b"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 4334,
+      "cached": false,
+      "file": "10b80dfd299ce087635331e6b34bcce0aae1775345885da6955d014f874dc482.json",
+      "locations": 5,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=-23.6%2C34.4%2C39.6%2C40.0%2C42.0&longitude=-68.8%2C-112.0%2C-94.8%2C-94.8%2C-70.8&start_date=2025-08-21&end_date=2025-08-21&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "c39fca4df1d90d093404827f3837bba2bf08918ed9c8502dd0c651cec21233b1"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 3463,
+      "cached": false,
+      "file": "d341d312da4e5b0b4c584f8814338a9a6613e1c0573c4d3c5be0b26b8a75a5c4.json",
+      "locations": 4,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=12.0%2C18.0%2C24.4%2C24.8&longitude=-68.4%2C-66.8%2C-110.8%2C-110.8&start_date=2025-08-22&end_date=2025-08-22&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "3bd558fd26fe36a780972ce47c21aa287663794aea87d42564b913422075ac8b"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 6919,
+      "cached": false,
+      "file": "52de53f39bbd2eeca5fb78c2c8013445969781a511f6bceee1f040e88951c3f7.json",
+      "locations": 8,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.6%2C37.6%2C38.0%2C38.4%2C38.4%2C39.6%2C46.4%2C50.8&longitude=-94.4%2C-92.8%2C-96.4%2C-96.4%2C-90.4%2C-91.2%2C7.6%2C4.0&start_date=2025-08-23&end_date=2025-08-23&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "8e07327c9a930929e93747c73ba1c0ca75fdf4daab455c65da0919d6e0c079ef"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 5203,
+      "cached": false,
+      "file": "38c27237ed65c0c311306a76252d255f73b4bcb9ea52ff8c749b446b7db93229.json",
+      "locations": 6,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=-34.0%2C27.2%2C38.8%2C39.6%2C43.2%2C46.4&longitude=115.2%2C-112.4%2C-93.6%2C-91.2%2C-5.6%2C7.6&start_date=2025-08-24&end_date=2025-08-24&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "2872c22fd6d3778dc8d73d39af729a8b8b5e1ce48022f113324d1dd82fa66040"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 2587,
+      "cached": false,
+      "file": "22888e171ba1ff13cf510d7e5dd9c243dc3e4100ee7022b2df8e5aed4793cc36.json",
+      "locations": 3,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=38.4%2C39.6%2C39.6&longitude=-90.4%2C-91.2%2C-84.4&start_date=2025-08-25&end_date=2025-08-25&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "fdbb39b5013e447ff5cfa6c580f4bd250abb776f4e6cb7a24e61cb436806bcba"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 848,
+      "cached": false,
+      "file": "b16795e1cc655559e4067160d9917d98b9b48382eb6eddc2c115f058dd0e68ee.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=41.6&longitude=16.0&start_date=2025-08-26&end_date=2025-08-26&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "49116ca24b99bc2a3e34d4c561271d25741423c4045544b7cec1d19e2c14c5c6"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 1718,
+      "cached": false,
+      "file": "6759b89e6863d4e238012b30c57b1f0b0a2325d04f917fca8aab9b394f85c56e.json",
+      "locations": 2,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=34.0%2C40.8&longitude=-118.4%2C16.4&start_date=2025-08-27&end_date=2025-08-27&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "60b6c611a254a403a353a32662cccf32c5ac8bd45d4581d18bd46928f34881b6"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 1718,
+      "cached": false,
+      "file": "f406a8992dc829e1a6193feaa449e5b3540a2b4f1ae3f893ae6d2ec05dd3383e.json",
+      "locations": 2,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=38.4%2C50.8&longitude=-90.4%2C4.0&start_date=2025-08-29&end_date=2025-08-29&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "41d8ebb0b8d7f318b775ec6c6f86f57bad5c3d191fd84d8a83365e4fb612d110"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 847,
+      "cached": false,
+      "file": "317f0e7afaf38c3993989c10d684e612087cf8132af3b43e99d8bf023039ab0e.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=36.4&longitude=-81.6&start_date=2025-09-13&end_date=2025-09-13&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "faf53544f0edc79061f9585529242804593a06fb64d58f07d10e3ed26d4959dd"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 845,
+      "cached": false,
+      "file": "cbad9f7fb1c0811997979436114c4c7eae5a7167c3c9b8e86f0d8b7e13c99e1b.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=38.0&longitude=-90.4&start_date=2025-09-14&end_date=2025-09-14&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "26404cc8f9cd116f807b67a80d79d319967d6d175705e81d46fbde17c1ede7a3"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 3458,
+      "cached": false,
+      "file": "64fdb67ed8d2120025a929fb316dcb9c432304aa968ffc396b38f6fc6c7f07c8.json",
+      "locations": 4,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=32.8%2C39.6%2C41.6%2C44.8&longitude=-117.2%2C-91.2%2C-81.6%2C-79.2&start_date=2025-09-15&end_date=2025-09-15&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "fed13a396cbeb4cc9d51fab1001e0e33b3248d2988349ea26740f40b68f4dabf"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 3461,
+      "cached": false,
+      "file": "f092be5f17789542da314838eed0b20d00f701d8613c3ef10f9bbe36364aff59.json",
+      "locations": 4,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=-34.4%2C33.6%2C39.6%2C42.4&longitude=150.4%2C-86.8%2C-84.4%2C9.6&start_date=2025-09-16&end_date=2025-09-16&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "80a0e25f9866450de120a080e697b8188182d18edbd512e92bf164ca12b60e93"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 5201,
+      "cached": false,
+      "file": "77ae6d1d1426e88f0a3dd787083bef0023cae3305485c3738e4304969d90d355.json",
+      "locations": 6,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=33.6%2C37.6%2C38.8%2C39.6%2C39.6%2C47.6&longitude=-86.8%2C-91.6%2C-93.6%2C-91.2%2C29.2%2C19.6&start_date=2025-09-17&end_date=2025-09-17&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "ed8ce0b8d3d83f719a4beb724765e28ab03faaf6a23e050a2a0c9e7412c4a5f4"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 3452,
+      "cached": false,
+      "file": "304cbd6e1efa8ea7f2fa8bf2fd43e703107bcc9094373104e166df65389457f1.json",
+      "locations": 4,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.6%2C38.4%2C39.6%2C39.6&longitude=-91.6%2C-90.4%2C-91.2%2C-84.4&start_date=2025-09-18&end_date=2025-09-18&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "796d96c251b7b41e0469435787d922ea7d8c1c267fe27ed4c97d2cd472dec0da"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 853,
+      "cached": false,
+      "file": "b96ab0b41d420143d2e1972fb8737d5947b9534ff5b678b83bebc24a031822c4.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=50.4&longitude=4.4&start_date=2025-09-19&end_date=2025-09-19&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "efc79f0cd2fa82d90666bde488482c10b2478ad610f6aa75b9f902ae6b1d3426"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 3450,
+      "cached": false,
+      "file": "39388b63fdac0995d2eca2f0dfcadf9fc803b8de32d4bb8e804621b95ab5a572.json",
+      "locations": 4,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.6%2C38.8%2C41.6%2C45.6&longitude=-93.6%2C-93.6%2C-78.0%2C-84.4&start_date=2025-09-20&end_date=2025-09-20&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "1c1d3b964eac32c16ded80010a08335f7677029b5e8a096310d7488a165ba2fe"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 2583,
+      "cached": false,
+      "file": "81ab14bdd5382362d25b3b301b49cbff2c649825e096030a326bd110377cd3e7.json",
+      "locations": 3,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=27.6%2C41.6%2C50.8&longitude=-81.2%2C-81.6%2C4.0&start_date=2025-09-21&end_date=2025-09-21&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "66c1771cf67b1165ec9e48230ae3092a0bcf36528e596849fab57a98b0550ae9"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 849,
+      "cached": false,
+      "file": "542cf91aac8c2b0561ace2cf75b1ea92b9022a3f127a556c90dc902634d39079.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=18.0&longitude=-66.8&start_date=2025-09-22&end_date=2025-09-22&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "27c7ee9472a9648ec2917ec865fb8912c617bd25797fb43e12ad3752f5126812"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 2587,
+      "cached": false,
+      "file": "1328bc85074e582cc7df2eb29a397a708fe50d1f525a3cdf61c8611903761fb6.json",
+      "locations": 3,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=32.4%2C33.6%2C50.8&longitude=-87.2%2C-86.8%2C-1.6&start_date=2025-09-23&end_date=2025-09-23&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "36735f68f0b5c2c20e3021c57bca6cb1118654c591d710559f105b38faaddc00"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 3461,
+      "cached": false,
+      "file": "8f6384957d06d40e933016b99dad0050151453ee291ca775265f955aa2492eaf.json",
+      "locations": 4,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=24.4%2C33.2%2C33.6%2C44.4&longitude=54.4%2C-86.8%2C-86.4%2C11.2&start_date=2025-09-24&end_date=2025-09-24&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "36c49aedfbb0ba59b74fea209466e5f98f12e92ea191da702b744c00239216d3"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 1717,
+      "cached": false,
+      "file": "3db160bd74b9fdbfd93ce254fe10388fef0f280ed6ca58d7f00b62a13b6fb54f.json",
+      "locations": 2,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=42.0%2C58.8&longitude=12.8%2C18.0&start_date=2025-09-25&end_date=2025-09-25&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "674bb9834876765011606c47c6dedda89fa6e170893505753375154e4a4e39c6"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 1720,
+      "cached": false,
+      "file": "92075470251c19439a7d757d2fcc9936a59c5154a985bed6ce0cb0010b3b64ec.json",
+      "locations": 2,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=34.4%2C58.4&longitude=-103.2%2C11.2&start_date=2025-09-26&end_date=2025-09-26&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "c09f876e6d807670e2d9afe98c7f592da429b6abd54742f6fd2ebb85633098b4"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 1715,
+      "cached": false,
+      "file": "ceae4c25f66f924660d365862c6cbc94876d8eaa511a29d62226144f806119d7.json",
+      "locations": 2,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.6%2C38.4&longitude=-94.4%2C-85.6&start_date=2025-09-27&end_date=2025-09-27&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "05866b594f47b107f5e30288d858dab87c5f6c774d170288cbbc10b58f19809e"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 1728,
+      "cached": false,
+      "file": "c1ef59d0b3996103e4ca5e31db3a9a9f38592b91e0b3b8ed5b5211e347c0c2c8.json",
+      "locations": 2,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=29.6%2C44.8&longitude=-114.8%2C-93.2&start_date=2025-09-28&end_date=2025-09-28&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "4d2185ba1fc861f5706f74a8253bf8dc0cbef4cf3032cdc254e7d5ba5d1f5046"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 847,
+      "cached": false,
+      "file": "89021fb3137a7f74d3debd321d5065d56c40d55b536f652cceb514843dc8a4d6.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=33.6&longitude=-112.0&start_date=2025-09-29&end_date=2025-09-29&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "05afb814b2f503ffe77a5e094743bd0126d19f225f4882d1021fb0cf0a6d59e9"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 849,
+      "cached": false,
+      "file": "6d9b34f7b14130c6a48c629548d0e58330a08633d3aac47a46241ed4c274cb5c.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=21.6&longitude=108.0&start_date=2025-10-01&end_date=2025-10-01&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "e24ad271082b5b306e6282d755bcd3d28746d6f5e0e8a6ed3a148ede26e687b1"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 850,
+      "cached": false,
+      "file": "3f85a9ab0fd60d4ccdf135dced71d1f0f726730a725f47c9d9f19ef8d5159cbb.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.2&longitude=-91.2&start_date=2025-10-13&end_date=2025-10-13&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "078dc3eb95406789dbb909fca6d8119cd2bde4871085c9c4c82462064018c4b1"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 1720,
+      "cached": false,
+      "file": "fad98272bb0fe6ac1de2de53d5abf34a4b1175ff21957bf6e983337e2b966097.json",
+      "locations": 2,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=39.6%2C41.6&longitude=-84.4%2C-81.6&start_date=2025-10-14&end_date=2025-10-14&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "c6ac5d92ab5f730d548bf95699961196d24bcf71d03fa5557af166808527f9ee"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 2587,
+      "cached": false,
+      "file": "8814f7c8bacc90e49e113b76a1c4fd386bbc71b70dd6d3c10b585c0392f6b7a1.json",
+      "locations": 3,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=18.0%2C37.2%2C39.6&longitude=-66.8%2C-93.2%2C-84.4&start_date=2025-10-15&end_date=2025-10-15&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "cd49649927c761f969bbdb7b3badab08bc88df8ff3f9bb755aad8cca749f327a"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 7793,
+      "cached": false,
+      "file": "f7beea757ee7d84551ea464ad38e5de79c3d16d232039daa61a8fae25ce9c578.json",
+      "locations": 9,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.2%2C37.6%2C38.4%2C38.8%2C40.0%2C40.4%2C41.2%2C41.6%2C42.4&longitude=-91.2%2C-91.6%2C-90.4%2C-92.4%2C-93.6%2C-78.8%2C-79.6%2C-81.6%2C-121.6&start_date=2025-10-16&end_date=2025-10-16&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "6b4b30065f65551a325ba54073fd5808dc2dcff389bcdfcc8455f88dcf01c872"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 2594,
+      "cached": false,
+      "file": "ef89982adc3108a63d6172290da448f67d482bec94e37bdc6a4519a50ac7d744.json",
+      "locations": 3,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=38.0%2C41.6%2C45.6&longitude=-78.8%2C-81.6%2C9.6&start_date=2025-10-17&end_date=2025-10-17&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "f97fa3bf4a940306b9b6f3000a132e46af3ec89d47d0bfc86a706d6af969fa6f"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 2573,
+      "cached": false,
+      "file": "ce15dd717ad20e5378f07ef565845ed5172a453cdbb3b609899cdf3b59989868.json",
+      "locations": 3,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.6%2C38.0%2C44.0&longitude=-91.6%2C-83.2%2C-94.0&start_date=2025-10-18&end_date=2025-10-18&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "c9eb9fca418cb918ce45ed3b7153e01b3ad76325fdb96aba6ba486839d4ef162"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 849,
+      "cached": false,
+      "file": "e3a8fd1b91ec64b0d6758b0e5986ef197c4050b4f4b05a32ea70c19025b15aa6.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=38.4&longitude=-90.4&start_date=2025-10-19&end_date=2025-10-19&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "858e59e18296c003cd50dc3fe1e1c7482b2145b2b4336fb62d08e4cc3a43136f"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 3447,
+      "cached": false,
+      "file": "1af1f923af40a527251eb6927d2489a082829aaba039de6f4e760e42f95a6bbb.json",
+      "locations": 4,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.6%2C38.0%2C38.4%2C38.4&longitude=-93.2%2C-83.6%2C-96.4%2C-90.4&start_date=2025-10-20&end_date=2025-10-20&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "315b828317a0f31170c5dc2d36aaaf461ff7a9089bec004be5b2fe35f22e5776"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 4325,
+      "cached": false,
+      "file": "b4fc733e493e78bfc0f3efa345517d8aae2ebc238ff70c7bae475840e9acf0e6.json",
+      "locations": 5,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=36.8%2C37.2%2C37.6%2C38.4%2C39.6&longitude=-92.4%2C-93.2%2C-94.4%2C-82.8%2C-84.4&start_date=2025-10-21&end_date=2025-10-21&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "a5c200acd06eac334153e90128fe044a34ccabdefd5631b9315e6550fa346ae8"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 3463,
+      "cached": false,
+      "file": "bfa1dfa39b6fb4996a5038cf1d01c452649059d3cf9bcd6a2e99d78b5ee82077.json",
+      "locations": 4,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=-26.4%2C33.6%2C37.6%2C39.6&longitude=152.8%2C-86.8%2C-90.8%2C-91.2&start_date=2025-10-22&end_date=2025-10-22&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "0d5ef3705fa0784d2a2632ab06d1a71d8593838c33f31ecdce14efee9a5c8300"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 4343,
+      "cached": false,
+      "file": "a0d30a62305fc9db970292e95d9b6b8d44f7a990b4dec2bb1891dae742767df7.json",
+      "locations": 5,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=33.2%2C38.4%2C38.8%2C38.8%2C48.0&longitude=-86.8%2C-90.8%2C-93.6%2C-90.8%2C-114.8&start_date=2025-10-23&end_date=2025-10-23&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "923f5a9cfa6a376c64bfcf28c46b51350ebd0084b63fa15b7c7c0be1582ac0c9"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 2585,
+      "cached": false,
+      "file": "9f6fb7e944b6776d905f707f64e149a04354d5af78b9265fd76dfb735cf51e4c.json",
+      "locations": 3,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.2%2C37.6%2C39.2&longitude=-91.2%2C-91.6%2C-84.4&start_date=2025-10-24&end_date=2025-10-24&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "9092a34e33bc47d9d5a18535ac6ff8abb77fa5157816e1069695ded80fb48f8e"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 851,
+      "cached": false,
+      "file": "6ca9c7837983aec8c90ba4a7fb78eac4e9126bdeeba0273f8780131cec14eaec.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=13.2&longitude=-59.6&start_date=2025-10-25&end_date=2025-10-25&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "c6d82fab47f42d1332d8aebc28fde3a28c0dbd85aa598980621a7e652fc7a1db"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 2592,
+      "cached": false,
+      "file": "8e7911675c620fb2759d5f37469f4025558392893f4639c189c7491fa2a96ff1.json",
+      "locations": 3,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=13.2%2C26.8%2C27.2&longitude=-59.6%2C-113.2%2C-112.8&start_date=2025-10-26&end_date=2025-10-26&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "ba0fd539db57347a5b753abd25b6337240dfcb4ac2ea584dcc7bd5c39aae83ba"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 853,
+      "cached": false,
+      "file": "7611ff55df00e201ef8968e80708795ecc00bd51e15bf4383b7ce29ea684c9a9.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=39.6&longitude=-106.0&start_date=2025-10-27&end_date=2025-10-27&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "a6806ee7848a69634ce28f765ebf99216811ac20ad29b73ad52c8e444a576993"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 846,
+      "cached": false,
+      "file": "93789fbf95ef8880da0f5eb242c53df485e515e6ee4a099e5d9e8ea51ab01676.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=-32.0&longitude=116.0&start_date=2025-11-10&end_date=2025-11-10&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "950b425d6dec20f2af000f0301d047ac2d0c199406008aefba4486bb41c671e6"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 1722,
+      "cached": false,
+      "file": "d2cc45d6de0e7e79d263d210eb54ded9e85788352aae6b490e6c6a662edcc329.json",
+      "locations": 2,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=33.2%2C38.8&longitude=-111.6%2C-91.2&start_date=2025-11-11&end_date=2025-11-11&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "3e6e74074c781bbd43f3022f52a1476389104017ebffa518cd9027a866faa05b"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 6050,
+      "cached": false,
+      "file": "30b1a67da6384e03bd6e8e114d98aeec368ec9cbfea8fef73702ae11294a827d.json",
+      "locations": 7,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=-42.0%2C33.6%2C37.6%2C37.6%2C38.4%2C38.8%2C39.6&longitude=148.4%2C-86.8%2C-91.6%2C-77.6%2C-90.4%2C-90.8%2C-91.6&start_date=2025-11-12&end_date=2025-11-12&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "c81e2449db945b573e64754b21b8ab5aa43f27f8120c04ca5fdf24591d2f8c49"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 2584,
+      "cached": false,
+      "file": "beab14845f34edeb3b2e8e95a9c9adeb1c26c42ef7a87260a63e56df103ff079.json",
+      "locations": 3,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=-32.0%2C37.6%2C39.6&longitude=116.0%2C-91.6%2C-94.8&start_date=2025-11-13&end_date=2025-11-13&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "d8174b730b389a85efe1c2e56693328e1faa1dcf13f72d8470c25b5f57db0a83"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 2587,
+      "cached": false,
+      "file": "38e77de30bb6ec75f274c64adc63be9caec55dd6efa2421f6a0bc2665ec196c2.json",
+      "locations": 3,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=-43.2%2C41.6%2C59.6&longitude=146.4%2C-81.6%2C18.4&start_date=2025-11-14&end_date=2025-11-14&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "01b91fd50164fb7e49bf5896b5fdf6611502bf5ce88dbc6b8de3d8b3bfc1812c"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 5194,
+      "cached": false,
+      "file": "49ff9b10a0338f7add63fdee034241ad75e725a43b7922bede83b5bbd7e531fb.json",
+      "locations": 6,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=18.4%2C24.0%2C30.8%2C32.4%2C39.6%2C39.6&longitude=42.4%2C45.2%2C-104.0%2C-98.0%2C-91.6%2C-91.2&start_date=2025-11-15&end_date=2025-11-15&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "7bc2fedcb798e8a074d18f9aa3c9020ee3baa7f057890407706a854f0ed8b0d5"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 2588,
+      "cached": false,
+      "file": "3b129e9f84156b86f3b7466f2d5af62a278195f9a3be6f5a76451ec8c3aaebc1.json",
+      "locations": 3,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=30.4%2C39.6%2C40.0&longitude=-98.0%2C-92.4%2C-122.8&start_date=2025-11-16&end_date=2025-11-16&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "23ee227fc21cc5ef3b242fd285a982051fc4988b48bd93f6ece88d15aded09ab"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 5196,
+      "cached": false,
+      "file": "739412ae9b00a9ffb66f28f16d8fac9fe7343d3de6c3fbeaef42b470f53780f1.json",
+      "locations": 6,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=34.0%2C34.0%2C34.8%2C34.8%2C39.6%2C48.0&longitude=-115.2%2C-84.4%2C-116.4%2C-114.8%2C-84.4%2C106.8&start_date=2025-11-17&end_date=2025-11-17&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "10cf1235f3ca3302fb61b8db4c3a5b7396bd8d7853bc913455b6611e2b60d769"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 1723,
+      "cached": false,
+      "file": "98b1923db3a44a0a9100b5f1282374098824b96bac436a7772632a9b6f9b7e90.json",
+      "locations": 2,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=23.6%2C41.6&longitude=90.4%2C-81.6&start_date=2025-11-18&end_date=2025-11-18&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "fcbcee4581ac5b06e8d8db456a015dc5565c43d9ed5618c378710c3be6bd7550"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 3456,
+      "cached": false,
+      "file": "2ad1aa0e3ab0b3a695e65a312955df3f74c6d8ea4375157ce9fd4cd6fc2e6df1.json",
+      "locations": 4,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=30.8%2C37.6%2C44.4%2C50.8&longitude=-98.0%2C-91.6%2C-72.4%2C-2.8&start_date=2025-11-19&end_date=2025-11-19&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "d78b5f376d9cc898190d7b2fb458944035045258c8ae6b946cbe836b3ae117c7"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 2587,
+      "cached": false,
+      "file": "6de8f18b5fc97f7fd0bb711de96689ce36990128a4d6d05d2de66a280da343ea.json",
+      "locations": 3,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=18.0%2C37.6%2C43.2&longitude=-66.8%2C-91.6%2C-72.8&start_date=2025-11-20&end_date=2025-11-20&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "5e1eabf160cf9299f0ec6566bd4c142890d4c65394cc61a5a73e552a5444bfa3"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 1722,
+      "cached": false,
+      "file": "eafa4d59fc8637b8d788b5488704e94840b35bf2949b9c84036e1c438ef65826.json",
+      "locations": 2,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=44.4%2C52.8&longitude=-72.4%2C-1.2&start_date=2025-11-21&end_date=2025-11-21&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "6366c0e8083145ae076fc9007fffdedb3917443c71588ce74a4916b140c03cac"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 2590,
+      "cached": false,
+      "file": "4895aed590f5ecee893b4e20ead6dee8c1959ba50dbde68fae6a8c0464649ef9.json",
+      "locations": 3,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=28.8%2C37.2%2C52.4&longitude=-82.4%2C-91.2%2C8.8&start_date=2025-11-22&end_date=2025-11-22&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "fefb1061791b85c5bf78deb79508b87a1e5a5f3aea06eca073cc4cd94c26b3a3"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 2591,
+      "cached": false,
+      "file": "091471b31088c64f30934f45b079dd61b39418556abf2f783a588b1eb1aebd66.json",
+      "locations": 3,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=17.6%2C38.4%2C38.4&longitude=-101.6%2C-90.8%2C-90.4&start_date=2025-11-23&end_date=2025-11-23&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "60356bc1b86ed37389f5a4173f5396d7cbc18d040de40ca22ab8479b5d975b2d"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 850,
+      "cached": false,
+      "file": "fbe0133942a7f36309dd76d66cf9b962634a1fcdc361f424a2485a2a0ffabaf8.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.2&longitude=-80.0&start_date=2025-11-24&end_date=2025-11-24&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "a1c1f47c7138899d1f24e0e05241d47387395420146b68da7840a32e87dcce8a"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 854,
+      "cached": false,
+      "file": "59801a95cd7a3e22eb2e17f64fa90102b07fd1868449d03db7725e1e5dd0ac39.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=52.8&longitude=-1.2&start_date=2025-11-30&end_date=2025-11-30&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "3dd1bc523438fe24ccc3ad64a8fbe1deaf8d0247b486608a792dad04133b81f9"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 847,
+      "cached": false,
+      "file": "e429fb218c51d08a713bfec0b434b8e03524055b785f2c7b0b37692d1ab518b0.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=-43.2&longitude=146.4&start_date=2025-12-11&end_date=2025-12-11&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "ca1f8eb4d4185d42fd6f8b21dd89cceb505d7a2227e90fac1de2d27f506bf271"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 2587,
+      "cached": false,
+      "file": "97ef1c83c411268245b12d3bf54c98b94e8783fa3129362353edabcf7c690e52.json",
+      "locations": 3,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=38.4%2C39.6%2C44.0&longitude=-121.6%2C-94.8%2C-79.2&start_date=2025-12-12&end_date=2025-12-12&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "4a173072a8c9bfc97e7b546ff6d33ce9bdb6055cb41d395d6d87416e38b26010"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 1729,
+      "cached": false,
+      "file": "04c5c9a0711c33dd61ee3896764fc48bed573250fffda0bbdf30ee7abb13af56.json",
+      "locations": 2,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=27.6%2C52.8&longitude=85.6%2C-1.2&start_date=2025-12-13&end_date=2025-12-13&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "e7d387af460e561884747188163aa3125a32fac898d1d44ef8bce141beda8359"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 1723,
+      "cached": false,
+      "file": "7953132c8d9ca79929838750b812551da8ea7fd2d97feb1636339f134ef88fda.json",
+      "locations": 2,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=32.4%2C61.2&longitude=-110.8%2C-149.6&start_date=2025-12-14&end_date=2025-12-14&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "a3d188ab13fcd493ab0e22b71ada941b6b6f2996af9133b6e1bc7a6cffab837a"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 3465,
+      "cached": false,
+      "file": "3470547de593608d7c019248f180b578888aa3ad604e8363a910454cb66ff867.json",
+      "locations": 4,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=27.6%2C36.8%2C39.6%2C61.2&longitude=85.2%2C-93.2%2C-91.6%2C-149.2&start_date=2025-12-15&end_date=2025-12-15&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "8ad10aca0c7f44a5942ccba78e9d41009684541eb9181a0ef0176caaae9b09bd"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 3446,
+      "cached": false,
+      "file": "77129aa669f81852882cacfbe446311fd4c93cefc9b3e1c397da4d6a2d5ecd38.json",
+      "locations": 4,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=38.4%2C39.6%2C40.0%2C40.0&longitude=-90.4%2C-91.6%2C-93.6%2C-92.4&start_date=2025-12-16&end_date=2025-12-16&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "6a86901b3a63f83b1e78d834f9bb12d155d87c209b6d05b00ebb50ead9ab68c1"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 849,
+      "cached": false,
+      "file": "fe8f7f9dd58bfdd8036db13de8f5750a50faa5a12893a5aa3a14f78ffcb33bb8.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=38.8&longitude=-77.2&start_date=2025-12-17&end_date=2025-12-17&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "3e3dbc5527f6552c63c75a8189befbe9faef0f909b5468194276231014e9ca43"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 856,
+      "cached": false,
+      "file": "1f0dcaf84d9f6dd6918530e5e49a309e25e9001a563f18a38b12bc19e95c2d5d.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=42.4&longitude=-74.8&start_date=2025-12-18&end_date=2025-12-18&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "04baee2ea2e7a3b48b433362a56b7198198dea0de7cb94fc87f5cc021e6be22e"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 854,
+      "cached": false,
+      "file": "52cd9cade82f1460b6426c110afab3a5075c3e5e7697267cefda8ffc7d6d4a5f.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=52.8&longitude=-1.2&start_date=2025-12-20&end_date=2025-12-20&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "7312fb9dd2fcf15bac2e45a9aebde1ae31bb87fe6fc1943c48e64250e1c7a01b"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 1725,
+      "cached": false,
+      "file": "cdaa1f2694d6b26e8fe5b483c93d405b84863efb7329ba09c4dc7eee28a30c8a.json",
+      "locations": 2,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=20.8%2C20.8&longitude=-100.4%2C-100.0&start_date=2025-12-21&end_date=2025-12-21&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "c8489aab1604e9de0c0d2c956620699691c8e6364e0354ce5b40ebcadffb2d2e"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 1722,
+      "cached": false,
+      "file": "64a8a4790273a73b21158f1429ff8ad759f002dd47ee03634a86b20675397a6b.json",
+      "locations": 2,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=40.0%2C41.6&longitude=-92.8%2C-81.6&start_date=2025-12-22&end_date=2025-12-22&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "26bfecc3ccaa7a3ac384c2f004cb1d7d0868e4e5fc7ae5ad3caa2bad1ccc472e"
+    },
+    {
+      "api": "cams-global",
+      "bytes": 854,
+      "cached": false,
+      "file": "e6369250fd4ae98eced0e3154ce32494abac105811712ef1bf53cdd2da89f107.json",
+      "locations": 1,
+      "request": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=52.8&longitude=-1.2&start_date=2025-12-27&end_date=2025-12-27&hourly=aerosol_optical_depth&domains=cams_global&timezone=GMT",
+      "sha256": "c884f2d7dc5f4862af76f2482d56e84e4bc5a84ffbf245e79cd08781fa8c7c31"
+    }
+  ],
+  "retryLimit": 1,
+  "rows": [
+    {
+      "aerosolKey": [
+        "2025-11-17",
+        87,
+        -291
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-17T07:00",
+      "readingId": "globe-at-night-sqm:2025:351408",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-17",
+        87,
+        -287
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-11-17T05:00",
+      "readingId": "globe-at-night-sqm:2025:351407",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-17",
+        85,
+        -288
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-17T05:00",
+      "readingId": "globe-at-night-sqm:2025:351405",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-16",
+        100,
+        -234
+      ],
+      "aod550": 0.11,
+      "exclusion": null,
+      "hour": "2025-12-16T04:00",
+      "readingId": "globe-at-night-sqm:2025:351285",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-16",
+        100,
+        -234
+      ],
+      "aod550": 0.11,
+      "exclusion": null,
+      "hour": "2025-12-16T04:00",
+      "readingId": "globe-at-night-sqm:2025:351284",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-16",
+        100,
+        -234
+      ],
+      "aod550": 0.11,
+      "exclusion": null,
+      "hour": "2025-10-16T02:00",
+      "readingId": "globe-at-night-sqm:2025:351276",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-16",
+        100,
+        -234
+      ],
+      "aod550": 0.34,
+      "exclusion": null,
+      "hour": "2025-09-16T02:00",
+      "readingId": "globe-at-night-sqm:2025:351273",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-24",
+        116,
+        19
+      ],
+      "aod550": 0.1,
+      "exclusion": null,
+      "hour": "2025-08-24T21:00",
+      "readingId": "globe-at-night-sqm:2025:350946",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-23",
+        116,
+        19
+      ],
+      "aod550": 0.24,
+      "exclusion": null,
+      "hour": "2025-08-23T20:00",
+      "readingId": "globe-at-night-sqm:2025:350945",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-15",
+        99,
+        -229
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-12-15T01:00",
+      "readingId": "globe-at-night-sqm:2025:344054",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-15",
+        99,
+        -229
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-12-15T00:00",
+      "readingId": "globe-at-night-sqm:2025:344052",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-15",
+        99,
+        -228
+      ],
+      "aod550": 0.08,
+      "exclusion": null,
+      "hour": "2025-11-15T02:00",
+      "readingId": "globe-at-night-sqm:2025:344051",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-15",
+        99,
+        -228
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-11-15T01:00",
+      "readingId": "globe-at-night-sqm:2025:344049",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-15",
+        99,
+        -228
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-11-15T01:00",
+      "readingId": "globe-at-night-sqm:2025:344048",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-15",
+        99,
+        -229
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-11-15T00:00",
+      "readingId": "globe-at-night-sqm:2025:344047",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-15",
+        153,
+        -373
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-12-15T06:00",
+      "readingId": "globe-at-night-sqm:2025:343420",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-21",
+        52,
+        -251
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-12-21T04:00",
+      "readingId": "globe-at-night-sqm:2025:341923",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-21",
+        111,
+        -181
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-11-21T01:00",
+      "readingId": "globe-at-night-sqm:2025:341853",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-20",
+        92,
+        -231
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-12-20T04:00",
+      "readingId": "globe-at-night-sqm:2025:341778",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-19",
+        77,
+        -245
+      ],
+      "aod550": 0.19,
+      "exclusion": null,
+      "hour": "2025-11-19T02:00",
+      "readingId": "globe-at-night-sqm:2025:341771",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-27",
+        132,
+        -3
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-12-27T00:00",
+      "readingId": "globe-at-night-sqm:2025:341754",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-18",
+        100,
+        -232
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-12-18T01:00",
+      "readingId": "globe-at-night-sqm:2025:341694",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-21",
+        52,
+        -250
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-12-21T04:00",
+      "readingId": "globe-at-night-sqm:2025:341689",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-23",
+        44,
+        -254
+      ],
+      "aod550": 0.44,
+      "exclusion": null,
+      "hour": "2025-11-23T05:00",
+      "readingId": "globe-at-night-sqm:2025:341688",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-22",
+        104,
+        -204
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-12-22T04:00",
+      "readingId": "globe-at-night-sqm:2025:341674",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-22",
+        104,
+        -204
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-12-22T03:00",
+      "readingId": "globe-at-night-sqm:2025:341673",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-22",
+        100,
+        -232
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-12-22T02:00",
+      "readingId": "globe-at-night-sqm:2025:341667",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-20",
+        132,
+        -3
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-12-20T04:00",
+      "readingId": "globe-at-night-sqm:2025:341641",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-18",
+        106,
+        -187
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-12-18T05:00",
+      "readingId": "globe-at-night-sqm:2025:341565",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-11",
+        -108,
+        366
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-12-11T13:00",
+      "readingId": "globe-at-night-sqm:2025:341499",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-12",
+        -105,
+        371
+      ],
+      "aod550": 0.08,
+      "exclusion": null,
+      "hour": "2025-11-12T12:00",
+      "readingId": "globe-at-night-sqm:2025:341491",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-14",
+        -108,
+        366
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-11-14T12:00",
+      "readingId": "globe-at-night-sqm:2025:341490",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-14",
+        153,
+        -374
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-12-14T06:00",
+      "readingId": "globe-at-night-sqm:2025:341488",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-17",
+        97,
+        -193
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-12-17T00:00",
+      "readingId": "globe-at-night-sqm:2025:341454",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-16",
+        96,
+        -226
+      ],
+      "aod550": 0.08,
+      "exclusion": null,
+      "hour": "2025-12-16T01:00",
+      "readingId": "globe-at-night-sqm:2025:341444",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-16",
+        99,
+        -229
+      ],
+      "aod550": 0.11,
+      "exclusion": null,
+      "hour": "2025-12-16T02:00",
+      "readingId": "globe-at-night-sqm:2025:341443",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-16",
+        100,
+        -231
+      ],
+      "aod550": 0.09,
+      "exclusion": null,
+      "hour": "2025-12-16T05:00",
+      "readingId": "globe-at-night-sqm:2025:341437",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-15",
+        69,
+        213
+      ],
+      "aod550": 0.17,
+      "exclusion": null,
+      "hour": "2025-12-15T18:00",
+      "readingId": "globe-at-night-sqm:2025:341398",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-15",
+        69,
+        213
+      ],
+      "aod550": 0.17,
+      "exclusion": null,
+      "hour": "2025-12-15T17:00",
+      "readingId": "globe-at-night-sqm:2025:341397",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-15",
+        92,
+        -233
+      ],
+      "aod550": 0.01,
+      "exclusion": null,
+      "hour": "2025-12-15T01:00",
+      "readingId": "globe-at-night-sqm:2025:341369",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-15",
+        81,
+        -245
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-11-15T04:00",
+      "readingId": "globe-at-night-sqm:2025:341335",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-14",
+        81,
+        -277
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-12-14T02:00",
+      "readingId": "globe-at-night-sqm:2025:341298",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-14",
+        45,
+        -165
+      ],
+      "aod550": 0.11,
+      "exclusion": null,
+      "hour": "2025-12-14T00:00",
+      "readingId": "globe-at-night-sqm:2025:341263",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-13",
+        69,
+        214
+      ],
+      "aod550": 0.09,
+      "exclusion": null,
+      "hour": "2025-12-13T17:00",
+      "readingId": "globe-at-night-sqm:2025:341253",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-13",
+        45,
+        -167
+      ],
+      "aod550": 0.09,
+      "exclusion": null,
+      "hour": "2025-12-13T04:00",
+      "readingId": "globe-at-night-sqm:2025:341240",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-13",
+        45,
+        -167
+      ],
+      "aod550": 0.09,
+      "exclusion": null,
+      "hour": "2025-12-13T04:00",
+      "readingId": "globe-at-night-sqm:2025:341239",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-13",
+        132,
+        -3
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-12-13T00:00",
+      "readingId": "globe-at-night-sqm:2025:341198",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-12",
+        99,
+        -237
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-12-12T04:00",
+      "readingId": "globe-at-night-sqm:2025:341193",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-12",
+        110,
+        -198
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-12-12T04:00",
+      "readingId": "globe-at-night-sqm:2025:341192",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-12",
+        96,
+        -304
+      ],
+      "aod550": 0.1,
+      "exclusion": null,
+      "hour": "2025-12-12T04:00",
+      "readingId": "globe-at-night-sqm:2025:341191",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-12",
+        99,
+        -237
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-12-12T04:00",
+      "readingId": "globe-at-night-sqm:2025:341187",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-11",
+        45,
+        -165
+      ],
+      "aod550": 0.09,
+      "exclusion": null,
+      "hour": "2025-12-11T02:00",
+      "readingId": "globe-at-night-sqm:2025:341130",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-12-11",
+        45,
+        -165
+      ],
+      "aod550": 0.09,
+      "exclusion": null,
+      "hour": "2025-12-11T02:00",
+      "readingId": "globe-at-night-sqm:2025:341099",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-23",
+        120,
+        -287
+      ],
+      "aod550": 0.09,
+      "exclusion": null,
+      "hour": "2025-10-23T04:00",
+      "readingId": "globe-at-night-sqm:2025:340852",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-23",
+        94,
+        -232
+      ],
+      "aod550": 0.17,
+      "exclusion": null,
+      "hour": "2025-08-23T02:00",
+      "readingId": "globe-at-night-sqm:2025:340830",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-30",
+        132,
+        -3
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-11-30T03:00",
+      "readingId": "globe-at-night-sqm:2025:340756",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-24",
+        93,
+        -200
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-24T02:00",
+      "readingId": "globe-at-night-sqm:2025:340663",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-24",
+        93,
+        -200
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-11-24T01:00",
+      "readingId": "globe-at-night-sqm:2025:340660",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-24",
+        93,
+        -200
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-11-24T01:00",
+      "readingId": "globe-at-night-sqm:2025:340659",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-24",
+        93,
+        -200
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-11-24T01:00",
+      "readingId": "globe-at-night-sqm:2025:340658",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-24",
+        93,
+        -200
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-11-24T01:00",
+      "readingId": "globe-at-night-sqm:2025:340656",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-24",
+        93,
+        -200
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-11-24T00:00",
+      "readingId": "globe-at-night-sqm:2025:340654",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-23",
+        96,
+        -226
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-11-23T02:00",
+      "readingId": "globe-at-night-sqm:2025:340640",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-23",
+        96,
+        -226
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-11-23T03:00",
+      "readingId": "globe-at-night-sqm:2025:340639",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-23",
+        96,
+        -226
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-11-23T02:00",
+      "readingId": "globe-at-night-sqm:2025:340638",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-23",
+        96,
+        -226
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-11-23T02:00",
+      "readingId": "globe-at-night-sqm:2025:340637",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-23",
+        96,
+        -226
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-11-23T02:00",
+      "readingId": "globe-at-night-sqm:2025:340636",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-22",
+        131,
+        22
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-11-22T22:00",
+      "readingId": "globe-at-night-sqm:2025:340632",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-23",
+        96,
+        -227
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-11-23T02:00",
+      "readingId": "globe-at-night-sqm:2025:340609",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-22",
+        93,
+        -228
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-11-22T04:00",
+      "readingId": "globe-at-night-sqm:2025:340579",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-22",
+        72,
+        -206
+      ],
+      "aod550": 0.14,
+      "exclusion": null,
+      "hour": "2025-11-22T00:00",
+      "readingId": "globe-at-night-sqm:2025:340570",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-19",
+        111,
+        -181
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-11-19T04:00",
+      "readingId": "globe-at-night-sqm:2025:340550",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-20",
+        108,
+        -182
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-11-20T23:00",
+      "readingId": "globe-at-night-sqm:2025:340526",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-21",
+        132,
+        -3
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-21T02:00",
+      "readingId": "globe-at-night-sqm:2025:340509",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-17",
+        85,
+        -211
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-11-17T03:00",
+      "readingId": "globe-at-night-sqm:2025:340507",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-20",
+        94,
+        -229
+      ],
+      "aod550": 0.15,
+      "exclusion": null,
+      "hour": "2025-11-20T02:00",
+      "readingId": "globe-at-night-sqm:2025:340446",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-20",
+        45,
+        -167
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-20T01:00",
+      "readingId": "globe-at-night-sqm:2025:340403",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-20",
+        45,
+        -167
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-20T01:00",
+      "readingId": "globe-at-night-sqm:2025:340402",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-19",
+        127,
+        -7
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-11-19T20:00",
+      "readingId": "globe-at-night-sqm:2025:340382",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-19",
+        94,
+        -229
+      ],
+      "aod550": 0.08,
+      "exclusion": null,
+      "hour": "2025-11-19T02:00",
+      "readingId": "globe-at-night-sqm:2025:340356",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-18",
+        59,
+        226
+      ],
+      "aod550": 0.19,
+      "exclusion": null,
+      "hour": "2025-11-18T16:00",
+      "readingId": "globe-at-night-sqm:2025:340336",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-14",
+        149,
+        46
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-11-14T22:00",
+      "readingId": "globe-at-night-sqm:2025:340307",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-17",
+        120,
+        267
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-11-17T14:00",
+      "readingId": "globe-at-night-sqm:2025:340302",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-18",
+        104,
+        -204
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-11-18T02:00",
+      "readingId": "globe-at-night-sqm:2025:340284",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-16",
+        99,
+        -231
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-11-16T02:00",
+      "readingId": "globe-at-night-sqm:2025:340246",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-17",
+        99,
+        -211
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-11-17T01:00",
+      "readingId": "globe-at-night-sqm:2025:340201",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-16",
+        100,
+        -307
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-11-16T02:00",
+      "readingId": "globe-at-night-sqm:2025:340155",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-16",
+        76,
+        -245
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-16T01:00",
+      "readingId": "globe-at-night-sqm:2025:340152",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-16",
+        76,
+        -245
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-16T01:00",
+      "readingId": "globe-at-night-sqm:2025:340150",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-16",
+        76,
+        -245
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-16T01:00",
+      "readingId": "globe-at-night-sqm:2025:340148",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-16",
+        76,
+        -245
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-16T01:00",
+      "readingId": "globe-at-night-sqm:2025:340144",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-16",
+        76,
+        -245
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-16T01:00",
+      "readingId": "globe-at-night-sqm:2025:340141",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-15",
+        60,
+        113
+      ],
+      "aod550": 0.46,
+      "exclusion": null,
+      "hour": "2025-11-15T20:00",
+      "readingId": "globe-at-night-sqm:2025:340129",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-15",
+        46,
+        106
+      ],
+      "aod550": 0.27,
+      "exclusion": null,
+      "hour": "2025-11-15T20:00",
+      "readingId": "globe-at-night-sqm:2025:340128",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-15",
+        77,
+        -260
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-11-15T02:00",
+      "readingId": "globe-at-night-sqm:2025:340102",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-14",
+        104,
+        -204
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-14T02:00",
+      "readingId": "globe-at-night-sqm:2025:340075",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-12",
+        99,
+        -229
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-11-12T01:00",
+      "readingId": "globe-at-night-sqm:2025:340061",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-13",
+        99,
+        -237
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-11-13T01:00",
+      "readingId": "globe-at-night-sqm:2025:340035",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-13",
+        99,
+        -237
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-11-13T01:00",
+      "readingId": "globe-at-night-sqm:2025:340034",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-13",
+        99,
+        -237
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-11-13T01:00",
+      "readingId": "globe-at-night-sqm:2025:340033",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-13",
+        99,
+        -237
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-11-13T01:00",
+      "readingId": "globe-at-night-sqm:2025:340032",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-13",
+        94,
+        -229
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-13T02:00",
+      "readingId": "globe-at-night-sqm:2025:340030",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-13",
+        94,
+        -229
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-13T01:00",
+      "readingId": "globe-at-night-sqm:2025:340029",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-13",
+        -80,
+        290
+      ],
+      "aod550": 0.09,
+      "exclusion": null,
+      "hour": "2025-11-13T12:00",
+      "readingId": "globe-at-night-sqm:2025:340028",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-12",
+        94,
+        -194
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-11-12T23:00",
+      "readingId": "globe-at-night-sqm:2025:339983",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-12",
+        96,
+        -226
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-11-12T02:00",
+      "readingId": "globe-at-night-sqm:2025:339975",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-12",
+        96,
+        -226
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-11-12T03:00",
+      "readingId": "globe-at-night-sqm:2025:339974",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-12",
+        96,
+        -226
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-11-12T03:00",
+      "readingId": "globe-at-night-sqm:2025:339973",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-12",
+        96,
+        -226
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-11-12T03:00",
+      "readingId": "globe-at-night-sqm:2025:339971",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-12",
+        96,
+        -226
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-11-12T02:00",
+      "readingId": "globe-at-night-sqm:2025:339970",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-12",
+        94,
+        -229
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-12T00:00",
+      "readingId": "globe-at-night-sqm:2025:339963",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-12",
+        94,
+        -229
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-12T00:00",
+      "readingId": "globe-at-night-sqm:2025:339962",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-12",
+        97,
+        -227
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-11-12T02:00",
+      "readingId": "globe-at-night-sqm:2025:339961",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-12",
+        84,
+        -217
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-12T02:00",
+      "readingId": "globe-at-night-sqm:2025:339937",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-11",
+        97,
+        -228
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-11-11T04:00",
+      "readingId": "globe-at-night-sqm:2025:339904",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-11",
+        83,
+        -279
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-11-11T03:00",
+      "readingId": "globe-at-night-sqm:2025:339896",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-11-10",
+        -80,
+        290
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-11-10T13:00",
+      "readingId": "globe-at-night-sqm:2025:339875",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-23",
+        99,
+        -228
+      ],
+      "aod550": 0.25,
+      "exclusion": null,
+      "hour": "2025-08-23T04:00",
+      "readingId": "globe-at-night-sqm:2025:339826",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-23",
+        99,
+        -228
+      ],
+      "aod550": 0.23,
+      "exclusion": null,
+      "hour": "2025-08-23T03:00",
+      "readingId": "globe-at-night-sqm:2025:339825",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-22",
+        99,
+        -228
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-10-22T01:00",
+      "readingId": "globe-at-night-sqm:2025:339822",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-22",
+        99,
+        -228
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-10-22T01:00",
+      "readingId": "globe-at-night-sqm:2025:339821",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-26",
+        68,
+        -282
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-10-26T05:00",
+      "readingId": "globe-at-night-sqm:2025:339603",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-26",
+        67,
+        -283
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-10-26T04:00",
+      "readingId": "globe-at-night-sqm:2025:339602",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-26",
+        67,
+        -283
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-10-26T03:00",
+      "readingId": "globe-at-night-sqm:2025:339600",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-27",
+        99,
+        -265
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-10-27T08:00",
+      "readingId": "globe-at-night-sqm:2025:339524",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-21",
+        92,
+        -231
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-10-21T03:00",
+      "readingId": "globe-at-night-sqm:2025:339508",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-21",
+        92,
+        -231
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-10-21T02:00",
+      "readingId": "globe-at-night-sqm:2025:339506",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-21",
+        92,
+        -231
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-10-21T02:00",
+      "readingId": "globe-at-night-sqm:2025:339505",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-26",
+        33,
+        -149
+      ],
+      "aod550": 0.1,
+      "exclusion": null,
+      "hour": "2025-10-26T08:00",
+      "readingId": "globe-at-night-sqm:2025:339497",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-21",
+        96,
+        -207
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-10-21T01:00",
+      "readingId": "globe-at-night-sqm:2025:339467",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-20",
+        95,
+        -209
+      ],
+      "aod550": 0.2,
+      "exclusion": null,
+      "hour": "2025-10-20T01:00",
+      "readingId": "globe-at-night-sqm:2025:339466",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-22",
+        -66,
+        382
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-10-22T12:00",
+      "readingId": "globe-at-night-sqm:2025:339456",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-22",
+        -67,
+        382
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-10-22T12:00",
+      "readingId": "globe-at-night-sqm:2025:339454",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-22",
+        -67,
+        382
+      ],
+      "aod550": 0.09,
+      "exclusion": null,
+      "hour": "2025-10-22T11:00",
+      "readingId": "globe-at-night-sqm:2025:339451",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-22",
+        -67,
+        382
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-10-22T10:00",
+      "readingId": "globe-at-night-sqm:2025:339450",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-22",
+        -67,
+        382
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-10-22T10:00",
+      "readingId": "globe-at-night-sqm:2025:339448",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-25",
+        33,
+        -149
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-10-25T03:00",
+      "readingId": "globe-at-night-sqm:2025:339443",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-21",
+        93,
+        -233
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-10-21T01:00",
+      "readingId": "globe-at-night-sqm:2025:339421",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-20",
+        94,
+        -233
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-10-20T01:00",
+      "readingId": "globe-at-night-sqm:2025:339420",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-16",
+        97,
+        -231
+      ],
+      "aod550": 0.14,
+      "exclusion": null,
+      "hour": "2025-10-16T01:00",
+      "readingId": "globe-at-night-sqm:2025:339418",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-16",
+        97,
+        -231
+      ],
+      "aod550": 0.14,
+      "exclusion": null,
+      "hour": "2025-10-16T01:00",
+      "readingId": "globe-at-night-sqm:2025:339417",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-24",
+        93,
+        -228
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-10-24T02:00",
+      "readingId": "globe-at-night-sqm:2025:339414",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-24",
+        93,
+        -228
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-10-24T02:00",
+      "readingId": "globe-at-night-sqm:2025:339413",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-24",
+        93,
+        -228
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-10-24T03:00",
+      "readingId": "globe-at-night-sqm:2025:339412",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-24",
+        93,
+        -228
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-10-24T01:00",
+      "readingId": "globe-at-night-sqm:2025:339411",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-25",
+        105,
+        32
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-25T21:00",
+      "readingId": "globe-at-night-sqm:2025:339410",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-24",
+        94,
+        -229
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-10-24T02:00",
+      "readingId": "globe-at-night-sqm:2025:339397",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-24",
+        98,
+        -211
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-10-24T02:00",
+      "readingId": "globe-at-night-sqm:2025:339364",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-23",
+        97,
+        -234
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-10-23T01:00",
+      "readingId": "globe-at-night-sqm:2025:339332",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-23",
+        97,
+        -234
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-10-23T01:00",
+      "readingId": "globe-at-night-sqm:2025:339330",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-23",
+        97,
+        -234
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-10-23T01:00",
+      "readingId": "globe-at-night-sqm:2025:339329",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-23",
+        97,
+        -234
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-10-23T01:00",
+      "readingId": "globe-at-night-sqm:2025:339328",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-23",
+        97,
+        -234
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-10-23T01:00",
+      "readingId": "globe-at-night-sqm:2025:339327",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-23",
+        97,
+        -234
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-10-23T01:00",
+      "readingId": "globe-at-night-sqm:2025:339323",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-23",
+        83,
+        -217
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-10-23T04:00",
+      "readingId": "globe-at-night-sqm:2025:339302",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-23",
+        97,
+        -227
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-10-23T01:00",
+      "readingId": "globe-at-night-sqm:2025:339263",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-23",
+        96,
+        -227
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-10-23T01:00",
+      "readingId": "globe-at-night-sqm:2025:339262",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-23",
+        96,
+        -227
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-10-23T01:00",
+      "readingId": "globe-at-night-sqm:2025:339260",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-22",
+        84,
+        -217
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-10-22T01:00",
+      "readingId": "globe-at-night-sqm:2025:339249",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-28",
+        74,
+        -287
+      ],
+      "aod550": 0.08,
+      "exclusion": null,
+      "hour": "2025-09-28T06:00",
+      "readingId": "globe-at-night-sqm:2025:339248",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-22",
+        93,
+        -228
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-10-22T02:00",
+      "readingId": "globe-at-night-sqm:2025:339231",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-22",
+        93,
+        -228
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-10-22T02:00",
+      "readingId": "globe-at-night-sqm:2025:339230",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-22",
+        93,
+        -228
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-10-22T02:00",
+      "readingId": "globe-at-night-sqm:2025:339229",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-22",
+        93,
+        -228
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-10-22T02:00",
+      "readingId": "globe-at-night-sqm:2025:339228",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-22",
+        94,
+        -227
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-10-22T02:00",
+      "readingId": "globe-at-night-sqm:2025:339197",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-21",
+        94,
+        -236
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-10-21T04:00",
+      "readingId": "globe-at-night-sqm:2025:339145",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-21",
+        94,
+        -236
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-10-21T03:00",
+      "readingId": "globe-at-night-sqm:2025:339142",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-21",
+        94,
+        -236
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-10-21T03:00",
+      "readingId": "globe-at-night-sqm:2025:339139",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-21",
+        99,
+        -211
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-10-21T01:00",
+      "readingId": "globe-at-night-sqm:2025:339119",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-16",
+        103,
+        -199
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-10-16T02:00",
+      "readingId": "globe-at-night-sqm:2025:339085",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-20",
+        96,
+        -241
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-10-20T01:00",
+      "readingId": "globe-at-night-sqm:2025:339082",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-20",
+        96,
+        -226
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-10-20T02:00",
+      "readingId": "globe-at-night-sqm:2025:339081",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-20",
+        96,
+        -226
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-10-20T03:00",
+      "readingId": "globe-at-night-sqm:2025:339080",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-19",
+        96,
+        -226
+      ],
+      "aod550": 0.13,
+      "exclusion": null,
+      "hour": "2025-10-19T02:00",
+      "readingId": "globe-at-night-sqm:2025:339079",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-20",
+        96,
+        -226
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-10-20T02:00",
+      "readingId": "globe-at-night-sqm:2025:339078",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-20",
+        96,
+        -226
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-10-20T02:00",
+      "readingId": "globe-at-night-sqm:2025:339077",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-17",
+        95,
+        -197
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-10-17T00:00",
+      "readingId": "globe-at-night-sqm:2025:339038",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-18",
+        94,
+        -229
+      ],
+      "aod550": 0.14,
+      "exclusion": null,
+      "hour": "2025-10-18T01:00",
+      "readingId": "globe-at-night-sqm:2025:339037",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-18",
+        94,
+        -229
+      ],
+      "aod550": 0.14,
+      "exclusion": null,
+      "hour": "2025-10-18T01:00",
+      "readingId": "globe-at-night-sqm:2025:339036",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-17",
+        99,
+        73
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-17T19:00",
+      "readingId": "globe-at-night-sqm:2025:339004",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-17",
+        99,
+        73
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-17T19:00",
+      "readingId": "globe-at-night-sqm:2025:339003",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-17",
+        114,
+        24
+      ],
+      "aod550": 0.14,
+      "exclusion": null,
+      "hour": "2025-10-17T20:00",
+      "readingId": "globe-at-night-sqm:2025:338993",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-18",
+        110,
+        -235
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-10-18T03:00",
+      "readingId": "globe-at-night-sqm:2025:338983",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-18",
+        95,
+        -208
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-10-18T02:00",
+      "readingId": "globe-at-night-sqm:2025:338980",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-17",
+        104,
+        -204
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-10-17T01:00",
+      "readingId": "globe-at-night-sqm:2025:338939",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-15",
+        93,
+        -233
+      ],
+      "aod550": 0.11,
+      "exclusion": null,
+      "hour": "2025-10-15T02:00",
+      "readingId": "globe-at-night-sqm:2025:338918",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-16",
+        96,
+        -226
+      ],
+      "aod550": 0.18,
+      "exclusion": null,
+      "hour": "2025-10-16T03:00",
+      "readingId": "globe-at-night-sqm:2025:338903",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-16",
+        93,
+        -228
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-10-16T04:00",
+      "readingId": "globe-at-night-sqm:2025:338885",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-16",
+        106,
+        -304
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-10-16T03:00",
+      "readingId": "globe-at-night-sqm:2025:338882",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-16",
+        104,
+        -204
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-10-16T03:00",
+      "readingId": "globe-at-night-sqm:2025:338880",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-16",
+        94,
+        -229
+      ],
+      "aod550": 0.08,
+      "exclusion": null,
+      "hour": "2025-10-16T01:00",
+      "readingId": "globe-at-night-sqm:2025:338875",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-16",
+        101,
+        -197
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-10-16T00:00",
+      "readingId": "globe-at-night-sqm:2025:338869",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-24",
+        97,
+        -234
+      ],
+      "aod550": 0.18,
+      "exclusion": null,
+      "hour": "2025-07-24T04:00",
+      "readingId": "globe-at-night-sqm:2025:338853",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-24",
+        97,
+        -234
+      ],
+      "aod550": 0.2,
+      "exclusion": null,
+      "hour": "2025-07-24T03:00",
+      "readingId": "globe-at-night-sqm:2025:338852",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-24",
+        97,
+        -234
+      ],
+      "aod550": 0.2,
+      "exclusion": null,
+      "hour": "2025-07-24T03:00",
+      "readingId": "globe-at-night-sqm:2025:338851",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-24",
+        97,
+        -234
+      ],
+      "aod550": 0.2,
+      "exclusion": null,
+      "hour": "2025-07-24T03:00",
+      "readingId": "globe-at-night-sqm:2025:338850",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-24",
+        97,
+        -234
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-08-24T03:00",
+      "readingId": "globe-at-night-sqm:2025:338845",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-24",
+        97,
+        -234
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-08-24T03:00",
+      "readingId": "globe-at-night-sqm:2025:338844",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-24",
+        97,
+        -234
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-08-24T03:00",
+      "readingId": "globe-at-night-sqm:2025:338843",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-24",
+        97,
+        -234
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-08-24T03:00",
+      "readingId": "globe-at-night-sqm:2025:338842",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-24",
+        97,
+        -234
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-08-24T02:00",
+      "readingId": "globe-at-night-sqm:2025:338841",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-24",
+        97,
+        -234
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-08-24T02:00",
+      "readingId": "globe-at-night-sqm:2025:338840",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-24",
+        97,
+        -234
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-08-24T02:00",
+      "readingId": "globe-at-night-sqm:2025:338839",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-20",
+        97,
+        -234
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-20T02:00",
+      "readingId": "globe-at-night-sqm:2025:338837",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-20",
+        97,
+        -234
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-20T02:00",
+      "readingId": "globe-at-night-sqm:2025:338835",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-20",
+        97,
+        -234
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-20T02:00",
+      "readingId": "globe-at-night-sqm:2025:338833",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-17",
+        97,
+        -234
+      ],
+      "aod550": 0.17,
+      "exclusion": null,
+      "hour": "2025-09-17T02:00",
+      "readingId": "globe-at-night-sqm:2025:338832",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-20",
+        97,
+        -234
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-20T02:00",
+      "readingId": "globe-at-night-sqm:2025:338831",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-20",
+        97,
+        -234
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-20T02:00",
+      "readingId": "globe-at-night-sqm:2025:338830",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-15",
+        45,
+        -167
+      ],
+      "aod550": 0.12,
+      "exclusion": null,
+      "hour": "2025-10-15T02:00",
+      "readingId": "globe-at-night-sqm:2025:338810",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-15",
+        45,
+        -167
+      ],
+      "aod550": 0.12,
+      "exclusion": null,
+      "hour": "2025-10-15T01:00",
+      "readingId": "globe-at-night-sqm:2025:338808",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-15",
+        99,
+        -211
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-10-15T01:00",
+      "readingId": "globe-at-night-sqm:2025:338804",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-14",
+        104,
+        -204
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-10-14T01:00",
+      "readingId": "globe-at-night-sqm:2025:338711",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-14",
+        99,
+        -211
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-10-14T01:00",
+      "readingId": "globe-at-night-sqm:2025:338706",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-13",
+        93,
+        -228
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-10-13T02:00",
+      "readingId": "globe-at-night-sqm:2025:338675",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-17",
+        84,
+        -217
+      ],
+      "aod550": 0.2,
+      "exclusion": null,
+      "hour": "2025-09-17T04:00",
+      "readingId": "globe-at-night-sqm:2025:338594",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-24",
+        111,
+        28
+      ],
+      "aod550": 0.12,
+      "exclusion": null,
+      "hour": "2025-09-24T19:00",
+      "readingId": "globe-at-night-sqm:2025:338402",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-10-01",
+        54,
+        270
+      ],
+      "aod550": 0.19,
+      "exclusion": null,
+      "hour": "2025-10-01T18:00",
+      "readingId": "globe-at-night-sqm:2025:338338",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-16",
+        106,
+        24
+      ],
+      "aod550": 0.14,
+      "exclusion": null,
+      "hour": "2025-09-16T20:00",
+      "readingId": "globe-at-night-sqm:2025:338318",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-29",
+        84,
+        -280
+      ],
+      "aod550": 0.1,
+      "exclusion": null,
+      "hour": "2025-09-29T05:00",
+      "readingId": "globe-at-night-sqm:2025:338284",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-28",
+        112,
+        -233
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-09-28T03:00",
+      "readingId": "globe-at-night-sqm:2025:338260",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-24",
+        61,
+        136
+      ],
+      "aod550": 0.2,
+      "exclusion": null,
+      "hour": "2025-09-24T23:00",
+      "readingId": "globe-at-night-sqm:2025:338254",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-27",
+        94,
+        -236
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-27T04:00",
+      "readingId": "globe-at-night-sqm:2025:338252",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-27",
+        96,
+        -214
+      ],
+      "aod550": 0.11,
+      "exclusion": null,
+      "hour": "2025-09-27T03:00",
+      "readingId": "globe-at-night-sqm:2025:338250",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-27",
+        94,
+        -236
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-27T04:00",
+      "readingId": "globe-at-night-sqm:2025:338249",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-27",
+        94,
+        -236
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-27T04:00",
+      "readingId": "globe-at-night-sqm:2025:338247",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-26",
+        146,
+        28
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-09-26T20:00",
+      "readingId": "globe-at-night-sqm:2025:338240",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-25",
+        147,
+        45
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-09-25T21:00",
+      "readingId": "globe-at-night-sqm:2025:338180",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-26",
+        86,
+        -258
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-09-26T04:00",
+      "readingId": "globe-at-night-sqm:2025:338173",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-24",
+        84,
+        -217
+      ],
+      "aod550": 0.21,
+      "exclusion": null,
+      "hour": "2025-09-24T04:00",
+      "readingId": "globe-at-night-sqm:2025:338041",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-24",
+        83,
+        -217
+      ],
+      "aod550": 0.2,
+      "exclusion": null,
+      "hour": "2025-09-24T04:00",
+      "readingId": "globe-at-night-sqm:2025:338039",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-24",
+        84,
+        -217
+      ],
+      "aod550": 0.21,
+      "exclusion": null,
+      "hour": "2025-09-24T04:00",
+      "readingId": "globe-at-night-sqm:2025:338032",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-24",
+        84,
+        -217
+      ],
+      "aod550": 0.24,
+      "exclusion": null,
+      "hour": "2025-09-24T02:00",
+      "readingId": "globe-at-night-sqm:2025:338014",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-24",
+        83,
+        -217
+      ],
+      "aod550": 0.24,
+      "exclusion": null,
+      "hour": "2025-09-24T02:00",
+      "readingId": "globe-at-night-sqm:2025:337983",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-23",
+        84,
+        -217
+      ],
+      "aod550": 0.38,
+      "exclusion": null,
+      "hour": "2025-09-23T02:00",
+      "readingId": "globe-at-night-sqm:2025:337968",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-24",
+        83,
+        -217
+      ],
+      "aod550": 0.25,
+      "exclusion": null,
+      "hour": "2025-09-24T01:00",
+      "readingId": "globe-at-night-sqm:2025:337961",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-24",
+        84,
+        -216
+      ],
+      "aod550": 0.26,
+      "exclusion": null,
+      "hour": "2025-09-24T01:00",
+      "readingId": "globe-at-night-sqm:2025:337951",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-23",
+        81,
+        -218
+      ],
+      "aod550": 0.29,
+      "exclusion": null,
+      "hour": "2025-09-23T02:00",
+      "readingId": "globe-at-night-sqm:2025:337897",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-21",
+        69,
+        -203
+      ],
+      "aod550": 0.15,
+      "exclusion": null,
+      "hour": "2025-09-21T01:00",
+      "readingId": "globe-at-night-sqm:2025:337864",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-22",
+        -17,
+        269
+      ],
+      "aod550": 0.55,
+      "exclusion": null,
+      "hour": "2025-09-22T13:00",
+      "readingId": "globe-at-night-sqm:2025:337863",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-23",
+        127,
+        -4
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-23T02:00",
+      "readingId": "globe-at-night-sqm:2025:337846",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-16",
+        84,
+        -217
+      ],
+      "aod550": 0.3,
+      "exclusion": null,
+      "hour": "2025-09-16T02:00",
+      "readingId": "globe-at-night-sqm:2025:337769",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-22",
+        45,
+        -167
+      ],
+      "aod550": 0.15,
+      "exclusion": null,
+      "hour": "2025-09-22T07:00",
+      "readingId": "globe-at-night-sqm:2025:337645",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-22",
+        45,
+        -167
+      ],
+      "aod550": 0.15,
+      "exclusion": null,
+      "hour": "2025-09-22T07:00",
+      "readingId": "globe-at-night-sqm:2025:337644",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-21",
+        127,
+        10
+      ],
+      "aod550": 0.11,
+      "exclusion": null,
+      "hour": "2025-09-21T20:00",
+      "readingId": "globe-at-night-sqm:2025:337571",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-21",
+        104,
+        -204
+      ],
+      "aod550": 0.28,
+      "exclusion": null,
+      "hour": "2025-09-21T02:00",
+      "readingId": "globe-at-night-sqm:2025:337505",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-18",
+        99,
+        -228
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-18T02:00",
+      "readingId": "globe-at-night-sqm:2025:337489",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-17",
+        99,
+        -228
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-09-17T03:00",
+      "readingId": "globe-at-night-sqm:2025:337488",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-17",
+        99,
+        -228
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-09-17T03:00",
+      "readingId": "globe-at-night-sqm:2025:337483",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-17",
+        99,
+        -228
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-09-17T02:00",
+      "readingId": "globe-at-night-sqm:2025:337481",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-17",
+        99,
+        -228
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-09-17T02:00",
+      "readingId": "globe-at-night-sqm:2025:337480",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-17",
+        99,
+        -228
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-09-17T02:00",
+      "readingId": "globe-at-night-sqm:2025:337479",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-17",
+        99,
+        -228
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-09-17T02:00",
+      "readingId": "globe-at-night-sqm:2025:337478",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-17",
+        99,
+        -228
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-09-17T02:00",
+      "readingId": "globe-at-night-sqm:2025:337476",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-20",
+        114,
+        -211
+      ],
+      "aod550": 0.15,
+      "exclusion": null,
+      "hour": "2025-09-20T06:00",
+      "readingId": "globe-at-night-sqm:2025:337418",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-20",
+        94,
+        -234
+      ],
+      "aod550": 0.12,
+      "exclusion": null,
+      "hour": "2025-09-20T02:00",
+      "readingId": "globe-at-night-sqm:2025:337402",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-20",
+        104,
+        -195
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-09-20T00:00",
+      "readingId": "globe-at-night-sqm:2025:337400",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-19",
+        126,
+        11
+      ],
+      "aod550": 0.1,
+      "exclusion": null,
+      "hour": "2025-09-19T20:00",
+      "readingId": "globe-at-night-sqm:2025:337394",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-18",
+        99,
+        -228
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-18T02:00",
+      "readingId": "globe-at-night-sqm:2025:337328",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-18",
+        96,
+        -226
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-18T02:00",
+      "readingId": "globe-at-night-sqm:2025:337306",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-18",
+        96,
+        -226
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-18T03:00",
+      "readingId": "globe-at-night-sqm:2025:337305",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-18",
+        96,
+        -226
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-18T03:00",
+      "readingId": "globe-at-night-sqm:2025:337304",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-18",
+        96,
+        -226
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-18T03:00",
+      "readingId": "globe-at-night-sqm:2025:337303",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-18",
+        96,
+        -226
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-18T03:00",
+      "readingId": "globe-at-night-sqm:2025:337302",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-18",
+        94,
+        -229
+      ],
+      "aod550": 0.08,
+      "exclusion": null,
+      "hour": "2025-09-18T03:00",
+      "readingId": "globe-at-night-sqm:2025:337228",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-18",
+        99,
+        -211
+      ],
+      "aod550": 0.13,
+      "exclusion": null,
+      "hour": "2025-09-18T02:00",
+      "readingId": "globe-at-night-sqm:2025:337220",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-14",
+        95,
+        -226
+      ],
+      "aod550": 0.14,
+      "exclusion": null,
+      "hour": "2025-09-14T01:00",
+      "readingId": "globe-at-night-sqm:2025:337181",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-17",
+        119,
+        49
+      ],
+      "aod550": 0.11,
+      "exclusion": null,
+      "hour": "2025-09-17T19:00",
+      "readingId": "globe-at-night-sqm:2025:337180",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-17",
+        94,
+        -229
+      ],
+      "aod550": 0.12,
+      "exclusion": null,
+      "hour": "2025-09-17T02:00",
+      "readingId": "globe-at-night-sqm:2025:337143",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-16",
+        -86,
+        376
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-09-16T11:00",
+      "readingId": "globe-at-night-sqm:2025:337124",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-22",
+        30,
+        -171
+      ],
+      "aod550": 0.25,
+      "exclusion": null,
+      "hour": "2025-08-22T01:00",
+      "readingId": "globe-at-night-sqm:2025:337099",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-19",
+        114,
+        -307
+      ],
+      "aod550": 0.1,
+      "exclusion": null,
+      "hour": "2025-08-19T05:00",
+      "readingId": "globe-at-night-sqm:2025:337095",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-15",
+        99,
+        -228
+      ],
+      "aod550": 0.15,
+      "exclusion": null,
+      "hour": "2025-09-15T03:00",
+      "readingId": "globe-at-night-sqm:2025:337075",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-16",
+        99,
+        -211
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-16T01:00",
+      "readingId": "globe-at-night-sqm:2025:337059",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-15",
+        82,
+        -293
+      ],
+      "aod550": 0.14,
+      "exclusion": null,
+      "hour": "2025-09-15T03:00",
+      "readingId": "globe-at-night-sqm:2025:336979",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-15",
+        112,
+        -198
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-09-15T03:00",
+      "readingId": "globe-at-night-sqm:2025:336977",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-15",
+        104,
+        -204
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-09-15T01:00",
+      "readingId": "globe-at-night-sqm:2025:336974",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-20",
+        94,
+        -305
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-08-20T08:00",
+      "readingId": "globe-at-night-sqm:2025:336966",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-20",
+        94,
+        -305
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-08-20T08:00",
+      "readingId": "globe-at-night-sqm:2025:336965",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-20",
+        94,
+        -305
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-08-20T08:00",
+      "readingId": "globe-at-night-sqm:2025:336964",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-20",
+        94,
+        -305
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-08-20T08:00",
+      "readingId": "globe-at-night-sqm:2025:336963",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-20",
+        94,
+        -305
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-08-20T08:00",
+      "readingId": "globe-at-night-sqm:2025:336961",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-20",
+        94,
+        -305
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-08-20T08:00",
+      "readingId": "globe-at-night-sqm:2025:336960",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-20",
+        94,
+        -305
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-08-20T08:00",
+      "readingId": "globe-at-night-sqm:2025:336958",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-20",
+        94,
+        -305
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-08-20T08:00",
+      "readingId": "globe-at-night-sqm:2025:336957",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-09-13",
+        91,
+        -204
+      ],
+      "aod550": 0.18,
+      "exclusion": null,
+      "hour": "2025-09-13T01:00",
+      "readingId": "globe-at-night-sqm:2025:336828",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-16",
+        -107,
+        366
+      ],
+      "aod550": 0.02,
+      "exclusion": null,
+      "hour": "2025-08-16T11:00",
+      "readingId": "globe-at-night-sqm:2025:336744",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-17",
+        67,
+        -280
+      ],
+      "aod550": 0.15,
+      "exclusion": null,
+      "hour": "2025-08-17T05:00",
+      "readingId": "globe-at-night-sqm:2025:336729",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-17",
+        67,
+        -280
+      ],
+      "aod550": 0.15,
+      "exclusion": null,
+      "hour": "2025-08-17T04:00",
+      "readingId": "globe-at-night-sqm:2025:336728",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-17",
+        67,
+        -280
+      ],
+      "aod550": 0.15,
+      "exclusion": null,
+      "hour": "2025-08-17T04:00",
+      "readingId": "globe-at-night-sqm:2025:336727",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-24",
+        68,
+        -281
+      ],
+      "aod550": 0.13,
+      "exclusion": null,
+      "hour": "2025-08-24T05:00",
+      "readingId": "globe-at-night-sqm:2025:336726",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-23",
+        96,
+        -240
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-07-23T04:00",
+      "readingId": "globe-at-night-sqm:2025:336646",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-23",
+        96,
+        -240
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-07-23T04:00",
+      "readingId": "globe-at-night-sqm:2025:336645",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-31",
+        92,
+        -207
+      ],
+      "aod550": 0.13,
+      "exclusion": null,
+      "hour": "2025-08-31T04:00",
+      "readingId": "globe-at-night-sqm:2025:336608",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-29",
+        127,
+        10
+      ],
+      "aod550": 0.12,
+      "exclusion": null,
+      "hour": "2025-08-29T20:00",
+      "readingId": "globe-at-night-sqm:2025:336594",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-29",
+        96,
+        -226
+      ],
+      "aod550": 0.17,
+      "exclusion": null,
+      "hour": "2025-08-29T04:00",
+      "readingId": "globe-at-night-sqm:2025:336589",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-29",
+        96,
+        -226
+      ],
+      "aod550": 0.17,
+      "exclusion": null,
+      "hour": "2025-08-29T04:00",
+      "readingId": "globe-at-night-sqm:2025:336588",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-29",
+        96,
+        -226
+      ],
+      "aod550": 0.17,
+      "exclusion": null,
+      "hour": "2025-08-29T03:00",
+      "readingId": "globe-at-night-sqm:2025:336587",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-29",
+        96,
+        -226
+      ],
+      "aod550": 0.17,
+      "exclusion": null,
+      "hour": "2025-08-29T03:00",
+      "readingId": "globe-at-night-sqm:2025:336586",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-29",
+        96,
+        -226
+      ],
+      "aod550": 0.17,
+      "exclusion": null,
+      "hour": "2025-08-29T04:00",
+      "readingId": "globe-at-night-sqm:2025:336582",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-29",
+        96,
+        -226
+      ],
+      "aod550": 0.17,
+      "exclusion": null,
+      "hour": "2025-08-29T04:00",
+      "readingId": "globe-at-night-sqm:2025:336581",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-21",
+        105,
+        -177
+      ],
+      "aod550": 0.16,
+      "exclusion": null,
+      "hour": "2025-08-21T02:00",
+      "readingId": "globe-at-night-sqm:2025:336563",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-27",
+        102,
+        41
+      ],
+      "aod550": 0.13,
+      "exclusion": null,
+      "hour": "2025-08-27T21:00",
+      "readingId": "globe-at-night-sqm:2025:336558",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-23",
+        96,
+        -241
+      ],
+      "aod550": 0.17,
+      "exclusion": null,
+      "hour": "2025-08-23T03:00",
+      "readingId": "globe-at-night-sqm:2025:336548",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-26",
+        104,
+        40
+      ],
+      "aod550": 0.12,
+      "exclusion": null,
+      "hour": "2025-08-26T20:00",
+      "readingId": "globe-at-night-sqm:2025:336547",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-27",
+        85,
+        -296
+      ],
+      "aod550": 0.11,
+      "exclusion": null,
+      "hour": "2025-08-27T05:00",
+      "readingId": "globe-at-night-sqm:2025:336544",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-23",
+        99,
+        -228
+      ],
+      "aod550": 0.25,
+      "exclusion": null,
+      "hour": "2025-08-23T04:00",
+      "readingId": "globe-at-night-sqm:2025:336514",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-23",
+        99,
+        -228
+      ],
+      "aod550": 0.25,
+      "exclusion": null,
+      "hour": "2025-08-23T04:00",
+      "readingId": "globe-at-night-sqm:2025:336513",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-24",
+        99,
+        -228
+      ],
+      "aod550": 0.08,
+      "exclusion": null,
+      "hour": "2025-08-24T02:00",
+      "readingId": "globe-at-night-sqm:2025:336511",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-25",
+        99,
+        -228
+      ],
+      "aod550": 0.17,
+      "exclusion": null,
+      "hour": "2025-08-25T03:00",
+      "readingId": "globe-at-night-sqm:2025:336510",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-24",
+        99,
+        -228
+      ],
+      "aod550": 0.09,
+      "exclusion": null,
+      "hour": "2025-08-24T03:00",
+      "readingId": "globe-at-night-sqm:2025:336509",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-23",
+        99,
+        -228
+      ],
+      "aod550": 0.22,
+      "exclusion": null,
+      "hour": "2025-08-23T02:00",
+      "readingId": "globe-at-night-sqm:2025:336507",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-24",
+        99,
+        -228
+      ],
+      "aod550": 0.09,
+      "exclusion": null,
+      "hour": "2025-08-24T03:00",
+      "readingId": "globe-at-night-sqm:2025:336506",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-25",
+        96,
+        -226
+      ],
+      "aod550": 0.18,
+      "exclusion": null,
+      "hour": "2025-08-25T04:00",
+      "readingId": "globe-at-night-sqm:2025:336503",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-25",
+        96,
+        -226
+      ],
+      "aod550": 0.18,
+      "exclusion": null,
+      "hour": "2025-08-25T03:00",
+      "readingId": "globe-at-night-sqm:2025:336502",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-25",
+        96,
+        -226
+      ],
+      "aod550": 0.18,
+      "exclusion": null,
+      "hour": "2025-08-25T03:00",
+      "readingId": "globe-at-night-sqm:2025:336501",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-25",
+        96,
+        -226
+      ],
+      "aod550": 0.18,
+      "exclusion": null,
+      "hour": "2025-08-25T03:00",
+      "readingId": "globe-at-night-sqm:2025:336500",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-25",
+        99,
+        -211
+      ],
+      "aod550": 0.21,
+      "exclusion": null,
+      "hour": "2025-08-25T02:00",
+      "readingId": "globe-at-night-sqm:2025:336490",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-24",
+        -85,
+        288
+      ],
+      "aod550": 0.12,
+      "exclusion": null,
+      "hour": "2025-08-24T14:00",
+      "readingId": "globe-at-night-sqm:2025:336480",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-23",
+        127,
+        10
+      ],
+      "aod550": 0.21,
+      "exclusion": null,
+      "hour": "2025-08-23T21:00",
+      "readingId": "globe-at-night-sqm:2025:336479",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-24",
+        108,
+        -14
+      ],
+      "aod550": 0.35,
+      "exclusion": null,
+      "hour": "2025-08-24T02:00",
+      "readingId": "globe-at-night-sqm:2025:336474",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-24",
+        108,
+        -14
+      ],
+      "aod550": 0.35,
+      "exclusion": null,
+      "hour": "2025-08-24T02:00",
+      "readingId": "globe-at-night-sqm:2025:336473",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-21",
+        86,
+        -280
+      ],
+      "aod550": 0.16,
+      "exclusion": null,
+      "hour": "2025-08-21T05:00",
+      "readingId": "globe-at-night-sqm:2025:336463",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-23",
+        96,
+        -226
+      ],
+      "aod550": 0.26,
+      "exclusion": null,
+      "hour": "2025-08-23T06:00",
+      "readingId": "globe-at-night-sqm:2025:336457",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-23",
+        95,
+        -241
+      ],
+      "aod550": 0.13,
+      "exclusion": null,
+      "hour": "2025-08-23T03:00",
+      "readingId": "globe-at-night-sqm:2025:336426",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-23",
+        94,
+        -236
+      ],
+      "aod550": 0.18,
+      "exclusion": null,
+      "hour": "2025-08-23T05:00",
+      "readingId": "globe-at-night-sqm:2025:336407",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-23",
+        94,
+        -236
+      ],
+      "aod550": 0.17,
+      "exclusion": null,
+      "hour": "2025-08-23T04:00",
+      "readingId": "globe-at-night-sqm:2025:336405",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-23",
+        94,
+        -236
+      ],
+      "aod550": 0.16,
+      "exclusion": null,
+      "hour": "2025-08-23T03:00",
+      "readingId": "globe-at-night-sqm:2025:336403",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-22",
+        61,
+        -277
+      ],
+      "aod550": 0.16,
+      "exclusion": null,
+      "hour": "2025-08-22T08:00",
+      "readingId": "globe-at-night-sqm:2025:336391",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-22",
+        62,
+        -277
+      ],
+      "aod550": 0.24,
+      "exclusion": null,
+      "hour": "2025-08-22T08:00",
+      "readingId": "globe-at-night-sqm:2025:336390",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-22",
+        45,
+        -167
+      ],
+      "aod550": 0.2,
+      "exclusion": null,
+      "hour": "2025-08-22T01:00",
+      "readingId": "globe-at-night-sqm:2025:336377",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-22",
+        45,
+        -167
+      ],
+      "aod550": 0.2,
+      "exclusion": null,
+      "hour": "2025-08-22T01:00",
+      "readingId": "globe-at-night-sqm:2025:336376",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-21",
+        100,
+        -237
+      ],
+      "aod550": 0.15,
+      "exclusion": null,
+      "hour": "2025-08-21T03:00",
+      "readingId": "globe-at-night-sqm:2025:336371",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-21",
+        99,
+        -237
+      ],
+      "aod550": 0.16,
+      "exclusion": null,
+      "hour": "2025-08-21T03:00",
+      "readingId": "globe-at-night-sqm:2025:336370",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-21",
+        99,
+        -237
+      ],
+      "aod550": 0.16,
+      "exclusion": null,
+      "hour": "2025-08-21T03:00",
+      "readingId": "globe-at-night-sqm:2025:336368",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-21",
+        99,
+        -237
+      ],
+      "aod550": 0.16,
+      "exclusion": null,
+      "hour": "2025-08-21T03:00",
+      "readingId": "globe-at-night-sqm:2025:336367",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-21",
+        99,
+        -237
+      ],
+      "aod550": 0.14,
+      "exclusion": null,
+      "hour": "2025-08-21T04:00",
+      "readingId": "globe-at-night-sqm:2025:336366",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-19",
+        92,
+        -231
+      ],
+      "aod550": 0.32,
+      "exclusion": null,
+      "hour": "2025-08-19T02:00",
+      "readingId": "globe-at-night-sqm:2025:336362",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-19",
+        92,
+        -231
+      ],
+      "aod550": 0.31,
+      "exclusion": null,
+      "hour": "2025-08-19T03:00",
+      "readingId": "globe-at-night-sqm:2025:336361",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-21",
+        -59,
+        -172
+      ],
+      "aod550": 0.03,
+      "exclusion": null,
+      "hour": "2025-08-21T00:00",
+      "readingId": "globe-at-night-sqm:2025:336353",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-19",
+        99,
+        -211
+      ],
+      "aod550": 0.19,
+      "exclusion": null,
+      "hour": "2025-08-19T02:00",
+      "readingId": "globe-at-night-sqm:2025:336320",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-17",
+        122,
+        6
+      ],
+      "aod550": 0.1,
+      "exclusion": null,
+      "hour": "2025-08-17T22:00",
+      "readingId": "globe-at-night-sqm:2025:336317",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-17",
+        68,
+        -282
+      ],
+      "aod550": 0.12,
+      "exclusion": null,
+      "hour": "2025-08-17T06:00",
+      "readingId": "globe-at-night-sqm:2025:336304",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-17",
+        69,
+        -282
+      ],
+      "aod550": 0.13,
+      "exclusion": null,
+      "hour": "2025-08-17T05:00",
+      "readingId": "globe-at-night-sqm:2025:336303",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-17",
+        69,
+        -282
+      ],
+      "aod550": 0.16,
+      "exclusion": null,
+      "hour": "2025-08-17T03:00",
+      "readingId": "globe-at-night-sqm:2025:336302",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-17",
+        97,
+        -231
+      ],
+      "aod550": 0.31,
+      "exclusion": null,
+      "hour": "2025-08-17T03:00",
+      "readingId": "globe-at-night-sqm:2025:336301",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-17",
+        97,
+        -231
+      ],
+      "aod550": 0.31,
+      "exclusion": null,
+      "hour": "2025-08-17T03:00",
+      "readingId": "globe-at-night-sqm:2025:336300",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-17",
+        97,
+        -231
+      ],
+      "aod550": 0.31,
+      "exclusion": null,
+      "hour": "2025-08-17T03:00",
+      "readingId": "globe-at-night-sqm:2025:336299",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-16",
+        96,
+        -226
+      ],
+      "aod550": 0.32,
+      "exclusion": null,
+      "hour": "2025-08-16T03:00",
+      "readingId": "globe-at-night-sqm:2025:336295",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-16",
+        96,
+        -226
+      ],
+      "aod550": 0.32,
+      "exclusion": null,
+      "hour": "2025-08-16T03:00",
+      "readingId": "globe-at-night-sqm:2025:336294",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-16",
+        96,
+        -226
+      ],
+      "aod550": 0.32,
+      "exclusion": null,
+      "hour": "2025-08-16T02:00",
+      "readingId": "globe-at-night-sqm:2025:336293",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-16",
+        96,
+        -226
+      ],
+      "aod550": 0.32,
+      "exclusion": null,
+      "hour": "2025-08-16T02:00",
+      "readingId": "globe-at-night-sqm:2025:336292",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-17",
+        -76,
+        -178
+      ],
+      "aod550": 0.09,
+      "exclusion": null,
+      "hour": "2025-08-17T00:00",
+      "readingId": "globe-at-night-sqm:2025:336271",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-17",
+        -76,
+        -178
+      ],
+      "aod550": 0.09,
+      "exclusion": null,
+      "hour": "2025-08-17T00:00",
+      "readingId": "globe-at-night-sqm:2025:336269",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-08-16",
+        104,
+        -204
+      ],
+      "aod550": 0.33,
+      "exclusion": null,
+      "hour": "2025-08-16T03:00",
+      "readingId": "globe-at-night-sqm:2025:336259",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-19",
+        100,
+        24
+      ],
+      "aod550": 0.12,
+      "exclusion": null,
+      "hour": "2025-07-19T21:00",
+      "readingId": "globe-at-night-sqm:2025:336204",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-26",
+        110,
+        8
+      ],
+      "aod550": 0.16,
+      "exclusion": null,
+      "hour": "2025-07-26T21:00",
+      "readingId": "globe-at-night-sqm:2025:336193",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-27",
+        -66,
+        382
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-07-27T13:00",
+      "readingId": "globe-at-night-sqm:2025:336171",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-27",
+        -67,
+        382
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-07-27T12:00",
+      "readingId": "globe-at-night-sqm:2025:336167",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-27",
+        -67,
+        382
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-07-27T10:00",
+      "readingId": "globe-at-night-sqm:2025:336164",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-27",
+        -67,
+        382
+      ],
+      "aod550": 0.04,
+      "exclusion": null,
+      "hour": "2025-07-27T10:00",
+      "readingId": "globe-at-night-sqm:2025:336160",
+      "source": "cache"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-30",
+        107,
+        -15
+      ],
+      "aod550": 0.11,
+      "exclusion": null,
+      "hour": "2025-07-30T22:00",
+      "readingId": "globe-at-night-sqm:2025:336157",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-30",
+        96,
+        -226
+      ],
+      "aod550": 0.19,
+      "exclusion": null,
+      "hour": "2025-07-30T06:00",
+      "readingId": "globe-at-night-sqm:2025:336138",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-30",
+        96,
+        -226
+      ],
+      "aod550": 0.19,
+      "exclusion": null,
+      "hour": "2025-07-30T06:00",
+      "readingId": "globe-at-night-sqm:2025:336137",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-30",
+        96,
+        -226
+      ],
+      "aod550": 0.2,
+      "exclusion": null,
+      "hour": "2025-07-30T05:00",
+      "readingId": "globe-at-night-sqm:2025:336136",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-30",
+        96,
+        -226
+      ],
+      "aod550": 0.2,
+      "exclusion": null,
+      "hour": "2025-07-30T05:00",
+      "readingId": "globe-at-night-sqm:2025:336135",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-29",
+        33,
+        -149
+      ],
+      "aod550": 0.24,
+      "exclusion": null,
+      "hour": "2025-07-29T05:00",
+      "readingId": "globe-at-night-sqm:2025:336123",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-28",
+        104,
+        -204
+      ],
+      "aod550": 0.1,
+      "exclusion": null,
+      "hour": "2025-07-28T03:00",
+      "readingId": "globe-at-night-sqm:2025:336114",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-26",
+        115,
+        -2
+      ],
+      "aod550": 0.09,
+      "exclusion": null,
+      "hour": "2025-07-26T22:00",
+      "readingId": "globe-at-night-sqm:2025:336107",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-25",
+        110,
+        -183
+      ],
+      "aod550": 0.17,
+      "exclusion": null,
+      "hour": "2025-07-25T03:00",
+      "readingId": "globe-at-night-sqm:2025:336087",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-24",
+        96,
+        -226
+      ],
+      "aod550": 0.15,
+      "exclusion": null,
+      "hour": "2025-07-24T05:00",
+      "readingId": "globe-at-night-sqm:2025:336042",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-24",
+        96,
+        -226
+      ],
+      "aod550": 0.15,
+      "exclusion": null,
+      "hour": "2025-07-24T05:00",
+      "readingId": "globe-at-night-sqm:2025:336041",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-24",
+        96,
+        -226
+      ],
+      "aod550": 0.15,
+      "exclusion": null,
+      "hour": "2025-07-24T05:00",
+      "readingId": "globe-at-night-sqm:2025:336040",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-24",
+        96,
+        -226
+      ],
+      "aod550": 0.15,
+      "exclusion": null,
+      "hour": "2025-07-24T05:00",
+      "readingId": "globe-at-night-sqm:2025:336039",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-24",
+        99,
+        -237
+      ],
+      "aod550": 0.17,
+      "exclusion": null,
+      "hour": "2025-07-24T03:00",
+      "readingId": "globe-at-night-sqm:2025:336034",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-24",
+        99,
+        -237
+      ],
+      "aod550": 0.17,
+      "exclusion": null,
+      "hour": "2025-07-24T03:00",
+      "readingId": "globe-at-night-sqm:2025:336033",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-24",
+        93,
+        -196
+      ],
+      "aod550": 0.22,
+      "exclusion": null,
+      "hour": "2025-07-24T05:00",
+      "readingId": "globe-at-night-sqm:2025:336027",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-24",
+        100,
+        -232
+      ],
+      "aod550": 0.21,
+      "exclusion": null,
+      "hour": "2025-07-24T03:00",
+      "readingId": "globe-at-night-sqm:2025:336022",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-24",
+        77,
+        -245
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-07-24T03:00",
+      "readingId": "globe-at-night-sqm:2025:336012",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-23",
+        108,
+        -181
+      ],
+      "aod550": 0.1,
+      "exclusion": null,
+      "hour": "2025-07-23T05:00",
+      "readingId": "globe-at-night-sqm:2025:335993",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-22",
+        94,
+        -236
+      ],
+      "aod550": 0.2,
+      "exclusion": null,
+      "hour": "2025-07-22T05:00",
+      "readingId": "globe-at-night-sqm:2025:335960",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-22",
+        94,
+        -236
+      ],
+      "aod550": 0.2,
+      "exclusion": null,
+      "hour": "2025-07-22T04:00",
+      "readingId": "globe-at-night-sqm:2025:335959",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-20",
+        96,
+        -226
+      ],
+      "aod550": 0.24,
+      "exclusion": null,
+      "hour": "2025-07-20T03:00",
+      "readingId": "globe-at-night-sqm:2025:335919",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-20",
+        96,
+        -226
+      ],
+      "aod550": 0.22,
+      "exclusion": null,
+      "hour": "2025-07-20T04:00",
+      "readingId": "globe-at-night-sqm:2025:335918",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-20",
+        96,
+        -226
+      ],
+      "aod550": 0.24,
+      "exclusion": null,
+      "hour": "2025-07-20T03:00",
+      "readingId": "globe-at-night-sqm:2025:335917",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-20",
+        96,
+        -226
+      ],
+      "aod550": 0.24,
+      "exclusion": null,
+      "hour": "2025-07-20T03:00",
+      "readingId": "globe-at-night-sqm:2025:335916",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-20",
+        94,
+        -236
+      ],
+      "aod550": 0.12,
+      "exclusion": null,
+      "hour": "2025-07-20T05:00",
+      "readingId": "globe-at-night-sqm:2025:335911",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-20",
+        95,
+        -196
+      ],
+      "aod550": 0.38,
+      "exclusion": null,
+      "hour": "2025-07-20T03:00",
+      "readingId": "globe-at-night-sqm:2025:335907",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-20",
+        45,
+        -167
+      ],
+      "aod550": 0.12,
+      "exclusion": null,
+      "hour": "2025-07-20T01:00",
+      "readingId": "globe-at-night-sqm:2025:335899",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-20",
+        45,
+        -167
+      ],
+      "aod550": 0.12,
+      "exclusion": null,
+      "hour": "2025-07-20T01:00",
+      "readingId": "globe-at-night-sqm:2025:335898",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-19",
+        -67,
+        382
+      ],
+      "aod550": 0.05,
+      "exclusion": null,
+      "hour": "2025-07-19T13:00",
+      "readingId": "globe-at-night-sqm:2025:335894",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-19",
+        101,
+        -187
+      ],
+      "aod550": 0.11,
+      "exclusion": null,
+      "hour": "2025-07-19T04:00",
+      "readingId": "globe-at-night-sqm:2025:335891",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-19",
+        95,
+        -196
+      ],
+      "aod550": 0.46,
+      "exclusion": null,
+      "hour": "2025-07-19T02:00",
+      "readingId": "globe-at-night-sqm:2025:335881",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-17",
+        68,
+        -281
+      ],
+      "aod550": 0.06,
+      "exclusion": null,
+      "hour": "2025-07-17T05:00",
+      "readingId": "globe-at-night-sqm:2025:335856",
+      "source": "fetched"
+    },
+    {
+      "aerosolKey": [
+        "2025-07-17",
+        68,
+        -281
+      ],
+      "aod550": 0.07,
+      "exclusion": null,
+      "hour": "2025-07-17T04:00",
+      "readingId": "globe-at-night-sqm:2025:335854",
+      "source": "fetched"
+    }
+  ],
+  "rowsSha256": "8003dff9fcb1037a7f5d3f7cfd4eb1e610685aa68a9225be1bfc6bbe6133b27c",
+  "spacing": {
+    "minimumSeconds": 0.2,
+    "secondsPerLocationUnit": 0.15
+  },
+  "startedAt": "2026-12-12T19:53:19Z",
+  "status": "complete",
+  "version": 1
+}
