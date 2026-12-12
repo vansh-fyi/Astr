@@ -270,6 +270,25 @@ void main() {
   });
 
   group('spaceWeatherRepositoryProvider', () {
+    test('an unopened optional box uses the bundled flux and unavailable Kp without a fetch', () async {
+      await box.close();
+      final ScriptedService service = ScriptedService(117);
+      final ProviderContainer container = ProviderContainer(overrides: <Override>[
+        observerClockProvider.overrideWithValue(() => now),
+        spaceWeatherServiceProvider.overrideWithValue(service),
+        solarCycleTableProvider.overrideWith((Ref ref) => table()),
+      ]);
+      addTearDown(container.dispose);
+      final CachedSpaceWeatherRepository created = container.read(spaceWeatherRepositoryProvider);
+      expect(created.persistenceFailed, isTrue);
+      expect(await settle(container),
+          const SolarFluxInput(f30: 121, provenance: SolarFluxProvenance.estimated));
+      final DataEnvelope<KpForecast> kp = await created.getKpForecast();
+      expect(kp.payload, isNull);
+      expect(kp.reason, FailureReason.persistenceFailure);
+      expect(service.requests, 0);
+    });
+
     test('creating it triggers one refresh of the due flux and does not block', () async {
       final ScriptedService service = ScriptedService(117);
       final ProviderContainer container = ProviderContainer(overrides: <Override>[

@@ -4,13 +4,13 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hive_ce/hive.dart';
 
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/providers/astronomy_observer_site_provider.dart' show astronomyObserverSiteProvider;
 import '../../../../core/providers/observer_input_provider.dart';
 import '../../../../core/utils/astr_aurora_model.dart';
+import '../../../../hive/hive.dart';
 import '../../../astronomy/domain/entities/astronomy_observer_site.dart' show AstronomyObserverSite;
 import '../../../astronomy/domain/entities/celestial_body.dart' show CelestialBody;
 import '../../../astronomy/domain/entities/celestial_position.dart' show CelestialPosition;
@@ -20,7 +20,6 @@ import '../../../context/domain/entities/astr_context.dart' show AstrContext;
 import '../../../context/domain/entities/geo_location.dart' show GeoLocation;
 import '../../../context/presentation/providers/astr_context_provider.dart' show astrContextProvider, observerClockProvider;
 import '../../data/datasources/noaa_space_weather_service.dart';
-import '../../data/models/weather_cache_entry.dart';
 import '../../data/repositories/cached_space_weather_repository.dart';
 import '../../data/repositories/space_weather_repository_impl.dart';
 import '../../domain/entities/solar_cycle_table.dart';
@@ -68,7 +67,7 @@ final Provider<CachedSpaceWeatherRepository> spaceWeatherRepositoryProvider =
     Provider<CachedSpaceWeatherRepository>((Ref ref) {
   final CachedSpaceWeatherRepository repository = CachedSpaceWeatherRepository(
     inner: SpaceWeatherRepositoryImpl(ref.watch(spaceWeatherServiceProvider), now: ref.read(observerClockProvider)),
-    cacheBox: Hive.box<WeatherCacheEntry>('spaceWeatherCache'),
+    cacheBox: spaceWeatherCacheBox,
     now: ref.read(observerClockProvider),
   );
   ref.onDispose(repository.dispose);

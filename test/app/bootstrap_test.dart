@@ -7,13 +7,17 @@
 // localization, and nothing timed decides readiness.
 // ignore_for_file: cascade_invocations
 import 'dart:async';
+import 'dart:io';
 
 import 'package:astr/app/bootstrap.dart';
 import 'package:astr/core/design/astr_feedback.dart';
 import 'package:astr/core/design/astr_screen.dart';
 import 'package:astr/core/design/astr_widgets.dart';
+import 'package:astr/hive/hive.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
 
 /// Records every run of a named step, in order.
 class _Ledger {
@@ -32,7 +36,33 @@ Widget _app(BuildContext context) =>
     const Directionality(textDirection: TextDirection.ltr, child: Text('APP'));
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('AppBootstrap', () {
+    test('a failed optional Hive space-weather open still completes required storage', () async {
+      final Directory directory = await Directory.systemTemp.createTemp('astr-bootstrap-');
+      const MethodChannel pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+      final TestDefaultBinaryMessenger messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(pathProvider, (_) async => directory.path);
+      addTearDown(() async {
+        messenger.setMockMethodCallHandler(pathProvider, null);
+        await Hive.close();
+        await directory.delete(recursive: true);
+      });
+      Hive.init(directory.path);
+      await Hive.openBox<String>('spaceWeatherCache');
+
+      final AppBootstrap bootstrap = AppBootstrap(
+        required: <BootstrapTask>[const BootstrapTask('storage', initHive)],
+      );
+      addTearDown(bootstrap.dispose);
+      await bootstrap.start();
+
+      expect(bootstrap.state.phase, BootstrapPhase.ready);
+      expect(Hive.isBoxOpen('zoneCache'), isTrue);
+      expect(spaceWeatherCacheBox, isNull);
+    });
+
     test('runs the required work in order and is ready when it finishes',
         () async {
       final _Ledger ledger = _Ledger();
