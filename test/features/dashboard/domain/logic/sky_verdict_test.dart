@@ -5,6 +5,7 @@ import 'package:astr/core/utils/astr_zone_scale.dart';
 import 'package:astr/core/engine/models/sky_state.dart';
 import 'package:astr/core/utils/astr_sky_model.dart';
 import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
+import 'package:astr/features/dashboard/domain/logic/solar_flux_input.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -330,6 +331,186 @@ void main() {
         ];
         expect(run(summer).$1!.aerosolDefaultedHours, 0);
       });
+    });
+  });
+
+  // The natural sky term (D-19, D-35, D-36): the model is airglow only (plan 02 dropped zodiacal light
+  // and starlight), so the term is one value per night that needs a usable place and a flux.
+  group('natural sky term', () {
+    const double lat = 51.5;
+    const double lon = -0.1;
+    // A Zone 1 night near the ladder edge: milkyWayVisible at the reference flux, worse at 200 sfu.
+    const double edgeRArt = 1.25;
+
+    SkyVerdict at({
+      List<SkyHourInput>? hours,
+      double rArt = edgeRArt,
+      double? latitude = lat,
+      double? longitude = lon,
+      SolarFluxInput? flux,
+    }) {
+      final (SkyVerdict? v, SkyVerdictGap? gap) = SkyVerdictCalculator.compute(
+        hours: hours ?? night(),
+        rArt: rArt,
+        moonIllumination: 0,
+        elevationM: 30,
+        now: midnight,
+        latitude: latitude,
+        longitude: longitude,
+        solarFlux: flux,
+      );
+      expect(gap, isNull);
+      return v!;
+    }
+
+    SolarFluxInput input(double f, SolarFluxProvenance p) => SolarFluxInput(f30: f, provenance: p);
+
+    void expectSameVerdict(SkyVerdict a, SkyVerdict b) {
+      expect(a.state, b.state);
+      expect(a.now, b.now);
+      expect(a.windowStart, b.windowStart);
+      expect(a.windowEnd, b.windowEnd);
+      expect(a.darkHours, b.darkHours);
+      expect(a.moonUpHours, b.moonUpHours);
+      expect(a.aerosolDefaultedHours, b.aerosolDefaultedHours);
+      expect(a.naturalMean, b.naturalMean);
+      expect(a.cause?.primary, b.cause?.primary);
+      expect(a.cause?.lightLoss, b.cause?.lightLoss);
+      expect(a.cause?.moonLoss, b.cause?.moonLoss);
+      expect(a.cause?.hazeLoss, b.cause?.hazeLoss);
+    }
+
+    test('with no place and no flux the verdict is the Phase 13 result with the reference provenance', () {
+      final SkyVerdict phase13 = run(night()).$1!;
+      final SkyVerdict none = at(latitude: null, longitude: null, rArt: AstrZoneScale.legacyRatioFromRadiance(0));
+      expectSameVerdict(none, phase13);
+      expect(none.naturalProvenance, SolarFluxProvenance.reference);
+      expect(none.airglowEstimated, isFalse);
+    });
+
+    test('a place with the reference flux equals the no-place result', () {
+      final SkyVerdict bare = at(latitude: null, longitude: null);
+      final SkyVerdict withPlace = at(flux: SolarFluxInput.reference);
+      expectSameVerdict(withPlace, bare);
+      expect(withPlace.naturalMean, 1.0);
+      expect(withPlace.naturalProvenance, SolarFluxProvenance.reference);
+      expect(withPlace.airglowEstimated, isFalse);
+    });
+
+    test('a live flux of exactly the reference value changes nothing', () {
+      final SkyVerdict v = at(flux: input(AstrSkyModel.fRef, SolarFluxProvenance.live));
+      expectSameVerdict(v, at(latitude: null, longitude: null));
+      expect(v.naturalProvenance, SolarFluxProvenance.live);
+      expect(v.airglowEstimated, isFalse);
+    });
+
+    test('200 sfu is strictly worse than 129 sfu for a Zone 1 night near a ladder edge', () {
+      const List<SkyState> bestToWorst = <SkyState>[
+        SkyState.milkyWayVisible,
+        SkyState.starrySkies,
+        SkyState.planetsVisible,
+        SkyState.fewStars,
+      ];
+      final SkyVerdict base = at(flux: input(129, SolarFluxProvenance.live));
+      final SkyVerdict high = at(flux: input(200, SolarFluxProvenance.live));
+      expect(base.state, SkyState.milkyWayVisible);
+      expect(bestToWorst.indexOf(high.state!), greaterThan(bestToWorst.indexOf(base.state!)));
+      expect(high.naturalMean, closeTo(AstrSkyModel.naturalTerm(200), 1e-12));
+      expect(high.naturalProvenance, SolarFluxProvenance.live);
+    });
+
+    test('without a usable place the flux is not applied and the provenance is the reference', () {
+      final SolarFluxInput estimated = input(70, SolarFluxProvenance.estimated);
+      final SkyVerdict bare = at(latitude: null, longitude: null);
+      for (final (double?, double?) place in <(double?, double?)>[
+        (null, lon),
+        (lat, null),
+        (double.nan, lon),
+        (lat, double.infinity),
+      ]) {
+        final SkyVerdict v = at(latitude: place.$1, longitude: place.$2, flux: estimated);
+        expectSameVerdict(v, bare);
+        expect(v.naturalProvenance, SolarFluxProvenance.reference, reason: '$place');
+        expect(v.airglowEstimated, isFalse, reason: '$place');
+      }
+    });
+
+    test('a non-finite or non-positive flux is the reference', () {
+      for (final double f in <double>[double.nan, double.infinity, 0, -5]) {
+        final SkyVerdict v = at(flux: input(f, SolarFluxProvenance.live));
+        expect(v.naturalMean, 1.0, reason: '$f');
+        expect(v.naturalProvenance, SolarFluxProvenance.reference, reason: '$f');
+        expect(v.airglowEstimated, isFalse, reason: '$f');
+      }
+    });
+
+    test('provenance of a usable flux is carried unchanged', () {
+      for (final SolarFluxProvenance p in SolarFluxProvenance.values) {
+        final SkyVerdict v = at(flux: input(150, p));
+        expect(v.naturalProvenance, p);
+      }
+    });
+
+    group('D-36 disclosure boundary', () {
+      // |gamma (F - F_REF)| >= 0.13 mag, inclusive. The exact bounds are 82.57 and 175.43 sfu; the rounded
+      // 82.6 and 175.4 of the prose sit just inside the not-disclosed side.
+      const List<(double, bool)> table = <(double, bool)>[
+        (60, true),
+        (82.5, true),
+        (82.57, true),
+        (82.58, false),
+        (82.6, false),
+        (82.7, false),
+        (129, false),
+        (175.3, false),
+        (175.4, false),
+        (175.42, false),
+        (175.43, true),
+        (175.5, true),
+        (250, true),
+      ];
+
+      test('estimated: true only at or beyond the exact bounds', () {
+        for (final (double f, bool expected) in table) {
+          expect(at(flux: input(f, SolarFluxProvenance.estimated)).airglowEstimated, expected, reason: '$f');
+        }
+      });
+
+      test('live: never disclosed, at any value', () {
+        for (final (double f, bool _) in table) {
+          expect(at(flux: input(f, SolarFluxProvenance.live)).airglowEstimated, isFalse, reason: '$f');
+        }
+      });
+
+      test('the reference provenance is never disclosed', () {
+        expect(at(flux: input(60, SolarFluxProvenance.reference)).airglowEstimated, isFalse);
+      });
+
+      test('the flag follows SolarFluxResolver.airglowDisclosable for a place', () {
+        for (final (double f, bool _) in table) {
+          final SolarFluxInput i = input(f, SolarFluxProvenance.estimated);
+          expect(at(flux: i).airglowEstimated, SolarFluxResolver.airglowDisclosable(i), reason: '$f');
+        }
+      });
+    });
+
+    test('an empty hours list has no state and no flux provenance to disclose', () {
+      final SkyVerdict v = at(hours: <SkyHourInput>[], flux: input(70, SolarFluxProvenance.estimated));
+      expect(v.state, isNull);
+      expect(v.darkHours, 0);
+      expect(v.naturalProvenance, SolarFluxProvenance.reference);
+      expect(v.airglowEstimated, isFalse);
+    });
+
+    test('a night without a dark hour did not use the flux and discloses nothing', () {
+      final List<SkyHourInput> summer = <SkyHourInput>[
+        for (int i = 0; i < 6; i++)
+          SkyHourInput(time: t0.add(Duration(hours: i)), sunAltitude: -12, moonAltitude: -30, cloudPercent: 0),
+      ];
+      final SkyVerdict v = at(hours: summer, flux: input(70, SolarFluxProvenance.estimated));
+      expect(v.hasAstronomicalNight, isFalse);
+      expect(v.naturalProvenance, SolarFluxProvenance.reference);
+      expect(v.airglowEstimated, isFalse);
     });
   });
 }

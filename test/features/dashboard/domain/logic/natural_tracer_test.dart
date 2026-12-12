@@ -11,6 +11,7 @@ import 'package:astr/core/engine/models/sky_state.dart';
 import 'package:astr/core/utils/astr_sky_model.dart';
 import 'package:astr/core/utils/astr_zone_scale.dart';
 import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
+import 'package:astr/features/dashboard/domain/logic/solar_flux_input.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -47,7 +48,9 @@ void main() {
             moonIllumination: 0,
             elevationM: 30,
             now: hours.first.time.add(const Duration(hours: 4, minutes: 30)),
-            solarFluxF30: flux,
+            latitude: 51.5,
+            longitude: -0.1,
+            solarFlux: flux == null ? null : SolarFluxInput(f30: flux, provenance: SolarFluxProvenance.live),
           )
         : SkyVerdictCalculator.compute(
             hours: hours,
