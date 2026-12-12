@@ -10,6 +10,16 @@ const close = (a: number, b: number, tol: number, what: string): void => {
 const eq = (a: unknown, b: unknown, what: string): void => {
   if (a !== b) throw new Error(`Vector mismatch in ${what}: got ${String(a)}, expected ${String(b)}`);
 };
+const vectorNumber = (value: number | string): number => typeof value === "string" ? Number(value) : value;
+const optionalVectorNumber = (value?: number | string | null): number | null =>
+  value == null ? null : vectorNumber(value);
+const auroraViewing = (c: J): aurora.AuroraViewing => ({
+  sunAltitudeDeg: optionalVectorNumber(c.sun_altitude_deg),
+  cloudFraction: optionalVectorNumber(c.cloud_fraction),
+  moonAltitudeDeg: optionalVectorNumber(c.moon_altitude_deg),
+  moonIllumination: optionalVectorNumber(c.moon_illumination),
+  zone: optionalVectorNumber(c.zone),
+});
 
 let checked = false;
 
@@ -212,6 +222,52 @@ export function assertAstrVectors(): void {
   }
   for (const c of av.latitude_level.cases) {
     eq(aurora.eligibleDipoleLatitude(c.phi), c.eligible, `aurora latitude-level eligibility: ${c.phi}`);
+  }
+  for (const c of av.k_need.cases) {
+    const what = `aurora Kp threshold: ${c.noaa_level ?? c.phi}`;
+    const actual = aurora.kNeed(vectorNumber(c.phi));
+    if (actual == null || c.expected == null) {
+      eq(actual, c.expected, what);
+    } else {
+      close(actual, c.expected, av.k_need.tolerance, what);
+    }
+  }
+  for (const c of av.chance_level.cases) {
+    eq(
+      aurora.chanceLevel(vectorNumber(c.kp), vectorNumber(c.phi)),
+      c.expected,
+      `aurora chance: Kp ${c.kp}, latitude ${c.phi}`,
+    );
+  }
+  for (const c of av.blocker.cases) {
+    eq(aurora.blocker(auroraViewing(c)), c.expected, `aurora viewing note: ${c.name}`);
+  }
+  for (const c of av.assessment.cases) {
+    const latitude = vectorNumber(c.lat);
+    const longitude = vectorNumber(c.lon);
+    if ("eligible" in c) {
+      eq(aurora.eligible(latitude, longitude), c.eligible, `aurora eligibility: ${c.name}`);
+    }
+    const assessment = aurora.assess(vectorNumber(c.kp), latitude, longitude, auroraViewing(c));
+    if (assessment == null || c.expected == null) {
+      eq(assessment, c.expected, `aurora assessment: ${c.name}`);
+    } else {
+      eq(assessment.level, c.expected.level, `aurora assessment level: ${c.name}`);
+      eq(assessment.blocker, c.expected.blocker, `aurora assessment note: ${c.name}`);
+      close(assessment.kNeed, c.expected.k_need, av.assessment.tolerance, `aurora assessment threshold: ${c.name}`);
+      close(
+        assessment.dipoleLatitude, c.expected.dipole_latitude,
+        av.assessment.tolerance, `aurora assessment latitude: ${c.name}`,
+      );
+    }
+  }
+  for (const c of av.kp_bin.cases) {
+    const epoch = Date.parse(c.instant) / 1000;
+    eq(epoch, c.epoch, `aurora epoch: ${c.name}`);
+    eq(aurora.kpBinStartEpoch(epoch), c.expected, `aurora UTC bin: ${c.name}`);
+  }
+  for (const c of av.kp_display.cases) {
+    eq(aurora.kpDisplay(c.kp), c.expected, `aurora displayed Kp: ${c.kp}`);
   }
   checked = true;
 }

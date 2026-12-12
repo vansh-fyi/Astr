@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-/// Astr aurora chance, eligibility part: where the aurora row exists (Phase 14.1, D-40).
+/// Astr aurora eligibility, chance and viewing notes (Phase 14.1).
 ///
 /// Spec: docs/astr_aurora_chance.md. Reference: scripts/astr_aurora.py. Test vectors:
 /// test/fixtures/astr_aurora.vectors.json. The TypeScript port is website/src/lib/astr-aurora.ts.
@@ -32,22 +32,166 @@ abstract final class AstrAuroraModel {
   /// "typically 45 deg geomagnetic lat.", 60 days per cycle (docs/astr_aurora_chance.md, section 2.1).
   static const double eligibleMinDeg = 45;
 
-  static double _rad(double degrees) => degrees * math.pi / 180.0;
+  // Kp thresholds from docs/data/aurora/kp-latitude-reference.json.
+  static const double _kpNeedMinDeg = 40;
+  static const double _kpNeedNoaaMaxDeg = 55;
+  static const double _kpNeedNoaaInterceptDeg = 85;
+  static const double _kpNeedSlopeDeg = 5;
+  // Carbary (2005), Table 1, magnetic midnight, equatorward fit.
+  static const double _kpNeedRampZeroLatDeg = 67.22;
+  static const double _kpNeedRampDegPerKp = 1.89;
+  static const double _kpNeedRampCap = 6;
+  static const double _kpNeedZeroDeg = 66; // Astr quiet-zone proposal.
+
+  // Unverified proposals for the chance bands and viewing notes.
+  static const double _levelLikelyMin = 2;
+  static const double _levelPossibleMin = 0;
+  static const double _levelUnlikelyMin = -1;
+  static const double _blockerDaylightSunAltitudeDeg = -12;
+  static const double _blockerCloudMaxFraction = 0.70;
+  static const double _blockerMoonMinAltitudeDeg = 0;
+  static const double _blockerMoonMinIllumination = 0.5;
+  static const int _blockerZoneMin = 7;
+
+  static const int _kpBinSeconds = 10800;
+
+  static double _rad(double degrees) => degrees * (math.pi / 180.0);
   static double _deg(double radians) => radians * 180.0 / math.pi;
 
-  /// The centred-dipole geomagnetic latitude in degrees of a place in geographic degrees. Not rounded.
+  /// The centred-dipole geomagnetic latitude in degrees, or NaN for invalid coordinates.
   /// The sine is clamped to plus or minus 1 so rounding never reaches the arcsine's domain edge.
   static double dipoleLatitudeDeg(double latitude, double longitude) {
+    if (!(latitude.abs() <= 90) || !longitude.isFinite) return double.nan;
     final double p = _rad(poleLatDeg);
     final double s = math.sin(_rad(latitude)) * math.sin(p) +
-        math.cos(_rad(latitude)) * math.cos(p) * math.cos(_rad(longitude - poleLonDeg));
+        math.cos(_rad(latitude)) *
+            math.cos(p) *
+            math.cos(_rad(longitude - poleLonDeg));
     return _deg(math.asin(math.max(-1.0, math.min(1.0, s))));
   }
 
   /// Whether a geomagnetic latitude is eligible: inclusive at [eligibleMinDeg], either hemisphere.
-  static bool eligibleDipoleLatitude(double phiDeg) => phiDeg.abs() >= eligibleMinDeg;
+  static bool eligibleDipoleLatitude(double phiDeg) =>
+      phiDeg.abs() >= eligibleMinDeg;
 
   /// Whether the aurora row exists for a place. A pure function of the place: it never reads a fetch.
   static bool eligible(double latitude, double longitude) =>
       eligibleDipoleLatitude(dipoleLatitudeDeg(latitude, longitude));
+
+  /// The Kp threshold for absolute dipole latitude in degrees.
+  static double? kNeed(double phi) {
+    final double latitude = phi.abs();
+    if (!latitude.isFinite || latitude < _kpNeedMinDeg) return null;
+    if (latitude <= _kpNeedNoaaMaxDeg) {
+      return (_kpNeedNoaaInterceptDeg - latitude) / _kpNeedSlopeDeg;
+    }
+    if (latitude < _kpNeedZeroDeg) {
+      return math.min(
+        _kpNeedRampCap,
+        (_kpNeedRampZeroLatDeg - latitude) / _kpNeedRampDegPerKp,
+      );
+    }
+    return 0;
+  }
+
+  static AuroraLevel _levelForMargin(double margin) {
+    if (margin >= _levelLikelyMin) return AuroraLevel.likely;
+    if (margin >= _levelPossibleMin) return AuroraLevel.possible;
+    if (margin >= _levelUnlikelyMin) return AuroraLevel.unlikely;
+    return AuroraLevel.veryUnlikely;
+  }
+
+  /// The proposed chance word from Kp in thirds and dipole latitude.
+  static AuroraLevel? chanceLevel(double kp, double phi) {
+    final double? threshold = kNeed(phi);
+    if (threshold == null || !(kp >= 0 && kp <= 9)) return null;
+    return _levelForMargin(kp - threshold);
+  }
+
+  /// The first applicable viewing note. Unusable inputs contribute no note.
+  static AuroraBlocker blocker({
+    double? sunAltitudeDeg,
+    double? cloudFraction,
+    double? moonAltitudeDeg,
+    double? moonIllumination,
+    num? zone,
+  }) {
+    if (sunAltitudeDeg != null &&
+        sunAltitudeDeg > _blockerDaylightSunAltitudeDeg &&
+        sunAltitudeDeg <= 90) {
+      return AuroraBlocker.daylight;
+    }
+    if (cloudFraction != null &&
+        cloudFraction > _blockerCloudMaxFraction &&
+        cloudFraction <= 1) {
+      return AuroraBlocker.cloud;
+    }
+    if (moonAltitudeDeg != null &&
+        moonAltitudeDeg > _blockerMoonMinAltitudeDeg &&
+        moonAltitudeDeg <= 90 &&
+        moonIllumination != null &&
+        moonIllumination >= _blockerMoonMinIllumination &&
+        moonIllumination <= 1) {
+      return AuroraBlocker.moon;
+    }
+    if (zone != null && zone >= _blockerZoneMin && zone <= 9 && zone % 1 == 0) {
+      return AuroraBlocker.zone;
+    }
+    return AuroraBlocker.none;
+  }
+
+  /// Assess an eligible place using one Kp bin and optional viewing conditions.
+  static AuroraAssessment? assess(
+    double kp,
+    double latitude,
+    double longitude, {
+    double? sunAltitudeDeg,
+    double? cloudFraction,
+    double? moonAltitudeDeg,
+    double? moonIllumination,
+    num? zone,
+  }) {
+    if (!(kp >= 0 && kp <= 9)) return null;
+    final double phi = dipoleLatitudeDeg(latitude, longitude);
+    if (!eligibleDipoleLatitude(phi)) return null;
+    final double threshold = kNeed(phi)!;
+    return AuroraAssessment(
+      level: _levelForMargin(kp - threshold),
+      blocker: blocker(
+        sunAltitudeDeg: sunAltitudeDeg,
+        cloudFraction: cloudFraction,
+        moonAltitudeDeg: moonAltitudeDeg,
+        moonIllumination: moonIllumination,
+        zone: zone,
+      ),
+      kNeed: threshold,
+      dipoleLatitude: phi,
+    );
+  }
+
+  /// Start of the containing three-hour UTC bin, in Unix seconds.
+  static int kpBinStartEpoch(num epochSeconds) =>
+      (epochSeconds / _kpBinSeconds).floor() * _kpBinSeconds;
+
+  /// Round half up for display. Pass the original Kp to the chance calculation.
+  static int kpDisplay(double kp) => (kp + 0.5).floor();
+}
+
+enum AuroraLevel { likely, possible, unlikely, veryUnlikely }
+
+enum AuroraBlocker { none, daylight, cloud, moon, zone }
+
+/// The chance from Kp and place, with a separate note on viewing conditions.
+final class AuroraAssessment {
+  const AuroraAssessment({
+    required this.level,
+    required this.blocker,
+    required this.kNeed,
+    required this.dipoleLatitude,
+  });
+
+  final AuroraLevel level;
+  final AuroraBlocker blocker;
+  final double kNeed;
+  final double dipoleLatitude;
 }
