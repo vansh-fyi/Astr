@@ -102,21 +102,16 @@ def holdout_score(group, sqm_offset, chart_offset):
     }
 
 
-def main():
-    paths = verdict_inputs.default_paths(ROOT)
-    document, _ = verdict_inputs.startup_guard(ROOT)
-    verdict_inputs.verify_inputs(document, paths, ROOT)
-    issues = verdict_inputs.check_outputs(paths.out_dir, paths.cache_dir)
-    if issues:
-        raise ValueError("Historical inputs failed validation: " + " | ".join(issues))
+HOLDOUT_FIRST_DAY = "2025-07-01"
 
-    with (ROOT / "docs/data/zones/regions.json").open(encoding="utf-8") as stream:
-        regions = json.load(stream)
 
-    frozen = verdict_check.load_rows(paths.out_dir / "verdict-inputs.csv")
-    all_seen_ids = {row["readingId"] for row in frozen}
-    all_seen_cells = {row["h3"] for row in frozen}
+def frozen_rows(paths):
+    """The frozen verdict reports whose readings and cells the holdout must never reuse."""
+    return verdict_check.load_rows(paths.out_dir / "verdict-inputs.csv")
 
+
+def fit_offsets(frozen, regions):
+    """Fit the two exploratory offsets on frozen Set A only. Returns (train_rows, sqm_offset, chart_offset)."""
     train = []
     for row in frozen:
         if row["set"] != "A" or verdict_check.runtime_exclusion(row):
@@ -126,33 +121,52 @@ def main():
             train.append(decompose(row, model, regions))
     chart_offset = statistics.mean(row["conversion"] for row in train)
     sqm_offset = statistics.median(row["sqm_error"] for row in train)
+    return train, sqm_offset, chart_offset
+
+
+def aerosol_from_log(log, cache_dir):
+    """Read the archived CAMS blocks of the holdout days from an acquisition's requestsLog.
+
+    Returns (values, keys): values maps (grid key, hour) to the CAMS value and keys is the set of grid keys
+    (day, latitude index, longitude index) of every block read, including a block with no usable hour."""
+    aerosol = {}
+    keys = set()
+    for receipt in log:
+        if receipt["api"] != "cams-global":
+            continue
+        query = parse_qs(urlsplit(receipt["request"]).query)
+        day = query["start_date"][0]
+        if day < HOLDOUT_FIRST_DAY:
+            continue
+        lats = query["latitude"][0].split(",")
+        lons = query["longitude"][0].split(",")
+        payload = json.loads((Path(cache_dir) / receipt["file"]).read_bytes())
+        blocks = payload if isinstance(payload, list) else [payload]
+        for lat, lon, block in zip(lats, lons, blocks, strict=True):
+            key = (day, round(float(lat) / 0.4), round(float(lon) / 0.4))
+            keys.add(key)
+            for hour, value in hourly_values(block, day).items():
+                old = aerosol.setdefault((key, hour), value)
+                if old != value:
+                    raise ValueError("Conflicting values in archived aerosol cache")
+    return aerosol, keys
+
+
+def build_holdout(paths, document, frozen, regions, aerosol):
+    """Select the July to December 2025 reports no frozen report shares a reading or an H3 cell with.
+
+    Returns (holdout_rows, counts). Every row carries the reading id, the UTC day and hour and the CAMS grid key
+    so a caller can match aerosol later; a row's aerosol is None when the mapping holds no value for it."""
+    all_seen_ids = {row["readingId"] for row in frozen}
+    all_seen_cells = {row["h3"] for row in frozen}
 
     def no_fetch(url):
         raise ValueError(f"Offline diagnostic is missing a locally cached input for {url}")
 
     daily, _ = verdict_inputs.load_flux(paths.cache_dir, no_fetch)
-    with (paths.out_dir / "acquisition-receipts.json").open(encoding="utf-8") as stream:
-        receipts = json.load(stream)
-    aerosol = {}
-    for receipt in receipts["requestsLog"]:
-        if receipt["api"] != "cams-global":
-            continue
-        query = parse_qs(urlsplit(receipt["request"]).query)
-        day = query["start_date"][0]
-        if day < "2025-07-01":
-            continue
-        lats = query["latitude"][0].split(",")
-        lons = query["longitude"][0].split(",")
-        payload = json.loads((paths.cache_dir / receipt["file"]).read_bytes())
-        blocks = payload if isinstance(payload, list) else [payload]
-        for lat, lon, block in zip(lats, lons, blocks, strict=True):
-            key = (day, round(float(lat) / 0.4), round(float(lon) / 0.4))
-            for hour, value in hourly_values(block, day).items():
-                old = aerosol.setdefault((key, hour), value)
-                if old != value:
-                    raise ValueError("Conflicting values in archived aerosol cache")
     locate = verdict_inputs.locate_factory()
     release = verdict_inputs.Release(paths.zones_bin, document["inputs"]["liveRelease"]["coverage"])
+    first_day = date.fromisoformat(HOLDOUT_FIRST_DAY)
     counts = Counter()
     seen = set()
     holdout = []
@@ -161,7 +175,7 @@ def main():
             for raw in csv.DictReader(stream):
                 row = verdict_inputs.parse_report(2025, raw)
                 utc = row["utc"]
-                if utc is None or utc.date() < date(2025, 7, 1):
+                if utc is None or utc.date() < first_day:
                     continue
                 counts["secondHalfRows"] += 1
                 if row["sqm"] is None or not 14 <= row["sqm"] <= 23 or row["chart"] is None or row["cloud"] != "clear":
@@ -200,10 +214,32 @@ def main():
                     "cell": cell, "region": verdict_check.region_of(lat, lon, regions),
                     "band": zone_band(resolved.zone), "chart": row["chart"], "measured_sqm": row["sqm"],
                     "predicted_sqm": raw_sqm, "aerosol": aod,
+                    "readingId": row["readingId"], "day": utc.date().isoformat(), "hour": hour,
+                    "aerosol_key": aerosol_key,
                 })
                 counts["kept"] += 1
     finally:
         release.close()
+    return holdout, counts
+
+
+def main():
+    paths = verdict_inputs.default_paths(ROOT)
+    document, _ = verdict_inputs.startup_guard(ROOT)
+    verdict_inputs.verify_inputs(document, paths, ROOT)
+    issues = verdict_inputs.check_outputs(paths.out_dir, paths.cache_dir)
+    if issues:
+        raise ValueError("Historical inputs failed validation: " + " | ".join(issues))
+
+    with (ROOT / "docs/data/zones/regions.json").open(encoding="utf-8") as stream:
+        regions = json.load(stream)
+
+    frozen = frozen_rows(paths)
+    train, sqm_offset, chart_offset = fit_offsets(frozen, regions)
+    with (paths.out_dir / "acquisition-receipts.json").open(encoding="utf-8") as stream:
+        receipts = json.load(stream)
+    aerosol, _ = aerosol_from_log(receipts["requestsLog"], paths.cache_dir)
+    holdout, counts = build_holdout(paths, document, frozen, regions, aerosol)
 
     print(json.dumps({
         "fittedExploratoryOffsets": {
