@@ -594,6 +594,7 @@ class FakeWorld:
         self.raw_dir = self.base / "raw"
         self.raw_dir.mkdir()
         self.calls = []
+        self.fail_hosts = set()
         self.cells = {}
 
     def cell(self, lat, lon):
@@ -677,6 +678,8 @@ class FakeWorld:
         lats = [float(v) for v in query["latitude"][0].split(",")]
         lons = [float(v) for v in query["longitude"][0].split(",")]
         host = parsed.hostname
+        if host in self.fail_hosts:
+            raise OSError("simulated outage")
         blocks = []
         for lat, lon in zip(lats, lons):
             values = [40.0] * 24
@@ -792,6 +795,13 @@ class EndToEndTests(OfflineCase):
         self.assertEqual(len(failing), 2)
         self.assertTrue(all(wait >= vi.SPACING_SECONDS for wait in self.waits))
 
+    def test_failed_batches_are_retried_only_after_the_whole_first_pass(self):
+        days = [parse_qs(urlparse(url).query)["start_date"][0] for url in self.world.calls
+                if "historical-forecast" in url]
+        first, second = [index for index, day in enumerate(days) if day == "2024-03-06"]
+        self.assertTrue(any(day > "2024-03-06" for day in days[first + 1:second]),
+                        "the retry must come after later batches were tried once")
+
     def test_a_second_run_is_refused_and_makes_no_request(self):
         calls = len(self.world.calls)
         with self.assertRaises(vi.RunError):
@@ -825,6 +835,41 @@ class EndToEndTests(OfflineCase):
             self.assertTrue(receipts["capBound"])
             exclusions = json.loads((world.paths().out_dir / "exclusions-acquisition.json").read_text())
             self.assertGreater(exclusions["setB"]["byReason"]["request-failed"], 0)
+
+
+class CircuitBreakerTests(OfflineCase):
+    def world(self, *hosts):
+        world = FakeWorld(self.dir)
+        world.build()
+        world.fail_hosts = set(hosts)
+        return world
+
+    def hosts_called(self, world, host):
+        return [url for url in world.calls if urlparse(url).hostname == host]
+
+    def test_a_primary_api_that_fails_from_the_start_aborts_the_run_and_writes_nothing(self):
+        world = self.world("historical-forecast-api.open-meteo.com")
+        with self.assertRaises(vi.RunError):
+            vi.run(committed_document(), world.paths(), commit="c" * 40, get=world.get, sleep=lambda s: None)
+        self.assertEqual(len(self.hosts_called(world, "historical-forecast-api.open-meteo.com")), vi.BREAKER_FAILURES)
+        self.assertEqual(self.hosts_called(world, "air-quality-api.open-meteo.com"), [])
+        self.assertEqual(self.hosts_called(world, "archive-api.open-meteo.com"), [])
+        self.assertEqual(list(world.paths().out_dir.iterdir()), [])
+
+    def test_the_sensitivity_api_failing_from_the_start_is_dropped_not_fatal(self):
+        world = self.world("archive-api.open-meteo.com")
+        vi.run(committed_document(), world.paths(), commit="c" * 40, get=world.get, sleep=lambda s: None)
+        out = world.paths().out_dir
+        receipts = json.loads((out / "acquisition-receipts.json").read_text())
+        exclusions = json.loads((out / "exclusions-acquisition.json").read_text())
+        with (out / "verdict-inputs.csv").open(newline="") as stream:
+            rows = [row for row in csv.DictReader(stream) if row["set"] == "B"]
+        self.assertEqual(receipts["abortedApis"], ["era5"])
+        self.assertEqual(len(self.hosts_called(world, "archive-api.open-meteo.com")), vi.BREAKER_FAILURES)
+        self.assertTrue(rows)
+        self.assertTrue(all(row["cloudEra5"] == "" and row["cloudForecast"] for row in rows))
+        self.assertEqual(exclusions["sensitivity"]["era5Missing"], len(rows))
+        self.assertEqual(vi.check_outputs(out, world.paths().cache_dir), [])
 
 
 if __name__ == "__main__":
