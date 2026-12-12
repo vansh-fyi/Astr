@@ -4,12 +4,12 @@ milestone: v1.1
 current_phase: "14.1"
 current_phase_name: Natural sky and aurora chance
 current_plan: 19
-status: executing
-stopped_at: Completed 14.1-18-PLAN.md
-last_updated: "2026-12-12T16:27:41.491Z"
+status: blocked
+stopped_at: Phase 14.1 follow-up verified implementation fixes
+last_updated: "2026-12-12T20:01:40.233Z"
 last_activity: 2026-12-12
-last_activity_desc: Phase 14.1 execution resumed (wave continue)
-state_head: ab39890ed822b6e5cce7d06682090f172da88861
+last_activity_desc: Phase 14.1 follow-up verified implementation fixes
+state_head: 70ed8da5956a686223b6e1ff9abf03135d756156
 progress:
   total_phases: 13
   completed_phases: 2
@@ -33,11 +33,11 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 Current Plan: 19
 Total Plans in Phase: 19
-Phase: 14.1 (Natural sky and aurora chance) — EXECUTING
+Phase: 14.1 (Natural sky and aurora chance) — VERIFICATION GAPS
 Plan: 19 of 19
-Status: Ready to execute
-Last activity: 2026-12-12 — Phase 14.1 execution resumed (wave continue)
-Next step: Execute 14.1-12-PLAN.md.
+Status: NSKY-04 historical weather and aerosol evidence pending
+Last activity: 2026-12-13 — Completed quick task 261213-1h0: confirmatory test of the frozen verdict-bias offsets (gate passed, 0.201 mag)
+Next step: Confirm whether NSKY-04 accepts archived inputs or requires a new comparison using matched observations.
 
 ## Performance Metrics
 
@@ -349,6 +349,7 @@ Recent decisions affecting current work:
 | 6 | Align docs, mirrors, tests and check-docs with the space grey 950 ground and new docs shell (47056b1, a7653eb) | 2026-12-03 | a7653eb | — | — |
 | 261203-p2m | Documented clear button on the Text field; docs search uses it | 2026-12-03 | ea8046d | — | [261203-p2m-add-a-documented-clear-button-to-the-tex](./quick/261203-p2m-add-a-documented-clear-button-to-the-tex/) |
 | 261208-ilo | Switch icon pack from Ionicons/CupertinoIcons to Tabler across website, Flutter app and sky map | 2026-12-08 | cea52ec | — | [261208-ilo-switch-icon-pack-from-ionicons-cupertino](./quick/261208-ilo-switch-icon-pack-from-ionicons-cupertino/) |
+| 261213-1h0 | Confirmatory out-of-sample test of the frozen verdict-bias offsets on 395 Jul-Dec 2025 reports: gate passed at 0.201 mag (band 7-9 0.301); preregistered before one capped aerosol fetch (83 requests); no model change | 2026-12-13 | 70ed8da | Complete; partial prior exposure, no production correction | [261213-1h0-confirmatory-out-of-sample-test-of-the-t](./quick/261213-1h0-confirmatory-out-of-sample-test-of-the-t/) |
 
 ### Roadmap Evolution
 
@@ -362,9 +363,9 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-12T16:27:41.379Z
-Stopped at: Completed 14.1-18-PLAN.md
-Resume file: None
+Last session: 2026-12-12T18:40:13Z
+Stopped at: Phase 14.1 follow-up verified implementation fixes
+Resume file: .planning/phases/14.1-natural-sky-and-aurora-chance/14.1-VERIFICATION.md
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
-Next action: Continue Phase 14.1 from its first incomplete plan.
+Next action: Resolve the NSKY-04 historical inputs criterion.
