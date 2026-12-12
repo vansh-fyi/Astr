@@ -60,3 +60,65 @@ class SolarFlux30Day extends Equatable {
   @override
   List<Object?> get props => <Object?>[days];
 }
+
+/// How NOAA obtained a Kp value for a three-hour UTC bin.
+enum KpStatus { observed, estimated, predicted }
+
+/// One planetary Kp forecast row.
+class KpBin extends Equatable {
+  const KpBin({required this.start, required this.kp, required this.status});
+
+  final DateTime start;
+  final double kp;
+  final KpStatus status;
+
+  @override
+  List<Object?> get props => <Object?>[start, kp, status];
+}
+
+/// A contiguous run of NOAA planetary Kp bins in ascending UTC order.
+class KpForecast extends Equatable {
+  KpForecast(List<KpBin> bins) : bins = List<KpBin>.unmodifiable(bins) {
+    if (this.bins.isEmpty) {
+      throw const FormatException('Kp forecast has no bins');
+    }
+    DateTime? previous;
+    for (final KpBin bin in this.bins) {
+      if (!isBinStart(bin.start) ||
+          !bin.kp.isFinite ||
+          bin.kp < 0 ||
+          bin.kp > 9 ||
+          (previous != null &&
+              bin.start.difference(previous).inSeconds != binSeconds)) {
+        throw const FormatException('Invalid or noncontiguous Kp bin');
+      }
+      previous = bin.start;
+    }
+  }
+
+  static const String productId = 'noaa-swpc-planetary-k-index-forecast';
+  static const int binSeconds = 10800;
+  static const Duration _binDuration = Duration(seconds: binSeconds);
+
+  static bool isBinStart(DateTime time) =>
+      time.isUtc &&
+      time.microsecondsSinceEpoch % _binDuration.inMicroseconds == 0;
+
+  final List<KpBin> bins;
+
+  DateTime get coveredFrom => bins.first.start;
+
+  /// Exclusive end of the last bin.
+  DateTime get coveredUntil => bins.last.start.add(_binDuration);
+
+  /// Finds the containing UTC bin. The forecast's first bin starts on the UTC grid.
+  KpBin? binFor(DateTime instant) {
+    final Duration elapsed = instant.difference(coveredFrom);
+    if (elapsed.isNegative) return null;
+    final int index = elapsed.inSeconds ~/ binSeconds;
+    return index < bins.length ? bins[index] : null;
+  }
+
+  @override
+  List<Object?> get props => <Object?>[bins];
+}

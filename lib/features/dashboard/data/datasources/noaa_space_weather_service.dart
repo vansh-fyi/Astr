@@ -3,9 +3,17 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 
 import '../../../../core/config/api_config.dart';
+import '../../domain/entities/space_weather.dart';
 
-/// NOAA SWPC client for the 10.7 cm solar radio flux (`products/10cm-flux-30-day.json`), read
-/// directly from the NOAA host and never through the project Worker (D-22).
+/// The NOAA host returned an HTTP response outside the product contract.
+class NoaaSpaceWeatherStatusException extends FormatException {
+  const NoaaSpaceWeatherStatusException(this.statusCode)
+      : super('Invalid space-weather response status');
+
+  final int? statusCode;
+}
+
+/// NOAA SWPC client for daily 10.7 cm solar flux and planetary Kp, read directly from NOAA.
 ///
 /// The response is untrusted third-party JSON. NOAA changed this file's shape on 2026-03-31
 /// (SCN 26-21), so every rule below fails closed: a payload that does not match the verified shape
@@ -13,12 +21,16 @@ import '../../../../core/config/api_config.dart';
 /// caller falls back to the bundled predicted-cycle value.
 class NoaaSpaceWeatherService {
   /// Creates the client over [_dio]. [now] is the clock used for the freshness rule; tests inject it.
-  NoaaSpaceWeatherService(this._dio, {DateTime Function()? now}) : _now = now ?? DateTime.now;
+  NoaaSpaceWeatherService(this._dio, {DateTime Function()? now})
+      : _now = now ?? DateTime.now;
   final Dio _dio;
   final DateTime Function() _now;
 
   /// The product path under [ApiConfig.spaceWeatherBaseUrl].
   static const String fluxPath = '/products/10cm-flux-30-day.json';
+
+  /// The planetary Kp product path under [ApiConfig.spaceWeatherBaseUrl].
+  static const String kpPath = '/products/noaa-planetary-k-index-forecast.json';
 
   /// Largest body accepted, in bytes, checked before the body is decoded. The real file is about
   /// 1.4 KB. A proposal (reversible: this one constant).
@@ -30,6 +42,17 @@ class NoaaSpaceWeatherService {
   /// Most rows accepted; a longer array is rejected, not truncated. A proposal (reversible: this one
   /// constant).
   static const int maxDays = 40;
+
+  /// Fewest Kp rows accepted. A proposal (reversible: this one constant).
+  static const int minKpRows = 40;
+
+  /// Most Kp rows accepted. A proposal (reversible: this one constant).
+  static const int maxKpRows = 200;
+
+  /// Seconds per Kp bin, pinned to the observed NOAA three-hour UTC cadence.
+  static const int binSeconds = KpForecast.binSeconds;
+
+  static const Set<String> _noaaScales = <String>{'G1', 'G2', 'G3', 'G4', 'G5'};
 
   /// Lowest plausible 10.7 cm flux in sfu. A proposal (reversible: this one constant).
   static const double fluxMin = 50;
@@ -52,23 +75,11 @@ class NoaaSpaceWeatherService {
   /// Throws [FormatException] when the response cannot be trusted (status, size, shape, types,
   /// ranges, ordering or freshness). Transport errors surface as the [DioException] they are.
   Future<Map<String, dynamic>> getSolarFlux30Day() async {
-    final Response<dynamic> response = await _dio.get<dynamic>(
-      '${ApiConfig.spaceWeatherBaseUrl}$fluxPath',
-      options: Options(responseType: ResponseType.plain, receiveTimeout: _timeout, sendTimeout: _timeout),
-    );
-    final Object? body = response.data;
-    if (response.statusCode != 200 || body is! String) {
-      throw const FormatException('Invalid space-weather response');
-    }
-    // Size first, in bytes: a character count undercounts multi-byte text. Rejected before decoding.
-    if (body.length > maxBytes || utf8.encode(body).length > maxBytes) {
-      throw const FormatException('Space-weather response is too large');
-    }
-    final Object? decoded = jsonDecode(body);
+    final List<dynamic> decoded = await _getRows(fluxPath);
     // The legacy shape (an array of arrays with a header row) fails the per-row object check below.
-    if (decoded is! List<dynamic>) throw const FormatException('Space-weather response is not an array');
     if (decoded.length < minDays || decoded.length > maxDays) {
-      throw FormatException('Space-weather response has ${decoded.length} rows, need $minDays to $maxDays');
+      throw FormatException(
+          'Space-weather response has ${decoded.length} rows, need $minDays to $maxDays');
     }
     final List<String> time = <String>[];
     final List<double> flux = <double>[];
@@ -92,6 +103,86 @@ class NoaaSpaceWeatherService {
       throw const FormatException('Space-weather series is not current');
     }
     return <String, dynamic>{'time': time, 'flux': flux};
+  }
+
+  /// Fetches the planetary Kp product as parallel UTC time, Kp, status and NOAA scale lists.
+  Future<Map<String, dynamic>> getKpForecast() async {
+    final List<dynamic> rows = await _getRows(kpPath, kp: true);
+    if (rows.length < minKpRows || rows.length > maxKpRows) {
+      throw FormatException(
+          'Kp response has ${rows.length} rows, need $minKpRows to $maxKpRows');
+    }
+    final List<String> time = <String>[];
+    final List<double> kp = <double>[];
+    final List<String> status = <String>[];
+    final List<String?> noaaScale = <String?>[];
+    DateTime? previous;
+    for (final Object? row in rows) {
+      if (row is! Map<String, dynamic>) {
+        throw const FormatException('Kp row is not an object');
+      }
+      final DateTime stamp = _parseStamp(row['time_tag']);
+      if (!KpForecast.isBinStart(stamp) ||
+          (previous != null &&
+              stamp.difference(previous).inSeconds != binSeconds)) {
+        throw const FormatException(
+            'Kp stamps do not follow three-hour UTC bins');
+      }
+      final Object? value = row['kp'];
+      if (value is! num || !value.isFinite || value < 0 || value > 9) {
+        throw const FormatException('Kp is missing or out of range');
+      }
+      final Object? origin = row['observed'];
+      if (origin is! String ||
+          (origin != 'observed' && origin != 'estimated' && origin != 'predicted')) {
+        throw const FormatException('Kp status is invalid');
+      }
+      final Object? scale = row['noaa_scale'];
+      if (!row.containsKey('noaa_scale') ||
+          (scale != null && !_noaaScales.contains(scale))) {
+        throw const FormatException('Kp NOAA scale is invalid');
+      }
+      previous = stamp;
+      time.add(stamp.toIso8601String());
+      kp.add(value.toDouble());
+      status.add(origin);
+      noaaScale.add(scale as String?);
+    }
+    return <String, dynamic>{
+      'time': time,
+      'kp': kp,
+      'status': status,
+      'noaa_scale': noaaScale
+    };
+  }
+
+  Future<List<dynamic>> _getRows(String path, {bool kp = false}) async {
+    final Response<dynamic> response = await _dio.get<dynamic>(
+      '${ApiConfig.spaceWeatherBaseUrl}$path',
+      options: Options(
+        responseType: ResponseType.plain,
+        receiveTimeout: _timeout,
+        sendTimeout: _timeout,
+        followRedirects: kp ? false : null,
+        validateStatus: kp ? (_) => true : null,
+      ),
+    );
+    if (response.statusCode != 200 && kp) {
+      throw NoaaSpaceWeatherStatusException(response.statusCode);
+    }
+    final Object? body = response.data;
+    if (response.statusCode != 200 || body is! String) {
+      throw const FormatException('Invalid space-weather response');
+    }
+    // Size first, in bytes: a character count undercounts multi-byte text.
+    if (body.length > maxBytes || utf8.encode(body).length > maxBytes) {
+      throw const FormatException('Space-weather response is too large');
+    }
+    final Object? decoded = jsonDecode(body);
+    if (decoded is! List<dynamic>) {
+      throw const FormatException('Space-weather response is not an array');
+    }
+    return decoded;
   }
 
   /// A naive UTC stamp as a UTC [DateTime]. Rejects a zone designator, a fraction, a non-string and

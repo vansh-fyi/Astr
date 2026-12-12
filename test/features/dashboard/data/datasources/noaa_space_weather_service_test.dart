@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:astr/core/config/api_config.dart';
 import 'package:astr/features/dashboard/data/datasources/noaa_space_weather_service.dart';
+import 'package:astr/features/dashboard/domain/entities/space_weather.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -198,10 +199,13 @@ void main() {
   });
 
   group('the NOAA Kp forecast', () {
-    String goodKpText() => File('test/fixtures/space_weather/kp_forecast_ok.json').readAsStringSync();
+    String goodKpText() =>
+        File('test/fixtures/space_weather/kp_forecast_ok.json')
+            .readAsStringSync();
     List<dynamic> goodKp() => jsonDecode(goodKpText()) as List<dynamic>;
 
-    test('parses and requests the recorded Kp product with three-hour UTC bins', () async {
+    test('parses and requests the recorded Kp product with three-hour UTC bins',
+        () async {
       late RequestOptions seen;
       final Map<String, dynamic> forecast = await parseText(
         goodKpText(),
@@ -209,7 +213,8 @@ void main() {
         inspect: (RequestOptions options) => seen = options,
       );
       expect(forecast['time'], hasLength(81));
-      final List<DateTime> times = (forecast['time'] as List<String>).map(DateTime.parse).toList();
+      final List<DateTime> times =
+          (forecast['time'] as List<String>).map(DateTime.parse).toList();
       expect(times.first, DateTime.utc(2026, 12, 5));
       expect(times.last, DateTime.utc(2026, 12, 15));
       for (int i = 1; i < times.length; i++) {
@@ -219,31 +224,57 @@ void main() {
       final List<double> values = forecast['kp'] as List<double>;
       expect(values[1], 2.33);
       expect(values[times.indexOf(DateTime.utc(2026, 12, 12, 3))], 3.67);
-      expect((forecast['status'] as List<String>).toSet(), <String>{'observed', 'estimated', 'predicted'});
+      expect((forecast['status'] as List<String>).toSet(),
+          <String>{'observed', 'estimated', 'predicted'});
       expect(forecast['noaa_scale'], everyElement(isNull));
-      expect(seen.uri.toString(), 'https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json');
+      expect(seen.uri.toString(),
+          'https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json');
       expect(seen.method, 'GET');
       expect(seen.receiveTimeout, const Duration(seconds: 10));
       expect(seen.sendTimeout, const Duration(seconds: 10));
       expect(seen.responseType, ResponseType.plain);
+      expect(seen.followRedirects, isFalse);
     });
 
-    test('accepts Kp 0 and 9, G1 through G5 and the 40- and 200-row boundaries', () async {
+    test('the forecast selects exactly the containing UTC bin', () {
+      final DateTime zero = DateTime.utc(2026, 12, 12);
+      final KpBin first = KpBin(start: zero, kp: 0, status: KpStatus.estimated);
+      final KpBin second = KpBin(
+        start: zero.add(const Duration(hours: 3)),
+        kp: 9,
+        status: KpStatus.predicted,
+      );
+      final KpForecast forecast = KpForecast(<KpBin>[first, second]);
+      expect(forecast.coveredFrom, zero);
+      expect(forecast.coveredUntil, zero.add(const Duration(hours: 6)));
+      expect(forecast.binFor(second.start), second);
+      expect(forecast.binFor(second.start.subtract(const Duration(seconds: 1))),
+          first);
+      expect(forecast.binFor(zero.subtract(const Duration(microseconds: 1))),
+          isNull);
+      expect(forecast.binFor(forecast.coveredUntil), isNull);
+    });
+
+    test('accepts Kp 0 and 9, G1 through G5 and the 40- and 200-row boundaries',
+        () async {
       final List<dynamic> forty = goodKp().take(40).toList();
       for (int i = 0; i < 5; i++) {
         (forty[i] as Map<String, dynamic>)['noaa_scale'] = 'G${i + 1}';
       }
       (forty[0] as Map<String, dynamic>)['kp'] = 0;
       (forty[1] as Map<String, dynamic>)['kp'] = 9;
-      final Map<String, dynamic> parsed = await parseText(jsonEncode(forty), kp: true);
+      final Map<String, dynamic> parsed =
+          await parseText(jsonEncode(forty), kp: true);
       expect(parsed['time'], hasLength(40));
       expect((parsed['kp'] as List<double>).take(2), <double>[0, 9]);
       expect(
         (parsed['noaa_scale'] as List<String?>).take(5),
         <String>['G1', 'G2', 'G3', 'G4', 'G5'],
       );
-      final List<dynamic> twoHundred = (shape('kp_rows_201')! as List<dynamic>).take(200).toList();
-      expect((await parseText(jsonEncode(twoHundred), kp: true))['kp'], hasLength(200));
+      final List<dynamic> twoHundred =
+          (shape('kp_rows_201')! as List<dynamic>).take(200).toList();
+      expect((await parseText(jsonEncode(twoHundred), kp: true))['kp'],
+          hasLength(200));
     });
 
     for (final String name in <String>[
@@ -267,24 +298,29 @@ void main() {
       'kp_missing_scale',
     ]) {
       test('rejects $name whole', () async {
-        await expectLater(parseText(jsonEncode(shape(name)), kp: true), throwsFormatException);
+        await expectLater(parseText(jsonEncode(shape(name)), kp: true),
+            throwsFormatException);
       });
     }
 
     test('rejects a non-200 status and non-text response', () async {
-      await expectLater(parseText(goodKpText(), status: 503, kp: true), throwsFormatException);
+      await expectLater(parseText(goodKpText(), status: 503, kp: true),
+          throwsFormatException);
       await expectLater(parseText(goodKp(), kp: true), throwsFormatException);
     });
 
     test('enforces the byte cap before decoding', () async {
       final String valid = goodKpText();
-      final String atCap = valid + ' ' * (NoaaSpaceWeatherService.maxBytes - utf8.encode(valid).length);
+      final String atCap = valid +
+          ' ' * (NoaaSpaceWeatherService.maxBytes - utf8.encode(valid).length);
       expect((await parseText(atCap, kp: true))['kp'], hasLength(81));
       await expectLater(parseText('$atCap ', kp: true), throwsFormatException);
       await expectLater(
-        parseText('${valid}${'é' * 33000}', kp: true),
+        parseText('$valid${'é' * 33000}', kp: true),
         throwsA(isA<FormatException>().having(
-            (FormatException error) => error.message, 'reason', contains('too large'))),
+            (FormatException error) => error.message,
+            'reason',
+            contains('too large'))),
       );
     });
   });
