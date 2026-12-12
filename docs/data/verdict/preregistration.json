@@ -1,0 +1,543 @@
+{
+  "acquisition": {
+    "apis": [
+      {
+        "host": "historical-forecast-api.open-meteo.com",
+        "id": "historical-forecast",
+        "meaning": "archived model output (stitched first hours of past model runs), not what actually occurred",
+        "resolution": "hourly, the hour containing the report instant",
+        "role": "primary weather",
+        "variable": "cloud_cover"
+      },
+      {
+        "host": "archive-api.open-meteo.com",
+        "id": "era5",
+        "meaning": "ERA5 reanalysis, a sensitivity run reported beside the primary run",
+        "resolution": "hourly, the hour containing the report instant",
+        "role": "sensitivity weather",
+        "variable": "cloud_cover"
+      },
+      {
+        "host": "air-quality-api.open-meteo.com",
+        "id": "cams-global",
+        "meaning": "an archive of forecasts, not a reanalysis",
+        "resolution": "the hour containing the report instant (CAMS global)",
+        "reuse": "Set A uses the cached ground-inputs.csv values from Phase 14; only Set B reports are requested",
+        "role": "aerosol",
+        "variable": "aerosol_optical_depth"
+      },
+      {
+        "hashRule": "the hash of the table as fetched is recorded in the report beside the Phase 14 hash in natural-inputs.json",
+        "id": "penticton-flux",
+        "meaning": "daily observed 10.7 cm flux",
+        "role": "solar flux",
+        "url": "https://www.spaceweather.gc.ca/solar_flux_data/daily_flux_values/fluxtable.txt"
+      }
+    ],
+    "caps": {
+      "perApiLocationUnits": 1500,
+      "totalLocationUnits": 4500
+    },
+    "freeTier": {
+      "publishedLimits": {
+        "perDay": 10000,
+        "perHour": 5000
+      },
+      "statement": "The caps and spacing keep the run under the free tier's published 5,000 per hour and 10,000 per day; offline research use, non-commercial."
+    },
+    "locationUnit": "one distinct (H3 resolution-8 cell, UTC calendar date) pair per API; a request covering several units is counted as that many",
+    "missingInputs": "A report whose input is missing or fails is excluded and counted by reason, never filled with a default (D-29).",
+    "network": "Read-only GET requests to Open-Meteo's public archive hosts and the Penticton flux table only. Never an Astr host, the Worker or any production endpoint. This preregistration commit and the validator make no network call.",
+    "solarFlux": {
+      "dailyValue": "the observed value closest to 20:00 UTC as in Phase 14 natural-inputs.json",
+      "definition": "mean of the daily values for the 30 UTC calendar days ending on the report's UTC date (the trailing 30-day mean, Patat 2008)",
+      "minDaysPresent": 24,
+      "missing": "a report with fewer than 24 of the 30 daily values is excluded (flux-missing); a mean over the present days is not a fill"
+    },
+    "spacingSeconds": 0.2,
+    "unverified": "All historical inputs are unverified and archived; the report says so."
+  },
+  "adoptionRule": {
+    "decision": "D-38 (no owner approval; the commitment is the safeguard)",
+    "gateMiss": "A gate that is not met is reported as not met with its counts; no gate or threshold is changed afterwards.",
+    "postHocLabel": "post-hoc",
+    "ruleText": "If the paired comparison fails, the result is published as a measured limit and the offending natural term is switched off through its documented constant (NATURAL_ENABLE_AIRGLOW, NATURAL_ENABLE_ZODIACAL or NATURAL_ENABLE_STARLIGHT), identified by the preregistered single-term ablation runs. A switch-off is followed by a labelled post-hoc re-run and never by a changed gate or threshold."
+  },
+  "bands": {
+    "basis": {
+      "never": "the legacy dataset's zone (Phase 14 review WR-04 and gap SC5)",
+      "primary": "the live release's zone at the place (implicit zone 1 included), stated in every table",
+      "setAAlso": "the measured-SQM band: zone_from_ratio(ratio_from_sqm(measured SQM))"
+    },
+    "notValidatedRule": {
+      "label": "not validated",
+      "minRegions": 3,
+      "minStations": 20,
+      "regions": "the seven regions of docs/data/zones/regions.json, assigned by its rectangle rules from the report's coordinates",
+      "source": "the Phase 14 feasibility rule (docs/data/zones/regions.json validatable); a band below it is reported with its counts and labelled, not scored as a pass or a fail",
+      "station": "a distinct H3 resolution-8 cell"
+    },
+    "thresholds": {
+      "1-3": [
+        1,
+        3
+      ],
+      "4-6": [
+        4,
+        6
+      ],
+      "7-9": [
+        7,
+        9
+      ]
+    }
+  },
+  "causes": {
+    "confirmation": "a cause is the model's own attribution; it is never confirmed against the observer and is reported as such",
+    "source": "why(cloud, r_art, r_eff, aerosol_loss, r_eq, natural)['primary'] of the full model for the report",
+    "values": [
+      "cloud",
+      "haze",
+      "moon",
+      "light",
+      "none"
+    ]
+  },
+  "changeNotes": [],
+  "createdOn": "2026-12-12",
+  "exclusionRules": {
+    "boundary": "Sun exactly -18.0 degrees is retained (at or below); a cloud class outside the four named is excluded as a Set B filter, not as an exclusion",
+    "counting": "Every exclusion is counted by code; a report is attributed to the first code it meets, in the order listed",
+    "noDefaults": "No missing input is replaced by a default, zero or the reference value"
+  },
+  "exclusions": [
+    {
+      "code": "chart-missing",
+      "rule": "LimitingMag missing, not an integer or outside 1 to 7 (a chart value 0 is excluded)"
+    },
+    {
+      "code": "aod-missing",
+      "rule": "no CAMS aerosol_optical_depth for the containing hour"
+    },
+    {
+      "code": "weather-hour-missing",
+      "rule": "no archived forecast cloud_cover for the containing hour (Set B; for the ERA5 sensitivity run, no ERA5 value)"
+    },
+    {
+      "code": "flux-missing",
+      "rule": "fewer than 24 of the 30 daily flux values present"
+    },
+    {
+      "code": "elevation-missing",
+      "rule": "Elevation(m) blank or not finite"
+    },
+    {
+      "code": "no-zone",
+      "rule": "the release lookup gives no zone for a cell inside coverage that is not stored and not implicit (a failed lookup)"
+    },
+    {
+      "code": "outside-coverage",
+      "rule": "the H3 cell centre latitude lies outside the release coverage rule"
+    },
+    {
+      "code": "sun-above-minus-18",
+      "rule": "Sun altitude above -18.0 degrees by the model's own gate"
+    },
+    {
+      "code": "duplicate",
+      "rule": "exact normalized duplicate (same readingId, or same latitude, longitude, UTC instant, chart value and cloud class)"
+    },
+    {
+      "code": "hour-not-covered",
+      "rule": "the containing hour lies outside the span the API returned"
+    },
+    {
+      "code": "request-failed",
+      "rule": "the request for the report's location unit failed after the allowed retries"
+    }
+  ],
+  "failureTags": {
+    "rule": "Tag a miss only when supported by local evidence; otherwise cause unconfirmed",
+    "tags": [
+      "aurora or polar noise",
+      "archived forecast not actual",
+      "integer chart rounding",
+      "observer experience",
+      "coordinate placement",
+      "no data",
+      "cause unconfirmed"
+    ]
+  },
+  "gates": {
+    "assumption": "RESEARCH A11, committed here as an assumption and replaced only by a new preregistration",
+    "looseness": "The gates are loose relative to the measured observer scatter (SD 0.27 about NELM(SQM)); the check reports agreement and scatter, it does not claim accuracy of any single night.",
+    "pairedComparison": "the full model must not be worse than the Phase 13 baseline by the failure test, overall and on cause none or light rows",
+    "setA": {
+      "maxAbsBias": 0.3,
+      "minShareWithin1Mag": 0.8,
+      "model": "the full model",
+      "rows": "Set A rows whose limiting cause is none or light",
+      "unit": "mag"
+    },
+    "setB": "none; reported only"
+  },
+  "hemisphere": {
+    "north": "latitude 0 or greater",
+    "south": "latitude below 0"
+  },
+  "inputs": {
+    "groundCsv": {
+      "columns": [
+        "source",
+        "readingId",
+        "utc",
+        "lat",
+        "lon",
+        "sqm",
+        "instrument",
+        "cloudField",
+        "limitingMag",
+        "sunAlt",
+        "moonAlt",
+        "h3",
+        "insideVnlCoverage"
+      ],
+      "path": "docs/data/zones/ground-readings.csv",
+      "rows": 2099,
+      "sha256": "e821ad361ba23121f19cd3137afcae226813c763c6cf76a0754f4619302956e3",
+      "source": "ground-snapshot.json csv.sha256 and csv.rows at write time"
+    },
+    "groundInputs": {
+      "columns": [
+        "readingId",
+        "f107",
+        "galacticB",
+        "aod550",
+        "aodSource"
+      ],
+      "path": "docs/data/zones/ground-inputs.csv",
+      "sha256": "442b34b52ddbd66a343a98478608bae3b460957d90f2b1c01dfc4c3febeccf44",
+      "use": "Phase 14 cached CAMS AOD and galactic latitude for Set A; a blank aod550 is excluded, never defaulted"
+    },
+    "groundSnapshot": {
+      "path": "docs/data/zones/ground-snapshot.json",
+      "sha256": "6591203e4debc029e2def4aaeb0c8293cc0689c4131a3e2f12d5206ececa01a9"
+    },
+    "liveRelease": {
+      "coverage": {
+        "absentInside": "implicit-zone-1",
+        "latMax": 75.0,
+        "latMin": -65.0,
+        "outside": "missing-coverage",
+        "rule": "H3 cell centre latitude"
+      },
+      "h3Resolution": 8,
+      "lookupRule": "An H3 cell stored in the release gives its stored zone and r. A cell not stored whose centre latitude lies inside the coverage rule is implicit zone 1 with r 0 (absentInside implicit-zone-1). A cell outside the coverage rule is excluded (outside-coverage). The zones.bin file used must hash to zonesBinSha256 before any lookup.",
+      "manifest": "docs/data/zones/releases/zr-20261210-legacy-1.json",
+      "manifestSha256": "84d3e2f2c7f410949ab6cc1abd3c0249227edfdc7ce720fe474ffc297f8901c1",
+      "modelVersion": "astr-zone-legacy-ladder-1",
+      "recordCount": 37647941,
+      "releaseId": "zr-20261210-legacy-1",
+      "selection": "the newest tracked manifest under docs/data/zones/releases excluding legacy-unversioned.json",
+      "zonesBinBytes": 752958836,
+      "zonesBinR2Key": "releases/zr-20261210-legacy-1/zones.bin",
+      "zonesBinSha256": "959407814b7835619fe2bee3407b49ebe8359cfa5ae5370c9a846e1029e7e284"
+    },
+    "modelUnderTest": {
+      "adoptedNaturalTerms": [
+        "airglow"
+      ],
+      "constants": {
+        "NATURAL_ENABLE_AIRGLOW": true,
+        "NATURAL_ENABLE_STARLIGHT": false,
+        "NATURAL_ENABLE_ZODIACAL": false
+      },
+      "files": [
+        {
+          "path": "scripts/astr_sky.py",
+          "sha256": "3da19d3aa8519bf46cc91f2f21b04be6a8c66a332617f7a0d1dd5640d8c5c926"
+        },
+        {
+          "path": "scripts/astr_zone.py",
+          "sha256": "3893d3fb1b5d5ee5a64fa6ce1963fdcdb2841822fa08df26e5b92faec365ca94"
+        },
+        {
+          "path": "test/fixtures/astr_sky_model.vectors.json",
+          "sha256": "59a3b391081abbaffe726917a755d92d82295e4ae127bcfe85d976a5e7c577b1"
+        },
+        {
+          "path": "docs/data/natural/natural-term-decisions.json",
+          "sha256": "4525bc7572949a008273cca0f1f7b19af1e830494d651f9c416dad5ebf06ca3e"
+        }
+      ],
+      "rule": "verdict_check refuses to run unless every recorded sha256 still matches (verify_model_unchanged)."
+    },
+    "naturalInputsManifest": {
+      "path": "docs/data/zones/natural-inputs.json",
+      "sha256": "686e49a852602112d40df86ac5fb9ee01aff4f0c16e765ed2168e458f10c6efe"
+    },
+    "rawFiles": [
+      {
+        "bytes": 4164884,
+        "name": "GaN2023.csv",
+        "path": "data/zones/ground/raw/GaN2023.csv",
+        "sha256": "cc4d2b0a8dcd69df0bcfafde84241bfd1751cb36e0ba88f2dfd40ccb677ba29f",
+        "year": 2023
+      },
+      {
+        "bytes": 2784143,
+        "name": "GaN2024.csv",
+        "path": "data/zones/ground/raw/GaN2024.csv",
+        "sha256": "e9ba5e2385f9c045f7aa744295dea155e17b1552df5568bbd3d26a23f83a0bb4",
+        "year": 2024
+      },
+      {
+        "bytes": 2945670,
+        "name": "GaN2025.csv",
+        "path": "data/zones/ground/raw/GaN2025.csv",
+        "sha256": "d3def5b7c88ba5e7766ba2327c78fe4fdc830a70cd3c71af821639efef93b2af",
+        "year": 2025
+      }
+    ],
+    "rawFilesDirectory": "data/zones/ground/raw",
+    "writtenAtHead": "e05beb582ebfc83ea383b4641c4833e235a383e7",
+    "writtenAtHeadNote": "git HEAD when the file was written; the preregistration commit is its child."
+  },
+  "note": "Committed alone, before any historical input is acquired and before any statistic is computed, exactly as Phase 14 D-03b required for the zone thresholds. It holds no result, no candidate comparison and no threshold chosen after looking at the model's output on these data. A change after results start is a new, separately reported preregistration, never an edit of this file.",
+  "observerScatter": {
+    "aurora": "The check cannot validate aurora and says so; aurora never enters the model under test (D-34).",
+    "measures": [
+      {
+        "definition": "SD of a uniform rounding error of width 1 (1 / sqrt(12))",
+        "id": "integerRounding",
+        "value": 0.289
+      },
+      {
+        "definition": "SD of (chart value - NELM from the measured SQM) over the Set A rows, measured in the run",
+        "id": "chartMinusNelmSqm"
+      },
+      {
+        "definition": "SD of the differences between two reports at the same H3 resolution-8 cell on the same UTC night, divided by sqrt(2), over the pairs found in the used rows",
+        "id": "samePairDifferences"
+      }
+    ],
+    "purpose": "reported as a limit of the check (D-29); it sets the floor below which no model difference can be resolved",
+    "resolution": "natural-term effects below about 0.3 mag of NELM cannot be resolved"
+  },
+  "outcome": {
+    "chartMagnitude": "The Globe at Night chart number n is taken as a limiting magnitude of n (RESEARCH A10, an assumption committed here as a working definition, supported by the measured -0.21 plus or minus 0.27 offset to NELM(SQM)); replaced only by a new preregistration.",
+    "e": "limitingMag - NELM_pred",
+    "nelmPred": {
+      "aod550": "the hour's CAMS aerosol_optical_depth, through aerosol_loss_mag",
+      "cloud": {
+        "setA": 0.0,
+        "setB": "the archived forecast cloud_cover of the containing hour divided by 100"
+      },
+      "elevation": "the report's elevation from the raw file (Elevation(m)); a blank elevation is excluded (elevation-missing), never read as sea level",
+      "function": "the model's hour_quality nelm for the report's place and hour, using astr_sky functions",
+      "moon": "Moon altitude and phase at the report instant, with the Moon's scattered light from moon_ratio",
+      "natural": "natural_term(F30) with the trailing 30-day mean flux; the Phase 13 baseline uses natural 1.0",
+      "r": "the live release's r for the report's H3 cell"
+    },
+    "observedState": {
+      "cloudFractions": {
+        "1/2 of sky": 0.5,
+        "1/4 of sky": 0.25,
+        "clear": 0.0,
+        "over 1/2 of sky": 0.75
+      },
+      "function": "sky_state(cloud, r_obs, r_obs)",
+      "rObs": "max(0, ratio_from_sqm(sqm_from_nelm(chart)))"
+    },
+    "predictedState": "sky_state(cloud, r, r_eq) from the model's hour for the report, with the same cloud as nelmPred",
+    "recordedBesideEachReport": [
+      "predictedState",
+      "why().primary",
+      "nelmPred",
+      "e",
+      "sqmResidual (Set A)",
+      "zone",
+      "region",
+      "hemisphere",
+      "moonState",
+      "cloudClass",
+      "galacticBand"
+    ]
+  },
+  "pairedComparison": {
+    "ablationNote": "With airglow the only adopted term, its ablation has natural 1.0 and equals the baseline; it is still run and reported.",
+    "ablations": [
+      {
+        "constant": "NATURAL_ENABLE_AIRGLOW",
+        "definition": "the full model with exactly this one adopted term's enable constant set false and every other constant unchanged",
+        "term": "airglow"
+      }
+    ],
+    "baseline": {
+      "description": "the Phase 13 model: the same code with natural term 1.0",
+      "id": "phase13",
+      "natural": 1.0
+    },
+    "evaluatedOn": [
+      "overall",
+      "cause none or light rows"
+    ],
+    "failureTest": "RMSE_full - RMSE_baseline > max(0.05 mag, 0.10 * RMSE_baseline)",
+    "full": {
+      "description": "the model under test: natural_term(F30) with the adopted terms",
+      "id": "full"
+    },
+    "margin": {
+      "minFraction": 0.1,
+      "minMag": 0.05,
+      "source": "the Phase 14 margin (docs/data/zones/preregistration.json margin)"
+    },
+    "rows": "identical rows (every row with both models computable), Set A",
+    "switchOffIdentification": "When the full model fails the test, switch off the term whose single-term ablation lowers RMSE the most; switch off a further term only if the remaining full model still fails the test."
+  },
+  "purpose": "D-28 end-to-end verdict check",
+  "regimes": {
+    "galacticLatitude": {
+      "atOrAbove40": "40 degrees or more",
+      "below40": "absolute galactic latitude below 40 degrees",
+      "source": "galacticB of ground-inputs.csv for Set A; computed from the report's equatorial position of the zenith for Set B"
+    },
+    "zodiacal": {
+      "applies": false,
+      "reason": "reported as a regime only if natural-term-decisions.json adopts zodiacal; at write time its enable.zodiacal is false, so the regime is not used"
+    }
+  },
+  "reporting": {
+    "everyTable": [
+      "n (reports)",
+      "stations",
+      "regions",
+      "band basis"
+    ],
+    "limits": [
+      "aurora cannot be validated",
+      "chart number n taken as a limiting magnitude of n (A10)",
+      "gates are assumptions (A11)",
+      "observer scatter",
+      "archived forecast cloud is not observed cloud"
+    ],
+    "postHocLabel": "any run after a switch-off or any analysis not listed here is labelled post-hoc",
+    "preregistrationCommit": "the report records this file's commit hash",
+    "unverifiedInputs": "historical inputs are archived, unverified model output and are labelled so"
+  },
+  "sets": {
+    "A": {
+      "cannotTest": "cloud and Moon (clear and moon-down by construction)",
+      "cloudBasis": "the observer reported clear",
+      "cloudForPrediction": 0.0,
+      "expectedRows": 2099,
+      "isolates": "zone, aerosol and natural sky",
+      "name": "Frozen Globe at Night rows",
+      "rows": "every row of the frozen ground-readings.csv (clear as reported, Moon at or below -1 degrees, Sun at or below -18.5 degrees, SQM present, year window 2023-01-01 to 2025-06-30)",
+      "sqmUse": "SQM-space residual and the measured-SQM band basis only; the outcome is the chart value"
+    },
+    "B": {
+      "capRule": "When the request caps of the acquisition block bind, the per-stratum target N shrinks evenly: N = floor(40 * min(1, cap / units at 40)) in every stratum, where units are counted as in acquisition.locationUnit; the achieved count per stratum and the target actually used are reported.",
+      "filters": [
+        "LimitingMag valid, an integer from 1 to 7",
+        "latitude and longitude finite, in range, not (0, 0)",
+        "UTDate and UTTime parse to a valid UTC instant inside 2023-01-01 to 2025-12-31",
+        "Sun altitude at or below -18.0 degrees by the model's own gate (SUN_ALTITUDE_DARK) at the report instant",
+        "cloud class one of 'clear', '1/4 of sky', '1/2 of sky', 'over 1/2 of sky'"
+      ],
+      "name": "Seeded stratified capped sample of the raw 2023 to 2025 reports",
+      "overlapWithA": "A Set B report may also be a Set A row; it is analysed in each set separately and the overlap count is reported.",
+      "perStratumTarget": 40,
+      "population": "rows of the three raw files that pass only the filters below",
+      "readingIdRule": "source:year:ID as in the frozen file (globe-at-night-sqm:2023:291664)",
+      "retained": "all four cloud classes and Moon-up nights; an SQM reading is not required",
+      "seed": 20261212,
+      "selection": "within each stratum order the reports by the SHA-256 hex digest of the readingId followed by the decimal seed, ascending, and take the first N; a stratum with fewer than N reports keeps all of them",
+      "strata": {
+        "count": 48,
+        "dimensions": {
+          "cloudClass": [
+            "clear",
+            "1/4 of sky",
+            "1/2 of sky",
+            "over 1/2 of sky"
+          ],
+          "hemisphere": [
+            "north (latitude 0 or greater)",
+            "south (latitude below 0)"
+          ],
+          "moon": [
+            "up (Moon altitude above 0 degrees at the report instant)",
+            "down (at or below 0 degrees)"
+          ],
+          "zoneBand": [
+            "1-3",
+            "4-6",
+            "7-9"
+          ]
+        },
+        "moonEphemeris": "scripts/zone_ground/sun_moon.py altitudes, the ephemeris the Phase 14 snapshot was screened with",
+        "zoneBandBasis": "the live release's zone at the report's H3 resolution-8 cell (implicit zone 1 included)"
+      }
+    }
+  },
+  "statistics": {
+    "alsoSetA": "the SQM-space residual (sqm_effective of the model minus the measured SQM) with the same measures",
+    "counts": "Every figure is reported with its count (reports, distinct H3 resolution-8 cells, regions).",
+    "measures": [
+      {
+        "definition": "share of reports with |e| <= 0.5 mag, the integer-rounding half-width",
+        "id": "within0.5"
+      },
+      {
+        "definition": "share of reports with |e| <= 1.0 mag",
+        "id": "within1.0"
+      },
+      {
+        "definition": "mean of e",
+        "id": "bias"
+      },
+      {
+        "definition": "median absolute deviation of e from its median, times 1.4826",
+        "id": "robustScatter"
+      },
+      {
+        "definition": "square root of the mean of e squared",
+        "id": "rmse"
+      }
+    ],
+    "perReport": [
+      "e",
+      "state pair"
+    ],
+    "slices": [
+      "overall",
+      "band",
+      "cause",
+      "hemisphere",
+      "regime",
+      "cloudClass (Set B)",
+      "moonState (Set B)"
+    ],
+    "weights": "reports are not reweighted; the achieved stratum counts accompany every Set B figure"
+  },
+  "supersedes": null,
+  "verdictComparison": {
+    "cloudy": {
+      "hitRate": "share of observed-cloudy reports predicted cloudy",
+      "missRate": "share of observed-cloudy reports not predicted cloudy"
+    },
+    "confusionMatrix": "6 by 6, observed state by predicted state, over the six states of astr_sky.STATES",
+    "gated": false,
+    "nonCloudyPairs": "pairs where neither the observed nor the predicted state is cloudy",
+    "sets": [
+      "A",
+      "B"
+    ],
+    "shares": {
+      "exact": "share of non-cloudy pairs with equal states",
+      "withinOne": "share of non-cloudy pairs whose states differ by at most one position in astr_sky.STATES order, excluding cloudy"
+    }
+  },
+  "version": 1
+}
