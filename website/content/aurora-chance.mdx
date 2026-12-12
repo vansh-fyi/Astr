@@ -1,0 +1,108 @@
+export const meta = {
+  title: "Aurora chance",
+  group: "Sky science",
+  description: "When Astr shows an aurora chance, how it reads Kp and what can obscure the view.",
+  sections: [
+    { id: "rule", title: "Where the row appears" },
+    { id: "chance", title: "How to read the chance" },
+    { id: "viewing", title: "Viewing conditions" },
+    { id: "data", title: "Data and credit" },
+    { id: "limits", title: "Limits" },
+    { id: "implementation", title: "Implementation" },
+  ],
+};
+
+<DocSection id="rule" title="Where the row appears">
+
+The Atmospherics sheet shows an **AURORA** row when the absolute value of the selected place's geomagnetic
+latitude is at least 45°. The boundary is inclusive. Astr uses a centred dipole from IGRF-14 at epoch
+2025.0. The rule depends on the place, so the row persists through forecast outages. Tromso, Fairbanks,
+Edinburgh, Minneapolis and Hobart meet the rule. The 45° boundary is an Astr proposal based on NOAA's
+G4 scale. [NOAA Space Weather Scales](https://www.spaceweather.gov/noaa-scales-explanation)
+
+</DocSection>
+
+<DocSection id="chance" title="How to read the chance">
+
+The planned readout pairs a chance word with the rounded Kp for the selected hour. For example,
+**Possible, Kp 5** illustrates what the model would show for Edinburgh at Kp 5.
+The model keeps the index in thirds and uses the margin above the threshold for the place.
+
+$$ m = K_{p} - K_{\mathrm{need}} $$
+
+<DocTable
+  head={["Symbol", "Meaning", "Unit"]}
+  rows={[
+    ["$K_p$", "Planetary geomagnetic activity in the selected three-hour bin", "Kp"],
+    ["$K_{\\mathrm{need}}$", "Activity threshold for the place's geomagnetic latitude", "Kp"],
+    ["$m$", "Margin above the threshold", "Kp"],
+  ]}
+/>
+
+The threshold follows NOAA's numerical storm-scale rows from 40° to 55°. From above 55° to below 66°
+it uses the cited magnetic-midnight fit from Carbary, capped at Kp 6 to join NOAA's 55° value.
+The proposed threshold is zero from 66° onward. [Carbary (2005), Table 1](https://doi.org/10.1029/2005SW000162)
+
+<DocTable
+  head={["Margin", "Word"]}
+  rows={[
+    ["$m \\ge 2$", "Likely"],
+    ["$0 \\le m < 2$", "Possible"],
+    ["$-1 \\le m < 0$", "Unlikely"],
+    ["$m < -1$", "Very unlikely"],
+  ]}
+/>
+
+The words are unverified proposals. The sky verdict and best window are independent of the aurora chance.
+
+</DocSection>
+
+<DocSection id="viewing" title="Viewing conditions">
+
+Astr plans to show one viewing note, taking the first condition that applies. Missing inputs contribute no note.
+The note leaves the chance word and the row's eligibility unchanged. All four thresholds are unverified
+proposals.
+
+<DocTable
+  head={["Condition", "Note"]}
+  rows={[
+    ["The Sun is above −12°", "Daylight hides it"],
+    ["Cloud cover is above 70%", "Cloud covers it"],
+    ["The Moon is above the horizon and at least half lit", "Bright Moon dims it"],
+    ["Astr zone is 7 or higher", "City lights dim it"],
+  ]}
+/>
+
+</DocSection>
+
+<DocSection id="data" title="Data and credit">
+
+The readout uses the NOAA SWPC three-day Kp product. Its three-hour bins start in UTC. The info dialog
+will give the valid time in the place's time zone and say whether that bin is observed, estimated or forecast.
+The proposed refresh interval is one hour and the maximum cache age is six hours.
+
+An eligible row currently shows `--` while the forecast integration is in progress. With the forecast wired,
+missing or expired data will show `--` and **Space weather not available**. An hour past coverage will say
+**No space weather that far ahead**. Retry is reserved for recoverable requests.
+
+Space weather data: NOAA Space Weather Prediction Center ([spaceweather.gov](https://www.spaceweather.gov/)).
+The aurora chance is Astr's own estimate based on NOAA SWPC data. It is not a NOAA product and NOAA does not
+endorse it.
+
+</DocSection>
+
+<DocSection id="limits" title="Limits">
+
+The dipole has a grey band of about ±5° around the eligibility boundary. Day-ahead Kp forecasts are uncertain,
+and actual aurora visibility can change within a three-hour bin. Astr has yet to validate the chance levels against
+sightings. [Sharpe and Murray (2017)](https://arxiv.org/abs/1804.02985)
+
+</DocSection>
+
+<DocSection id="implementation" title="Implementation">
+
+<CodeTabs labels={["Python", "Dart"]} second={<SourceExcerpt file="lib/core/utils/astr_aurora_model.dart" symbols={["dipoleLatitudeDeg", "eligible"]} />}>
+  <SourceExcerpt file="scripts/astr_aurora.py" symbols={["dipole_latitude_deg", "eligible"]} />
+</CodeTabs>
+
+</DocSection>

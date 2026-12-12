@@ -108,6 +108,7 @@ export const DOCS_GROUPS = [
       { href: "/sky-brightness", label: "Moonlight and sky brightness" },
       { href: "/sky-states", label: "Sky states" },
       { href: "/weather-clouds", label: "Weather and clouds" },
+      { href: "/aurora-chance", label: "Aurora chance" },
       { href: "/planets-sky", label: "Planets and the sky" },
       { href: "/graphs", label: "Graphs" },
       { href: "/offline", label: "Offline and sync" },
