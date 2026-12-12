@@ -69,7 +69,7 @@ void main() {
         <Object>['2026-12', 120],
       ]);
       expect(table.fluxForMonth(DateTime.utc(2026, 10, 31, 23)), isNull);
-      expect(table.fluxForMonth(DateTime.utc(2027, 1, 1)), isNull);
+      expect(table.fluxForMonth(DateTime.utc(2027)), isNull);
     });
 
     test('an instant is read in UTC, not in the local zone', () {
