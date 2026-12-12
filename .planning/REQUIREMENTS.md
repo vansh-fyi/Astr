@@ -39,9 +39,9 @@ Current-baseline scope confirmed in conversation; these requirements supersede t
 
 ### Natural sky and aurora
 
-- [ ] **NSKY-01**: The live sky state uses a natural sky specific to place, date and time (zodiacal light, galactic background, solar-cycle airglow), each term adopted only after a cited reference check and only if larger than the data can resolve.
-- [ ] **NSKY-02**: Natural-sky terms never change the fixed zone or its dataset; they are a deviation from the 22.0 mag/arcsec² convention and are not counted twice with the zone's reference.
-- [ ] **NSKY-03**: Solar activity comes from NOAA's 10.7 cm flux, cached, with a bundled predicted-cycle fallback labelled "estimated" when the live value is unavailable or too old; implementations, reference vectors and docs agree across Python, Dart and TypeScript.
+- [x] **NSKY-01**: The live sky state uses a natural sky specific to place, date and time (zodiacal light, galactic background, solar-cycle airglow), each term adopted only after a cited reference check and only if larger than the data can resolve.
+- [x] **NSKY-02**: Natural-sky terms never change the fixed zone or its dataset; they are a deviation from the 22.0 mag/arcsec² convention and are not counted twice with the zone's reference.
+- [x] **NSKY-03**: Solar activity comes from NOAA's 10.7 cm flux, cached, with a bundled predicted-cycle fallback labelled "estimated" when the live value is unavailable or too old; implementations, reference vectors and docs agree across Python, Dart and TypeScript.
 - [ ] **AUR-01**: People see an aurora chance for the selected place and time from geomagnetic latitude, space-weather data and the existing viewing conditions, worded as a chance with its limits.
 - [ ] **AUR-02**: Space-weather data is fetched, cached and attributed with a verified provider and terms; missing or stale data shows `--` with the (i) pill and never reads as no aurora.
 - [ ] **NSKY-04**: The complete sky verdict is checked against observers' reports of past nights using that night's actual weather, aerosol and Moon, with thresholds committed before the run; agreement, scatter and excluded reports are published per zone band and limiting cause.
@@ -132,9 +132,9 @@ Requirements approved 2026-10-31. Approved roadmap maps every requirement to exa
 | ZREL-02 | Phase 14 | Complete |
 | ZREL-03 | Phase 14 | Complete |
 | ZREL-04 | Phase 14 | Complete |
-| NSKY-01 | Phase 14.1 | Pending |
-| NSKY-02 | Phase 14.1 | Pending |
-| NSKY-03 | Phase 14.1 | Pending |
+| NSKY-01 | Phase 14.1 | Complete |
+| NSKY-02 | Phase 14.1 | Complete |
+| NSKY-03 | Phase 14.1 | Complete |
 | NSKY-04 | Phase 14.1 | Pending |
 | AUR-01 | Phase 14.1 | Pending |
 | AUR-02 | Phase 14.1 | Pending |
