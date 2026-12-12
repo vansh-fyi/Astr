@@ -16,7 +16,7 @@ void main() {
   /// The test clock: a few hours after the newest stamp of the recorded fixture.
   final DateTime clock = DateTime.utc(2026, 12, 12, 6);
 
-  Object? loadJson(String path) => jsonDecode(File(path).readAsStringSync());
+  Object loadJson(String path) => jsonDecode(File(path).readAsStringSync()) as Object;
 
   List<dynamic> good() => loadJson('test/fixtures/space_weather/flux_30_day_ok.json') as List<dynamic>;
   Object? shape(String key) {

@@ -1,15 +1,109 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
-/// RED skeleton: behaviour not yet implemented.
+import '../../../../core/config/api_config.dart';
+
+/// NOAA SWPC client for the 10.7 cm solar radio flux (`products/10cm-flux-30-day.json`), read
+/// directly from the NOAA host and never through the project Worker (D-22).
+///
+/// The response is untrusted third-party JSON. NOAA changed this file's shape on 2026-03-31
+/// (SCN 26-21), so every rule below fails closed: a payload that does not match the verified shape
+/// is rejected whole with a [FormatException], never repaired, truncated or zero-filled, and the
+/// caller falls back to the bundled predicted-cycle value.
 class NoaaSpaceWeatherService {
-  NoaaSpaceWeatherService(this._dio, {DateTime Function()? now});
+  /// Creates the client over [_dio]. [now] is the clock used for the freshness rule; tests inject it.
+  NoaaSpaceWeatherService(this._dio, {DateTime Function()? now}) : _now = now ?? DateTime.now;
   final Dio _dio;
-  static const int maxBytes = 0;
-  static const int minDays = 0;
-  static const int maxDays = 0;
-  static const double fluxMin = 0;
-  static const double fluxMax = 0;
-  static const int maxNewestAgeDays = 0;
-  Future<Map<String, dynamic>> getSolarFlux30Day() async =>
-      <String, dynamic>{'time': <String>[], 'flux': <double>[], 'dio': _dio.hashCode};
+  final DateTime Function() _now;
+
+  /// The product path under [ApiConfig.spaceWeatherBaseUrl].
+  static const String fluxPath = '/products/10cm-flux-30-day.json';
+
+  /// Largest body accepted, in bytes, checked before the body is decoded. The real file is about
+  /// 1.4 KB. A proposal (reversible: this one constant).
+  static const int maxBytes = 65536;
+
+  /// Fewest rows accepted. A proposal (reversible: this one constant).
+  static const int minDays = 20;
+
+  /// Most rows accepted; a longer array is rejected, not truncated. A proposal (reversible: this one
+  /// constant).
+  static const int maxDays = 40;
+
+  /// Lowest plausible 10.7 cm flux in sfu. A proposal (reversible: this one constant).
+  static const double fluxMin = 50;
+
+  /// Highest plausible 10.7 cm flux in sfu. A proposal (reversible: this one constant).
+  static const double fluxMax = 400;
+
+  /// Oldest the newest stamp may be, in days, relative to the fetch. A proposal (reversible: this
+  /// one constant).
+  static const int maxNewestAgeDays = 3;
+
+  /// The stamps are naive UTC, `YYYY-MM-DDTHH:MM:SS`, with no zone designator and no fraction.
+  static final RegExp _stamp = RegExp(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$');
+
+  static const Duration _timeout = Duration(seconds: 10);
+
+  /// Fetches the 30 day series. Returns `time`, the UTC ISO strings in strictly ascending order, and
+  /// `flux`, the parallel `List<double>` in sfu.
+  ///
+  /// Throws [FormatException] when the response cannot be trusted (status, size, shape, types,
+  /// ranges, ordering or freshness). Transport errors surface as the [DioException] they are.
+  Future<Map<String, dynamic>> getSolarFlux30Day() async {
+    final Response<dynamic> response = await _dio.get<dynamic>(
+      '${ApiConfig.spaceWeatherBaseUrl}$fluxPath',
+      options: Options(responseType: ResponseType.plain, receiveTimeout: _timeout, sendTimeout: _timeout),
+    );
+    final Object? body = response.data;
+    if (response.statusCode != 200 || body is! String) {
+      throw const FormatException('Invalid space-weather response');
+    }
+    // Size first, in bytes: a character count undercounts multi-byte text. Rejected before decoding.
+    if (body.length > maxBytes || utf8.encode(body).length > maxBytes) {
+      throw const FormatException('Space-weather response is too large');
+    }
+    final Object? decoded = jsonDecode(body);
+    // The legacy shape (an array of arrays with a header row) fails the per-row object check below.
+    if (decoded is! List<dynamic>) throw const FormatException('Space-weather response is not an array');
+    if (decoded.length < minDays || decoded.length > maxDays) {
+      throw FormatException('Space-weather response has ${decoded.length} rows, need $minDays to $maxDays');
+    }
+    final List<String> time = <String>[];
+    final List<double> flux = <double>[];
+    DateTime? previous;
+    for (final Object? row in decoded) {
+      if (row is! Map<String, dynamic>) throw const FormatException('Space-weather row is not an object');
+      final DateTime stamp = _parseStamp(row['time_tag']);
+      final Object? value = row['flux'];
+      if (value is! num || !value.isFinite || value < fluxMin || value > fluxMax) {
+        throw const FormatException('Space-weather flux is missing or out of range');
+      }
+      if (previous != null && !stamp.isAfter(previous)) {
+        throw const FormatException('Space-weather stamps are not strictly increasing');
+      }
+      previous = stamp;
+      time.add(stamp.toIso8601String());
+      flux.add(value.toDouble());
+    }
+    // A series whose newest day is old is not "the trailing 30 days": reject it, do not use it.
+    if (_now().toUtc().difference(previous!).abs() > const Duration(days: maxNewestAgeDays)) {
+      throw const FormatException('Space-weather series is not current');
+    }
+    return <String, dynamic>{'time': time, 'flux': flux};
+  }
+
+  /// A naive UTC stamp as a UTC [DateTime]. Rejects a zone designator, a fraction, a non-string and
+  /// an impossible calendar day (a lenient parser would roll 2026-11-31 into December).
+  static DateTime _parseStamp(Object? raw) {
+    if (raw is! String || !_stamp.hasMatch(raw)) {
+      throw const FormatException('Space-weather stamp is not a naive UTC time');
+    }
+    final DateTime parsed = DateTime.parse('${raw}Z');
+    if (parsed.toIso8601String() != '$raw.000Z') {
+      throw const FormatException('Space-weather stamp is not a real time');
+    }
+    return parsed;
+  }
 }
