@@ -1,0 +1,93 @@
+{
+  "airglow": {
+    "observed": {
+      "byGamma": {
+        "0.0017": {
+          "medianMag": 0.0725135,
+          "p90Mag": 0.1019575
+        },
+        "0.0028": {
+          "medianMag": 0.119434,
+          "p90Mag": 0.16793
+        },
+        "0.0044": {
+          "medianMag": 0.187682,
+          "p90Mag": 0.26389
+        }
+      },
+      "count": 266,
+      "first": "2004-10",
+      "last": "2026-11",
+      "maxFluxSfu": 245.6,
+      "medianAbsDeltaFluxSfu": 42.655,
+      "minFluxSfu": 65.67,
+      "p90AbsDeltaFluxSfu": 59.975
+    },
+    "predicted": {
+      "byGamma": {
+        "0.0017": {
+          "medianMag": 0.07837,
+          "p90Mag": 0.097682
+        },
+        "0.0028": {
+          "medianMag": 0.12908,
+          "p90Mag": 0.160888
+        },
+        "0.0044": {
+          "medianMag": 0.20284,
+          "p90Mag": 0.252824
+        }
+      },
+      "count": 49,
+      "first": "2026-12",
+      "last": "2030-12",
+      "maxFluxSfu": 121.1,
+      "medianAbsDeltaFluxSfu": 46.1,
+      "minFluxSfu": 70.3,
+      "p90AbsDeltaFluxSfu": 57.46
+    },
+    "referenceFluxSfu": 129.0
+  },
+  "domain": {
+    "dayStep": 5,
+    "end": "2030-12-12",
+    "latMax": 70,
+    "latMin": -70,
+    "latStep": 10,
+    "lonMax": 150,
+    "lonMin": -180,
+    "lonStep": 30,
+    "start": "2026-12-12",
+    "sunAltitudeMaxDeg": -18
+  },
+  "ensemble": {
+    "definition": {
+      "dayStep": 5,
+      "end": "2027-12-12",
+      "fluxSfu": 129,
+      "latMax": 65,
+      "latMin": -65,
+      "latStep": 10,
+      "lonMax": 150,
+      "lonMin": -180,
+      "lonStep": 30,
+      "start": "2026-12-12",
+      "sunAltitudeMaxDeg": -18,
+      "weight": "cos(latitude)"
+    },
+    "iMean": null,
+    "iMeanReason": "no lawful table (D-21)",
+    "zMean": null,
+    "zMeanReason": "no lawful table (D-21)"
+  },
+  "inputs": {
+    "fluxMonthlySha256": "d4abe185a3d660bc104b95816918054e2251ab56a6cc06df0ea0be48826a82c8",
+    "leinertSourceSha256": "904f55763a158ff7c5f295bf9901b74a73c1a68950ac72129fec965a6f62ca18",
+    "leinertTablesSha256": null
+  },
+  "n22": 205.116217883,
+  "resolutionMag": 0.13,
+  "s10ZeroPointMagArcsec2": 27.78,
+  "starlight": null,
+  "zodiacal": null
+}

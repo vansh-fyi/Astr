@@ -84,13 +84,18 @@ def load():
 
 
 def synthetic_table(low, high):
-    """Brightness falling by high/low from small to large helioecliptic longitude."""
+    """Brightness falling by high/low from the ecliptic (|beta| 0) to its pole (|beta| 90).
+
+    The zenith spans the whole range of ecliptic latitude over the dark hours of the domain, so a
+    table that varies with latitude varies across the sampled sky (a table that varies only with
+    helioecliptic longitude barely does, because dark zeniths are mostly far from the Sun).
+    """
     xs = [0.0, 45.0, 90.0, 135.0, 180.0]
     ys = [0.0, 30.0, 60.0, 90.0]
     return {
         "axes": {"x": xs, "y": ys},
         "unit": "S10(V)",
-        "values": [[high * (low / high) ** (x / 180.0) for x in xs] for _ in ys],
+        "values": [[high * (low / high) ** (y / 90.0) for _ in xs] for y in ys],
     }
 
 
