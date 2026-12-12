@@ -1,6 +1,14 @@
 /**
  * Astr sky synthesis v1.0, TypeScript port. It computes the tables and calculators on these pages.
  * The Python and Dart references are the implementations; all three are held to the same test vectors.
+ *
+ * Calibration (2026-12-13), behind one switch, CALIBRATION_ENABLED: two constants fixed in advance in
+ * docs/data/verdict/offset-confirmation-prereg.json are applied as a calibration to Globe at Night reports, not a
+ * physical explanation. The SQM offset is a brightness factor G on the TOTAL brightness: sqmEffective subtracts it
+ * once (callers pass raw ratios) and the ratios the six states are chosen from become G (n + r) - n and G b
+ * (calibratedRatios). The chart offset moves only the reported limiting magnitude, the usable cutoff and the
+ * star-count utility; it is never an input to a ratio or a state. With the switch off every offset is 0 and G is 1,
+ * and the results are the earlier ones bit for bit.
  */
 import { REFERENCE_SQM, nelmFromSqm, ratioFromSqm, zoneFromRatio } from "./astr-zone";
 
@@ -34,6 +42,16 @@ export const NATURAL_ENABLE_AIRGLOW = true;
 export const NATURAL_ENABLE_ZODIACAL = false;
 /** Integrated starlight is dropped under D-21 for the same reason. */
 export const NATURAL_ENABLE_STARLIGHT = false;
+
+// Calibration (2026-12-13): a calibration to observer reports, not a physical explanation. The two offsets are exactly
+// the constants frozen in docs/data/verdict/offset-confirmation-prereg.json (key frozenConstants), and the switch and
+// both are held to the shared vectors (calibration_constants).
+/** Switch: false makes every offset 0 and G 1, so the model is the uncalibrated one exactly. */
+export const CALIBRATION_ENABLED = true;
+/** SQM offset in mag/arcsec², subtracted from the effective sky brightness once; a brightness factor G on the total. */
+export const SQM_OFFSET_MAG = 0.3104864043054718;
+/** Chart offset in mag, added to the REPORTED limiting magnitude only (readout, usable cutoff, utility). Never a state input. */
+export const CHART_OFFSET_MAG = -0.21063229299089667;
 
 const RAYLEIGH_K_SEA_LEVEL = 0.1057;
 const OZONE_K = 0.016;
@@ -107,9 +125,32 @@ export const deltaAirglow = (f30: number): number =>
 export const naturalTerm = (f30?: number | null): number =>
   f30 === undefined || f30 === null || !Number.isFinite(f30) ? 1 : Math.max(NATURAL_MIN, 1 + deltaAirglow(f30));
 
-/** natural is the natural term; 1 is the convention and gives the earlier result exactly. */
-export const sqmEffective = (rArt: number, bMoon = 0, bTwilight = 0, natural = 1): number =>
+/** G = 10^(0.4 * SQM_OFFSET_MAG): the SQM offset as a brightness factor on the total, exactly 1 when the switch is off. */
+export function sqmBrightnessFactor(): number {
+  if (!CALIBRATION_ENABLED) return 1;
+  return 10 ** (0.4 * SQM_OFFSET_MAG);
+}
+
+/** The [rArt, bMoon] the six states are chosen from: [G (n + r) - n, G b], unchanged when the switch is off. */
+export function calibratedRatios(rArt: number, bMoon: number, natural = 1): [number, number] {
+  if (!CALIBRATION_ENABLED) return [rArt, bMoon];
+  const g = sqmBrightnessFactor();
+  return [g * (natural + rArt) - natural, g * bMoon];
+}
+
+/** Sky brightness of a total in natural units with no calibration offset: for ratios that are already calibrated. */
+const sqmWithoutOffset = (rArt: number, bMoon = 0, bTwilight = 0, natural = 1): number =>
   REFERENCE_SQM - 2.5 * Math.log10(natural + Math.max(rArt, 0) + Math.max(bMoon, 0) + Math.max(bTwilight, 0));
+
+/**
+ * Effective sky brightness: natural + artificial + moon + twilight in natural units, less the calibration SQM offset
+ * (once). Callers pass RAW ratios. natural is the natural term; 1 is the convention.
+ */
+export function sqmEffective(rArt: number, bMoon = 0, bTwilight = 0, natural = 1): number {
+  const sqm = sqmWithoutOffset(rArt, bMoon, bTwilight, natural);
+  if (!CALIBRATION_ENABLED) return sqm;
+  return sqm - SQM_OFFSET_MAG;
+}
 
 /** Limiting-magnitude loss at the zenith from aerosol above AOD_REFERENCE: 1.0857 times the excess, 0 below it. */
 export const aerosolLossMag = (aod550: number): number => TAU_TO_K * Math.max(aod550 - AOD_REFERENCE, 0);
@@ -126,18 +167,21 @@ export const relativeStarCount = (nelm: number): number =>
 export interface SkyHour {
   dark: boolean;
   cloud: number;
+  /** The artificial ratio the states are chosen from: G (n + r) - n with the calibration on, the raw ratio with it off. */
   rArt: number;
+  /** The moonlight ratio the states are chosen from: G b with the calibration on, the raw ratio with it off. */
   bMoon: number;
+  /** Effective sky brightness, less the calibration SQM offset (applied once, to the raw ratios). */
   sqm: number;
-  /** Limiting magnitude, already including aerosolLoss. */
+  /** The REPORTED limiting magnitude: already including aerosolLoss, plus CHART_OFFSET_MAG. The usable cutoff and utility read it. */
   nelm: number;
   usable: boolean;
   utility: number;
   /** Limiting-magnitude loss from aerosol above the reference, in mag. 0 when there is none. */
   aerosolLoss: number;
   /**
-   * Transparency-equivalent total ratio. Equal to rArt + bMoon exactly when aerosolLoss is 0 and natural is 1; it also
-   * carries the natural deviation natural - 1. Bookkeeping, not light.
+   * Transparency-equivalent total ratio. Equal to rArt + bMoon (the calibrated ratios) exactly when aerosolLoss is 0 and
+   * natural is 1; it also carries the natural deviation natural - 1. Never uses the chart offset. Bookkeeping, not light.
    */
   rEq: number;
   /** The natural term of this hour: a deviation from the 22.0 convention, 1 when nothing is known. */
@@ -145,15 +189,26 @@ export interface SkyHour {
 }
 
 /**
- * aerosolLoss (mag) is taken off the limiting magnitude only; the sky brightness is never dimmed by extinction.
- * natural is the natural term (see naturalTerm); 1 gives the earlier result bit for bit.
+ * Per-hour values from RAW ratios. aerosolLoss (mag) is taken off the limiting magnitude only; the sky brightness is
+ * never dimmed by extinction. natural is the natural term (see naturalTerm); 1 gives the earlier result bit for bit.
+ *
+ * With the calibration on: sqm carries the SQM offset (applied once, to the raw ratios); rArt and bMoon of the result
+ * carry the calibrated ratios the states are chosen from; nelm is the REPORTED limiting magnitude, the haze-reduced
+ * value plus CHART_OFFSET_MAG, and usable and utility read it; rEq never uses the chart-shifted value, so no state
+ * depends on the chart offset.
  */
 export function hourQuality(dark: boolean, cloud: number, rArt: number, bMoon: number, aerosolLoss = 0, natural = 1): SkyHour {
   const sqm = sqmEffective(rArt, bMoon, 0, natural);
-  const nelm = nelmFromSqm(sqm) - aerosolLoss;
+  // The limiting magnitude the state ladder is consistent with, and the reported scale (chart offset added).
+  const nelmSqm = nelmFromSqm(sqm) - aerosolLoss;
+  const nelm = CALIBRATION_ENABLED ? nelmSqm + CHART_OFFSET_MAG : nelmSqm;
   const usable = dark && cloud <= CLOUD_USABLE_MAX && nelm >= NELM_USABLE_MIN;
-  const rEq = aerosolLoss === 0 ? Math.max(0, rArt + bMoon + (natural - 1)) : ratioFromSqm(sqmFromNelm(nelm));
-  return { dark, cloud, rArt, bMoon, sqm, nelm, usable, utility: usable ? (1 - cloud) * relativeStarCount(nelm) : 0, aerosolLoss, rEq, natural };
+  const [calArt, calMoon] = calibratedRatios(rArt, bMoon, natural);
+  const rEq = aerosolLoss === 0 ? Math.max(0, calArt + calMoon + (natural - 1)) : ratioFromSqm(sqmFromNelm(nelmSqm));
+  return {
+    dark, cloud, rArt: calArt, bMoon: calMoon, sqm, nelm, usable,
+    utility: usable ? (1 - cloud) * relativeStarCount(nelm) : 0, aerosolLoss, rEq, natural,
+  };
 }
 
 export function bestWindow(hours: SkyHour[], minHours = MIN_WINDOW_HOURS): [number, number] | null {
@@ -217,6 +272,8 @@ export type SkyCause = "cloud" | "haze" | "moon" | "light" | "none";
  * LOSS_NOTICEABLE_MAG that is larger than both the moon and light losses), then moon, then light.
  * The state is evaluated with rEq when given (transparency-equivalent ratio), else rEff.
  * natural is the natural term of the hours: the three losses are measured against that natural sky.
+ * The ratios are an hour's (or a mean of hours') already calibrated ratios, so the losses are measured without the SQM
+ * offset: it is never subtracted a second time.
  */
 export function why(
   cloud: number,
@@ -229,9 +286,9 @@ export function why(
   const rState = rEq ?? rEff;
   const state = skyState(cloud, rArt, rState);
   const capped = state === "cloudy" || state !== skyState(0, rArt, rState);
-  const nelmNatural = nelmFromSqm(sqmEffective(0, 0, 0, natural));
-  const nelmArt = nelmFromSqm(sqmEffective(rArt, 0, 0, natural));
-  const nelmAll = nelmFromSqm(sqmEffective(rEff, 0, 0, natural));
+  const nelmNatural = nelmFromSqm(sqmWithoutOffset(0, 0, 0, natural));
+  const nelmArt = nelmFromSqm(sqmWithoutOffset(rArt, 0, 0, natural));
+  const nelmAll = nelmFromSqm(sqmWithoutOffset(rEff, 0, 0, natural));
   const lightLoss = nelmNatural - nelmArt;
   const moonLoss = nelmArt - nelmAll;
   const hazeLoss = aerosolLoss;

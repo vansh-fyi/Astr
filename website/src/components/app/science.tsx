@@ -2,7 +2,7 @@
 
 import { useState, type PointerEvent, type ReactNode } from "react";
 import "./app-ui.css";
-import { EDGES, LEGACY_THRESHOLDS, legacyRatioFromRadiance, nelmFromSqm, sqmFromRatio } from "@/lib/astr-zone";
+import { EDGES, LEGACY_THRESHOLDS, legacyRatioFromRadiance, sqmFromRatio } from "@/lib/astr-zone";
 import * as sky from "@/lib/astr-sky";
 import { clock } from "@/lib/viz";
 import { CLOUD_HOURLY, NIGHT_START, moonRatioAt } from "@/lib/viz-data";
@@ -62,7 +62,7 @@ const RANK: Record<sky.SkyStateName, number> = { milkyWayVisible: 5, starrySkies
 const RANK_MAG = [8, 6, 5, 4, 3, 2];
 const isDark = (hour: number): boolean => hour >= 21 && hour <= 28;
 
-function mean(hours: sky.SkyHour[], key: "cloud" | "bMoon" | "aerosolLoss" | "rEq", window: [number, number] | null): number {
+function mean(hours: sky.SkyHour[], key: "cloud" | "rArt" | "bMoon" | "aerosolLoss" | "rEq", window: [number, number] | null): number {
   const span = window ? hours.slice(window[0], window[1]) : hours.filter((h) => h.dark);
   return span.reduce((a, h) => a + h[key], 0) / span.length;
 }
@@ -76,8 +76,10 @@ export function AppNightStrip() {
   const hours = Array.from({ length: 12 }, (_, i) => sky.hourQuality(isDark(18 + i), CLOUD_HOURLY[i] / 100, r, moonRatioAt(NIGHT_START + i * 60, illum)));
   const night = sky.nightState(hours);
   const instant = sky.instantState(hours[nowHour - 18]);
+  // why() takes the hours' calibrated ratios (the means of rArt and bMoon), never the raw zone ratio.
+  const meanArt = night ? mean(hours, "rArt", night.window) : 0;
   const why = night
-    ? sky.why(mean(hours, "cloud", night.window), r, r + mean(hours, "bMoon", night.window), mean(hours, "aerosolLoss", night.window), mean(hours, "rEq", night.window))
+    ? sky.why(mean(hours, "cloud", night.window), meanArt, meanArt + mean(hours, "bMoon", night.window), mean(hours, "aerosolLoss", night.window), mean(hours, "rEq", night.window))
     : null;
   const CAUSE = { cloud: "cloud", haze: "haze (aerosols)", moon: "the moon", light: "light pollution", none: "nothing significant" } as const;
   const hh = (h: number): string => String(h % 24).padStart(2, "0");
@@ -200,10 +202,14 @@ export function AppMoonCostChart() {
     { name: "Half moon", illum: 0.5, form: "dash" },
     { name: "10% crescent", illum: 0.1, form: "dot" },
   ];
-  const sqmAt = (illum: number, alt: number): number => {
+  // The hour from raw ratios: its sky brightness carries the SQM offset once and its limiting magnitude is the reported
+  // one. The dashed state guides below stay at the zone-edge brightnesses: a calibrated state edge sits at exactly the
+  // brightness of the zone edge on the calibrated scale.
+  const hourAt = (illum: number, alt: number): sky.SkyHour => {
     const b = alt > 0 ? sky.moonRatio({ obsZenithDeg: 0, moonZenithDeg: 90 - alt, separationDeg: 90 - alt, phaseAngleDeg: sky.phaseAngleFromIllumination(illum), kV: 0.15 }) : 0;
-    return sky.sqmEffective(site.r, b);
+    return sky.hourQuality(true, 0, site.r, b);
   };
+  const sqmAt = (illum: number, alt: number): number => hourAt(illum, alt).sqm;
   const alts = [0.5, ...Array.from({ length: 45 }, (_, i) => (i + 1) * 2)];
   const bands = [
     { edge: EDGES[2], name: "Milky Way above" },
@@ -232,7 +238,7 @@ export function AppMoonCostChart() {
           series={curves.map((c) => ({ name: c.name, form: c.form, points: alts.map((a) => [x(a), y(sqmAt(c.illum, a))] as const) }))}
         />
       </div>
-      <Readout items={[{ label: "Moon altitude", value: `${at}°` }, ...curves.map((c) => ({ label: `${c.name} (${c.form})`, value: `${sqmAt(c.illum, at).toFixed(1)} · NELM ${nelmFromSqm(sqmAt(c.illum, at)).toFixed(1)}` }))]} />
+      <Readout items={[{ label: "Moon altitude", value: `${at}°` }, ...curves.map((c) => ({ label: `${c.name} (${c.form})`, value: `${sqmAt(c.illum, at).toFixed(1)} · NELM ${hourAt(c.illum, at).nelm.toFixed(1)}` }))]} />
       <p className="app-chart-key">
         Effective sky brightness at the zenith as the moon climbs, with extinction k = 0.15, for a site in zone {site.zone} that starts at {sky.sqmEffective(site.r).toFixed(1)} mag/arcsec² with no moon. Dashed lines mark where the state changes. The model has the moon at nearly full strength as soon as it clears the horizon, so the curves start low. Move over the chart to read the values.
       </p>

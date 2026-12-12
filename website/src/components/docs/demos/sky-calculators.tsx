@@ -89,8 +89,9 @@ export function SkyCalculator() {
   const c = cloud / 100;
   const hour = sky.hourQuality(true, c, r, b, sky.aerosolLossMag(aod));
   const sqm = hour.sqm;
-  const state = sky.skyState(c, r, hour.rEq);
-  const cause = sky.why(c, r, r + b, hour.aerosolLoss, hour.rEq);
+  // The state and the cause use the hour's calibrated ratios (hour.rArt, hour.bMoon); the zone shown above is the stored one.
+  const state = sky.skyState(c, hour.rArt, hour.rEq);
+  const cause = sky.why(c, hour.rArt, hour.rArt + hour.bMoon, hour.aerosolLoss, hour.rEq);
   return (
     <DemoFrame
       controls={

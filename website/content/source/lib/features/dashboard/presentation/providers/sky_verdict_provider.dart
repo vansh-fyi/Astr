@@ -40,7 +40,7 @@ final Provider<ObserverInputKey?> skyVerdictInputKeyProvider = Provider<Observer
   final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
   final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
   if (observer == null || site == null) return null;
-  return siteNightKey(observer, site, model: 'sky-verdict-5');
+  return siteNightKey(observer, site, model: 'sky-verdict-6');
 });
 
 /// The night's sky verdict for the shared observer (docs/next-steps.md B1),

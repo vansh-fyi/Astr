@@ -191,7 +191,9 @@ export function assertAstrVectors(): void {
     "equal-utility windows keep the earlier one",
   );
   eq(JSON.stringify(sky.hourQuality(true, 0.1, 0.9, 0.3)), JSON.stringify(sky.hourQuality(true, 0.1, 0.9, 0.3, 0, 1)), "omitted natural is the natural 1 hour");
-  eq(sky.hourQuality(true, 0.1, 0.9, 0.3).rEq, 0.9 + 0.3, "omitted natural leaves r_eq exactly r_art + b_moon");
+  // The hour keys carry the calibrated ratios, so r_eq is exactly their sum (the calibrated twin of r_art + b_moon).
+  const omitted = sky.hourQuality(true, 0.1, 0.9, 0.3);
+  eq(omitted.rEq, omitted.rArt + omitted.bMoon, "omitted natural leaves r_eq exactly the calibrated r_art + b_moon");
   eq(sky.sqmEffective(0.9, 0.3), sky.sqmEffective(0.9, 0.3, 0, 1), "omitted natural leaves sqm_eff unchanged");
   for (const c of s.natural_why.cases) {
     const w = sky.why(c.cloud, c.r_art, c.r_eff, c.aerosol_loss, c.r_eq, c.natural);
@@ -199,6 +201,66 @@ export function assertAstrVectors(): void {
     close(w.lightLoss, c.light_loss, s.natural_why.tolerance, `natural light loss: ${c.name}`);
     close(w.moonLoss, c.moon_loss, s.natural_why.tolerance, `natural moon loss: ${c.name}`);
     close(w.hazeLoss, c.haze_loss, s.natural_why.tolerance, `natural haze loss: ${c.name}`);
+  }
+
+  // Calibration (2026-12-13): the switch, the two offsets, the calibrated ratios and hours, the same cases Python
+  // (CalibrationTest) and Dart run. The existing sections above already hold the regenerated expectations.
+  const cc: J = s.calibration_constants;
+  eq(sky.CALIBRATION_ENABLED, cc.enabled, "calibration constant enabled");
+  eq(sky.SQM_OFFSET_MAG, cc.sqm_offset_mag, "calibration constant sqm_offset_mag");
+  eq(sky.CHART_OFFSET_MAG, cc.chart_offset_mag, "calibration constant chart_offset_mag");
+  close(sky.sqmBrightnessFactor(), cc.brightness_factor, cc.tolerance, "calibration brightness factor");
+  for (const word of ["calibration", "not a physical explanation"]) eq(String(cc.description).includes(word), true, `calibration_constants says ${word}`);
+  for (const c of s.calibration_ratios.cases) {
+    const [ra, bb] = sky.calibratedRatios(c.r_art, c.b_moon, c.natural);
+    close(ra, c.calibrated_r_art, s.calibration_ratios.tolerance, `calibrated r_art: ${JSON.stringify(c)}`);
+    close(bb, c.calibrated_b_moon, s.calibration_ratios.tolerance, `calibrated b_moon: ${JSON.stringify(c)}`);
+  }
+  const changedZones: Record<number, [string, string]> = {};
+  for (const c of s.calibration_zone_states.cases) {
+    const [ra, bb] = sky.calibratedRatios(c.r, 0);
+    close(ra, c.calibrated_r, s.calibration_zone_states.tolerance, `calibrated zone ratio: zone ${c.zone}`);
+    const on = sky.skyState(0.1, ra, ra + bb);
+    const off = sky.skyState(0.1, c.r, c.r);
+    eq(on, c.state_on, `calibration zone ${c.zone} state with the calibration`);
+    eq(off, c.state_off, `calibration zone ${c.zone} state without it`);
+    eq(sky.instantState(sky.hourQuality(true, 0.1, c.r, 0)), on, `calibration zone ${c.zone} hour state`);
+    if (on !== off) changedZones[c.zone] = [off, on];
+  }
+  eq(JSON.stringify(changedZones), JSON.stringify({ 3: ["milkyWayVisible", "starrySkies"], 5: ["starrySkies", "planetsVisible"] }), "only zones 3 and 5 change state");
+  for (const c of s.calibration_hours.cases) {
+    const h = sky.hourQuality(c.dark, c.cloud, c.r_art, c.b_moon, c.aod550 === null ? 0 : sky.aerosolLossMag(c.aod550), c.natural);
+    const e = c.expected;
+    const tol = s.calibration_hours.tolerance;
+    close(h.sqm, e.sqm, tol, `calibration hour sqm: ${c.name}`);
+    close(h.nelm, e.nelm, tol, `calibration hour nelm: ${c.name}`);
+    close(h.rArt, e.r_art, tol, `calibration hour r_art: ${c.name}`);
+    close(h.bMoon, e.b_moon, tol, `calibration hour b_moon: ${c.name}`);
+    close(h.rEq, e.r_eq, tol, `calibration hour r_eq: ${c.name}`);
+    eq(h.usable, e.usable, `calibration hour usable: ${c.name}`);
+    eq(sky.instantState(h), e.state, `calibration hour state: ${c.name}`);
+  }
+  {
+    // The identities of the calibrated hour: the offset once, the chart offset on the reported scale only, r_eq with haze
+    // from the limiting magnitude without the chart offset, and why() measuring its losses without the offset.
+    const g = sky.sqmBrightnessFactor();
+    const h = sky.hourQuality(true, 0.1, 0.9, 0.3);
+    close(h.rArt, g * 1.9 - 1, 1e-12, "calibration r_art identity");
+    close(h.bMoon, g * 0.3, 1e-12, "calibration b_moon identity");
+    close(h.rEq, g * 2.2 - 1, 1e-12, "calibration r_eq identity");
+    const sqm = 22 - 2.5 * Math.log10(2.2) - sky.SQM_OFFSET_MAG;
+    close(h.sqm, sqm, 1e-12, "calibration sqm identity");
+    close(h.nelm, zone.nelmFromSqm(sqm) + sky.CHART_OFFSET_MAG, 1e-12, "calibration reported nelm identity");
+    for (const loss of [0.05, 0.4, 1]) {
+      const hz = sky.hourQuality(true, 0.1, 0.9, 0.3, loss);
+      close(hz.rEq, zone.ratioFromSqm(sky.sqmFromNelm(hz.nelm - sky.CHART_OFFSET_MAG)), 1e-9, `calibration r_eq with haze ${loss} excludes the chart offset`);
+    }
+    for (const n of [1, 1.2]) {
+      const w = sky.why(0.1, 3, 20, 0, undefined, n);
+      const nelm = (ratio: number): number => zone.nelmFromSqm(22 - 2.5 * Math.log10(n + Math.max(ratio, 0)));
+      close(w.lightLoss, nelm(0) - nelm(3), 1e-12, `why light loss carries no offset (natural ${n})`);
+      close(w.moonLoss, nelm(3) - nelm(20), 1e-12, `why moon loss carries no offset (natural ${n})`);
+    }
   }
 
   const av: J = JSON.parse(readSource("test/fixtures/astr_aurora.vectors.json"));

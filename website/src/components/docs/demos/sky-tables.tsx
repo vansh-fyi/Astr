@@ -121,10 +121,12 @@ export function MoonGrid({ kV = 0.15, cloud = 0.1 }: { kV?: number; cloud?: numb
                       kV,
                     })
                   : 0;
-                const sqm = sky.sqmEffective(r, b);
+                // The hour from raw ratios: the state is chosen from its calibrated ratios, the sky brightness carries
+                // the SQM offset once, and the limiting magnitude is the reported one (with the chart offset).
+                const h = sky.hourQuality(true, cloud, r, b);
                 return (
                   <td key={moon}>
-                    {SHORT[sky.skyState(cloud, r, r + b)]} ({f(sqm, 1)}, {f(zone.nelmFromSqm(sqm), 1)})
+                    {SHORT[sky.skyState(cloud, h.rArt, h.rEq)]} ({f(h.sqm, 1)}, {f(h.nelm, 1)})
                   </td>
                 );
               })}
