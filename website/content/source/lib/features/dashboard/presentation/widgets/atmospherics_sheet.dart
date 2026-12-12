@@ -12,9 +12,9 @@ import '../../../../core/design/astr_spacing.dart';
 import '../../../../core/design/astr_widgets.dart';
 import '../../../../core/engine/prime_view_calculator.dart';
 import '../../../../core/providers/observer_input_provider.dart';
+import '../../../../utils/url_utils.dart';
 import '../../../astronomy/domain/entities/astronomy_outcome.dart';
 import '../../../astronomy/domain/entities/observing_night.dart';
-import '../../../../utils/url_utils.dart';
 import '../../../catalog/domain/entities/graph_point.dart';
 import '../../../context/domain/entities/astr_context.dart';
 import '../../../context/domain/entities/geo_location.dart';
@@ -27,6 +27,7 @@ import '../providers/darkness_provider.dart';
 import '../providers/home_facts_provider.dart';
 import '../providers/prime_view_provider.dart';
 import '../providers/sky_verdict_provider.dart';
+import '../providers/space_weather_provider.dart' show auroraEligibleProvider;
 import '../providers/visibility_provider.dart';
 import '../providers/weather_provider.dart';
 import 'air_quality_words.dart';
@@ -95,6 +96,9 @@ class AtmosphericsSheet extends ConsumerWidget {
     // Whether the verdict ran on an estimated solar flux that moves the result by more than the model
     // resolves (D-36): the only words about the natural sky, joined to the statement below.
     final bool airglowEstimated = ref.watch(skyVerdictStateProvider).value?.airglowEstimated ?? false;
+    // Whether the aurora row exists at all (D-40): a pure function of the place. For an ineligible place nothing
+    // aurora is built, said or read; no other aurora provider is watched here.
+    final bool auroraRow = ref.watch(auroraEligibleProvider);
     void refresh() => unawaited(ref.read(weatherProvider.notifier).refresh());
 
     // Event times are shown in the observed place's time zone, not the phone's.
@@ -326,6 +330,18 @@ class AtmosphericsSheet extends ConsumerWidget {
               'TEMP', w?.temperatureC == null ? null : '${w!.temperatureC!.round()}°C', TablerIcons.temperature),
           airReadout,
           hazeReadout,
+          if (auroraRow)
+            AstrReadout(
+                label: 'AURORA',
+                state: AstrDataState.unavailable,
+                placeholder: '--',
+                infoLabel: 'About aurora chance',
+                onInfo: () => unawaited(showAstrDialog(
+                    context: context,
+                    title: 'Aurora chance',
+                    message: 'The aurora chance needs space-weather data that is not available yet.',
+                    confirmLabel: 'OK',
+                    cancelLabel: 'Close'))),
         ]),
         // One statement under the grid, only when something needs saying; Retry beside it
         // only when a new attempt can help (never for an unsupported date).
@@ -342,6 +358,7 @@ class AtmosphericsSheet extends ConsumerWidget {
                   AstrBusyAction(
                       label: 'Retry', icon: TablerIcons.rotate, onPressed: () => unawaited(retryAirQuality(ref))),
               ]),
+        if (auroraRow) const Center(child: AstrPill('Space weather not available', quiet: true, info: true)),
         if (weather.hasError)
           AstrStatus(
               kind: AstrStatusKind.unavailable,

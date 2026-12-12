@@ -1,6 +1,7 @@
 import { readSource } from "./source";
 import * as zone from "./astr-zone";
 import * as sky from "./astr-sky";
+import * as aurora from "./astr-aurora";
 
 type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const close = (a: number, b: number, tol: number, what: string): void => {
@@ -13,8 +14,8 @@ const eq = (a: unknown, b: unknown, what: string): void => {
 let checked = false;
 
 /**
- * Holds the TypeScript ports to the same test vectors that scripts/test_astr_zone.py, scripts/test_astr_sky.py
- * and the Dart tests run. Called while rendering the pages, so a disagreement fails the build.
+ * Holds the TypeScript ports to the same test vectors as the Python and Dart tests.
+ * Called while rendering the pages, so a disagreement fails the build.
  */
 export function assertAstrVectors(): void {
   if (checked) return;
@@ -188,6 +189,29 @@ export function assertAstrVectors(): void {
     close(w.lightLoss, c.light_loss, s.natural_why.tolerance, `natural light loss: ${c.name}`);
     close(w.moonLoss, c.moon_loss, s.natural_why.tolerance, `natural moon loss: ${c.name}`);
     close(w.hazeLoss, c.haze_loss, s.natural_why.tolerance, `natural haze loss: ${c.name}`);
+  }
+
+  const av: J = JSON.parse(readSource("test/fixtures/astr_aurora.vectors.json"));
+  const auroraConstants: Record<string, number> = {
+    g10: aurora.DIPOLE_G10,
+    g11: aurora.DIPOLE_G11,
+    h11: aurora.DIPOLE_H11,
+    b0: aurora.DIPOLE_B0,
+    pole_lat_deg: aurora.DIPOLE_POLE_LAT_DEG,
+    pole_lon_deg: aurora.DIPOLE_POLE_LON_DEG,
+    eligible_min_deg: aurora.ELIGIBLE_MIN_DEG,
+  };
+  for (const c of av.constants.cases) {
+    close(auroraConstants[c.name], c.value, av.constants.tolerance, `aurora constant: ${c.name}`);
+  }
+  for (const c of av.dipole_latitude.cases) {
+    close(aurora.dipoleLatitudeDeg(c.lat, c.lon), c.phi, av.dipole_latitude.tolerance, `aurora dipole latitude: ${c.name}`);
+  }
+  for (const c of av.eligibility.cases) {
+    eq(aurora.eligible(c.lat, c.lon), c.eligible, `aurora eligibility: ${c.name}`);
+  }
+  for (const c of av.latitude_level.cases) {
+    eq(aurora.eligibleDipoleLatitude(c.phi), c.eligible, `aurora latitude-level eligibility: ${c.phi}`);
   }
   checked = true;
 }
