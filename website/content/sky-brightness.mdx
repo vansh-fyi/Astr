@@ -28,8 +28,11 @@ Light adds as luminance, not as magnitudes. So every contribution is expressed i
     ["$r$", "artificial brightness over natural brightness (the zone quantity, see [Zone scale](/zone-scale))", "none"],
     ["$b_{\\text{moon}}$", "scattered moonlight over natural brightness", "none"],
     ["$1 + r + b_{\\text{moon}}$", "total brightness, in natural units", "none"],
-    ["$\\text{SQM}_{\\text{eff}}$", "effective sky brightness with the moon added", "mag/arcsec²"],
+    ["$o_{\\text{sqm}},\\ G$", "the SQM offset 0.3104864043054718, and its brightness factor $10^{0.4\\,o_{\\text{sqm}}}$, about 1.331: a calibration to observer reports, not a physical explanation", "mag/arcsec², none"],
+    ["$o_{\\text{chart}}$", "the chart offset −0.21063229299089667, added to the reported limiting magnitude only", "magnitude"],
+    ["$\\text{SQM}_{\\text{eff}}$", "effective sky brightness with the moon added, less the SQM offset", "mag/arcsec²"],
     ["$\\text{NELM}_{\\text{eff}}$", "the naked-eye limiting magnitude that follows from it, less the haze loss $\\Delta_{\\text{haze}}$", "magnitude"],
+    ["$\\text{NELM}_{\\text{rep}}$", "the reported limiting magnitude, $\\text{NELM}_{\\text{eff}} + o_{\\text{chart}}$", "magnitude"],
     ["$\\alpha$", "moon phase angle, 0 at full moon and 180 at new", "degrees"],
     ["$\\rho$", "angle between the moon and the part of the sky looked at", "degrees"],
     ["$Z,\\ Z_m$", "zenith distance of the sky position, and of the moon", "degrees"],
@@ -43,7 +46,9 @@ Light adds as luminance, not as magnitudes. So every contribution is expressed i
   ]}
 />
 
-$$ \text{SQM}_{\text{eff}} = 22.0 - 2.5\log_{10}(1 + r + b_{\text{moon}}) \qquad \text{NELM}_{\text{eff}} = 7.93 - 5\log_{10}\!\left(10^{\,4.316 - \text{SQM}_{\text{eff}}/5} + 1\right) $$
+$$ \text{SQM}_{\text{eff}} = 22.0 - 2.5\log_{10}(1 + r + b_{\text{moon}}) - o_{\text{sqm}} \qquad \text{NELM}_{\text{eff}} = 7.93 - 5\log_{10}\!\left(10^{\,4.316 - \text{SQM}_{\text{eff}}/5} + 1\right) \qquad \text{NELM}_{\text{rep}} = \text{NELM}_{\text{eff}} + o_{\text{chart}} $$
+
+The two offsets are a **calibration to Globe at Night reports, not a physical explanation** (see [Calibration to observer reports](/sky-states#calibration) for the evidence and its limits). Without them the equation is $22.0 - 2.5\log_{10}(1 + r + b_{\text{moon}})$, which is what the zone scale gives. The SQM offset is a brightness factor $G = 10^{0.4\,o_{\text{sqm}}}$ on the total, so the states are chosen from the ratios $G\,(1 + r) - 1$ and $G\,(1 + r + b_{\text{moon}}) - 1$; the chart offset moves only the reported limiting magnitude and is never an input to a state.
 
 SQM is the brightness of the sky in magnitudes per square arcsecond. NELM is the naked-eye limiting magnitude, the faintest star an observer can see, from an empirical fit between sky-meter readings and observers' reports (Unihedron and AAVSO).
 
@@ -109,7 +114,7 @@ $$ \Delta_{\text{haze}} = 1.0857\,\max\!\left(\tau_{550} - \tau_{\text{ref}},\ 0
 
 Only the excess over $\tau_{\text{ref}}$ is charged. The zone is defined for a clear night with a standard atmosphere, and the NELM fit is empirical over observers under whatever air they had, so charging the full $1.0857\,\tau_{550}$ would count the reference atmosphere twice. Below the reference nothing is gained: the loss is zero, so a clean site is never scored better than the reference (a proposal; the gain it removes is at most about 0.03 mag at the cleanest sites seen). The reference $\tau_{\text{ref}} = 0.05$ and the choice to charge only the excess are **proposals**, not measurements.
 
-**Sky brightness is not dimmed.** $\text{SQM}_{\text{eff}}$ stays the physical sky brightness, because a sky meter does not read fainter because of extinction. Haze is taken off at the limiting magnitude only.
+**Sky brightness is not dimmed.** $\text{SQM}_{\text{eff}}$ stays the sky brightness (with the calibration offset of the first equation, never an extinction term), because a sky meter does not read fainter because of extinction. Haze is taken off at the limiting magnitude only.
 
 **How the loss reaches the state ladder.** The six states are zone bands of the ratio $r + b_{\text{moon}}$, so the haze loss is expressed as the ratio a sky would need to give the same limiting magnitude. Invert the NELM relation, then convert the brightness back to a ratio:
 
@@ -250,6 +255,7 @@ A high full moon takes a pristine site to about the limiting magnitude of a zone
 
 <VerdictCheckTable />
 
+The table and the figures above describe the model **without the calibration**, at its frozen commit. The calibration of 2026-12-13 does not edit them; the calibrated before and after on the same reports is a separate, labelled post-hoc result (`docs/calibration_before_after.md`), and the preregistered results reproduce at that commit and not on the calibrated tree.
 **What the result says.** The gate on the absolute bias of Set A **failed**, and it is published as a measured limit of the model: the model predicts fainter limiting magnitudes than observers report, most in the brightest zone band. The gate was not relaxed and nothing was refitted to improve it. The gate on the share of reports within 1.0 mag and both paired comparisons passed. The paired comparison is the full model against the Phase 13 model without the natural term, so a pass means the airglow term does not make the agreement worse. It is not evidence that the term is right. No natural term was switched off, because the preregistered rule switches one off only when the paired comparison fails. Set B agrees far less well. The model's limiting magnitude is a clear-sky value (cloud acts on the state and the window, not on it) while Set B includes cloud, which fits the larger bias in the cloudier reports; but the bias is also large where the observer reported clear, and the check did not isolate the cause.
 
 **What the check cannot say.**

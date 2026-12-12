@@ -109,6 +109,8 @@ $$ \text{NELM} = 7.93 - 5\log_{10}\!\left(10^{\,4.316 - \text{SQM}/5} + 1\right)
 
 NELM is the naked-eye limiting magnitude. The conversion is an approximation that gives a sense of what those brightness values might mean for an observer. When comparing with actual sky-meter readings, account for the natural light recorded by the instrument. [Unihedron, *SQM-LE Operator’s Manual*, equation 2.3](https://www.unihedron.com/projects/darksky/cd/SQM-LE/SQM-LE_Users_manual.pdf#page=14) · [Falchi et al. (2016), Materials and Methods](https://doi.org/10.1126/sciadv.1600377).
 
+The zone and these conversions are not calibrated. The sky verdict applies a separate calibration downstream of the zone, to the ratio its states are chosen from; the stored zone, the zone edges and the zone release are not changed by it. See [Sky states](/sky-states#calibration).
+
 </DocSection>
 
 <DocSection id="try" title="Try it">
