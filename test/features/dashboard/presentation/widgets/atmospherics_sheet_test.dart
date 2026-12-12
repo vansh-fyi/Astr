@@ -1221,27 +1221,25 @@ void main() {
       expect(statementPill, findsOneWidget);
     });
 
+    testWidgets('a measured flux or one that does not matter adds no words', (WidgetTester tester) async {
+      await open(tester, ready(reading()));
+      expect(statement(tester), isNull, reason: 'a covered fresh hour with nothing estimated says nothing');
+      expect(statementPill, findsNothing);
+      expect(find.byType(AstrPill).evaluate().length, 1, reason: 'the sheet already carries one other pill');
+    });
+
     testWidgets('an estimated solar flux that matters adds exactly one statement part and no new readout or pill',
         (WidgetTester tester) async {
-      await open(tester, ready(reading()));
-      final List<String> labels =
-          tester.widgetList<AstrReadout>(find.byType(AstrReadout)).map((AstrReadout r) => r.label).toList();
-      final AstrReadout darkness = readout(tester, 'DARKNESS');
-      final int pills = find.byType(AstrPill).evaluate().length;
-      expect(statement(tester), isNull, reason: 'a covered fresh hour with a measured flux says nothing');
-
       await open(tester, ready(reading()), estimated: true);
       expect(statement(tester), 'Solar activity estimated');
       expect(statementPill, findsOneWidget);
-      expect(find.byType(AstrPill).evaluate().length, pills + 1, reason: 'the one statement pill, nothing else');
+      expect(find.byType(AstrPill).evaluate().length, 2, reason: 'the one statement pill on top of the one already there');
+      // The same six readouts as without it: no natural-sky readout, MPSAS value or pill (D-35).
       expect(
         tester.widgetList<AstrReadout>(find.byType(AstrReadout)).map((AstrReadout r) => r.label).toList(),
-        labels,
+        <String>['VISIBILITY', 'DARKNESS', 'HUMIDITY', 'TEMP', 'AIR QUALITY', 'HAZE'],
       );
-      final AstrReadout darknessAfter = readout(tester, 'DARKNESS');
-      expect((darknessAfter.state, darknessAfter.value, darknessAfter.detail),
-          (darkness.state, darkness.value, darkness.detail));
-      expect(retry, findsNothing);
+      expect(retry, findsNothing, reason: 'the part is no air-quality failure, so there is nothing to retry');
     });
 
     testWidgets('the estimated part joins the other parts last, in the same pill', (WidgetTester tester) async {

@@ -81,6 +81,10 @@ abstract final class AirQualityWords {
 
   static const String _aqiMissing = 'Air quality unavailable';
 
+  /// The one short disclosure that the solar flux behind the natural sky was estimated (D-36). It
+  /// claims nothing beyond that.
+  static const String _airglowEstimated = 'Solar activity estimated';
+
   /// The words for a stale reading, with its fetch time when there is one.
   static String staleNote(GeoLocation location, DateTime? fetchedAt, DateTime now) {
     final String? when = fetchedAt == null ? null : updatedLabel(location, fetchedAt, now);
@@ -134,6 +138,7 @@ abstract final class AirQualityWords {
     required GeoLocation location,
     required DateTime now,
     int defaultedDarkHours = 0,
+    bool airglowEstimated = false,
   }) {
     if (input.isLoading) return null;
     final List<String> parts = <String>[];
@@ -168,6 +173,7 @@ abstract final class AirQualityWords {
         retry = airQualityCanRetry(input);
       }
     }
+    if (airglowEstimated) parts.add(_airglowEstimated);
     return parts.isEmpty ? null : AirQualityStatement(parts.join(' · '), canRetry: retry);
   }
 }
