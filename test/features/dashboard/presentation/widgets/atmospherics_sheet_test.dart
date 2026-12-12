@@ -1407,6 +1407,18 @@ void main() {
       });
     }
   });
+  testWidgets('a sheet whose place has no aurora row reads no aurora provider and draws none of it',
+      (WidgetTester tester) async {
+    await pumpSheet(tester, extra: <Override>[
+      auroraInputStateProvider.overrideWith((Ref ref) => throw StateError('aurora state was read')),
+      auroraRetryingProvider.overrideWith((Ref ref) => throw StateError('aurora retry was read')),
+    ]);
+    await settle(tester);
+    expect(find.text('AURORA'), findsNothing);
+    expect(find.textContaining(RegExp('aurora|space weather', caseSensitive: false)), findsNothing);
+    expect(tester.widgetList<AstrReadout>(find.byType(AstrReadout)).map((AstrReadout r) => r.label),
+        <String>['VISIBILITY', 'DARKNESS', 'HUMIDITY', 'TEMP', 'AIR QUALITY', 'HAZE']);
+  });
 }
 
 /// A zone state that never changes.
