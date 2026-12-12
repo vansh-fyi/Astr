@@ -147,7 +147,7 @@ void main() {
     });
 
     test('a table with no row for the month gives the reference, never a missing value', () async {
-      now = DateTime.utc(2031, 5, 1);
+      now = DateTime.utc(2031, 5);
       final SolarFluxInput input = await settle(containerFor(withTable: table()));
       expect(input, SolarFluxInput.reference);
       expect(input.f30, isPositive);
