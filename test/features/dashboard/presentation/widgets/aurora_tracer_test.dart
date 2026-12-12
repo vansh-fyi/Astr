@@ -137,7 +137,7 @@ void main() {
   AstrReadout aurora(WidgetTester tester) =>
       tester.widgetList<AstrReadout>(find.byType(AstrReadout)).firstWhere((AstrReadout r) => r.label == 'AURORA');
 
-  Finder retryButton() => find.widgetWithText(AstrBusyAction, 'Retry');
+  Finder retryButton() => find.byWidgetPredicate((Widget w) => w is AstrBusyAction && w.label == 'Retry');
 
   group('the shared vectors decide who gets the row', () {
     final Map<String, dynamic> v =
@@ -172,7 +172,7 @@ void main() {
     testWidgets('the cell is the level word and the integer Kp, last in the grid, with no pill and no percent',
         (WidgetTester tester) async {
       final SemanticsHandle semantics = tester.ensureSemantics();
-      await pumpSheet(tester, tromso, extra: auroraState(ready(reading(kp: 4.67, level: AuroraLevel.possible))));
+      await pumpSheet(tester, tromso, extra: auroraState(ready(reading(kp: 4.67))));
 
       expect(readoutLabels(tester).last, 'AURORA');
       expect(find.text('AURORA'), findsOneWidget);
@@ -192,7 +192,7 @@ void main() {
     testWidgets('the info dialog names the bin status, its valid time in Tromso and the fixed NOAA credit',
         (WidgetTester tester) async {
       final List<Uri> opened = await pumpSheet(
-          tester, tromso, extra: auroraState(ready(reading(kp: 1, status: KpStatus.estimated))));
+          tester, tromso, extra: auroraState(ready(reading(status: KpStatus.estimated))));
       aurora(tester).onInfo!();
       await tester.pumpAndSettle();
 

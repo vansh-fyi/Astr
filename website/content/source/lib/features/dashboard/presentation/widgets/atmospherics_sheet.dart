@@ -27,10 +27,12 @@ import '../providers/darkness_provider.dart';
 import '../providers/home_facts_provider.dart';
 import '../providers/prime_view_provider.dart';
 import '../providers/sky_verdict_provider.dart';
-import '../providers/space_weather_provider.dart' show auroraEligibleProvider;
+import '../providers/space_weather_provider.dart'
+    show AuroraReading, AuroraUnavailableFailure, auroraEligibleProvider, auroraInputStateProvider, retryAurora;
 import '../providers/visibility_provider.dart';
 import '../providers/weather_provider.dart';
 import 'air_quality_words.dart';
+import 'aurora_words.dart';
 import 'conditions_card.dart';
 import 'conditions_graph.dart';
 import 'hourly_forecast_list.dart';
@@ -67,6 +69,14 @@ import 'hourly_forecast_list.dart';
 /// when the verdict assumed clear air for some dark hours. Neither value
 /// reaches the legacy Darkness readout or Prime View (a documented limit,
 /// Phase 19).
+///
+/// For a place where the aurora can matter (D-40) a last AURORA cell shows the
+/// chance as a word and the integer Kp, never a percent. One more quiet pill
+/// under the grid adds the first viewing note (daylight, cloud, the Moon, city
+/// lights), or says why the space weather is missing, with Retry only when a new
+/// attempt can help. The info dialog carries the fixed NOAA credit. Where the
+/// aurora cannot matter nothing aurora is built, read or said, and the sheet is
+/// unchanged. The aurora never reaches the verdict (D-34).
 class AtmosphericsSheet extends ConsumerWidget {
   const AtmosphericsSheet({super.key, this.openLink = openUrl});
 
@@ -99,6 +109,7 @@ class AtmosphericsSheet extends ConsumerWidget {
     // Whether the aurora row exists at all (D-40): a pure function of the place. For an ineligible place nothing
     // aurora is built, said or read; no other aurora provider is watched here.
     final bool auroraRow = ref.watch(auroraEligibleProvider);
+    final CurrentInput<AuroraReading>? aurora = auroraRow ? ref.watch(auroraInputStateProvider) : null;
     void refresh() => unawaited(ref.read(weatherProvider.notifier).refresh());
 
     // Event times are shown in the observed place's time zone, not the phone's.
@@ -268,6 +279,34 @@ class AtmosphericsSheet extends ConsumerWidget {
                 infoLabel: 'About haze, aerosol optical depth',
                 onInfo: () => unawaited(_about(context, 'Haze', _hazeText, aboutTimes)));
 
+    // Aurora: its own keyed input, apart from the weather and the verdict (D-34). The state is Loading while it loads
+    // or a Retry runs; a reading is the level word and the integer Kp; no reading is `--` with the info button.
+    final AuroraReading? auroraReading = aurora?.value;
+    final AuroraStatement? auroraSaid = aurora == null || aurora.isLoading ? null : AuroraWords.statement(aurora);
+    final AstrReadout? auroraReadout = aurora == null
+        ? null
+        : aurora.isLoading || observer == null
+            ? const AstrReadout(label: 'AURORA', state: AstrDataState.loading)
+            : auroraReading != null
+                ? AstrReadout(
+                    label: 'AURORA',
+                    value: AuroraWords.value(auroraReading),
+                    detail: AuroraWords.detail(auroraReading),
+                    infoLabel: 'About aurora chance',
+                    onInfo: () => unawaited(_aboutAurora(
+                        context,
+                        AuroraWords.aboutText(auroraReading, observer.location, selectedDate: observer.selectedDate))))
+                : AstrReadout(
+                    label: 'AURORA',
+                    state: AstrDataState.unavailable,
+                    placeholder: '--',
+                    infoLabel: 'About aurora chance',
+                    onInfo: () => unawaited(_aboutAurora(
+                        context,
+                        AuroraWords.unavailableAboutText(
+                            beyondCoverage: aurora.error is AuroraUnavailableFailure &&
+                                (aurora.error! as AuroraUnavailableFailure).beyondCoverage))));
+
     return AstrSheet(
       title: 'Atmospherics',
       subtitle: 'Current viewing conditions',
@@ -330,18 +369,7 @@ class AtmosphericsSheet extends ConsumerWidget {
               'TEMP', w?.temperatureC == null ? null : '${w!.temperatureC!.round()}°C', TablerIcons.temperature),
           airReadout,
           hazeReadout,
-          if (auroraRow)
-            AstrReadout(
-                label: 'AURORA',
-                state: AstrDataState.unavailable,
-                placeholder: '--',
-                infoLabel: 'About aurora chance',
-                onInfo: () => unawaited(showAstrDialog(
-                    context: context,
-                    title: 'Aurora chance',
-                    message: 'The aurora chance needs space-weather data that is not available yet.',
-                    confirmLabel: 'OK',
-                    cancelLabel: 'Close'))),
+          if (auroraReadout != null) auroraReadout,
         ]),
         // One statement under the grid, only when something needs saying; Retry beside it
         // only when a new attempt can help (never for an unsupported date).
@@ -358,7 +386,21 @@ class AtmosphericsSheet extends ConsumerWidget {
                   AstrBusyAction(
                       label: 'Retry', icon: TablerIcons.rotate, onPressed: () => unawaited(retryAirQuality(ref))),
               ]),
-        if (auroraRow) const Center(child: AstrPill('Space weather not available', quiet: true, info: true)),
+        // The aurora statement, in its own row below: one viewing note, or why the space weather is missing,
+        // with Retry only when a new attempt can help. Never drawn while loading or for an ineligible place.
+        if (auroraSaid != null)
+          Wrap(
+              alignment: WrapAlignment.center,
+              runAlignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AstrSpace.f13,
+              runSpacing: AstrSpace.f13,
+              children: <Widget>[
+                AstrPill(auroraSaid.text, quiet: true, info: true),
+                if (auroraSaid.canRetry)
+                  AstrBusyAction(
+                      label: 'Retry', icon: TablerIcons.rotate, onPressed: () => unawaited(retryAurora(ref))),
+              ]),
         if (weather.hasError)
           AstrStatus(
               kind: AstrStatusKind.unavailable,
@@ -397,6 +439,23 @@ class AtmosphericsSheet extends ConsumerWidget {
       await openLink(Uri.parse(ExternalUrls.openMeteo));
     } on Object catch (error) {
       debugPrint('[AtmosphericsSheet] could not open the Open-Meteo site: $error');
+    }
+  }
+
+  /// The info dialog behind the AURORA cell: what the chance is and its honest limits, then the fixed NOAA credit
+  /// with a link to spaceweather.gov (D-25). The words never promise a sighting and never imply endorsement.
+  Future<void> _aboutAurora(BuildContext context, String what) async {
+    final bool open = await showAstrDialog(
+        context: context,
+        title: 'Aurora chance',
+        message: '$what\n\n${AuroraWords.creditText}',
+        confirmLabel: 'Open spaceweather.gov',
+        cancelLabel: 'Close');
+    if (!open) return;
+    try {
+      await openLink(Uri.parse(ExternalUrls.spaceWeather));
+    } on Object catch (error) {
+      debugPrint('[AtmosphericsSheet] could not open the spaceweather.gov site: $error');
     }
   }
 

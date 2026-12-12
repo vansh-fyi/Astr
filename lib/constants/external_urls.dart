@@ -15,4 +15,7 @@ class ExternalUrls {
   /// (CAMS via Open-Meteo.com). A single constant: no URL is ever user-supplied.
   static const String openMeteo = 'https://open-meteo.com/';
 
+  /// NOAA Space Weather Prediction Center, the source named beside the aurora chance. A single constant.
+  static const String spaceWeather = 'https://www.spaceweather.gov/';
+
 }

@@ -52,6 +52,11 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
     if (ref.exists(airQualityRepositoryProvider)) unawaited(ref.read(airQualityRepositoryProvider).refreshEligible());
     // The solar flux keeps its own 24 hour due gate, so this call is free inside the interval.
     if (ref.exists(spaceWeatherRepositoryProvider)) unawaited(ref.read(spaceWeatherRepositoryProvider).refreshDue());
+    // The planetary Kp forecast keeps its own 60 minute due gate. It is requested only where the aurora row exists
+    // (D-40): the eligibility is read first, and for any other place no Kp request is made by this path.
+    if (ref.exists(spaceWeatherRepositoryProvider) && ref.read(auroraEligibleProvider)) {
+      unawaited(ref.read(spaceWeatherRepositoryProvider).refreshKpDue());
+    }
     if (!ref.exists(weatherRepositoryProvider)) return;
     final IWeatherRepository repository = ref.read(weatherRepositoryProvider);
     if (repository is CachedWeatherRepository) unawaited(repository.refreshEligible());
