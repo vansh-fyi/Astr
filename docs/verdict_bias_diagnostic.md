@@ -41,3 +41,19 @@ Run with the local Phase 14 data and Phase 14.1 caches already in place. The dia
 scripts/.venv/bin/python scripts/verdict_bias_diagnostic.py
 scripts/.venv/bin/python scripts/verdict_check.py --check
 ```
+
+## Follow-up: do constant offsets generalise inside the frozen reports?
+
+`scripts/verdict_offset_generalization.py` fits the same two constants (SQM median, chart-minus-meter mean) on part of the 1,887 gated Set A reports and scores them on the rest, with the 0.30 mag target held fixed. It reads only the frozen inputs and writes nothing.
+
+| Check | Reports | Mean signed error before | After |
+| --- | ---: | ---: | ---: |
+| Fit on reports before 2025, score January to April 2025 | 401 | −0.564 | −0.153 (95% CI −0.316 to −0.004, bootstrap over H3 cells) |
+| Fit without North America, score North America | 1,311 | −0.519 | −0.089 |
+| Fit without Europe, score Europe | 314 | −0.335 | +0.091 |
+| Fit without Oceania, score Oceania | 170 | −0.492 | −0.106 |
+| Zone bands 1–3, 4–6, 7–9 (offsets fitted on all rows, so in-sample) | 485, 820, 582 | −0.435, −0.332, −0.763 | −0.062, +0.086, −0.307 |
+
+The SQM error does not depend on how dark the predicted sky is (slope −0.04 over a 17.25 to 21.98 range), so a constant offset is the right form. Held-out bias stays below 0.30 in every split, though the January to April 2025 interval reaches −0.316 at its lower end. Zone bands 7–9 remain the weak spot (bias −0.307, 70% within 1.0 mag after the offsets).
+
+What this does not show. Set A already carries the failed gate, and the July to December 2025 sample was already examined for these same offsets, so none of it is an untouched test. The 2025 error is larger than the earlier years (−0.564 against −0.491 overall, and the later sample's SQM bias of +0.586 against +0.434), which points to drift that a constant fitted to older reports would not follow. A production change needs a newly preregistered candidate, with its constants frozen before any new report is read and scored once on reports dated after everything examined so far.
