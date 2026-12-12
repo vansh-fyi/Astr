@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/design/astr_glass.dart';
 import 'package:astr/core/design/astr_list.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:astr/core/providers/observer_input_provider.dart';
@@ -31,6 +32,7 @@ import 'package:astr/features/dashboard/presentation/providers/weather_provider.
 import 'package:astr/features/dashboard/presentation/widgets/atmospherics_sheet.dart';
 import 'package:astr/features/dashboard/presentation/widgets/aurora_words.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -139,6 +141,8 @@ void main() {
       tester.widgetList<AstrReadout>(find.byType(AstrReadout)).firstWhere((AstrReadout r) => r.label == 'AURORA');
 
   Finder retryButton() => find.byWidgetPredicate((Widget w) => w is AstrBusyAction && w.label == 'Retry');
+  Finder auroraInfoButton() =>
+      find.byWidgetPredicate((Widget w) => w is AstrPressable && w.semanticLabel == 'About aurora chance');
 
   group('the shared vectors decide who gets the row', () {
     final Map<String, dynamic> v =
@@ -194,7 +198,7 @@ void main() {
         (WidgetTester tester) async {
       final List<Uri> opened = await pumpSheet(
           tester, tromso, extra: auroraState(ready(reading(status: KpStatus.estimated))));
-      aurora(tester).onInfo!();
+      await tester.tap(auroraInfoButton());
       await tester.pumpAndSettle();
 
       expect(find.text('Aurora chance'), findsOneWidget);
@@ -208,6 +212,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(opened, <Uri>[Uri.parse('https://www.spaceweather.gov/')]);
     });
+
+    for (final LogicalKeyboardKey key in <LogicalKeyboardKey>[LogicalKeyboardKey.enter, LogicalKeyboardKey.space]) {
+      testWidgets('Tab focuses the Aurora credit and ${key.keyLabel} opens it', (WidgetTester tester) async {
+        await pumpSheet(tester, tromso, extra: auroraState(ready(reading())));
+        final Finder ring = find.descendant(of: auroraInfoButton(), matching: find.byType(AstrFocusRing));
+        for (int i = 0; i < 12 && !tester.widget<AstrFocusRing>(ring).visible; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+        }
+        expect(tester.widget<AstrFocusRing>(ring).visible, isTrue);
+
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        expect(find.textContaining(AuroraWords.creditText), findsOneWidget);
+      });
+    }
 
     for (final (String, AuroraBlocker, String) c in <(String, AuroraBlocker, String)>[
       ('cloud', AuroraBlocker.cloud, 'Cloud covers it'),
