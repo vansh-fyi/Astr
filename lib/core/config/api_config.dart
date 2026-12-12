@@ -17,6 +17,7 @@ class ApiConfig {
   static const String _directWeatherBaseUrl = 'https://api.open-meteo.com/v1';
   static const String _directGeocodingBaseUrl = 'https://geocoding-api.open-meteo.com/v1';
   static const String _directAirQualityBaseUrl = 'https://air-quality-api.open-meteo.com/v1';
+  static const String _directSpaceWeatherBaseUrl = 'https://services.swpc.noaa.gov';
 
   // Dynamic Getters
   static String get weatherBaseUrl => useProxy ? '$_proxyBaseUrl/weather' : _directWeatherBaseUrl;
@@ -24,6 +25,10 @@ class ApiConfig {
   /// Open-Meteo air-quality host. Always direct: the project Worker has no air-quality route and must
   /// not be called for it, so this never branches on [useProxy].
   static String get airQualityBaseUrl => _directAirQualityBaseUrl;
+
+  /// NOAA SWPC host for the 10.7 cm solar flux. Always direct: the project Worker has no space-weather
+  /// route and must not be called for it, so this never branches on [useProxy].
+  static String get spaceWeatherBaseUrl => _directSpaceWeatherBaseUrl;
   static String get geocodingBaseUrl => useProxy ? '$_proxyBaseUrl/geocode' : _directGeocodingBaseUrl;
   
   // ---------------------------------------------------------------------------

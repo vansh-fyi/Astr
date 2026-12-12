@@ -1,0 +1,197 @@
+// Tests NoaaSpaceWeatherService: the request contract and the strict validation of the untrusted
+// third-party 10.7 cm flux response (NSKY-03, T-14.1-07). Offline: the Dio resolves recorded-shape
+// fixtures through an interceptor, no live call is made and the project Worker is never contacted.
+//
+// test/fixtures/space_weather/flux_30_day_ok.json is one GET of
+// https://services.swpc.noaa.gov/products/10cm-flux-30-day.json recorded verbatim on 2026-12-12.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:astr/core/config/api_config.dart';
+import 'package:astr/features/dashboard/data/datasources/noaa_space_weather_service.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  /// The test clock: a few hours after the newest stamp of the recorded fixture.
+  final DateTime clock = DateTime.utc(2026, 12, 12, 6);
+
+  Object? loadJson(String path) => jsonDecode(File(path).readAsStringSync());
+
+  List<dynamic> good() => loadJson('test/fixtures/space_weather/flux_30_day_ok.json') as List<dynamic>;
+  Object? shape(String key) {
+    final Map<String, dynamic> all =
+        loadJson('test/fixtures/space_weather/response_shapes.json') as Map<String, dynamic>;
+    return (all[key] as Map<String, dynamic>)['body'];
+  }
+
+  /// Runs the service against [body] sent as the plain text of a response with [status].
+  Future<Map<String, dynamic>> parseText(
+    String body, {
+    int status = 200,
+    void Function(RequestOptions)? inspect,
+    DateTime? now,
+  }) {
+    final Dio dio = Dio();
+    addTearDown(dio.close);
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (RequestOptions o, RequestInterceptorHandler h) {
+      inspect?.call(o);
+      h.resolve(Response<dynamic>(requestOptions: o, statusCode: status, data: body));
+    }));
+    return NoaaSpaceWeatherService(dio, now: () => now ?? clock).getSolarFlux30Day();
+  }
+
+  Future<Map<String, dynamic>> parse(Object? body, {void Function(RequestOptions)? inspect, DateTime? now}) =>
+      parseText(jsonEncode(body), inspect: inspect, now: now);
+
+  Future<void> expectMalformed(Object? body) => expectLater(parse(body), throwsFormatException);
+
+  group('the recorded good payload', () {
+    test('parses to ascending UTC times and finite flux values', () async {
+      final Map<String, dynamic> out = await parse(good());
+      final List<String> time = out['time'] as List<String>;
+      final List<double> flux = out['flux'] as List<double>;
+      expect(time, hasLength(30));
+      expect(flux, hasLength(30));
+      final List<DateTime> parsed = time.map(DateTime.parse).toList();
+      expect(parsed.every((DateTime t) => t.isUtc), isTrue);
+      for (int i = 1; i < parsed.length; i++) {
+        expect(parsed[i].isAfter(parsed[i - 1]), isTrue);
+      }
+      expect(time.first, '2026-11-12T20:00:00.000Z');
+      expect(time.last, '2026-12-11T20:00:00.000Z');
+      expect(flux.every((double f) => f.isFinite && f >= 50 && f <= 400), isTrue);
+    });
+
+    test('the mean of the returned values equals the mean of the fixture', () async {
+      final Map<String, dynamic> out = await parse(good());
+      final List<double> flux = out['flux'] as List<double>;
+      final List<num> raw = good().map((dynamic r) => (r as Map<String, dynamic>)['flux'] as num).toList();
+      final double expected = raw.reduce((num a, num b) => a + b) / raw.length;
+      expect(flux.reduce((double a, double b) => a + b) / flux.length, closeTo(expected, 1e-9));
+    });
+
+    test('accepts the bounds: 20 and 40 rows, fluxes of exactly 50 and 400', () async {
+      final List<dynamic> twenty = good().sublist(10);
+      expect((await parse(twenty))['flux'] as List<double>, hasLength(20));
+      final List<Map<String, dynamic>> edge =
+          good().map((dynamic r) => Map<String, dynamic>.of(r as Map<String, dynamic>)).toList();
+      edge[0]['flux'] = 50;
+      edge[1]['flux'] = 400;
+      final List<double> flux = (await parse(edge))['flux'] as List<double>;
+      expect(flux[0], 50);
+      expect(flux[1], 400);
+      final List<dynamic> forty = (shape('rows_41')! as List<dynamic>).sublist(1);
+      expect((await parse(forty))['flux'] as List<double>, hasLength(40));
+    });
+
+    test('a newest stamp exactly 3 days old is accepted', () async {
+      final Map<String, dynamic> out = await parse(good(), now: DateTime.utc(2026, 12, 14, 20));
+      expect(out['time'] as List<String>, hasLength(30));
+    });
+  });
+
+  group('rejected payloads, each with a FormatException and no partial result', () {
+    for (final String name in <String>[
+      'legacy_header_row',
+      'rows_19',
+      'rows_41',
+      'empty_array',
+      'object_body',
+      'null_flux',
+      'string_flux',
+      'bool_flux',
+      'flux_below_range',
+      'flux_above_range',
+      'missing_flux_key',
+      'stamp_with_z',
+      'stamp_with_offset',
+      'unparseable_stamp',
+      'impossible_calendar_day',
+      'non_monotone_pair',
+      'repeated_stamp',
+      'stale_newest',
+      'row_not_object',
+    ]) {
+      test(name, () => expectMalformed(shape(name)));
+    }
+
+    test('every named shape has a note explaining it', () {
+      final Map<String, dynamic> all =
+          loadJson('test/fixtures/space_weather/response_shapes.json') as Map<String, dynamic>;
+      for (final MapEntry<String, dynamic> e in all.entries) {
+        expect((e.value as Map<String, dynamic>)['note'], isA<String>(), reason: e.key);
+      }
+    });
+
+    test('a body above 64 KB is rejected before it is decoded', () async {
+      // Whitespace padding keeps the JSON valid, so only the size rule can reject it.
+      final String padded = '${jsonEncode(good())}${' ' * 70000}';
+      expect(padded.length, greaterThan(NoaaSpaceWeatherService.maxBytes));
+      await expectLater(parseText(padded), throwsFormatException);
+    });
+
+    test('a body at the cap is not rejected by size alone', () async {
+      final String body = jsonEncode(good());
+      final String padded = body + ' ' * (NoaaSpaceWeatherService.maxBytes - body.length);
+      expect(padded.length, NoaaSpaceWeatherService.maxBytes);
+      expect((await parseText(padded))['flux'] as List<double>, hasLength(30));
+    });
+
+    test('a multi-byte body is measured in bytes, not characters', () async {
+      final String padded = '${jsonEncode(good())}${'é' * 33000}';
+      expect(padded.length, lessThan(NoaaSpaceWeatherService.maxBytes));
+      await expectLater(parseText(padded), throwsFormatException);
+    });
+
+    test('a non-200 status is rejected', () async {
+      await expectLater(parseText(jsonEncode(good()), status: 503), throwsFormatException);
+    });
+
+    test('a body that is not JSON text is rejected', () async {
+      await expectLater(parseText('<html>maintenance</html>'), throwsFormatException);
+    });
+
+    test('a response that is not plain text is rejected', () async {
+      final Dio dio = Dio();
+      addTearDown(dio.close);
+      dio.interceptors.add(InterceptorsWrapper(onRequest: (RequestOptions o, RequestInterceptorHandler h) {
+        h.resolve(Response<dynamic>(requestOptions: o, statusCode: 200, data: good()));
+      }));
+      await expectLater(NoaaSpaceWeatherService(dio, now: () => clock).getSolarFlux30Day(), throwsFormatException);
+    });
+
+    test('a newest stamp more than 3 days old is rejected at the boundary', () async {
+      await expectLater(parse(good(), now: DateTime.utc(2026, 12, 14, 20, 0, 1)), throwsFormatException);
+    });
+  });
+
+  group('request contract', () {
+    test('asks the direct NOAA host for the product with a 10 second timeout and no query', () async {
+      late RequestOptions seen;
+      await parse(good(), inspect: (RequestOptions o) => seen = o);
+      expect(seen.uri.scheme, 'https');
+      expect(seen.uri.host, 'services.swpc.noaa.gov');
+      expect(seen.uri.path, '/products/10cm-flux-30-day.json');
+      expect(seen.uri.query, isEmpty);
+      expect(seen.queryParameters, isEmpty);
+      expect(seen.method, 'GET');
+      expect(seen.receiveTimeout, const Duration(seconds: 10));
+      expect(seen.sendTimeout, const Duration(seconds: 10));
+      expect(seen.responseType, ResponseType.plain);
+    });
+
+    test('the base URL is the direct NOAA host and does not go through the proxy', () {
+      expect(ApiConfig.spaceWeatherBaseUrl, 'https://services.swpc.noaa.gov');
+    });
+
+    test('names the proposal constants publicly', () {
+      expect(NoaaSpaceWeatherService.maxBytes, 65536);
+      expect(NoaaSpaceWeatherService.minDays, 20);
+      expect(NoaaSpaceWeatherService.maxDays, 40);
+      expect(NoaaSpaceWeatherService.fluxMin, 50);
+      expect(NoaaSpaceWeatherService.fluxMax, 400);
+      expect(NoaaSpaceWeatherService.maxNewestAgeDays, 3);
+    });
+  });
+}
