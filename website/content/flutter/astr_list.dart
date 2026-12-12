@@ -419,12 +419,11 @@ class AstrChoiceGroup<T> extends StatelessWidget {
 /// it null the unavailable look is unchanged. Making `--` the default for
 /// every readout is an owner decision that is not made here.
 ///
-/// [onInfo] is an opt-in info button: a [TablerIcons.infoCircle] glyph in the
-/// head, in place of the [badge] and [icon], whose tap (the glyph plus an
-/// invisible [AstrSize.touchTarget] square at the cell's top end, so the drawn
-/// head keeps its height) asks the screen to explain the value, usually in an
-/// [AstrDialog]. It shows in every state except loading, and is heard as a
-/// button named [infoLabel] inside the readout's one merged node.
+/// [onInfo] is an opt-in [AstrPressable] with a [TablerIcons.infoCircle]
+/// glyph in place of the [badge] and [icon]. The [AstrSize.touchTarget]
+/// square at the cell's top end leaves the head at its original height.
+/// The button is named [infoLabel] within the readout's merged semantics.
+/// It shows in every state except loading.
 class AstrReadout extends StatelessWidget {
   const AstrReadout({
     super.key,
@@ -507,13 +506,10 @@ class AstrReadout extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: AstrText.labelSm)),
                 if (info)
-                  SizedBox(
-                      width: AstrSize.icon,
-                      height: AstrSpace.f21 - AstrSpace.f1,
-                      child: OverflowBox(
-                          maxHeight: AstrSize.icon,
-                          child: Icon(TablerIcons.infoCircle,
-                              size: AstrSize.icon, color: AstrRoles.muted)))
+                  const SizedBox(
+                    width: AstrSize.icon,
+                    height: AstrSpace.f21 - AstrSpace.f1,
+                  )
                 else if (badge != null && !loading && (!unavailable || dashed))
                   AstrPill(badge!, compact: true)
                 else if (icon != null)
@@ -563,28 +559,44 @@ class AstrReadout extends StatelessWidget {
           ],
         ),
       );
-    return MergeSemantics(
-      child: info
-          ? Stack(children: <Widget>[
-              cell,
-              Positioned(
-                top: 0,
-                right: 0,
-                width: AstrSize.touchTarget,
-                height: AstrSize.touchTarget,
-                child: Semantics(
-                  button: true,
-                  label: infoLabel,
-                  onTap: onInfo,
-                  child: ExcludeSemantics(
-                    child: GestureDetector(
-                        behavior: HitTestBehavior.opaque, onTap: onInfo),
-                  ),
+    if (!info) return MergeSemantics(child: cell);
+    return MergeSemantics(child: Stack(children: <Widget>[
+      cell,
+      PositionedDirectional(
+        top: 0,
+        end: 0,
+        width: AstrSize.touchTarget,
+        height: AstrSize.touchTarget,
+        child: AstrPressable(
+          onPressed: onInfo,
+          semanticLabel: infoLabel,
+          builder: (BuildContext context, AstrPressState state) => Container(
+            // Paint no surface while keeping the full readout target hittable.
+            decoration: const BoxDecoration(),
+            alignment: AlignmentDirectional.topEnd,
+            padding: const EdgeInsetsDirectional.only(
+              top: AstrSpace.f8 - AstrSpace.f1,
+              end: AstrSpace.f13,
+            ),
+            child: AstrFocusRing(
+              visible: state.focused,
+              color: AstrRoles.accent,
+              radius: BorderRadius.circular(AstrRadius.f5),
+              child: AnimatedScale(
+                scale: state.scale,
+                duration: state.moveDuration,
+                curve: AstrCurves.orbitOut,
+                child: Icon(
+                  TablerIcons.infoCircle,
+                  size: AstrSize.icon,
+                  color: state.hovered || state.pressed ? AstrRoles.text : AstrRoles.muted,
                 ),
               ),
-            ])
-          : cell,
-    );
+            ),
+          ),
+        ),
+      ),
+    ]));
   }
 }
 

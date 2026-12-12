@@ -4,13 +4,13 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hive_ce/hive.dart';
 
 import '../../../../core/data/data_envelope.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/providers/astronomy_observer_site_provider.dart' show astronomyObserverSiteProvider;
 import '../../../../core/providers/observer_input_provider.dart';
 import '../../../../core/utils/astr_aurora_model.dart';
+import '../../../../hive/hive.dart';
 import '../../../astronomy/domain/entities/astronomy_observer_site.dart' show AstronomyObserverSite;
 import '../../../astronomy/domain/entities/celestial_body.dart' show CelestialBody;
 import '../../../astronomy/domain/entities/celestial_position.dart' show CelestialPosition;
@@ -20,11 +20,10 @@ import '../../../context/domain/entities/astr_context.dart' show AstrContext;
 import '../../../context/domain/entities/geo_location.dart' show GeoLocation;
 import '../../../context/presentation/providers/astr_context_provider.dart' show astrContextProvider, observerClockProvider;
 import '../../data/datasources/noaa_space_weather_service.dart';
-import '../../data/models/weather_cache_entry.dart';
 import '../../data/repositories/cached_space_weather_repository.dart';
 import '../../data/repositories/space_weather_repository_impl.dart';
 import '../../domain/entities/solar_cycle_table.dart';
-import '../../domain/entities/space_weather.dart' show KpBin, KpForecast, KpStatus;
+import '../../domain/entities/space_weather.dart' show KpBin, KpForecast, KpStatus, SolarFlux30Day;
 import '../../domain/logic/solar_flux_input.dart';
 import 'home_facts_provider.dart' show moonPhaseStateProvider;
 import 'visibility_provider.dart' show VisibilityState, visibilityProvider;
@@ -68,7 +67,7 @@ final Provider<CachedSpaceWeatherRepository> spaceWeatherRepositoryProvider =
     Provider<CachedSpaceWeatherRepository>((Ref ref) {
   final CachedSpaceWeatherRepository repository = CachedSpaceWeatherRepository(
     inner: SpaceWeatherRepositoryImpl(ref.watch(spaceWeatherServiceProvider), now: ref.read(observerClockProvider)),
-    cacheBox: Hive.box<WeatherCacheEntry>('spaceWeatherCache'),
+    cacheBox: spaceWeatherCacheBox,
     now: ref.read(observerClockProvider),
   );
   ref.onDispose(repository.dispose);
@@ -96,15 +95,19 @@ final FutureProvider<SolarCycleTable?> solarCycleTableProvider = FutureProvider<
 ///
 /// Never throws and never holds on the network: the cache is read, not awaited. The revision is
 /// watched before the cache is read, so a fetch that lands in between is seen either way.
-final FutureProvider<SolarFluxInput> solarFluxInputProvider = FutureProvider<SolarFluxInput>((Ref ref) async {
+final FutureProvider<SolarFluxInput> solarFluxInputProvider = FutureProvider<SolarFluxInput>((Ref ref) {
   try {
     ref.watch(spaceWeatherRevisionProvider);
-    final SolarCycleTable? table = await ref.watch(solarCycleTableProvider.future);
-    return SolarFluxResolver.resolve(
-      live: ref.watch(spaceWeatherRepositoryProvider).usableSolarFlux(),
-      now: ref.read(observerClockProvider)(),
-      table: table,
-    );
+    final CachedSpaceWeatherRepository repository = ref.watch(spaceWeatherRepositoryProvider);
+    final DateTime Function() clock = ref.watch(observerClockProvider);
+    final AsyncValue<SolarCycleTable?> table = ref.watch(solarCycleTableProvider);
+    final DateTime now = clock().toUtc();
+    final DataEnvelope<SolarFlux30Day>? live = repository.usableSolarFluxEnvelope();
+    final DateTime nextChange = live?.provenance?.fetchedAt?.add(CachedSpaceWeatherRepository.fluxMaxAge) ??
+        DateTime.utc(now.year, now.month + 1);
+    final Timer timer = Timer(nextChange.difference(now), ref.invalidateSelf);
+    ref.onDispose(timer.cancel);
+    return SolarFluxResolver.resolve(live: live?.payload, now: now, table: table.valueOrNull);
   } on Object catch (error) {
     debugPrint('[SolarFluxInput] falling back to the reference flux: $error');
     return SolarFluxInput.reference;
@@ -314,17 +317,16 @@ final FutureProvider<CurrentInput<AuroraReading>> auroraInputResultProvider =
     FutureProvider<CurrentInput<AuroraReading>>((Ref ref) async {
   final ObserverInputKey? key = ref.watch(auroraInputKeyProvider);
   if (key == null || key.instant == null) return const CurrentInput<AuroraReading>.pending(null);
-  // Watched whole, like air quality: a minute tick re-evaluates against the clock, so a forecast that has passed
-  // its 6 hour limit stops being shown within a minute. The cache's own gates keep this free.
-  final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
-  if (observer == null) return CurrentInput<AuroraReading>.pending(key);
+  final GeoLocation? place =
+      ref.watch(astrContextProvider.select((AsyncValue<AstrContext> state) => state.asData?.value.location));
+  if (place == null) return CurrentInput<AuroraReading>.pending(key);
   try {
     ref.watch(spaceWeatherRevisionProvider);
     final DataEnvelope<KpForecast> envelope = await ref.watch(spaceWeatherRepositoryProvider).getKpForecast();
     final (AuroraReading? reading, AuroraUnavailableFailure? failure) = AuroraEligibility.evaluate(
       forecast: envelope.payload,
       instant: key.instant!,
-      place: observer.location,
+      place: place,
       fetchedAt: envelope.provenance?.fetchedAt,
     );
     if (reading != null) {
@@ -428,6 +430,24 @@ final Provider<CurrentInput<AuroraReading>> auroraInputStateProvider = Provider<
   if (retrying || (result.isLoading && !quiet)) return CurrentInput<AuroraReading>.pending(key);
   final CurrentInput<AuroraReading> settled = settledForKey(result, key);
   final AuroraReading? reading = settled.value;
+  final DateTime? fetchedAt = reading?.fetchedAt ?? settled.provenance?.fetchedAt;
+  if (fetchedAt != null) {
+    final DateTime now = ref.watch(observerClockProvider)().toUtc();
+    final Duration age = now.difference(fetchedAt);
+    if (age.isNegative || age >= CachedSpaceWeatherRepository.kpMaxAge) {
+      // A routine reload may retain an older result while its replacement is in flight.
+      return CurrentInput<AuroraReading>.failed(
+        key,
+        const AuroraUnavailableFailure(message: 'Space weather is not available right now.'),
+        availability: Availability.unavailable,
+      );
+    }
+    final Timer expiry = Timer(CachedSpaceWeatherRepository.kpMaxAge - age, () {
+      ref.invalidate(auroraInputResultProvider);
+      ref.invalidateSelf();
+    });
+    ref.onDispose(expiry.cancel);
+  }
   if (reading == null) return settled;
   final AuroraBlocker blocker = ref.watch(auroraViewingProvider).blocker;
   return CurrentInput<AuroraReading>.ready(key, reading.withBlocker(blocker),

@@ -24,7 +24,7 @@ In the Atmospherics sheet each readout follows its own keyed input. Humidity and
   ["badge", "badge", "Optional short pill at the end of the head (a compact Pill), such as Zone 3. Data and stale only, and the unavailable state when a placeholder is set."],
   ["placeholder", "placeholder: String?", "Optional opt-in for the unavailable state: the value slot draws this string (such as --) at the title step, the head badge stays and no detail, meter or bars are drawn. None by default: the word Unavailable and the detail."],
   ["bars", "bars", "Optional lit rating bars, 0 to 5, in place of the meter track. Data and stale only; wins over the meter."],
-  ["onInfo, infoLabel", "onInfo, infoLabel", "Optional info button: an info-circle glyph in place of the badge, with an invisible 55 square at the cell's top end as the hit area so the head keeps its height. Shown in every state except loading. infoLabel is its spoken name and is required with onInfo. The screen decides what it opens, usually a Dialog."],
+  ["onInfo, infoLabel", "onInfo, infoLabel", "Optional info button with a 55-square hit area at the top end of the cell. Tab focuses it, and Enter or Space opens the explanation. It appears in every state except loading. infoLabel gives the button its spoken name."],
   ["No icon prop", "icon", "Optional small Flutter mark beside the label."],
   ["AppReadoutGrid(children)", "AstrReadoutGrid(children); columnsFor(width, count)", "Responsive equal-width cells, top aligned."],
 ]} /></DocSection>
@@ -34,6 +34,7 @@ In the Atmospherics sheet each readout follows its own keyed input. Humidity and
   ["Label / value / detail", "label-sm / title / label-sm", "AstrText.labelSm, title", "Shared readouts"],
   ["Meter", "--spacing-f5; --track; --c-accent", "AstrSpace.f5; AstrRoles.track, accent", "Glow only on the lit track"],
   ["Head badge", "compact Pill: step -2 at its own leading, no vertical padding, --spacing-f5 across, stroke outside", "AstrPill(compact: true)", "Visibility readout, Zone N"],
+  ["Info action", "--spacing-f55, --c-muted, --c-text", "AstrPressable, AstrSize.touchTarget, AstrFocusRing", "Aurora source and forecast limits"],
   ["Placeholder value", ".app-title in the value slot", "AstrText.title", "AIR QUALITY and HAZE in the Atmospherics sheet (when unavailable)"],
   ["Rating bars", "--spacing-f5 high, --spacing-f5 gap; --c-accent lit, --track unlit", "AstrRatingBars(lit:)", "Visibility readout, five bars"],
 ]} /></DocSection>

@@ -82,6 +82,10 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
       _weatherTimer?.cancel();
     } else if (state == AppLifecycleState.resumed) {
       _startWeatherTimer();
+      // Recheck wall-clock deadlines even when the selected observer hour is fixed.
+      if (ref.exists(solarFluxInputProvider)) ref.invalidate(solarFluxInputProvider);
+      if (ref.exists(auroraInputResultProvider)) ref.invalidate(auroraInputResultProvider);
+      if (ref.exists(auroraInputStateProvider)) ref.invalidate(auroraInputStateProvider);
       _refreshWeather();
       // A resume tries a transport-failed input once at once.
       ref.read(inputRecoveryProvider).attemptNow();

@@ -62,14 +62,15 @@ class CachedSpaceWeatherRepository {
   /// Creates the cache over [inner] and the box [cacheBox]. [now] is injectable for a fixed clock.
   ///
   /// The box is read lazily and never throws into the caller: an unreadable or corrupt entry is read
-  /// as absent.
+  /// as absent. Without a box, the source is unavailable and both inputs use their ordinary fallbacks.
   CachedSpaceWeatherRepository({
     required ISpaceWeatherSource inner,
-    required Box<WeatherCacheEntry> cacheBox,
+    required Box<WeatherCacheEntry>? cacheBox,
     DateTime Function()? now,
   })  : _inner = inner,
         _cache = cacheBox,
-        _now = now ?? DateTime.now;
+        _now = now ?? DateTime.now,
+        persistenceFailed = cacheBox == null;
 
   /// How long after a successful flux fetch a refresh is due. A proposal for owner review (RESEARCH
   /// D-22): the 30 day mean moves slowly, so a day keeps it current without over-fetching.
@@ -104,7 +105,7 @@ class CachedSpaceWeatherRepository {
   static const String _globalIndex = 'global';
 
   final ISpaceWeatherSource _inner;
-  final Box<WeatherCacheEntry> _cache;
+  final Box<WeatherCacheEntry>? _cache;
   final DateTime Function() _now;
   final StreamController<void> _changes = StreamController<void>.broadcast();
   final Map<String, Future<DataEnvelope<SolarFlux30Day>>> _requests =
@@ -121,8 +122,8 @@ class CachedSpaceWeatherRepository {
   Future<void> _writes = Future<void>.value();
   bool _disposed = false;
 
-  /// True once any write to the box has failed.
-  bool persistenceFailed = false;
+  /// True when the box could not open or a write to it failed.
+  bool persistenceFailed;
 
   /// Emits after every successful refresh; the provider layer listens to re-read the cache.
   Stream<void> get changes => _changes.stream;
@@ -150,10 +151,13 @@ class CachedSpaceWeatherRepository {
 
   /// The cached 30 day series, only while it is within [fluxMaxAge]; null otherwise. This is what
   /// the flux input resolver receives as its live value, so an old value can never feed the model.
-  SolarFlux30Day? usableSolarFlux() {
+  SolarFlux30Day? usableSolarFlux() => usableSolarFluxEnvelope()?.payload;
+
+  /// The same usable series paired with the age metadata for its next expiry.
+  DataEnvelope<SolarFlux30Day>? usableSolarFluxEnvelope() {
     final _Stored? stored = _read();
     if (stored == null || !_isUsable(stored.fetchedAt)) return null;
-    return stored.series;
+    return _envelope(stored);
   }
 
   DataEnvelope<SolarFlux30Day> _envelope(_Stored stored) => DataEnvelope<SolarFlux30Day>(
@@ -178,7 +182,7 @@ class CachedSpaceWeatherRepository {
   _Stored? _read() {
     final WeatherCacheEntry? entry;
     try {
-      entry = _cache.get(fluxKey);
+      entry = _cache?.get(fluxKey);
     } on Object {
       // Unreadable storage: treat as not retained and reacquire.
       return null;
@@ -188,7 +192,7 @@ class CachedSpaceWeatherRepository {
       return _decode(entry.jsonData);
     } on Object {
       // A corrupt or other-schema entry is deleted on its own; the data is re-fetchable.
-      unawaited(_serial(() => _cache.delete(fluxKey)));
+      unawaited(_serial(() => _cache!.delete(fluxKey)));
       return null;
     }
   }
@@ -227,6 +231,11 @@ class CachedSpaceWeatherRepository {
   /// backoff. Callers share one in-flight request either way.
   Future<DataEnvelope<SolarFlux30Day>> refreshSolarFlux({bool explicit = false}) {
     if (_disposed) return Future<DataEnvelope<SolarFlux30Day>>.value(_expired);
+    if (_cache == null) {
+      return Future<DataEnvelope<SolarFlux30Day>>.value(
+        const DataEnvelope<SolarFlux30Day>.failed(FailureReason.persistenceFailure),
+      );
+    }
     final Future<DataEnvelope<SolarFlux30Day>>? inFlight = _requests[fluxKey];
     if (inFlight != null) return inFlight;
     final DateTime? retry = _retryAfter[fluxKey];
@@ -353,7 +362,7 @@ class CachedSpaceWeatherRepository {
 
   Future<void> _write(_Stored stored) {
     final DateTime fetchedAt = stored.fetchedAt ?? _now().toUtc();
-    return _cache.put(
+    return _cache!.put(
       fluxKey,
       WeatherCacheEntry(
         h3Index: _globalIndex,
@@ -440,7 +449,7 @@ class CachedSpaceWeatherRepository {
   _StoredKp? _readKp() {
     final WeatherCacheEntry? entry;
     try {
-      entry = _cache.get(kpKey);
+      entry = _cache?.get(kpKey);
     } on Object {
       // Unreadable storage: treat as not retained and reacquire.
       return null;
@@ -450,7 +459,7 @@ class CachedSpaceWeatherRepository {
       return _decodeKp(entry.jsonData);
     } on Object {
       // A corrupt or other-schema entry is deleted on its own; the data is re-fetchable.
-      unawaited(_serial(() => _cache.delete(kpKey)));
+      unawaited(_serial(() => _cache!.delete(kpKey)));
       return null;
     }
   }
@@ -487,6 +496,11 @@ class CachedSpaceWeatherRepository {
   /// in-flight request either way.
   Future<DataEnvelope<KpForecast>> refreshKpForecast({bool explicit = false}) {
     if (_disposed) return Future<DataEnvelope<KpForecast>>.value(_kpExpired);
+    if (_cache == null) {
+      return Future<DataEnvelope<KpForecast>>.value(
+        const DataEnvelope<KpForecast>.failed(FailureReason.persistenceFailure),
+      );
+    }
     final Future<DataEnvelope<KpForecast>>? inFlight = _kpRequests[kpKey];
     if (inFlight != null) return inFlight;
     final DateTime? retry = _retryAfter[kpKey];
@@ -591,7 +605,7 @@ class CachedSpaceWeatherRepository {
 
   Future<void> _writeKp(_StoredKp stored) {
     final DateTime fetchedAt = stored.fetchedAt ?? _now().toUtc();
-    return _cache.put(
+    return _cache!.put(
       kpKey,
       WeatherCacheEntry(
         h3Index: _globalIndex,
@@ -648,8 +662,10 @@ class CachedSpaceWeatherRepository {
     _retryAfter.clear();
     _failures.clear();
     _lastFailure.clear();
-    await _serial(() => _cache.delete(fluxKey));
-    await _serial(() => _cache.delete(kpKey));
+    final Box<WeatherCacheEntry>? cache = _cache;
+    if (cache == null) return;
+    await _serial(() => cache.delete(fluxKey));
+    await _serial(() => cache.delete(kpKey));
   }
 
   void _notify() {
