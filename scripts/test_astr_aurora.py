@@ -61,12 +61,10 @@ class AuroraModelTest(unittest.TestCase):
                 self.assertIs(aurora.eligible_dipole_latitude(case["phi"]), case["eligible"])
 
     def test_noaa_reference_points(self):
-        # Keep the missing-function RED an assertion on the NOAA behaviour.
-        k_need = getattr(aurora, "k_need", lambda _: None)
         for case in V["k_need"]["cases"]:
             if "noaa_level" in case:
                 with self.subTest(level=case["noaa_level"]):
-                    self.assertEqual(k_need(case["phi"]), case["expected"])
+                    self.assertEqual(aurora.k_need(case["phi"]), case["expected"])
 
     def test_thresholds_match_reference(self):
         need = REFERENCE["kNeed"]
