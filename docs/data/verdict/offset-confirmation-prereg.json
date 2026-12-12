@@ -1,0 +1,233 @@
+{
+  "aerosolAcquisition": {
+    "allowedHosts": [
+      "air-quality-api.open-meteo.com"
+    ],
+    "cache": "responses cached under a file named by the sha256 of the URL; the receipt records request, file, sha256, bytes and cached flag for each",
+    "caps": {
+      "countingRetries": true,
+      "httpRequests": 400,
+      "locationUnits": 600
+    },
+    "exclusionCodes": {
+      "aod-missing": "a response arrived but holds no value for the report's hour",
+      "request-failed": "no response for the report's grid-day key"
+    },
+    "forbidden": "the Cloudflare Worker, any Astr host and any other Open-Meteo host",
+    "hardStop": "if a cap would be passed or the run is aborted, stop: no loosened cap, no second run",
+    "host": "air-quality-api.open-meteo.com",
+    "oneRun": "one run only, refused once the receipt exists, including after an aborted run",
+    "onlyMissing": "only grid-day keys that are not already in the earlier acquisition cache are requested",
+    "path": "/v1/air-quality",
+    "planningEstimate": {
+      "locationUnits": 235,
+      "note": "informational, not a cap",
+      "requests": 83
+    },
+    "redirects": "refused",
+    "retry": "each failed request is retried at most once",
+    "scheme": "https",
+    "spacing": {
+      "minimumSeconds": 0.2,
+      "rule": "after every real request, at least the larger of 0.2 s and 0.15 s per location unit",
+      "secondsPerLocationUnit": 0.15
+    },
+    "urlForm": "the URL form of scripts/zone_ground/natural_inputs.py request_json: hourly aerosol_optical_depth, domains cams_global, timezone GMT, a 0.4 degree grid, one UTC day per request, at most 16 locations"
+  },
+  "changeNotes": [],
+  "createdOn": "2026-12-13",
+  "frozenConstants": {
+    "chartOffset": {
+      "derivation": "the mean of (chart value minus nelm_from_sqm of the measured SQM) over the same 1,887 gated frozen Set A rows",
+      "unit": "mag",
+      "use": "enters the error formula in scoredQuantity with the minus sign shown there",
+      "value": -0.21063229299089667
+    },
+    "fittedOn": "frozen Set A only (docs/data/verdict/verdict-inputs.csv, set A, limiting cause none or light). Never fitted on the holdout of this test or on any report of it.",
+    "gatedFrozenSetARows": 1887,
+    "rederivation": "The scorer and the acquisition script re-derive both constants from frozen Set A with scripts/verdict_bias_diagnostic.py fit_offsets and refuse to run if either differs from the digits above by more than 1e-12.",
+    "sqmOffset": {
+      "derivation": "the median of (model SQM minus measured SQM) over the 1,887 gated frozen Set A rows whose limiting cause is none or light",
+      "unit": "mag per square arcsecond",
+      "use": "subtracted from the model's predicted SQM before the SQM is converted to a limiting magnitude",
+      "value": 0.3104864043054718
+    }
+  },
+  "gate": {
+    "comparison": "no greater than 0.30 mag, made on the unrounded mean",
+    "interval": "the 95 percent cell-bootstrap interval is reported and does not change the verdict",
+    "notValidatedWhen": "the scored rows cover fewer than 20 distinct H3 cells or fewer than 3 distinct regions",
+    "outcomes": [
+      "pass",
+      "fail",
+      "not validated"
+    ],
+    "statistic": "the absolute value of the mean signed error over all scored rows",
+    "threshold": 0.3,
+    "thresholdSource": "gates.setA.maxAbsBias in docs/data/verdict/preregistration.json, unchanged"
+  },
+  "holdout": {
+    "expectedAerosolGridDayKeys": 250,
+    "expectedCells": 249,
+    "expectedCounts": {
+      "duplicate": 4,
+      "kept": 395,
+      "notClearWithMeterAndChart": 4634,
+      "position": 21,
+      "secondHalfRows": 5660,
+      "seenReadingOrCell": 393,
+      "sunOrMoon": 213
+    },
+    "expectedKeysAlreadyCached": 15,
+    "expectedKeysMissing": 235,
+    "expectedPreviouslyViewedMatched": 35,
+    "expectedRegions": 7,
+    "expectedRows": 395,
+    "previouslyViewedNote": "35 of the 395 reports already had a CAMS aerosol value in the earlier acquisition cache, so their end-to-end error had been viewed.",
+    "rowIdsRule": "sha256 of the holdout reading ids sorted ascending, each followed by a newline",
+    "rowIdsSha256": "c4b6df12bebe2c64a21ff56de81c262480e701dd37235d5755678bcf844671f5",
+    "ruleSource": "scripts/verdict_bias_diagnostic.py build_holdout applies these rules in this order; this test imports it and does not copy it",
+    "rules": [
+      "1. Keep reports whose UTC date is 2025-07-01 or later.",
+      "2. Keep reports with a clear sky, an SQM reading between 14 and 23 and a chart value; the rest are counted as notClearWithMeterAndChart.",
+      "3. Keep reports with a valid position that is not 0,0; the rest are counted as position.",
+      "4. Keep reports with the Sun altitude at or below -18.5 degrees and the Moon altitude at or below -1 degree; the rest are counted as sunOrMoon.",
+      "5. Remove an exact duplicate by instant, position, SQM and chart value, keeping the first; counted as duplicate.",
+      "6. Remove readings and H3 resolution-8 cells already in docs/data/verdict/verdict-inputs.csv; counted as seenReadingOrCell.",
+      "7. Remove reports whose cell the live release cannot resolve; counted by the release's own reason (none occur in the planned selection).",
+      "8. Remove reports with no trailing 30-day solar flux; counted as noFlux (none occur in the planned selection)."
+    ],
+    "source": "GaN2025.csv"
+  },
+  "inputs": {
+    "earlierAcquisitionReceipts": {
+      "path": "docs/data/verdict/acquisition-receipts.json",
+      "sha256": "be78a7c6d58b28ee851b094517071f59e2783770a633e06f6465c1cfa18bc0dd"
+    },
+    "frozenInputs": {
+      "path": "docs/data/verdict/verdict-inputs.csv",
+      "sha256": "87278534a9d216cdc7ddafb6242163849dcc813e3f8483da5d4f766cc05334b4"
+    },
+    "modelUnderTest": {
+      "adoptedNaturalTerms": [
+        "airglow"
+      ],
+      "constants": {
+        "NATURAL_ENABLE_AIRGLOW": true,
+        "NATURAL_ENABLE_STARLIGHT": false,
+        "NATURAL_ENABLE_ZODIACAL": false
+      },
+      "files": [
+        {
+          "path": "scripts/astr_sky.py",
+          "sha256": "3da19d3aa8519bf46cc91f2f21b04be6a8c66a332617f7a0d1dd5640d8c5c926"
+        },
+        {
+          "path": "scripts/astr_zone.py",
+          "sha256": "3893d3fb1b5d5ee5a64fa6ce1963fdcdb2841822fa08df26e5b92faec365ca94"
+        },
+        {
+          "path": "test/fixtures/astr_sky_model.vectors.json",
+          "sha256": "59a3b391081abbaffe726917a755d92d82295e4ae127bcfe85d976a5e7c577b1"
+        },
+        {
+          "path": "docs/data/natural/natural-term-decisions.json",
+          "sha256": "4525bc7572949a008273cca0f1f7b19af1e830494d651f9c416dad5ebf06ca3e"
+        }
+      ],
+      "rule": "verdict_check refuses to run unless every recorded sha256 still matches (verify_model_unchanged)."
+    },
+    "rawFile": {
+      "path": "data/zones/ground/raw/GaN2025.csv",
+      "sha256": "d3def5b7c88ba5e7766ba2327c78fe4fdc830a70cd3c71af821639efef93b2af"
+    },
+    "regions": {
+      "path": "docs/data/zones/regions.json",
+      "sha256": "7375d0b7fd4936b5bab514b919b69aff17036c0e240217270cfe6f68dd61d774"
+    },
+    "ruleSource": {
+      "path": "scripts/verdict_bias_diagnostic.py",
+      "sha256": "f397e0925b9535ef073884521b1ddfb99e306dd4a393d9a6794d2808ad25219a"
+    }
+  },
+  "limits": [
+    "Partial prior exposure: the SQM and chart parts on all 395 reports and the end-to-end result on 35 of them were seen before the design was frozen.",
+    "The matched n per band and per region may be small; slices below the not-validated rule are labelled and not scored as a pass or a fail.",
+    "The held-out set comes from the same observer population and the same release as the frozen set.",
+    "No claim is made about future reports or about every city.",
+    "The offsets are a calibration, not a physical explanation.",
+    "The 2025 error is larger than the 2023 to 2024 error, so drift may continue.",
+    "The aerosol is an archive of forecasts, not a reanalysis.",
+    "The chart value is an integer chosen by an observer."
+  ],
+  "notValidatedRule": {
+    "cell": "an H3 resolution-8 cell",
+    "effect": "a not-validated slice is reported with its counts and its label and is not scored as a pass or a fail",
+    "label": "not validated",
+    "minCells": 20,
+    "minRegions": 3,
+    "regionSlice": "a region slice is not validated below 20 cells; the 3-regions criterion does not apply to a single region, because one region is always fewer than three",
+    "regions": "the seven regions of docs/data/zones/regions.json, assigned by its rectangle rules from the report's coordinates",
+    "zoneBandAndOverall": "a zone-band slice and the overall set are not validated below 20 cells or below 3 regions"
+  },
+  "priorExposure": {
+    "statement": "Partial prior exposure. While the offsets were being explored, the SQM and chart parts on all 395 reports were viewed (predicted SQM bias +0.586 before and +0.276 with the offset; chart given meter -0.269 before and -0.058 with the offset), the end-to-end result on the 35 aerosol-matched reports was viewed (-0.883 before and -0.473 with both offsets), and so were the counts of reports, cells and regions per zone band. Nothing else about these reports was viewed. This is a confirmatory test with partial prior exposure, weaker than an untouched set. The offsets were fitted on frozen Set A only."
+  },
+  "purpose": "A confirmatory out-of-sample test of two frozen offsets of the verdict model, made on the 395 July to December 2025 Globe at Night reports of the diagnostic holdout. The design, the constants, the rows and the 0.30 mag gate are fixed in this file, committed alone before any missing aerosol value is fetched. The gate is then scored once and published as measured. No production correction is made or implied.",
+  "relatedDesign": {
+    "path": "docs/data/verdict/preregistration.json",
+    "sha256": "40e85fd2483e9e3f4fbe9262252038ec15700ffce120ae0dee947cbf850d94ac",
+    "statement": "That design is unchanged. This file adds to it and replaces none of it. The 0.30 mag threshold is the gates.setA.maxAbsBias of that design, copied and not loosened."
+  },
+  "reporting": {
+    "bandStatement": "for every validated band, a plain statement whether its absolute mean exceeds 0.30 mag; a description, not a second gate",
+    "descriptiveExtras": [
+      "the same matched rows with neither offset applied",
+      "the matched rows excluding those whose aerosol came from the earlier cache, because their end-to-end error had already been viewed"
+    ],
+    "exclusions": "counted by reason in two stages: the fixed holdout selection counts, then aod-missing and request-failed",
+    "extrasStatus": "descriptive only, declared in advance; neither is a gate",
+    "order": "the report docs/offset_confirmation.md is written only after the results file is committed",
+    "provenance": "the preregistration commit hash is recorded in the results file",
+    "slices": "overall; zone bands 1-3, 4-6 and 7-9 (the live release zone); and every region id of docs/data/zones/regions.json, with n zero shown"
+  },
+  "rules": [
+    "A failure of the gate is published as measured.",
+    "The constants are not retuned on this set and the set is not re-scored with changed constants.",
+    "The scorer runs once and refuses a second run.",
+    "A corrected re-run after a defect is labelled post-hoc and published beside the original, never over it.",
+    "No wording in the report softens a failure."
+  ],
+  "scoredQuantity": {
+    "formula": "error = chart - nelm_from_sqm(predicted_sqm - sqm_offset) + aerosol_loss_mag(aod) - chart_offset",
+    "functions": "nelm_from_sqm is scripts/astr_zone.py nelm_from_sqm and aerosol_loss_mag is scripts/astr_sky.py aerosol_loss_mag, both hashed in inputs.modelUnderTest",
+    "perReport": "one error per scored report",
+    "predictedSqm": "the live release ratio of the report's H3 cell through astr_sky.sqm_effective with the airglow-only natural term and the trailing 30-day solar flux, exactly as the diagnostic computes it",
+    "scoredRows": "exactly the holdout reports that have a matched CAMS aerosol value for their UTC hour; a report without one is excluded and never defaulted",
+    "sign": "positive when the observer's chart value is above the model's prediction",
+    "unit": "mag"
+  },
+  "statistics": {
+    "bootstrap": {
+      "cellIndex": "floor(random() times the cell count)",
+      "cellOrder": "the slice's cells in ascending order of their H3 index string",
+      "generator": "random.Random seeded 20261213, created afresh for every slice",
+      "interval": "the sorted replicate means at indexes floor(0.025 times 10000) and floor(0.975 times 10000)",
+      "method": "resample the slice's cells with replacement, keeping every scored row of a drawn cell",
+      "replicateStatistic": "the mean signed error of the resampled rows",
+      "replicates": 10000,
+      "unit": "H3 resolution-8 cell"
+    },
+    "perSlice": [
+      "n",
+      "cells",
+      "regions",
+      "mean signed error",
+      "95 percent cell-bootstrap interval",
+      "RMSE",
+      "share of rows with absolute error no greater than 1.0 mag"
+    ]
+  },
+  "supersedes": null,
+  "version": 1
+}
