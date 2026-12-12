@@ -533,6 +533,16 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
   auroral activity; this is not modelled.
 - **Unverified assumptions.** The S10(V) zero point 27.78 and the reference-ensemble definition (§2) belong to the
   evidence step and are **unverified**; no shipped result depends on the zero point.
+- **What the end-to-end check could not resolve (Phase 14.1).** It could not validate aurora, and it could not
+  resolve natural-term effects below about 0.3 mag of limiting magnitude, so the airglow term is supported by the
+  references and the non-worsening result and not measured. Its Set A absolute-bias gate failed (0.491 mag against at
+  most 0.30): the model predicts fainter limiting magnitudes than observers report, most in zone band 7 to 9. Its
+  inputs are archived forecasts (cloud, and CAMS aerosol through Open-Meteo's archive of forecasts), the Globe at
+  Night chart number is an integer taken as a limiting magnitude of that number (RESEARCH A10, an assumption), and
+  observers vary (SD 0.289 from integer rounding alone). Cloud and the Moon are tested only on Set B, which has no
+  gate and agrees far less well; the reason was not isolated. The validation run used the Open-Meteo non-commercial
+  free tier for research. The app's own use of that tier in a store release is a pre-existing licensing question for
+  the owner (RESEARCH OQ10), flagged here and not solved. See `docs/verdict_validation.md`.
 - **Legacy readouts.** The forecast rating (`ForecastLogic.calculateStarRating`) and the Atmospherics DARKNESS value
   use the legacy qualitative service and do not receive the natural term until Phase 19. No legacy code is changed in
   Phase 14.1.
@@ -553,7 +563,14 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
    by the cited references (Patat 2008, Noll 2012), by the regression vectors shared by the three implementations, and
    by a non-worsening test in the end-to-end check of the whole sky model, which compares the verdict with and without
    the natural term against Astr's ground readings and requires that the term does not make the agreement worse
-   (D-28). **Not done**; the end-to-end check is a later plan of this phase and fills this item.
+   (D-28). **Done (Phase 14.1), with one failed gate.** The preregistered end-to-end check
+   (`docs/verdict_validation.md`, preregistration commit `df9fb5aef09664f7e467614828c3be11f90a7849`) ran the model
+   against 1,893 Set A and 1,555 Set B Globe at Night reports. On Set A (cause none or light, n 1,887) the share
+   within 1.0 mag is 0.827 (gate: at least 0.80, **passed**) and the absolute bias is 0.491 mag (gate: at most 0.30,
+   **FAILED**, published as a measured limit and not changed). The paired comparison with and without the natural term
+   passed (RMSE difference -0.0121 mag, failure margin 0.0972), so no term was switched off. Set B is reported only
+   and agrees far less well. The check shows agreement and scatter, not the accuracy of any single night, and cannot
+   validate aurora. The inputs are archived forecasts, not observed weather.
 
 **Evidence in hand for the aerosol model (Phase 13).**
 
@@ -581,8 +598,10 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
 - **Regression vectors.** `natural_constants`, `natural_airglow`, `natural_hours` and `natural_why`, shared by
   Python, Dart and the website's TypeScript port. They show the implementations agree, not that the model matches the
   sky.
-- **Not done:** any comparison with measured sky data for the natural term, and a check of `γ`, `F_REF` or the
-  0.13 mag resolution against an independent measurement.
+- **End-to-end check (plan 14.1-17, published in `docs/verdict_validation.md`).** The verdict with the natural term
+  is no worse than without it on Astr's ground readings. That is non-worsening only: it does not show the term is
+  right.
+- **Not done:** a check of `γ`, `F_REF` or the 0.13 mag resolution against an independent measurement.
 
 ## 15. Changelog
 
@@ -601,7 +620,10 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
   readout stay on the legacy service until Phase 19. The verdict key model string is `sky-verdict-5`. **Documentation
   correction:** the 1.1 entry names `sky-verdict-3`, but the key in the code at that time was `sky-verdict-4`
   (`lib/features/dashboard/presentation/providers/sky_verdict_provider.dart`); 1.1 is left as written and this entry
-  records the right history.
+  records the right history. **End-to-end result (plan 14.1-17, no model change):** the preregistered check against
+  Globe at Night passed the within-1.0-mag gate (0.827) and both paired comparisons (-0.0121 mag), failed the Set A
+  absolute-bias gate (0.491 mag against at most 0.30, published as a measured limit), and switched no term off;
+  see `docs/verdict_validation.md`.
 
 - **1.1 (2026-12-08):** Aerosol model (§5). AOD at 550 nm from the CAMS forecast enters moonlight through the real
   `k_V` and the stars through a limiting-magnitude loss of `1.0857 max(AOD - 0.05, 0)`; `SQM_eff` is never dimmed;
