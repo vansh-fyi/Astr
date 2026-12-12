@@ -48,7 +48,9 @@ KP_BIN_SECONDS = 10800        # NOAA 3-hour UTC bins
 
 
 def dipole_latitude_deg(lat, lon):
-    """Centred-dipole geomagnetic latitude in degrees of a place given in geographic degrees. Not rounded."""
+    """Centred-dipole geomagnetic latitude in degrees, or NaN for invalid coordinates."""
+    if not -90 <= lat <= 90 or not math.isfinite(lon):
+        return math.nan
     p = math.radians(POLE_LAT_DEG)
     s = (math.sin(math.radians(lat)) * math.sin(p)
          + math.cos(math.radians(lat)) * math.cos(p) * math.cos(math.radians(lon - POLE_LON_DEG)))
@@ -95,20 +97,16 @@ def chance_level(kp, phi):
     return _level_for_margin(kp - threshold)
 
 
-def _in_range(value, low, high):
-    return value is not None and low <= value <= high
-
-
 def blocker(sun_altitude_deg=None, cloud_fraction=None, moon_altitude_deg=None, moon_illumination=None, zone=None):
     """Return the first applicable viewing note. Unusable inputs contribute no note."""
-    if _in_range(sun_altitude_deg, -90, 90) and sun_altitude_deg > BLOCKER_DAYLIGHT_SUN_ALTITUDE_DEG:
+    if sun_altitude_deg is not None and BLOCKER_DAYLIGHT_SUN_ALTITUDE_DEG < sun_altitude_deg <= 90:
         return "daylight"
-    if _in_range(cloud_fraction, 0, 1) and cloud_fraction > BLOCKER_CLOUD_MAX_FRACTION:
+    if cloud_fraction is not None and BLOCKER_CLOUD_MAX_FRACTION < cloud_fraction <= 1:
         return "cloud"
-    if (_in_range(moon_altitude_deg, -90, 90) and moon_altitude_deg > BLOCKER_MOON_MIN_ALTITUDE_DEG
-            and _in_range(moon_illumination, BLOCKER_MOON_MIN_ILLUMINATION, 1)):
+    if (moon_altitude_deg is not None and BLOCKER_MOON_MIN_ALTITUDE_DEG < moon_altitude_deg <= 90
+            and moon_illumination is not None and BLOCKER_MOON_MIN_ILLUMINATION <= moon_illumination <= 1):
         return "moon"
-    if _in_range(zone, BLOCKER_ZONE_MIN, 9) and zone % 1 == 0:
+    if zone is not None and BLOCKER_ZONE_MIN <= zone <= 9 and zone % 1 == 0:
         return "zone"
     return "none"
 
@@ -116,7 +114,7 @@ def blocker(sun_altitude_deg=None, cloud_fraction=None, moon_altitude_deg=None, 
 def assess(kp, lat, lon, sun_altitude_deg=None, cloud_fraction=None, moon_altitude_deg=None, moon_illumination=None,
            zone=None):
     """Assess an eligible place using one Kp bin and optional, separate viewing conditions."""
-    if not -90 <= lat <= 90 or not math.isfinite(lon) or not 0 <= kp <= 9:
+    if not 0 <= kp <= 9:
         return None
     phi = dipole_latitude_deg(lat, lon)
     if not eligible_dipole_latitude(phi):

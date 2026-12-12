@@ -15,8 +15,7 @@ void main() {
       (table(name)['cases'] as List<dynamic>).cast<Map<String, dynamic>>();
   double number(Object? value) =>
       value is String ? double.parse(value) : (value! as num).toDouble();
-  double? optionalNumber(Object? value) =>
-      value == null ? null : number(value);
+  double? optionalNumber(Object? value) => value == null ? null : number(value);
 
   test('IGRF-14 dipole constants and eligibility threshold', () {
     final Map<String, double> constants = <String, double>{
@@ -70,8 +69,11 @@ void main() {
     final double tolerance = number(table('k_need')['tolerance']);
     for (final Map<String, dynamic> c in cases('k_need')) {
       final double? actual = AstrAuroraModel.kNeed(number(c['phi']));
-      expect(actual,
-          c['expected'] == null ? isNull : closeTo(number(c['expected']), tolerance),
+      expect(
+          actual,
+          c['expected'] == null
+              ? isNull
+              : closeTo(number(c['expected']), tolerance),
           reason: 'latitude ${c['phi']}');
     }
   });
@@ -137,9 +139,8 @@ void main() {
 
   test('bin starts are in UTC even across local half-hour offsets', () {
     for (final Map<String, dynamic> c in cases('kp_bin')) {
-      final int epoch = DateTime.parse(c['instant'] as String)
-              .millisecondsSinceEpoch ~/
-          1000;
+      final int epoch =
+          DateTime.parse(c['instant'] as String).millisecondsSinceEpoch ~/ 1000;
       expect(epoch, c['epoch']);
       expect(AstrAuroraModel.kpBinStartEpoch(epoch), c['expected'],
           reason: c['name'] as String);
