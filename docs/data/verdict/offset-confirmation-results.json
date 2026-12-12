@@ -1,0 +1,234 @@
+{
+  "aerosol": {
+    "excluded": 0,
+    "excludedByReason": {},
+    "excludedReadingIds": {},
+    "httpRequests": 83,
+    "locationUnits": 235,
+    "matched": 395,
+    "matchedBySource": {
+      "cache": 35,
+      "fetched": 360
+    }
+  },
+  "bands": {
+    "1-3": {
+      "cells": 86,
+      "ciHigh": -0.114603,
+      "ciLow": -0.417245,
+      "exceeds030": false,
+      "mean": -0.251192,
+      "n": 105,
+      "notValidated": false,
+      "notValidatedReason": null,
+      "regions": 5,
+      "rmse": 0.827137,
+      "within1": 0.914286
+    },
+    "4-6": {
+      "cells": 90,
+      "ciHigh": -0.0111141,
+      "ciLow": -0.194419,
+      "exceeds030": false,
+      "mean": -0.107113,
+      "n": 177,
+      "notValidated": false,
+      "notValidatedReason": null,
+      "regions": 4,
+      "rmse": 0.548662,
+      "within1": 0.966102
+    },
+    "7-9": {
+      "cells": 73,
+      "ciHigh": -0.125814,
+      "ciLow": -0.494177,
+      "exceeds030": true,
+      "mean": -0.30126,
+      "n": 113,
+      "notValidated": false,
+      "notValidatedReason": null,
+      "regions": 6,
+      "rmse": 0.938315,
+      "within1": 0.814159
+    }
+  },
+  "constants": {
+    "chartOffset": -0.210632,
+    "source": "the preregistered values, re-derived from frozen Set A and asserted equal",
+    "sqmOffset": 0.310486
+  },
+  "gate": {
+    "cells": 249,
+    "meanSigned": -0.200953,
+    "regions": 7,
+    "scoredRows": 395,
+    "statistic": "the absolute value of the mean signed error over all scored rows",
+    "threshold": 0.3,
+    "value": 0.200953,
+    "verdict": "pass"
+  },
+  "holdout": {
+    "cells": 249,
+    "counts": {
+      "duplicate": 4,
+      "kept": 395,
+      "notClearWithMeterAndChart": 4634,
+      "position": 21,
+      "secondHalfRows": 5660,
+      "seenReadingOrCell": 393,
+      "sunOrMoon": 213
+    },
+    "regions": 7,
+    "rowIdsSha256": "c4b6df12bebe2c64a21ff56de81c262480e701dd37235d5755678bcf844671f5",
+    "rows": 395
+  },
+  "overall": {
+    "cells": 249,
+    "ciHigh": -0.123908,
+    "ciLow": -0.280329,
+    "exceeds030": null,
+    "mean": -0.200953,
+    "n": 395,
+    "notValidated": false,
+    "notValidatedReason": null,
+    "regions": 7,
+    "rmse": 0.754074,
+    "within1": 0.908861
+  },
+  "provenance": {
+    "aerosolReceiptCommit": "9ec20506986415e55610d05cebd0ea6744a5121a",
+    "aerosolReceiptSha256": "b8d9a89d2d562ab09d4503b3ef85dba227f5b36a4d158b4fc1a7d2f686706f1a",
+    "diagnosticScriptSha256": "f397e0925b9535ef073884521b1ddfb99e306dd4a393d9a6794d2808ad25219a",
+    "ground2025Sha256": "d3def5b7c88ba5e7766ba2327c78fe4fdc830a70cd3c71af821639efef93b2af",
+    "inputsScriptCommit": "159ae8b5f7605ea4f9577503820d7dd9b0b490a9",
+    "inputsScriptSha256": "3ec799d2ecaa3a494c521ff06da0286e04fdcecf32bc5cfda0a324eb37e8b35f",
+    "preregistrationCommit": "c9008504fbc001ba3e1cdeef516eec507c1a4139",
+    "preregistrationFile": "docs/data/verdict/offset-confirmation-prereg.json",
+    "preregistrationSha256": "a0effd9ae75c0a57c1c163d2ba1220507db363c708ae1dc1ab4fb2b61a823f91",
+    "regionsSha256": "7375d0b7fd4936b5bab514b919b69aff17036c0e240217270cfe6f68dd61d774",
+    "scorerCommit": "165119132eca23f440356d33ce22ff744133776f",
+    "scorerSha256": "13b766ff51613acdd39095bf3489d8728484ac15373d138dde608a2c0304cc60"
+  },
+  "reference": {
+    "excludingPreviouslyViewed": {
+      "cells": 222,
+      "ciHigh": -0.0942607,
+      "ciLow": -0.256107,
+      "exceeds030": null,
+      "mean": -0.174513,
+      "n": 360,
+      "notValidated": false,
+      "notValidatedReason": null,
+      "regions": 6,
+      "rmse": 0.735738,
+      "within1": 0.913889
+    },
+    "noOffsets": {
+      "cells": 249,
+      "ciHigh": -0.539503,
+      "ciLow": -0.69655,
+      "exceeds030": null,
+      "mean": -0.617071,
+      "n": 395,
+      "notValidated": false,
+      "notValidatedReason": null,
+      "regions": 7,
+      "rmse": 0.954282,
+      "within1": 0.802532
+    },
+    "note": "descriptive extras declared in the preregistration; neither is a gate"
+  },
+  "regions": {
+    "africa-and-middle-east": {
+      "cells": 3,
+      "ciHigh": 2.48616,
+      "ciLow": -0.622798,
+      "exceeds030": null,
+      "mean": 1.1566,
+      "n": 3,
+      "notValidated": true,
+      "notValidatedReason": "3 cells, fewer than 20",
+      "regions": 1,
+      "rmse": 1.74637,
+      "within1": 0.333333
+    },
+    "east-asia": {
+      "cells": 6,
+      "ciHigh": 0.553364,
+      "ciLow": -0.451452,
+      "exceeds030": null,
+      "mean": 0.038523,
+      "n": 6,
+      "notValidated": true,
+      "notValidatedReason": "6 cells, fewer than 20",
+      "regions": 1,
+      "rmse": 0.637045,
+      "within1": 0.833333
+    },
+    "europe": {
+      "cells": 25,
+      "ciHigh": 0.124815,
+      "ciLow": -0.108905,
+      "exceeds030": null,
+      "mean": 0.00113552,
+      "n": 33,
+      "notValidated": false,
+      "notValidatedReason": null,
+      "regions": 1,
+      "rmse": 0.313347,
+      "within1": 1.0
+    },
+    "latin-america": {
+      "cells": 6,
+      "ciHigh": 0.0325518,
+      "ciLow": -2.22868,
+      "exceeds030": null,
+      "mean": -0.739178,
+      "n": 7,
+      "notValidated": true,
+      "notValidatedReason": "6 cells, fewer than 20",
+      "regions": 1,
+      "rmse": 1.66455,
+      "within1": 0.857143
+    },
+    "north-america": {
+      "cells": 192,
+      "ciHigh": -0.139131,
+      "ciLow": -0.308784,
+      "exceeds030": null,
+      "mean": -0.222044,
+      "n": 327,
+      "notValidated": false,
+      "notValidatedReason": null,
+      "regions": 1,
+      "rmse": 0.755004,
+      "within1": 0.908257
+    },
+    "oceania": {
+      "cells": 16,
+      "ciHigh": -0.155621,
+      "ciLow": -0.495871,
+      "exceeds030": null,
+      "mean": -0.302146,
+      "n": 18,
+      "notValidated": true,
+      "notValidatedReason": "16 cells, fewer than 20",
+      "regions": 1,
+      "rmse": 0.470007,
+      "within1": 0.888889
+    },
+    "south-and-southeast-asia": {
+      "cells": 1,
+      "ciHigh": 0.106406,
+      "ciLow": 0.106406,
+      "exceeds030": null,
+      "mean": 0.106406,
+      "n": 1,
+      "notValidated": true,
+      "notValidatedReason": "1 cells, fewer than 20",
+      "regions": 1,
+      "rmse": 0.106406,
+      "within1": 1.0
+    }
+  }
+}
