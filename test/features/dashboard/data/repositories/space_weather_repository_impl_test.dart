@@ -48,7 +48,11 @@ void main() {
 
   ISpaceWeatherSource returning(Object? body, {int status = 200}) => sut(
       (RequestOptions o, RequestInterceptorHandler h) =>
-          h.resolve(Response<dynamic>(requestOptions: o, statusCode: status, data: jsonEncode(body))));
+          h.resolve(Response<dynamic>(
+            requestOptions: o,
+            statusCode: status,
+            data: ResponseBody.fromString(jsonEncode(body), status),
+          )));
 
   ISpaceWeatherSource failingWith(DioExceptionType type, {int? status, Object? body}) =>
       sut((RequestOptions o, RequestInterceptorHandler h) {

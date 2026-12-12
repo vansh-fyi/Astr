@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
@@ -32,7 +33,7 @@ class NoaaSpaceWeatherService {
   /// The planetary Kp product path under [ApiConfig.spaceWeatherBaseUrl].
   static const String kpPath = '/products/noaa-planetary-k-index-forecast.json';
 
-  /// Largest body accepted, in bytes, checked before the body is decoded. The real file is about
+  /// Largest body accepted, in bytes, enforced as the response is read. The real file is about
   /// 1.4 KB. A proposal (reversible: this one constant).
   static const int maxBytes = 65536;
 
@@ -157,32 +158,45 @@ class NoaaSpaceWeatherService {
   }
 
   Future<List<dynamic>> _getRows(String path, {bool kp = false}) async {
-    final Response<dynamic> response = await _dio.get<dynamic>(
-      '${ApiConfig.spaceWeatherBaseUrl}$path',
-      options: Options(
-        responseType: ResponseType.plain,
-        receiveTimeout: _timeout,
-        sendTimeout: _timeout,
-        followRedirects: kp ? false : null,
-        validateStatus: kp ? (_) => true : null,
-      ),
-    );
-    if (response.statusCode != 200 && kp) {
-      throw NoaaSpaceWeatherStatusException(response.statusCode);
+    final CancelToken request = CancelToken();
+    try {
+      final Response<dynamic> response = await _dio.get<dynamic>(
+        '${ApiConfig.spaceWeatherBaseUrl}$path',
+        cancelToken: request,
+        options: Options(
+          responseType: ResponseType.stream,
+          receiveTimeout: _timeout,
+          sendTimeout: _timeout,
+          followRedirects: kp ? false : null,
+          validateStatus: kp ? (_) => true : null,
+        ),
+      );
+      if (response.statusCode != 200 && kp) {
+        throw NoaaSpaceWeatherStatusException(response.statusCode);
+      }
+      final Object? body = response.data;
+      if (response.statusCode != 200 || body is! ResponseBody) {
+        throw const FormatException('Invalid space-weather response');
+      }
+      final BytesBuilder bytes = BytesBuilder(copy: false);
+      await for (final Uint8List chunk in body.stream) {
+        if (chunk.length > maxBytes - bytes.length) {
+          request.cancel();
+          throw const FormatException('Space-weather response is too large');
+        }
+        bytes.add(chunk);
+      }
+      final Object? decoded = jsonDecode(utf8.decode(bytes.takeBytes()));
+      if (decoded is! List<dynamic>) {
+        throw const FormatException('Space-weather response is not an array');
+      }
+      return decoded;
+    } on Object {
+      // Dio also uses this token to cancel the upstream stream on a bad
+      // status or transport failure, before any further body is buffered.
+      if (!request.isCancelled) request.cancel();
+      rethrow;
     }
-    final Object? body = response.data;
-    if (response.statusCode != 200 || body is! String) {
-      throw const FormatException('Invalid space-weather response');
-    }
-    // Size first, in bytes: a character count undercounts multi-byte text.
-    if (body.length > maxBytes || utf8.encode(body).length > maxBytes) {
-      throw const FormatException('Space-weather response is too large');
-    }
-    final Object? decoded = jsonDecode(body);
-    if (decoded is! List<dynamic>) {
-      throw const FormatException('Space-weather response is not an array');
-    }
-    return decoded;
   }
 
   /// A naive UTC stamp as a UTC [DateTime]. Rejects a zone designator, a fraction, a non-string and

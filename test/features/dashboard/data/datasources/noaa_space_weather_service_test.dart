@@ -1,11 +1,13 @@
 // Tests NoaaSpaceWeatherService: the request contract and the strict validation of the untrusted
-// third-party 10.7 cm flux response (NSKY-03, T-14.1-07). Offline: the Dio resolves recorded-shape
+// third-party 10.7 cm flux response (NSKY-03, T-14.1-07). Offline: Dio resolves recorded-shape
 // fixtures through an interceptor, no live call is made and the project Worker is never contacted.
 //
 // test/fixtures/space_weather/flux_30_day_ok.json is one GET of
 // https://services.swpc.noaa.gov/products/10cm-flux-30-day.json recorded verbatim on 2026-12-12.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:astr/core/config/api_config.dart';
 import 'package:astr/features/dashboard/data/datasources/noaa_space_weather_service.dart';
@@ -26,7 +28,7 @@ void main() {
     return (all[key] as Map<String, dynamic>)['body'];
   }
 
-  /// Runs the service against [body] sent as the plain text of a response with [status].
+  /// Runs the service against [body] carried by a response with [status].
   Future<Map<String, dynamic>> parseText(
     Object? body, {
     int status = 200,
@@ -38,7 +40,11 @@ void main() {
     addTearDown(dio.close);
     dio.interceptors.add(InterceptorsWrapper(onRequest: (RequestOptions o, RequestInterceptorHandler h) {
       inspect?.call(o);
-      h.resolve(Response<dynamic>(requestOptions: o, statusCode: status, data: body));
+      h.resolve(Response<dynamic>(
+        requestOptions: o,
+        statusCode: status,
+        data: body is String ? ResponseBody.fromString(body, status) : body,
+      ));
     }));
     final NoaaSpaceWeatherService service = NoaaSpaceWeatherService(dio, now: () => now ?? clock);
     return kp ? service.getKpForecast() : service.getSolarFlux30Day();
@@ -141,6 +147,24 @@ void main() {
       expect((await parseText(padded))['flux'] as List<double>, hasLength(30));
     });
 
+    test('streaming past the cumulative byte cap cancels without waiting for the body to end', () async {
+      final Completer<void> stoppedReading = Completer<void>();
+      final StreamController<Uint8List> body =
+          StreamController<Uint8List>(onCancel: stoppedReading.complete);
+      addTearDown(body.close);
+      body.add(Uint8List(NoaaSpaceWeatherService.maxBytes));
+      body.add(Uint8List(1));
+      late RequestOptions seen;
+
+      await expectLater(
+        parseText(ResponseBody(body.stream, 200), inspect: (RequestOptions o) => seen = o)
+            .timeout(const Duration(seconds: 2)),
+        throwsA(isA<FormatException>().having((FormatException e) => e.message, 'message', contains('too large'))),
+      );
+      expect(seen.cancelToken?.isCancelled, isTrue);
+      await stoppedReading.future;
+    });
+
     test('a multi-byte body is measured in bytes, not characters', () async {
       final String padded = '${jsonEncode(good())}${'é' * 33000}';
       expect(padded.length, lessThan(NoaaSpaceWeatherService.maxBytes));
@@ -155,7 +179,7 @@ void main() {
       await expectLater(parseText('<html>maintenance</html>'), throwsFormatException);
     });
 
-    test('a response that is not plain text is rejected', () async {
+    test('a response without a byte stream is rejected', () async {
       final Dio dio = Dio();
       addTearDown(dio.close);
       dio.interceptors.add(InterceptorsWrapper(onRequest: (RequestOptions o, RequestInterceptorHandler h) {
@@ -181,7 +205,7 @@ void main() {
       expect(seen.method, 'GET');
       expect(seen.receiveTimeout, const Duration(seconds: 10));
       expect(seen.sendTimeout, const Duration(seconds: 10));
-      expect(seen.responseType, ResponseType.plain);
+      expect(seen.responseType, ResponseType.stream);
     });
 
     test('the base URL is the direct NOAA host and does not go through the proxy', () {
@@ -232,7 +256,7 @@ void main() {
       expect(seen.method, 'GET');
       expect(seen.receiveTimeout, const Duration(seconds: 10));
       expect(seen.sendTimeout, const Duration(seconds: 10));
-      expect(seen.responseType, ResponseType.plain);
+      expect(seen.responseType, ResponseType.stream);
       expect(seen.followRedirects, isFalse);
     });
 
@@ -303,7 +327,7 @@ void main() {
       });
     }
 
-    test('rejects a non-200 status and non-text response', () async {
+    test('rejects a non-200 status and a response without a byte stream', () async {
       await expectLater(parseText(goodKpText(), status: 503, kp: true),
           throwsFormatException);
       await expectLater(parseText(goodKp(), kp: true), throwsFormatException);
