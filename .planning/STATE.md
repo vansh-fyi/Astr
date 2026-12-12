@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: "14.1"
 current_phase_name: Natural sky and aurora chance
-current_plan: 10
+current_plan: 13
 status: executing
-stopped_at: Completed 14.1-08-PLAN.md
-last_updated: "2026-12-12T11:44:34.670Z"
+stopped_at: Completed 14.1-12-PLAN.md
+last_updated: "2026-12-12T14:27:40.963Z"
 last_activity: 2026-12-12
-last_activity_desc: Phase 14.1 execution started
-state_head: 2b673f311a9cf381c6263d47e99a99c2c909140e
+last_activity_desc: Phase 14.1 execution resumed (wave continue)
+state_head: 275c59c2f4e5025596afdf9d67cbf3d7a1b0709e
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 103
-  completed_plans: 93
+  completed_plans: 97
 milestone_name: Launch Completion
 ---
 
@@ -31,13 +31,13 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 ## Current Position
 
-Current Plan: 10
+Current Plan: 13
 Total Plans in Phase: 19
 Phase: 14.1 (Natural sky and aurora chance) — EXECUTING
-Plan: 10 of 19
+Plan: 13 of 19
 Status: Ready to execute
-Last activity: 2026-12-12 — Phase 14.1 execution started
-Next step: Discuss or plan Phase 12.
+Last activity: 2026-12-12 — Phase 14.1 execution resumed (wave continue)
+Next step: Execute 14.1-12-PLAN.md.
 
 ## Performance Metrics
 
@@ -143,6 +143,8 @@ Next step: Discuss or plan Phase 12.
 | Phase 14.1 P06 | 7 min | 2 tasks | 8 files |
 | Phase 14.1 P07 | 25 min | 3 tasks | 15 files |
 | Phase 14.1 P08 | 4 min | 2 tasks | 10 files |
+| Phase 14.1 P09 | continuation | 2 tasks | 18 files |
+| Phase 14.1 P12 | resumed | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -295,6 +297,9 @@ Recent decisions affecting current work:
 - [Phase 14.1]: 14.1-07: natural term is one airglow value per night (no per-hour geometry, naturalDeviation not invented); applied only for a finite place and finite positive flux, else reference
 - [Phase 14.1]: 14.1-07: D-36 boundary tested at exact bounds 82.57 and 175.43 sfu; a night with no dark hour reports reference provenance and no disclosure; verdict key sky-verdict-5
 - [Phase 14.1]: 14.1-08: NaturalSkyTable rows are fluxes, not places, because the shipped airglow term takes the flux alone; solar flux excerpts live in the page's single CodeTabs
+- [Phase 14.1]: Use an inclusive absolute centred-dipole latitude of 45° for aurora eligibility. — IAGA IGRF-14 coefficients were confirmed and the NOAA G4 latitude gives the proposed boundary. Eligibility precedes any fetch.
+- [Phase 14.1]: Use the capped Carbary magnetic-midnight Kp fit above 55° and below 66°. — The published inverse passed both reference checks. The cap preserves the NOAA join, and the separate zero rule gives a documented step at 66°.
+- [Phase 14.1]: Plan 12: a Kp forecast at or past 6 hours is unusable and never returned as a last-known value; refreshKpDue is the only Kp refresh path and runs only after the eligibility check
 
 ### Pending Todos
 
@@ -341,9 +346,9 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-12T11:44:34.550Z
-Stopped at: Completed 14.1-08-PLAN.md
+Last session: 2026-12-12T14:27:40.846Z
+Stopped at: Completed 14.1-12-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
-Next action: Plan Phase 12 (Catalogue source feasibility and repository contracts).
+Next action: Continue Phase 14.1 from its first incomplete plan.
