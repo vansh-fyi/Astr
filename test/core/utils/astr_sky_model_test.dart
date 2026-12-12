@@ -414,6 +414,8 @@ void main() {
         expect(AstrSkyModel.fRef, n(c['f_ref']));
         expect(AstrSkyModel.naturalMin, n(c['natural_min']));
         expect(AstrSkyModel.naturalEnableAirglow, c['enable_airglow']);
+        expect(AstrSkyModel.naturalEnableZodiacal, c['enable_zodiacal']);
+        expect(AstrSkyModel.naturalEnableStarlight, c['enable_starlight']);
         expect(n(c['resolvable_mag']), 0.13);
         for (final String word in <String>['Patat 2008', 'Noll 2012', 'unverified', '0.1304']) {
           expect(c['description'] as String, contains(word));

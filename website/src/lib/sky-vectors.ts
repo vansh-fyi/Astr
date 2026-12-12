@@ -134,6 +134,8 @@ export function assertAstrVectors(): void {
   eq(sky.F_REF, nc.f_ref, "natural constant f_ref");
   eq(sky.NATURAL_MIN, nc.natural_min, "natural constant natural_min");
   eq(sky.NATURAL_ENABLE_AIRGLOW, nc.enable_airglow, "natural constant enable_airglow");
+  eq(sky.NATURAL_ENABLE_ZODIACAL, nc.enable_zodiacal, "natural constant enable_zodiacal");
+  eq(sky.NATURAL_ENABLE_STARLIGHT, nc.enable_starlight, "natural constant enable_starlight");
   eq(nc.resolvable_mag, 0.13, "natural constant resolvable_mag");
   for (const word of ["Patat 2008", "Noll 2012", "unverified", "0.1304"]) eq(String(nc.description).includes(word), true, `natural_constants cites ${word}`);
   for (const c of s.natural_airglow.cases) {

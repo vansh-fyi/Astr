@@ -30,6 +30,10 @@ export const F_REF = 129;
 export const NATURAL_MIN = 0.5;
 /** Switch-off constant for the adoption rule: false makes the airglow deviation 0. */
 export const NATURAL_ENABLE_AIRGLOW = true;
+/** Zodiacal light is dropped under D-21 (no lawful Leinert et al. 1998 table): only this constant exists, no table or geometry. */
+export const NATURAL_ENABLE_ZODIACAL = false;
+/** Integrated starlight is dropped under D-21 for the same reason. */
+export const NATURAL_ENABLE_STARLIGHT = false;
 
 const RAYLEIGH_K_SEA_LEVEL = 0.1057;
 const OZONE_K = 0.016;

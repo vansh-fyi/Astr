@@ -157,6 +157,13 @@ abstract final class AstrSkyModel {
   /// Switch-off constant for the adoption rule: false makes [deltaAirglow] 0.
   static const bool naturalEnableAirglow = true;
 
+  /// Zodiacal light is dropped under D-21 (no lawful Leinert et al. 1998 table, see
+  /// docs/data/natural/natural-term-decisions.json): only this switch-off constant exists, no table or geometry.
+  static const bool naturalEnableZodiacal = false;
+
+  /// Integrated starlight is dropped under D-21 for the same reason as [naturalEnableZodiacal].
+  static const bool naturalEnableStarlight = false;
+
   static const double _rayleighKSeaLevel = 0.1057;
   static const double _ozoneK = 0.016;
   static const double _tauToK = 1.0857;

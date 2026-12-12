@@ -2157,6 +2157,8 @@
     "f_ref": 129.0,
     "natural_min": 0.5,
     "enable_airglow": true,
+    "enable_zodiacal": false,
+    "enable_starlight": false,
     "resolvable_mag": 0.13,
     "tolerance": 1e-09
   },
