@@ -12,7 +12,7 @@ Items marked **(unverified)** were not checked against a primary source.
 
 ---
 
-## 1. What this is and is not
+## 1. What the chance describes
 
 The aurora chance is a readout for the selected place and time: how likely it is that the northern or southern
 lights could be seen from there tonight. It is a chance, never a promise.
@@ -20,10 +20,10 @@ lights could be seen from there tonight. It is a chance, never a promise.
 - It is **one row of the Atmospherics sheet**, in the same readout grid as air quality and haze. There is no
   Home card and no new component.
 - It is **never part of the sky verdict or the best window.** The aurora code does not import the sky model, and
-  the sky model does not read the aurora code. A clear sky with a high aurora chance is still a clear sky, and a
-  cloudy sky is cloudy whatever the aurora does.
-- Every number, wording and threshold traces to NOAA SWPC, IGRF or the cited papers. None comes from another
-  app.
+  the sky model does not read the aurora code. The six sky states, best window, Forecast list rating and
+  Atmospherics DARKNESS value are unaffected.
+- The Astrospheric review (D-39) informed the research questions. Astr derived its constants, wording,
+  thresholds, Kp lines and source choices independently from the public references and the owner's decisions.
 
 ## 2. Where the row exists
 
@@ -180,5 +180,96 @@ storm frequencies, not the physical extreme, or Mumbai would qualify.
 - NOAA's table does not say which coordinate system its latitudes are in (section 2.1).
 - The IGRF constants are fixed at epoch 2025.0 (section 3).
 - The 45 degree threshold is a proposal and an owner visible choice; 50 degrees is the recorded alternative.
-- This version has no chance model, no Kp source and no user words: until they land, an eligible place shows
-  the row with `--` and a short pill saying space weather is not available.
+- Solar-wind observations typically give only about 30 to 60 minutes of lead time from upstream monitors.
+  Day-ahead Kp forecasts are uncertain. Sharpe and Murray evaluated Met Office forecasts and found
+  overforecasting of storms. The Phase 14.1 research also found preliminary evidence of overforecasting for
+  SWPC forecasts above Kp 3. The latter finding is unverified. [Sharpe and Murray (2017)](https://arxiv.org/abs/1804.02985)
+- The model uses a global geomagnetic index and a latitude approximation. Local visibility and the timing and
+  shape of a display can vary within one bin. The chance levels and viewing-note thresholds are unverified
+  proposals. This phase has no sightings-based validation.
+
+## 8. Kp and the chance
+
+The [Kp latitude reference](data/aurora/kp-latitude-reference.json) supplies the thresholds and the five NOAA
+rows, checked on 12 December 2026. G1 names high-latitude sightings without a numerical latitude. The four
+numerical reference rows are G2 (55°, Kp 6), G3 (50°, Kp 7), G4 (45°, Kp 8) and G5 (40°, Kp 9).
+These latitudes describe places where observers have seen aurora. [NOAA Space Weather Scales](https://www.spaceweather.gov/noaa-scales-explanation)
+
+Let `φ` be the centred-dipole geomagnetic latitude in degrees and `K_need` the Kp threshold used for the
+chance. The NOAA rows fix the first defined segment. The ramp is **cited**, based on Carbary's equatorward
+fit at 00 magnetic local time. The corrected geomagnetic UV boundary in that fit is
+`67.22° − 1.89° × Kp`. Its inverse gives Kp 6.47 at 55°, within 1 Kp of NOAA's G2 value. At Kp 0 the
+fit gives 67.22°, within 3° of the 66° reference. An open reproduction of Starkov's diffuse boundary gives
+6.28 and 65.94° for the same tests. Carbary fits the boundary directly to Kp.
+[Carbary (2005), Table 1](https://doi.org/10.1029/2005SW000162) · [Sigernes et al., equations 1–3](https://aurora.unis.no/doc/Sigernes_Oval.pdf)
+
+| Absolute latitude | `K_need` |
+|---|---|
+| Less than 40° | Undefined |
+| 40° to 55° inclusive | `(85 − abs(φ)) / 5` |
+| Strictly between 55° and 66° | `min(6, (67.22 − abs(φ)) / 1.89)` |
+| 66° or more | 0 |
+
+The cap keeps the segment continuous and non-increasing at 55°. The separate quiet-zone rule steps from a
+left limit of about 0.646 to zero at 66°. A fixed magnetic local time and applying the fit to dipole latitude
+are Astr approximations even though the relation is cited.
+
+The selected hour uses its containing three-hour UTC bin, including its start and excluding its end.
+The feed marks bins observed or estimated for the past and present and predicted for the future. The chance
+uses Kp in thirds internally. The readout shows a word and whole Kp, for example **Possible, Kp 5** for
+Edinburgh with Kp 5. The info dialog gives the bin's source status as observed, estimated or forecast and
+shows its valid time in the selected place's time zone.
+
+| Margin `m = Kp_bin − K_need` | Chance |
+|---|---|
+| `m ≥ 2` | Likely |
+| `0 ≤ m < 2` | Possible |
+| `−1 ≤ m < 0` | Unlikely |
+| `m < −1` | Very unlikely |
+
+The bands are unverified proposals. The words express a Kp margin in the model. Astr displays no percentage.
+
+## 9. Viewing notes
+
+The first applicable condition supplies one note in the info pill. Each condition leaves the chance and
+eligibility unchanged. A missing input contributes no note. Moon requires both altitude and illumination.
+
+| Order | Condition | Words |
+|---|---|---|
+| 1 | Sun altitude strictly above −12° | Daylight hides it |
+| 2 | Cloud fraction strictly above 0.70 | Cloud covers it |
+| 3 | Moon altitude strictly above 0.0° and illuminated fraction at least 0.5 | Bright Moon dims it |
+| 4 | Astr zone 7 or higher | City lights dim it |
+
+All four cuts are unverified proposals from the research (A7, A8 and the existing cloud cutoff). A strong
+display can remain visible with a bright Moon. The Moon note expresses the loss of visibility of fainter
+aurora. Artificial sky glow likewise reduces the contrast of faint aurora. Zone comes last because it stays
+fixed at the place while the other conditions change. The research found no cited quantitative
+aurora-visibility relation to set the Moon or zone cut.
+
+## 10. Source, cache and availability
+
+Astr reads NOAA's three-day Kp forecast directly from SWPC. The research snapshot had 81 rows and was about
+6.9 KB. Validation accepts a body of at most 64 KB and a JSON array of 40 to 200 objects. The `time_tag`
+values are timezone-free UTC stamps, strictly increasing in three-hour steps. The numeric `kp` is finite and
+in 0–9. The `observed` field is one of `observed`, `estimated`, `predicted`. The first 2026 service notice
+changed this product from a quoted table to objects with numeric values.
+[Kp product](https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json) · [NWS SCN 26-21](https://www.weather.gov/media/notification/pdf_2026/scn26-21_Data_Format_Changes_Impacting_SWPC_Products.pdf)
+
+The app refreshes Kp from 60 minutes after the last success and accepts a cached forecast through age 6
+hours. Both times are proposals. For missing, failed or expired data the readout shows `--` with an info
+button and one `Space weather not available` pill. Past the forecast coverage it shows
+`No space weather that far ahead` in the pill. Retry appears only when a new fetch can help. An hour outside
+coverage has no Retry. The fallback withholds the Kp and chance, including any previous value.
+
+The Worker stays unchanged. OVATION and upstream solar wind are outside this phase. The research snapshots
+were about 920 KB and 1.7 to 2.9 MB respectively, with a 10 ms CPU budget per request on the Worker Free plan
+at the time of the research. The legacy solar-wind endpoints were removed in 2026 and the monitor support
+changed. [NWS SCN 26-21](https://www.weather.gov/media/notification/pdf_2026/scn26-21_Data_Format_Changes_Impacting_SWPC_Products.pdf) ·
+[NWS SCN 26-66](https://www.weather.gov/media/notification/pdf_2026/scn26-66_Display_Product_NOAA_SOLAR-1_and_NASA_IMAP_In-Situ_Instruments_T2O.pdf)
+
+The eligible row's info dialog, the Accreditation page and NOTICE carry this credit:
+
+> Space weather data: NOAA Space Weather Prediction Center (spaceweather.gov). The aurora chance is Astr's own estimate based on NOAA SWPC data. It is not a NOAA product and NOAA does not endorse it.
+
+The worked places above are developer evidence. The website examples use eligible places only.

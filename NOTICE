@@ -98,6 +98,10 @@ Solar flux data (Phase 14.1)
   here for NOAA's copy). Whether NOAA's 30-day product carries the observed or the adjusted Penticton value is not
   verified.
 
+Aurora space weather data (Phase 14.1)
+  Space weather data: NOAA Space Weather Prediction Center (spaceweather.gov). The aurora chance is Astr's own estimate based on NOAA SWPC data. It is not a NOAA product and NOAA does not endorse it.
+  Source: https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json
+
 H3 geospatial indexing
   Uber H3, Apache-2.0, through the h3_flutter package. https://h3geo.org/
 
