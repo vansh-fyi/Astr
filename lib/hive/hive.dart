@@ -16,5 +16,6 @@ Future<void> initHive() async {
   await Hive.openBox<SavedLocation>('locations');
   await Hive.openBox<WeatherCacheEntry>('weatherCache');
   await Hive.openBox<WeatherCacheEntry>('airQualityCache');
+  await Hive.openBox<WeatherCacheEntry>('spaceWeatherCache');
   await Hive.openBox<ZoneCacheEntry>('zoneCache');
 }

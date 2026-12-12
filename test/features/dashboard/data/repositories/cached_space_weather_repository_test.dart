@@ -238,6 +238,7 @@ void main() {
       answer(() => failed(FailureReason.offline));
       now = t0.add(const Duration(days: 31));
       final DataEnvelope<SolarFlux30Day> result = await repo.getSolarFlux();
+      await pumpEventQueue();
       expect(result.availability, Availability.stale);
       expect(result.payload!.mean30, 100);
       expect(repo.usableSolarFlux(), isNull);
@@ -265,6 +266,7 @@ void main() {
       FailureReason.providerUnavailable: false,
       FailureReason.unsupportedRequest: false,
     };
+    // ignore: cascade_invocations
     reasons.forEach((FailureReason reason, bool transport) {
       test('$reason keeps the value, counts a failure and waits before the next request', () async {
         await repo.refreshSolarFlux();

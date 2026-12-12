@@ -160,7 +160,7 @@ void main() {
 
     test('a TypeError thrown by the datasource is malformedResponse', () async {
       final DataEnvelope<SolarFlux30Day> result = await scripted(() async {
-        final Object notAString = 1;
+        const Object notAString = 1;
         return <String, dynamic>{'time': notAString as String};
       }).fetchSolarFlux30Day();
       expect(result.reason, FailureReason.malformedResponse);
