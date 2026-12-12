@@ -24,7 +24,7 @@ import '../../data/models/weather_cache_entry.dart';
 import '../../data/repositories/cached_space_weather_repository.dart';
 import '../../data/repositories/space_weather_repository_impl.dart';
 import '../../domain/entities/solar_cycle_table.dart';
-import '../../domain/entities/space_weather.dart' show KpBin, KpForecast, KpStatus;
+import '../../domain/entities/space_weather.dart' show KpBin, KpForecast, KpStatus, SolarFlux30Day;
 import '../../domain/logic/solar_flux_input.dart';
 import 'home_facts_provider.dart' show moonPhaseStateProvider;
 import 'visibility_provider.dart' show VisibilityState, visibilityProvider;
@@ -96,15 +96,19 @@ final FutureProvider<SolarCycleTable?> solarCycleTableProvider = FutureProvider<
 ///
 /// Never throws and never holds on the network: the cache is read, not awaited. The revision is
 /// watched before the cache is read, so a fetch that lands in between is seen either way.
-final FutureProvider<SolarFluxInput> solarFluxInputProvider = FutureProvider<SolarFluxInput>((Ref ref) async {
+final FutureProvider<SolarFluxInput> solarFluxInputProvider = FutureProvider<SolarFluxInput>((Ref ref) {
   try {
     ref.watch(spaceWeatherRevisionProvider);
-    final SolarCycleTable? table = await ref.watch(solarCycleTableProvider.future);
-    return SolarFluxResolver.resolve(
-      live: ref.watch(spaceWeatherRepositoryProvider).usableSolarFlux(),
-      now: ref.read(observerClockProvider)(),
-      table: table,
-    );
+    final CachedSpaceWeatherRepository repository = ref.watch(spaceWeatherRepositoryProvider);
+    final DateTime Function() clock = ref.watch(observerClockProvider);
+    final AsyncValue<SolarCycleTable?> table = ref.watch(solarCycleTableProvider);
+    final DateTime now = clock().toUtc();
+    final DataEnvelope<SolarFlux30Day>? live = repository.usableSolarFluxEnvelope();
+    final DateTime nextChange = live?.provenance?.fetchedAt?.add(CachedSpaceWeatherRepository.fluxMaxAge) ??
+        DateTime.utc(now.year, now.month + 1);
+    final Timer timer = Timer(nextChange.difference(now), ref.invalidateSelf);
+    ref.onDispose(timer.cancel);
+    return SolarFluxResolver.resolve(live: live?.payload, now: now, table: table.valueOrNull);
   } on Object catch (error) {
     debugPrint('[SolarFluxInput] falling back to the reference flux: $error');
     return SolarFluxInput.reference;

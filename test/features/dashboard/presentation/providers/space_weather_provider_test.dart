@@ -180,6 +180,36 @@ void main() {
       expect(input.f30, 119.5);
     });
 
+    testWidgets('mounted flux expires exactly at the cache limit while NOAA is offline', (WidgetTester tester) async {
+      answer(() => ok(118));
+      await tester.runAsync(() => repo.refreshSolarFlux());
+      answer(() => const DataEnvelope<SolarFlux30Day>.failed(FailureReason.offline));
+      now = t0.add(CachedSpaceWeatherRepository.fluxMaxAge).subtract(const Duration(seconds: 1));
+      await tester.runAsync(() => repo.refreshSolarFlux());
+
+      final ProviderContainer container = containerFor(withTable: table());
+      container.listen(solarFluxInputProvider, (_, __) {});
+      expect(container.read(solarFluxInputProvider).requireValue.provenance, SolarFluxProvenance.live);
+
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(container.read(solarFluxInputProvider).requireValue,
+          const SolarFluxInput(f30: 119.5, provenance: SolarFluxProvenance.estimated));
+      container.dispose();
+    });
+
+    testWidgets('mounted fallback takes the new month at UTC midnight', (WidgetTester tester) async {
+      now = DateTime.utc(2026, 12, 31, 23, 59, 59);
+      final ProviderContainer container = containerFor(withTable: table());
+      container.listen(solarFluxInputProvider, (_, __) {});
+      expect(container.read(solarFluxInputProvider).requireValue.f30, 121);
+
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(container.read(solarFluxInputProvider).requireValue.f30, 119.5);
+      container.dispose();
+    });
+
     test('a table with no row for the month gives the reference, never a missing value', () async {
       now = DateTime.utc(2031, 5);
       final SolarFluxInput input = await settle(containerFor(withTable: table()));

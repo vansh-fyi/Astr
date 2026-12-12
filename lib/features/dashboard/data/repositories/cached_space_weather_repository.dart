@@ -150,10 +150,13 @@ class CachedSpaceWeatherRepository {
 
   /// The cached 30 day series, only while it is within [fluxMaxAge]; null otherwise. This is what
   /// the flux input resolver receives as its live value, so an old value can never feed the model.
-  SolarFlux30Day? usableSolarFlux() {
+  SolarFlux30Day? usableSolarFlux() => usableSolarFluxEnvelope()?.payload;
+
+  /// The same usable series paired with the age metadata for its next expiry.
+  DataEnvelope<SolarFlux30Day>? usableSolarFluxEnvelope() {
     final _Stored? stored = _read();
     if (stored == null || !_isUsable(stored.fetchedAt)) return null;
-    return stored.series;
+    return _envelope(stored);
   }
 
   DataEnvelope<SolarFlux30Day> _envelope(_Stored stored) => DataEnvelope<SolarFlux30Day>(
