@@ -6,7 +6,7 @@
   "next": {
     "command": "/gsd:progress --next",
     "label": "Advance to the next step",
-    "reason": "Phase 14 of 13 · executing"
+    "reason": "Phase 14.1 of 13 · executing"
   },
-  "updated_at": "2026-12-11T18:33:26.312Z"
+  "updated_at": "2026-12-12T10:39:10.987Z"
 }
