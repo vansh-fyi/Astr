@@ -367,7 +367,7 @@ Plans:
 **Goal:** Make the live sky state's natural sky specific to place, date and time, and add an aurora chance indicator, without changing the fixed zone.
 **Requirements:** NSKY-01, NSKY-02, NSKY-03, NSKY-04, AUR-01, AUR-02, AUR-03
 **Depends on:** Phase 14 (fixed zone baseline and matching reference atmosphere, 14-CONTEXT D-16a, D-17, D-18)
-**Plans:** 19/19 plans executed in 15 waves — see `.planning/phases/14.1-natural-sky-and-aurora-chance/14.1-*-PLAN.md`; ready to execute.
+**Plans:** 19/19 plans executed in 15 waves. [Follow-up verification](phases/14.1-natural-sky-and-aurora-chance/14.1-VERIFICATION.md) verified 8 of 9 grouped checks and closed all four implementation gaps. NSKY-04 historical weather and aerosol evidence remains partial.
 - [x] 14.1-01-PLAN.md
 - [x] 14.1-02-PLAN.md
 - [x] 14.1-03-PLAN.md
@@ -395,7 +395,7 @@ Plans:
 3. Solar activity falls back to a bundled predicted cycle labelled "estimated" when the cached NOAA value is unavailable or too old; missing space-weather data for aurora is shown as unavailable, never as no aurora.
 4. People see an aurora chance, only for places where it can matter, that combines geomagnetic latitude, space-weather data and the viewing conditions, reads as a chance, states its limits and credits NOAA SWPC as the source of the underlying data.
 5. Python, Dart and TypeScript implementations, reference vectors, docs and website pages agree before acceptance.
-6. Once the model is complete, Astr's full verdict is compared with observers' reports for past nights using that night's actual inputs, under thresholds committed before the run; agreement and scatter are reported per zone band and limiting cause.
+6. Once the model is complete, Astr's full verdict is compared with observers' reports for past nights using that night's actual inputs (archived weather (historical forecast and ERA5 cloud) and CAMS aerosol estimates count as that night's actual inputs; owner decision 2026-12-13), under thresholds committed before the run; agreement and scatter are reported per zone band and limiting cause.
 
 **Documentation scope:** docs/astr_sky_synthesis.md, docs/runtime-contracts.md; website sky-science and sky-brightness pages; data credits; verdict validation report.
 **Code scope:** Sky model natural term (three implementations); space-weather source, repository and cache; aurora indicator using existing components.
