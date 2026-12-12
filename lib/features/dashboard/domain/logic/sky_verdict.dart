@@ -45,6 +45,7 @@ class SkyVerdict {
     required this.darkHours,
     required this.moonUpHours,
     this.aerosolDefaultedHours = 0,
+    this.naturalMean = 1,
   });
 
   /// The night state; null when there is no astronomical night (the Sun never
@@ -80,6 +81,11 @@ class SkyVerdict {
   /// provider reports the verdict as partial when this is above 0.
   final int aerosolDefaultedHours;
 
+  /// The mean natural term over the dark hours: 1.0 is the 22.0 mag/arcsec² convention and any other
+  /// value is the deviation from it that the 30-day solar flux gave (see [AstrSkyModel.naturalTerm]).
+  /// 1.0 also when the flux was missing, which is the reference and never zero flux.
+  final double naturalMean;
+
   bool get hasAstronomicalNight => darkHours > 0;
 }
 
@@ -92,6 +98,9 @@ abstract final class SkyVerdictCalculator {
   /// [rArt] is the release's artificial-to-natural zenith ratio.
   /// [elevationM] null computes extinction at sea level and yields a partial verdict.
   ///
+  /// [solarFluxF30] is the trailing 30-day mean of the 10.7 cm solar flux in sfu. Null or non-finite
+  /// is the reference flux, which gives the Phase 13 result field for field.
+  ///
   /// Returns the gap instead of a verdict when an hour has no cloud value.
   static (SkyVerdict?, SkyVerdictGap?) compute({
     required List<SkyHourInput> hours,
@@ -99,12 +108,14 @@ abstract final class SkyVerdictCalculator {
     required double moonIllumination,
     required double? elevationM,
     required DateTime now,
+    double? solarFluxF30,
   }) {
     if (!rArt.isFinite || rArt < 0) return (null, SkyVerdictGap.zone);
     if (hours.any((SkyHourInput h) => h.cloudPercent == null || !h.cloudPercent!.isFinite)) {
       return (null, SkyVerdictGap.weatherHours);
     }
     final double phase = AstrSkyModel.phaseAngleFromIllumination(moonIllumination.clamp(0, 1));
+    final double natural = AstrSkyModel.naturalTerm(solarFluxF30);
 
     bool aodMissing(SkyHourInput h) => h.aod550 == null || !h.aod550!.isFinite || h.aod550! < 0;
     double aodOf(SkyHourInput h) => aodMissing(h) ? AstrSkyModel.aodReference : h.aod550!;
@@ -125,6 +136,7 @@ abstract final class SkyVerdictCalculator {
             kV: AstrSkyModel.extinctionKV(aod550: aodOf(h), elevationM: elevationM ?? 0),
           ),
           aerosolLoss: AstrSkyModel.aerosolLossMag(aodOf(h)),
+          natural: natural,
         ),
     ];
     int aerosolDefaulted = 0;
@@ -149,6 +161,7 @@ abstract final class SkyVerdictCalculator {
         rEff: meanArt + mean((SkyHour h) => h.bMoon),
         aerosolLoss: mean((SkyHour h) => h.aerosolLoss),
         rEq: mean((SkyHour h) => h.rEq),
+        natural: mean((SkyHour h) => h.natural),
       );
     }
 
@@ -160,6 +173,10 @@ abstract final class SkyVerdictCalculator {
         break;
       }
     }
+
+    final List<SkyHour> darkSpan = model.where((SkyHour h) => h.dark).toList();
+    final double naturalMean =
+        darkSpan.isEmpty ? 1 : darkSpan.fold<double>(0, (double a, SkyHour h) => a + h.natural) / darkSpan.length;
 
     final (int moonUp, int _) = AstrSkyModel.moonHours(
       <bool>[for (final SkyHour h in model) h.dark],
@@ -176,6 +193,7 @@ abstract final class SkyVerdictCalculator {
         darkHours: model.where((SkyHour h) => h.dark).length,
         moonUpHours: moonUp,
         aerosolDefaultedHours: aerosolDefaulted,
+        naturalMean: naturalMean,
       ),
       null,
     );

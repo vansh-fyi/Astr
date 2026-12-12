@@ -1,6 +1,6 @@
 # Astr Sky Synthesis: Specification
 
-**Version:** 1.1 (draft for owner review)
+**Version:** 1.2 (draft for owner review; Phase 14.1 in progress)
 **Status:** The method and the moonlight model are settled. The threshold values marked **(proposal)** are
 starting points to tune. Decisions D1 (zone ladder) and D2 (hero shows the best window plus a "right now" chip)
 are applied.
@@ -33,16 +33,67 @@ Everything is in **natural units**: 1.0 is the natural zenith sky brightness (22
 |---|---|
 | `r` | artificial brightness / natural brightness (the zone quantity) |
 | `b_moon` | scattered moonlight / natural brightness |
-| `total` | `1 + r + b_moon` |
+| `n` | the natural term: the natural sky as a deviation from the 22.0 convention, `1` when nothing is known |
+| `total` | `n + r + b_moon` |
 
-    SQM_eff  = 22.0 - 2.5 log10(1 + r + b_moon)
+    SQM_eff  = 22.0 - 2.5 log10(n + r + b_moon)
     NELM_eff = 7.93 - 5 log10(10^(4.316 - SQM_eff/5) + 1)
+
+With `n = 1` this is the equation of versions 1.0 and 1.1, `1 + r + b_moon`, unchanged.
 
 Luminances add, magnitudes do not, which is why the sum is taken in natural units and converted afterwards.
 `NELM` is the empirical SQM-to-limiting-magnitude relation of the Unihedron/AAVSO fit
 ([source](https://en.wikipedia.org/wiki/Limiting_magnitude)).
 
 The Sun's twilight contribution is not modelled in v1. The model is gated to astronomical night (§6).
+
+### Natural sky (Phase 14.1)
+
+The constant `1` in the equation above is the convention, not a measurement: the zone scale takes the natural
+zenith sky to be 22.0 mag/arcsec² always. The real natural sky changes with the solar cycle, the zodiacal light and
+the Milky Way. Phase 14.1 replaces the constant `1` with a natural term `n`, and it does so as a **deviation from
+the 22.0 convention**, never as an absolute brightness added on top of it. The zone, its dataset and `r` are not
+touched, and the average natural sky is already inside the convention, so adding the full natural brightness again
+would count it twice (decisions D-18 and D-20). By construction `n` averages 1.0 over the reference ensemble, and
+`n = 1` reproduces every earlier result bit for bit.
+
+    n         = max(0.5, 1 + δ_airglow + …)
+    δ_airglow = 10^(0.4 γ (F30 - F_REF)) - 1
+
+| Symbol | Meaning | Value |
+|---|---|---|
+| `F30` | trailing 30-day mean of NOAA's 10.7 cm solar flux, in sfu | input |
+| `F_REF` | reference flux, the mean of solar cycles 19 to 23 (Noll 2012) | 129 sfu **(unverified)** |
+| `γ` | airglow slope in mag per sfu | 0.0028 **(unverified)**, plus or minus 40 percent |
+| `δ_airglow` | the airglow deviation from the convention | 0 at `F_REF`, so `n` is exactly 1.0 there |
+
+The airglow term is the only one decided here so far. The zodiacal light and starlight terms are decided in this
+phase, see `docs/data/natural/natural-term-decisions.json`; nothing is claimed about their outcome in this section.
+
+- **The 30-day mean is the input** because Patat 2008 (A&A 481, 575) found the trailing mean of the 10.7 cm flux
+  correlates best with the airglow brightness. A single day's flux is not used.
+- **The slope is a proposal between two published values.** Patat 2008 (Table 4) gives about 0.0017 mag per sfu in
+  V and Noll 2012 (A&A 543, A92, Table 5) a model that gives about 0.0044. `γ = 0.0028` is the central value and
+  `F_REF = 129` sfu the mean flux of cycles 19 to 23, and **both are unverified**: neither has been checked against a
+  measurement made with Astr data. They are single named constants (`GAMMA_MAG_PER_SFU` and `F_REF` in Python and
+  TypeScript, `gammaMagPerSfu` and `fRef` in Dart), asserted by the shared vectors, so they can be changed in one
+  place.
+- **The sensitivity is real.** The smallest sky change worth acting on is 0.13 mag, the measured between-night
+  scatter of 0.1304 mag (`docs/data/zones/preregistration.json`). At Patat's slope the airglow term stays below it
+  over the months of the last two decades (the 90th percentile of the monthly deviation was about 0.10 mag); at the
+  central and upper slopes it is above it (about 0.17 and 0.26 mag). Those percentiles were computed in the
+  Phase 14.1 research from NOAA's monthly flux file and were not re-run for this section.
+- **A missing flux is the reference, never zero flux.** With no value `n` is exactly 1.0, the same as the model
+  without the term, and the result must say that the natural term was not measured.
+- **Floor.** `n` never falls below 0.5 (proposal), so no input can make the sky better than half the convention.
+- **The state ladder sees it.** The transparency-equivalent ratio becomes
+  `r_eq = max(0, r + b_moon + (n - 1))` (without an aerosol loss; with one, `r_eq` already carries it through
+  `SQM_eff`), so a night near a ladder edge can move by one state. The three losses in §8 are measured against the
+  hour's own natural sky.
+- **Stated limit.** The forecast rating (`ForecastLogic.calculateStarRating`) and the Atmospherics DARKNESS value
+  use the legacy qualitative service, not this model. The forecast rating and the DARKNESS value stay on the legacy
+  service, so the natural term cannot reach them until Phase 19, and nothing legacy is patched here. The Home
+  verdict and the Atmospherics reading can therefore differ by a few tenths of a magnitude in the meantime.
 
 ## 3. Inputs per hour
 
@@ -397,6 +448,13 @@ Seeing and transparency are separate (the weather spec). This layer uses only cl
   the 0.5 tested range remain unvalidated by observation.
 
 ## 15. Changelog
+
+- **1.2 (Phase 14.1 in progress):** Natural sky (§2). The constant `1` becomes the natural term `n`, a deviation
+  from the 22.0 mag/arcsec² convention that is exactly 1.0 when nothing is known. First term: the solar-cycle
+  airglow, `δ_airglow = 10^(0.4 γ (F30 - F_REF)) - 1` with `γ = 0.0028` mag per sfu and `F_REF = 129` sfu, both
+  unverified proposals between Patat 2008 and Noll 2012. `r_eq` carries `n - 1`. Omitting the term leaves every earlier
+  vector bit-identical. New vector keys: `natural_constants`, `natural_airglow`, `natural_hours`, `natural_why`. The
+  forecast rating and the DARKNESS readout stay on the legacy service until Phase 19.
 
 - **1.1 (2026-12-08):** Aerosol model (§5). AOD at 550 nm from the CAMS forecast enters moonlight through the real
   `k_V` and the stars through a limiting-magnitude loss of `1.0857 max(AOD - 0.05, 0)`; `SQM_eff` is never dimmed;
