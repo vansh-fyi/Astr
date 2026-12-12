@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: "14.1"
 current_phase_name: Natural sky and aurora chance
-current_plan: 15
+current_plan: 16
 status: executing
-stopped_at: Completed 14.1-14-PLAN.md
-last_updated: "2026-12-12T14:52:10.409Z"
+stopped_at: Completed 14.1-15-PLAN.md
+last_updated: "2026-12-12T14:57:48.760Z"
 last_activity: 2026-12-12
 last_activity_desc: Phase 14.1 execution resumed (wave continue)
-state_head: a85600baa37097e655f079bc2c4d0146b645b049
+state_head: cb8e979f76f224a417f96e68c23305f1a53131fe
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 103
-  completed_plans: 99
+  completed_plans: 100
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 ## Current Position
 
-Current Plan: 15
+Current Plan: 16
 Total Plans in Phase: 19
 Phase: 14.1 (Natural sky and aurora chance) — EXECUTING
-Plan: 15 of 19
+Plan: 16 of 19
 Status: Ready to execute
 Last activity: 2026-12-12 — Phase 14.1 execution resumed (wave continue)
 Next step: Execute 14.1-12-PLAN.md.
@@ -147,6 +147,7 @@ Next step: Execute 14.1-12-PLAN.md.
 | Phase 14.1 P12 | resumed | 2 tasks | 12 files |
 | Phase 14.1 P13 | 60 min | 3 tasks | 13 files |
 | Phase 14.1 P14 | 8 min | 2 tasks | 7 files |
+| Phase 14.1 P15 | 25 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -305,6 +306,7 @@ Recent decisions affecting current work:
 - [Phase 14.1]: Aurora Kp result is viewing-free and keyed aurora-chance-1; Sun, cloud, Moon and zone join the settled reading by a pure step and only add the note (D-34)
 - [Phase 14.1]: A settled same-key aurora result, reading or failure, stays quietly through reloads; loading only for a new key or a running Retry
 - [Phase 14.1]: 14.1-14: aurora tables read their rows and example places from the shared reference and vector files and fail the build when the port disagrees (K_need against the NOAA Kp, eligibility against the vectors)
+- [Phase 14.1]: 14.1-15: verdict preregistration committed alone (df9fb5a) before any data; only airglow adopted so the single ablation equals the Phase 13 baseline; missing flux, elevation or AOD excludes a report, never fills it
 
 ### Pending Todos
 
@@ -351,8 +353,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-12T14:52:10.298Z
-Stopped at: Completed 14.1-14-PLAN.md
+Last session: 2026-12-12T14:57:48.648Z
+Stopped at: Completed 14.1-15-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
