@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../../core/engine/models/sky_state.dart';
 import '../../../../core/utils/astr_sky_model.dart';
+import 'solar_flux_input.dart';
 
 /// Inputs for one hour of the observing night, `[time, time + 1 h)`.
 @immutable
@@ -46,6 +47,8 @@ class SkyVerdict {
     required this.moonUpHours,
     this.aerosolDefaultedHours = 0,
     this.naturalMean = 1,
+    this.naturalProvenance = SolarFluxProvenance.reference,
+    this.airglowEstimated = false,
   });
 
   /// The night state; null when there is no astronomical night (the Sun never
@@ -86,6 +89,19 @@ class SkyVerdict {
   /// 1.0 also when the flux was missing, which is the reference and never zero flux.
   final double naturalMean;
 
+  /// Where the solar flux behind [naturalMean] came from. [SolarFluxProvenance.reference] when the
+  /// verdict had no place, no usable flux or no dark hour, since the natural term is then exactly 1 and
+  /// the flux played no part. Recorded on every verdict so the fallback is never silent in the data
+  /// even when it is silent in the interface.
+  final SolarFluxProvenance naturalProvenance;
+
+  /// Whether the interface may say the solar activity was estimated (D-36): the flux did not come from
+  /// the live source and `|gamma (F - F_REF)|` is at least [SolarFluxResolver.airglowResolvableMag], so
+  /// the fallback can move the result by more than the model resolves ([SolarFluxResolver.airglowDisclosable]).
+  /// False for a live flux at any value, for the reference, and whenever the flux changed nothing. The
+  /// estimated fallback is otherwise silent in the interface (D-35); only this flag adds words.
+  final bool airglowEstimated;
+
   bool get hasAstronomicalNight => darkHours > 0;
 }
 
@@ -98,8 +114,13 @@ abstract final class SkyVerdictCalculator {
   /// [rArt] is the release's artificial-to-natural zenith ratio.
   /// [elevationM] null computes extinction at sea level and yields a partial verdict.
   ///
-  /// [solarFluxF30] is the trailing 30-day mean of the 10.7 cm solar flux in sfu. Null or non-finite
-  /// is the reference flux, which gives the Phase 13 result field for field.
+  /// [solarFlux] is the 30-day solar flux input with its provenance (D-22) and [latitude] and
+  /// [longitude] the selected place. The natural term is the airglow term alone (zodiacal light and
+  /// starlight were dropped under D-21, so it needs no place or time geometry and is one value for the
+  /// night): it is applied only for a finite place and a finite positive flux. Without either, or with
+  /// no dark hour, it is exactly 1 and the provenance is [SolarFluxProvenance.reference], which gives
+  /// the Phase 13 result field for field. The estimated fallback never changes the verdict's
+  /// availability; it only sets [SkyVerdict.airglowEstimated] under the D-36 rule.
   ///
   /// Returns the gap instead of a verdict when an hour has no cloud value.
   static (SkyVerdict?, SkyVerdictGap?) compute({
@@ -108,14 +129,17 @@ abstract final class SkyVerdictCalculator {
     required double moonIllumination,
     required double? elevationM,
     required DateTime now,
-    double? solarFluxF30,
+    double? latitude,
+    double? longitude,
+    SolarFluxInput? solarFlux,
   }) {
     if (!rArt.isFinite || rArt < 0) return (null, SkyVerdictGap.zone);
     if (hours.any((SkyHourInput h) => h.cloudPercent == null || !h.cloudPercent!.isFinite)) {
       return (null, SkyVerdictGap.weatherHours);
     }
     final double phase = AstrSkyModel.phaseAngleFromIllumination(moonIllumination.clamp(0, 1));
-    final double natural = AstrSkyModel.naturalTerm(solarFluxF30);
+    final SolarFluxInput usable = _usableFlux(latitude, longitude, solarFlux);
+    final double natural = AstrSkyModel.naturalTerm(usable.f30);
 
     bool aodMissing(SkyHourInput h) => h.aod550 == null || !h.aod550!.isFinite || h.aod550! < 0;
     double aodOf(SkyHourInput h) => aodMissing(h) ? AstrSkyModel.aodReference : h.aod550!;
@@ -178,6 +202,10 @@ abstract final class SkyVerdictCalculator {
     final double naturalMean =
         darkSpan.isEmpty ? 1 : darkSpan.fold<double>(0, (double a, SkyHour h) => a + h.natural) / darkSpan.length;
 
+    // The flux is attributed only when it was used: a night with no dark hour never touched it.
+    final bool used = darkSpan.isNotEmpty;
+    final SolarFluxInput applied = used ? usable : SolarFluxInput.reference;
+
     final (int moonUp, int _) = AstrSkyModel.moonHours(
       <bool>[for (final SkyHour h in model) h.dark],
       <double>[for (final SkyHourInput h in hours) h.moonAltitude],
@@ -194,8 +222,19 @@ abstract final class SkyVerdictCalculator {
         moonUpHours: moonUp,
         aerosolDefaultedHours: aerosolDefaulted,
         naturalMean: naturalMean,
+        naturalProvenance: applied.provenance,
+        airglowEstimated: SolarFluxResolver.airglowDisclosable(applied),
       ),
       null,
     );
+  }
+
+  /// The flux the natural term runs on: [flux] for a finite place and a finite positive flux, else the
+  /// reference (term exactly 1). A missing place is never guessed.
+  static SolarFluxInput _usableFlux(double? latitude, double? longitude, SolarFluxInput? flux) {
+    if (flux == null || latitude == null || longitude == null) return SolarFluxInput.reference;
+    if (!latitude.isFinite || !longitude.isFinite) return SolarFluxInput.reference;
+    if (!flux.f30.isFinite || flux.f30 <= 0) return SolarFluxInput.reference;
+    return flux;
   }
 }

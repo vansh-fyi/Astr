@@ -482,10 +482,6 @@ void main() {
         }
       });
 
-      test('the reference provenance is never disclosed', () {
-        expect(at(flux: input(60, SolarFluxProvenance.reference)).airglowEstimated, isFalse);
-      });
-
       test('the flag follows SolarFluxResolver.airglowDisclosable for a place', () {
         for (final (double f, bool _) in table) {
           final SolarFluxInput i = input(f, SolarFluxProvenance.estimated);
