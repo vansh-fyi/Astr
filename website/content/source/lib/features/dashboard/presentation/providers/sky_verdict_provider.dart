@@ -21,9 +21,11 @@ import '../../domain/entities/air_quality_forecast.dart';
 import '../../domain/entities/hourly_forecast.dart';
 import '../../domain/entities/weather_forecast.dart';
 import '../../domain/logic/sky_verdict.dart';
+import '../../domain/logic/solar_flux_input.dart';
 import 'air_quality_provider.dart';
 import 'home_facts_provider.dart';
 import 'night_window_provider.dart';
+import 'space_weather_provider.dart' show solarFluxInputProvider;
 import 'visibility_provider.dart';
 import 'weather_provider.dart';
 
@@ -38,7 +40,7 @@ final Provider<ObserverInputKey?> skyVerdictInputKeyProvider = Provider<Observer
   final AstrContext? observer = ref.watch(astrContextProvider).asData?.value;
   final AstronomyObserverSite? site = ref.watch(astronomyObserverSiteProvider);
   if (observer == null || site == null) return null;
-  return siteNightKey(observer, site, model: 'sky-verdict-4');
+  return siteNightKey(observer, site, model: 'sky-verdict-5');
 });
 
 /// The night's sky verdict for the shared observer (docs/next-steps.md B1),
@@ -122,6 +124,10 @@ final FutureProvider<CurrentInput<SkyVerdict>> skyVerdictResultProvider =
   final AsyncValue<DataEnvelope<AirQualityForecast>> aq = ref.watch(airQualityForecastProvider);
   final AirQualityForecast? airQuality = usableAirQuality(aq, selection.location);
 
+  // The solar flux is read as it stands and never awaited either (D-22): pending or failed is the
+  // reference flux, and a landed value recomputes this verdict under the same key.
+  final SolarFluxInput solarFlux = ref.watch(solarFluxInputProvider).valueOrNull ?? SolarFluxInput.reference;
+
   final List<InputLimit> limits = <InputLimit>[
     if (weatherGuidance.limit != null) weatherGuidance.limit!,
     if (zoneGuidance.limit != null) zoneGuidance.limit!,
@@ -200,6 +206,9 @@ final FutureProvider<CurrentInput<SkyVerdict>> skyVerdictResultProvider =
     rArt: zone.lightPollution.artificialRatio,
     moonIllumination: illumination.illumination,
     elevationM: elevation,
+    latitude: selection.location.latitude,
+    longitude: selection.location.longitude,
+    solarFlux: solarFlux,
     // The injected observer clock, like the eligibility decision above: the
     // right-now state is the sky at the observer's own instant.
     now: ref.read(observerClockProvider)().toUtc(),

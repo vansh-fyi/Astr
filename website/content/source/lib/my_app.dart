@@ -15,6 +15,7 @@ import 'features/dashboard/data/repositories/cached_weather_repository.dart';
 import 'features/dashboard/domain/repositories/i_weather_repository.dart';
 import 'features/dashboard/presentation/providers/air_quality_provider.dart';
 import 'features/dashboard/presentation/providers/input_recovery_provider.dart';
+import 'features/dashboard/presentation/providers/space_weather_provider.dart';
 import 'features/dashboard/presentation/providers/weather_provider.dart';
 import 'features/profile/presentation/providers/settings_provider.dart';
 
@@ -49,6 +50,8 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   void _refreshWeather() {
     // Air quality keeps its own 3 hour due gate, so this call is free inside the interval.
     if (ref.exists(airQualityRepositoryProvider)) unawaited(ref.read(airQualityRepositoryProvider).refreshEligible());
+    // The solar flux keeps its own 24 hour due gate, so this call is free inside the interval.
+    if (ref.exists(spaceWeatherRepositoryProvider)) unawaited(ref.read(spaceWeatherRepositoryProvider).refreshDue());
     if (!ref.exists(weatherRepositoryProvider)) return;
     final IWeatherRepository repository = ref.read(weatherRepositoryProvider);
     if (repository is CachedWeatherRepository) unawaited(repository.refreshEligible());
