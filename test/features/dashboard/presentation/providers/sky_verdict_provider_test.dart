@@ -19,6 +19,10 @@ import 'package:astr/core/utils/astr_zone_scale.dart';
 // default optical depth, are counted in aerosolDefaultedHours, and make the verdict partial; the
 // verdict recomputes under the same key when air quality arrives. Offline: air quality is a scripted
 // envelope, the live Open-Meteo API and the Worker are never contacted.
+//
+// Phase 14.1 (14.1-07; D-19, D-22, D-35, D-36): the natural term for the selected place runs on the
+// solar flux input, read as an AsyncValue and never awaited. A pending, failed or estimated flux never
+// makes the verdict partial, stale or unavailable; the key model string is sky-verdict-5.
 import 'dart:async';
 
 import 'package:astr/core/data/data_envelope.dart';
@@ -46,11 +50,13 @@ import 'package:astr/features/dashboard/domain/entities/hourly_forecast.dart';
 import 'package:astr/features/dashboard/domain/entities/light_pollution.dart';
 import 'package:astr/features/dashboard/domain/entities/weather_forecast.dart';
 import 'package:astr/features/dashboard/domain/logic/sky_verdict.dart';
+import 'package:astr/features/dashboard/domain/logic/solar_flux_input.dart';
 import 'package:astr/features/dashboard/domain/repositories/i_light_pollution_service.dart';
 import 'package:astr/features/dashboard/presentation/providers/air_quality_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/darkness_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/home_facts_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/sky_verdict_provider.dart';
+import 'package:astr/features/dashboard/presentation/providers/space_weather_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
 import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -256,6 +262,9 @@ void main() {
       // so their expectations are those of a fully measured night. Cases about air quality pass their
       // own override in [extra], which wins.
       airQualityForecastProvider.overrideWith((Ref ref) async => airQuality()),
+      // The solar flux is not what these cases are about either: the reference flux gives the Phase 13
+      // result. Cases about the natural term pass their own override in [extra], which wins.
+      solarFluxInputProvider.overrideWith((Ref ref) async => SolarFluxInput.reference),
       qualifiedObservingEphemerisProvider.overrideWithValue(sky),
       astroEngineProvider.overrideWithValue(engine),
       qualifiedAstroEngineProvider.overrideWithValue(engine),
@@ -733,7 +742,7 @@ void main() {
       final ProviderContainer container = containerFor(sky: TypedSky(), engine: PhaseEngine());
       await container.read(astrContextProvider.future);
       await pump();
-      expect(container.read(skyVerdictInputKeyProvider)!.model, 'sky-verdict-4');
+      expect(container.read(skyVerdictInputKeyProvider)!.model, 'sky-verdict-5');
     });
 
     test('air quality covering the night: every dark hour is measured and the verdict is available', () async {
@@ -939,6 +948,124 @@ void main() {
       final CurrentInput<SkyVerdict> result = await verdict(elevationKnown: false, extra: <Override>[aq(airQuality())]);
       expect(result.availability, Availability.partial);
       expect(result.value!.aerosolDefaultedHours, 0);
+    });
+  });
+
+  group('the natural term runs on the solar flux without holding the verdict (14.1-07: D-19, D-22, D-36)', () {
+    Override flux(SolarFluxInput input) => solarFluxInputProvider.overrideWith((Ref ref) async => input);
+
+    const SolarFluxInput live200 = SolarFluxInput(f30: 200, provenance: SolarFluxProvenance.live);
+    const SolarFluxInput estimated70 = SolarFluxInput(f30: 70, provenance: SolarFluxProvenance.estimated);
+
+    test('the key model string is sky-verdict-5', () async {
+      final ProviderContainer container = containerFor(sky: TypedSky(), engine: PhaseEngine());
+      await container.read(astrContextProvider.future);
+      await pump();
+      expect(container.read(skyVerdictInputKeyProvider)!.model, 'sky-verdict-5');
+    });
+
+    test('a live flux reaches the calculator for the selected place and the verdict stays available', () async {
+      final CurrentInput<SkyVerdict> base = await verdict();
+      final CurrentInput<SkyVerdict> result = await verdict(extra: <Override>[flux(live200)]);
+      expect(base.value!.naturalMean, 1.0);
+      expect(base.value!.naturalProvenance, SolarFluxProvenance.reference);
+      expect(result.value!.naturalMean, closeTo(AstrSkyModel.naturalTerm(200), 1e-12));
+      expect(result.value!.naturalProvenance, SolarFluxProvenance.live);
+      expect(result.value!.airglowEstimated, isFalse);
+      expect(result.availability, base.availability);
+      expect(result.limits, isEmpty);
+    });
+
+    test('the Phase 13 scenario is unchanged with the reference flux: state, window, cause, availability', () async {
+      final SkyVerdict v = (await verdict()).value!;
+      expect(v.state, SkyState.milkyWayVisible);
+      expect(v.cause!.primary, 'none');
+      expect(v.darkHours, 8);
+      expect(v.aerosolDefaultedHours, 0);
+      expect(v.airglowEstimated, isFalse);
+    });
+
+    test('an estimated flux that matters is disclosed but never makes the verdict partial or stale', () async {
+      final CurrentInput<SkyVerdict> base = await verdict();
+      final CurrentInput<SkyVerdict> result = await verdict(extra: <Override>[flux(estimated70)]);
+      expect(result.value!.naturalProvenance, SolarFluxProvenance.estimated);
+      expect(result.value!.airglowEstimated, isTrue);
+      expect(result.availability, Availability.available);
+      expect(result.availability, base.availability);
+      expect(result.limits, isEmpty);
+      expect(result.hasError, isFalse);
+    });
+
+    test('an estimated flux inside the resolvable band is silent', () async {
+      final CurrentInput<SkyVerdict> result = await verdict(extra: <Override>[
+        flux(const SolarFluxInput(f30: 120, provenance: SolarFluxProvenance.estimated)),
+      ]);
+      expect(result.value!.naturalProvenance, SolarFluxProvenance.estimated);
+      expect(result.value!.airglowEstimated, isFalse);
+      expect(result.availability, Availability.available);
+    });
+
+    test('a flux that is still pending gives the verdict at once, on the reference', () async {
+      final CurrentInput<SkyVerdict> result = await verdict(extra: <Override>[
+        solarFluxInputProvider.overrideWith((Ref ref) => Completer<SolarFluxInput>().future),
+      ]).timeout(const Duration(seconds: 10));
+      expect(result.value, isNotNull, reason: '${result.limits}');
+      expect(result.limits, isEmpty);
+      expect(result.value!.naturalMean, 1.0);
+      expect(result.value!.naturalProvenance, SolarFluxProvenance.reference);
+      expect(result.availability, Availability.available);
+    });
+
+    test('a failed flux gives the verdict on the reference, never a failure', () async {
+      final CurrentInput<SkyVerdict> result = await verdict(extra: <Override>[
+        solarFluxInputProvider.overrideWith((Ref ref) async => throw StateError('no box')),
+      ]);
+      expect(result.value, isNotNull);
+      expect(result.limits, isEmpty);
+      expect(result.hasError, isFalse);
+      expect(result.value!.naturalProvenance, SolarFluxProvenance.reference);
+      expect(result.value!.airglowEstimated, isFalse);
+      expect(result.availability, Availability.available);
+    });
+
+    test('a flux landing later recomputes the same key quietly', () async {
+      final Completer<SolarFluxInput> arrival = Completer<SolarFluxInput>();
+      final ProviderContainer container = containerFor(sky: TypedSky(), engine: PhaseEngine(), extra: <Override>[
+        solarFluxInputProvider.overrideWith((Ref ref) => arrival.future),
+      ]);
+      final List<CurrentInput<SkyVerdict>> seen = <CurrentInput<SkyVerdict>>[];
+      container.listen(skyVerdictStateProvider, (_, CurrentInput<SkyVerdict> next) => seen.add(next));
+      await container.read(astrContextProvider.future);
+      await container.read(observerElevationProvider.future);
+      await pump();
+      final CurrentInput<SkyVerdict> before = container.read(skyVerdictStateProvider);
+      expect(before.value!.naturalProvenance, SolarFluxProvenance.reference);
+
+      seen.clear();
+      arrival.complete(live200);
+      await pump();
+      final CurrentInput<SkyVerdict> after = container.read(skyVerdictStateProvider);
+      expect(after.key, before.key, reason: 'the same key: a quiet replacement, not a new selection');
+      expect(after.value!.naturalProvenance, SolarFluxProvenance.live);
+      expect(after.value!.naturalMean, greaterThan(1.0));
+      expect(after.availability, Availability.available);
+      expect(seen.where((CurrentInput<SkyVerdict> v) => v.value == null), isEmpty,
+          reason: 'the verdict is never withdrawn while the flux arrives');
+    });
+
+    test('weather, zone and Moon gaps behave exactly as before whatever the flux is', () async {
+      final CurrentInput<SkyVerdict> noWeather = await verdict(
+        forecast: weather(count: 6),
+        extra: <Override>[flux(live200)],
+      );
+      expect(noWeather.value, isNull);
+      expect(noWeather.limits, const <InputLimit>[InputLimit(GuidanceInput.weather, InputLimitation.notCovered, retryable: true)]);
+    });
+
+    test('unknown height with an estimated flux is partial because of the height only', () async {
+      final CurrentInput<SkyVerdict> result = await verdict(elevationKnown: false, extra: <Override>[flux(estimated70)]);
+      expect(result.availability, Availability.partial);
+      expect(result.value!.airglowEstimated, isTrue);
     });
   });
 }
