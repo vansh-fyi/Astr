@@ -1,0 +1,142 @@
+{
+  "createdOn": "2026-12-12",
+  "noaaSource": "https://www.spaceweather.gov/noaa-scales-explanation",
+  "noaaFetchedOn": "2026-12-12",
+  "noaaRows": [
+    {
+      "level": "G1",
+      "kp": "Kp = 5",
+      "aurora": "aurora is commonly visible at high latitudes (northern Michigan and Maine).",
+      "frequency": "1700 per cycle (900 days per cycle)"
+    },
+    {
+      "level": "G2",
+      "kp": "Kp = 6",
+      "aurora": "aurora has been seen as low as New York and Idaho (typically 55° geomagnetic lat.).",
+      "frequency": "600 per cycle (360 days per cycle)"
+    },
+    {
+      "level": "G3",
+      "kp": "Kp = 7",
+      "aurora": "aurora has been seen as low as Illinois and Oregon (typically 50° geomagnetic lat.).",
+      "frequency": "200 per cycle (130 days per cycle)"
+    },
+    {
+      "level": "G4",
+      "kp": "Kp = 8, including a 9-",
+      "aurora": "aurora has been seen as low as Alabama and northern California (typically 45° geomagnetic lat.).",
+      "frequency": "100 per cycle (60 days per cycle)"
+    },
+    {
+      "level": "G5",
+      "kp": "Kp = 9",
+      "aurora": "aurora has been seen as low as Florida and southern Texas (typically 40° geomagnetic lat.).",
+      "frequency": "4 per cycle (4 days per cycle)"
+    }
+  ],
+  "kNeed": {
+    "minLatitudeDeg": 40,
+    "noaa": {
+      "maxLatitudeDeg": 55,
+      "interceptDeg": 85,
+      "degreesPerKp": 5,
+      "formula": "(85 - abs(phi)) / 5"
+    },
+    "ramp": {
+      "latitudeAtZeroKpDeg": 67.22,
+      "latitudeDropPerKpDeg": 1.89,
+      "capKp": 6,
+      "magneticLocalTimeHours": 0,
+      "formula": "min(6, (67.22 - abs(phi)) / 1.89)",
+      "citation": "Carbary (2005), Space Weather 3, S10001, Table 1, 2400 MLT",
+      "source": "https://doi.org/10.1029/2005SW000162"
+    },
+    "zeroLatitudeDeg": 66,
+    "belowMinValue": null,
+    "atOrAboveZeroLatitudeValue": 0
+  },
+  "rampStatus": "cited",
+  "rampReason": "Carbary's magnetic-midnight equatorward fit passes both preregistered consistency checks. The cap keeps NOAA's exact 55 degree anchor and the ramp non-increasing there. At 66 degrees the explicit quiet-zone rule takes over from a left limit of about 0.646 Kp.",
+  "rampChecks": {
+    "criteria": {
+      "kpAt55Deg": { "target": 6, "tolerance": 1 },
+      "latitudeAtZeroKpDeg": { "target": 66, "tolerance": 3 }
+    },
+    "carbaryMidnightEquatorward": {
+      "kpAt55Deg": 6.465608465608465,
+      "latitudeAtZeroKpDeg": 67.22,
+      "passes": true
+    },
+    "starkovMidnightDiffuseEquatorward": {
+      "kpAt55Deg": 6.280822924664026,
+      "latitudeAtZeroKpDeg": 65.94353805793644,
+      "passes": true,
+      "source": "https://aurora.unis.no/doc/Sigernes_Oval.pdf",
+      "method": "Starkov as reproduced by Sigernes et al., equations 1–3 and Tables 1–2, evaluated at 0 MLT and inverted on the falling branch.",
+      "discreteEdgeLatitudeAtZeroKpDeg": 69.90284570484995,
+      "discreteEdgeKpAt55Deg": null,
+      "discreteEdgeLatitudeAtKp9Deg": 59.68103711920303
+    }
+  },
+  "levels": {
+    "names": ["Likely", "Possible", "Unlikely", "Very unlikely"],
+    "thresholds": { "likely": 2, "possible": 0, "unlikely": -1 },
+    "margin": "Kp_bin - K_need",
+    "status": "proposal"
+  },
+  "blockers": {
+    "daylightSunAltitudeDeg": -12,
+    "cloudMaxFraction": 0.70,
+    "moonMinAltitudeDeg": 0.0,
+    "moonMinIlluminatedFraction": 0.5,
+    "zoneMinZone": 7,
+    "precedence": ["daylight", "cloud", "moon", "zone"],
+    "status": "proposal",
+    "reasons": {
+      "daylight": "The Sun strictly above −12 degrees is the nautical twilight cutoff chosen by Astr (Research A7).",
+      "cloud": "Cloud strictly above 0.70 reuses Astr's usable-cloud cutoff as a viewing note (Research A7 and the viewing-conditions section).",
+      "moon": "The Moon strictly above 0 degrees and at least half illuminated marks a bright Moon; the research found no cited quantitative relation for the cut (Research A8).",
+      "zone": "Astr zone 7 or higher marks high artificial sky glow; the research found no cited quantitative relation for the cut (Research A8)."
+    }
+  },
+  "kp": {
+    "binHours": 3,
+    "display": "rounded integer",
+    "internalResolution": "thirds",
+    "refreshMinutes": 60,
+    "maxAgeHours": 6,
+    "status": "proposal"
+  },
+  "notes": [
+    "NOAA's latitudes describe where observers have seen aurora. The source does not specify dipole versus corrected geomagnetic latitude, which are close across the North American examples used in the research.",
+    "Carbary's fit describes a corrected geomagnetic ultraviolet oval boundary at magnetic midnight. Applying it to Astr's dipole latitude and holding magnetic local time fixed are approximations for the readout.",
+    "Astr's levels, viewing notes and the combined chance have not been validated against sightings."
+  ],
+  "attempts": [
+    {
+      "url": "https://www.spaceweather.gov/noaa-scales-explanation",
+      "date": "2026-12-12",
+      "result": "G1–G5 sections read once. The substance matches RESEARCH, with source punctuation retained and frequency line breaks collapsed to spaces."
+    },
+    {
+      "url": "https://doi.org/10.1029/2004SW000112",
+      "date": "2026-12-12",
+      "result": "Initial candidate DOI inaccessible; bibliographic search identified the correct DOI."
+    },
+    {
+      "url": "https://doi.org/10.1016/0032-0633(94)90054-X",
+      "date": "2026-12-12",
+      "result": "Initial candidate DOI inaccessible. No access workaround attempted."
+    },
+    {
+      "url": "https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2005SW000162",
+      "date": "2026-12-12",
+      "result": "Free full text and Table 1 found by bibliographic search. The midnight fit passes both consistency checks."
+    },
+    {
+      "url": "https://aurora.unis.no/doc/Sigernes_Oval.pdf",
+      "date": "2026-12-12",
+      "result": "Open reproduction of Starkov's relation and coefficients found by bibliographic search. The diffuse edge passes at midnight; the discrete edge does not. The original Starkov paper was not accessed."
+    }
+  ]
+}
