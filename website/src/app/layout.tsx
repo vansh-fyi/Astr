@@ -6,6 +6,7 @@ import "katex/dist/katex.min.css";
 import "./styles.css";
 import "../components/app/app-ui.css";
 import { DocsShell } from "@/components/docs/docs-shell";
+import { ClarityTracking } from "./clarity-tracking";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`dark ${inter.variable} ${satoshi.variable}`}>
       <body>
         <DocsShell>{children}</DocsShell>
+        <ClarityTracking />
       </body>
     </html>
   );

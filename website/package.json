@@ -19,6 +19,7 @@
   "dependencies": {
     "@mdx-js/loader": "^3.1.1",
     "@mdx-js/react": "^3.1.1",
+    "@microsoft/clarity": "^1.0.2",
     "@next/mdx": "16.3.5",
     "katex": "^0.16.47",
     "next": "16.3.5",
