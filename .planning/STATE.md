@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: "14.1"
 current_phase_name: Natural sky and aurora chance
-current_plan: 5
+current_plan: 6
 status: executing
-stopped_at: Completed 14.1-04-PLAN.md
-last_updated: "2026-12-12T11:14:30.664Z"
+stopped_at: Completed 14.1-05-PLAN.md
+last_updated: "2026-12-12T11:20:29.908Z"
 last_activity: 2026-12-12
 last_activity_desc: Phase 14.1 execution started
-state_head: 67d87bd1b081d9e55e9fd9abb5c01c5d835e181e
+state_head: eeca47b743fe78618990c7b3ee11489a76a78168
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 103
-  completed_plans: 88
+  completed_plans: 89
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 ## Current Position
 
-Current Plan: 5
+Current Plan: 6
 Total Plans in Phase: 19
 Phase: 14.1 (Natural sky and aurora chance) — EXECUTING
-Plan: 5 of 19
+Plan: 6 of 19
 Status: Ready to execute
 Last activity: 2026-12-12 — Phase 14.1 execution started
 Next step: Discuss or plan Phase 12.
@@ -138,6 +138,7 @@ Next step: Discuss or plan Phase 12.
 | Phase 14.1 P02 | 6 min | 2 tasks | 7 files |
 | Phase 14.1 P03 | 6 min | 2 tasks | 8 files |
 | Phase 14.1 P04 | 2 min | 2 tasks | 10 files |
+| Phase 14.1 P05 | 25 min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -282,6 +283,8 @@ Recent decisions affecting current work:
 - [Phase 14.1]: 14.1-03: docs describe the natural sky as airglow only; zodiacal light and starlight appear only as dropped terms (D-21)
 - [Phase 14.1]: 14.1-03: D-36 estimated disclosure written in magnitudes, |gamma (F - F_REF)| >= 0.13 mag, F <= 82.6 or >= 175.4 sfu; RESEARCH natural-unit form replaced
 - [Phase 14.1]: Plan 04: both-dropped branch; only false NATURAL_ENABLE_ZODIACAL and NATURAL_ENABLE_STARLIGHT added in Python, Dart and TypeScript, pinned to natural-term-decisions.json; no table or geometry
+- [Phase 14.1]: 14.1-05: D-36 rule implemented as abs(gamma*(F-F_REF))>=0.13 mag; exact bounds 82.57 and 175.43 sfu, so the rounded 82.6 and 175.4 of the docs are on the not-disclosed side
+- [Phase 14.1]: 14.1-05: NOAA flux datasource throws FormatException only; the whole payload is rejected, never repaired; fallback is the bundled table then F_REF
 
 ### Pending Todos
 
@@ -328,8 +331,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-12T11:14:30.559Z
-Stopped at: Completed 14.1-04-PLAN.md
+Last session: 2026-12-12T11:20:29.796Z
+Stopped at: Completed 14.1-05-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
