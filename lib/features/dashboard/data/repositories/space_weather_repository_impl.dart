@@ -79,6 +79,77 @@ class SpaceWeatherRepositoryImpl implements ISpaceWeatherSource {
     }
   }
 
+  /// The NOAA product the Kp payload comes from, recorded as the provenance model version.
+  static const String kpModel = 'noaa-planetary-k-index-forecast';
+
+  @override
+  Future<DataEnvelope<KpForecast>> fetchKpForecast() async {
+    final Map<String, dynamic> data;
+    try {
+      data = await _service.getKpForecast();
+    } on DioException catch (error) {
+      return DataEnvelope<KpForecast>.failed(_reason(error), message: error.message);
+    } on NoaaSpaceWeatherStatusException catch (error) {
+      // Must precede FormatException, which it extends: a status answer is a provider answer, not
+      // a malformed body.
+      return DataEnvelope<KpForecast>.failed(_statusReason(error.statusCode), message: error.message);
+    } on FormatException catch (error) {
+      return DataEnvelope<KpForecast>.failed(FailureReason.malformedResponse, message: error.message);
+    } on TypeError { // ignore: avoid_catching_errors
+      return const DataEnvelope<KpForecast>.failed(FailureReason.malformedResponse);
+    } on Exception catch (error) {
+      return DataEnvelope<KpForecast>.failed(FailureReason.providerUnavailable, message: error.toString());
+    }
+    try {
+      final List<dynamic> times = data['time'] as List<dynamic>;
+      final List<dynamic> kp = data['kp'] as List<dynamic>;
+      final List<dynamic> status = data['status'] as List<dynamic>;
+      if (times.length != kp.length || times.length != status.length) {
+        return const DataEnvelope<KpForecast>.failed(
+          FailureReason.malformedResponse,
+          message: 'Kp times, values and statuses differ in length.',
+        );
+      }
+      // The forecast constructor rejects an empty, unaligned, out-of-range or noncontiguous run, so a
+      // forecast can never be built from a payload the datasource would not have accepted.
+      final KpForecast forecast = KpForecast(<KpBin>[
+        for (int i = 0; i < times.length; i++)
+          KpBin(
+            start: DateTime.parse(times[i] as String).toUtc(),
+            kp: (kp[i] as num).toDouble(),
+            status: KpStatus.values.byName(status[i] as String),
+          ),
+      ]);
+      return DataEnvelope<KpForecast>(
+        availability: Availability.available,
+        payload: forecast,
+        provenance: Provenance(
+          provider: providerId,
+          schemaVersion: schemaVersion,
+          upstreamId: KpForecast.productId,
+          modelVersion: kpModel,
+          fetchedAt: _now().toUtc(),
+          coveredFrom: forecast.coveredFrom,
+          coveredUntil: forecast.coveredUntil,
+        ),
+      );
+    } on TypeError { // ignore: avoid_catching_errors
+      return const DataEnvelope<KpForecast>.failed(FailureReason.malformedResponse);
+    } on FormatException catch (error) {
+      return DataEnvelope<KpForecast>.failed(FailureReason.malformedResponse, message: error.message);
+    } on ArgumentError { // ignore: avoid_catching_errors
+      // An unknown status name from the enum lookup, or a RangeError from a short list.
+      return const DataEnvelope<KpForecast>.failed(FailureReason.malformedResponse);
+    }
+  }
+
+  /// The same status ladder as [_reason]: 429, 5xx, then every other answer as unsupported.
+  static FailureReason _statusReason(int? code) => switch (code) {
+        429 => FailureReason.rateLimited,
+        final int c when c >= 500 => FailureReason.providerUnavailable,
+        _ => FailureReason.unsupportedRequest,
+      };
+
   /// The weather ladder: timeouts, offline, 429, 5xx, then every other bad response as an
   /// unsupported request that is never retried.
   static FailureReason _reason(DioException error) => switch (error.type) {
