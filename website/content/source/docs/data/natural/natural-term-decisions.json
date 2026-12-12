@@ -1,0 +1,118 @@
+{
+  "enable": {
+    "airglow": true,
+    "starlight": false,
+    "zodiacal": false
+  },
+  "leinertOutcome": {
+    "starlight": "unavailable",
+    "zodiacal": "unavailable"
+  },
+  "resolutionMag": 0.13,
+  "rule": "Adopt a term when (a) a peer-reviewed reference gives its form and size, (b) the 90th percentile of its absolute SQM deviation over the app's domain (latitude -70 to 70, every astronomically dark hour, 2026 to 2030, measured from the model's own reference mean) is at least 0.13 mag, and (c) it can be held to shared vectors in three languages. Otherwise document it and leave it out (D-21).",
+  "terms": {
+    "airglowLatitude": {
+      "citation": "Noll et al. 2012, section 5.2, citing Davis and Smith 1965 (continuum depends significantly on geographic latitude); Masana et al. 2021, section 6 (geomagnetic latitude for the [OI] 630 nm line); no formula read.",
+      "decision": "drop",
+      "evidence": null,
+      "reason": "Not quantified in any source read, so no form and size exist (R1(a) is not met). Documented."
+    },
+    "airglowNightDecay": {
+      "citation": "Alarcon et al. 2021, section 6 (no evidence for systematic darkening during the first hours of the night, compatible with insufficient zodiacal subtraction).",
+      "decision": "drop",
+      "evidence": null,
+      "reason": "No evidence for a systematic darkening in the first hours of the night (the Walker effect); the reported decay is compatible with insufficient zodiacal subtraction."
+    },
+    "airglowSeasonal": {
+      "citation": "Patat 2008, section 5 (semiannual oscillation, maxima Apr-May and Oct); Alarcon et al. 2021, section 5.3 (0.1 mag amplitude, brightening near the equinoxes); Benn and Ellison 1998 as quoted by Patat 2008 section 5 (dark-of-moon sky does not vary significantly, 0.1 mag or less, with season at La Palma).",
+      "decision": "drop",
+      "evidence": null,
+      "reason": "Sites disagree on the semiannual oscillation and its amplitude of about 0.1 mag is below the 0.13 mag resolution. Documented as a limit of 0.1 mag."
+    },
+    "airglowShortTerm": {
+      "citation": "Alarcon et al. 2021, section 3.3.1 (up to 20% in tens of minutes); Krisciunas et al. 2007, section 4 (10 to 50% on a night).",
+      "decision": "not-modelled",
+      "evidence": null,
+      "reason": "Variability of up to 20% in tens of minutes and 10 to 50% over a night cannot be predicted from place and time. It is reported as irreducible scatter of about 0.13 to 0.14 mag, which sets the floor of any verdict agreement."
+    },
+    "airglowSolarCycle": {
+      "citation": "Patat 2008, A&A 481, 575 (arXiv:0801.2270) Table 4 and section 4.1: V full-cycle excursion 0.30 mag over 80 to 240 sfu (0.0017 mag/sfu), 30-day mean flux correlates best; Noll et al. 2012, A&A 543, A92 (arXiv:1205.2003) Table 5 and section 4.3.2: model V 22.0, 21.8, 21.6 mag at 90, 130, 180 sfu (0.0044 mag/sfu), reference flux 129 sfu. Central slope 0.0028 mag/sfu is a proposal between them (RESEARCH A3, unverified).",
+      "decision": "adopt",
+      "evidence": {
+        "observed": {
+          "byGamma": {
+            "0.0017": {
+              "medianMag": 0.0725135,
+              "p90Mag": 0.1019575
+            },
+            "0.0028": {
+              "medianMag": 0.119434,
+              "p90Mag": 0.16793
+            },
+            "0.0044": {
+              "medianMag": 0.187682,
+              "p90Mag": 0.26389
+            }
+          },
+          "count": 266,
+          "first": "2004-10",
+          "last": "2026-11",
+          "maxFluxSfu": 245.6,
+          "medianAbsDeltaFluxSfu": 42.655,
+          "minFluxSfu": 65.67,
+          "p90AbsDeltaFluxSfu": 59.975
+        },
+        "predicted": {
+          "byGamma": {
+            "0.0017": {
+              "medianMag": 0.07837,
+              "p90Mag": 0.097682
+            },
+            "0.0028": {
+              "medianMag": 0.12908,
+              "p90Mag": 0.160888
+            },
+            "0.0044": {
+              "medianMag": 0.20284,
+              "p90Mag": 0.252824
+            }
+          },
+          "count": 49,
+          "first": "2026-12",
+          "last": "2030-12",
+          "maxFluxSfu": 121.1,
+          "medianAbsDeltaFluxSfu": 46.1,
+          "minFluxSfu": 70.3,
+          "p90AbsDeltaFluxSfu": 57.46
+        },
+        "referenceFluxSfu": 129.0
+      },
+      "reason": "R1(b): the 90th percentile of the absolute SQM deviation is 0.161 mag at the central slope 0.0028 mag/sfu over the predicted months 2026-12 to 2030-12 and 0.168 mag over the observed months 2004-10 to 2026-11, against a resolution of 0.13 mag. Sensitivity: at 0.0017 mag/sfu (Patat) it is 0.098 (predicted) and 0.102 (observed), which is below the resolution; at 0.0044 mag/sfu (Noll) it is 0.253 and 0.264. R1(a): Patat 2008 and Noll 2012 give the form and size. R1(c): held to shared vectors in three languages by plan 14.1-01. The slope is the stated sensitivity of this term, not a fitted value."
+    },
+    "aodDependenceDiffuse": {
+      "citation": "Noll et al. 2012, section 3.3 (zodiacal light has an effective extinction factor f_ext of at most about 0.75, so it is attenuated less than a star).",
+      "decision": "omit",
+      "evidence": null,
+      "reason": "A constant extinction factor cancels in the normalisation and no AOD dependence of the diffuse terms is added in this version. Stated as a limit."
+    },
+    "auroraBrightening": {
+      "citation": "No cited relation between Kp or auroral power and zenith V brightness was found (RESEARCH, Aurora and the natural term, Q4); D-24 and D-34 keep aurora out of the verdict.",
+      "decision": "drop",
+      "evidence": null,
+      "limitText": "At geomagnetic latitudes where aurora is possible the natural sky can be brighter than modelled during auroral activity; this is not modelled.",
+      "reason": "No cited relation between Kp or auroral power and zenith V brightness was found and aurora is storm-driven, not smooth in place and time. No size is claimed. Aurora never changes the verdict (D-34); the limit is tagged in the text."
+    },
+    "starlight": {
+      "citation": "Leinert et al. 1998, A&A Suppl. 127, 1 (integrated starlight, Pioneer based); size: up to 1 mag at the zenith near the Galactic centre, about 0.4 mag elsewhere in the plane, negligible for |b| >= 40 deg (Alarcon et al. 2021, ApJ, arXiv:2105.01066, section 3.2.3); 21.7% + 2.9% of mean zenith flux at 40N (Masana et al. 2021, Table 4).",
+      "decision": "drop",
+      "evidence": null,
+      "reason": "no lawful table (D-21): the Leinert et al. 1998 table could not be obtained lawfully (docs/data/natural/leinert-source.json), and a table is never digitised, typed from memory or replaced by a stand-in, so the term is left out and the model ships airglow only."
+    },
+    "zodiacal": {
+      "citation": "Leinert et al. 1998, A&A Suppl. 127, 1, doi:10.1051/aas:1998105 (form: brightness against ecliptic latitude and helioecliptic longitude); size: 27.5% of mean zenith V flux at 40N, larger near the Equator (Masana et al. 2021, MNRAS 501, 5443, Table 4 and section 8.2); about 50% of the moonless V sky at Paranal, 1 sigma variation about 0.1 mag (Noll et al. 2012, sections 3.3 and 5.2).",
+      "decision": "drop",
+      "evidence": null,
+      "reason": "no lawful table (D-21): the Leinert et al. 1998 table could not be obtained lawfully (docs/data/natural/leinert-source.json), and a table is never digitised, typed from memory or replaced by a stand-in, so the term is left out and the model ships airglow only."
+    }
+  }
+}

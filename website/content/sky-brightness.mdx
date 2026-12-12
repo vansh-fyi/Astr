@@ -248,9 +248,13 @@ A high full moon takes a pristine site to about the limiting magnitude of a zone
 
 Excerpts of the real files, cut out by name, copied into the site and checked against the repository on every build.
 
-<CodeTabs labels={["Python", "Dart"]} second={<SourceExcerpt file="lib/core/utils/astr_sky_model.dart" symbols={["pressureRatio", "extinctionKV", "scatteringAirmass", "phaseAngleFromIllumination", "moonBrightnessV", "moonRatio", "angularSeparationDeg", "sqmEffective", "aerosolLossMag", "aerosolInTestedRange", "sqmFromNelm"]} />}>
+The Python tab ends with the builder of the bundled solar-cycle table (`main`), and the Dart tab with the types that resolve the solar flux. The natural term itself is `delta_airglow` and `natural_term` (`deltaAirglow` and `naturalTerm`). The zodiacal light and the integrated starlight are not in the code, because they are dropped, so there is nothing to excerpt for them.
 
-<SourceExcerpt file="scripts/astr_sky.py" symbols={["pressure_ratio", "extinction_k_v", "scattering_airmass", "phase_angle_from_illumination", "moon_brightness_v", "moon_ratio", "angular_separation_deg", "sqm_effective", "aerosol_loss_mag", "aerosol_in_tested_range", "sqm_from_nelm"]} />
+<CodeTabs labels={["Python", "Dart"]} second={<><SourceExcerpt file="lib/core/utils/astr_sky_model.dart" symbols={["pressureRatio", "extinctionKV", "scatteringAirmass", "phaseAngleFromIllumination", "moonBrightnessV", "moonRatio", "angularSeparationDeg", "deltaAirglow", "naturalTerm", "sqmEffective", "aerosolLossMag", "aerosolInTestedRange", "sqmFromNelm"]} /><SourceExcerpt file="lib/features/dashboard/domain/logic/solar_flux_input.dart" symbols={["SolarFluxInput", "SolarFluxResolver"]} /></>}>
+
+<SourceExcerpt file="scripts/astr_sky.py" symbols={["pressure_ratio", "extinction_k_v", "scattering_airmass", "phase_angle_from_illumination", "moon_brightness_v", "moon_ratio", "angular_separation_deg", "delta_airglow", "natural_term", "sqm_effective", "aerosol_loss_mag", "aerosol_in_tested_range", "sqm_from_nelm"]} />
+
+<SourceExcerpt file="scripts/build_solar_cycle_table.py" symbols={["main"]} />
 
 </CodeTabs>
 
