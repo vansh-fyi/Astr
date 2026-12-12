@@ -367,7 +367,26 @@ Plans:
 **Goal:** Make the live sky state's natural sky specific to place, date and time, and add an aurora chance indicator, without changing the fixed zone.
 **Requirements:** NSKY-01, NSKY-02, NSKY-03, NSKY-04, AUR-01, AUR-02, AUR-03
 **Depends on:** Phase 14 (fixed zone baseline and matching reference atmosphere, 14-CONTEXT D-16a, D-17, D-18)
-**Plans:** 19 plans in 15 waves — see `.planning/phases/14.1-natural-sky-and-aurora-chance/14.1-*-PLAN.md`; ready to execute.
+**Plans:** 1/19 plans executed in 15 waves — see `.planning/phases/14.1-natural-sky-and-aurora-chance/14.1-*-PLAN.md`; ready to execute.
+- [x] 14.1-01-PLAN.md
+- [ ] 14.1-02-PLAN.md
+- [ ] 14.1-03-PLAN.md
+- [ ] 14.1-04-PLAN.md
+- [ ] 14.1-05-PLAN.md
+- [ ] 14.1-06-PLAN.md
+- [ ] 14.1-07-PLAN.md
+- [ ] 14.1-08-PLAN.md
+- [ ] 14.1-09-PLAN.md
+- [ ] 14.1-10-PLAN.md
+- [ ] 14.1-11-PLAN.md
+- [ ] 14.1-12-PLAN.md
+- [ ] 14.1-13-PLAN.md
+- [ ] 14.1-14-PLAN.md
+- [ ] 14.1-15-PLAN.md
+- [ ] 14.1-16-PLAN.md
+- [ ] 14.1-17-PLAN.md
+- [ ] 14.1-18-PLAN.md
+- [ ] 14.1-19-PLAN.md
 
 **Success criteria:**
 
