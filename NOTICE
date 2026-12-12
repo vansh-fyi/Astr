@@ -217,6 +217,10 @@ Visual magnitudes (lib/core/engine/ephemeris/visual_magnitude.dart)
 Photographs on the documentation site (website/images)
   Credited per image in website/src/lib/images.ts; each keeps its original licence.
 
+Microsoft Clarity (@microsoft/clarity)
+  Website analytics integration by Microsoft, licensed under MIT.
+  https://www.npmjs.com/package/@microsoft/clarity
+
 App illustrations and backgrounds (assets/img/*.jpg, *.webp)
   Provenance and licence to be confirmed by the owner before the repository is made public.
 
