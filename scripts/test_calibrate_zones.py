@@ -295,13 +295,21 @@ class PreregVersionTest(unittest.TestCase):
                 with self.assertRaises(CalibrationError):
                     validate_prereg(document)
 
-    def test_frozen_version_one_pin_matches_repository_history(self):
-        from calibrate_zones import PREREG_RELATIVE, PREREG_V1, ROOT
+    def test_frozen_version_one_pin_matches_committed_fixture(self):
+        from calibrate_zones import PREREG_RELATIVE, PREREG_V1, ROOT, prereg_lineage
 
-        blob = subprocess.run(["git", "cat-file", "blob", f"{PREREG_V1['commit']}:{PREREG_RELATIVE}"], cwd=ROOT,
-                              check=True, capture_output=True).stdout
-        self.assertEqual(hashlib.sha256(blob).hexdigest(), PREREG_V1["sha256"])
-        self.assertEqual(json.loads(blob)["version"], 1)
+        archived = (ROOT / "test/fixtures/zone-calibration-preregistration.v1.json").read_bytes()
+        self.assertEqual(PREREG_V1["sha256"], hashlib.sha256(archived).hexdigest())
+        previous = json.loads(archived)
+        validate_prereg(previous)
+        self.assertEqual(1, previous["version"])
+
+        current = json_file(ROOT / PREREG_RELATIVE)
+        validate_prereg(current)
+        self.assertEqual(2, current["version"])
+        expected_pin = {"version": previous["version"], **PREREG_V1}
+        self.assertEqual(expected_pin, {key: current["supersedes"][key] for key in expected_pin})
+        self.assertEqual(0, prereg_lineage(previous, current)["undeclared"])
 
     def test_any_candidate_results_are_rejected(self):
         for document in (prereg_v1(), prereg_v2()):

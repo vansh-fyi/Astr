@@ -6,3 +6,4 @@
 
 # Preserve the snapshot bytes because the preregistration pins their SHA-256.
 scripts/frozen/astr_sky_uncalibrated_50784cd.py.txt -text
+test/fixtures/zone-calibration-preregistration.v1.json -text
