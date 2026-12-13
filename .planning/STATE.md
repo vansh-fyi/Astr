@@ -6,10 +6,10 @@ current_phase_name: Natural sky and aurora chance
 current_plan: 19
 status: blocked
 stopped_at: Phase 14.1 follow-up verified implementation fixes
-last_updated: "2026-12-12T20:01:40.233Z"
-last_activity: 2026-12-12
+last_updated: "2026-12-13T03:56:07.626Z"
+last_activity: 2026-12-13
 last_activity_desc: Phase 14.1 follow-up verified implementation fixes
-state_head: 70ed8da5956a686223b6e1ff9abf03135d756156
+state_head: 660b29593d1ce858011565421869672b2f1eed20
 progress:
   total_phases: 13
   completed_phases: 2
@@ -36,7 +36,7 @@ Total Plans in Phase: 19
 Phase: 14.1 (Natural sky and aurora chance) — VERIFICATION GAPS
 Plan: 19 of 19
 Status: NSKY-04 historical weather and aerosol evidence pending
-Last activity: 2026-12-13 — Completed quick task 261213-1h0: confirmatory test of the frozen verdict-bias offsets (gate passed, 0.201 mag)
+Last activity: 2026-12-13 — Completed quick task 261213-2ex: calibrated sky model (both offsets applied, verifier: 7/7, needs review)
 Next step: Confirm whether NSKY-04 accepts archived inputs or requires a new comparison using matched observations.
 
 ## Performance Metrics
@@ -350,6 +350,7 @@ Recent decisions affecting current work:
 | 261203-p2m | Documented clear button on the Text field; docs search uses it | 2026-12-03 | ea8046d | — | [261203-p2m-add-a-documented-clear-button-to-the-tex](./quick/261203-p2m-add-a-documented-clear-button-to-the-tex/) |
 | 261208-ilo | Switch icon pack from Ionicons/CupertinoIcons to Tabler across website, Flutter app and sky map | 2026-12-08 | cea52ec | — | [261208-ilo-switch-icon-pack-from-ionicons-cupertino](./quick/261208-ilo-switch-icon-pack-from-ionicons-cupertino/) |
 | 261213-1h0 | Confirmatory out-of-sample test of the frozen verdict-bias offsets on 395 Jul-Dec 2025 reports: gate passed at 0.201 mag (band 7-9 0.301); preregistered before one capped aerosol fetch (83 requests); no model change | 2026-12-13 | 70ed8da | Complete; partial prior exposure, no production correction | [261213-1h0-confirmatory-out-of-sample-test-of-the-t](./quick/261213-1h0-confirmatory-out-of-sample-test-of-the-t/) |
+| 261213-2ex | Apply the two confirmed verdict-bias offsets as a labeled calibration (Python, Dart, TypeScript, vectors, docs): 16.6% of observer hours change state; frozen studies byte-identical and reproduce on BASE 50784cd; cache key sky-verdict-6 | 2026-12-13 | 660b295 | Needs Review | [261213-2ex-apply-the-two-confirmed-calibration-offs](./quick/261213-2ex-apply-the-two-confirmed-calibration-offs/) |
 
 ### Roadmap Evolution
 
