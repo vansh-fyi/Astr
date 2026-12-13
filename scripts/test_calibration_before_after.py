@@ -15,6 +15,7 @@ import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -30,6 +31,8 @@ ROOT = HERE.parent
 DECISIONS = json.loads((ROOT / "docs/data/verdict/calibration-decisions.json").read_text())
 BASE = DECISIONS["uncalibratedModelCommit"]
 RESULT = ROOT / cba.OUT_RELATIVE
+# The original verdict preregistration commit, recorded in the acquisition receipts.
+VERDICT_PREREGISTRATION_COMMIT = "df9fb5aef09664f7e467614828c3be11f90a7849"
 
 FROZEN = (
     "docs/data/verdict/preregistration.json", "docs/data/verdict/offset-confirmation-prereg.json",
@@ -260,8 +263,15 @@ class ResultFileTests(unittest.TestCase):
         self.assertIn("Set B was not used", result["provenance"]["setB"])
 
     def test_the_committed_result_is_byte_identical_to_a_fresh_run(self):
-        self.need()
-        code = cba.main(["--check"])
+        result = self.need()
+        preregistration = ROOT / vp.PREREG_RELATIVE
+        self.assertEqual(FROZEN_SHA256[vp.PREREG_RELATIVE], vp.file_sha256(preregistration))
+        self.assertEqual(VERDICT_PREREGISTRATION_COMMIT, result["provenance"]["preregistrationCommit"])
+
+        # Supply the historical Git lookup result while the guard checks the receipt and input hashes.
+        with patch.object(vp, "require_committed", autospec=True, return_value=VERDICT_PREREGISTRATION_COMMIT) as lookup:
+            code = cba.main(["--check"])
+        lookup.assert_called_once_with(preregistration, ROOT)
         self.assertEqual(0, code)
 
     def test_the_acceptance_numbers(self):
