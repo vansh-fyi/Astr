@@ -152,7 +152,7 @@ The result file is deterministic: `scripts/.venv/bin/python scripts/calibration_
 memory and requires it byte for byte. `scripts/.venv/bin/python scripts/verdict_check.py --check --post-hoc` does the same
 for the preregistered re-run.
 
-The preregistered studies describe the uncalibrated model and run only at its commit. Their model-hash guard refuses on
+The preregistered studies require the uncalibrated model bytes. Their model-hash guard refuses on
 the calibrated tree, by design. To reproduce them, make a worktree of
 `50784cd7724b7f61b68ab7e933a9a4ed3cb03ea6` outside the repository, link the ignored `data/` directory into it and
 run the commands there (`scripts/calibration_research_note.md` has the recipe). At that commit
@@ -161,5 +161,14 @@ run the commands there (`scripts/calibration_research_note.md` has the recipe). 
 `scripts/offset_confirmation_score.py --check` and `scripts/offset_confirmation_score.py --check-report` all exit 0. On the
 calibrated tree the first, second, third and fifth refuse on the model hash; the fourth and the last exit 0 because
 they do not read the model.
+
+You can also reproduce the original model bytes in a throwaway copy by copying
+`scripts/frozen/astr_sky_uncalibrated_50784cd.py.txt` to `scripts/astr_sky.py` and
+`test/fixtures/astr_sky_model.uncalibrated.vectors.json` to `test/fixtures/astr_sky_model.vectors.json`.
+All six checks pass with the original history. If a squash merge drops that history, the snapshot still satisfies
+`scripts/verdict_prereg.py --check --models`, `scripts/offset_confirmation_prereg.py --check --inputs` and
+`scripts/offset_confirmation_score.py --check-report`. The receipt checks in `scripts/verdict_check.py --check`,
+`scripts/zone_ground/offset_confirmation_inputs.py --check` and `scripts/offset_confirmation_score.py --check`
+require the original preregistration commits. See the [snapshot recipe](../scripts/calibration_research_note.md#what-reproduces-where).
 
 **The preregistered results describe the uncalibrated model at commit `50784cd7724b7f61b68ab7e933a9a4ed3cb03ea6`.**

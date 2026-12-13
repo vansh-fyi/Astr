@@ -10,7 +10,7 @@ hash-pinned ones, because `scripts/verdict_bias_diagnostic.py` is pinned by
 `CALIBRATION_ENABLED` (shipped `True`). It is a calibration to Globe at Night reports, not a physical explanation. See
 `docs/data/verdict/calibration-decisions.json` and `docs/offset_confirmation.md`.
 
-Any research or verdict script that calls `scripts/astr_sky.py` and wants the UNCALIBRATED model must do exactly one of:
+There are three ways to run a research or verdict script on the uncalibrated model.
 
 1. Run it through the existing context manager, which sets the constant for the run and restores it afterwards:
 
@@ -22,6 +22,10 @@ Any research or verdict script that calls `scripts/astr_sky.py` and wants the UN
 2. Work at the uncalibrated commit, `50784cd7724b7f61b68ab7e933a9a4ed3cb03ea6` (the commit that
    `uncalibratedModelCommit` in `docs/data/verdict/calibration-decisions.json` names), for example in a temporary
    `git worktree`. The preregistered results describe that model.
+3. In a throwaway copy of the repository, copy `scripts/frozen/astr_sky_uncalibrated_50784cd.py.txt` to
+   `scripts/astr_sky.py` and `test/fixtures/astr_sky_model.uncalibrated.vectors.json` to
+   `test/fixtures/astr_sky_model.vectors.json`. Their SHA-256 hashes start with `3da19d3a` and `59a3b391`,
+   respectively, and both match the preregistration.
 
 With the switch off every offset behaves as 0 and the brightness factor as 1, no code path adds a zero, and the result
 is bit-identical to the pre-change model. A script that calls the model with the switch on gets the calibrated numbers
@@ -67,6 +71,35 @@ git worktree add --detach "$WT" 50784cd7724b7f61b68ab7e933a9a4ed3cb03ea6
 ln -s "$PWD/data" "$WT/data"        # the acquired raw inputs are ignored by git and read only
 cd "$WT" && "$OLDPWD/scripts/.venv/bin/python" scripts/verdict_check.py --check
 ```
+
+The snapshot route also reproduced all six checks when the original history was available. Run this recipe from the
+repository root to overlay the original bytes in a temporary clone.
+
+```bash
+(
+  set -e
+  source_root=$PWD
+  snapshot_tmp=$(mktemp -d)
+  snapshot_root=$snapshot_tmp/repo
+  trap 'rm -f "$snapshot_root/data"; rm -rf "$snapshot_tmp"' EXIT
+  git clone --shared -- "$source_root" "$snapshot_root"
+  cd "$snapshot_root"
+  cp scripts/frozen/astr_sky_uncalibrated_50784cd.py.txt scripts/astr_sky.py
+  cp test/fixtures/astr_sky_model.uncalibrated.vectors.json test/fixtures/astr_sky_model.vectors.json
+  ln -s "$source_root/data" data
+  "$source_root/scripts/.venv/bin/python" scripts/verdict_check.py --check
+)
+```
+
+A squash merge can drop commit `50784cd` and the original preregistration commits. In a one-commit copy, the snapshot
+route still passed `scripts/verdict_prereg.py --check --models`,
+`scripts/offset_confirmation_prereg.py --check --inputs` and `scripts/offset_confirmation_score.py --check-report`.
+`scripts/verdict_check.py --check`, `scripts/zone_ground/offset_confirmation_inputs.py --check` and
+`scripts/offset_confirmation_score.py --check` refused because their frozen receipts pin the original preregistration
+commits. Those checks still require the original history.
+
+`scripts/test_verdict_prereg.py` and `scripts/test_calibration_before_after.py` verify the frozen model hashes from the
+committed snapshot and vectors without the original history. See [the snapshot README](frozen/README.md).
 
 The calibrated numbers on the same frozen inputs are published as new, labelled post-hoc files
 (`docs/data/verdict/calibration-before-after.json`, `docs/data/verdict/verdict-check-after.json`,
