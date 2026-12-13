@@ -495,8 +495,16 @@ states of real report places and hours, not a prediction for tonight.
 *The chart offset and the night state.* The chart offset is never an input to any ratio, so it cannot change an
 hour's state. It does lower the reported limiting magnitude that the usable cutoff reads, so an hour can stop being
 usable; usable hours decide the best window, and the window's mean ratios set the night state. A night's window, and
-through it its state, can therefore move because of the chart offset. The size of that effect is measured, and the
-measurement is published in `docs/calibration_before_after.md`; the figure is not assumed here.
+through it its state, can therefore move because of the chart offset. The size of that effect is measured, with the
+chart offset patched to 0 against its real value and the calibration on in both, and published in
+`docs/calibration_before_after.md`. On **constructed report nights** (the estimate: 3,448 nights at the real places and
+dates of the frozen reports, built from the one archived hour of each report, so not observed nights) the best window
+moves on 149 nights (4.3 percent), the usable-hour count changes on 157 (4.6 percent), 628 of 82,752 usable hours are
+lost and the night state changes on **2 nights (0.06 percent)**, both from Few stars to Planets visible. On the
+**synthetic per-zone stress set** (the probe, not a rate: 144 ten-hour nights built to sit near the usable cutoff) the
+best window moves on 30 nights (20.8 percent), 188 of 1,440 hours lose their usable flag and no night changes state. No
+hour's state, `r_art`, `b_moon` or `r_eq` differs between the two settings; that is asserted on every hour measured, not
+only observed.
 
 *Reproducing the preregistered studies.* The preregistered results describe the uncalibrated model at its frozen
 commit, 50784cd7724b7f61b68ab7e933a9a4ed3cb03ea6. Their scripts refuse to run on a changed model, by design; they

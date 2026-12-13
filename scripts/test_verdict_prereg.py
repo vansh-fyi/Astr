@@ -163,8 +163,61 @@ class ModelHashTests(unittest.TestCase):
                 vp.verify_model_unchanged(document, root)
             self.assertIn("a.py", str(caught.exception))
 
-    def test_the_committed_model_files_still_match(self):
-        vp.verify_model_unchanged(committed_document(), ROOT)
+
+DECISIONS = ROOT / "docs/data/verdict/calibration-decisions.json"
+UNCHANGED_ON_THE_LIVE_TREE = ("scripts/astr_zone.py", "docs/data/natural/natural-term-decisions.json")
+CALIBRATED_FILES = ("scripts/astr_sky.py", "test/fixtures/astr_sky_model.vectors.json")
+
+
+def only(document, paths):
+    """The committed preregistration with its model file list restricted to `paths` (nothing else changes)."""
+    kept = copy.deepcopy(document)
+    files = kept["inputs"]["modelUnderTest"]["files"]
+    kept["inputs"]["modelUnderTest"]["files"] = [entry for entry in files if entry["path"] in paths]
+    return kept
+
+
+class FrozenModelOnTheCalibratedTreeTests(unittest.TestCase):
+    """The preregistered model hashes after the calibration (quick task 261213-2ex, OPEN DECISION A).
+
+    scripts/astr_sky.py and test/fixtures/astr_sky_model.vectors.json were deliberately changed by the calibration, so
+    their preregistered hashes now describe the model at the uncalibrated commit named in
+    docs/data/verdict/calibration-decisions.json. They are proved there, with the unchanged guard function and the
+    committed blobs; scripts/astr_zone.py and docs/data/natural/natural-term-decisions.json did not change and are
+    still proved on the live tree, so no live coverage is lost."""
+
+    def test_the_files_the_calibration_did_not_touch_still_match_on_the_live_tree(self):
+        document = only(committed_document(), UNCHANGED_ON_THE_LIVE_TREE)
+        self.assertEqual(sorted(UNCHANGED_ON_THE_LIVE_TREE),
+                         sorted(entry["path"] for entry in document["inputs"]["modelUnderTest"]["files"]))
+        vp.verify_model_unchanged(document, ROOT)
+
+    def test_the_calibrated_files_match_their_blobs_at_the_uncalibrated_commit(self):
+        base = json.loads(DECISIONS.read_text())["uncalibratedModelCommit"]
+        reachable = subprocess.run(["git", "cat-file", "-e", f"{base}^{{commit}}"], cwd=ROOT, capture_output=True)
+        if reachable.returncode != 0:
+            self.fail(f"the uncalibrated model commit {base} is not reachable (squash, rebase or shallow clone), so "
+                      "the frozen model blobs cannot be proved. Fetch it or restore the history; a deliberate history "
+                      "rewrite must record the new commit in docs/data/verdict/calibration-decisions.json with the "
+                      "owner's approval. This test never skips.")
+        document = only(committed_document(), CALIBRATED_FILES)
+        self.assertEqual(sorted(CALIBRATED_FILES),
+                         sorted(entry["path"] for entry in document["inputs"]["modelUnderTest"]["files"]))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for path in CALIBRATED_FILES:
+                shown = subprocess.run(["git", "show", f"{base}:{path}"], cwd=ROOT, capture_output=True)
+                self.assertEqual(0, shown.returncode, f"{path} is not readable at {base}")
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(shown.stdout)
+            vp.verify_model_unchanged(document, root)
+
+    def test_the_recorded_hashes_equal_the_uncalibrated_copies_in_the_decisions_file(self):
+        recorded = {entry["path"]: entry["sha256"]
+                    for entry in committed_document()["inputs"]["modelUnderTest"]["files"]}
+        decided = {entry["path"]: entry["sha256"] for entry in json.loads(DECISIONS.read_text())["uncalibratedModelFiles"]}
+        self.assertEqual(recorded, decided)
 
 
 class CheckCommandTests(unittest.TestCase):

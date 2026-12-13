@@ -1,0 +1,214 @@
+{
+  "agreement": {
+    "A": {
+      "cloudyAfter": {
+        "hit": 0,
+        "hitRate": null,
+        "missRate": null,
+        "observedCloudy": 0,
+        "predictedCloudyNotObserved": 0
+      },
+      "cloudyBefore": {
+        "hit": 0,
+        "hitRate": null,
+        "missRate": null,
+        "observedCloudy": 0,
+        "predictedCloudyNotObserved": 0
+      },
+      "exactAfter": 0.573693,
+      "exactBefore": 0.434231,
+      "nonCloudyPairs": 1893,
+      "withinOneAfter": 0.947702,
+      "withinOneBefore": 0.924459
+    },
+    "B": {
+      "cloudyAfter": {
+        "hit": 195,
+        "hitRate": 0.590909,
+        "missRate": 0.409091,
+        "observedCloudy": 330,
+        "predictedCloudyNotObserved": 433
+      },
+      "cloudyBefore": {
+        "hit": 195,
+        "hitRate": 0.590909,
+        "missRate": 0.409091,
+        "observedCloudy": 330,
+        "predictedCloudyNotObserved": 433
+      },
+      "exactAfter": 0.217172,
+      "exactBefore": 0.170455,
+      "nonCloudyPairs": 792,
+      "withinOneAfter": 0.684343,
+      "withinOneBefore": 0.602273
+    }
+  },
+  "definitions": {
+    "N1": "constructed report nights (an ESTIMATE of the effect at real places and dates): the frozen data holds one archived hour per report, so a real observed night cannot be formed; for each kept report 24 hourly samples from 12 hours before to 11 hours after its whole UTC hour, Sun and Moon altitudes from scripts/zone_ground/sun_moon.py, and the Moon's illumination, cloud, aerosol, elevation, stored zone ratio and flux held at the report hour's values",
+    "N2": "synthetic per-zone stress set (a PROBE of the worst-case reach, not a rate): 9 representative zone ratios x natural 1.0, 1.2 x Moon illumination 1.0, 0.5 x aerosol 0.05, 0.3 x cloud 0.0, 0.5, each a 10-hour dark night with the Moon down for hours 0 to 3 and up at 30 degrees for hours 4 to 9",
+    "agreement": "exact and within-one share of non-cloudy (observed, predicted) pairs on the five-state ladder milkyWayVisible, starrySkies, planetsVisible, fewStars, tooMuchLight; the observed state is the preregistered one from the chart number",
+    "bands": "the report's stored zone: 1-3, 4-6, 7-9",
+    "limitingMagnitudeChange": "calibrated reported limiting magnitude minus uncalibrated, per hour",
+    "limitingMagnitudeError": "e = chart number minus the model's limiting magnitude; the uncalibrated side is the preregistered measure, the calibrated side uses the reported (chart-shifted) value",
+    "nightMeasures": "night_state and best_window with the real chart offset against CHART_OFFSET_MAG patched to 0.0, the calibrated switch on in both; nightsBuilt, noAstronomicalNight (counted and left out), nightsMeasured, stateChanged (with transitions from the offset-0 state to the real one), bestWindowMoved (start or end differs, or a window appears or disappears), nightWindowMoved (the same for the window that speaks for the night), usableCountChanged, usableHoursLost; instantStateChanged is asserted 0 (no hour's state, r_art, b_moon or r_eq moves)",
+    "stateChange": "share of the frozen report hours whose model state differs between the uncalibrated and the calibrated model; the hour is the report's own archived hour",
+    "usable": "the hour's usable flag (dark, cloud at most 0.70, reported limiting magnitude at least 3.5); a flip is a change of that flag"
+  },
+  "frozenHours": {
+    "A": 1893,
+    "B": 1555,
+    "n": 3448
+  },
+  "label": "post hoc: the calibrated sky model against the uncalibrated one on the frozen reports; it never replaces a preregistered result",
+  "limitingMagnitudeChange": {
+    "max": -0.356776,
+    "mean": -0.424889,
+    "min": -0.493589,
+    "n": 3448
+  },
+  "limitingMagnitudeError": {
+    "A": {
+      "after": {
+        "bias": -0.0717886,
+        "n": 1893,
+        "rmse": 0.823667,
+        "robustScatter": 0.498473,
+        "within0.5": 0.697834,
+        "within1.0": 0.867406
+      },
+      "before": {
+        "bias": -0.489817,
+        "n": 1893,
+        "rmse": 0.959447,
+        "robustScatter": 0.513981,
+        "within0.5": 0.538827,
+        "within1.0": 0.82673
+      }
+    },
+    "B": {
+      "after": {
+        "bias": -1.5943,
+        "n": 1555,
+        "rmse": 2.28125,
+        "robustScatter": 1.63157,
+        "within0.5": 0.171061,
+        "within1.0": 0.291961
+      },
+      "before": {
+        "bias": -2.02754,
+        "n": 1555,
+        "rmse": 2.59906,
+        "robustScatter": 1.64188,
+        "within0.5": 0.12283,
+        "within1.0": 0.23537
+      }
+    }
+  },
+  "nightStateEffect": {
+    "N1": {
+      "bestWindowMoved": 149,
+      "hoursChecked": 82752,
+      "instantStateChanged": 0,
+      "nightWindowMoved": 92,
+      "nightsBuilt": 3448,
+      "nightsMeasured": 3448,
+      "noAstronomicalNight": 0,
+      "role": "estimate (constructed nights at real places and dates)",
+      "stateChanged": 2,
+      "stateTransitions": [
+        ["fewStars to planetsVisible", 2]
+      ],
+      "usableCountChanged": 157,
+      "usableHoursGained": 0,
+      "usableHoursLost": 628
+    },
+    "N2": {
+      "bestWindowMoved": 30,
+      "hoursChecked": 1440,
+      "instantStateChanged": 0,
+      "nightWindowMoved": 26,
+      "nightsBuilt": 144,
+      "nightsMeasured": 144,
+      "noAstronomicalNight": 0,
+      "role": "probe (synthetic per-zone stress set, not a rate)",
+      "stateChanged": 0,
+      "stateTransitions": [],
+      "usableCountChanged": 30,
+      "usableHoursGained": 0,
+      "usableHoursLost": 188
+    }
+  },
+  "provenance": {
+    "calibration": {
+      "chartOffsetMag": -0.210632,
+      "enabled": true,
+      "sqmOffsetMag": 0.310486
+    },
+    "calibrationDecisionsSha256": "9044f41e5250901e4c9654e7615967319473a1ca114eb7318ed3a49156d1e0dd",
+    "groundInputsSha256": "442b34b52ddbd66a343a98478608bae3b460957d90f2b1c01dfc4c3febeccf44",
+    "inputsSha256": {
+      "exclusions-acquisition.json": "0d185141aef62bd9263e5c46762e86f1b83910699c50773f56772da9b51dfbd9",
+      "verdict-inputs.csv": "87278534a9d216cdc7ddafb6242163849dcc813e3f8483da5d4f766cc05334b4"
+    },
+    "modelSha256": {
+      "docs/data/natural/natural-term-decisions.json": "4525bc7572949a008273cca0f1f7b19af1e830494d651f9c416dad5ebf06ca3e",
+      "scripts/astr_sky.py": "9e2326e71fe8533b15428438274513993f2bed8898d5da13c8b1c5d433148c52",
+      "scripts/astr_zone.py": "3893d3fb1b5d5ee5a64fa6ce1963fdcdb2841822fa08df26e5b92faec365ca94",
+      "test/fixtures/astr_sky_model.vectors.json": "905f9b04f091bed7f94f62e315d061ec2d4c5c62f5c22e79ff0f95e3e655672d"
+    },
+    "preregisteredResults": "the preregistered results describe the uncalibrated model at the commit above and are never replaced by this file",
+    "preregistrationCommit": "df9fb5aef09664f7e467614828c3be11f90a7849",
+    "preregistrationSha256": "40e85fd2483e9e3f4fbe9262252038ec15700ffce120ae0dee947cbf850d94ac",
+    "setA": "Set A is in-sample for the offsets: both were fitted on its gated rows",
+    "setB": "Set B was not used in the fit",
+    "uncalibratedModelCommit": "50784cd7724b7f61b68ab7e933a9a4ed3cb03ea6"
+  },
+  "stateChange": {
+    "bands": {
+      "1-3": {
+        "changed": 208,
+        "n": 914,
+        "share": 0.227571
+      },
+      "4-6": {
+        "changed": 132,
+        "n": 1360,
+        "share": 0.0970588
+      },
+      "7-9": {
+        "changed": 233,
+        "n": 1174,
+        "share": 0.198467
+      }
+    },
+    "overall": {
+      "changed": 573,
+      "n": 3448,
+      "share": 0.166183
+    },
+    "sets": {
+      "A": {
+        "changed": 391,
+        "n": 1893,
+        "share": 0.20655
+      },
+      "B": {
+        "changed": 182,
+        "n": 1555,
+        "share": 0.117042
+      }
+    },
+    "transitions": [
+      ["planetsVisible to fewStars", 218],
+      ["milkyWayVisible to starrySkies", 192],
+      ["starrySkies to planetsVisible", 118],
+      ["fewStars to tooMuchLight", 45]
+    ]
+  },
+  "usable": {
+    "flips": 130,
+    "gainedUsable": 0,
+    "lostUsable": 130
+  },
+  "version": 1
+}
