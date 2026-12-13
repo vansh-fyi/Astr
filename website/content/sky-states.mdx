@@ -73,11 +73,17 @@ Each sample stands for one hour. Cloud cover is a **model output**, not somethin
 
 For each hour, with $c$ the cloud fraction:
 
-$$ \text{NELM}_{\text{rep}} = \text{NELM}_{\text{eff}} + o_{\text{chart}} $$
+$$
+\text{NELM}_{\text{rep}} = \text{NELM}_{\text{eff}} + o_{\text{chart}}
+$$
 
-$$ \text{usable} = \text{dark} \;\wedge\; c \le 0.70 \;\wedge\; \text{NELM}_{\text{rep}} \ge 3.5 $$
+$$
+\text{usable} = \text{dark} \;\wedge\; c \le 0.70 \;\wedge\; \text{NELM}_{\text{rep}} \ge 3.5
+$$
 
-$$ u = (1 - c)\;10^{\,0.48\,(\text{NELM}_{\text{rep}} - \text{NELM}_{\text{natural}})} \quad \text{when usable, else } 0 $$
+$$
+u = (1 - c)\;10^{\,0.48\,(\text{NELM}_{\text{rep}} - \text{NELM}_{\text{natural}})} \quad \text{when usable, else } 0
+$$
 
 Here $\text{NELM}_{\text{eff}}$ already includes the haze loss: it is $\text{NELM}(\text{SQM}_{\text{eff}}) - \Delta_{\text{haze}}$, so a hazy hour can stop being usable while the sky brightness is unchanged (see [Haze and the baseline](/sky-brightness#aerosols)). $\text{NELM}_{\text{rep}}$ is that value shifted by the chart offset $o_{\text{chart}} = -0.21063229299089667$, a drop of about 0.21 magnitude, so the cutoff 3.5 and the utility read the reported scale. $\text{NELM}_{\text{natural}}$ keeps its reference, the limiting magnitude of a 22.0 sky, so the star count is unchanged and $u$ carries a uniform factor $10^{0.48\,o_{\text{chart}}} \approx 0.792$. Applying the chart offset to the cutoff and the utility is a **proposal** (a literal reading of the owner's decision), not a measurement. See [Calibration to observer reports](#calibration).
 
@@ -87,7 +93,9 @@ The utility $u$ is the expected number of naked-eye stars you can see relative t
 
 **The window speaks for the night.** A window describes the night only if it covers enough of it:
 
-$$ \frac{n_{\text{window}}}{n_{\text{dark}}} \ge 0.618 $$
+$$
+\frac{n_{\text{window}}}{n_{\text{dark}}} \ge 0.618
+$$
 
 Here $n_{\text{window}}$ is the hours in the best window and $n_{\text{dark}}$ is every dark hour of the night, not only those inside the window. The share 0.618 is the golden major share, the same proportion the [Layout](/layout) page gives the main content. It is a proposal, not a measurement. A short good stretch in a long dark night is not a night worth going out for, so it must not set the state. Below the share, the whole night speaks instead (see [The night, the hero and the chip](#night)).
 
@@ -132,7 +140,9 @@ The six states with the app's own backgrounds.
 
 Two constants fixed in advance are applied to the sky model, behind one switch that ships on. **It is a calibration to Globe at Night reports, not a physical explanation** of where the earlier overestimate of the limiting magnitude came from.
 
-$$ \text{SQM}_{\text{eff}} = 22.0 - 2.5\log_{10}(n + r + b_{\text{moon}}) - o_{\text{sqm}} \qquad r_{\text{art}} = G\,(n + r) - n \qquad r_{\text{eq}} = G\,(n + r + b_{\text{moon}}) - 1 $$
+$$
+\text{SQM}_{\text{eff}} = 22.0 - 2.5\log_{10}(n + r + b_{\text{moon}}) - o_{\text{sqm}} \qquad r_{\text{art}} = G\,(n + r) - n \qquad r_{\text{eq}} = G\,(n + r + b_{\text{moon}}) - 1
+$$
 
 The SQM offset $o_{\text{sqm}} = 0.3104864043054718$ is a brightness factor $G \approx 1.331$ on the total brightness, natural plus artificial plus moon. The chart offset $o_{\text{chart}} = -0.21063229299089667$ moves only the reported limiting magnitude, the usable cutoff and the star-count utility; it is never an input to $r_{\text{art}}$, $b_{\text{cal}}$, $r_{\text{eq}}$ or any state, so it cannot change an hour's state. The zone, its edges, the state thresholds and the cloud thresholds are unchanged.
 
@@ -165,7 +175,9 @@ The SQM offset $o_{\text{sqm}} = 0.3104864043054718$ is a brightness factor $G \
 
 The three losses are measured in magnitudes of limiting magnitude:
 
-$$ \Delta_{\text{light}} = \text{NELM}_{\text{natural}} - \text{NELM}(r) \qquad \Delta_{\text{moon}} = \text{NELM}(r) - \text{NELM}(r + b_{\text{moon}}) \qquad \Delta_{\text{haze}} = 1.0857\,\max\!\left(\tau_{550} - \tau_{\text{ref}},\ 0\right) $$
+$$
+\Delta_{\text{light}} = \text{NELM}_{\text{natural}} - \text{NELM}(r) \qquad \Delta_{\text{moon}} = \text{NELM}(r) - \text{NELM}(r + b_{\text{moon}}) \qquad \Delta_{\text{haze}} = 1.0857\,\max\!\left(\tau_{550} - \tau_{\text{ref}},\ 0\right)
+$$
 
 The 0.25 cut is a proposal, and so is the order that puts haze after cloud and before the moon and light. The haze loss and the transparency-equivalent ratio are derived on [Moonlight and sky brightness](/sky-brightness#aerosols). The AQI is a health index shown for information and is not used in this calculation.
 

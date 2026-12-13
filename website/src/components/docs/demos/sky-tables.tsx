@@ -613,35 +613,37 @@ export function AuroraReferenceTable() {
     return { level, noaa: row, phi, need };
   });
   return (
-    <div className="docs-table-wrap">
-      <table className="docs-table">
-        <caption>
-          Source: NOAA Space Weather Scales, {ref.noaaSource}, read on {ref.noaaFetchedOn}. The threshold column is computed by the port and the build fails if it differs from the NOAA Kp. Ramp above 55° (Carbary, 2005 fit):{" "}
-          {ref.rampStatus}. NOAA gives these latitudes as typical, not exact. The chance levels are Astr proposals and are not
-          validated against observations.
-        </caption>
-        <thead>
-          <tr>
-            <th>NOAA level</th>
-            <th>NOAA text</th>
-            <th>Dipole latitude used, °</th>
-            <th dangerouslySetInnerHTML={mathHead("K_{\\mathrm{need}}")} />
-            <th>NOAA Kp</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.level}>
-              <td>{r.level}</td>
-              <td>{r.noaa.aurora}</td>
-              <td>{r.phi}</td>
-              <td>{f(r.need ?? Number.NaN, 0)}</td>
-              <td>{r.noaa.kp}</td>
+    <figure className="docs-table-figure">
+      <div className="docs-table-wrap" role="region" aria-label="NOAA aurora thresholds" tabIndex={0}>
+        <table className="docs-table">
+          <thead>
+            <tr>
+              <th>NOAA level</th>
+              <th>NOAA text</th>
+              <th>Dipole latitude used, °</th>
+              <th dangerouslySetInnerHTML={mathHead("K_{\\mathrm{need}}")} />
+              <th>NOAA Kp</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.level}>
+                <td>{r.level}</td>
+                <td>{r.noaa.aurora}</td>
+                <td>{r.phi}</td>
+                <td>{f(r.need ?? Number.NaN, 0)}</td>
+                <td>{r.noaa.kp}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <figcaption className="docs-table-caption">
+        Source: NOAA Space Weather Scales, {ref.noaaSource}, read on {ref.noaaFetchedOn}. The threshold column is computed by the port and the build fails if it differs from the NOAA Kp. Ramp above 55° (Carbary, 2005 fit):{" "}
+        {ref.rampStatus}. NOAA gives these latitudes as typical, not exact. The chance levels are Astr proposals and are not
+        validated against observations.
+      </figcaption>
+    </figure>
   );
 }
 
@@ -670,36 +672,38 @@ export function AuroraChanceTable() {
     return { name, phi, need: aurora.kNeed(phi), words };
   });
   return (
-    <div className="docs-table-wrap">
-      <table className="docs-table">
-        <caption>
-          Kp 3, 5 and 7 illustrate the level bands. They are not forecasts and not a validation, and no viewing note is applied.
-          The levels are unverified proposals.
-        </caption>
-        <thead>
-          <tr>
-            <th>Place</th>
-            <th>Dipole latitude, °</th>
-            <th dangerouslySetInnerHTML={mathHead("K_{\\mathrm{need}}")} />
-            {AURORA_KPS.map((kp) => (
-              <th key={kp}>Kp {kp}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {places.map((p) => (
-            <tr key={p.name}>
-              <td>{p.name}</td>
-              <td>{f(Math.abs(p.phi), 1)}</td>
-              <td>{f(p.need ?? Number.NaN, 2)}</td>
-              {p.words.map((w, i) => (
-                <td key={AURORA_KPS[i]}>{w}</td>
+    <figure className="docs-table-figure">
+      <div className="docs-table-wrap" role="region" aria-label="Aurora chance by place and Kp" tabIndex={0}>
+        <table className="docs-table">
+          <thead>
+            <tr>
+              <th>Place</th>
+              <th>Dipole latitude, °</th>
+              <th dangerouslySetInnerHTML={mathHead("K_{\\mathrm{need}}")} />
+              {AURORA_KPS.map((kp) => (
+                <th key={kp}>Kp {kp}</th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {places.map((p) => (
+              <tr key={p.name}>
+                <td>{p.name}</td>
+                <td>{f(Math.abs(p.phi), 1)}</td>
+                <td>{f(p.need ?? Number.NaN, 2)}</td>
+                {p.words.map((w, i) => (
+                  <td key={AURORA_KPS[i]}>{w}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <figcaption className="docs-table-caption">
+        Kp 3, 5 and 7 illustrate the level bands. They are not forecasts and not a validation, and no viewing note is applied.
+        The levels are unverified proposals.
+      </figcaption>
+    </figure>
   );
 }
 

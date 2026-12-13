@@ -46,7 +46,9 @@ Light adds as luminance, not as magnitudes. So every contribution is expressed i
   ]}
 />
 
-$$ \text{SQM}_{\text{eff}} = 22.0 - 2.5\log_{10}(1 + r + b_{\text{moon}}) - o_{\text{sqm}} \qquad \text{NELM}_{\text{eff}} = 7.93 - 5\log_{10}\!\left(10^{\,4.316 - \text{SQM}_{\text{eff}}/5} + 1\right) \qquad \text{NELM}_{\text{rep}} = \text{NELM}_{\text{eff}} + o_{\text{chart}} $$
+$$
+\text{SQM}_{\text{eff}} = 22.0 - 2.5\log_{10}(1 + r + b_{\text{moon}}) - o_{\text{sqm}} \qquad \text{NELM}_{\text{eff}} = 7.93 - 5\log_{10}\!\left(10^{\,4.316 - \text{SQM}_{\text{eff}}/5} + 1\right) \qquad \text{NELM}_{\text{rep}} = \text{NELM}_{\text{eff}} + o_{\text{chart}}
+$$
 
 The two offsets are a **calibration to Globe at Night reports, not a physical explanation** (see [Calibration to observer reports](/sky-states#calibration) for the evidence and its limits). Without them the equation is $22.0 - 2.5\log_{10}(1 + r + b_{\text{moon}})$, which is what the zone scale gives. The SQM offset is a brightness factor $G = 10^{0.4\,o_{\text{sqm}}}$ on the total, so the states are chosen from the ratios $G\,(1 + r) - 1$ and $G\,(1 + r + b_{\text{moon}}) - 1$; the chart offset moves only the reported limiting magnitude and is never an input to a state.
 
@@ -64,13 +66,21 @@ Scattered moonlight follows Krisciunas and Schaefer (1991), "A model of the brig
 
 Let $\alpha$ be the phase angle in degrees (0 at full moon, 180 at new), $\rho$ the angle between the moon and the sky position, $Z$ and $Z_m$ the zenith distances of the sky position and the moon, and $k$ the V-band extinction coefficient in magnitudes per airmass.
 
-$$ m = -12.73 + 0.026\,|\alpha| + 4\times10^{-9}\alpha^{4} \qquad I^{*} = 10^{-0.4\,(m + 16.57)} $$
+$$
+m = -12.73 + 0.026\,|\alpha| + 4\times10^{-9}\alpha^{4} \qquad I^{*} = 10^{-0.4\,(m + 16.57)}
+$$
 
-$$ f(\rho) = 10^{5.36}\,(1.06 + \cos^{2}\rho) + 10^{\,6.15 - \rho/40} \qquad X(Z) = \left(1 - 0.96\sin^{2}Z\right)^{-1/2} $$
+$$
+f(\rho) = 10^{5.36}\,(1.06 + \cos^{2}\rho) + 10^{\,6.15 - \rho/40} \qquad X(Z) = \left(1 - 0.96\sin^{2}Z\right)^{-1/2}
+$$
 
-$$ B_{\text{moon}} = f(\rho)\,I^{*}\,10^{-0.4\,k\,X(Z_m)}\left(1 - 10^{-0.4\,k\,X(Z)}\right)\ \text{nL} \qquad V = \frac{20.7233 - \ln(B_{\text{moon}}/34.08)}{0.92104} $$
+$$
+B_{\text{moon}} = f(\rho)\,I^{*}\,10^{-0.4\,k\,X(Z_m)}\left(1 - 10^{-0.4\,k\,X(Z)}\right)\ \text{nL} \qquad V = \frac{20.7233 - \ln(B_{\text{moon}}/34.08)}{0.92104}
+$$
 
-$$ b_{\text{moon}} = 10^{\,0.4\,(22.0 - V)} \quad (0\text{ when } Z_m \ge 90^\circ) \qquad \alpha = \arccos(2i - 1) $$
+$$
+b_{\text{moon}} = 10^{\,0.4\,(22.0 - V)} \quad (0\text{ when } Z_m \ge 90^\circ) \qquad \alpha = \arccos(2i - 1)
+$$
 
 Here $i$ is the illuminated fraction of the moon from the ephemeris. The last conversion, from nanolamberts to magnitudes, is Garstang (1986), eq. 19.
 
@@ -84,13 +94,17 @@ Here $i$ is the illuminated fraction of the moon from the ephemeris. The last co
 
 The air dims light on its way through. The moonlight model needs the V-band extinction coefficient, built from three parts:
 
-$$ k_V = 0.1057\,\frac{P}{P_0} + 0.016 + 1.0857\,\tau_{550} $$
+$$
+k_V = 0.1057\,\frac{P}{P_0} + 0.016 + 1.0857\,\tau_{550}
+$$
 
 The first term is Rayleigh scattering scaled by station pressure (from the international standard atmosphere at the station's elevation), the second is ozone, and the third is aerosol, where $\tau_{550}$ is the aerosol optical depth at 550 nm and 1.0857 is $2.5\log_{10}e$, which converts an optical depth to magnitudes.
 
 **Aerosol optical depth as extinction.** Light through a column of optical depth $\tau$ is dimmed by the factor $e^{-\tau}$, which in magnitudes is
 
-$$ k_{\text{aer}} = 2.5\log_{10}\!\left(e^{\tau}\right) = 2.5\log_{10}(e)\,\tau = 1.0857\,\tau $$
+$$
+k_{\text{aer}} = 2.5\log_{10}\!\left(e^{\tau}\right) = 2.5\log_{10}(e)\,\tau = 1.0857\,\tau
+$$
 
 per airmass. The Instituto de Astrofísica de Canarias (IAC) page on atmospheric extinction and aerosol optical depth states that the aerosol optical depth is often used as equivalent to the extinction, and that scattering by aerosols is the most variable component under clear skies. Astr uses $\tau_{550}$ as the V-band value because the V band is centred near 550 nm (**unverified** as an approximation over the whole band).
 
@@ -110,7 +124,9 @@ Aerosol optical depth reaches the sky verdict by two separate physical paths. Mo
 
 **Path 2: starlight.** Stars lose limiting magnitude equal to $1.0857$ times the optical depth above a reference atmosphere, at the zenith:
 
-$$ \Delta_{\text{haze}} = 1.0857\,\max\!\left(\tau_{550} - \tau_{\text{ref}},\ 0\right) \qquad \text{NELM}_{\text{eff}} = \text{NELM}\!\left(\text{SQM}_{\text{eff}}\right) - \Delta_{\text{haze}} $$
+$$
+\Delta_{\text{haze}} = 1.0857\,\max\!\left(\tau_{550} - \tau_{\text{ref}},\ 0\right) \qquad \text{NELM}_{\text{eff}} = \text{NELM}\!\left(\text{SQM}_{\text{eff}}\right) - \Delta_{\text{haze}}
+$$
 
 Only the excess over $\tau_{\text{ref}}$ is charged. The zone is defined for a clear night with a standard atmosphere, and the NELM fit is empirical over observers under whatever air they had, so charging the full $1.0857\,\tau_{550}$ would count the reference atmosphere twice. Below the reference nothing is gained: the loss is zero, so a clean site is never scored better than the reference (a proposal; the gain it removes is at most about 0.03 mag at the cleanest sites seen). The reference $\tau_{\text{ref}} = 0.05$ and the choice to charge only the excess are **proposals**, not measurements.
 
@@ -118,7 +134,9 @@ Only the excess over $\tau_{\text{ref}}$ is charged. The zone is defined for a c
 
 **How the loss reaches the state ladder.** The six states are zone bands of the ratio $r + b_{\text{moon}}$, so the haze loss is expressed as the ratio a sky would need to give the same limiting magnitude. Invert the NELM relation, then convert the brightness back to a ratio:
 
-$$ \text{SQM}_{\text{eq}} = 5\left(4.316 - \log_{10}\!\left(10^{\,(7.93 - \text{NELM}_{\text{eff}})/5} - 1\right)\right) \qquad r_{\text{eq}} = \max\!\left(10^{\,0.4\,(22.0 - \text{SQM}_{\text{eq}})} - 1,\ 0\right) $$
+$$
+\text{SQM}_{\text{eq}} = 5\left(4.316 - \log_{10}\!\left(10^{\,(7.93 - \text{NELM}_{\text{eff}})/5} - 1\right)\right) \qquad r_{\text{eq}} = \max\!\left(10^{\,0.4\,(22.0 - \text{SQM}_{\text{eq}})} - 1,\ 0\right)
+$$
 
 This is bookkeeping, not light. It lets the zone ladder, the usable-hour test, the utility and the cause rule run unchanged, and $r_{\text{eq}} = r + b_{\text{moon}}$ exactly when $\Delta_{\text{haze}} = 0$.
 
@@ -146,9 +164,13 @@ This is a documented baseline change, not a bug. With the moon down, the baselin
 
 The 1 in the sum at the top of this page is a convention, not a measurement: the [zone scale](/zone-scale) takes the natural zenith sky to be 22.0 mag/arcsec² always. The real natural sky changes with the solar cycle, the zodiacal light and the Milky Way. The model replaces the 1 with a natural term $n$, and it does so as a **deviation from the convention**, never as an absolute brightness added on top of it. The average natural sky is already inside the convention, so adding all of it again would count it twice.
 
-$$ \text{total} = n + r + b_{\text{moon}} \qquad n = \max\!\left(0.5,\ 1 + \delta_{\text{airglow}}\right) $$
+$$
+\text{total} = n + r + b_{\text{moon}} \qquad n = \max\!\left(0.5,\ 1 + \delta_{\text{airglow}}\right)
+$$
 
-$$ \delta_{\text{airglow}} = 10^{\,0.4\,\gamma\,(F_{30} - F_{\text{ref}})} - 1 $$
+$$
+\delta_{\text{airglow}} = 10^{\,0.4\,\gamma\,(F_{30} - F_{\text{ref}})} - 1
+$$
 
 <DocTable
   head={["Symbol", "Meaning", "Unit"]}
@@ -190,7 +212,9 @@ For the adopted term, the port gives the following. The deviation is the term's 
 
 The word *estimated* is shown to the user only when it matters: when the value came from the table or the reference and the term's own size is at least the resolution,
 
-$$ \left|\gamma\,(F - F_{\text{ref}})\right| \ge 0.13\ \text{mag} \quad\Longleftrightarrow\quad F \le 82.6\ \text{sfu}\ \text{ or }\ F \ge 175.4\ \text{sfu}\ \ \text{(central slope)} $$
+$$
+\left|\gamma\,(F - F_{\text{ref}})\right| \ge 0.13\ \text{mag} \quad\Longleftrightarrow\quad F \le 82.6\ \text{sfu}\ \text{ or }\ F \ge 175.4\ \text{sfu}\ \ \text{(central slope)}
+$$
 
 Otherwise the fallback changes the sky by less than the model can resolve, and it is recorded without being shown. A flux read from the live source is never called estimated.
 

@@ -207,6 +207,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
+    overflow-wrap: anywhere;
     padding: var(--spacing-f55) var(--spacing-f5) var(--spacing-f89);
     scroll-padding-top: var(--spacing-f21);
   }
@@ -778,7 +779,9 @@
   }
   .docs-tablist {
     display: inline-flex;
+    flex-wrap: wrap;
     width: fit-content;
+    max-inline-size: 100%;
     gap: var(--spacing-f5);
     padding: var(--spacing-f5);
     border-radius: var(--radius-full);
@@ -1019,6 +1022,10 @@
     }
     .docs-table[data-stack] .docs-cell {
       min-width: 0;
+    }
+    .docs-table[data-stack] .docs-token {
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
     .docs-table[data-stack] td::before {
       content: attr(data-label);
@@ -1543,4 +1550,8 @@
   padding: var(--spacing-f5) 0;
   overflow-x: auto;
   overflow-y: hidden;
+}
+.katex-display > .katex {
+  inline-size: max-content;
+  min-inline-size: 100%;
 }

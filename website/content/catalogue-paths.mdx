@@ -192,7 +192,9 @@ The index has two levels so that a cold start never downloads all of it. The top
 
 A fence is the first identifier of a block, as a 64-bit number. Blocks have a fixed size, so a block's position in the file follows from its number and needs no stored offset.
 
-$$ n_b = \left\lceil \frac{N}{B} \right\rceil \qquad n_p = \left\lceil \frac{n_b}{F} \right\rceil \qquad \text{top level} = 8\,n_p \text{ bytes} \qquad \text{all pages} = 8\,n_b \text{ bytes} $$
+$$
+n_b = \left\lceil \frac{N}{B} \right\rceil \qquad n_p = \left\lceil \frac{n_b}{F} \right\rceil \qquad \text{top level} = 8\,n_p \text{ bytes} \qquad \text{all pages} = 8\,n_b \text{ bytes}
+$$
 
 Before decoding, range clients check HTTP 206, exact Content-Range/total size, identity encoding and expected body length. Truncated blocks raise errors rather than returning no match. Release consistency, manifest integrity and schema checks remain required production work.
 

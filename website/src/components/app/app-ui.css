@@ -416,16 +416,16 @@
 .app-variants { display: grid; gap: var(--spacing-f21); margin-block: var(--spacing-f21); align-items: start; }
 .app-source { margin-block: var(--spacing-f13); }
 .app-source > summary { cursor: pointer; font-weight: 500; padding-block: var(--spacing-f8); }
-.app-pg { display: grid; gap: var(--spacing-f13); margin-block: var(--spacing-f21); }
+.app-pg { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-f13); margin-block: var(--spacing-f21); }
 .app-pg-controls { display: grid; gap: var(--spacing-f8); }
-.app-pg-row { display: grid; grid-template-columns: var(--spacing-f144) 1fr; gap: var(--spacing-f13); align-items: center; }
+.app-pg-row { display: grid; grid-template-columns: var(--spacing-f144) minmax(0, 1fr); gap: var(--spacing-f13); align-items: center; }
 .app-pg-row > span, .app-pg-row > label { font-size: var(--text-s-1); opacity: var(--mag-1); }
 .app-pg-range { display: flex; align-items: center; gap: var(--spacing-f13); }
-.app-pg-range input { flex: 1; max-width: var(--container-f377); }
+.app-pg-range input { flex: 1; min-width: 0; max-width: var(--container-f377); }
 .app-pg-range output { min-width: var(--spacing-f55); font-variant-numeric: tabular-nums; }
 .app-pg .app-stage { min-height: var(--spacing-f144); align-content: center; }
 /* A row goes to one column only when label and control cannot share it: under the 377 breakpoint (--breakpoint-f377). A query reads no token, so the value is written as the docs shell writes its 609. */
-@container (max-width: 376px) { .app-pg-row { grid-template-columns: 1fr; } }
+@container (max-width: 376px) { .app-pg-row { grid-template-columns: minmax(0, 1fr); } }
 
 /* Science charts: a glass plot, readout cells, hour cells and the zone ladder. */
 .app-sci { flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; }
@@ -509,6 +509,7 @@
 .app-field {
   --tone: var(--color-deep-space-200);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--spacing-f5);
   min-width: 0;
   width: min(100%, var(--container-f377));

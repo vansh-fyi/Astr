@@ -63,13 +63,17 @@ Elvidge, C.D., Zhizhin, M., Ghosh, T., Hsu, F.-C., Taneja, J. (2021). Annual tim
 
 Each lit source adds a little light at the observer. The kernel is Garstang-type: an exponential loss with distance, then a power-law falloff.
 
-$$ k(d) = \frac{F\,e^{-d/L}}{1 + (d/d_0)^{\beta}}, \qquad S = \sum_i C_i\,k(d_i) \quad (d_i \le 80\ \text{km}) $$
+$$
+k(d) = \frac{F\,e^{-d/L}}{1 + (d/d_0)^{\beta}}, \qquad S = \sum_i C_i\,k(d_i) \quad (d_i \le 80\ \text{km})
+$$
 
 <KernelParameters />
 
 The kernel's centre weight is zero, so the coarse block a cell sits in adds nothing to $S$. The release adds that block back as a near-field term $N$, the same kernel over the block's own pixels at their true distance from the cell centre, and takes the direct light $D$ as the mean over the pixels whose centres lie in the cell:
 
-$$ N = \frac{1}{s^2}\sum_{p \in B} k(d_p)\,\max(v_p, 0), \qquad E = D + \max(S + N,\ 0) $$
+$$
+N = \frac{1}{s^2}\sum_{p \in B} k(d_p)\,\max(v_p, 0), \qquad E = D + \max(S + N,\ 0)
+$$
 
 <DocTable
   head={["Symbol", "Meaning", "Unit"]}
@@ -108,7 +112,9 @@ H3 indices use the full unsigned 64-bit range. The file stores them unsigned, an
 
 The release radiance $E$ becomes the ratio $r$ with the power law below, and the ratio becomes a zone on the ladder of [Zone scale](/zone-scale). Both steps are in float32, and a value on an edge belongs to the higher zone. A cell is stored only when $r$ reaches the first edge, 0.32.
 
-$$ r = (1 + 2E)^{0.68} - 1 $$
+$$
+r = (1 + 2E)^{0.68} - 1
+$$
 
 <SourceExcerpt file="scripts/astr_zone.py" symbols={["legacy_ratio_from_radiance", "zone_from_ratio"]} />
 

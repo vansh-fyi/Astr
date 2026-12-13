@@ -16,7 +16,9 @@ Both gradients take their colour from `--grad-color`, which accepts any colour s
 
 A computed alpha is snapped to the nearest step:
 
-$$ n^{*} = \operatorname{clamp}\bigl(\operatorname{round}(-5\log_{10}\alpha),\,0,\,10\bigr) $$
+$$
+n^{*} = \operatorname{clamp}\bigl(\operatorname{round}(-5\log_{10}\alpha),\,0,\,10\bigr)
+$$
 
 Beyond the last step there is a floor: when $-5\log_{10}\alpha \ge 10.5$ the stop is fully transparent instead of `--mag-10`.
 

@@ -21,7 +21,9 @@ export const meta = {
 
 A zone is a band of **artificial sky brightness relative to the natural sky**, at the zenith, on a clear night with a standard atmosphere and no moon. With $L_{\text{art}}$ the zenith luminance added by artificial light and $L_{\text{nat}}$ the natural zenith luminance:
 
-$$ r = \frac{L_{\text{art}}}{L_{\text{nat}}}, \qquad L_{\text{nat}} = 174\ \mu\text{cd/m}^2 \;\equiv\; 22.0\ \text{mag/arcsec}^2 $$
+$$
+r = \frac{L_{\text{art}}}{L_{\text{nat}}}, \qquad L_{\text{nat}} = 174\ \mu\text{cd/m}^2 \;\equiv\; 22.0\ \text{mag/arcsec}^2
+$$
 
 Zero means the model adds no artificial light. One means the artificial light equals the reference natural background. The reference of 174 µcd/m² corresponds to 22.0 mag/arcsec². [Falchi et al. (2016), *The new world atlas of artificial night sky brightness*, Table 1](https://doi.org/10.1126/sciadv.1600377).
 
@@ -46,7 +48,9 @@ Zero means the model adds no artificial light. One means the artificial light eq
 
 Zones are a doubling ladder that starts at $r = 0.32$. Each edge is twice the one before it, and a value exactly on an edge belongs to the higher zone.
 
-$$ \text{zone}(r) = \begin{cases} 1 & r < 0.32 \\ 2 + \lfloor \log_2 (r / 0.32) \rfloor & 0.32 \le r < 40.96 \\ 9 & r \ge 40.96 \end{cases} $$
+$$
+\text{zone}(r) = \begin{cases} 1 & r < 0.32 \\ 2 + \lfloor \log_2 (r / 0.32) \rfloor & 0.32 \le r < 40.96 \\ 9 & r \ge 40.96 \end{cases}
+$$
 
 Implementations compare against the list of edges instead of computing a logarithm, so a value on an edge cannot land on the wrong side through rounding.
 
@@ -103,9 +107,13 @@ Nine zones, lower-inclusive edges and the exact doubling from $r = 0.32$ are an 
 
 <DocSection id="conversions" title="Conversions">
 
-$$ \text{SQM} = 22.0 - 2.5\log_{10}(1 + r) \qquad r = 10^{0.4\,(22.0 - \text{SQM})} - 1 \qquad L_{\text{art}} = 174\,r $$
+$$
+\text{SQM} = 22.0 - 2.5\log_{10}(1 + r) \qquad r = 10^{0.4\,(22.0 - \text{SQM})} - 1 \qquad L_{\text{art}} = 174\,r
+$$
 
-$$ \text{NELM} = 7.93 - 5\log_{10}\!\left(10^{\,4.316 - \text{SQM}/5} + 1\right) $$
+$$
+\text{NELM} = 7.93 - 5\log_{10}\!\left(10^{\,4.316 - \text{SQM}/5} + 1\right)
+$$
 
 NELM is the naked-eye limiting magnitude. The conversion is an approximation that gives a sense of what those brightness values might mean for an observer. When comparing with actual sky-meter readings, account for the natural light recorded by the instrument. [Unihedron, *SQM-LE Operator’s Manual*, equation 2.3](https://www.unihedron.com/projects/darksky/cd/SQM-LE/SQM-LE_Users_manual.pdf#page=14) · [Falchi et al. (2016), Materials and Methods](https://doi.org/10.1126/sciadv.1600377).
 
@@ -144,7 +152,9 @@ The live release is `zr-20261210-legacy-1`: model `astr-zone-legacy-ladder-1`, p
 
 The radiance $R$ of a cell, in nW/cm²/sr, is satellite light from the VNL 2025 composite plus modelled skyglow. It becomes the ratio with a fixed conversion that has no parameter fitted to ground stations:
 
-$$ \text{SQM} = 22.0 - 1.7\log_{10}(1 + 2R) \quad\Rightarrow\quad r = (1 + 2R)^{0.68} - 1 $$
+$$
+\text{SQM} = 22.0 - 1.7\log_{10}(1 + 2R) \quad\Rightarrow\quad r = (1 + 2R)^{0.68} - 1
+$$
 
 $r$ is then classified on the ladder above, compared in float32 against the float32 edges. How $R$ is built is on [Light pollution data](/light-pollution).
 
