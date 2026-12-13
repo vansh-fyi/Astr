@@ -18,10 +18,10 @@
 | swpc: json/f107_cm_flux.json | OPT-OUT | not needed: three daily flux values per day for 41 days duplicate the 30-day product |
 | swpc: products/noaa-planetary-k-index.json | OPT-OUT | not needed: the forecast file already includes the observed bins |
 | swpc: json/planetary_k_index_1m.json | OPT-OUT | not needed: a 1-minute Kp estimate; the model and the 3-hour bin rule need no finer value |
-| swpc: json/ovation_aurora_latest.json | OPT-OUT | explicitly out of scope: 920 KB raw, a per-cell nowcast for the next hour only, parsing it exceeds the Worker's free-plan CPU limit and the app should not fetch it per user; deferred to a phase with a hosting answer (RESEARCH OQ8) |
+| swpc: json/ovation_aurora_latest.json | OPT-OUT | 920 KB per-cell, one-hour nowcast exceeds the Worker's free-plan CPU limit and is unsuitable for per-user fetches. Deferred until hosting is resolved (RESEARCH OQ8). |
 | swpc: json/rtsw/rtsw_wind_1m.json | OPT-OUT | explicitly out of scope: 2.9 MB raw, interleaved spacecraft, restructured in 2026 (SCN 26-21, SCN 26-66); deferred (RESEARCH OQ8) |
 | swpc: json/rtsw/rtsw_mag_1m.json | OPT-OUT | explicitly out of scope: 1.7 MB raw, interleaved spacecraft, restructured in 2026; deferred (RESEARCH OQ8) |
-| swpc: products/solar-wind/plasma-2-hour.json and the other legacy solar-wind files | OPT-OUT | not used: removed on or about 2026-04-30, the paths return 404 |
+| swpc: products/solar-wind/plasma-2-hour.json and other legacy solar-wind files | OPT-OUT | not used: removed on or about 2026-04-30, the paths return 404 |
 | swpc: alerts, watches, warnings and text forecasts | OPT-OUT | explicitly out of scope: alerts are a deferred idea in CONTEXT; the Kp bins carry the scale |
 | swpc: imagery and other products not inspected this session | OPT-OUT | not needed: no screen or model term uses them |
 | swpc: ETag and conditional requests | OPT-OUT | not needed yet: one small CDN-cached file per hour per user is far below any limit; revisit with real traffic |

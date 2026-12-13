@@ -44,7 +44,7 @@ Current-baseline scope confirmed in conversation; these requirements supersede t
 - [x] **NSKY-03**: Solar activity comes from NOAA's 10.7 cm flux, cached, with a bundled predicted-cycle fallback labelled "estimated" when the live value is unavailable or too old; implementations, reference vectors and docs agree across Python, Dart and TypeScript.
 - [x] **AUR-01**: People see an aurora chance for the selected place and time from geomagnetic latitude, space-weather data and the existing viewing conditions, worded as a chance with its limits.
 - [x] **AUR-02**: Space-weather data is fetched, cached and attributed with a verified provider and terms; missing or stale data shows `--` with the (i) pill and never reads as no aurora.
-- [ ] **NSKY-04**: The complete sky verdict is checked against observers' reports of past nights using that night's actual weather, aerosol and Moon (archived weather (historical forecast and ERA5 cloud) and CAMS aerosol estimates count as that night's actual inputs; owner decision 2026-12-13), with thresholds committed before the run; agreement, scatter and excluded reports are published per zone band and limiting cause.
+- [x] **NSKY-04**: The complete sky verdict is checked against observers' reports of past nights using that night's actual weather, aerosol and Moon (archived weather (historical forecast and ERA5 cloud) and CAMS aerosol estimates count as that night's actual inputs; owner decision 2026-12-13), with thresholds committed before the run; agreement, scatter and excluded reports are published per zone band and limiting cause.
 - [x] **AUR-03**: The aurora model is validated against a cited Kp-versus-geomagnetic-latitude reference with regression vectors across Python, Dart and TypeScript.
 
 ### Catalogue discovery and data
@@ -135,7 +135,7 @@ Requirements approved 2026-10-31. Approved roadmap maps every requirement to exa
 | NSKY-01 | Phase 14.1 | Complete |
 | NSKY-02 | Phase 14.1 | Complete |
 | NSKY-03 | Phase 14.1 | Complete |
-| NSKY-04 | Phase 14.1 | Partial (archived weather and aerosol estimates) |
+| NSKY-04 | Phase 14.1 | Complete |
 | AUR-01 | Phase 14.1 | Complete |
 | AUR-02 | Phase 14.1 | Complete |
 | AUR-03 | Phase 14.1 | Complete |

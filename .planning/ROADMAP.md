@@ -367,7 +367,7 @@ Plans:
 **Goal:** Make the live sky state's natural sky specific to place, date and time, and add an aurora chance indicator, without changing the fixed zone.
 **Requirements:** NSKY-01, NSKY-02, NSKY-03, NSKY-04, AUR-01, AUR-02, AUR-03
 **Depends on:** Phase 14 (fixed zone baseline and matching reference atmosphere, 14-CONTEXT D-16a, D-17, D-18)
-**Plans:** 19/19 plans executed in 15 waves. [Follow-up verification](phases/14.1-natural-sky-and-aurora-chance/14.1-VERIFICATION.md) verified 8 of 9 grouped checks and closed all four implementation gaps. NSKY-04 historical weather and aerosol evidence remains partial.
+**Plans:** 19/19 plans executed in 15 waves. [Follow-up verification](phases/14.1-natural-sky-and-aurora-chance/14.1-VERIFICATION.md) verified all nine grouped checks and closed all four implementation gaps. The owner accepted the NSKY-04 evidence after calibration. The [preregistered result](../docs/verdict_validation.md) and the [calibrated post-hoc results](../docs/calibration_before_after.md) are published separately. Phase UAT continues.
 - [x] 14.1-01-PLAN.md
 - [x] 14.1-02-PLAN.md
 - [x] 14.1-03-PLAN.md

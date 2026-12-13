@@ -4,12 +4,12 @@ milestone: v1.1
 current_phase: "14.1"
 current_phase_name: Natural sky and aurora chance
 current_plan: 19
-status: blocked
-stopped_at: Phase 14.1 follow-up verified implementation fixes
-last_updated: "2026-12-13T03:56:07.626Z"
+status: testing
+stopped_at: Phase 14.1 UAT test 2
+last_updated: "2026-12-13T06:19:25Z"
 last_activity: 2026-12-13
-last_activity_desc: Phase 14.1 follow-up verified implementation fixes
-state_head: 660b29593d1ce858011565421869672b2f1eed20
+last_activity_desc: Owner accepted NSKY-04 after calibration
+state_head: c693e71d6936c9544dd06f27d342d61eb12b3d61
 progress:
   total_phases: 13
   completed_phases: 2
@@ -33,11 +33,11 @@ See: .planning/PROJECT.md (updated 2026-12-08)
 
 Current Plan: 19
 Total Plans in Phase: 19
-Phase: 14.1 (Natural sky and aurora chance) — VERIFICATION GAPS
+Phase: 14.1 (Natural sky and aurora chance) — UAT
 Plan: 19 of 19
-Status: NSKY-04 historical weather and aerosol evidence pending
-Last activity: 2026-12-13 — Completed quick task 261213-2ex: calibrated sky model (both offsets applied, verifier: 7/7, needs review)
-Next step: Confirm whether NSKY-04 accepts archived inputs or requires a new comparison using matched observations.
+Status: NSKY-04 accepted. Phase UAT and refreshed verification are pending.
+Last activity: 2026-12-13 — Owner confirmed NSKY-04 after calibration.
+Next step: Continue Phase 14.1 UAT at the website table check.
 
 ## Performance Metrics
 
@@ -351,6 +351,8 @@ Recent decisions affecting current work:
 | 261208-ilo | Switch icon pack from Ionicons/CupertinoIcons to Tabler across website, Flutter app and sky map | 2026-12-08 | cea52ec | — | [261208-ilo-switch-icon-pack-from-ionicons-cupertino](./quick/261208-ilo-switch-icon-pack-from-ionicons-cupertino/) |
 | 261213-1h0 | Confirmatory out-of-sample test of the frozen verdict-bias offsets on 395 Jul-Dec 2025 reports: gate passed at 0.201 mag (band 7-9 0.301); preregistered before one capped aerosol fetch (83 requests); no model change | 2026-12-13 | 70ed8da | Complete; partial prior exposure, no production correction | [261213-1h0-confirmatory-out-of-sample-test-of-the-t](./quick/261213-1h0-confirmatory-out-of-sample-test-of-the-t/) |
 | 261213-2ex | Apply the two confirmed verdict-bias offsets as a labeled calibration (Python, Dart, TypeScript, vectors, docs): 16.6% of observer hours change state; frozen studies byte-identical and reproduce on BASE 50784cd; cache key sky-verdict-6 | 2026-12-13 | 660b295 | Needs Review | [261213-2ex-apply-the-two-confirmed-calibration-offs](./quick/261213-2ex-apply-the-two-confirmed-calibration-offs/) |
+| 261213-dkr | Make the frozen model hash tests independent of Git history | 2026-12-13 | 2b93c31 | Complete | [261213-dkr-make-the-frozen-model-hash-tests-indepen](./quick/261213-dkr-make-the-frozen-model-hash-tests-indepen/) |
+| 261213-en1 | Make the remaining frozen calibration tests independent of Git history | 2026-12-13 | c693e71 | Complete | [261213-en1-make-the-remaining-frozen-calibration-te](./quick/261213-en1-make-the-remaining-frozen-calibration-te/) |
 
 ### Roadmap Evolution
 
@@ -364,9 +366,9 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-12T18:40:13Z
-Stopped at: Phase 14.1 follow-up verified implementation fixes
-Resume file: .planning/phases/14.1-natural-sky-and-aurora-chance/14.1-VERIFICATION.md
+Last session: 2026-12-13T06:19:25Z
+Stopped at: Phase 14.1 UAT test 2
+Resume file: .planning/phases/14.1-natural-sky-and-aurora-chance/14.1-UAT.md
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
-Next action: Resolve the NSKY-04 historical inputs criterion.
+Next action: Continue Phase 14.1 UAT at the website table check.

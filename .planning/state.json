@@ -4,9 +4,9 @@
   "milestone": "v1.1",
   "phases": [],
   "next": {
-    "command": "/gsd:progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 14.1 of 13 · executing"
+    "command": "/gsd-verify-work 14.1",
+    "label": "Continue Phase 14.1 UAT",
+    "reason": "NSKY-04 accepted. The website table check is next."
   },
-  "updated_at": "2026-12-12T10:39:10.987Z"
+  "updated_at": "2026-12-13T06:19:25Z"
 }
