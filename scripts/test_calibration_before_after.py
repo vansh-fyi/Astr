@@ -1,18 +1,17 @@
 """Tests for scripts/calibration_before_after.py (quick task 261213-2ex, Task 3).
 
 Offline and synthetic except for the checks that read the committed files: the frozen files must still hash to
-their values at the uncalibrated commit, and the committed result must be byte-identical to a fresh run. The
+their pinned values, and the committed result must be byte-identical to a fresh run. The
 pure functions (state-change counting, ladder agreement, band split, transitions) are tested on a few synthetic rows;
 the night-state measure is tested on hand-built nights, one of which is built so that patching CHART_OFFSET_MAG to
 0.0 moves the best window (the measure must be able to detect an effect).
 """
 
-import hashlib
 import json
 import math
 import re
-import subprocess
 import sys
+import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,6 +24,7 @@ import astr_sky  # noqa: E402
 import calibration_before_after as cba  # noqa: E402
 import verdict_check as vc  # noqa: E402
 import verdict_prereg as vp  # noqa: E402
+from test_frozen_snapshot import assemble_uncalibrated_root  # noqa: E402
 
 ROOT = HERE.parent
 DECISIONS = json.loads((ROOT / "docs/data/verdict/calibration-decisions.json").read_text())
@@ -39,6 +39,21 @@ FROZEN = (
     "scripts/verdict_check.py", "scripts/verdict_prereg.py", "scripts/verdict_bias_diagnostic.py",
     "scripts/astr_zone.py",
 )
+# SHA-256 of the frozen files at BASE, pinned here for copies with limited history.
+FROZEN_SHA256 = {
+    "docs/data/verdict/preregistration.json": "40e85fd2483e9e3f4fbe9262252038ec15700ffce120ae0dee947cbf850d94ac",
+    "docs/data/verdict/offset-confirmation-prereg.json": "a0effd9ae75c0a57c1c163d2ba1220507db363c708ae1dc1ab4fb2b61a823f91",
+    "docs/data/verdict/acquisition-receipts.json": "be78a7c6d58b28ee851b094517071f59e2783770a633e06f6465c1cfa18bc0dd",
+    "docs/data/verdict/verdict-check.json": "94d104e9e1c77ce50e1feb2a6e1b8789404cbf5084ecb3b5e5ec7d399ae759a8",
+    "docs/data/verdict/offset-confirmation-results.json": "4090325dccabc0d72a0558d03a8c6c717998182a01fbb498d6fc60c6ee5fdd34",
+    "docs/data/verdict/offset-confirmation-aerosol.json": "b8d9a89d2d562ab09d4503b3ef85dba227f5b36a4d158b4fc1a7d2f686706f1a",
+    "docs/data/verdict/verdict-inputs.csv": "87278534a9d216cdc7ddafb6242163849dcc813e3f8483da5d4f766cc05334b4",
+    "docs/data/verdict/exclusions-acquisition.json": "0d185141aef62bd9263e5c46762e86f1b83910699c50773f56772da9b51dfbd9",
+    "scripts/verdict_check.py": "7a57969c0d694254a765a2ee3fefe92ca73b69edda460141e2c3c4431c1f8a05",
+    "scripts/verdict_prereg.py": "fb4e8f4cc7dc2e4151af0d6d7a0c64cb379c5c9aa732839aabd249f801a9300c",
+    "scripts/verdict_bias_diagnostic.py": "f397e0925b9535ef073884521b1ddfb99e306dd4a393d9a6794d2808ad25219a",
+    "scripts/astr_zone.py": "3893d3fb1b5d5ee5a64fa6ce1963fdcdb2841822fa08df26e5b92faec365ca94",
+}
 
 
 def make_row(**overrides):
@@ -284,16 +299,20 @@ class ResultFileTests(unittest.TestCase):
 
 
 class FrozenFileTests(unittest.TestCase):
-    def test_base_is_reachable(self):
-        done = subprocess.run(["git", "cat-file", "-e", f"{BASE}^{{commit}}"], cwd=ROOT, capture_output=True)
-        self.assertEqual(0, done.returncode, f"the uncalibrated commit {BASE} is not reachable; the frozen files "
-                                             "cannot be proved unchanged. Fetch it or restore the history.")
+    def test_the_preregistered_model_files_are_reproduced_from_committed_files(self):
+        document = json.loads((ROOT / vp.PREREG_RELATIVE).read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as directory:
+            root = assemble_uncalibrated_root(directory, with_unchanged_live_files=True)
+            try:
+                vp.verify_model_unchanged(document, root)
+            except vp.PreregError as error:
+                self.fail(str(error))
 
-    def test_every_frozen_file_is_byte_identical_to_the_uncalibrated_commit(self):
+    def test_every_frozen_file_still_hashes_to_its_pinned_value(self):
+        self.assertEqual(set(FROZEN), set(FROZEN_SHA256))
         for path in FROZEN:
-            shown = subprocess.run(["git", "show", f"{BASE}:{path}"], cwd=ROOT, capture_output=True)
-            self.assertEqual(0, shown.returncode, f"{path} not readable at {BASE}")
-            self.assertEqual(hashlib.sha256(shown.stdout).hexdigest(), vp.file_sha256(ROOT / path), path)
+            with self.subTest(path=path):
+                self.assertEqual(FROZEN_SHA256[path], vp.file_sha256(ROOT / path))
 
 
 class SourceHygieneTests(unittest.TestCase):
