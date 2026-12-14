@@ -457,7 +457,7 @@ export function AerosolLossTable() {
     <div className="docs-table-wrap">
       <table className="docs-table">
         <caption>
-          Cloud {cloud * 100}%, zenith, sea level. Each cell is the state and the effective limiting magnitude NELM_eff, with
+          Cloud {cloud * 100}%, zenith, sea level. Each cell is the state and the reported limiting magnitude NELM_rep, with
           the moon computed at that optical depth. Haze reaches the {sky.LOSS_NOTICEABLE_MAG} mag cut for naming a cause at an
           optical depth of {f(cut, 2)}. Rows above {sky.AOD_TESTED_MAX} are outside the tested range.
         </caption>
@@ -528,49 +528,52 @@ export function NaturalSkyTable() {
     throw new Error("natural-term-decisions.json and the TypeScript port disagree on which natural terms are on");
   if (decisions.resolutionMag !== 0.13) throw new Error("natural-term-decisions.json: the resolution is no longer 0.13 mag, so the caption is stale");
   return (
-    <div className="docs-table-wrap">
-      <table className="docs-table">
-        <caption>
-          Computed by the port with the airglow slope {sky.GAMMA_MAG_PER_SFU} mag per sfu and the reference flux {sky.F_REF} sfu, both{" "}
-          <strong>unverified</strong> proposals. Zenith brightness is 22.0 − 2.5 log10(n) at r = 0. The resolution of the model is{" "}
-          {decisions.resolutionMag} mag (a proposal), so a term below it is shown but not worth telling a user about. There is a column
-          only for an adopted term: the zodiacal light and the integrated starlight are dropped and have none. Because the adopted term
-          takes the flux alone, the values are the same at {NATURAL_PLACES.join(", ")} and at every hour, on 2027-01-15 or any other
-          night. The values are illustrations, not validation.
-        </caption>
-        <thead>
-          <tr>
-            <th>30-day flux, sfu</th>
-            {adopted.map((key) => (
-              <th key={key}>{NATURAL_COLUMNS[key].label}</th>
-            ))}
-            <th>Natural term n</th>
-            <th>Size of the term, mag</th>
-            <th>Zenith brightness, mag/arcsec²</th>
-          </tr>
-        </thead>
-        <tbody>
-          {NATURAL_FLUXES.map((flux) => {
-            const n = sky.naturalTerm(flux);
-            const size = Math.abs(sky.GAMMA_MAG_PER_SFU * (flux - sky.F_REF));
-            return (
-              <tr key={flux}>
-                <td>{flux}</td>
-                {adopted.map((key) => (
-                  <td key={key}>{signed(NATURAL_COLUMNS[key].deviation(flux))}</td>
-                ))}
-                <td>{f(n, 3)}</td>
-                <td>
-                  {f(size, 3)}
-                  {size >= decisions.resolutionMag ? " (at or above the resolution)" : " (below the resolution)"}
-                </td>
-                <td>{f(sky.sqmEffective(0, 0, 0, n), 2)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <figure className="docs-table-figure">
+      <div className="docs-table-wrap" role="region" aria-label="Solar flux and natural sky brightness" tabIndex={0}>
+        <table className="docs-table" aria-label="Solar flux and natural sky brightness" aria-describedby="natural-sky-table-caption">
+          <thead>
+            <tr>
+              <th>30-day flux, sfu</th>
+              {adopted.map((key) => (
+                <th key={key}>{NATURAL_COLUMNS[key].label}</th>
+              ))}
+              <th>Natural term n</th>
+              <th>Size of the term, mag</th>
+              <th>Zenith brightness, mag/arcsec²</th>
+            </tr>
+          </thead>
+          <tbody>
+            {NATURAL_FLUXES.map((flux) => {
+              const n = sky.naturalTerm(flux);
+              const size = Math.abs(sky.GAMMA_MAG_PER_SFU * (flux - sky.F_REF));
+              return (
+                <tr key={flux}>
+                  <td>{flux}</td>
+                  {adopted.map((key) => (
+                    <td key={key}>{signed(NATURAL_COLUMNS[key].deviation(flux))}</td>
+                  ))}
+                  <td>{f(n, 3)}</td>
+                  <td>
+                    {f(size, 3)}
+                    {size >= decisions.resolutionMag ? " (at or above the resolution)" : " (below the resolution)"}
+                  </td>
+                  <td>{f(sky.sqmEffective(0, 0, 0, n), 2)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <figcaption id="natural-sky-table-caption" className="docs-table-caption">
+        Computed by the port with the airglow slope {sky.GAMMA_MAG_PER_SFU} mag per sfu and the reference flux {sky.F_REF} sfu, both{" "}
+        <strong>unverified</strong> proposals. At r = 0, zenith brightness is 22.0 − 2.5 log10(n) less the SQM calibration offset.
+        The resolution of the model is{" "}
+        {decisions.resolutionMag} mag (a proposal), so a term below it is shown but not worth telling a user about. There is a column
+        only for an adopted term: the zodiacal light and the integrated starlight are dropped and have none. Because the adopted term
+        takes the flux alone, the values are the same at {NATURAL_PLACES.join(", ")} and at every hour, on 2027-01-15 or any other
+        night. The values are illustrations, not validation.
+      </figcaption>
+    </figure>
   );
 }
 
@@ -615,7 +618,7 @@ export function AuroraReferenceTable() {
   return (
     <figure className="docs-table-figure">
       <div className="docs-table-wrap" role="region" aria-label="NOAA aurora thresholds" tabIndex={0}>
-        <table className="docs-table">
+        <table className="docs-table" aria-label="NOAA aurora thresholds" aria-describedby="aurora-reference-table-caption">
           <thead>
             <tr>
               <th>NOAA level</th>
@@ -638,7 +641,7 @@ export function AuroraReferenceTable() {
           </tbody>
         </table>
       </div>
-      <figcaption className="docs-table-caption">
+      <figcaption id="aurora-reference-table-caption" className="docs-table-caption">
         Source: NOAA Space Weather Scales, {ref.noaaSource}, read on {ref.noaaFetchedOn}. The threshold column is computed by the port and the build fails if it differs from the NOAA Kp. Ramp above 55° (Carbary, 2005 fit):{" "}
         {ref.rampStatus}. NOAA gives these latitudes as typical, not exact. The chance levels are Astr proposals and are not
         validated against observations.
@@ -674,7 +677,7 @@ export function AuroraChanceTable() {
   return (
     <figure className="docs-table-figure">
       <div className="docs-table-wrap" role="region" aria-label="Aurora chance by place and Kp" tabIndex={0}>
-        <table className="docs-table">
+        <table className="docs-table" aria-label="Aurora chance by place and Kp" aria-describedby="aurora-chance-table-caption">
           <thead>
             <tr>
               <th>Place</th>
@@ -699,7 +702,7 @@ export function AuroraChanceTable() {
           </tbody>
         </table>
       </div>
-      <figcaption className="docs-table-caption">
+      <figcaption id="aurora-chance-table-caption" className="docs-table-caption">
         Kp 3, 5 and 7 illustrate the level bands. They are not forecasts and not a validation, and no viewing note is applied.
         The levels are unverified proposals.
       </figcaption>
