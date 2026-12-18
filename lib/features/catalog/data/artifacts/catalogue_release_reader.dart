@@ -18,6 +18,7 @@ import '../../domain/identity/object_id.dart';
 import '../../domain/repositories/i_catalog_lookup.dart';
 import '../../domain/repositories/i_catalog_repository.dart';
 import '../legacy/legacy_route_id.dart';
+import 'catalogue_disk_space.dart';
 import 'catalogue_installer.dart';
 import 'catalogue_manifest.dart';
 
@@ -215,12 +216,17 @@ final class _Fences {
 /// block. After that a lookup reads only the blocks it needs, and each block's
 /// hash is checked before it is decoded. The whole catalogue is never decoded.
 final class CatalogueReleaseReader {
-  CatalogueReleaseReader._(this.manifest, this._directory, this.installedAt, this._core, this._alias, this._packs);
+  CatalogueReleaseReader._(
+      this.manifest, this._directory, this.installedAt, this._core, this._alias, this._packs, this.staleReason);
 
   /// Opens the release at [directory], which the active pointer names with
   /// [expectedManifestSha256]. Throws [CatalogueReadException] on any mismatch.
+  ///
+  /// [staleReason] marks a reader serving a prior release because a newer
+  /// candidate could not open; its envelopes are then stale, with this
+  /// release's own provenance.
   static Future<CatalogueReleaseReader> open(Directory directory,
-      {required String expectedManifestSha256, required DateTime installedAt}) async {
+      {required String expectedManifestSha256, required DateTime installedAt, String? staleReason}) async {
     final File manifestFile = File('${directory.path}/manifest.json');
     final Uint8List manifestBytes = _readCapped(manifestFile, CatalogueReleaseLimits.manifestMaxBytes);
     if (sha256Hex(manifestBytes) != expectedManifestSha256)
@@ -250,8 +256,18 @@ final class CatalogueReleaseReader {
       packs[pack.packId] = _loadFences(
           directory, manifest, CatalogueFileRole.packDetailFences, pack.packId, CatalogueFileRole.packDetailBlocks);
     }
+    // Core, index and every installed pack must come from one coherent release:
+    // a pack whose own dependency is absent is never offered.
+    for (final CataloguePack pack in manifest.packs) {
+      if (!packs.containsKey(pack.packId)) continue;
+      for (final String need in pack.requires) {
+        if (need != 'core' && !packs.containsKey(need)) {
+          throw CatalogueReadException('pack ${pack.packId} needs $need, which is not installed');
+        }
+      }
+    }
     final CatalogueReleaseReader reader =
-        CatalogueReleaseReader._(manifest, directory, installedAt, core, alias, packs);
+        CatalogueReleaseReader._(manifest, directory, installedAt, core, alias, packs, staleReason);
     // The probe: the first core block must open, hash and decode before the release is offered.
     if (core.blocks.isNotEmpty) await reader._rows(CatalogueFileRole.coreDetailBlocks, null, core.blocks.first);
     return reader;
@@ -266,8 +282,19 @@ final class CatalogueReleaseReader {
   final _Fences _alias;
   final Map<String, _Fences> _packs;
 
+  /// Why this reader serves a prior release, or null when it serves the newest.
+  final String? staleReason;
+  int _blockReads = 0;
+
+  /// How many blocks this reader has read and hashed since it opened. A lookup
+  /// reads the blocks it needs and no others, so tests can bound it.
+  int get blockReads => _blockReads;
+
   /// True when [packId]'s files are installed and verified.
   bool hasPack(String packId) => _packs.containsKey(packId);
+
+  /// The ids of the packs this reader opened.
+  Set<String> get installedPackIds => Set<String>.unmodifiable(_packs.keys);
 
   /// The provenance every envelope served from this release carries.
   Provenance get provenance => Provenance(
@@ -388,6 +415,7 @@ final class CatalogueReleaseReader {
       throw const CatalogueReadException('block exceeds the size cap');
     final CatalogueInventoryEntry? entry = manifest.entryFor(role, pack: pack);
     if (entry == null) throw CatalogueReadException('no ${role.wire} entry');
+    _blockReads++;
     final RandomAccessFile handle = File('${_directory.path}/${entry.path}').openSync();
     final Uint8List body;
     try {
@@ -553,31 +581,145 @@ final class CatalogueReleaseReader {
   }
 }
 
+/// A reader held open so pruning cannot delete the release under it. Close it
+/// when the read is done; closing twice is harmless.
+final class CatalogueReaderLease {
+  CatalogueReaderLease._(this.reader, this._release);
+
+  final CatalogueReleaseReader reader;
+  final void Function() _release;
+  bool _closed = false;
+
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    _release();
+  }
+}
+
+/// Which release a read is served from and why, for status and tests.
+final class CatalogueStatus {
+  const CatalogueStatus({
+    required this.servedRelease,
+    required this.activeRelease,
+    required this.previousRelease,
+    required this.candidateRelease,
+    required this.staleReason,
+    required this.packs,
+    required this.recovery,
+  });
+
+  /// The release reads are answered from, or null when the bundled seed answers.
+  final String? servedRelease;
+  final String? activeRelease;
+  final String? previousRelease;
+
+  /// A staged release that has not opened yet (or could not).
+  final String? candidateRelease;
+
+  /// Set when [servedRelease] is a prior release kept because the candidate
+  /// could not open. Provenance still names the prior release.
+  final String? staleReason;
+  final List<String> packs;
+
+  /// What the last recovery pass in this process cleaned, if one ran.
+  final CatalogueRecoveryReport? recovery;
+
+  bool get isStale => staleReason != null;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'served': servedRelease,
+        'active': activeRelease,
+        'previous': previousRelease,
+        'candidate': candidateRelease,
+        'stale': isStale,
+        'stale_reason': staleReason,
+        'packs': packs,
+        'recovery': recovery?.toJson(),
+      };
+}
+
 /// The app's view of installed catalogue releases: where they live, which one
 /// is active, and how to install another. Resolution of the storage root is
 /// injected so the production composition can use path_provider and a test a
 /// temporary directory.
+///
+/// A fresh instance (a restart) runs one recovery pass before its first read, so
+/// what a killed process left behind is finished or discarded without anyone
+/// asking. A read that finds a staged candidate opens its core; only a core
+/// that opens becomes the served release, and a candidate that cannot open
+/// leaves the prior release serving, marked stale with its own provenance.
 final class InstalledCatalogue {
-  InstalledCatalogue({required Future<Directory> Function() rootResolver, DateTime Function()? clock})
-      : _rootResolver = rootResolver,
-        _clock = clock;
+  InstalledCatalogue({
+    required Future<Directory> Function() rootResolver,
+    DateTime Function()? clock,
+    CatalogueDiskSpace? diskSpace,
+    CatalogueInstallHooks hooks = const CatalogueInstallHooks(),
+    bool retainPrevious = false,
+  })  : _rootResolver = rootResolver,
+        _clock = clock,
+        _diskSpace = diskSpace,
+        _hooks = hooks,
+        _retainPrevious = retainPrevious;
 
   final Future<Directory> Function() _rootResolver;
   final DateTime Function()? _clock;
+  final CatalogueDiskSpace? _diskSpace;
+  final CatalogueInstallHooks _hooks;
+  final bool _retainPrevious;
 
-  CatalogueInstaller? _installer;
+  Future<CatalogueInstaller>? _installer;
   String? _cacheKey;
   Future<CatalogueReleaseReader?>? _cached;
+  bool _recovered = false;
+  CatalogueRecoveryReport? _lastRecovery;
+  final Map<String, int> _pins = <String, int>{};
 
-  Future<CatalogueInstaller> installer() async =>
-      _installer ??= CatalogueInstaller(root: await _rootResolver(), clock: _clock);
+  Future<CatalogueInstaller> installer() => _installer ??= _createInstaller();
 
-  /// Installs the release [source] points at, then drops any cached reader so the
-  /// next read sees the new active release. Nothing downloads unless a caller asks.
-  Future<CatalogueInstallResult> install(CatalogueByteSource source, {Set<String> packIds = const <String>{}}) async {
+  Future<CatalogueInstaller> _createInstaller() async => CatalogueInstaller(
+        root: await _rootResolver(),
+        clock: _clock,
+        diskSpace: _diskSpace,
+        hooks: _hooks,
+        retainPrevious: _retainPrevious,
+        isPinned: (String releaseId) => (_pins[releaseId] ?? 0) > 0,
+        validator: (Directory directory, String manifestSha256, DateTime installedAt) async {
+          await CatalogueReleaseReader.open(directory, expectedManifestSha256: manifestSha256, installedAt: installedAt);
+        },
+      );
+
+  /// Runs a recovery pass now and remembers its report. Reads run it once on
+  /// their own; calling it again is harmless.
+  Future<CatalogueRecoveryReport> recover() async {
     final CatalogueInstaller installer = await this.installer();
+    _recovered = true;
+    final CatalogueRecoveryReport report = await installer.recover();
+    _lastRecovery = report;
+    invalidate();
+    return report;
+  }
+
+  /// Installs the release [source] points at as a candidate and, with
+  /// [confirmNow], opens its core and makes it active. Without [confirmNow] the
+  /// release stays a candidate until the next read opens it. Nothing downloads
+  /// unless a caller asks. When [packIds] is null the packs the active release
+  /// holds are carried over.
+  Future<CatalogueInstallResult> install(CatalogueByteSource source,
+      {Set<String>? packIds, bool confirmNow = true}) async {
+    final CatalogueInstaller installer = await this.installer();
+    _recovered = true;
     try {
-      return await installer.install(source, packIds: packIds);
+      final CatalogueInstallResult result = await installer.install(source, packIds: packIds);
+      if (!confirmNow) return result;
+      final CatalogueConfirmation confirmation = await installer.confirm();
+      return CatalogueInstallResult(
+        releaseId: result.releaseId,
+        manifest: result.manifest,
+        releaseDirectory: result.releaseDirectory,
+        packs: result.packs,
+        confirmed: confirmation.state == CatalogueConfirmState.confirmed,
+      );
     } finally {
       invalidate();
     }
@@ -591,12 +733,21 @@ final class InstalledCatalogue {
 
   /// The reader for the active release, or null when none is installed or the
   /// installed files cannot be trusted. Null always means "use the bundled
-  /// catalogue", never "the object does not exist".
+  /// catalogue", never "the object does not exist". A reader obtained here is
+  /// not pinned; use [lease] or [withReader] when a prune could race the read.
   Future<CatalogueReleaseReader?> activeReader() async {
     final CatalogueInstaller installer;
     final String text;
     try {
       installer = await this.installer();
+      if (!_recovered) {
+        _recovered = true;
+        try {
+          _lastRecovery = await installer.recover();
+        } on Object {
+          // A recovery that cannot finish never stops a read; the next start retries.
+        }
+      }
       if (!installer.pointerFile.existsSync()) return null;
       text = installer.pointerFile.readAsStringSync();
     } on Object {
@@ -604,56 +755,138 @@ final class InstalledCatalogue {
     }
     if (text == _cacheKey && _cached != null) return _cached;
     _cacheKey = text;
-    return _cached = _open(installer, text);
+    return _cached = _resolve(installer, text);
   }
 
-  Future<CatalogueReleaseReader?> _open(CatalogueInstaller installer, String text) async {
+  Future<CatalogueReleaseReader?> _resolve(CatalogueInstaller installer, String text) async {
     try {
-      final CatalogueActivePointer pointer = CatalogueActivePointer.decode(text);
+      CatalogueActivePointer pointer = CatalogueActivePointer.decode(text);
+      String? staleReason;
+      if (pointer.candidateRef != null) {
+        final CatalogueConfirmation confirmation = await installer.confirm();
+        switch (confirmation.state) {
+          case CatalogueConfirmState.failed:
+            staleReason = 'The newer catalogue release ${confirmation.releaseId} could not be opened, '
+                'so the previous release stays in use.';
+          case CatalogueConfirmState.confirmed:
+            final String next = installer.pointerFile.readAsStringSync();
+            pointer = CatalogueActivePointer.decode(next);
+            _cacheKey = next;
+          case CatalogueConfirmState.noCandidate:
+            break;
+        }
+      }
+      final CatalogueReleaseRef? active = pointer.activeRef;
+      if (active == null) return null;
       return await CatalogueReleaseReader.open(
-        installer.releaseDirectory(pointer.active),
-        expectedManifestSha256: pointer.manifestSha256,
-        installedAt: pointer.installedAt,
+        installer.releaseDirectory(active.id),
+        expectedManifestSha256: active.manifestSha256,
+        installedAt: active.installedAt,
+        staleReason: staleReason,
       );
     } on Object {
       return null;
     }
   }
 
+  /// Where reads come from now, and what a restart or an upgrade left behind.
+  Future<CatalogueStatus> status() async {
+    final CatalogueReleaseReader? reader = await activeReader();
+    CatalogueActivePointer? pointer;
+    try {
+      pointer = (await installer()).readPointer();
+    } on Object {
+      pointer = null;
+    }
+    return CatalogueStatus(
+      servedRelease: reader?.manifest.releaseId,
+      activeRelease: pointer?.active,
+      previousRelease: pointer?.previous,
+      candidateRelease: pointer?.candidate,
+      staleReason: reader?.staleReason,
+      packs: <String>[...?reader?.installedPackIds]..sort(),
+      recovery: _lastRecovery,
+    );
+  }
+
+  /// The active reader, pinned until the lease is closed so a prune never
+  /// deletes the release a read is using. Null when no release is installed.
+  Future<CatalogueReaderLease?> lease() async {
+    final CatalogueReleaseReader? reader = await activeReader();
+    if (reader == null) return null;
+    final String id = reader.manifest.releaseId;
+    _pins[id] = (_pins[id] ?? 0) + 1;
+    return CatalogueReaderLease._(reader, () => _unpin(id));
+  }
+
+  /// Runs [body] with a pinned reader, or returns null when none is installed.
+  Future<T?> withReader<T>(Future<T?> Function(CatalogueReleaseReader reader) body) async {
+    final CatalogueReaderLease? held = await lease();
+    if (held == null) return null;
+    try {
+      return await body(held.reader);
+    } finally {
+      held.close();
+    }
+  }
+
+  /// True while any lease pins [releaseId].
+  bool isPinned(String releaseId) => (_pins[releaseId] ?? 0) > 0;
+
+  void _unpin(String id) {
+    final int left = (_pins[id] ?? 1) - 1;
+    if (left > 0) {
+      _pins[id] = left;
+      return;
+    }
+    _pins.remove(id);
+    // A release that was only waiting for its last reader can go now.
+    unawaited(() async {
+      try {
+        await (await installer()).prune();
+      } on Object {
+        // The next recovery pass sweeps it.
+      }
+    }());
+  }
+
   /// The detail of [id] from the active release as an envelope, or null when
   /// this release says nothing about it (no release, or an id outside its
   /// coverage). A null never means absence; the caller falls back to the bundled seed.
-  Future<DataEnvelope<CelestialObject>?> objectData(ObjectId id) async {
-    final CatalogueReleaseReader? reader = await activeReader();
-    if (reader == null) return null;
-    final Provenance provenance = reader.provenance;
-    try {
-      final CatalogueIdentityRecord? identity = await reader.readIdentity(id.value);
-      if (identity == null) return null;
-      Map<String, Object?>? detail = identity.detail;
-      final String? pack = identity.pack;
-      if (detail == null && pack != null) {
-        if (!reader.hasPack(pack)) {
+  Future<DataEnvelope<CelestialObject>?> objectData(ObjectId id) =>
+      withReader<DataEnvelope<CelestialObject>>((CatalogueReleaseReader reader) async {
+        final Provenance provenance = reader.provenance;
+        try {
+          final CatalogueIdentityRecord? identity = await reader.readIdentity(id.value);
+          if (identity == null) return null;
+          Map<String, Object?>? detail = identity.detail;
+          final String? pack = identity.pack;
+          if (detail == null && pack != null) {
+            if (!reader.hasPack(pack)) {
+              return DataEnvelope<CelestialObject>(
+                availability: Availability.missingCoverage,
+                provenance: provenance,
+                message: 'The optional pack $pack is not installed, so the details of ${id.value} are not available yet.',
+              );
+            }
+            detail = await reader.readPackDetail(pack, id.value);
+          }
+          if (detail == null) throw const CatalogueReadException('the index lists an object whose detail is missing');
           return DataEnvelope<CelestialObject>(
-            availability: Availability.missingCoverage,
+            availability: reader.staleReason == null ? Availability.available : Availability.stale,
+            payload: _celestial(identity, detail),
             provenance: provenance,
-            message: 'The optional pack $pack is not installed, so the details of ${id.value} are not available yet.',
+            message: reader.staleReason,
+          );
+        } on CatalogueReadException catch (e) {
+          return DataEnvelope<CelestialObject>(
+            availability: Availability.corrupt,
+            reason: FailureReason.malformedResponse,
+            provenance: provenance,
+            message: 'Installed catalogue data could not be read: ${e.message}',
           );
         }
-        detail = await reader.readPackDetail(pack, id.value);
-      }
-      if (detail == null) throw const CatalogueReadException('the index lists an object whose detail is missing');
-      return DataEnvelope<CelestialObject>(
-          availability: Availability.available, payload: _celestial(identity, detail), provenance: provenance);
-    } on CatalogueReadException catch (e) {
-      return DataEnvelope<CelestialObject>(
-        availability: Availability.corrupt,
-        reason: FailureReason.malformedResponse,
-        provenance: provenance,
-        message: 'Installed catalogue data could not be read: ${e.message}',
-      );
-    }
-  }
+      });
 
   static CelestialObject _celestial(CatalogueIdentityRecord identity, Map<String, Object?> detail) {
     try {
@@ -759,49 +992,52 @@ final class InstalledFirstCatalogLookup implements ICatalogLookup {
 
   @override
   Future<CatalogLookup> resolveId(ObjectId id) async {
-    final CatalogueReleaseReader? reader = await _installed.activeReader();
-    if (reader == null) return _fallback.resolveId(id);
-    try {
-      final CatalogueIdentityRecord? identity = await reader.readIdentity(id.value);
-      if (identity == null) return _fallback.resolveId(id);
-      return await _resolved(reader, identity);
-    } on CatalogueReadException catch (e) {
-      return _unreadable(id, e, fallback: () => _fallback.resolveId(id));
-    }
+    final CatalogLookup? answer = await _installed.withReader<CatalogLookup>((CatalogueReleaseReader reader) async {
+      try {
+        final CatalogueIdentityRecord? identity = await reader.readIdentity(id.value);
+        if (identity == null) return _fallback.resolveId(id);
+        return await _resolved(reader, identity);
+      } on CatalogueReadException catch (e) {
+        return _unreadable(id, e, fallback: () => _fallback.resolveId(id));
+      }
+    });
+    return answer ?? await _fallback.resolveId(id);
   }
 
   @override
   Future<CatalogLookup> resolveAlias(NamespacedAlias alias) async {
-    final CatalogueReleaseReader? reader = await _installed.activeReader();
-    if (reader == null) return _fallback.resolveAlias(alias);
-    final String key = alias.normaliserVersion == reader.manifest.normaliserVersion
-        ? alias.key
-        : normaliseAliasKey(alias.namespaceWire, alias.text);
-    try {
-      final CatalogueAliasPage page = await reader.findAliases(alias.namespaceWire, key);
-      final Set<String> ids = <String>{for (final CatalogueAliasEntry e in page.entries) e.id};
-      if (ids.isEmpty) return _fallback.resolveAlias(alias);
-      if (ids.length == 1) {
-        final CatalogueIdentityRecord? identity = await reader.readIdentity(ids.single);
-        if (identity == null) throw const CatalogueReadException('the alias index names an unlisted object');
-        return await _resolved(reader, identity);
+    final CatalogLookup? answer = await _installed.withReader<CatalogLookup>((CatalogueReleaseReader reader) async {
+      final String key = alias.normaliserVersion == reader.manifest.normaliserVersion
+          ? alias.key
+          : normaliseAliasKey(alias.namespaceWire, alias.text);
+      try {
+        final CatalogueAliasPage page = await reader.findAliases(alias.namespaceWire, key);
+        final Set<String> ids = <String>{for (final CatalogueAliasEntry e in page.entries) e.id};
+        if (ids.isEmpty) return _fallback.resolveAlias(alias);
+        if (ids.length == 1) {
+          final CatalogueIdentityRecord? identity = await reader.readIdentity(ids.single);
+          if (identity == null) throw const CatalogueReadException('the alias index names an unlisted object');
+          return await _resolved(reader, identity);
+        }
+        final List<CatalogCandidate> candidates = <CatalogCandidate>[];
+        for (final String id in ids) {
+          final CatalogueIdentityRecord? identity = await reader.readIdentity(id);
+          final ObjectId? parsed = ObjectId.tryParse(id);
+          if (identity == null || parsed == null) {
+            throw const CatalogueReadException('the alias index names an unlisted object');
+          }
+          candidates.add(CatalogCandidate(
+              id: parsed,
+              displayName: identity.name,
+              family: ObjectFamily.values.byName(identity.family),
+              matchedAlias: alias));
+        }
+        return CatalogAmbiguous(candidates: candidates, reason: AmbiguityReason.aliasCollision);
+      } on CatalogueReadException catch (e) {
+        return _unreadable(null, e, fallback: () => _fallback.resolveAlias(alias));
       }
-      final List<CatalogCandidate> candidates = <CatalogCandidate>[];
-      for (final String id in ids) {
-        final CatalogueIdentityRecord? identity = await reader.readIdentity(id);
-        final ObjectId? parsed = ObjectId.tryParse(id);
-        if (identity == null || parsed == null)
-          throw const CatalogueReadException('the alias index names an unlisted object');
-        candidates.add(CatalogCandidate(
-            id: parsed,
-            displayName: identity.name,
-            family: ObjectFamily.values.byName(identity.family),
-            matchedAlias: alias));
-      }
-      return CatalogAmbiguous(candidates: candidates, reason: AmbiguityReason.aliasCollision);
-    } on CatalogueReadException catch (e) {
-      return _unreadable(null, e, fallback: () => _fallback.resolveAlias(alias));
-    }
+    });
+    return answer ?? await _fallback.resolveAlias(alias);
   }
 
   /// An unreadable installed release never becomes a miss. The bundled path

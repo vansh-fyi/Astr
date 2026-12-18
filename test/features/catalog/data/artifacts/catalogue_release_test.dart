@@ -5,9 +5,11 @@
 // temporary storage root and the local byte source.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/features/catalog/data/artifacts/catalogue_disk_space.dart';
 import 'package:astr/features/catalog/data/artifacts/catalogue_installer.dart';
 import 'package:astr/features/catalog/data/artifacts/catalogue_manifest.dart';
 import 'package:astr/features/catalog/data/artifacts/catalogue_release_reader.dart';
@@ -21,6 +23,7 @@ import 'package:astr/features/catalog/domain/repositories/i_catalog_repository.d
 import 'package:astr/features/catalog/presentation/providers/catalog_lookup_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/catalog_repository_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/catalogue_artifacts_provider.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -63,9 +66,14 @@ final class _World {
 
   CatalogueByteSource get source => DirectoryCatalogueSource(bucket);
 
-  ProviderContainer container() {
+  ProviderContainer container({CatalogueDiskSpace? diskSpace, InstalledCatalogue? installed}) {
     final ProviderContainer container = ProviderContainer(
-      overrides: <Override>[catalogueRootResolverProvider.overrideWithValue(() async => root)],
+      overrides: <Override>[
+        catalogueRootResolverProvider.overrideWithValue(() async => root),
+        // The host has no native free-space reader; a roomy volume stands in for it.
+        catalogueDiskSpaceProvider.overrideWithValue(diskSpace ?? const FixedCatalogueDiskSpace(1 << 40)),
+        if (installed != null) installedCatalogueProvider.overrideWithValue(installed),
+      ],
     );
     addTearDown(container.dispose);
     return container;
@@ -75,6 +83,75 @@ final class _World {
   Directory get installedRelease => Directory('${root.path}/catalogue/releases/$releaseId');
 
   void dispose() => temp.deleteSync(recursive: true);
+}
+
+
+/// Re-chunks a source into small pieces so a file arrives in many writes, and
+/// can fail part-way through one download. Records every (path, offset) opened.
+final class _ChunkedSource implements CatalogueByteSource {
+  _ChunkedSource(this.inner, {this.chunk = 16});
+
+  final CatalogueByteSource inner;
+  final int chunk;
+  final List<(String, int)> opened = <(String, int)>[];
+
+  /// Throw after this many chunks of the next download of a path ending [failPathEnd].
+  int? failAfterChunks;
+  String? failPathEnd;
+
+  /// Append this many extra bytes to the file whose path ends [padPathEnd].
+  int padBytes = 0;
+  String? padPathEnd;
+
+  @override
+  Stream<List<int>> open(String path, {int offset = 0}) async* {
+    opened.add((path, offset));
+    int served = 0;
+    await for (final List<int> data in inner.open(path, offset: offset)) {
+      for (int i = 0; i < data.length; i += chunk) {
+        if (failAfterChunks != null && path.endsWith(failPathEnd!) && served >= failAfterChunks!) {
+          failAfterChunks = null;
+          throw const SocketException('connection reset');
+        }
+        yield data.sublist(i, min(i + chunk, data.length));
+        served++;
+      }
+    }
+    if (padBytes > 0 && padPathEnd != null && path.endsWith(padPathEnd!)) {
+      yield List<int>.filled(padBytes, 0x41);
+    }
+  }
+}
+
+/// A write that fails because the volume is full.
+FileSystemException _diskFull(String path) =>
+    FileSystemException('write failed', path, const OSError('No space left on device', 28));
+
+String _pointerText(_World world) => world.activePointer.readAsStringSync();
+
+CatalogueActivePointer _pointer(_World world) => CatalogueActivePointer.decode(_pointerText(world));
+
+List<String> _releaseNames(_World world) => Directory('${world.root.path}/catalogue/releases')
+    .listSync()
+    .map((FileSystemEntity e) => e.path.split('/').last)
+    .toList()
+  ..sort();
+
+List<String> _stagingNames(_World world) => Directory('${world.root.path}/catalogue/staging')
+    .listSync()
+    .map((FileSystemEntity e) => e.path.split('/').last)
+    .toList()
+  ..sort();
+
+/// The bytes the largest declared file of [world] holds, and its path.
+String _largestFile(_World world) {
+  final List<Object?> inventory = world.summary['inventory']! as List<Object?>;
+  Map<String, Object?> best = inventory.first! as Map<String, Object?>;
+  for (final Object? raw in inventory) {
+    final Map<String, Object?> entry = raw! as Map<String, Object?>;
+    if ((entry['length']! as int) > (best['length']! as int)) best = entry;
+  }
+  return best['path']! as String;
 }
 
 /// Applies the set/delete/append operations a shared vector names to a deep copy of [base].
@@ -497,6 +574,289 @@ void main() {
       final CatalogueAliasPage miss = await reader.findAliases('ngc', 'NGC1');
       expect(miss.entries, isEmpty);
       expect(await reader.readIdentity('3ZZZZZZZZZZZZ'), isNull);
+    });
+  });
+
+  group('device upgrade through a bounded candidate (D-06, D-08)', () {
+    NamespacedAlias alias(String namespace, String text) => NamespacedAlias.tryCreate(
+          namespaceWire: namespace,
+          text: text,
+          key: normaliseAliasKey(namespace, text),
+          normaliserVersion: kCatalogueNormaliserVersion,
+        )!;
+
+    test('upgrades A to B: the prior release serves, with its bytes, until B opens', () async {
+      final _World second = _World.create(releaseId: 'fixture-2026-12-18.2');
+      addTearDown(second.dispose);
+      final ProviderContainer container = world.container();
+      final InstalledCatalogue installed = container.read(installedCatalogueProvider);
+      final ICatalogRepository repository = container.read(catalogRepositoryProvider);
+      final ICatalogLookup lookup = container.read(catalogLookupProvider);
+      await installed.install(world.source, packIds: <String>{kPackId});
+
+      // Before activation, a pack-only id and a namespaced alias resolve from release A.
+      expect((await repository.getObjectData(kPackObjectId)).provenance!.release, world.releaseId);
+      final CatalogLookup beforeAlias = await lookup.resolveAlias(alias('ngc', 'NGC 99999'));
+      expect((beforeAlias as CatalogResolved).provenance.release, world.releaseId);
+      final CatalogueReleaseReader readerA = (await installed.activeReader())!;
+      final CatalogueCursor cursorA = readerA.cursorAt('ngc', 'NGC99999', 0, 0);
+
+      // B is staged as a candidate. It does not serve, and A is still whole on disk.
+      final CatalogueInstallResult staged = await installed.install(second.source, confirmNow: false);
+      expect(staged.confirmed, isFalse);
+      expect(staged.packs, <String>[kPackId], reason: 'the active release held the pack, so B carries it over');
+      CatalogueActivePointer pointer = _pointer(world);
+      expect(pointer.active, world.releaseId);
+      expect(pointer.candidate, second.releaseId);
+      expect(pointer.previous, isNull);
+      expect(_releaseNames(world), <String>[world.releaseId, second.releaseId]..sort());
+      expect(_stagingNames(world), isEmpty);
+      final CatalogueReleaseReader priorStillOpens = await CatalogueReleaseReader.open(
+        world.installedRelease,
+        expectedManifestSha256: pointer.manifestSha256!,
+        installedAt: pointer.installedAt!,
+      );
+      expect((await priorStillOpens.readIdentity(kSiriusId))!.name, 'Sirius');
+
+      // The first read opens B's core. Only then is it recorded, and only then may A's bytes go.
+      final DataEnvelope<CelestialObject> afterRead = await repository.getObjectData(kPackObjectId);
+      expect(afterRead.availability, Availability.available);
+      expect(afterRead.provenance!.release, second.releaseId);
+      pointer = _pointer(world);
+      expect(pointer.active, second.releaseId);
+      expect(pointer.activeRef!.confirmedAt, isNotNull);
+      expect(pointer.candidate, isNull);
+      expect(pointer.previous, isNull, reason: 'confirmation permits pruning (D-08)');
+      expect(_releaseNames(world), <String>[second.releaseId]);
+
+      // The alias and the id still resolve, now from B, with one release-pinned cursor.
+      final CatalogLookup afterAlias = await lookup.resolveAlias(alias('ngc', 'NGC 99999'));
+      expect((afterAlias as CatalogResolved).provenance.release, second.releaseId);
+      expect(afterAlias.freshness, ResolutionFreshness.current);
+      final CatalogueReleaseReader readerB = (await installed.activeReader())!;
+      expect(() => readerB.findAliases('ngc', 'NGC99999', cursor: cursorA),
+          throwsA(isA<CatalogueCursorException>().having((CatalogueCursorException e) => e.reason, 'reason', CatalogueCursorReason.wrongRelease)));
+
+      // After a reopen the index is read in bounded steps and B's own cursor is accepted.
+      installed.invalidate();
+      final CatalogueReleaseReader reopened = (await installed.activeReader())!;
+      expect(reopened.blockReads, lessThanOrEqualTo(1), reason: 'opening reads only the first core block');
+      final CatalogueAliasPage page =
+          await reopened.findAliases('ngc', 'NGC99999', cursor: reopened.cursorAt('ngc', 'NGC99999', 0, 0));
+      expect(page.entries.single.id, kPackObjectId);
+      // The fixture's alias index is a few blocks; a lookup reads the blocks that can hold the key and stops.
+      expect(reopened.blockReads, lessThanOrEqualTo(3), reason: "the probe plus at most the key's own alias blocks");
+      final int beforeMiss = reopened.blockReads;
+      await reopened.findAliases('ngc', 'NGC1');
+      expect(reopened.blockReads - beforeMiss, lessThanOrEqualTo(2), reason: 'a miss is a bounded read too');
+      expect((await repository.getObjectData(kSiriusId)).provenance!.release, second.releaseId);
+    });
+
+    test('a candidate that cannot open leaves the prior release serving, stale, with its own provenance', () async {
+      final _World second = _World.create(releaseId: 'fixture-2026-12-18.2');
+      addTearDown(second.dispose);
+      final ProviderContainer container = world.container();
+      final InstalledCatalogue installed = container.read(installedCatalogueProvider);
+      final ICatalogRepository repository = container.read(catalogRepositoryProvider);
+      final ICatalogLookup lookup = container.read(catalogLookupProvider);
+      await installed.install(world.source, packIds: <String>{kPackId});
+      await installed.install(second.source, confirmNow: false);
+      final File fences = File('${world.root.path}/catalogue/releases/${second.releaseId}/core/detail.fences.json');
+      final Uint8List bytes = fences.readAsBytesSync();
+      bytes[bytes.length ~/ 2] ^= 1;
+      fences.writeAsBytesSync(bytes);
+
+      final DataEnvelope<CelestialObject> served = await repository.getObjectData(kPackObjectId);
+      expect(served.availability, Availability.stale);
+      expect(served.availability, isNot(Availability.confirmedAbsence));
+      expect(served.payload!.name, 'Fixture Pack Object');
+      expect(served.provenance!.release, world.releaseId, reason: 'stale data keeps its own release identity');
+      expect(served.message, contains(second.releaseId));
+      final CatalogLookup resolved = await lookup.resolveAlias(alias('ngc', 'NGC 99999'));
+      expect((resolved as CatalogResolved).freshness, ResolutionFreshness.stale);
+      expect(resolved.provenance.release, world.releaseId);
+
+      final CatalogueStatus status = await installed.status();
+      expect(status.servedRelease, world.releaseId);
+      expect(status.isStale, isTrue);
+      expect(status.candidateRelease, second.releaseId);
+      final CatalogueActivePointer pointer = _pointer(world);
+      expect(pointer.active, world.releaseId);
+      expect(_releaseNames(world), <String>[world.releaseId, second.releaseId]..sort(),
+          reason: 'the prior bytes are never deleted while the candidate has not opened');
+    });
+
+    test('free-space preflight refuses an install that does not fit and deletes nothing', () async {
+      final _World second = _World.create(releaseId: 'fixture-2026-12-18.2');
+      addTearDown(second.dispose);
+      await world.container().read(installedCatalogueProvider).install(world.source, packIds: <String>{kPackId});
+      final int stored = (world.summary['sizes']! as Map<String, Object?>)['stored_bytes']! as int;
+      final int need = CatalogueSpaceBudget.required(stored);
+
+      final ProviderContainer tight = world.container(diskSpace: FixedCatalogueDiskSpace(need - 1));
+      await expectLater(
+        tight.read(installedCatalogueProvider).install(second.source),
+        throwsA(isA<CatalogueInstallException>()
+            .having((CatalogueInstallException e) => e.reason, 'reason', CatalogueInstallReason.lowDisk)),
+      );
+      expect(_pointer(world).active, world.releaseId);
+      expect(_pointer(world).candidate, isNull);
+      expect(_releaseNames(world), <String>[world.releaseId]);
+      expect(_stagingNames(world), isEmpty, reason: 'the preflight runs before anything is staged');
+      expect((await tight.read(catalogRepositoryProvider).getObjectData(kPackObjectId)).provenance!.release,
+          world.releaseId);
+
+      // The same install fits at exactly the stated need.
+      final ProviderContainer enough = world.container(diskSpace: FixedCatalogueDiskSpace(need));
+      final CatalogueInstallResult result = await enough.read(installedCatalogueProvider).install(second.source);
+      expect(result.confirmed, isTrue);
+    });
+
+    test('unknown free space is a typed refusal and the active release stays readable', () async {
+      final _World second = _World.create(releaseId: 'fixture-2026-12-18.2');
+      addTearDown(second.dispose);
+      await world.container().read(installedCatalogueProvider).install(world.source, packIds: <String>{kPackId});
+
+      final ProviderContainer unknown = world.container(diskSpace: const UnknownCatalogueDiskSpace('no reader'));
+      await expectLater(
+        unknown.read(installedCatalogueProvider).install(second.source),
+        throwsA(isA<CatalogueInstallException>()
+            .having((CatalogueInstallException e) => e.reason, 'reason', CatalogueInstallReason.spaceUnknown)),
+      );
+      expect((await unknown.read(catalogRepositoryProvider).getObjectData(kPackObjectId)).provenance!.release,
+          world.releaseId);
+      expect((await unknown.read(catalogRepositoryProvider).getObjectData('sirius')).availability, Availability.available);
+    });
+
+    test('a write that runs out of space mid-file stops the install, keeps the active release and resumes later', () async {
+      final _World second = _World.create(releaseId: 'fixture-2026-12-18.2');
+      addTearDown(second.dispose);
+      await world.container().read(installedCatalogueProvider).install(world.source, packIds: <String>{kPackId});
+
+      final String big = _largestFile(second);
+      int writes = 0;
+      final InstalledCatalogue failing = InstalledCatalogue(
+        rootResolver: () async => world.root,
+        diskSpace: const FixedCatalogueDiskSpace(1 << 40),
+        hooks: CatalogueInstallHooks(beforeWrite: (String path, int bytesAfterWrite) async {
+          if (path == big && ++writes == 3) throw _diskFull(path);
+        }),
+      );
+      final _ChunkedSource source = _ChunkedSource(second.source);
+      await expectLater(
+        failing.install(source, packIds: <String>{kPackId}),
+        throwsA(isA<CatalogueInstallException>()
+            .having((CatalogueInstallException e) => e.reason, 'reason', CatalogueInstallReason.lowDisk)),
+      );
+      expect(_pointer(world).active, world.releaseId);
+      expect(_pointer(world).candidate, isNull);
+      expect(_releaseNames(world), <String>[world.releaseId], reason: 'known-good is never deleted to make room');
+      expect(Directory('${world.root.path}/catalogue/staging').listSync().length, 1, reason: 'the verified prefix is kept');
+
+      // The volume has room again: the same candidate resumes after its verified prefix.
+      source.opened.clear();
+      final InstalledCatalogue retry = InstalledCatalogue(
+          rootResolver: () async => world.root, diskSpace: const FixedCatalogueDiskSpace(1 << 40));
+      final CatalogueInstallResult result = await retry.install(source, packIds: <String>{kPackId});
+      expect(result.confirmed, isTrue);
+      final (String, int) resumed = source.opened.singleWhere(((String, int) o) => o.$1.endsWith(big));
+      expect(resumed.$2, greaterThan(0), reason: 'only the bytes after the kept prefix were requested again');
+      expect(_pointer(world).active, second.releaseId);
+      expect(_releaseNames(world), <String>[second.releaseId]);
+      expect(_stagingNames(world), isEmpty);
+    });
+
+    test('a stream longer than its declared length is refused before it writes past it', () async {
+      final _World second = _World.create(releaseId: 'fixture-2026-12-18.2');
+      addTearDown(second.dispose);
+      final String big = _largestFile(second);
+      final Map<String, Object?> largest = (second.summary['inventory']! as List<Object?>)
+          .cast<Map<String, Object?>>()
+          .singleWhere((Map<String, Object?> e) => e['path'] == big);
+      final int declared = largest['length']! as int;
+      int largestWrite = 0;
+      final InstalledCatalogue installed = InstalledCatalogue(
+        rootResolver: () async => world.root,
+        diskSpace: const FixedCatalogueDiskSpace(1 << 40),
+        hooks: CatalogueInstallHooks(beforeWrite: (String path, int bytesAfterWrite) async {
+          if (path == big) largestWrite = max(largestWrite, bytesAfterWrite);
+        }),
+      );
+      final _ChunkedSource source = _ChunkedSource(second.source, chunk: 64)
+        ..padBytes = 4096
+        ..padPathEnd = big;
+      await expectLater(
+        installed.install(source),
+        throwsA(isA<CatalogueInstallException>()
+            .having((CatalogueInstallException e) => e.reason, 'reason', CatalogueInstallReason.lengthMismatch)),
+      );
+      expect(largestWrite, lessThanOrEqualTo(declared));
+      expect(world.activePointer.existsSync(), isFalse);
+      expect(_stagingNames(world), isEmpty, reason: 'bytes that failed the declared length are not worth resuming');
+    });
+
+    test('an interrupted download resumes only the same exact candidate', () async {
+      final _World second = _World.create(releaseId: 'fixture-2026-12-18.2');
+      final _World third = _World.create(releaseId: 'fixture-2026-12-18.3');
+      addTearDown(second.dispose);
+      addTearDown(third.dispose);
+      final InstalledCatalogue installed = InstalledCatalogue(
+          rootResolver: () async => world.root, diskSpace: const FixedCatalogueDiskSpace(1 << 40));
+      await installed.install(world.source, packIds: <String>{kPackId});
+      final String big = _largestFile(second);
+
+      final _ChunkedSource source = _ChunkedSource(second.source)
+        ..failAfterChunks = 4
+        ..failPathEnd = big;
+      await expectLater(installed.install(source), throwsA(isA<SocketException>()));
+      expect(_pointer(world).active, world.releaseId);
+      expect(_stagingNames(world).single, startsWith(second.releaseId));
+      final File part = File('${world.root.path}/catalogue/staging/${_stagingNames(world).single}/$big.part');
+      expect(part.existsSync(), isTrue);
+      expect(part.lengthSync(), 4 * 16, reason: 'exactly the flushed prefix');
+
+      // A different release is a different candidate: the old staging is abandoned, not mixed in.
+      final CatalogueInstallResult other = await installed.install(_ChunkedSource(third.source), confirmNow: false);
+      expect(other.releaseId, third.releaseId);
+      expect(_stagingNames(world), isEmpty);
+      expect(_pointer(world).candidate, third.releaseId);
+    });
+
+    test('a native free-space channel answers known, unknown and missing-plugin cases', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const MethodChannel channel = MethodChannel(kCatalogueStorageChannel);
+      final TestDefaultBinaryMessenger messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      const PlatformCatalogueDiskSpace platform = PlatformCatalogueDiskSpace();
+      final Directory missing = Directory('${world.root.path}/never/created');
+
+      // No plugin registered (desktop host, web): unknown, never a guess.
+      messenger.setMockMethodCallHandler(channel, null);
+      expect(await platform.freeBytes(world.root), isA<CatalogueFreeSpaceUnknown>());
+
+      final List<Map<Object?, Object?>> calls = <Map<Object?, Object?>>[];
+      messenger.setMockMethodCallHandler(channel, (MethodCall call) async {
+        expect(call.method, 'freeBytes');
+        calls.add(call.arguments as Map<Object?, Object?>);
+        return 123456789;
+      });
+      final CatalogueFreeSpace known = await platform.freeBytes(missing);
+      expect((known as CatalogueFreeSpaceKnown).bytes, 123456789);
+      expect(calls.single['path'], world.root.path, reason: 'the nearest existing ancestor names the volume');
+
+      messenger.setMockMethodCallHandler(channel, (MethodCall call) async => throw PlatformException(code: 'unreadable'));
+      expect(await platform.freeBytes(world.root), isA<CatalogueFreeSpaceUnknown>());
+      messenger.setMockMethodCallHandler(channel, (MethodCall call) async => 'lots');
+      expect(await platform.freeBytes(world.root), isA<CatalogueFreeSpaceUnknown>());
+      messenger.setMockMethodCallHandler(channel, (MethodCall call) async => -1);
+      expect(await platform.freeBytes(world.root), isA<CatalogueFreeSpaceUnknown>());
+
+      // The production provider wires this platform reader unless a test replaces it.
+      final ProviderContainer production = ProviderContainer(
+          overrides: <Override>[catalogueRootResolverProvider.overrideWithValue(() async => world.root)]);
+      addTearDown(production.dispose);
+      expect(production.read(catalogueDiskSpaceProvider), isA<PlatformCatalogueDiskSpace>());
     });
   });
 

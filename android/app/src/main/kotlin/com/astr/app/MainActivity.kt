@@ -5,10 +5,12 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.StatFs
 import android.view.Surface
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodChannel
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -17,6 +19,25 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "astr/sky_orientation")
             .setStreamHandler(SkyOrientation())
+        // Free bytes on the volume that holds the catalogue releases (D-08). The Dart
+        // side passes the app-support path, so the answer is for that volume.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "astr/catalogue_storage")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "freeBytes") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val path = call.argument<String>("path")
+                if (path == null) {
+                    result.error("bad_arguments", "A path is required.", null)
+                    return@setMethodCallHandler
+                }
+                try {
+                    result.success(StatFs(path).availableBytes)
+                } catch (e: IllegalArgumentException) {
+                    result.error("unreadable", "The volume could not be read.", null)
+                }
+            }
     }
 
     private inner class SkyOrientation : EventChannel.StreamHandler, SensorEventListener {

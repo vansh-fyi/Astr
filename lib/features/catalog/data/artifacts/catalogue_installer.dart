@@ -6,15 +6,17 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import 'catalogue_disk_space.dart';
 import 'catalogue_manifest.dart';
 
 /// Where release bytes come from. The installer never chooses a URL itself: the
 /// caller names the source explicitly (docs/catalogue-pack-format.md).
 abstract interface class CatalogueByteSource {
-  /// Streams the bytes of [path], a release-bucket-relative path. Throws
-  /// [CatalogueInstallException] with [CatalogueInstallReason.sourceFailed]
-  /// when the file cannot be read.
-  Stream<List<int>> open(String path);
+  /// Streams the bytes of [path], a release-bucket-relative path, starting at
+  /// byte [offset]. A resumed download asks for the bytes after the verified
+  /// prefix it already holds. Throws [CatalogueInstallException] with
+  /// [CatalogueInstallReason.sourceFailed] when the file cannot be read.
+  Stream<List<int>> open(String path, {int offset = 0});
 }
 
 /// A source backed by a local directory laid out like the fake bucket written
@@ -25,7 +27,7 @@ final class DirectoryCatalogueSource implements CatalogueByteSource {
   final Directory root;
 
   @override
-  Stream<List<int>> open(String path) {
+  Stream<List<int>> open(String path, {int offset = 0}) {
     if (!isValidCataloguePath(path)) {
       throw const CatalogueInstallException(CatalogueInstallReason.sourceFailed, 'path outside the bucket');
     }
@@ -33,7 +35,10 @@ final class DirectoryCatalogueSource implements CatalogueByteSource {
     if (!file.existsSync()) {
       throw CatalogueInstallException(CatalogueInstallReason.sourceFailed, 'missing $path');
     }
-    return file.openRead();
+    if (offset < 0 || offset > file.lengthSync()) {
+      throw CatalogueInstallException(CatalogueInstallReason.sourceFailed, 'offset outside $path');
+    }
+    return file.openRead(offset);
   }
 }
 
@@ -47,6 +52,18 @@ enum CatalogueInstallReason {
   lengthMismatch,
   hashMismatch,
   releaseConflict,
+
+  /// The volume has less free space than the install needs (D-08).
+  lowDisk,
+
+  /// Free space could not be read, so the install is refused rather than guessed.
+  spaceUnknown,
+
+  /// A storage call failed for a reason other than space.
+  storageFailed,
+
+  /// The staged files did not open as a release; nothing was activated.
+  stagingInvalid,
 }
 
 /// An install that stopped. Nothing was activated: the previous release, if
@@ -64,66 +81,287 @@ final class CatalogueInstallException implements Exception {
   String toString() => 'CatalogueInstallException(${reason.name}${message == null ? '' : ': $message'})';
 }
 
-/// The small file that says which release is active.
-final class CatalogueActivePointer {
-  const CatalogueActivePointer(
-      {required this.active,
-      required this.previous,
-      required this.manifestSha256,
-      required this.installedAt,
-      required this.packs});
+/// One release the pointer names: which files, which manifest and which packs.
+final class CatalogueReleaseRef {
+  const CatalogueReleaseRef({
+    required this.id,
+    required this.manifestSha256,
+    required this.installedAt,
+    required this.packs,
+    this.confirmedAt,
+  });
 
-  /// Decodes pointer text, or throws [FormatException].
-  factory CatalogueActivePointer.decode(String text) {
-    final Object? raw = jsonDecode(text);
-    if (raw is! Map<String, Object?> || raw['format'] != 'astr-catalogue-active' || raw['schema_version'] != 1) {
-      throw const FormatException('not an active pointer');
-    }
-    final Object? active = raw['active'];
-    final Object? previous = raw['previous'];
+  /// Decodes one pointer entry, or throws [FormatException].
+  factory CatalogueReleaseRef.fromJson(Object? raw) {
+    if (raw is! Map<String, Object?>) throw const FormatException('release entry');
+    final Object? id = raw['release'];
     final Object? hash = raw['manifest_sha256'];
     final Object? at = raw['installed_at'];
+    final Object? confirmed = raw['confirmed_at'];
     final Object? packs = raw['packs'];
-    if (!isValidCatalogueReleaseId(active) || (previous != null && !isValidCatalogueReleaseId(previous))) {
-      throw const FormatException('bad release id');
+    if (!isValidCatalogueReleaseId(id)) throw const FormatException('bad release id');
+    if (hash is! String || !RegExp(r'^[0-9a-f]{64}$').hasMatch(hash) || at is! String || packs is! List<Object?>) {
+      throw const FormatException('bad release fields');
     }
-    if (hash is! String || hash.length != 64 || at is! String || packs is! List<Object?>)
-      throw const FormatException('bad pointer fields');
-    return CatalogueActivePointer(
-      active: active! as String,
-      previous: previous as String?,
+    if (confirmed != null && confirmed is! String) throw const FormatException('bad confirmation time');
+    return CatalogueReleaseRef(
+      id: id! as String,
       manifestSha256: hash,
       installedAt: DateTime.parse(at).toUtc(),
-      packs: <String>[for (final Object? p in packs) p! as String],
+      confirmedAt: confirmed == null ? null : DateTime.parse(confirmed as String).toUtc(),
+      packs: List<String>.unmodifiable(<String>[for (final Object? p in packs) p! as String]),
     );
   }
 
-  final String active;
-  final String? previous;
+  final String id;
   final String manifestSha256;
   final DateTime installedAt;
   final List<String> packs;
 
-  String encode() => jsonEncode(<String, Object?>{
-        'format': 'astr-catalogue-active',
-        'schema_version': 1,
-        'active': active,
-        'previous': previous,
+  /// When the first successful bounded open of this release's core was recorded.
+  /// Null for a candidate, which no read ever serves.
+  final DateTime? confirmedAt;
+
+  CatalogueReleaseRef copyWith({List<String>? packs, DateTime? confirmedAt}) => CatalogueReleaseRef(
+        id: id,
+        manifestSha256: manifestSha256,
+        installedAt: installedAt,
+        packs: packs ?? this.packs,
+        confirmedAt: confirmedAt ?? this.confirmedAt,
+      );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'release': id,
         'manifest_sha256': manifestSha256,
         'installed_at': installedAt.toUtc().toIso8601String(),
+        'confirmed_at': confirmedAt?.toUtc().toIso8601String(),
         'packs': packs,
+      };
+}
+
+/// The small file that says which release is active (D-06, D-08).
+///
+/// Three slots: the [activeRef] every read serves (always a release whose core
+/// opened once), the [previousRef] kept until pruning, and the [candidateRef]
+/// an install has staged but no read serves until its core opens. The file is
+/// replaced whole by a same-directory rename, so a restart sees the pointer
+/// before a change or after it, never half of one.
+final class CatalogueActivePointer {
+  const CatalogueActivePointer({this.activeRef, this.previousRef, this.candidateRef});
+
+  /// Decodes pointer text, or throws [FormatException]. Schema 1 (plan 15-01,
+  /// a single confirmed release) is read as an active release with no previous
+  /// and no candidate.
+  factory CatalogueActivePointer.decode(String text) {
+    final Object? raw = jsonDecode(text);
+    if (raw is! Map<String, Object?> || raw['format'] != 'astr-catalogue-active') {
+      throw const FormatException('not an active pointer');
+    }
+    final Object? version = raw['schema_version'];
+    if (version == 1) {
+      final Object? active = raw['active'];
+      final Object? hash = raw['manifest_sha256'];
+      final Object? at = raw['installed_at'];
+      final Object? packs = raw['packs'];
+      if (!isValidCatalogueReleaseId(active) || hash is! String || at is! String || packs is! List<Object?>) {
+        throw const FormatException('bad pointer fields');
+      }
+      final CatalogueReleaseRef ref = CatalogueReleaseRef.fromJson(<String, Object?>{
+        'release': active,
+        'manifest_sha256': hash,
+        'installed_at': at,
+        'confirmed_at': at,
+        'packs': packs,
+      });
+      return CatalogueActivePointer(activeRef: ref);
+    }
+    if (version != 2) throw const FormatException('unsupported pointer version');
+    CatalogueReleaseRef? slot(String key) => raw[key] == null ? null : CatalogueReleaseRef.fromJson(raw[key]);
+    final CatalogueReleaseRef? active = slot('active');
+    final CatalogueReleaseRef? previous = slot('previous');
+    final CatalogueReleaseRef? candidate = slot('candidate');
+    final List<String> ids = <String>[
+      if (active != null) active.id,
+      if (previous != null) previous.id,
+      if (candidate != null) candidate.id,
+    ];
+    if (ids.toSet().length != ids.length) throw const FormatException('a release holds two slots');
+    if (active != null && active.confirmedAt == null) throw const FormatException('active release is unconfirmed');
+    if (candidate != null && candidate.confirmedAt != null) throw const FormatException('candidate is confirmed');
+    if (active == null && previous != null) throw const FormatException('previous without active');
+    return CatalogueActivePointer(activeRef: active, previousRef: previous, candidateRef: candidate);
+  }
+
+  final CatalogueReleaseRef? activeRef;
+  final CatalogueReleaseRef? previousRef;
+  final CatalogueReleaseRef? candidateRef;
+
+  String? get active => activeRef?.id;
+  String? get previous => previousRef?.id;
+  String? get candidate => candidateRef?.id;
+
+  /// The active release's manifest hash, or null when nothing is active.
+  String? get manifestSha256 => activeRef?.manifestSha256;
+  DateTime? get installedAt => activeRef?.installedAt;
+  List<String> get packs => activeRef?.packs ?? const <String>[];
+
+  /// Every release id this pointer refers to.
+  Set<String> get referencedIds => <String>{
+        if (activeRef != null) activeRef!.id,
+        if (previousRef != null) previousRef!.id,
+        if (candidateRef != null) candidateRef!.id,
+      };
+
+  CatalogueActivePointer copyWith({
+    CatalogueReleaseRef? activeRef,
+    bool clearPrevious = false,
+    CatalogueReleaseRef? previousRef,
+    bool clearCandidate = false,
+    CatalogueReleaseRef? candidateRef,
+  }) =>
+      CatalogueActivePointer(
+        activeRef: activeRef ?? this.activeRef,
+        previousRef: clearPrevious ? null : (previousRef ?? this.previousRef),
+        candidateRef: clearCandidate ? null : (candidateRef ?? this.candidateRef),
+      );
+
+  String encode() => jsonEncode(<String, Object?>{
+        'format': 'astr-catalogue-active',
+        'schema_version': 2,
+        'active': activeRef?.toJson(),
+        'previous': previousRef?.toJson(),
+        'candidate': candidateRef?.toJson(),
       });
 }
 
-/// What an install produced.
+/// What an install produced. The release is a candidate: the active release
+/// keeps serving until the candidate's core opens (D-08).
 final class CatalogueInstallResult {
   const CatalogueInstallResult(
-      {required this.releaseId, required this.manifest, required this.releaseDirectory, required this.packs});
+      {required this.releaseId,
+      required this.manifest,
+      required this.releaseDirectory,
+      required this.packs,
+      this.confirmed = false});
 
   final String releaseId;
   final CatalogueManifest manifest;
   final Directory releaseDirectory;
   final List<String> packs;
+
+  /// True when the candidate's core opened and it became the active release.
+  final bool confirmed;
+}
+
+/// The persisted seams of an install and of the confirmation that follows it.
+/// A hook sees each one after the work it names is on disk, so a process killed
+/// inside the hook leaves exactly that state behind.
+enum CatalogueInstallStage {
+  /// A file's first bytes are flushed to its partial file; the file is unfinished.
+  partialDownload,
+
+  /// Every wanted file is fetched, length-checked and hash-checked in staging.
+  stagingComplete,
+
+  /// The staged tree opened as a release (schema, client, dependencies, hashes).
+  stagingValidated,
+
+  /// Staging was renamed to its immutable release directory; no pointer names it.
+  releaseRenamed,
+
+  /// The candidate pointer is written and flushed to a temporary file.
+  pointerTempWritten,
+
+  /// The pointer file was replaced: the release is now the candidate.
+  pointerSwapped,
+
+  /// The candidate's core opened and hashed; nothing is recorded yet.
+  coreOpened,
+
+  /// The confirming pointer is written to a temporary file.
+  confirmTempWritten,
+
+  /// The pointer file was replaced: the candidate is the active release and the
+  /// former active release is the previous one. Nothing is deleted yet.
+  confirmed,
+
+  /// The previous release no longer appears in the pointer; its bytes remain.
+  prunePointerCleared,
+
+  /// Unreferenced release directories were deleted.
+  pruned,
+}
+
+/// Observation and fault seams for tests and the crash worker. Production
+/// passes none.
+final class CatalogueInstallHooks {
+  const CatalogueInstallHooks({this.onStage, this.beforeWrite});
+
+  /// Awaited at each [CatalogueInstallStage].
+  final Future<void> Function(CatalogueInstallStage stage)? onStage;
+
+  /// Awaited before each chunk is written to staging, with the bytes the file
+  /// will hold after the write. A throw here stands in for a failing write.
+  final Future<void> Function(String path, int bytesAfterWrite)? beforeWrite;
+}
+
+/// Opens a release directory the way a reader would and throws when it cannot
+/// be trusted. The installer calls it on the staged tree and on a candidate.
+typedef CatalogueReleaseValidator = Future<void> Function(
+    Directory directory, String manifestSha256, DateTime installedAt);
+
+/// What a confirmation attempt found.
+enum CatalogueConfirmState { noCandidate, confirmed, failed }
+
+final class CatalogueConfirmation {
+  const CatalogueConfirmation(this.state, {this.releaseId, this.reason});
+
+  final CatalogueConfirmState state;
+  final String? releaseId;
+
+  /// Why a candidate could not open, when [state] is [CatalogueConfirmState.failed].
+  final String? reason;
+}
+
+/// What a recovery pass cleaned up. Nothing in it touches an active release.
+final class CatalogueRecoveryReport {
+  const CatalogueRecoveryReport({
+    this.removedTemps = const <String>[],
+    this.removedOrphans = const <String>[],
+    this.removedStaging = const <String>[],
+    this.clearedCandidate,
+    this.repairedPacks = false,
+  });
+
+  /// Leftover `active.json.*.tmp` files.
+  final List<String> removedTemps;
+
+  /// Release directories no pointer slot named and no reader pinned.
+  final List<String> removedOrphans;
+
+  /// Staging and trash directories deleted (too old, or moved-aside packs).
+  final List<String> removedStaging;
+
+  /// A candidate whose directory was missing and so was dropped from the pointer.
+  final String? clearedCandidate;
+
+  /// The pointer's pack list was rewritten to match the files on disk.
+  final bool repairedPacks;
+
+  bool get isEmpty =>
+      removedTemps.isEmpty &&
+      removedOrphans.isEmpty &&
+      removedStaging.isEmpty &&
+      clearedCandidate == null &&
+      !repairedPacks;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'removed_temps': removedTemps,
+        'removed_orphans': removedOrphans,
+        'removed_staging': removedStaging,
+        'cleared_candidate': clearedCandidate,
+        'repaired_packs': repairedPacks,
+      };
 }
 
 /// Receives the one digest a chunked SHA-256 conversion emits.
@@ -137,27 +375,78 @@ final class _DigestSink implements Sink<Digest> {
   void close() {}
 }
 
-/// Installs a release into versioned app-support directories (D-06).
+/// Installs a release into versioned app-support directories (D-06, D-08).
 ///
 /// Layout under [root]: `catalogue/releases/<id>/` for installed releases,
 /// `catalogue/staging/` for in-flight installs and `catalogue/active.json`
-/// for the pointer. Every file is hashed while it streams into staging; the
-/// staging directory is renamed into place and the pointer is replaced last,
-/// all on the same volume, so a failure at any step leaves the previous
-/// pointer untouched. It never downloads on its own.
+/// for the pointer. An install checks free space first, streams every file
+/// through SHA-256 into a staging directory named for the exact manifest (so a
+/// later attempt resumes only that candidate and reconciles each partial file
+/// against its verified prefix), opens the staged tree as a release, renames it
+/// into place and records it as the pointer's *candidate*. The active release
+/// is never touched. [confirm] opens the candidate's core; only then does it
+/// become active, the former active release becomes the previous one, and
+/// pruning may delete the previous bytes. Every step is on one volume, so a
+/// process killed at any seam leaves either the old pointer or the new one,
+/// and [recover] finishes or discards what the kill left. It never downloads on
+/// its own, never deletes a release it cannot prove unreferenced, and never
+/// deletes a release a reader still pins.
+///
+/// One installer serialises its own operations. Two processes sharing a root
+/// are not supported.
 final class CatalogueInstaller {
-  CatalogueInstaller({required this.root, DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+  CatalogueInstaller({
+    required this.root,
+    DateTime Function()? clock,
+    CatalogueDiskSpace? diskSpace,
+    this.hooks = const CatalogueInstallHooks(),
+    bool Function(String releaseId)? isPinned,
+    this.validator,
+    this.retainPrevious = false,
+  })  : _clock = clock ?? DateTime.now,
+        _diskSpace = diskSpace ?? const UnknownCatalogueDiskSpace(),
+        _isPinned = isPinned ?? ((String _) => false);
 
   final Directory root;
+  final CatalogueInstallHooks hooks;
+  final CatalogueReleaseValidator? validator;
+
+  /// Keep the previous release after confirmation (spec section 7). The default
+  /// is D-08: delete it once the new core has opened.
+  final bool retainPrevious;
   final DateTime Function() _clock;
+  final CatalogueDiskSpace _diskSpace;
+  final bool Function(String releaseId) _isPinned;
+
+  /// Staging older than this is abandoned and deleted by [recover].
+  static const Duration stagingMaxAge = Duration(days: 14);
+
+  /// Bytes written between flushes of a partial file.
+  static const int flushEveryBytes = 256 * 1024;
 
   Directory get _base => Directory('${root.path}/catalogue');
   Directory get releasesDirectory => Directory('${_base.path}/releases');
   Directory get stagingDirectory => Directory('${_base.path}/staging');
   File get pointerFile => File('${_base.path}/active.json');
 
-  /// The active pointer, or null when nothing is installed. Throws
-  /// [FormatException] when the file exists but cannot be read.
+  Future<void> _tail = Future<void>.value();
+
+  Future<T> _serial<T>(Future<T> Function() action) {
+    final Completer<T> done = Completer<T>();
+    final Future<void> previous = _tail;
+    _tail = done.future.then<void>((_) {}, onError: (Object _) {});
+    previous.then<void>((_) async {
+      try {
+        done.complete(await action());
+      } on Object catch (error, stack) {
+        done.completeError(error, stack);
+      }
+    });
+    return done.future;
+  }
+
+  /// The pointer, or null when nothing is installed. Throws [FormatException]
+  /// when the file exists but cannot be read.
   CatalogueActivePointer? readPointer() {
     if (!pointerFile.existsSync()) return null;
     return CatalogueActivePointer.decode(pointerFile.readAsStringSync());
@@ -165,16 +454,191 @@ final class CatalogueInstaller {
 
   Directory releaseDirectory(String releaseId) => Directory('${releasesDirectory.path}/$releaseId');
 
-  /// Installs the release the source's `pointer.json` names, plus the optional
-  /// packs in [packIds], then makes it active.
-  Future<CatalogueInstallResult> install(CatalogueByteSource source, {Set<String> packIds = const <String>{}}) async {
+  /// Pack ids whose files are all present, with the right lengths, in the
+  /// installed release [releaseId]. Disk is the authority: the pointer's list
+  /// is a record that [recover] reconciles.
+  Set<String> installedPackIds(String releaseId) {
+    final Directory directory = releaseDirectory(releaseId);
+    final File manifestFile = File('${directory.path}/manifest.json');
+    if (!manifestFile.existsSync()) return <String>{};
+    try {
+      final CatalogueManifest manifest = CatalogueManifest.decode(manifestFile.readAsBytesSync());
+      return <String>{
+        for (final CataloguePack pack in manifest.packs)
+          if (manifest.filesOfPack(pack.packId).every((CatalogueInventoryEntry e) {
+            final File file = File('${directory.path}/${e.path}');
+            return file.existsSync() && file.lengthSync() == e.installedLength;
+          }))
+            pack.packId,
+      };
+    } on Object {
+      return <String>{};
+    }
+  }
+
+  /// Cleans what a killed or failed run left: temporary pointer files, release
+  /// directories no pointer slot names, moved-aside packs, abandoned staging, a
+  /// candidate whose directory is gone, and a pack list that disagrees with the
+  /// disk. It never touches an active release, never deletes a pinned release,
+  /// and deletes no release at all while the pointer is unreadable.
+  Future<CatalogueRecoveryReport> recover() => _serial(_recover);
+
+  /// Installs the release the source's `pointer.json` names as the pointer's
+  /// candidate, plus the optional packs in [packIds]. When [packIds] is null the
+  /// packs the active release holds are carried over where the new manifest
+  /// still lists them and their dependencies are met; an explicit empty set
+  /// installs none.
+  Future<CatalogueInstallResult> install(CatalogueByteSource source, {Set<String>? packIds}) =>
+      _serial(() => _install(source, packIds));
+
+  /// Opens the candidate's core and, if it opens, makes it the active release
+  /// (the former active becomes the previous one) and prunes. A candidate that
+  /// cannot open stays a candidate and the active release keeps serving.
+  Future<CatalogueConfirmation> confirm() => _serial(_confirm);
+
+  /// Deletes what pruning allows: the previous release unless [retainPrevious]
+  /// or a reader pins it, and every release directory no slot names.
+  Future<void> prune() => _serial(() async {
+        await _prune();
+      });
+
+  // ---- recovery ----------------------------------------------------------
+
+  Future<CatalogueRecoveryReport> _recover() async {
+    if (!_base.existsSync()) return const CatalogueRecoveryReport();
+    final List<String> temps = <String>[];
+    final List<String> staging = <String>[];
+    for (final FileSystemEntity entity in _base.listSync(followLinks: false)) {
+      final String name = entity.path.split('/').last;
+      if (entity is File && name.startsWith('active.json.') && name.endsWith('.tmp')) {
+        entity.deleteSync();
+        temps.add(name);
+      }
+    }
+    if (stagingDirectory.existsSync()) {
+      final DateTime cutoff = _clock().subtract(stagingMaxAge);
+      for (final FileSystemEntity entity in stagingDirectory.listSync(followLinks: false)) {
+        final String name = entity.path.split('/').last;
+        if (entity is! Directory) continue;
+        final File marker = File('${entity.path}/manifest.json');
+        final DateTime touched = marker.existsSync() ? marker.lastModifiedSync() : entity.statSync().modified;
+        if (name.startsWith('trash-') || touched.isBefore(cutoff)) {
+          entity.deleteSync(recursive: true);
+          staging.add(name);
+        }
+      }
+    }
+    CatalogueActivePointer? pointer;
+    bool damaged = false;
+    try {
+      pointer = readPointer();
+    } on Object {
+      damaged = true;
+    }
+    String? clearedCandidate;
+    bool repaired = false;
+    if (pointer != null) {
+      final CatalogueReleaseRef? candidate = pointer.candidateRef;
+      if (candidate != null && !releaseDirectory(candidate.id).existsSync()) {
+        pointer = pointer.copyWith(clearCandidate: true);
+        await _writePointer(pointer);
+        clearedCandidate = candidate.id;
+      }
+      final CatalogueReleaseRef? active = pointer.activeRef;
+      if (active != null && releaseDirectory(active.id).existsSync()) {
+        final List<String> onDisk = installedPackIds(active.id).toList()..sort();
+        if (onDisk.join(',') != active.packs.join(',')) {
+          pointer = pointer.copyWith(activeRef: active.copyWith(packs: onDisk));
+          await _writePointer(pointer);
+          repaired = true;
+        }
+      }
+    }
+    final List<String> orphans = damaged ? <String>[] : await _prune();
+    return CatalogueRecoveryReport(
+      removedTemps: temps,
+      removedOrphans: orphans,
+      removedStaging: staging,
+      clearedCandidate: clearedCandidate,
+      repairedPacks: repaired,
+    );
+  }
+
+  // ---- prune -------------------------------------------------------------
+
+  /// Returns the release directories it deleted.
+  Future<List<String>> _prune() async {
+    CatalogueActivePointer? pointer;
+    try {
+      pointer = readPointer();
+    } on Object {
+      return <String>[];
+    }
+    bool cleared = false;
+    if (pointer != null &&
+        !retainPrevious &&
+        pointer.activeRef != null &&
+        pointer.previousRef != null &&
+        !_isPinned(pointer.previousRef!.id)) {
+      pointer = pointer.copyWith(clearPrevious: true);
+      await _writePointer(pointer);
+      cleared = true;
+      await _stage(CatalogueInstallStage.prunePointerCleared);
+    }
+    final Set<String> referenced = pointer?.referencedIds ?? <String>{};
+    final List<String> deleted = <String>[];
+    if (releasesDirectory.existsSync()) {
+      for (final FileSystemEntity entity in releasesDirectory.listSync(followLinks: false)) {
+        final String name = entity.path.split('/').last;
+        if (referenced.contains(name) || _isPinned(name)) continue;
+        entity.deleteSync(recursive: true);
+        deleted.add(name);
+      }
+    }
+    if (cleared || deleted.isNotEmpty) await _stage(CatalogueInstallStage.pruned);
+    return deleted;
+  }
+
+  // ---- confirm -----------------------------------------------------------
+
+  Future<CatalogueConfirmation> _confirm() async {
+    final CatalogueActivePointer? pointer;
+    try {
+      pointer = readPointer();
+    } on Object {
+      return const CatalogueConfirmation(CatalogueConfirmState.noCandidate);
+    }
+    final CatalogueReleaseRef? candidate = pointer?.candidateRef;
+    if (pointer == null || candidate == null) return const CatalogueConfirmation(CatalogueConfirmState.noCandidate);
+    try {
+      final Directory directory = releaseDirectory(candidate.id);
+      if (!directory.existsSync()) throw const FileSystemException('the candidate directory is missing');
+      await validator?.call(directory, candidate.manifestSha256, candidate.installedAt);
+    } on Object catch (error) {
+      return CatalogueConfirmation(CatalogueConfirmState.failed, releaseId: candidate.id, reason: '$error');
+    }
+    await _stage(CatalogueInstallStage.coreOpened);
+    final CatalogueActivePointer next = CatalogueActivePointer(
+      activeRef: candidate.copyWith(confirmedAt: _clock().toUtc()),
+      previousRef: pointer.activeRef,
+    );
+    await _writePointer(next, tempStage: CatalogueInstallStage.confirmTempWritten, swapStage: CatalogueInstallStage.confirmed);
+    await _prune();
+    return CatalogueConfirmation(CatalogueConfirmState.confirmed, releaseId: candidate.id);
+  }
+
+  // ---- install -----------------------------------------------------------
+
+  Future<CatalogueInstallResult> _install(CatalogueByteSource source, Set<String>? packIds) async {
+    await _recover();
     final Uint8List pointerBytes = await _readAll(source, 'pointer.json', CatalogueReleaseLimits.manifestMaxBytes);
     final String manifestPath;
     final String expectedHash;
     try {
       final Object? pointer = jsonDecode(utf8.decode(pointerBytes));
-      if (pointer is! Map<String, Object?> || pointer['format'] != 'astr-catalogue-pointer')
+      if (pointer is! Map<String, Object?> || pointer['format'] != 'astr-catalogue-pointer') {
         throw const FormatException('format');
+      }
       manifestPath = pointer['manifest_path']! as String;
       expectedHash = pointer['manifest_sha256']! as String;
       if (!isValidCataloguePath(manifestPath) || expectedHash.length != 64) throw const FormatException('fields');
@@ -191,49 +655,135 @@ final class CatalogueInstaller {
     } on CatalogueManifestException catch (e) {
       throw CatalogueInstallException(CatalogueInstallReason.manifestRejected, e.toString(), e.reason);
     }
-    final List<CatalogueInventoryEntry> wanted = _filesFor(manifest, packIds);
-    final String baseDir = manifestPath.substring(0, manifestPath.lastIndexOf('/'));
-
-    stagingDirectory.createSync(recursive: true);
-    releasesDirectory.createSync(recursive: true);
-    final Directory staging = Directory('${stagingDirectory.path}/${manifest.releaseId}.${_nonce()}');
-    staging.createSync();
-    try {
-      await File('${staging.path}/manifest.json').writeAsBytes(manifestBytes, flush: true);
-      for (final CatalogueInventoryEntry entry in wanted) {
-        await _fetch(source, '$baseDir/${entry.path}', entry, staging);
-      }
-      final Directory target = releaseDirectory(manifest.releaseId);
-      if (target.existsSync()) {
-        throw CatalogueInstallException(
-            CatalogueInstallReason.releaseConflict, '${manifest.releaseId} is already installed');
-      }
-      staging.renameSync(target.path);
-    } on Object {
-      if (staging.existsSync()) staging.deleteSync(recursive: true);
-      rethrow;
-    }
-
     CatalogueActivePointer? before;
     try {
       before = readPointer();
-    } on FormatException {
+    } on Object {
       before = null;
     }
-    final CatalogueActivePointer next = CatalogueActivePointer(
-      active: manifest.releaseId,
-      previous: before?.active,
+    final Set<String> chosen = packIds ?? _carriedPacks(manifest, before);
+    final List<CatalogueInventoryEntry> wanted = _filesFor(manifest, chosen);
+    final List<String> chosenSorted = chosen.toList()..sort();
+
+    // The same exact candidate is already staged and recorded: nothing to redo.
+    final CatalogueReleaseRef? waiting = before?.candidateRef;
+    if (waiting != null && waiting.id == manifest.releaseId && waiting.manifestSha256 == manifest.sha256) {
+      return CatalogueInstallResult(
+        releaseId: manifest.releaseId,
+        manifest: manifest,
+        releaseDirectory: releaseDirectory(manifest.releaseId),
+        packs: waiting.packs,
+      );
+    }
+    final Directory target = releaseDirectory(manifest.releaseId);
+    if (target.existsSync() || (before?.referencedIds.contains(manifest.releaseId) ?? false)) {
+      throw CatalogueInstallException(
+          CatalogueInstallReason.releaseConflict, '${manifest.releaseId} is already installed');
+    }
+    final String baseDir = manifestPath.substring(0, manifestPath.lastIndexOf('/'));
+
+    // Staging is named for the exact manifest and pack choice: a later attempt
+    // resumes only the same candidate. Any other staging directory is abandoned.
+    final String stagingName = '${manifest.releaseId}.${manifest.sha256.substring(0, 12)}.'
+        '${sha256Hex(utf8.encode(chosenSorted.join(','))).substring(0, 6)}';
+    final Directory staging = Directory('${stagingDirectory.path}/$stagingName');
+    _base.createSync(recursive: true);
+    stagingDirectory.createSync(recursive: true);
+    releasesDirectory.createSync(recursive: true);
+    for (final FileSystemEntity other in stagingDirectory.listSync(followLinks: false)) {
+      if (other.path != staging.path) other.deleteSync(recursive: true);
+    }
+    final File stagedManifest = File('${staging.path}/manifest.json');
+    if (staging.existsSync() &&
+        !(stagedManifest.existsSync() && sha256Hex(stagedManifest.readAsBytesSync()) == manifest.sha256)) {
+      staging.deleteSync(recursive: true);
+    }
+    final int totalBytes = wanted.fold<int>(0, (int sum, CatalogueInventoryEntry e) => sum + e.length);
+    final int alreadyStaged = staging.existsSync() ? _stagedBytes(staging, wanted) : 0;
+    await _checkSpace(totalBytes - alreadyStaged);
+
+    if (staging.existsSync()) {
+      stagedManifest.setLastModifiedSync(_clock());
+    } else {
+      staging.createSync();
+      final RandomAccessFile out = await stagedManifest.open(mode: FileMode.write);
+      try {
+        await out.writeFrom(manifestBytes);
+        await out.flush();
+      } finally {
+        await out.close();
+      }
+    }
+    try {
+      for (final CatalogueInventoryEntry entry in wanted) {
+        await _fetch(source, '$baseDir/${entry.path}', entry, staging);
+      }
+      await _stage(CatalogueInstallStage.stagingComplete);
+      try {
+        await validator?.call(staging, manifest.sha256, _clock().toUtc());
+      } on Object catch (error) {
+        throw CatalogueInstallException(CatalogueInstallReason.stagingInvalid, '$error');
+      }
+      await _stage(CatalogueInstallStage.stagingValidated);
+    } on CatalogueInstallException catch (e) {
+      // A source or disk that failed leaves the verified prefix to resume from.
+      // Bytes that failed their hash, length or validation are not worth resuming.
+      if (e.reason != CatalogueInstallReason.lowDisk &&
+          e.reason != CatalogueInstallReason.sourceFailed &&
+          e.reason != CatalogueInstallReason.storageFailed &&
+          staging.existsSync()) {
+        staging.deleteSync(recursive: true);
+      }
+      rethrow;
+    }
+    try {
+      staging.renameSync(target.path);
+    } on FileSystemException catch (e) {
+      throw CatalogueInstallException(CatalogueInstallReason.storageFailed, 'could not place the release: ${e.message}');
+    }
+    await _stage(CatalogueInstallStage.releaseRenamed);
+
+    final CatalogueReleaseRef candidate = CatalogueReleaseRef(
+      id: manifest.releaseId,
       manifestSha256: manifest.sha256,
       installedAt: _clock().toUtc(),
-      packs: List<String>.unmodifiable((packIds.toList()..sort())),
+      packs: List<String>.unmodifiable(chosenSorted),
     );
-    await _writePointer(next);
+    final CatalogueActivePointer next = CatalogueActivePointer(
+      activeRef: before?.activeRef,
+      previousRef: before?.previousRef,
+      candidateRef: candidate,
+    );
+    await _writePointer(next,
+        tempStage: CatalogueInstallStage.pointerTempWritten, swapStage: CatalogueInstallStage.pointerSwapped);
+    // A candidate this one replaced is now unreferenced.
+    await _prune();
     return CatalogueInstallResult(
       releaseId: manifest.releaseId,
       manifest: manifest,
-      releaseDirectory: releaseDirectory(manifest.releaseId),
-      packs: next.packs,
+      releaseDirectory: target,
+      packs: candidate.packs,
     );
+  }
+
+  Set<String> _carriedPacks(CatalogueManifest manifest, CatalogueActivePointer? before) {
+    final CatalogueReleaseRef? active = before?.activeRef;
+    if (active == null) return <String>{};
+    final Set<String> carried = <String>{
+      for (final String id in installedPackIds(active.id))
+        if (manifest.packById(id) != null) id,
+    };
+    bool changed = true;
+    while (changed) {
+      changed = false;
+      for (final String id in carried.toList()) {
+        if (manifest.packById(id)!.requires.any((String need) => need != 'core' && !carried.contains(need))) {
+          carried.remove(id);
+          changed = true;
+        }
+      }
+    }
+    return carried;
   }
 
   List<CatalogueInventoryEntry> _filesFor(CatalogueManifest manifest, Set<String> packIds) {
@@ -256,39 +806,139 @@ final class CatalogueInstaller {
     ];
   }
 
-  Future<void> _fetch(
-      CatalogueByteSource source, String sourcePath, CatalogueInventoryEntry entry, Directory staging) async {
-    final File out = File('${staging.path}/${entry.path}');
-    out.parent.createSync(recursive: true);
-    final IOSink sink = out.openWrite();
+  /// Bytes already on disk for [wanted], whether finished or partial.
+  int _stagedBytes(Directory staging, List<CatalogueInventoryEntry> wanted) {
+    int sum = 0;
+    for (final CatalogueInventoryEntry entry in wanted) {
+      final File done = File('${staging.path}/${entry.path}');
+      final File part = File('${done.path}.part');
+      final int have = done.existsSync() ? done.lengthSync() : (part.existsSync() ? part.lengthSync() : 0);
+      sum += have > entry.length ? 0 : have;
+    }
+    return sum;
+  }
+
+  Future<void> _checkSpace(int remainingBytes) async {
+    final int need = CatalogueSpaceBudget.required(remainingBytes < 0 ? 0 : remainingBytes);
+    final CatalogueFreeSpace space = await _diskSpace.freeBytes(_base);
+    switch (space) {
+      case CatalogueFreeSpaceUnknown(:final String reason):
+        throw CatalogueInstallException(CatalogueInstallReason.spaceUnknown, reason);
+      case CatalogueFreeSpaceKnown(:final int bytes):
+        if (bytes < need) {
+          throw CatalogueInstallException(CatalogueInstallReason.lowDisk, 'needs $need bytes free, found $bytes');
+        }
+    }
+  }
+
+  Future<void> _stage(CatalogueInstallStage stage) async {
+    await hooks.onStage?.call(stage);
+  }
+
+  Future<bool> _fileMatches(File file, CatalogueInventoryEntry entry) async {
+    if (file.lengthSync() != entry.length) return false;
     final _DigestSink digestOut = _DigestSink();
     final ByteConversionSink hasher = sha256.startChunkedConversion(digestOut);
+    await for (final List<int> chunk in file.openRead()) {
+      hasher.add(chunk);
+    }
+    hasher.close();
+    return digestOut.digest.toString() == entry.sha256;
+  }
+
+  /// Fetches one file into staging. A finished file is reverified and kept; a
+  /// partial file is reconciled by hashing its prefix locally and asking the
+  /// source only for the bytes after it; a partial file longer than the
+  /// declared length is discarded.
+  Future<void> _fetch(
+      CatalogueByteSource source, String sourcePath, CatalogueInventoryEntry entry, Directory staging) async {
+    final File finished = File('${staging.path}/${entry.path}');
+    final File part = File('${finished.path}.part');
+    if (finished.existsSync()) {
+      if (await _fileMatches(finished, entry)) return;
+      finished.deleteSync();
+    }
+    finished.parent.createSync(recursive: true);
     int count = 0;
-    try {
-      await for (final List<int> chunk in source.open(sourcePath)) {
-        count += chunk.length;
-        // Stop at the declared length: a longer stream is refused before it can fill the disk.
-        if (count > entry.length) {
-          throw CatalogueInstallException(CatalogueInstallReason.lengthMismatch, entry.path);
+    final _DigestSink digestOut = _DigestSink();
+    final ByteConversionSink hasher = sha256.startChunkedConversion(digestOut);
+    if (part.existsSync()) {
+      if (part.lengthSync() > entry.length) {
+        part.deleteSync();
+      } else {
+        await for (final List<int> chunk in part.openRead()) {
+          hasher.add(chunk);
+          count += chunk.length;
         }
-        hasher.add(chunk);
-        sink.add(chunk);
+      }
+    }
+    RandomAccessFile? out;
+    try {
+      out = await part.open(mode: FileMode.append);
+      bool announced = false;
+      int sinceFlush = 0;
+      if (count < entry.length) {
+        await for (final List<int> chunk in source.open(sourcePath, offset: count)) {
+          // Stop at the declared length: a longer stream is refused before it can fill the disk.
+          if (count + chunk.length > entry.length) {
+            throw CatalogueInstallException(CatalogueInstallReason.lengthMismatch, entry.path);
+          }
+          await hooks.beforeWrite?.call(entry.path, count + chunk.length);
+          hasher.add(chunk);
+          await out.writeFrom(chunk);
+          count += chunk.length;
+          sinceFlush += chunk.length;
+          if (!announced || sinceFlush >= flushEveryBytes) {
+            await out.flush();
+            sinceFlush = 0;
+            if (!announced) {
+              announced = true;
+              if (count < entry.length) await _stage(CatalogueInstallStage.partialDownload);
+            }
+          }
+        }
       }
       hasher.close();
-      await sink.flush();
+      await out.flush();
+    } on FileSystemException catch (e) {
+      if (_isOutOfSpace(e)) throw CatalogueInstallException(CatalogueInstallReason.lowDisk, 'the volume filled while writing ${entry.path}');
+      throw CatalogueInstallException(CatalogueInstallReason.storageFailed, '${entry.path}: ${e.message}');
     } finally {
-      await sink.close();
+      await out?.close();
     }
     if (count != entry.length) throw CatalogueInstallException(CatalogueInstallReason.lengthMismatch, entry.path);
     if (digestOut.digest.toString() != entry.sha256) {
       throw CatalogueInstallException(CatalogueInstallReason.hashMismatch, entry.path);
     }
+    part.renameSync(finished.path);
   }
 
-  Future<void> _writePointer(CatalogueActivePointer pointer) async {
+  static bool _isOutOfSpace(FileSystemException e) {
+    final int? code = e.osError?.errorCode;
+    return code == 28 || code == 112 || (e.osError?.message.toLowerCase().contains('no space left') ?? false);
+  }
+
+  Future<void> _writePointer(CatalogueActivePointer pointer,
+      {CatalogueInstallStage? tempStage, CatalogueInstallStage? swapStage}) async {
+    _base.createSync(recursive: true);
     final File temp = File('${_base.path}/active.json.${_nonce()}.tmp');
-    await temp.writeAsString(pointer.encode(), flush: true);
-    temp.renameSync(pointerFile.path);
+    try {
+      final RandomAccessFile out = await temp.open(mode: FileMode.write);
+      try {
+        await out.writeString(pointer.encode());
+        await out.flush();
+      } finally {
+        await out.close();
+      }
+      if (tempStage != null) await _stage(tempStage);
+      temp.renameSync(pointerFile.path);
+    } on FileSystemException catch (e) {
+      if (temp.existsSync()) temp.deleteSync();
+      throw CatalogueInstallException(
+          _isOutOfSpace(e) ? CatalogueInstallReason.lowDisk : CatalogueInstallReason.storageFailed,
+          'could not write the pointer: ${e.message}');
+    }
+    if (swapStage != null) await _stage(swapStage);
   }
 
   static final Random _random = Random.secure();
@@ -299,8 +949,9 @@ final class CatalogueInstaller {
     final BytesBuilder builder = BytesBuilder(copy: false);
     await for (final List<int> chunk in source.open(path)) {
       builder.add(chunk);
-      if (builder.length > cap)
+      if (builder.length > cap) {
         throw CatalogueInstallException(CatalogueInstallReason.sourceFailed, '$path is larger than $cap bytes');
+      }
     }
     return builder.takeBytes();
   }

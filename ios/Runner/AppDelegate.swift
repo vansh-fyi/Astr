@@ -20,6 +20,36 @@ import UIKit
       FlutterEventChannel(name: "astr/sky_orientation", binaryMessenger: registrar.messenger())
         .setStreamHandler(skyOrientation)
     }
+    // Free bytes on the volume that holds the catalogue releases (D-08).
+    if let registrar = registry.registrar(forPlugin: "AstrCatalogueStorage") {
+      FlutterMethodChannel(name: "astr/catalogue_storage", binaryMessenger: registrar.messenger())
+        .setMethodCallHandler { call, result in
+          guard call.method == "freeBytes" else {
+            result(FlutterMethodNotImplemented)
+            return
+          }
+          guard let args = call.arguments as? [String: Any], let path = args["path"] as? String else {
+            result(FlutterError(code: "bad_arguments", message: "A path is required.", details: nil))
+            return
+          }
+          let url = URL(fileURLWithPath: path)
+          do {
+            let values = try url.resourceValues(forKeys: [
+              .volumeAvailableCapacityForImportantUsageKey,
+              .volumeAvailableCapacityKey,
+            ])
+            if let important = values.volumeAvailableCapacityForImportantUsage {
+              result(NSNumber(value: important))
+            } else if let available = values.volumeAvailableCapacity {
+              result(NSNumber(value: available))
+            } else {
+              result(FlutterError(code: "unreadable", message: "The volume could not be read.", details: nil))
+            }
+          } catch {
+            result(FlutterError(code: "unreadable", message: "The volume could not be read.", details: nil))
+          }
+        }
+    }
   }
 }
 
