@@ -77,6 +77,46 @@ final class _World {
   void dispose() => temp.deleteSync(recursive: true);
 }
 
+/// Applies the set/delete/append operations a shared vector names to a deep copy of [base].
+Object? _applyPatch(Object? base, List<Object?> operations) {
+  Object? document = jsonDecode(jsonEncode(base));
+  for (final Object? raw in operations) {
+    final Map<String, Object?> op = raw! as Map<String, Object?>;
+    final List<Object?> path = op['path']! as List<Object?>;
+    final Object? value = jsonDecode(jsonEncode(op['value']));
+    if (path.isEmpty) {
+      document = value;
+      continue;
+    }
+    Object? parent = document;
+    for (final Object? step in path.sublist(0, path.length - 1)) {
+      parent = parent is List<Object?> ? parent[step! as int] : (parent! as Map<String, Object?>)[step! as String];
+    }
+    final Object last = path.last!;
+    switch (op['op']) {
+      case 'set':
+        if (parent is List<Object?>) {
+          parent[last as int] = value;
+        } else {
+          (parent! as Map<String, Object?>)[last as String] = value;
+        }
+      case 'delete':
+        if (parent is List<Object?>) {
+          parent.removeAt(last as int);
+        } else {
+          (parent! as Map<String, Object?>).remove(last);
+        }
+      case 'append':
+        final Object? target =
+            parent is List<Object?> ? parent[last as int] : (parent! as Map<String, Object?>)[last as String];
+        (target! as List<Object?>).add(value);
+      default:
+        throw StateError('unknown operation ${op['op']}');
+    }
+  }
+  return document;
+}
+
 void main() {
   late _World world;
 
@@ -447,6 +487,52 @@ void main() {
       final CatalogueAliasPage miss = await reader.findAliases('ngc', 'NGC1');
       expect(miss.entries, isEmpty);
       expect(await reader.readIdentity('3ZZZZZZZZZZZZ'), isNull);
+    });
+  });
+
+  group('shared release vectors (docs/data/catalogue-release-vectors.json)', () {
+    final Map<String, Object?> vectors =
+        jsonDecode(File('docs/data/catalogue-release-vectors.json').readAsStringSync()) as Map<String, Object?>;
+
+    test('every alias key vector matches the Python normaliser', () {
+      for (final Object? raw in vectors['alias_keys']! as List<Object?>) {
+        final Map<String, Object?> v = raw! as Map<String, Object?>;
+        expect(normaliseAliasKey(v['ns']! as String, v['text']! as String), v['key'],
+            reason: '${v['ns']} ${jsonEncode(v['text'])}');
+      }
+    });
+
+    test('the same text in two namespaces gives two keys', () {
+      expect(normaliseAliasKey('name', 'NGC 224'), isNot(normaliseAliasKey('ngc', 'NGC 224')));
+    });
+
+    test('every path vector is accepted or refused as the Python rules do', () {
+      for (final Object? raw in vectors['paths']! as List<Object?>) {
+        final Map<String, Object?> v = raw! as Map<String, Object?>;
+        expect(isValidCataloguePath(v['input']), v['valid'], reason: jsonEncode(v['input']));
+      }
+    });
+
+    test('every manifest vector is accepted, or refused with the shared reason', () {
+      final Object? base = vectors['manifest_base'];
+      final int clientFormat = vectors['client_format']! as int;
+      for (final Object? raw in vectors['manifests']! as List<Object?>) {
+        final Map<String, Object?> v = raw! as Map<String, Object?>;
+        final Object? manifest = _applyPatch(base, v['patch']! as List<Object?>);
+        final Uint8List bytes = Uint8List.fromList(utf8.encode(jsonEncode(manifest)));
+        final Object? expected = v['reason'];
+        if (expected == null) {
+          expect(CatalogueManifest.decode(bytes, clientFormat: clientFormat).releaseId, isNotEmpty,
+              reason: '${v['name']}');
+        } else {
+          expect(
+            () => CatalogueManifest.decode(bytes, clientFormat: clientFormat),
+            throwsA(isA<CatalogueManifestException>()
+                .having((CatalogueManifestException e) => e.reason.wire, 'reason', expected)),
+            reason: '${v['name']}',
+          );
+        }
+      }
     });
   });
 }

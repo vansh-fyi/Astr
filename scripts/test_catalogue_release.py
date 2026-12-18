@@ -8,8 +8,8 @@ test/features/catalog/data/artifacts/catalogue_release_test.dart.
 Run: python3 -m unittest scripts/test_catalogue_release.py
 """
 
+import copy
 import json
-import re
 import subprocess
 import sys
 import tempfile
@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import catalogue_release as release  # noqa: E402
 
 SCRIPT = Path(release.__file__)
+VECTORS = json.loads((release.ROOT / "docs/data/catalogue-release-vectors.json").read_text(encoding="utf-8"))
 SEED_SOURCE = release.ROOT / "lib/features/catalog/data/repositories/catalog_repository_impl.dart"
 
 
@@ -217,6 +218,64 @@ class CommandLine(TempCase):
         result = self.run_cli("publish-local", "--release", str(out), "--bucket", str(stranger))
         self.assertEqual(result.returncode, 1)
         self.assertIn("not_a_fake_bucket", result.stderr)
+
+
+def apply_patch(document, operations):
+    """Apply set/delete/append operations from the shared vectors to a deep copy of `document`."""
+    document = copy.deepcopy(document)
+    for operation in operations:
+        path = operation["path"]
+        if not path:
+            document = copy.deepcopy(operation["value"])
+            continue
+        parent = document
+        for step in path[:-1]:
+            parent = parent[step]
+        last = path[-1]
+        if operation["op"] == "set":
+            parent[last] = copy.deepcopy(operation["value"])
+        elif operation["op"] == "delete":
+            del parent[last]
+        elif operation["op"] == "append":
+            parent[last].append(copy.deepcopy(operation["value"]))
+        else:
+            raise AssertionError(f"unknown operation {operation['op']}")
+    return document
+
+
+class SharedVectors(unittest.TestCase):
+    """The same file is read by test/features/catalog/data/artifacts/catalogue_release_test.dart."""
+
+    def test_canonical_json_vectors(self):
+        for case in VECTORS["canonical_json"]:
+            with self.subTest(utf8=case["utf8"]):
+                encoded = release.canonical_bytes(case["input"])
+                self.assertEqual(encoded.decode("utf-8"), case["utf8"])
+                self.assertEqual(release.sha256_hex(encoded), case["sha256"])
+
+    def test_alias_key_vectors(self):
+        for case in VECTORS["alias_keys"]:
+            with self.subTest(ns=case["ns"], text=case["text"]):
+                self.assertEqual(release.normalise_alias_key(case["ns"], case["text"]), case["key"])
+
+    def test_the_same_text_in_two_namespaces_gives_two_keys(self):
+        self.assertNotEqual(release.normalise_alias_key("name", "NGC 224"), release.normalise_alias_key("ngc", "NGC 224"))
+
+    def test_path_vectors(self):
+        for case in VECTORS["paths"]:
+            with self.subTest(path=case["input"]):
+                self.assertEqual(release.is_valid_release_path(case["input"]), case["valid"])
+
+    def test_manifest_vectors(self):
+        for case in VECTORS["manifests"]:
+            with self.subTest(name=case["name"]):
+                manifest = apply_patch(VECTORS["manifest_base"], case["patch"])
+                self.assertEqual(release.validate_manifest(manifest, VECTORS["client_format"]), case["reason"])
+
+    def test_the_vector_names_are_unique_and_every_refusal_has_a_reason(self):
+        names = [case["name"] for case in VECTORS["manifests"]]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertGreaterEqual(len([c for c in VECTORS["manifests"] if c["reason"]]), 40)
 
 
 if __name__ == "__main__":
