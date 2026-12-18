@@ -149,7 +149,7 @@ No REFACTOR commit: nothing needed cleaning after GREEN.
 | Implementation | `scripts/catalogue_release_pipeline.py` (stages, checkpoints, OpenNGC adapter, reconcile), `scripts/catalogue_release.py` (`run`, extended `build_release`) | Same module (bright-star adapter, validation, collisions, gates, eligibility, proposals); `catalogue_release.py` (`sources`, `declare`, `propose-ids`) |
 | Reference | `scripts/catalogue_core_probe.py` (Dup/NonEx, pins), `scripts/catalogue_id_ledger.py` (ledger lines, `mint_id`, `outside_repository`), `scripts/catalogue_identity_check.py` (alias limits) | Plus `scripts/catalogue_matrix_check.py` rule (`cleared*` status prefix) |
 | Source mirrors | Not applicable: no website component or Flutter design-system file changed, so there is nothing to mirror | Not applicable, same reason |
-| Tests | `scripts/test_catalogue_release.py`: SourcePipeline, Reconciliation, PipelineCommandLine (21 tests added) | BrightStarAdapter, RowValidation, ReleaseGates, CheckpointSeams, SourceEligibility, ProposedFiles, ProposalCommands, TwoSources, RealSourceEvidence (33 tests added) |
+| Tests | `scripts/test_catalogue_release.py`: SourcePipeline, Reconciliation, PipelineCommandLine (18 tests added) | BrightStarAdapter, RowValidation, ReleaseGates, CheckpointSeams, SourceEligibility, ProposedFiles, ProposalCommands, TwoSources, RealSourceEvidence (33 tests added) |
 | Handoff evidence | Commands and results under Verification | Same |
 
 Inapplicable categories: website docs and screenshots (no UI or website change); `docs/session-handoff.md` is not edited because the plan commits exclude `.planning` and handoff wording is owned by the orchestrator at phase close.
