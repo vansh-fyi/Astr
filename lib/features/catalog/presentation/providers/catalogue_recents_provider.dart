@@ -1,0 +1,143 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fpdart/fpdart.dart';
+import 'package:hive_ce/hive.dart';
+
+import '../../../../core/error/failure.dart';
+import '../../../../hive/hive.dart';
+import '../../data/legacy/legacy_id_table.dart';
+import '../../data/owned_cache/catalogue_recents_store.dart';
+import '../../domain/entities/celestial_object.dart';
+import '../../domain/identity/identity_redirects.dart';
+import '../../domain/identity/namespaced_alias.dart';
+import '../../domain/identity/object_id.dart';
+import '../../domain/repositories/i_catalog_repository.dart';
+import 'catalog_repository_provider.dart';
+
+/// The Recents store, or null when its Hive boxes could not be opened.
+///
+/// Recents are disposable, so a device whose storage is unavailable still opens
+/// every object; it only forgets what was opened. The store is created once in
+/// app scope and every detail route shares it.
+final Provider<CatalogueRecentsStore?> catalogueRecentsStoreProvider = Provider<CatalogueRecentsStore?>((Ref ref) {
+  final Box<String>? ledger = catalogueRecentsLedgerBox;
+  final Box<String>? payloads = catalogueRecentPayloadBox;
+  if (ledger == null || payloads == null) return null;
+  final CatalogueRecentsStore store = CatalogueRecentsStore.open(ledgerBox: ledger, payloadBox: payloads);
+  ref.onDispose(() => unawaited(store.dispose()));
+  return store;
+});
+
+/// The permanent redirects the app currently knows.
+///
+/// None ship yet: the redirect table is a projection of the ID ledger that a
+/// later release publishes. An empty table follows no merge, split or
+/// retirement, so every canonical ID is its own final identity.
+final Provider<IRedirectTable> catalogueRedirectTableProvider =
+    Provider<IRedirectTable>((Ref ref) => const _NoRedirects());
+
+final class _NoRedirects implements IRedirectTable {
+  const _NoRedirects();
+
+  @override
+  IdentityRedirect? redirectFor(ObjectId id) => null;
+}
+
+/// One visible detail route's claim to record one visit.
+///
+/// It is created when the route is entered and carries the order the person
+/// opened it in. It settles at most once; a cancelled intent never settles.
+final class CatalogueVisitIntent {
+  CatalogueVisitIntent._(this.routeKey, this.sequence);
+
+  /// The route parameter the person opened, such as a seed slug or a canonical ID.
+  final String routeKey;
+
+  /// Position in the order routes were entered, not the order they resolved.
+  final int sequence;
+
+  bool _closed = false;
+
+  /// True once the intent settled or was cancelled.
+  bool get closed => _closed;
+}
+
+/// Turns a real route entry into at most one Recents visit.
+///
+/// A rebuild, a Retry, a reload, a search query and a background refresh never
+/// reach here: the screen begins an intent when its route is entered and
+/// settles it when the object is first identified. Reopening the same object in
+/// a new route is a new intent, so it counts as a new visit.
+final class CatalogueVisitRecorder {
+  CatalogueVisitRecorder({required CatalogueRecentsStore? store, IRedirectTable? redirects, LegacyIdTable? table})
+      : _store = store,
+        _redirects = IdentityRedirectResolver(redirects ?? const _NoRedirects()),
+        _table = table ?? LegacyIdTable.genesis;
+
+  final CatalogueRecentsStore? _store;
+  final IdentityRedirectResolver _redirects;
+  final LegacyIdTable _table;
+
+  /// Claims the order position for a route that was just entered.
+  CatalogueVisitIntent begin(String routeKey) => CatalogueVisitIntent._(routeKey, _store?.nextVisitSequence() ?? 0);
+
+  /// Drops [intent]: a route dismissed before its object resolved records nothing.
+  void cancel(CatalogueVisitIntent intent) => intent._closed = true;
+
+  /// Records the visit for [intent] now that [object] was identified.
+  ///
+  /// Settles once. The identity is the object's canonical ID followed through
+  /// the permanent redirects; text that names no canonical identity, and a
+  /// split, retired or malformed redirect chain, records nothing.
+  Future<RecentsVisitOutcome?> settle(CatalogueVisitIntent intent, CelestialObject object) async {
+    if (intent._closed) return null;
+    intent._closed = true;
+    final CatalogueRecentsStore? store = _store;
+    if (store == null) return null;
+    final ObjectId? canonical = canonicalIdFor(object.id) ?? canonicalIdFor(intent.routeKey);
+    if (canonical == null) return null;
+    final RedirectResolution resolution = _redirects.resolve(canonical);
+    if (resolution is! RedirectFinal) return null;
+    return store.visit(resolution.id, sequence: intent.sequence);
+  }
+
+  /// The canonical ID a route key names: a canonical ID itself, or a seed slug
+  /// the genesis table binds to one. Null for anything else; an identity is
+  /// never guessed from a name.
+  ObjectId? canonicalIdFor(String key) =>
+      ObjectId.tryParse(key) ?? _table.canonicalFor(AliasNamespace.legacySeed, key);
+}
+
+/// The recorder every detail route shares.
+final Provider<CatalogueVisitRecorder> catalogueVisitRecorderProvider = Provider<CatalogueVisitRecorder>((Ref ref) {
+  return CatalogueVisitRecorder(
+    store: ref.watch(catalogueRecentsStoreProvider),
+    redirects: ref.watch(catalogueRedirectTableProvider),
+  );
+});
+
+/// The recents, newest first, as canonical IDs. Empty when storage is unavailable.
+final StreamProvider<List<ObjectId>> catalogueRecentIdsProvider = StreamProvider<List<ObjectId>>((Ref ref) async* {
+  final CatalogueRecentsStore? store = ref.watch(catalogueRecentsStoreProvider);
+  if (store == null) {
+    yield const <ObjectId>[];
+    return;
+  }
+  yield store.recents;
+  yield* store.changes;
+});
+
+/// Popular objects: the bundled catalogue, never the visits.
+///
+/// It reads the repository's bundled metadata only, so it is the same after a
+/// restart, with no storage and with no connection. A failure to read it is an
+/// error, never an empty list that looks like "nothing is popular".
+final FutureProvider<List<CelestialObject>> cataloguePopularProvider = FutureProvider<List<CelestialObject>>((Ref ref) async {
+  final ICatalogRepository repository = ref.watch(catalogRepositoryProvider);
+  final Either<Failure, List<CelestialObject>> result = await repository.getAllObjects();
+  return result.fold(
+    (Failure failure) => throw StateError(failure.message),
+    (List<CelestialObject> objects) => objects,
+  );
+});

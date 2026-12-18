@@ -8,6 +8,8 @@ import '../features/profile/domain/entities/saved_location.dart';
 import 'hive_init_mobile.dart' if (dart.library.html) 'hive_init_web.dart';
 
 const String _spaceWeatherBoxName = 'spaceWeatherCache';
+const String _catalogueRecentsLedgerBoxName = 'catalogueRecentsLedger';
+const String _catalogueRecentPayloadBoxName = 'catalogueRecentPayloads';
 
 Future<void> initHive() async {
   // Platform-specific initialization
@@ -25,6 +27,39 @@ Future<void> initHive() async {
     await Hive.openBox<WeatherCacheEntry>(_spaceWeatherBoxName);
   } on Object catch (error) {
     debugPrint('[SpaceWeatherCache] optional cache could not open: $error');
+  }
+
+  await openCatalogueOwnedBoxes();
+}
+
+/// Opens the Recents ledger and payload boxes.
+///
+/// Recents are disposable: without these boxes every object still opens, and
+/// the catalogue only forgets what was opened, so a failure is logged and not
+/// thrown. Tests call this after `Hive.init` on a temporary directory.
+Future<void> openCatalogueOwnedBoxes() async {
+  try {
+    await Hive.openBox<String>(_catalogueRecentsLedgerBoxName);
+    await Hive.openBox<String>(_catalogueRecentPayloadBoxName);
+  } on Object catch (error) {
+    debugPrint('[CatalogueRecents] owned cache could not open: $error');
+  }
+}
+
+/// The single-record Recents ledger, or null when it could not be opened.
+Box<String>? get catalogueRecentsLedgerBox => _optionalStringBox(_catalogueRecentsLedgerBoxName);
+
+/// Disposable per-object payloads keyed by object and generation, or null.
+Box<String>? get catalogueRecentPayloadBox => _optionalStringBox(_catalogueRecentPayloadBoxName);
+
+Box<String>? _optionalStringBox(String name) {
+  if (!Hive.isBoxOpen(name)) return null;
+  try {
+    return Hive.box<String>(name);
+    // Hive reports an open box with the wrong type as a HiveError.
+    // ignore: avoid_catching_errors
+  } on HiveError {
+    return null;
   }
 }
 

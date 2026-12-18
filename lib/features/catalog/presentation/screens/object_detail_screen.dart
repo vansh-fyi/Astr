@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +17,7 @@ import '../../../dashboard/presentation/providers/home_facts_provider.dart' show
 import '../../../dashboard/presentation/widgets/conditions_card.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/celestial_type.dart';
+import '../providers/catalogue_recents_provider.dart';
 import '../providers/object_detail_notifier.dart';
 import '../providers/rise_set_provider.dart';
 import '../widgets/visibility_graph_widget.dart';
@@ -25,141 +28,18 @@ import '../widgets/visibility_graph_widget.dart';
 /// absence comes only from a complete typed day; an indeterminate slot, an
 /// unsupported date, a height requirement and a failure are `--:--` with
 /// their own words under the cells, never "never rises".
-class ObjectDetailScreen extends ConsumerWidget {
+///
+/// Entering this route is the one explicit visit the Recents store counts
+/// (docs/catalogue-spec.md, "Cache lifecycle"): the route claims its place in
+/// the order when it is entered and records the visit when the object is first
+/// identified. A rebuild, Retry or reload does not record again, and leaving
+/// before the object resolves records nothing.
+class ObjectDetailScreen extends ConsumerStatefulWidget {
   const ObjectDetailScreen({super.key, required this.objectId});
   final String objectId;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final ObjectDetailState state =
-        ref.watch(objectDetailNotifierProvider(objectId));
-    final CelestialObject? object = state.object;
-    Widget body;
-    if (object != null) {
-      body = _detail(context, ref, object);
-    } else if (state.isLoading && state.envelope == null) {
-      body = const AstrStatus(
-          kind: AstrStatusKind.loading, title: 'Loading object');
-    } else {
-      body = _lookupStatus(ref, state);
-    }
-    return AstrScreen(
-        header: AstrScreenHeader(
-            title: object?.name ?? '',
-            onBack: () => context.pop(),
-            backIcon: TablerIcons.chevronLeft),
-        body: body);
-  }
-
-  /// What the lookup established when it produced no object. A seed miss is
-  /// not a confirmed absence, and unreadable data or a transport failure is
-  /// never "not found"; Retry is offered only where it can help.
-  Widget _lookupStatus(WidgetRef ref, ObjectDetailState state) {
-    void retry() => ref.read(objectDetailNotifierProvider(objectId).notifier).loadObject();
-    switch (state.availability) {
-      case Availability.missingCoverage:
-        return const AstrStatus(
-            kind: AstrStatusKind.unavailable,
-            title: 'Not in the bundled catalogue',
-            detail:
-                'The bundled catalogue is a small starter set. This object may exist; it is not listed here.');
-      case Availability.confirmedAbsence:
-        return const AstrStatus(
-            kind: AstrStatusKind.unavailable,
-            title: 'Object not found',
-            detail: 'The catalogue has no object with this id.');
-      case Availability.corrupt:
-        return AstrStatus(
-            kind: AstrStatusKind.error,
-            title: 'Object data unreadable',
-            detail: 'The saved data for this object could not be read.',
-            actionLabel: 'Retry',
-            actionBusy: state.isLoading,
-            onAction: retry);
-      case Availability.available ||
-            Availability.partial ||
-            Availability.stale ||
-            Availability.unavailable ||
-            null:
-        return AstrStatus(
-            kind: AstrStatusKind.error,
-            title: 'Object unavailable',
-            detail: state.error,
-            actionLabel: state.retryable ? 'Retry' : null,
-            actionBusy: state.isLoading,
-            onAction: state.retryable ? retry : null);
-    }
-  }
-
-  Widget _detail(BuildContext context, WidgetRef ref, CelestialObject object) {
-    final String fallback = _getDefaultIconForType(object.type);
-    return SingleChildScrollView(
-        padding: AstrScreen.scrollPadding(context),
-        child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AstrSpace.f21,
-            children: <Widget>[
-              Center(
-                  child: Image.asset(
-                      object.iconPath.isEmpty ? fallback : object.iconPath,
-                      width: AstrSpace.f144,
-                      height: AstrSpace.f144,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => Image.asset(fallback,
-                          width: AstrSpace.f144, height: AstrSpace.f144))),
-              Align(
-                  alignment: Alignment.centerLeft,
-                  child: AstrPill(object.type.singularName)),
-              const AstrSectionHeader('Details'),
-              AstrReadoutGrid(children: <Widget>[
-                if (object.magnitude != null)
-                  AstrReadout(
-                      label: 'Magnitude',
-                      value: object.magnitude!.toStringAsFixed(2)),
-                AstrReadout(
-                    label: 'Distance',
-                    value: object.type == CelestialType.planet
-                        ? 'Variable'
-                        : 'N/A'),
-              ]),
-              _events(ref, object),
-              VisibilityGraphWidget(objectId: objectId),
-            ]));
-  }
-
-  /// Rise and set for the current observer, in the observed place's time
-  /// zone: the object's typed day in the shared [AstrEventTimes], with the
-  /// conditions card's cells and words, so the two never disagree (D-01 to
-  /// D-03, D-10). Each cell is a certified time or `--:--`; one pill under the
-  /// cells says why, and Retry sits beside it only for a recoverable failure.
-  Widget _events(WidgetRef ref, CelestialObject object) {
-    final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
-    final CurrentInput<ObjectEvents> events =
-        ref.watch(objectEventsStateProvider(object));
-    final String? offset = ref.watch(locationOffsetLabelProvider);
-    final bool today = observer != null &&
-        observerIsToday(observer, ref.watch(observerClockProvider)());
-    final BodyEvents? cells = eventCells(events,
-        object: object,
-        today: today,
-        local: (DateTime t) =>
-            observer == null ? null : observerClock(observer.location, t));
-    final bool retryable = events.value?.recoverable ?? false;
-    return Column(spacing: AstrSpace.f8, children: <Widget>[
-      AstrEventTimes(
-        events: <AstrEventTime>[
-          AstrEventTime('RISES', cells?.rise.value),
-          AstrEventTime('SETS', cells?.set.value),
-        ],
-        state: cells == null ? AstrDataState.loading : AstrDataState.data,
-        note: cells == null ? null : eventsNote(events, cells, today: today),
-        onRetry: retryable ? () => retryEvents(ref, object) : null,
-        retryBusy: retryable &&
-            ref.watch(objectEventsResultProvider(object)).isLoading,
-      ),
-      // Before the place resolves there is no honest offset to show.
-      if (offset != null) AstrPill(offset, quiet: true),
-    ]);
-  }
+  ConsumerState<ObjectDetailScreen> createState() => _ObjectDetailScreenState();
 
   /// The RISES and SETS cells for [object]'s current [events], or null while
   /// they load. A certified crossing is its local time; a confirmed answer is
@@ -204,6 +84,197 @@ class ObjectDetailScreen extends ConsumerWidget {
   static void retryEvents(WidgetRef ref, CelestialObject object) {
     if (ref.read(objectEventsResultProvider(object)).isLoading) return;
     ref.invalidate(objectEventsResultProvider(object));
+  }
+}
+
+class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
+  CatalogueVisitRecorder? _recorder;
+  CatalogueVisitIntent? _intent;
+  ProviderSubscription<ObjectDetailState>? _identified;
+
+  String get objectId => widget.objectId;
+
+  @override
+  void initState() {
+    super.initState();
+    _enter();
+  }
+
+  @override
+  void didUpdateWidget(ObjectDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The router can reuse this route for another object: that is a new visit.
+    if (oldWidget.objectId != widget.objectId) {
+      _leave();
+      _enter();
+    }
+  }
+
+  @override
+  void dispose() {
+    _leave();
+    super.dispose();
+  }
+
+  void _enter() {
+    final CatalogueVisitRecorder recorder = ref.read(catalogueVisitRecorderProvider);
+    final CatalogueVisitIntent intent = recorder.begin(widget.objectId);
+    _recorder = recorder;
+    _intent = intent;
+    _identified = ref.listenManual<ObjectDetailState>(
+      objectDetailNotifierProvider(widget.objectId),
+      (ObjectDetailState? _, ObjectDetailState next) => _settle(recorder, intent, next),
+      fireImmediately: true,
+    );
+  }
+
+  void _leave() {
+    _identified?.close();
+    _identified = null;
+    // `ref` cannot be read in dispose, so the recorder this route began with is kept.
+    final CatalogueVisitIntent? intent = _intent;
+    if (intent != null) _recorder?.cancel(intent);
+    _intent = null;
+    _recorder = null;
+  }
+
+  void _settle(CatalogueVisitRecorder recorder, CatalogueVisitIntent intent, ObjectDetailState state) {
+    final CelestialObject? object = state.object;
+    if (object == null || intent.closed) return;
+    unawaited(recorder.settle(intent, object));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ObjectDetailState state =
+        ref.watch(objectDetailNotifierProvider(objectId));
+    final CelestialObject? object = state.object;
+    Widget body;
+    if (object != null) {
+      body = _detail(context, object);
+    } else if (state.isLoading && state.envelope == null) {
+      body = const AstrStatus(
+          kind: AstrStatusKind.loading, title: 'Loading object');
+    } else {
+      body = _lookupStatus(state);
+    }
+    return AstrScreen(
+        header: AstrScreenHeader(
+            title: object?.name ?? '',
+            onBack: () => context.pop(),
+            backIcon: TablerIcons.chevronLeft),
+        body: body);
+  }
+
+  /// What the lookup established when it produced no object. A seed miss is
+  /// not a confirmed absence, and unreadable data or a transport failure is
+  /// never "not found"; Retry is offered only where it can help.
+  Widget _lookupStatus(ObjectDetailState state) {
+    void retry() => ref.read(objectDetailNotifierProvider(objectId).notifier).loadObject();
+    switch (state.availability) {
+      case Availability.missingCoverage:
+        return const AstrStatus(
+            kind: AstrStatusKind.unavailable,
+            title: 'Not in the bundled catalogue',
+            detail:
+                'The bundled catalogue is a small starter set. This object may exist; it is not listed here.');
+      case Availability.confirmedAbsence:
+        return const AstrStatus(
+            kind: AstrStatusKind.unavailable,
+            title: 'Object not found',
+            detail: 'The catalogue has no object with this id.');
+      case Availability.corrupt:
+        return AstrStatus(
+            kind: AstrStatusKind.error,
+            title: 'Object data unreadable',
+            detail: 'The saved data for this object could not be read.',
+            actionLabel: 'Retry',
+            actionBusy: state.isLoading,
+            onAction: retry);
+      case Availability.available ||
+            Availability.partial ||
+            Availability.stale ||
+            Availability.unavailable ||
+            null:
+        return AstrStatus(
+            kind: AstrStatusKind.error,
+            title: 'Object unavailable',
+            detail: state.error,
+            actionLabel: state.retryable ? 'Retry' : null,
+            actionBusy: state.isLoading,
+            onAction: state.retryable ? retry : null);
+    }
+  }
+
+  Widget _detail(BuildContext context, CelestialObject object) {
+    final String fallback = _getDefaultIconForType(object.type);
+    return SingleChildScrollView(
+        padding: AstrScreen.scrollPadding(context),
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AstrSpace.f21,
+            children: <Widget>[
+              Center(
+                  child: Image.asset(
+                      object.iconPath.isEmpty ? fallback : object.iconPath,
+                      width: AstrSpace.f144,
+                      height: AstrSpace.f144,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => Image.asset(fallback,
+                          width: AstrSpace.f144, height: AstrSpace.f144))),
+              Align(
+                  alignment: Alignment.centerLeft,
+                  child: AstrPill(object.type.singularName)),
+              const AstrSectionHeader('Details'),
+              AstrReadoutGrid(children: <Widget>[
+                if (object.magnitude != null)
+                  AstrReadout(
+                      label: 'Magnitude',
+                      value: object.magnitude!.toStringAsFixed(2)),
+                AstrReadout(
+                    label: 'Distance',
+                    value: object.type == CelestialType.planet
+                        ? 'Variable'
+                        : 'N/A'),
+              ]),
+              _events(object),
+              VisibilityGraphWidget(objectId: objectId),
+            ]));
+  }
+
+  /// Rise and set for the current observer, in the observed place's time
+  /// zone: the object's typed day in the shared [AstrEventTimes], with the
+  /// conditions card's cells and words, so the two never disagree (D-01 to
+  /// D-03, D-10). Each cell is a certified time or `--:--`; one pill under the
+  /// cells says why, and Retry sits beside it only for a recoverable failure.
+  Widget _events(CelestialObject object) {
+    final AstrContext? observer = ref.watch(astrContextProvider).valueOrNull;
+    final CurrentInput<ObjectEvents> events =
+        ref.watch(objectEventsStateProvider(object));
+    final String? offset = ref.watch(locationOffsetLabelProvider);
+    final bool today = observer != null &&
+        observerIsToday(observer, ref.watch(observerClockProvider)());
+    final BodyEvents? cells = ObjectDetailScreen.eventCells(events,
+        object: object,
+        today: today,
+        local: (DateTime t) =>
+            observer == null ? null : observerClock(observer.location, t));
+    final bool retryable = events.value?.recoverable ?? false;
+    return Column(spacing: AstrSpace.f8, children: <Widget>[
+      AstrEventTimes(
+        events: <AstrEventTime>[
+          AstrEventTime('RISES', cells?.rise.value),
+          AstrEventTime('SETS', cells?.set.value),
+        ],
+        state: cells == null ? AstrDataState.loading : AstrDataState.data,
+        note: cells == null ? null : ObjectDetailScreen.eventsNote(events, cells, today: today),
+        onRetry: retryable ? () => ObjectDetailScreen.retryEvents(ref, object) : null,
+        retryBusy: retryable &&
+            ref.watch(objectEventsResultProvider(object)).isLoading,
+      ),
+      // Before the place resolves there is no honest offset to show.
+      if (offset != null) AstrPill(offset, quiet: true),
+    ]);
   }
 
   String _getDefaultIconForType(CelestialType type) => switch (type) {

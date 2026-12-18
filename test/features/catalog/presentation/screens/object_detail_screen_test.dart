@@ -8,6 +8,7 @@
 // with loading cells in the first frame while the name and magnitude stay,
 // and times and the UTC offset are the observed place's, not the phone's.
 import 'dart:async';
+import 'dart:io';
 
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/design/astr_feedback.dart';
@@ -24,10 +25,20 @@ import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
+import 'package:astr/features/catalog/data/legacy/legacy_id_table.dart';
+import 'package:astr/features/catalog/data/legacy/legacy_route_id.dart';
+import 'package:astr/features/catalog/data/owned_cache/catalogue_recents_store.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
 import 'package:astr/features/catalog/domain/entities/graph_point.dart';
 import 'package:astr/features/catalog/domain/entities/time_range.dart';
+import 'package:astr/features/catalog/domain/identity/identity_redirects.dart';
+import 'package:astr/features/catalog/domain/identity/namespaced_alias.dart';
+import 'package:astr/features/catalog/domain/identity/object_id.dart';
+import 'package:astr/features/catalog/domain/repositories/i_catalog_repository.dart';
+import 'package:astr/features/catalog/presentation/providers/catalog_repository_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/catalogue_artifacts_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/catalogue_recents_provider.dart';
 import 'package:astr/features/catalog/domain/entities/visibility_graph_data.dart';
 import 'package:astr/features/catalog/presentation/providers/object_detail_notifier.dart';
 import 'package:astr/features/catalog/presentation/providers/rise_set_provider.dart';
@@ -39,6 +50,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart' show Either;
+import 'package:go_router/go_router.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:astr/core/error/failure.dart';
+import 'package:astr/hive/hive.dart' show openCatalogueOwnedBoxes;
 import 'package:timezone/data/latest.dart' as tz_data;
 
 import '../../../dashboard/presentation/widgets/conditions_card_test.dart' show FixedObserver;
@@ -89,6 +105,39 @@ VisibilityGraphData graphData() => VisibilityGraphData(
 ObjectEvents typedDay({DateTime? rise, DateTime? set}) => ObjectEvents(computedDay(DateTime.utc(2025, 1, 1),
     rise: rise == null ? const AstronomyEventAbsent() : crossing(AstronomyCrossingKind.rise, rise),
     set: set == null ? const AstronomyEventAbsent() : crossing(AstronomyCrossingKind.set, set)));
+
+/// Counts how many times a visit followed the permanent redirects: one read
+/// per recorded visit, since no redirect exists for the IDs these tests open.
+class CountingRedirects implements IRedirectTable {
+  int reads = 0;
+  @override
+  IdentityRedirect? redirectFor(ObjectId id) {
+    reads++;
+    return null;
+  }
+}
+
+/// A repository whose answers wait on a gate per id, so a test decides in what
+/// order the lookups settle.
+class GatedRepository implements ICatalogRepository {
+  final Map<String, Completer<void>> gates = <String, Completer<void>>{};
+  Completer<void> gate(String id) => gates.putIfAbsent(id, Completer<void>.new);
+
+  @override
+  Future<DataEnvelope<CelestialObject>> getObjectData(String id) async {
+    await gate(id).future;
+    return DataEnvelope<CelestialObject>(
+        availability: Availability.available,
+        payload: CelestialObject(id: id, name: id, type: CelestialType.star, iconPath: ''));
+  }
+
+  @override
+  Future<Either<Failure, List<CelestialObject>>> getAllObjects() => throw UnimplementedError();
+  @override
+  Future<Either<Failure, CelestialObject>> getObjectById(String id) => throw UnimplementedError();
+  @override
+  Future<Either<Failure, List<CelestialObject>>> getObjectsByType(CelestialType type) => throw UnimplementedError();
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -627,6 +676,215 @@ void main() {
       expect(note(tester), 'Rise and set times not supported for this date');
       expect(retry(), findsNothing);
       expect(find.text('Sirius'), findsOneWidget);
+    });
+  });
+
+  // Entering the detail route is the one explicit visit (CAT-06, D-09, D-10).
+  // These run the real GoRouter, the production screen, notifier, repository and
+  // Recents providers over real Hive boxes in a temporary directory; only the
+  // observer, the sky maths and (where a test needs to order lookups) the
+  // repository's answers are replaced.
+  group('route visits', () {
+    late Directory hiveDirectory;
+    late Directory catalogueRoot;
+    late GoRouter router;
+    late CountingRedirects redirects;
+    final ObjectId siriusId = LegacyIdTable.genesis.canonicalFor(AliasNamespace.legacySeed, 'sirius')!;
+    final ObjectId vegaId = LegacyIdTable.genesis.canonicalFor(AliasNamespace.legacySeed, 'vega')!;
+
+    Future<void> openBoxes(WidgetTester tester) async {
+      await tester.runAsync(() async {
+        Hive.init(hiveDirectory.path);
+        await openCatalogueOwnedBoxes();
+      });
+    }
+
+    setUp(() {
+      hiveDirectory = Directory.systemTemp.createTempSync('astr-route-hive-');
+      catalogueRoot = Directory.systemTemp.createTempSync('astr-route-catalogue-');
+      redirects = CountingRedirects();
+    });
+    tearDown(() {
+      hiveDirectory.deleteSync(recursive: true);
+      catalogueRoot.deleteSync(recursive: true);
+    });
+
+    /// Pumps the app at `/catalog` with the production composition.
+    Future<void> app(WidgetTester tester, {ICatalogRepository? repository}) async {
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await openBoxes(tester);
+      router = GoRouter(initialLocation: '/catalog', routes: <RouteBase>[
+        GoRoute(
+            path: '/catalog',
+            builder: (BuildContext context, GoRouterState state) => const Scaffold(body: Text('catalogue')),
+            routes: <RouteBase>[
+              GoRoute(
+                  path: ':objectId',
+                  pageBuilder: (BuildContext context, GoRouterState state) => MaterialPage<void>(
+                      child: ObjectDetailScreen(objectId: routeObjectKey(state.pathParameters['objectId']!)))),
+            ]),
+      ]);
+      await tester.pumpWidget(ProviderScope(
+        overrides: <Override>[
+          astrContextProvider.overrideWith(() => FixedObserver(delhi)),
+          catalogueRootResolverProvider.overrideWithValue(() async => catalogueRoot),
+          catalogueRedirectTableProvider.overrideWithValue(redirects),
+          if (repository != null) catalogRepositoryProvider.overrideWithValue(repository),
+          objectEventsResultProvider.overrideWith((Ref ref, CelestialObject object) async =>
+              CurrentInput<ObjectEvents>.ready(ref.watch(objectEventsInputKeyProvider(object)), typedDay(),
+                  availability: Availability.available)),
+          visibilityGraphResultProvider.overrideWith((Ref ref, String id) async =>
+              CurrentInput<VisibilityGraphData>.ready(ref.watch(visibilityGraphInputKeyProvider(id)), graphData(),
+                  availability: Availability.available)),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ));
+      await tester.pump();
+    }
+
+    ProviderContainer container(WidgetTester tester) =>
+        ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+
+    /// Lets real file and Hive work finish, then the frames that depend on it.
+    /// The store's writer continues in the fake-async zone, so real time passes
+    /// in [WidgetTester.runAsync] and the continuation runs on each pump.
+    Future<void> settleIo(WidgetTester tester) async {
+      for (int i = 0; i < 8; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+        await tester.pump();
+      }
+    }
+
+    /// Runs [action] to completion while real time passes and frames pump.
+    /// Hive's write queue continues in the zone that last wrote to it, which
+    /// here is the fake-async one, so awaiting it inside runAsync would never end.
+    Future<void> drive(WidgetTester tester, Future<void> action) async {
+      bool done = false;
+      Object? failure;
+      unawaited(action.then((_) => done = true, onError: (Object error) {
+        failure = error;
+        done = true;
+      }));
+      for (int i = 0; i < 400 && !done; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+      expect(done, isTrue, reason: 'the storage work finished');
+      expect(failure, isNull);
+    }
+
+    /// Closes the boxes before the test ends.
+    Future<void> finish(WidgetTester tester) => drive(tester, Hive.close());
+
+    testWidgets('opening one resolved object records exactly one entry that a restart restores, and Popular stays offline',
+        (WidgetTester tester) async {
+      await app(tester);
+      router.go('/catalog/sirius');
+      await tester.pump();
+      await settleIo(tester);
+      expect(find.text('Sirius'), findsOneWidget);
+      final CatalogueRecentsStore store = container(tester).read(catalogueRecentsStoreProvider)!;
+      expect(store.recents, <ObjectId>[siriusId]);
+      expect(redirects.reads, 1);
+
+      // A restart: the boxes close, reopen from disk, and a new store reads the one ledger.
+      await drive(tester, Hive.close());
+      Hive.init(hiveDirectory.path);
+      await drive(tester, openCatalogueOwnedBoxes());
+      final CatalogueRecentsStore reopened = CatalogueRecentsStore.open(
+          ledgerBox: Hive.box<String>('catalogueRecentsLedger'), payloadBox: Hive.box<String>('catalogueRecentPayloads'));
+      expect(reopened.recents, <ObjectId>[siriusId]);
+      expect(reopened.tokenFor(siriusId), store.tokenFor(siriusId));
+
+      // Popular comes from the bundled catalogue, with no storage and no visits.
+      final ProviderContainer offline = ProviderContainer(overrides: <Override>[
+        catalogueRootResolverProvider.overrideWithValue(() async => catalogueRoot),
+        catalogueRecentsStoreProvider.overrideWithValue(null),
+      ]);
+      addTearDown(offline.dispose);
+      final List<CelestialObject> popular = (await tester.runAsync(() => offline.read(cataloguePopularProvider.future)))!;
+      expect(popular.map((CelestialObject o) => o.id), containsAll(<String>['sirius', 'vega', 'mars']));
+      await finish(tester);
+    });
+
+    testWidgets('a rebuild, Retry and a reload do not record another visit', (WidgetTester tester) async {
+      await app(tester);
+      router.go('/catalog/sirius');
+      await tester.pump();
+      await settleIo(tester);
+      expect(redirects.reads, 1);
+
+      container(tester).read(objectDetailNotifierProvider('sirius').notifier).loadObject();
+      await settleIo(tester);
+      tester.view.physicalSize = const Size(1000, 2000);
+      await tester.pump();
+      await settleIo(tester);
+      expect(redirects.reads, 1, reason: 'one route entry is one visit');
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, <ObjectId>[siriusId]);
+      await finish(tester);
+    });
+
+    testWidgets('reopening the same object in a new route is a new visit without a duplicate entry',
+        (WidgetTester tester) async {
+      await app(tester);
+      router.go('/catalog/sirius');
+      await tester.pump();
+      await settleIo(tester);
+      router.pop();
+      await tester.pump();
+      router.go('/catalog/sirius');
+      await tester.pump();
+      await settleIo(tester);
+      expect(redirects.reads, 2);
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, <ObjectId>[siriusId]);
+      await finish(tester);
+    });
+
+    testWidgets('the canonical ID route is the same object as its slug', (WidgetTester tester) async {
+      await app(tester);
+      router.go('/catalog/sirius');
+      await tester.pump();
+      await settleIo(tester);
+      router.pop();
+      await tester.pump();
+      router.go('/catalog/${siriusId.value}');
+      await tester.pump();
+      await settleIo(tester);
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, <ObjectId>[siriusId]);
+      await finish(tester);
+    });
+
+    testWidgets('a route dismissed before its object resolves records nothing', (WidgetTester tester) async {
+      final GatedRepository repository = GatedRepository();
+      await app(tester, repository: repository);
+      router.go('/catalog/sirius');
+      await tester.pump();
+      router.pop();
+      await tester.pump();
+      repository.gate('sirius').complete();
+      await settleIo(tester);
+      expect(redirects.reads, 0);
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, isEmpty);
+      await finish(tester);
+    });
+
+    testWidgets('visits resolving out of order keep the order the routes were opened in', (WidgetTester tester) async {
+      final GatedRepository repository = GatedRepository();
+      await app(tester, repository: repository);
+      router.go('/catalog/sirius');
+      await tester.pump();
+      router.push('/catalog/vega');
+      await tester.pump();
+      repository.gate('vega').complete();
+      await settleIo(tester);
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, <ObjectId>[vegaId]);
+      repository.gate('sirius').complete();
+      await settleIo(tester);
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, <ObjectId>[vegaId, siriusId],
+          reason: 'Vega was opened last, so it stays on top although Sirius resolved after it');
+      await finish(tester);
     });
   });
 }
