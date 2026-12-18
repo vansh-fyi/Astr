@@ -449,30 +449,40 @@ void main() {
   });
 
   group('bounded reads', () {
-    test('a cursor issued for another release or normaliser is rejected', () async {
+    test('a cursor issued for another release, normaliser or scope is rejected', () async {
       final ProviderContainer container = world.container();
       await container.read(installedCatalogueProvider).install(world.source, packIds: <String>{kPackId});
       final CatalogueReleaseReader reader = (await container.read(installedCatalogueProvider).activeReader())!;
 
-      expect(
-        () => reader.findAliases('name', 'sirius',
-            cursor: const CatalogueCursor(
-                releaseId: 'another-release', normaliserVersion: 'alias-1', blockIndex: 0, rowIndex: 0)),
-        throwsA(isA<CatalogueCursorException>()),
-      );
-      expect(
-        () => reader.findAliases('name', 'sirius',
-            cursor:
-                CatalogueCursor(releaseId: world.releaseId, normaliserVersion: 'alias-9', blockIndex: 0, rowIndex: 0)),
-        throwsA(isA<CatalogueCursorException>()),
-      );
-      expect(
-        () => reader.findAliases('name', 'sirius',
-            cursor:
-                CatalogueCursor(releaseId: world.releaseId, normaliserVersion: 'alias-1', blockIndex: 99, rowIndex: 0)),
-        throwsA(isA<CatalogueCursorException>()),
-      );
-      final CatalogueAliasPage page = await reader.findAliases('name', 'sirius', cursor: reader.cursorAt(0, 0));
+      CatalogueCursor cursor(
+              {String? release,
+              String normaliser = 'alias-1',
+              String ns = 'name',
+              String key = 'sirius',
+              int block = 0}) =>
+          CatalogueCursor(
+            releaseId: release ?? world.releaseId,
+            normaliserVersion: normaliser,
+            namespace: ns,
+            key: key,
+            blockIndex: block,
+            rowIndex: 0,
+          );
+      Matcher refusedAs(CatalogueCursorReason reason) =>
+          throwsA(isA<CatalogueCursorException>().having((CatalogueCursorException e) => e.reason, 'reason', reason));
+
+      expect(() => reader.findAliases('name', 'sirius', cursor: cursor(release: 'another-release')),
+          refusedAs(CatalogueCursorReason.wrongRelease));
+      expect(() => reader.findAliases('name', 'sirius', cursor: cursor(normaliser: 'alias-9')),
+          refusedAs(CatalogueCursorReason.wrongNormaliser));
+      expect(() => reader.findAliases('name', 'sirius', cursor: cursor(ns: 'ngc')),
+          refusedAs(CatalogueCursorReason.wrongScope));
+      expect(() => reader.findAliases('name', 'sirius', cursor: cursor(key: 'vega')),
+          refusedAs(CatalogueCursorReason.wrongScope));
+      expect(() => reader.findAliases('name', 'sirius', cursor: cursor(block: 99)),
+          refusedAs(CatalogueCursorReason.malformed));
+      final CatalogueAliasPage page =
+          await reader.findAliases('name', 'sirius', cursor: reader.cursorAt('name', 'sirius', 0, 0));
       expect(page.entries.map((CatalogueAliasEntry e) => e.id), <String>[kSiriusId]);
     });
 
@@ -500,6 +510,59 @@ void main() {
         expect(normaliseAliasKey(v['ns']! as String, v['text']! as String), v['key'],
             reason: '${v['ns']} ${jsonEncode(v['text'])}');
       }
+    });
+
+    test('canonical JSON bytes and hashes match the Python encoder', () {
+      for (final Object? raw in vectors['canonical_json']! as List<Object?>) {
+        final Map<String, Object?> v = raw! as Map<String, Object?>;
+        final Uint8List encoded = canonicalJsonBytes(v['input']);
+        expect(utf8.decode(encoded), v['utf8']);
+        expect(sha256Hex(encoded), v['sha256']);
+      }
+      expect(() => canonicalJsonBytes(<String, Object?>{'a': 1.5}), throwsArgumentError);
+    });
+
+    test('every cursor vector is accepted or refused with the shared reason', () {
+      final Map<String, Object?> cursors = vectors['cursors']! as Map<String, Object?>;
+      final Map<String, Object?> context = cursors['context']! as Map<String, Object?>;
+      for (final Object? raw in cursors['cases']! as List<Object?>) {
+        final Map<String, Object?> v = raw! as Map<String, Object?>;
+        CatalogueCursor decode() => CatalogueCursor.decode(
+              v['token']! as String,
+              releaseId: context['release']! as String,
+              normaliserVersion: context['normaliser']! as String,
+              namespace: context['ns']! as String,
+              key: context['key']! as String,
+            );
+        if (v['reason'] == null) {
+          final CatalogueCursor cursor = decode();
+          expect(cursor.blockIndex, v['block'], reason: '${v['name']}');
+          expect(cursor.rowIndex, v['row'], reason: '${v['name']}');
+        } else {
+          expect(
+            decode,
+            throwsA(isA<CatalogueCursorException>()
+                .having((CatalogueCursorException e) => e.reason.wire, 'reason', v['reason'])),
+            reason: '${v['name']}',
+          );
+        }
+      }
+    });
+
+    test('a cursor token round-trips and equals the Python token', () {
+      final Map<String, Object?> encode =
+          (vectors['cursors']! as Map<String, Object?>)['encode']! as Map<String, Object?>;
+      final Map<String, Object?> input = encode['input']! as Map<String, Object?>;
+      final CatalogueCursor cursor = CatalogueCursor(
+        releaseId: input['release']! as String,
+        normaliserVersion: input['normaliser']! as String,
+        namespace: input['ns']! as String,
+        key: input['key']! as String,
+        blockIndex: input['block']! as int,
+        rowIndex: input['row']! as int,
+      );
+      expect(cursor.toToken(), encode['token']);
+      expect(utf8.decode(canonicalJsonBytes(input)), encode['json']);
     });
 
     test('the same text in two namespaces gives two keys', () {

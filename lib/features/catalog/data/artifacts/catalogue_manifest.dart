@@ -46,11 +46,27 @@ enum CatalogueManifestReason {
   malformed('malformed'),
   wrongFormat('wrong_format'),
   unsupportedSchema('unsupported_schema'),
+  badReleaseId('bad_release_id'),
+  unsupportedIdentityVersion('unsupported_identity_version'),
+  unsupportedNormaliser('unsupported_normaliser'),
+  badClientBounds('bad_client_bounds'),
   clientIncompatible('client_incompatible'),
+  unsupportedEncoding('unsupported_encoding'),
   badPath('bad_path'),
   badHash('bad_hash'),
   badLength('bad_length'),
-  missingRole('missing_role');
+  unknownRole('unknown_role'),
+  duplicatePath('duplicate_path'),
+  duplicateRole('duplicate_role'),
+  missingRole('missing_role'),
+  unknownPack('unknown_pack'),
+  packWithoutFiles('pack_without_files'),
+  dependencyMissing('dependency_missing'),
+  dependencyCycle('dependency_cycle'),
+  sizeMismatch('size_mismatch'),
+  badCoverage('bad_coverage'),
+  badSource('bad_source'),
+  unclearedPublishable('uncleared_publishable');
 
   const CatalogueManifestReason(this.wire);
 
@@ -119,9 +135,11 @@ String _collapseSpace(String text) {
 /// Names fold ASCII case and ASCII whitespace runs only; every other code point
 /// is kept exactly, so no Unicode folding is claimed. Designations also drop
 /// ASCII whitespace, upper-case ASCII, and strip leading zeros from a number
-/// that follows a letter prefix. Mirrors `normalise_alias_key` in
+/// that follows a letter prefix. The `legacy_*` namespaces keep their text
+/// exactly. Mirrors `normalise_alias_key` in
 /// `scripts/catalogue_release.py`.
 String normaliseAliasKey(String namespaceWire, String text) {
+  if (namespaceWire.startsWith('legacy_')) return text;
   if (namespaceWire == 'name') return _asciiLower(_collapseSpace(text));
   final String key = _asciiUpper(_stripSpace(text));
   final Match? match = RegExp(r'^([A-Z]*)([0-9]+)([A-Z]*)$').firstMatch(key);
@@ -167,6 +185,9 @@ enum CatalogueFileRole {
   const CatalogueFileRole(this.wire);
 
   final String wire;
+
+  /// True for the roles that belong to an optional pack.
+  bool get isPackRole => this == packDetailBlocks || this == packDetailFences;
 
   /// The core roles every release must carry once.
   static const List<CatalogueFileRole> core = <CatalogueFileRole>[
@@ -316,64 +337,75 @@ final class CatalogueManifest {
       throw const CatalogueManifestException(CatalogueManifestReason.unsupportedSchema);
     final Object? releaseId = json['release_id'];
     if (!isValidCatalogueReleaseId(releaseId))
-      throw const CatalogueManifestException(CatalogueManifestReason.malformed, 'release_id');
+      throw const CatalogueManifestException(CatalogueManifestReason.badReleaseId);
+    final int identityVersion = _int(json['identity_version']);
+    if (identityVersion != 1)
+      throw const CatalogueManifestException(CatalogueManifestReason.unsupportedIdentityVersion);
+    final String normaliser = _string(json['normaliser_version'], allowEmpty: true);
+    if (normaliser != kCatalogueNormaliserVersion) {
+      throw const CatalogueManifestException(CatalogueManifestReason.unsupportedNormaliser);
+    }
     final Map<String, Object?> client = _object(json['supported_client']);
     final int clientMin = _int(client['min']);
     final int clientMax = _int(client['max']);
-    if (clientMin > clientMax || clientFormat < clientMin || clientFormat > clientMax) {
+    if (clientMin > clientMax) throw const CatalogueManifestException(CatalogueManifestReason.badClientBounds);
+    if (clientFormat < clientMin || clientFormat > clientMax) {
       throw const CatalogueManifestException(CatalogueManifestReason.clientIncompatible);
     }
+    if (_string(json['encoding'], allowEmpty: true) != 'identity') {
+      throw const CatalogueManifestException(CatalogueManifestReason.unsupportedEncoding);
+    }
+    final String createdAt = _string(json['created_at']);
+    if (!_kCreatedAt.hasMatch(createdAt)) throw _malformed('created_at');
+
     final List<Object?> rawInventory = _list(json['inventory']);
     if (rawInventory.isEmpty || rawInventory.length > CatalogueReleaseLimits.inventoryMaxFiles) {
       throw const CatalogueManifestException(CatalogueManifestReason.malformed, 'inventory size');
     }
-    final List<CatalogueInventoryEntry> inventory = <CatalogueInventoryEntry>[];
-    for (final Object? item in rawInventory) {
-      final Map<String, Object?> entry = _object(item);
-      final Object? path = entry['path'];
-      if (!isValidCataloguePath(path)) throw const CatalogueManifestException(CatalogueManifestReason.badPath);
-      final Object? hash = entry['sha256'];
-      if (hash is! String || !_kSha256.hasMatch(hash))
-        throw const CatalogueManifestException(CatalogueManifestReason.badHash);
-      final int length = _length(entry['length']);
-      final int installed = _length(entry['installed_length']);
-      final CatalogueFileRole? role = CatalogueFileRole.fromWire(entry['role']);
-      if (role == null) throw const CatalogueManifestException(CatalogueManifestReason.malformed, 'role');
-      final Object? pack = entry['pack'];
-      if (pack != null && (pack is! String || !isValidCatalogueReleaseId(pack))) {
-        throw const CatalogueManifestException(CatalogueManifestReason.malformed, 'pack');
-      }
-      inventory.add(CatalogueInventoryEntry(
-        role: role,
-        path: path! as String,
-        length: length,
-        installedLength: installed,
-        sha256: hash,
-        pack: pack as String?,
-      ));
+    final List<CatalogueInventoryEntry> inventory = <CatalogueInventoryEntry>[
+      for (final Object? item in rawInventory) _entry(_object(item)),
+    ];
+    if (inventory.map((CatalogueInventoryEntry e) => e.path).toSet().length != inventory.length) {
+      throw const CatalogueManifestException(CatalogueManifestReason.duplicatePath);
+    }
+    if (inventory.map((CatalogueInventoryEntry e) => '${e.role.wire}|${e.pack}').toSet().length != inventory.length) {
+      throw const CatalogueManifestException(CatalogueManifestReason.duplicateRole);
     }
     for (final CatalogueFileRole role in CatalogueFileRole.core) {
       if (!inventory.any((CatalogueInventoryEntry e) => e.role == role && e.pack == null)) {
         throw const CatalogueManifestException(CatalogueManifestReason.missingRole);
       }
     }
+    final List<CataloguePack> packs = <CataloguePack>[for (final Object? p in _list(json['packs'])) _pack(_object(p))];
+    _checkPacks(packs, inventory);
+    final Map<String, Object?> sizes = _object(json['sizes']);
+    final int storedBytes = _count(sizes['stored_bytes']);
+    final int installedBytes = _count(sizes['installed_bytes']);
+    if (storedBytes != inventory.fold<int>(0, (int a, CatalogueInventoryEntry e) => a + e.length) ||
+        installedBytes != inventory.fold<int>(0, (int a, CatalogueInventoryEntry e) => a + e.installedLength)) {
+      throw const CatalogueManifestException(CatalogueManifestReason.sizeMismatch);
+    }
+    final CatalogueCoverage coverage = _coverage(json['coverage'], packs);
+    final List<CatalogueSourceInfo> sources = _sources(json['sources']);
+    final bool publishable = _bool(json['publishable']);
+    if (publishable && sources.any((CatalogueSourceInfo s) => !s.cleared || s.fixture || s.dryRun)) {
+      throw const CatalogueManifestException(CatalogueManifestReason.unclearedPublishable);
+    }
     return CatalogueManifest(
       releaseId: releaseId! as String,
       schemaVersion: schema,
-      identityVersion: _int(json['identity_version']),
-      normaliserVersion: _string(json['normaliser_version']),
+      identityVersion: identityVersion,
+      normaliserVersion: normaliser,
       clientMin: clientMin,
       clientMax: clientMax,
-      createdAt: _string(json['created_at']),
-      coverage: _coverage(_object(json['coverage'])),
-      storedBytes: _int(_object(json['sizes'])['stored_bytes']),
-      installedBytes: _int(_object(json['sizes'])['installed_bytes']),
+      createdAt: createdAt,
+      coverage: coverage,
+      storedBytes: storedBytes,
+      installedBytes: installedBytes,
       inventory: List<CatalogueInventoryEntry>.unmodifiable(inventory),
-      packs: List<CataloguePack>.unmodifiable(
-          <CataloguePack>[for (final Object? p in _list(json['packs'])) _pack(_object(p))]),
-      sources: List<CatalogueSourceInfo>.unmodifiable(
-          <CatalogueSourceInfo>[for (final Object? s in _list(json['sources'])) _source(_object(s))]),
-      publishable: _bool(json['publishable']),
+      packs: List<CataloguePack>.unmodifiable(packs),
+      sources: List<CatalogueSourceInfo>.unmodifiable(sources),
+      publishable: publishable,
       sha256: sha256Hex(bytes),
     );
   }
@@ -427,6 +459,8 @@ final class CatalogueManifest {
 CatalogueManifestException _malformed(String what) =>
     CatalogueManifestException(CatalogueManifestReason.malformed, what);
 
+final RegExp _kCreatedAt = RegExp(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$');
+
 Map<String, Object?> _object(Object? value) {
   if (value is Map<String, Object?>) return value;
   if (value is Map<dynamic, dynamic>) return value.cast<String, Object?>();
@@ -443,6 +477,11 @@ int _int(Object? value) {
   throw _malformed('expected an integer');
 }
 
+int _count(Object? value) {
+  if (value is int && value >= 0) return value;
+  throw _malformed('expected a count');
+}
+
 int _length(Object? value) {
   if (value is! int || value < 0 || value > CatalogueReleaseLimits.fileMaxBytes) {
     throw const CatalogueManifestException(CatalogueManifestReason.badLength);
@@ -450,8 +489,8 @@ int _length(Object? value) {
   return value;
 }
 
-String _string(Object? value) {
-  if (value is String && value.isNotEmpty) return value;
+String _string(Object? value, {bool allowEmpty = false}) {
+  if (value is String && (allowEmpty || value.isNotEmpty)) return value;
   throw _malformed('expected a string');
 }
 
@@ -460,39 +499,220 @@ bool _bool(Object? value) {
   throw _malformed('expected a boolean');
 }
 
-CatalogueCoverage _coverage(Map<String, Object?> json) {
-  return CatalogueCoverage(
-    scope: _string(json['scope']),
-    complete: _bool(json['complete']),
-    objects: _int(json['objects']),
-    aliases: _int(json['aliases']),
-    withDetailInCore: _int(json['with_detail_in_core']),
-    packObjects: <String, int>{
-      for (final Object? p in _list(json['packs'])) _string(_object(p)['pack_id']): _int(_object(p)['objects']),
-    },
-    knownGaps: <String>[for (final Object? g in _list(json['known_gaps'])) _string(g)],
+CatalogueInventoryEntry _entry(Map<String, Object?> entry) {
+  final Object? path = entry['path'];
+  if (!isValidCataloguePath(path)) throw const CatalogueManifestException(CatalogueManifestReason.badPath);
+  final Object? hash = entry['sha256'];
+  if (hash is! String || !_kSha256.hasMatch(hash))
+    throw const CatalogueManifestException(CatalogueManifestReason.badHash);
+  final int length = _length(entry['length']);
+  final int installed = _length(entry['installed_length']);
+  final CatalogueFileRole? role = CatalogueFileRole.fromWire(entry['role']);
+  if (role == null) throw const CatalogueManifestException(CatalogueManifestReason.unknownRole);
+  final Object? pack = entry['pack'];
+  if (pack != null && !isValidCatalogueReleaseId(pack)) throw _malformed('pack');
+  if (role.isPackRole != (pack != null)) throw _malformed('role and pack disagree');
+  return CatalogueInventoryEntry(
+    role: role,
+    path: path! as String,
+    length: length,
+    installedLength: installed,
+    sha256: hash,
+    pack: pack as String?,
   );
 }
 
 CataloguePack _pack(Map<String, Object?> json) {
+  final Object? id = json['pack_id'];
+  if (!isValidCatalogueReleaseId(id)) throw _malformed('pack_id');
   return CataloguePack(
-    packId: _string(json['pack_id']),
+    packId: id! as String,
     optional: _bool(json['optional']),
     requires: <String>[for (final Object? r in _list(json['requires'])) _string(r)],
-    objects: _int(json['objects']),
-    storedBytes: _int(json['stored_bytes']),
-    installedBytes: _int(json['installed_bytes']),
+    objects: _count(json['objects']),
+    storedBytes: _count(json['stored_bytes']),
+    installedBytes: _count(json['installed_bytes']),
   );
 }
 
-CatalogueSourceInfo _source(Map<String, Object?> json) {
-  return CatalogueSourceInfo(
-    id: _string(json['id']),
-    release: _string(json['release']),
-    cleared: _bool(json['cleared']),
-    fixture: _bool(json['fixture']),
-    dryRun: _bool(json['dry_run']),
-    licence: _string(json['licence']),
-    attribution: _string(json['attribution']),
+/// The pack rules: unique ids, every inventory pack declared, both pack files
+/// present, dependencies known and acyclic, and per-pack sizes that add up.
+void _checkPacks(List<CataloguePack> packs, List<CatalogueInventoryEntry> inventory) {
+  final Set<String> declared = <String>{};
+  for (final CataloguePack pack in packs) {
+    if (!declared.add(pack.packId)) throw _malformed('pack declared twice');
+  }
+  if (inventory.any((CatalogueInventoryEntry e) => e.pack != null && !declared.contains(e.pack))) {
+    throw const CatalogueManifestException(CatalogueManifestReason.unknownPack);
+  }
+  for (final CataloguePack pack in packs) {
+    final List<String> roles = <String>[
+      for (final CatalogueInventoryEntry e in inventory)
+        if (e.pack == pack.packId) e.role.wire,
+    ]..sort();
+    if (roles.join(',') != 'pack_detail_blocks,pack_detail_fences') {
+      throw const CatalogueManifestException(CatalogueManifestReason.packWithoutFiles);
+    }
+  }
+  for (final CataloguePack pack in packs) {
+    if (pack.requires.any((String need) => need != 'core' && !declared.contains(need))) {
+      throw const CatalogueManifestException(CatalogueManifestReason.dependencyMissing);
+    }
+  }
+  final Map<String, List<String>> graph = <String, List<String>>{
+    for (final CataloguePack p in packs)
+      p.packId: <String>[
+        for (final String n in p.requires)
+          if (n != 'core') n
+      ],
+  };
+  final Map<String, int> state = <String, int>{};
+  bool cyclic(String node) {
+    if (state[node] == 2) return false;
+    if (state[node] == 1) return true;
+    state[node] = 1;
+    if (graph[node]!.any(cyclic)) return true;
+    state[node] = 2;
+    return false;
+  }
+
+  if (graph.keys.any(cyclic)) throw const CatalogueManifestException(CatalogueManifestReason.dependencyCycle);
+  for (final CataloguePack pack in packs) {
+    final Iterable<CatalogueInventoryEntry> files =
+        inventory.where((CatalogueInventoryEntry e) => e.pack == pack.packId);
+    if (pack.storedBytes != files.fold<int>(0, (int a, CatalogueInventoryEntry e) => a + e.length) ||
+        pack.installedBytes != files.fold<int>(0, (int a, CatalogueInventoryEntry e) => a + e.installedLength)) {
+      throw const CatalogueManifestException(CatalogueManifestReason.sizeMismatch);
+    }
+  }
+}
+
+CatalogueCoverage _coverage(Object? raw, List<CataloguePack> packs) {
+  const CatalogueManifestException bad = CatalogueManifestException(CatalogueManifestReason.badCoverage);
+  if (raw is! Map<String, Object?>) throw bad;
+  final Object? scope = raw['scope'];
+  final Object? complete = raw['complete'];
+  final Object? gaps = raw['known_gaps'];
+  final Object? listed = raw['packs'];
+  if (scope is! String || scope.isEmpty || complete is! bool || gaps is! List<Object?> || listed is! List<Object?>)
+    throw bad;
+  final List<int> counts = <int>[
+    for (final String key in <String>['objects', 'aliases', 'with_detail_in_core'])
+      if (raw[key] case final int n when n >= 0) n else throw bad,
+  ];
+  if (gaps.any((Object? g) => g is! String || g.isEmpty)) throw bad;
+  final Map<String, int> packObjects = <String, int>{};
+  for (final Object? item in listed) {
+    if (item is! Map<String, Object?>) throw bad;
+    final Object? id = item['pack_id'];
+    final Object? objects = item['objects'];
+    if (id is! String || objects is! int || packObjects.containsKey(id)) throw bad;
+    packObjects[id] = objects;
+  }
+  if (packObjects.length != packs.length || packs.any((CataloguePack p) => packObjects[p.packId] != p.objects))
+    throw bad;
+  return CatalogueCoverage(
+    scope: scope,
+    complete: complete,
+    objects: counts[0],
+    aliases: counts[1],
+    withDetailInCore: counts[2],
+    packObjects: packObjects,
+    knownGaps: <String>[for (final Object? g in gaps) g! as String],
   );
+}
+
+List<CatalogueSourceInfo> _sources(Object? raw) {
+  const CatalogueManifestException bad = CatalogueManifestException(CatalogueManifestReason.badSource);
+  if (raw is! List<Object?> || raw.isEmpty) throw bad;
+  final List<CatalogueSourceInfo> sources = <CatalogueSourceInfo>[];
+  for (final Object? item in raw) {
+    if (item is! Map<String, Object?>) throw bad;
+    final List<Object?> texts = <Object?>[item['id'], item['release'], item['licence'], item['attribution']];
+    final List<Object?> flags = <Object?>[item['cleared'], item['fixture'], item['dry_run']];
+    if (texts.any((Object? t) => t is! String || t.isEmpty) || flags.any((Object? f) => f is! bool)) throw bad;
+    sources.add(CatalogueSourceInfo(
+      id: texts[0]! as String,
+      release: texts[1]! as String,
+      cleared: flags[0]! as bool,
+      fixture: flags[1]! as bool,
+      dryRun: flags[2]! as bool,
+      licence: texts[2]! as String,
+      attribution: texts[3]! as String,
+    ));
+  }
+  return sources;
+}
+
+/// Canonical UTF-8 JSON, byte for byte what `canonical_bytes` writes in
+/// `scripts/catalogue_release.py`: object keys sorted by UTF-8 bytes, no
+/// whitespace, strings escaped only where JSON requires it. Only null, bool,
+/// integers, strings, lists and maps are allowed; a number with a fraction is
+/// refused because its text differs between languages, and the manifest and
+/// index never carry one.
+Uint8List canonicalJsonBytes(Object? value) {
+  final StringBuffer out = StringBuffer();
+  void write(Object? v) {
+    switch (v) {
+      case null:
+        out.write('null');
+      case final bool b:
+        out.write(b ? 'true' : 'false');
+      case final int n:
+        out.write(n);
+      case final String text:
+        _writeJsonString(out, text);
+      case final List<Object?> list:
+        out.write('[');
+        for (int i = 0; i < list.length; i++) {
+          if (i > 0) out.write(',');
+          write(list[i]);
+        }
+        out.write(']');
+      case final Map<Object?, Object?> map:
+        final List<String> keys = <String>[for (final Object? k in map.keys) k! as String]..sort(compareUtf8);
+        out.write('{');
+        for (int i = 0; i < keys.length; i++) {
+          if (i > 0) out.write(',');
+          _writeJsonString(out, keys[i]);
+          out.write(':');
+          write(map[keys[i]]);
+        }
+        out.write('}');
+      default:
+        throw ArgumentError.value(v, 'value', 'not canonical JSON');
+    }
+  }
+
+  write(value);
+  return Uint8List.fromList(utf8.encode(out.toString()));
+}
+
+void _writeJsonString(StringBuffer out, String text) {
+  out.write('"');
+  for (final int unit in text.runes) {
+    switch (unit) {
+      case 0x22:
+        out.write(r'\"');
+      case 0x5c:
+        out.write(r'\\');
+      case 0x0a:
+        out.write(r'\n');
+      case 0x0d:
+        out.write(r'\r');
+      case 0x09:
+        out.write(r'\t');
+      case 0x08:
+        out.write(r'\b');
+      case 0x0c:
+        out.write(r'\f');
+      default:
+        if (unit < 0x20) {
+          out.write('\\u${unit.toRadixString(16).padLeft(4, '0')}');
+        } else {
+          out.writeCharCode(unit);
+        }
+    }
+  }
+  out.write('"');
 }

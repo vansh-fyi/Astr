@@ -32,14 +32,29 @@ final class CatalogueReadException implements Exception {
   String toString() => 'CatalogueReadException($message)';
 }
 
-/// A lookup cursor that does not belong to the release or normaliser it was used on.
-final class CatalogueCursorException implements Exception {
-  const CatalogueCursorException(this.message);
+/// Why a cursor was refused. The wire strings are shared with
+/// `scripts/catalogue_release.py` through docs/data/catalogue-release-vectors.json.
+enum CatalogueCursorReason {
+  malformed('malformed'),
+  wrongRelease('wrong_release'),
+  wrongNormaliser('wrong_normaliser'),
+  wrongScope('wrong_scope');
 
-  final String message;
+  const CatalogueCursorReason(this.wire);
+
+  final String wire;
+}
+
+/// A lookup cursor that does not belong to the release, normaliser or query
+/// scope it was used on, or that cannot be read.
+final class CatalogueCursorException implements Exception {
+  const CatalogueCursorException(this.reason, [this.message]);
+
+  final CatalogueCursorReason reason;
+  final String? message;
 
   @override
-  String toString() => 'CatalogueCursorException($message)';
+  String toString() => 'CatalogueCursorException(${reason.wire}${message == null ? '' : ': $message'})';
 }
 
 /// One alias an identity record lists.
@@ -85,16 +100,84 @@ final class CatalogueAliasEntry {
   final String text;
 }
 
-/// Where a bounded alias page stopped. It names the release and normaliser it
-/// was issued for, and a reader refuses any other.
+/// Where a bounded alias page stopped. It records the release, the normaliser
+/// and the (namespace, key) scope it was issued for, and a reader refuses it
+/// anywhere else.
 final class CatalogueCursor {
-  const CatalogueCursor(
-      {required this.releaseId, required this.normaliserVersion, required this.blockIndex, required this.rowIndex});
+  const CatalogueCursor({
+    required this.releaseId,
+    required this.normaliserVersion,
+    required this.namespace,
+    required this.key,
+    required this.blockIndex,
+    required this.rowIndex,
+  });
+
+  /// Reads [token] and checks it was issued for exactly this scope.
+  ///
+  /// Throws [CatalogueCursorException] with `malformed` for text that is not a
+  /// canonical token, then `wrong_release`, `wrong_normaliser` or `wrong_scope`,
+  /// checked in that order.
+  factory CatalogueCursor.decode(
+    String token, {
+    required String releaseId,
+    required String normaliserVersion,
+    required String namespace,
+    required String key,
+  }) {
+    CatalogueCursorException malformed(String why) => CatalogueCursorException(CatalogueCursorReason.malformed, why);
+    if (!RegExp(r'^[A-Za-z0-9_-]{1,512}$').hasMatch(token)) throw malformed('cursor text');
+    final List<int> raw;
+    final Object? payload;
+    try {
+      raw = base64Url.decode(base64Url.normalize(token));
+      payload = jsonDecode(utf8.decode(raw));
+    } on FormatException {
+      throw malformed('cursor body');
+    }
+    if (base64Url.encode(raw).replaceAll('=', '') != token) throw malformed('cursor is not canonical');
+    if (payload is! Map<String, Object?> || payload['v'] != 1) throw malformed('cursor version');
+    final Object? release = payload['release'];
+    final Object? normaliser = payload['normaliser'];
+    final Object? ns = payload['ns'];
+    final Object? cursorKey = payload['key'];
+    final Object? block = payload['block'];
+    final Object? row = payload['row'];
+    if (release is! String || normaliser is! String || ns is! String || cursorKey is! String)
+      throw malformed('cursor fields');
+    if (block is! int || row is! int || block < 0 || row < 0) throw malformed('cursor position');
+    if (release != releaseId) throw const CatalogueCursorException(CatalogueCursorReason.wrongRelease);
+    if (normaliser != normaliserVersion) throw const CatalogueCursorException(CatalogueCursorReason.wrongNormaliser);
+    if (ns != namespace || cursorKey != key) throw const CatalogueCursorException(CatalogueCursorReason.wrongScope);
+    return CatalogueCursor(
+      releaseId: release,
+      normaliserVersion: normaliser,
+      namespace: ns,
+      key: cursorKey,
+      blockIndex: block,
+      rowIndex: row,
+    );
+  }
 
   final String releaseId;
   final String normaliserVersion;
+  final String namespace;
+  final String key;
   final int blockIndex;
   final int rowIndex;
+
+  /// The token text a caller can store and hand back to [CatalogueCursor.decode].
+  String toToken() => base64Url
+      .encode(canonicalJsonBytes(<String, Object?>{
+        'v': 1,
+        'release': releaseId,
+        'normaliser': normaliserVersion,
+        'ns': namespace,
+        'key': key,
+        'block': blockIndex,
+        'row': rowIndex,
+      }))
+      .replaceAll('=', '');
 }
 
 /// A bounded page of alias matches.
@@ -195,10 +278,12 @@ final class CatalogueReleaseReader {
         hash: manifest.sha256,
       );
 
-  /// A cursor for the first page of any lookup in this release.
-  CatalogueCursor cursorAt(int blockIndex, int rowIndex) => CatalogueCursor(
+  /// A cursor that resumes the lookup of [key] in [namespace] at a block and row of this release.
+  CatalogueCursor cursorAt(String namespace, String key, int blockIndex, int rowIndex) => CatalogueCursor(
       releaseId: manifest.releaseId,
       normaliserVersion: manifest.normaliserVersion,
+      namespace: namespace,
+      key: key,
       blockIndex: blockIndex,
       rowIndex: rowIndex);
 
@@ -236,7 +321,8 @@ final class CatalogueReleaseReader {
   /// and at most [CatalogueReleaseLimits.lookupResponseMaxBytes] of block bytes.
   ///
   /// A [cursor] resumes a truncated page. It must have been issued by this
-  /// release for this normaliser, or a [CatalogueCursorException] is thrown.
+  /// release, normaliser and (namespace, key) scope, or a
+  /// [CatalogueCursorException] is thrown.
   Future<CatalogueAliasPage> findAliases(
     String namespace,
     String key, {
@@ -250,11 +336,16 @@ final class CatalogueReleaseReader {
       final int before = _lastBefore(_alias.blocks, target);
       blockIndex = before < 0 ? 0 : before;
     } else {
-      if (cursor.releaseId != manifest.releaseId || cursor.normaliserVersion != manifest.normaliserVersion) {
-        throw const CatalogueCursorException('cursor was issued for another release or normaliser');
+      if (cursor.releaseId != manifest.releaseId)
+        throw const CatalogueCursorException(CatalogueCursorReason.wrongRelease);
+      if (cursor.normaliserVersion != manifest.normaliserVersion) {
+        throw const CatalogueCursorException(CatalogueCursorReason.wrongNormaliser);
+      }
+      if (cursor.namespace != namespace || cursor.key != key) {
+        throw const CatalogueCursorException(CatalogueCursorReason.wrongScope);
       }
       if (cursor.blockIndex < 0 || cursor.blockIndex >= _alias.blocks.length || cursor.rowIndex < 0) {
-        throw const CatalogueCursorException('cursor points outside this index');
+        throw const CatalogueCursorException(CatalogueCursorReason.malformed, 'cursor points outside this index');
       }
       blockIndex = cursor.blockIndex;
       rowIndex = cursor.rowIndex;
@@ -269,7 +360,7 @@ final class CatalogueReleaseReader {
       final _FenceBlock block = _alias.blocks[blockIndex];
       if (compareKeyParts(block.first, target) > 0) break;
       if (bytesRead + block.length > CatalogueReleaseLimits.lookupResponseMaxBytes) {
-        next = cursorAt(blockIndex, rowIndex);
+        next = cursorAt(namespace, key, blockIndex, rowIndex);
         break;
       }
       final List<Map<String, Object?>> rows = await _rows(CatalogueFileRole.aliasBlocks, null, block);
@@ -280,7 +371,7 @@ final class CatalogueReleaseReader {
         if (order > 0) break scan;
         if (order < 0) continue;
         if (entries.length >= cap) {
-          next = cursorAt(blockIndex, r);
+          next = cursorAt(namespace, key, blockIndex, r);
           break scan;
         }
         entries.add(entry);
@@ -384,7 +475,7 @@ final class CatalogueReleaseReader {
       if (expectedOffset != blocksEntry.installedLength) throw const FormatException('blocks do not cover the file');
     } on FormatException catch (e) {
       throw CatalogueReadException('${fenceEntry.path}: ${e.message}');
-    // ignore: avoid_catching_errors
+      // ignore: avoid_catching_errors
     } on TypeError {
       throw CatalogueReadException('${fenceEntry.path}: a field has the wrong type');
     }
@@ -439,7 +530,7 @@ final class CatalogueReleaseReader {
         pack: row['pack'] as String?,
         detail: detail == null ? null : detail as Map<String, Object?>,
       );
-    // ignore: avoid_catching_errors
+      // ignore: avoid_catching_errors
     } on TypeError {
       throw const CatalogueReadException('identity row has the wrong shape');
     }
@@ -455,7 +546,7 @@ final class CatalogueReleaseReader {
           key: row['key']! as String,
           id: row['id']! as String,
           text: row['text']! as String);
-    // ignore: avoid_catching_errors
+      // ignore: avoid_catching_errors
     } on TypeError {
       throw const CatalogueReadException('alias row has the wrong shape');
     }

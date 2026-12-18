@@ -87,6 +87,23 @@ class FixtureBuild(TempCase):
         self.assertIn(("name", "fixture pack object"), [(r["ns"], r["key"]) for r in rows])
 
 
+class Blocks(unittest.TestCase):
+    def test_a_block_over_the_size_cap_is_refused_at_build_time(self):
+        rows = [(f"{i:013d}", {"id": f"{i:013d}", "pad": "x" * 2000}) for i in range(40)]
+        with self.assertRaises(release.ReleaseError) as caught:
+            release.encode_blocks(rows, 40)
+        self.assertEqual(caught.exception.reason, "block_too_large")
+
+    def test_blocks_cover_the_file_with_contiguous_hashed_ranges(self):
+        rows = [(f"k{i}", {"k": i}) for i in range(5)]
+        data, blocks = release.encode_blocks(rows, 2)
+        self.assertEqual([b["rows"] for b in blocks], [2, 2, 1])
+        self.assertEqual(sum(b["length"] for b in blocks), len(data))
+        for block in blocks:
+            body = data[block["offset"]:block["offset"] + block["length"]]
+            self.assertEqual(release.sha256_hex(body), block["sha256"])
+
+
 class Verify(TempCase):
     def test_a_flipped_byte_in_a_block_file_is_refused(self):
         out, _ = self.build()
@@ -271,6 +288,26 @@ class SharedVectors(unittest.TestCase):
             with self.subTest(name=case["name"]):
                 manifest = apply_patch(VECTORS["manifest_base"], case["patch"])
                 self.assertEqual(release.validate_manifest(manifest, VECTORS["client_format"]), case["reason"])
+
+    def test_cursor_vectors(self):
+        context = VECTORS["cursors"]["context"]
+        for case in VECTORS["cursors"]["cases"]:
+            with self.subTest(name=case["name"]):
+                args = (case["token"], context["release"], context["normaliser"], context["ns"], context["key"])
+                if case["reason"] is None:
+                    self.assertEqual(release.decode_cursor(*args), (case["block"], case["row"]))
+                else:
+                    with self.assertRaises(release.ReleaseError) as caught:
+                        release.decode_cursor(*args)
+                    self.assertEqual(caught.exception.reason, case["reason"])
+
+    def test_a_cursor_token_names_its_release_normaliser_and_scope(self):
+        encoded = VECTORS["cursors"]["encode"]
+        fields = encoded["input"]
+        token = release.encode_cursor(fields["release"], fields["normaliser"], fields["ns"], fields["key"],
+                                      fields["block"], fields["row"])
+        self.assertEqual(token, encoded["token"])
+        self.assertEqual(release.canonical_bytes(fields).decode("utf-8"), encoded["json"])
 
     def test_the_vector_names_are_unique_and_every_refusal_has_a_reason(self):
         names = [case["name"] for case in VECTORS["manifests"]]

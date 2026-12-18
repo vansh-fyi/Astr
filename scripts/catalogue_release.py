@@ -16,6 +16,7 @@ Commands (run with --help):
 Standard library only; reads no secrets and makes no network request.
 """
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -54,12 +55,16 @@ ROLES = CORE_ROLES + PACK_ROLES
 MAX_MANIFEST_BYTES = 1024 * 1024
 MAX_FILE_BYTES = 256 * 1024 * 1024
 MAX_INVENTORY_FILES = 256
+MAX_BLOCK_BYTES = 64 * 1024
 MAX_PATH_BYTES = 160
 MAX_PATH_SEGMENTS = 6
 
 RELEASE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 SEGMENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+CREATED_AT_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
+TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{1,512}$")
+CURSOR_VERSION = 1
 ASCII_SPACE = " \t\n\r\f\v"
 
 
@@ -125,7 +130,11 @@ def normalise_alias_key(namespace, text):
     Names fold ASCII case and ASCII whitespace runs only; every other code point is kept exactly,
     so no Unicode folding is claimed (that is a named later version). Designations also drop ASCII
     whitespace, upper-case ASCII, and strip leading zeros from a number that follows a letter prefix.
+    The `legacy_*` namespaces hold keys of retired tables that are matched byte for byte, so their
+    text is kept exactly.
     """
+    if namespace.startswith("legacy_"):
+        return text
     if namespace == "name":
         return _ascii_lower(_collapse_space(text))
     key = _ascii_upper(_strip_whitespace(text))
@@ -157,48 +166,224 @@ def _is_int(value):
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def _is_count(value):
+    return _is_int(value) and value >= 0
+
+
+def _is_text(value):
+    return isinstance(value, str) and value != ""
+
+
+def _pack_cycle(requires):
+    """True when the pack dependency graph (pack id -> pack ids it requires) has a cycle."""
+    state = {}
+
+    def visit(node):
+        if state.get(node) == "done":
+            return False
+        if state.get(node) == "open":
+            return True
+        state[node] = "open"
+        if any(visit(need) for need in requires[node]):
+            return True
+        state[node] = "done"
+        return False
+
+    return any(visit(node) for node in requires)
+
+
+def _coverage_ok(coverage, packs):
+    if not isinstance(coverage, dict) or not _is_text(coverage.get("scope")) or not isinstance(coverage.get("complete"), bool):
+        return False
+    if not all(_is_count(coverage.get(k)) for k in ("objects", "aliases", "with_detail_in_core")):
+        return False
+    gaps = coverage.get("known_gaps")
+    if not isinstance(gaps, list) or not all(_is_text(g) for g in gaps):
+        return False
+    listed = coverage.get("packs")
+    if not isinstance(listed, list) or not all(isinstance(p, dict) for p in listed):
+        return False
+    declared = {p["pack_id"]: p["objects"] for p in packs}
+    return {p.get("pack_id"): p.get("objects") for p in listed} == declared and len(listed) == len(declared)
+
+
+def _sources_ok(sources):
+    if not isinstance(sources, list) or not sources:
+        return False
+    for source in sources:
+        if not isinstance(source, dict):
+            return False
+        if not all(_is_text(source.get(k)) for k in ("id", "release", "licence", "attribution")):
+            return False
+        if not all(isinstance(source.get(k), bool) for k in ("cleared", "fixture", "dry_run")):
+            return False
+    return True
+
+
 def validate_manifest(manifest, client_format=CLIENT_FORMAT):
     """Return the first reason code this manifest is refused for, or None when it is acceptable.
 
-    Order matters, and the Dart decoder applies the same order: shape, format, schema, release id,
-    then the inventory entry by entry, then the roles.
+    The order is part of the format and the Dart decoder applies the same one: shape, format,
+    schema, release id, identity and normaliser versions, client bounds, encoding, creation time,
+    then each inventory entry, repeated paths and roles, missing core roles, the pack list and its
+    dependencies and sizes, the release sizes, coverage, sources and the publishable claim.
     """
     if not isinstance(manifest, dict):
         return "malformed"
     if manifest.get("format") != MANIFEST_FORMAT:
         return "wrong_format"
-    if manifest.get("schema_version") != SCHEMA_VERSION or not _is_int(manifest.get("schema_version")):
+    if not _is_int(manifest.get("schema_version")) or manifest["schema_version"] != SCHEMA_VERSION:
         return "unsupported_schema"
     release_id = manifest.get("release_id")
     if not isinstance(release_id, str) or not RELEASE_ID_RE.fullmatch(release_id):
+        return "bad_release_id"
+    if not _is_int(manifest.get("identity_version")):
         return "malformed"
+    if manifest["identity_version"] != IDENTITY_VERSION:
+        return "unsupported_identity_version"
+    if not isinstance(manifest.get("normaliser_version"), str):
+        return "malformed"
+    if manifest["normaliser_version"] != NORMALISER_VERSION:
+        return "unsupported_normaliser"
     client = manifest.get("supported_client")
     if not isinstance(client, dict) or not _is_int(client.get("min")) or not _is_int(client.get("max")):
         return "malformed"
-    if client["min"] > client["max"] or not client["min"] <= client_format <= client["max"]:
+    if client["min"] > client["max"]:
+        return "bad_client_bounds"
+    if not client["min"] <= client_format <= client["max"]:
         return "client_incompatible"
+    if not isinstance(manifest.get("encoding"), str):
+        return "malformed"
+    if manifest["encoding"] != ENCODING:
+        return "unsupported_encoding"
+    created_at = manifest.get("created_at")
+    if not isinstance(created_at, str) or not CREATED_AT_RE.fullmatch(created_at):
+        return "malformed"
     inventory = manifest.get("inventory")
     if not isinstance(inventory, list) or not inventory or len(inventory) > MAX_INVENTORY_FILES:
         return "malformed"
-    roles = set()
     for entry in inventory:
-        if not isinstance(entry, dict):
-            return "malformed"
-        if not is_valid_release_path(entry.get("path")):
-            return "bad_path"
-        sha = entry.get("sha256")
-        if not isinstance(sha, str) or not SHA256_RE.fullmatch(sha):
-            return "bad_hash"
-        for key in ("length", "installed_length"):
-            value = entry.get(key)
-            if not _is_int(value) or value < 0 or value > MAX_FILE_BYTES:
-                return "bad_length"
-        if entry.get("role") not in ROLES:
-            return "malformed"
-        roles.add((entry["role"], entry.get("pack")))
+        reason = _entry_reason(entry)
+        if reason is not None:
+            return reason
+    paths = [entry["path"] for entry in inventory]
+    if len(set(paths)) != len(paths):
+        return "duplicate_path"
+    roles = [(entry["role"], entry.get("pack")) for entry in inventory]
+    if len(set(roles)) != len(roles):
+        return "duplicate_role"
     if any((role, None) not in roles for role in CORE_ROLES):
         return "missing_role"
+    packs = manifest.get("packs")
+    if not isinstance(packs, list):
+        return "malformed"
+    reason = _packs_reason(packs, inventory)
+    if reason is not None:
+        return reason
+    sizes = manifest.get("sizes")
+    if not isinstance(sizes, dict) or not _is_count(sizes.get("stored_bytes")) or not _is_count(sizes.get("installed_bytes")):
+        return "malformed"
+    if sizes["stored_bytes"] != sum(e["length"] for e in inventory) or sizes["installed_bytes"] != sum(e["installed_length"] for e in inventory):
+        return "size_mismatch"
+    if not _coverage_ok(manifest.get("coverage"), packs):
+        return "bad_coverage"
+    if not _sources_ok(manifest.get("sources")):
+        return "bad_source"
+    if not isinstance(manifest.get("publishable"), bool):
+        return "malformed"
+    if manifest["publishable"] and any(not s["cleared"] or s["fixture"] or s["dry_run"] for s in manifest["sources"]):
+        return "uncleared_publishable"
     return None
+
+
+def _entry_reason(entry):
+    if not isinstance(entry, dict):
+        return "malformed"
+    if not is_valid_release_path(entry.get("path")):
+        return "bad_path"
+    sha = entry.get("sha256")
+    if not isinstance(sha, str) or not SHA256_RE.fullmatch(sha):
+        return "bad_hash"
+    for key in ("length", "installed_length"):
+        value = entry.get(key)
+        if not _is_int(value) or value < 0 or value > MAX_FILE_BYTES:
+            return "bad_length"
+    if entry.get("role") not in ROLES:
+        return "unknown_role"
+    pack = entry.get("pack")
+    if pack is not None and (not isinstance(pack, str) or not RELEASE_ID_RE.fullmatch(pack)):
+        return "malformed"
+    if (entry["role"] in PACK_ROLES) != (pack is not None):
+        return "malformed"
+    return None
+
+
+def _packs_reason(packs, inventory):
+    declared = {}
+    for pack in packs:
+        if not isinstance(pack, dict) or not isinstance(pack.get("pack_id"), str) or not RELEASE_ID_RE.fullmatch(pack["pack_id"]):
+            return "malformed"
+        if pack["pack_id"] in declared or not isinstance(pack.get("optional"), bool):
+            return "malformed"
+        requires = pack.get("requires")
+        if not isinstance(requires, list) or not all(isinstance(r, str) for r in requires):
+            return "malformed"
+        if not all(_is_count(pack.get(k)) for k in ("objects", "stored_bytes", "installed_bytes")):
+            return "malformed"
+        declared[pack["pack_id"]] = pack
+    if any(e.get("pack") is not None and e["pack"] not in declared for e in inventory):
+        return "unknown_pack"
+    for pack_id in declared:
+        roles = sorted(e["role"] for e in inventory if e.get("pack") == pack_id)
+        if roles != sorted(PACK_ROLES):
+            return "pack_without_files"
+    for pack in declared.values():
+        if any(need != "core" and need not in declared for need in pack["requires"]):
+            return "dependency_missing"
+    if _pack_cycle({pid: [n for n in p["requires"] if n != "core"] for pid, p in declared.items()}):
+        return "dependency_cycle"
+    for pid, pack in declared.items():
+        files = [e for e in inventory if e.get("pack") == pid]
+        if pack["stored_bytes"] != sum(e["length"] for e in files) or pack["installed_bytes"] != sum(e["installed_length"] for e in files):
+            return "size_mismatch"
+    return None
+
+
+# ----------------------------------------------------------------------------- lookup cursors
+
+def encode_cursor(release_id, normaliser_version, namespace, key, block, row):
+    """A resumable-page token. It names the release, the normaliser and the (namespace, key) scope it
+    was issued for, so a reader can refuse it anywhere else."""
+    payload = {"v": CURSOR_VERSION, "release": release_id, "normaliser": normaliser_version,
+               "ns": namespace, "key": key, "block": block, "row": row}
+    return base64.urlsafe_b64encode(canonical_bytes(payload)).decode("ascii").rstrip("=")
+
+
+def decode_cursor(token, release_id, normaliser_version, namespace, key):
+    """Return (block, row), or raise ReleaseError with `malformed`, `wrong_release`,
+    `wrong_normaliser` or `wrong_scope`, checked in that order."""
+    if not isinstance(token, str) or not TOKEN_RE.fullmatch(token):
+        raise ReleaseError("malformed", "cursor text")
+    try:
+        raw = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
+        payload = json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as error:
+        raise ReleaseError("malformed", "cursor body") from error
+    if base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=") != token:
+        raise ReleaseError("malformed", "cursor is not canonical")
+    if not isinstance(payload, dict) or payload.get("v") != CURSOR_VERSION or not _is_int(payload.get("v")):
+        raise ReleaseError("malformed", "cursor version")
+    if not all(isinstance(payload.get(k), str) for k in ("release", "normaliser", "ns", "key")):
+        raise ReleaseError("malformed", "cursor fields")
+    if not _is_count(payload.get("block")) or not _is_count(payload.get("row")):
+        raise ReleaseError("malformed", "cursor position")
+    if payload["release"] != release_id:
+        raise ReleaseError("wrong_release")
+    if payload["normaliser"] != normaliser_version:
+        raise ReleaseError("wrong_normaliser")
+    if payload["ns"] != namespace or payload["key"] != key:
+        raise ReleaseError("wrong_scope")
+    return payload["block"], payload["row"]
 
 
 # ----------------------------------------------------------------------------- blocks
@@ -210,6 +395,8 @@ def encode_blocks(rows, rows_per_block):
     for start in range(0, len(rows), rows_per_block):
         chunk = rows[start:start + rows_per_block]
         body = b"".join(canonical_bytes(record) + b"\n" for _, record in chunk)
+        if len(body) > MAX_BLOCK_BYTES:
+            raise ReleaseError("block_too_large", f"{len(body)} bytes")
         blocks.append({"first": chunk[0][0], "offset": len(data), "length": len(body),
                        "rows": len(chunk), "sha256": sha256_hex(body)})
         data += body
