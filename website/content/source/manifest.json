@@ -10,6 +10,8 @@
     "docs/data/catalogue-source-matrix.json",
     "docs/data/catalogue-identity-vectors.json",
     "lib/features/catalog/domain/identity/catalog_lookup.dart",
+    "lib/core/data/data_envelope.dart",
+    "lib/features/catalog/data/artifacts/catalogue_manifest.dart",
     "scripts/astr_sky.py",
     "scripts/astr_aurora.py",
     "scripts/build_solar_cycle_table.py",

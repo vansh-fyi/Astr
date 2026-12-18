@@ -12,6 +12,7 @@ export const meta = {
     { id: "blocks", title: "Path 2: static blocks" },
     { id: "live", title: "Path 3: live lookups" },
     { id: "routing", title: "How the app chooses" },
+    { id: "recovery", title: "Offline and recovery states" },
     { id: "measured", title: "What was measured" },
     { id: "limits", title: "Limits and unverified claims" },
     { id: "implementation", title: "Implementation" },
@@ -33,7 +34,7 @@ The launch catalogue has to be broad and cost nothing to run. So the app has no 
 
 All three return the same thing to the screen: a list of stable object identifiers, plus a state that says how complete the answer is. Local results show at once. Remote results merge in when they arrive.
 
-This page is a prototype of the logic and a record of measurements taken on a laptop. **None of the three paths is built into the app, and none of it was measured on a phone.** The one part the app does implement today is the state vocabulary on object detail, described under [Identity and states](#identity).
+This page is a prototype of the logic and a record of measurements taken on a laptop. **Of the three paths, only an installable release of the local index exists in the app, and it has been built and tested on a host with a synthetic fixture release only: no real catalogue is installed, and nothing was measured on a phone.** Paths 2 and 3 are not built. The state vocabulary on object detail is described under [Identity and states](#identity), and what the person sees when the device is offline or an update fails is under [Offline and recovery states](#recovery).
 
 </DocSection>
 
@@ -79,7 +80,7 @@ HTTP success alone never establishes coverage. Keep source, release, query mode,
 
 <DocSection id="contract" title="Identity contract (Phase 12)">
 
-Phase 12 delivered the contract the three paths will implement: object identity, lookup states, redirects, capabilities and a minimal saved record, as Dart code and shared test vectors behind the unchanged catalogue repository interface. **None of the three paths is built.** No screen changed, and the contract has so far been exercised only by tests against the bundled seed.
+Phase 12 delivered the contract the three paths will implement: object identity, lookup states, redirects, capabilities and a minimal saved record, as Dart code and shared test vectors behind the unchanged catalogue repository interface. **At that point none of the three paths was built.** No screen changed, and the contract was exercised only by tests against the bundled seed. Phase 15 later added an installable release for path 1, described under [Offline and recovery states](#recovery) and under Limits.
 
 A lookup by identifier or alias answers with exactly one of four states. There is deliberately no pending state: waiting is something the screen shows, not something a lookup returns.
 
@@ -312,7 +313,25 @@ The raw numbers are in `docs/data/catalogue-paths-measurements.json`, copied int
 - **Cloudflare bucket gate: partial.** The owner recorded public access, 30-day usage and the budget alert. The range and cache test on a production domain and the kill-switch rehearsal were not done, so both are unproved.
 - **Source rights: gate G1 open, and no request was sent.** The nine permission requests are drafted and unsent. The matrix gates read G1 open, G2 narrowed, G3 narrowed, G4 open, G5 narrowed and G6 open; none is closed.
 - **Cost is a design-bounded exposure with a documented kill switch.** A Cloudflare budget alert is informational and is not a cap, and the kill switch limits further exposure but cannot refund charges already billed. The kill switch has not been rehearsed.
-- **Not built.** No ingestion, no sharded name index, no pack format and no app code for any of the three paths exist. The identity contract above is code and test vectors, not a path. This page is the logic and the evidence for choosing it.
+- **Built on a host, not on a device.** Phase 15 added a release format with optional packs, a build pipeline, a local fake-bucket publish and rollback behind a rights guard, and an installer with a candidate step, a free-space check, resume, recovery and rollback. All of it is tested on a host against a synthetic fixture release. No real catalogue has been built (the pinned inputs are not staged), nothing was installed or measured on a device, nothing was published to a real bucket, and no sharded name index (path 2) or live adapter (path 3) exists. This page is the logic and the evidence for choosing the design.
+
+</DocSection>
+
+<DocSection id="recovery" title="Offline and recovery states">
+
+Offline and stale are normal states, not errors. Once a release is installed, the device keeps answering from it when the network cannot be reached, so an object the person already opened stays on screen. The example below draws one object's detail card in that state. The values are the fixture release's (`fixture-2026-12-18.1`, built by `scripts/catalogue_release.py build-fixture`), not a real catalogue, and the card is the page's example, not a screen of the app.
+
+<AppCatalogueStatusPlayground />
+
+The card keeps what it has. The name, identifier and values stay, and nothing is replaced by a spinner or an error. One quiet info pill below says what changed: **Offline**, then the release the values come from, taken from the `provenance.release` of the envelope, never a fresh time. The Retry is the small icon tile beside the pill, described by it. Pressing it shows the card's own Loading variant, the spinner in every cell, until an answer arrives; the example's answer is a stand-in that returns after a fixed time, because the app has no download source for releases yet. A recovered result replaces the card quietly, with no success message.
+
+The card is made only from components that already have pages: the [Readout](/components/readout) cells, the info form of the [Pill](/components/pill), the icon form of the busy action on the [Status](/components/status) page, and the plain glass card. It adds no component and no variant. The example's React and Flutter code is in the tabs under [Implementation](#implementation), read from the files that draw it. The contract types it reads are cut from the app's own source:
+
+<SourceExcerpt file="lib/core/data/data_envelope.dart" symbols={["Availability", "FailureReason", "Provenance", "DataEnvelope"]} />
+
+The release named by the envelope comes from the verified manifest.
+
+<SourceExcerpt file="lib/features/catalog/data/artifacts/catalogue_manifest.dart" symbols={["CatalogueManifest"]} />
 
 </DocSection>
 
@@ -334,7 +353,7 @@ Two shared vector files are read by more than one implementation: `docs/data/cat
 
 Run `npm run check:catalogue` to execute both sets of offline path vectors and corruption checks. This requires Python and Dart. Website builds do not execute these tests; `npm run check` separately verifies source-copy consistency.
 
-**React and TypeScript.** This phase adds no visible component and exposes no calculation, so no React component and no TypeScript port was added. The two shared JSON vector files are what a future PWA port would be verified against. This is a recorded default: whether the owner wants a TypeScript port of the normaliser or the identity vectors is a pending decision.
+**React and TypeScript.** Phase 12 added no visible component and exposed no calculation, so no TypeScript port of the normaliser or the identity vectors exists; the two shared JSON vector files are what a future PWA port would be verified against, and whether the owner wants one is a pending decision. Phase 15 adds one executable example, `AppCatalogueStatusExample`, described under [Offline and recovery states](#recovery): a composition of existing components, with the same words in the first tab (React) and the second (Flutter).
 
 The app's object detail lookup, cut out of the real file:
 
@@ -342,9 +361,11 @@ The app's object detail lookup, cut out of the real file:
 
 The prototype's pure logic follows.
 
-<CodeTabs labels={["Python", "Dart"]} second={<SourceExcerpt file="scripts/astr_catalogue_paths.dart" symbols={["normalise", "routeQuery", "availability", "lookupId"]} />}>
+<CodeTabs labels={["Python and React", "Dart and Flutter"]} second={<><SourceExcerpt file="scripts/astr_catalogue_paths.dart" symbols={["normalise", "routeQuery", "availability", "lookupId"]} /><DartExcerpt file="content/flutter/catalogue_status_example.dart" symbols={["CatalogueNote", "catalogueNote", "CatalogueStatusExample"]} /></>}>
 
 <SourceExcerpt file="scripts/astr_catalogue_paths.py" symbols={["normalise", "route_query", "availability", "local_search", "lookup_id", "manifest_size", "live_probe"]} />
+
+<ReactExcerpt file="src/components/app/catalogue-status-example.tsx" symbols={["CATALOGUE_CASES", "catalogueNote", "AppCatalogueStatusExample", "AppCatalogueStatusPlayground"]} />
 
 </CodeTabs>
 

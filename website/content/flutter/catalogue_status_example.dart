@@ -1,0 +1,129 @@
+// The Catalogue lookup page's executable example (Phase 15, CAT-05 and CAT-06):
+// one object's detail when the network cannot give what was asked. It is a
+// composition of components that already exist (AstrGlassCard, AstrReadout,
+// AstrPill, AstrBusyAction and AstrStatus) and adds no screen and no component
+// variant. It reads the app's own contract type: the data envelope with its
+// provenance.
+import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
+import 'package:flutter/material.dart';
+import 'package:tabler_icons_plus/tabler_icons_plus.dart';
+
+import 'astr_feedback.dart';
+import 'astr_glass.dart';
+import 'astr_layout.dart';
+import 'astr_list.dart';
+import 'astr_roles.dart';
+import 'astr_spacing.dart';
+import 'astr_widgets.dart';
+
+/// The one plain line that says why the card is not simply current, and the
+/// words of the Retry beside it. [retryLabel] is null when retrying cannot
+/// help.
+final class CatalogueNote {
+  const CatalogueNote(this.text, {this.retryLabel});
+
+  final String text;
+  final String? retryLabel;
+}
+
+/// What the card says about [envelope], or null when there is nothing to say.
+///
+/// A usable payload always keeps showing. The note names the release it comes
+/// from (the provenance in the envelope), never a fresh time, and a routine
+/// state with nothing to explain has no note at all.
+CatalogueNote? catalogueNote(
+    {required DataEnvelope<CelestialObject> envelope}) {
+  final String? release = envelope.provenance?.release;
+  final String shown = release == null
+      ? 'Showing the bundled catalogue'
+      : 'Showing release $release';
+  if (envelope.reason == FailureReason.offline) {
+    return CatalogueNote('Offline · $shown', retryLabel: 'Retry');
+  }
+  return null;
+}
+
+/// One catalogue object's detail card, or the status that stands in for it.
+///
+/// The card keeps what the person already has: the name and identifier stay,
+/// and the note below says once which release the values come from. While a
+/// Retry runs ([retryBusy]) the card is exactly its Loading variant until the
+/// answer arrives; nothing here promises a result.
+class CatalogueStatusExample extends StatelessWidget {
+  const CatalogueStatusExample({
+    super.key,
+    required this.envelope,
+    this.onRetry,
+    this.retryBusy = false,
+  });
+
+  final DataEnvelope<CelestialObject> envelope;
+
+  /// Null draws no Retry.
+  final VoidCallback? onRetry;
+  final bool retryBusy;
+
+  @override
+  Widget build(BuildContext context) {
+    final CelestialObject? object = envelope.payload;
+    if (object == null) {
+      return const AstrStatus(
+          kind: AstrStatusKind.unavailable, title: 'Catalogue unavailable');
+    }
+    final CatalogueNote? note = catalogueNote(envelope: envelope);
+    final AstrDataState state =
+        retryBusy ? AstrDataState.loading : AstrDataState.data;
+    final VoidCallback? retry = onRetry;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AstrLayout.w377),
+        child: AstrGlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AstrSpace.f13,
+            children: <Widget>[
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(object.name, style: AstrText.heading),
+                  Text(object.id, style: AstrText.labelSm),
+                ],
+              ),
+              AstrReadoutGrid(
+                children: <Widget>[
+                  AstrReadout(
+                      label: 'MAGNITUDE',
+                      state: state,
+                      value: object.magnitude?.toStringAsFixed(2)),
+                  AstrReadout(
+                      label: 'TYPE',
+                      state: state,
+                      value: object.type.singularName),
+                ],
+              ),
+              // The note, and a Retry beside it, centred under the cells; the
+              // Retry wraps under the pill at large text.
+              if (note != null && state == AstrDataState.data)
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  runAlignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AstrSpace.f13,
+                  runSpacing: AstrSpace.f13,
+                  children: <Widget>[
+                    AstrPill(note.text, quiet: true, info: true),
+                    if (note.retryLabel != null && retry != null)
+                      AstrBusyAction(
+                          label: note.retryLabel!,
+                          icon: TablerIcons.rotate,
+                          onPressed: retry),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

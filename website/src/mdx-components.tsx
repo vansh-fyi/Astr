@@ -33,6 +33,7 @@ import { AppCloudCoverGraph, AppConditionsGraph, AppLegend } from "@/components/
 import { AppButton, AppIconTile } from "@/components/app/app-icons";
 import { CssExcerpt, DartExcerpt, ReactExcerpt } from "@/components/app/source";
 import { AppObjectGraph } from "@/components/app/app-object-graph";
+import { AppCatalogueStatusPlayground } from "@/components/app/catalogue-status-example";
 import { AppToggle } from "@/components/app/app-toggle";
 import { AppNavBar } from "@/components/app/app-nav-bar";
 import { AppTextField } from "@/components/app/app-text-field";
@@ -90,6 +91,7 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
     AppCloudBar,
     AppCloudBarNarrow,
     AppCloudAqiRetryExample,
+    AppCatalogueStatusPlayground,
     AppFrame,
     AppHeroRegion,
     AppConditionsCard,
