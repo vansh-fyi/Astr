@@ -19,6 +19,7 @@ import '../../domain/entities/graph_point.dart';
 import '../../domain/entities/time_range.dart';
 import '../../domain/entities/visibility_graph_data.dart';
 import '../../domain/services/i_visibility_service.dart';
+import 'catalogue_recents_provider.dart';
 import 'object_detail_notifier.dart';
 import 'rise_set_provider.dart';
 import 'visibility_service_provider.dart';
@@ -49,6 +50,11 @@ final FutureProviderFamily<CurrentInput<VisibilityGraphData>, String>
   if (key == null || site == null) {
     return const CurrentInput<VisibilityGraphData>.pending(null);
   }
+  // A plot kept in memory for a past screen belongs to the object's Recents
+  // slot: evicting the object drops it, and a plot that finishes after the
+  // eviction or a reopen under a new token is never kept.
+  invalidateWhenEvicted(ref, objectId);
+  final OwnershipGuard ownership = captureOwnership(ref, objectId);
 
   final (CelestialObject? object, bool loading) = ref.watch(
     objectDetailNotifierProvider(objectId)
@@ -100,6 +106,9 @@ final FutureProviderFamily<CurrentInput<VisibilityGraphData>, String>
         .calculateVisibility(object: object, site: site, night: night);
     if (curve is! AstronomyComputed<List<GraphPoint>>) {
       return _plotFailure(key, curve);
+    }
+    if (!ownership.stillCurrent) {
+      return CurrentInput<VisibilityGraphData>.pending(key);
     }
     return CurrentInput<VisibilityGraphData>.ready(
         key,
