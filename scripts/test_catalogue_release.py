@@ -619,5 +619,492 @@ class PipelineCommandLine(PipelineCase):
         self.assertIn("did not reconcile", result.stderr)
 
 
+# ----------------------------------------------------------------------------- eligible fixed-sky sources (plan 15-03 task 2)
+
+HIP_RELEASE = "I/239 (CDS), retrieved 2026-12-06"
+HIP_FILE = "bright-stars.csv"
+
+
+def write_bright_stars(directory, lines):
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / HIP_FILE).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return directory
+
+
+def declared_doc(source, source_release, counts, aliases, accepted, redirects=None, excluded=None, quarantined=None,
+                 **extra):
+    return {"format": pipeline.DECLARED_FORMAT, "schema_version": 1, "status": "approved", "source": source,
+            "source_release": source_release, "counts": counts, "aliases": aliases,
+            "membership": {"accepted": accepted, "duplicate_redirects": redirects or {},
+                           "excluded": excluded or {}, "quarantined": quarantined or {}}, **extra}
+
+
+GOOD_STARS = ["hip,ra_deg,dec_deg,vmag", "11767,37.954,89.264,1.98", "32349,101.287,-16.716,-1.44",
+              "91262,279.234,38.784,0.03", "7001,12.0,20.0,5.5"]
+GOOD_STAR_KEYS = ["hip:11767", "hip:32349", "hip:7001", "hip:91262"]
+
+
+def declared_stars():
+    return declared_doc("hipparcos-i239", HIP_RELEASE,
+                        {"raw_rows": 4, "accepted": 4, "duplicate_redirects": 0, "excluded": 0, "quarantined": 0},
+                        11, GOOD_STAR_KEYS)
+
+
+class Attempt(PipelineCase):
+    """Runs return (result, reason) so a refusal is an assertion about the reason, not a crash."""
+
+    def attempt(self, config, work="work", hook=None):
+        try:
+            return pipeline.Pipeline(config, self.root / work, on_event=hook).run(), None
+        except release.ReleaseError as error:
+            return None, error.reason
+
+    def source(self, source, inputs, declared, **kwargs):
+        path = self.root / f"declared-{source}.json"
+        path.write_bytes(release.canonical_bytes(declared))
+        return pipeline.SourceInput(source=source, inputs_dir=str(inputs), declared_coverage=str(path), **kwargs)
+
+    def stars(self, lines=None, declared=None, **kwargs):
+        inputs = write_bright_stars(self.root / "stars", lines or GOOD_STARS)
+        source = self.source("hipparcos-i239", inputs, declared or declared_stars(), **kwargs)
+        return pipeline.PipelineConfig(sources=[source], id_policy="ledger-or-fixture")
+
+    def needs(self, name):
+        found = getattr(pipeline, name, None)
+        if found is None:
+            self.fail(f"pipeline.{name} does not exist yet")
+        return found
+
+
+class BrightStarAdapter(Attempt):
+    def test_hipparcos_rows_become_star_objects_and_known_stars_keep_their_ledger_ids(self):
+        result, reason = self.attempt(self.stars())
+        self.assertIsNone(reason)
+        self.assertTrue(result.reconciled, result.report["problems"])
+        rows = {}
+        for line in (result.release_dir / "core/detail.blocks").read_text(encoding="utf-8").splitlines():
+            record = json.loads(line)
+            rows[record["name"]] = record
+        ledger_ids, names, _ = pipeline.load_ledger(release.LEDGER_PATH)
+        self.assertEqual(rows["Polaris"]["id"], ledger_ids[("hip", "11767")])
+        self.assertEqual(rows["HIP 7001"]["id"][:4], "1FXT")
+        self.assertEqual({r["family"] for r in rows.values()}, {"star"})
+        manifest = release.verify_release(result.release_dir)
+        self.assertEqual(manifest["sources"][0]["id"], "hipparcos-i239")
+        self.assertEqual(manifest["content"]["aliases"], 11)
+
+    def test_each_rejected_star_row_is_quarantined_with_a_stable_key_and_a_reason(self):
+        lines = ["hip,ra_deg,dec_deg,vmag", "11767,37.954,89.264,1.98", "0,10.0,10.0,3.0", "5,10.0,10.0,3.0",
+                 "5,20.0,20.0,4.0", "6,360.0,10.0,3.0", "7,10.0,91.0,3.0", "8,10.0,10.0,7.2", "9,10.0,10.0,abc",
+                 "12,1.0,2.0", "7001,12.0,20.0,5.5"]
+        quarantined = {"line:bright-stars.csv:3": "bad_hip", "hip:5@bright-stars.csv:4": "duplicate_source_id",
+                       "hip:5@bright-stars.csv:5": "duplicate_source_id", "hip:6@bright-stars.csv:6": "bad_ra",
+                       "hip:7@bright-stars.csv:7": "bad_dec", "hip:8@bright-stars.csv:8": "vmag_out_of_selection",
+                       "hip:9@bright-stars.csv:9": "bad_vmag", "hip:12@bright-stars.csv:10": "malformed_row"}
+        declared = declared_doc("hipparcos-i239", HIP_RELEASE,
+                                {"raw_rows": 10, "accepted": 2, "duplicate_redirects": 0, "excluded": 0,
+                                 "quarantined": 8}, 5, ["hip:11767", "hip:7001"], quarantined=quarantined)
+        result, reason = self.attempt(self.stars(lines, declared))
+        self.assertIsNone(reason)
+        self.assertEqual(result.report["sources"]["hipparcos-i239"]["observed"]["counts"]["quarantined"], 8)
+        self.assertEqual(result.report["problems"], [])
+        self.assertTrue(result.reconciled)
+
+    def test_an_undeclared_quarantine_stops_the_release(self):
+        lines = GOOD_STARS + ["8,10.0,10.0,7.2"]
+        result, reason = self.attempt(self.stars(lines))
+        self.assertIsNone(reason)
+        self.assertFalse(result.reconciled)
+        problem = [p for p in result.report["problems"] if p["code"] == "membership_mismatch"
+                   and p["detail"]["set"] == "quarantined"][0]
+        self.assertEqual(problem["detail"]["observed_only"], ["hip:8@bright-stars.csv:6"])
+
+    def test_a_bad_header_an_empty_file_and_a_truncated_download_fail_the_whole_file(self):
+        for name, lines, expected in (("header", ["hip,ra,dec,vmag", "1,1.0,1.0,1.0"], "bad_header"),
+                                      ("empty", ["hip,ra_deg,dec_deg,vmag"], "empty_input"),
+                                      ("truncated", ["hip,ra_deg,dec_deg,vmag"]
+                                       + [f"{n},10.0,10.0,3.0" for n in range(1, 2001)], "truncated_download")):
+            with self.subTest(name=name):
+                _, reason = self.attempt(self.stars(lines), work=f"work-{name}")
+                self.assertEqual(reason, expected)
+
+
+class RowValidation(Attempt):
+    def ngc_config(self, rows, declared):
+        inputs = self.root / "ngc-inputs"
+        write_openngc(inputs, ngc_rows=rows, addendum_rows=[])
+        return pipeline.PipelineConfig(sources=[self.source("openngc", inputs, declared)], id_policy="ledger-or-fixture")
+
+    def test_openngc_rows_that_break_the_source_rules_are_quarantined_not_dropped(self):
+        rows = [
+            openngc_row("NGC0100", "G", "10:00:00.00", "+10:00:00.0", "Vir", "11.0"),
+            openngc_row("NGC0101", "XYZ", "10:00:00.00", "+10:00:00.0"),
+            openngc_row("NGC0102", "G"),
+            openngc_row("NGC0103", "G", "25:00:00.00", "+10:00:00.0"),
+            openngc_row("NGC0104", "G", "10:00:00.00", "+95:00:00.0"),
+            openngc_row("NGC0105", "G", "10:00:00.00", "+10:00:00.0", vmag="bright"),
+            openngc_row("NGC0106", "G", "10:00:00.00", "+10:00:00.0"),
+            openngc_row("NGC0106", "G", "11:00:00.00", "+11:00:00.0"),
+            openngc_row("NGC0107", "Dup", ngc="999"),
+            openngc_row("NGC0108", "G", "12:00:00.00", "+12:00:00.0"),
+        ]
+        quarantined = {
+            "openngc:NGC0101@NGC.csv:3": "unknown_type:XYZ", "openngc:NGC0102@NGC.csv:4": "missing_coordinates",
+            "openngc:NGC0103@NGC.csv:5": "bad_coordinates", "openngc:NGC0104@NGC.csv:6": "bad_coordinates",
+            "openngc:NGC0105@NGC.csv:7": "bad_magnitude", "openngc:NGC0106@NGC.csv:8": "duplicate_source_id",
+            "openngc:NGC0106@NGC.csv:9": "duplicate_source_id",
+            "openngc:NGC0107@NGC.csv:10": "dup_target_unresolved:no real target"}
+        declared = declared_doc("openngc", "v20260501",
+                                {"raw_rows": 10, "accepted": 2, "duplicate_redirects": 0, "excluded": 0,
+                                 "quarantined": 8}, 4, ["openngc:NGC0100", "openngc:NGC0108"], quarantined=quarantined)
+        result, reason = self.attempt(self.ngc_config(rows, declared))
+        self.assertIsNone(reason)
+        self.assertEqual(result.report["problems"], [])
+        self.assertTrue(result.reconciled)
+
+    def test_an_alias_over_the_length_limit_is_dropped_and_counted_apart_from_the_aliases_kept(self):
+        long_name = "Very " * 40 + "Long Name"
+        rows = [openngc_row("NGC0100", "G", "10:00:00.00", "+10:00:00.0", "Vir", "11.0", common=long_name)]
+        declared = declared_doc("openngc", "v20260501",
+                                {"raw_rows": 1, "accepted": 1, "duplicate_redirects": 0, "excluded": 0,
+                                 "quarantined": 0}, 1, ["openngc:NGC0100"], aliases_dropped=2)
+        result, reason = self.attempt(self.ngc_config(rows, declared))
+        self.assertIsNone(reason)
+        self.assertTrue(result.reconciled, result.report["problems"])
+        observed = result.report["sources"]["openngc"]["observed"]
+        self.assertEqual((observed["aliases"], observed.get("aliases_dropped")), (1, 2))
+
+    def test_a_shared_designation_quarantines_both_objects_and_the_redirect_that_pointed_at_one(self):
+        rows = [
+            openngc_row("NGC0200", "G", "10:00:00.00", "+10:00:00.0", identifiers="PGC 1234"),
+            openngc_row("NGC0201", "G", "10:10:00.00", "+10:00:00.0", identifiers="PGC 1234"),
+            openngc_row("NGC0202", "G", "10:20:00.00", "+10:00:00.0", common="Twin Name"),
+            openngc_row("NGC0203", "Dup", ngc="200"),
+            openngc_row("NGC0204", "G", "10:30:00.00", "+10:00:00.0", common="Twin Name"),
+        ]
+        quarantined = {"openngc:NGC0200@NGC.csv:2": "alias_collision:pgc:PGC1234",
+                       "openngc:NGC0201@NGC.csv:3": "alias_collision:pgc:PGC1234",
+                       "openngc:NGC0203@NGC.csv:5": "redirect_target_unavailable"}
+        declared = declared_doc("openngc", "v20260501",
+                                {"raw_rows": 5, "accepted": 2, "duplicate_redirects": 0, "excluded": 0,
+                                 "quarantined": 3}, 6, ["openngc:NGC0202", "openngc:NGC0204"], quarantined=quarantined)
+        result, reason = self.attempt(self.ngc_config(rows, declared))
+        self.assertIsNone(reason)
+        self.assertEqual(result.report["problems"], [])
+        self.assertTrue(result.reconciled)
+
+
+class ReleaseGates(Attempt):
+    def edited(self, edit, **kwargs):
+        document = declared_openngc()
+        edit(document)
+        source = self.source("openngc", self.inputs(), document)
+        for name, value in kwargs.items():
+            setattr(source, name, value)
+        return pipeline.PipelineConfig(sources=[source], id_policy="ledger-or-fixture")
+
+    def codes(self, config):
+        result, reason = self.attempt(config)
+        self.assertIsNone(reason)
+        self.assertFalse(result.reconciled)
+        return [p["code"] for p in result.report["problems"]]
+
+    def test_a_proposed_declaration_is_not_an_approval(self):
+        self.assertIn("declared_not_approved", self.codes(self.edited(lambda d: d.update(status="proposed"))))
+
+    def test_a_declaration_whose_counts_do_not_match_its_own_membership_is_inconsistent(self):
+        def skew(document):
+            document["counts"]["accepted"] = 7
+            document["counts"]["raw_rows"] = 10
+
+        codes = self.codes(self.edited(skew))
+        self.assertIn("declared_inconsistent", codes)
+
+    def test_a_source_release_the_matrix_no_longer_names_stops_for_review(self):
+        self.assertIn("release_changed", self.codes(self.edited(lambda d: d.update(source_release="v20260101"))))
+
+    def test_objects_that_vanish_without_a_declared_reason_stop_the_release(self):
+        previous = self.root / "previous.json"
+        explained = ["openngc:NGC9004", "openngc:NGC9003"]
+        previous.write_text(json.dumps(OBJECT_KEYS + explained + ["openngc:GONE1"]), encoding="utf-8")
+        config = self.edited(lambda d: None, previous_membership=str(previous))
+        result, _ = self.attempt(config)
+        problems = [p for p in result.report["problems"] if p["code"] == "unexpected_deletions"]
+        self.assertTrue(problems, "no unexpected_deletions problem was reported")
+        self.assertEqual(problems[0]["detail"]["unexplained"], ["openngc:GONE1"])
+        self.assertFalse(result.reconciled)
+
+    def test_an_explained_removal_and_a_generous_threshold_both_pass(self):
+        previous = self.root / "previous.json"
+        previous.write_text(json.dumps(OBJECT_KEYS + ["openngc:NGC9004", "openngc:NGC9003"]), encoding="utf-8")
+        result, _ = self.attempt(self.edited(lambda d: None, previous_membership=str(previous)))
+        self.assertTrue(result.reconciled, result.report["problems"])
+        previous.write_text(json.dumps(OBJECT_KEYS + ["openngc:GONE1"]), encoding="utf-8")
+        config = self.edited(lambda d: None, previous_membership=str(previous))
+        config.max_deleted_fraction = 0.5
+        result, _ = self.attempt(config, work="generous")
+        self.assertTrue(result.reconciled, result.report["problems"])
+
+    def test_a_release_whose_inventory_no_longer_verifies_is_not_acknowledged(self):
+        config = self.edited(lambda d: None)
+        error = release.ReleaseError("hash_mismatch", "core/detail.blocks")
+        with mock.patch.object(release, "verify_release", side_effect=error):
+            result, reason = self.attempt(config)
+        self.assertIsNone(reason)
+        self.assertFalse(result.reconciled)
+        self.assertIn("inventory_inconsistent", [p["code"] for p in result.report["problems"]])
+
+    def test_a_release_whose_manifest_counts_disagree_with_the_observation_is_not_acknowledged(self):
+        config = self.edited(lambda d: None)
+        real_verify = release.verify_release
+
+        def lying(path):
+            manifest = real_verify(path)
+            manifest["content"]["objects"] += 1
+            return manifest
+
+        with mock.patch.object(release, "verify_release", side_effect=lying):
+            result, _ = self.attempt(config)
+        self.assertIn("inventory_inconsistent", [p["code"] for p in result.report["problems"]])
+
+
+class CheckpointSeams(PipelineCase):
+    """Properties of the checkpoint machinery, asserted for every stage and every dependency."""
+
+    def test_a_failure_at_the_start_of_any_stage_leaves_no_marker_and_resumes(self):
+        clean = self.outputs(self.run_pipeline("clean"), "clean")
+        for stage in pipeline.STAGES:
+            with self.subTest(stage=stage):
+                def hook(event, name, stage=stage):
+                    if (event, name) == ("start", stage):
+                        raise Interrupted()
+
+                with self.assertRaises(Interrupted):
+                    self.run_pipeline(f"seam-{stage}", hook=hook)
+                self.assertFalse((self.root / f"seam-{stage}/checkpoints/{stage}/marker.json").exists())
+                resumed = self.run_pipeline(f"seam-{stage}")
+                self.assertEqual(resumed.actions[stage], "built")
+                self.assertEqual(self.outputs(resumed, f"seam-{stage}"), clean)
+
+    def test_an_edited_output_in_any_stage_is_detected_and_rebuilt(self):
+        for stage in pipeline.STAGES:
+            with self.subTest(stage=stage):
+                work = f"stale-{stage}"
+                self.run_pipeline(work)
+                victim = sorted((self.root / work / "checkpoints" / stage / "out").rglob("*.*"))[0]
+                victim.write_bytes(victim.read_bytes() + b" ")
+                result = self.run_pipeline(work)
+                self.assertEqual(result.actions[stage], "built")
+                self.assertTrue(result.reconciled)
+
+    def test_a_marker_for_another_key_is_never_trusted(self):
+        self.run_pipeline()
+        marker = self.root / "work/checkpoints/validate/marker.json"
+        document = json.loads(marker.read_text())
+        document["key"] = "0" * 64
+        marker.write_bytes(release.canonical_bytes(document))
+        self.assertEqual(self.run_pipeline().actions["validate"], "built")
+
+    def test_a_new_stage_version_rebuilds_that_stage_and_unchanged_bytes_spare_the_rest(self):
+        self.run_pipeline()
+        with mock.patch.dict(pipeline.STAGE_VERSIONS, {"normalise": 2}):
+            result = self.run_pipeline()
+        self.assertEqual([result.actions[s] for s in pipeline.STAGES],
+                         ["reused", "reused", "built", "reused", "reused", "reused"])
+
+    def test_a_changed_ledger_reruns_resolve_onward_only(self):
+        config = self.config()
+        self.run_pipeline(config=config)
+        ledger = self.root / "ledger.jsonl"
+        ledger.write_bytes(release.LEDGER_PATH.read_bytes())
+        config.ledger = str(ledger)
+        self.assertEqual(self.run_pipeline(config=config).actions["resolve"], "reused")  # same bytes, same key
+        edited = release.LEDGER_PATH.read_bytes().replace(b'"name":"Sun"', b'"name":"Sol"', 1)
+        ledger.write_bytes(edited)
+        result = self.run_pipeline(config=config)
+        self.assertEqual([result.actions[s] for s in pipeline.STAGES],
+                         ["reused", "reused", "reused", "built", "reused", "reused"])
+
+    def test_a_changed_block_size_or_matrix_row_reruns_build_and_reconcile_only(self):
+        config = self.config()
+        self.run_pipeline(config=config)
+        config.rows_per_block = {"detail": 8, "alias": 16}
+        result = self.run_pipeline(config=config)
+        self.assertEqual([result.actions[s] for s in pipeline.STAGES],
+                         ["reused", "reused", "reused", "reused", "built", "built"])
+        matrix = json.loads(pipeline.MATRIX_PATH.read_text(encoding="utf-8"))
+        for row in matrix["sources"]:
+            if row["id"] == "openngc":
+                row["attribution_text"] += " (edited)"
+        path = self.root / "matrix.json"
+        path.write_text(json.dumps(matrix), encoding="utf-8")
+        config.matrix = str(path)
+        result = self.run_pipeline(config=config)
+        self.assertEqual([result.actions[s] for s in pipeline.STAGES],
+                         ["reused", "reused", "reused", "reused", "built", "built"])
+
+
+class SourceEligibility(Attempt):
+    def matrix_with(self, source, **changes):
+        matrix = json.loads(pipeline.MATRIX_PATH.read_text(encoding="utf-8"))
+        for row in matrix["sources"]:
+            if row["id"] == source:
+                row.update(changes)
+        path = self.root / "matrix.json"
+        path.write_text(json.dumps(matrix), encoding="utf-8")
+        return str(path)
+
+    def real_config(self, pins=None, matrix=None):
+        inputs = self.inputs()
+        pins = pins if pins is not None else {n: release.sha256_file(inputs / n) for n in ("NGC.csv", "addendum.csv")}
+        config = self.config(inputs=inputs, source_kwargs={"pins": pins, "run_kind": "real"})
+        if matrix:
+            config.matrix = matrix
+        return config
+
+    def test_a_real_run_needs_pins_that_the_adapter_approves(self):
+        _, reason = self.attempt(self.real_config(pins={}), work="nopins")
+        self.assertEqual(reason, "pins_required")
+        _, reason = self.attempt(self.real_config(), work="unapproved")
+        self.assertEqual(reason, "pin_not_approved")
+
+    def test_a_real_run_with_approved_pins_marks_the_source_cleared_and_not_a_fixture(self):
+        inputs = self.inputs()
+        pins = {n: release.sha256_file(inputs / n) for n in ("NGC.csv", "addendum.csv")}
+        with mock.patch.object(pipeline.OpenNgcAdapter, "known_pins", pins):
+            result, reason = self.attempt(self.real_config(pins=pins))
+        self.assertIsNone(reason)
+        source = release.verify_release(result.release_dir)["sources"][0]
+        self.assertEqual((source["cleared"], source["fixture"], source["dry_run"]), (True, False, False))
+
+    def test_a_real_run_of_a_source_the_matrix_does_not_clear_is_refused(self):
+        inputs = self.inputs()
+        pins = {n: release.sha256_file(inputs / n) for n in ("NGC.csv", "addendum.csv")}
+        matrix = self.matrix_with("openngc", rights_status="live-only-uncleared", route="live-only")
+        with mock.patch.object(pipeline.OpenNgcAdapter, "known_pins", pins):
+            _, reason = self.attempt(self.real_config(pins=pins, matrix=matrix))
+        self.assertEqual(reason, "source_not_eligible")
+        result, reason = self.attempt(self.config(matrix=matrix), work="fixture")
+        self.assertIsNone(reason)
+
+    def test_uncleared_families_have_a_declared_adapter_name_and_nothing_to_build_with(self):
+        _, reason = self.attempt(pipeline.PipelineConfig(sources=[
+            pipeline.SourceInput(source="pgc2003", inputs_dir=str(self.root), declared_coverage="x")]), work="pgc")
+        self.assertEqual(reason, "adapter_declared_only")
+        _, reason = self.attempt(pipeline.PipelineConfig(sources=[
+            pipeline.SourceInput(source="nonsense", inputs_dir=str(self.root), declared_coverage="x")]), work="nope")
+        self.assertEqual(reason, "unknown_source")
+
+    def test_the_eligibility_report_keeps_eligibility_presence_terms_and_adoption_apart(self):
+        report = {row["id"]: row for row in self.needs("eligibility_report")(self.root / "empty-inputs")}
+        openngc, hip, athyg, pgc = (report[k] for k in ("openngc", "hipparcos-i239", "at-hyg", "pgc2003"))
+        self.assertTrue(openngc["eligibility"]["eligible"])
+        self.assertEqual(openngc["local_presence"]["state"], "absent")
+        self.assertIn("CC-BY-SA-4.0", openngc["terms"]["stated_licence"])
+        self.assertEqual(openngc["owner_adoption"]["status_label"], "prototype")
+        self.assertTrue(hip["eligibility"]["eligible"])
+        self.assertFalse(athyg["eligibility"]["eligible"])
+        self.assertFalse(pgc["eligibility"]["eligible"])
+        self.assertEqual((openngc["adapter"], pgc["adapter"]), ("implemented", "declared-only"))
+
+    def test_local_presence_is_reported_without_changing_eligibility(self):
+        inputs = self.inputs()
+        pins = {n: release.sha256_file(inputs / n) for n in ("NGC.csv", "addendum.csv")}
+        states = {}
+        for label, approved in (("mismatch", None), ("ok", pins)):
+            with mock.patch.object(pipeline.OpenNgcAdapter, "known_pins", approved or {"NGC.csv": "0" * 64,
+                                                                                       "addendum.csv": "1" * 64}):
+                report = {r["id"]: r for r in self.needs("eligibility_report")(inputs)}
+                states[label] = (report["openngc"]["local_presence"]["state"], report["openngc"]["eligibility"]["eligible"])
+        self.assertEqual(states, {"mismatch": ("present_pin_mismatch", True), "ok": ("present_pin_ok", True)})
+
+
+class ProposedFiles(Attempt):
+    def test_ids_are_proposed_outside_the_pipeline_and_a_rerun_keeps_them(self):
+        config = self.config()
+        config.id_policy = "ledger"
+        result, reason = self.attempt(config)
+        self.assertIsNone(reason)
+        self.assertFalse(result.reconciled)
+        quarantined = result.report["sources"]["openngc"]["observed"]["counts"]["quarantined"]
+        self.assertEqual(quarantined, 4)
+        propose = self.needs("propose_assignments")
+        first = propose(self.root / "work", None)
+        keys = sorted((a["ns"], a["key"]) for a in first["assignments"])
+        self.assertEqual(keys, [("ic", "IC10"), ("ngc", "NGC869"), ("ngc", "NGC9001"), ("unknown", "MEL020")])
+        again = propose(self.root / "work", first)
+        self.assertEqual(again, first)
+        path = self.root / "assignments.json"
+        path.write_bytes(release.canonical_bytes(first))
+        config.assignments = str(path)
+        result, _ = self.attempt(config, work="assigned")
+        self.assertTrue(result.reconciled, result.report["problems"])
+        rows = [json.loads(l) for l in (result.release_dir / "core/detail.blocks").read_text().splitlines()]
+        rows += [json.loads(l) for l in (result.release_dir / "packs/openngc-deep-sky-1/detail.blocks").read_text().splitlines()]
+        assigned = {a["id"] for a in first["assignments"]}
+        self.assertTrue(assigned <= {r["id"] for r in rows})
+        self.assertFalse(any(i.startswith("1FXT") for i in {r["id"] for r in rows}))
+
+    def test_a_declaration_proposed_from_a_run_is_not_approved_until_a_person_says_so(self):
+        wrong = declared_openngc()
+        wrong["counts"]["accepted"] = 7
+        config = self.config(declared=self.declare(wrong))
+        result, _ = self.attempt(config)
+        self.assertFalse(result.reconciled)
+        proposal = self.needs("propose_declaration")(self.root / "work", "openngc")
+        self.assertEqual(proposal["status"], "proposed")
+        self.assertEqual(proposal["counts"]["accepted"], 6)
+        self.assertEqual(proposal["aliases"], 21)
+        self.assertEqual(proposal["source_release"], "v20260501")
+        proposed = self.declare(proposal, "proposed.json")
+        result, _ = self.attempt(self.config(declared=proposed), work="proposed")
+        self.assertEqual([p["code"] for p in result.report["problems"]], ["declared_not_approved"])
+        proposal["status"] = "approved"
+        result, _ = self.attempt(self.config(declared=self.declare(proposal, "approved.json")), work="approved")
+        self.assertTrue(result.reconciled, result.report["problems"])
+
+
+class TwoSources(Attempt):
+    def test_openngc_and_bright_stars_build_one_reconciled_release_with_both_sources_stamped(self):
+        ngc = self.source("openngc", self.inputs(), declared_openngc())
+        stars = self.source("hipparcos-i239", write_bright_stars(self.root / "stars", GOOD_STARS), declared_stars())
+        config = pipeline.PipelineConfig(sources=[ngc, stars], id_policy="ledger-or-fixture")
+        result, reason = self.attempt(config)
+        self.assertIsNone(reason)
+        self.assertTrue(result.reconciled, result.report["problems"])
+        manifest = release.verify_release(result.release_dir)
+        self.assertEqual([s["id"] for s in manifest["sources"]], ["openngc", "hipparcos-i239"])
+        self.assertEqual(manifest["content"], {"objects": 10, "aliases": 32, "packs": 1})
+        self.assertEqual(manifest["coverage"]["scope"], "openngc+hipparcos-i239")
+
+
+class RealSourceEvidence(unittest.TestCase):
+    """Runs only when the owner has staged the pinned OpenNGC files. Otherwise it is skipped, not passed."""
+
+    def test_the_pinned_openngc_rows_reconcile_with_the_recorded_core_probe(self):
+        import os
+        inputs = Path(os.environ.get("ASTR_D0_INPUTS") or "/tmp/astr-d0")
+        missing = [n for n in pipeline.OpenNgcAdapter.files if not (inputs / n).is_file()]
+        if missing:
+            self.skipTest(f"pinned OpenNGC input not staged: {missing} under {inputs}")
+        pins = pipeline.OpenNgcAdapter.known_pins
+        if any(release.sha256_file(inputs / n) != pin for n, pin in pins.items()):
+            self.skipTest("staged OpenNGC files do not match the recorded pins")
+        recorded = json.loads((release.ROOT / "docs/data/catalogue-core-probe.json").read_text())["counts"]
+        with tempfile.TemporaryDirectory() as temp:
+            source = pipeline.SourceInput(source="openngc", inputs_dir=str(inputs), declared_coverage=str(Path(temp) / "x"),
+                                          pins=dict(pins), run_kind="real")
+            pipe = pipeline.Pipeline(pipeline.PipelineConfig(sources=[source], id_policy="ledger-or-fixture"),
+                                     Path(temp) / "work")
+            pipe.run(stop_after="resolve")
+            records = pipeline._read_jsonl(pipe.out("resolve") / "resolved.jsonl")
+        counts = pipeline.observe(records, {}, "openngc")["counts"]
+        self.assertEqual(counts["raw_rows"], recorded["rows"])
+        self.assertEqual(counts["excluded"], recorded["nonex"])
+        self.assertEqual(sum(counts[k] for k in ("accepted", "duplicate_redirects", "quarantined")),
+                         recorded["rows"] - recorded["nonex"])
+
+
 if __name__ == "__main__":
     unittest.main()
