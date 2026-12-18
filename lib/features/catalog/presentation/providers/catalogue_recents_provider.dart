@@ -60,7 +60,16 @@ final Provider<CatalogueOwnedCache?> catalogueOwnedCacheProvider =
 /// object loses its Recents ownership the responses that list it are dropped;
 /// the installed index and the identity notes are not touched.
 final Provider<CatalogueQueryCache> catalogueQueryCacheProvider =
-    Provider<CatalogueQueryCache>((Ref ref) => CatalogueQueryCache());
+    Provider<CatalogueQueryCache>((Ref ref) {
+  final CatalogueQueryCache cache = CatalogueQueryCache();
+  final CatalogueRecentsStore? store = ref.watch(catalogueRecentsStoreProvider);
+  if (store != null) {
+    final StreamSubscription<ObjectId> subscription =
+        store.evictions.listen((ObjectId evicted) => cache.stripObject(evicted));
+    ref.onDispose(subscription.cancel);
+  }
+  return cache;
+});
 
 /// The ownership a piece of work captured when it started.
 ///

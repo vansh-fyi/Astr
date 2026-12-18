@@ -202,6 +202,27 @@ Redirects: a merged recent becomes its survivor at the later of the two visits (
 
 Note container: at most 1,000 notes by count. A new note evicts the least recently written note that no saved reference points at. When every note is protected the write is refused, nothing is evicted, and the overflow is counted, so a saved reference never loses its note to a new visit. A note and the order that lists it are written in one batch; a damaged note, a note outside the order and an order entry with no note are repaired when the box opens, and nothing else in the box is touched. Per-object bytes, calculation windows and search-response caps are separate bounds that Phase 15 sets later and are not set here.
 
+**Owned payload and query-response budgets (Phase 15, built; provisional).** What an owner keeps beyond its identity note is bounded by the numbers below. They are **unmeasured proposals**: no value was measured on a device, they are conservative starting points chosen so that Recents is not an unbounded hidden cache, and the owner locks or changes them after the device runs (Phase 12 D-07, Phase 20). They live in `CatalogueLimits` (`lib/features/catalog/domain/identity/catalogue_limits.dart`); `catalogue_limits_test.dart` fails if this table and the code drift. Every byte bound counts the total encoded UTF-8 bytes of keys and payloads of all fragments together, not each fragment.
+
+| Constant | Value | Meaning |
+| --- | --- | --- |
+| `ownedFetchedMaxBytes` | 65536 | Fetched and orbit payloads, 64 KiB per owner in total |
+| `ownedCalculationMaxBytes` | 131072 | Retained calculations, 128 KiB per owner in total |
+| `calculationMaxIntervalHours` | 48 | Longest elapsed UTC interval one retained calculation covers |
+| `calculationMaxEntries` | 4 | Retained calculations per owner; the least recently used is dropped first |
+| `queryCacheMaxEntries` | 32 | Responses the transient query cache holds |
+| `queryResponseMaxBytes` | 24576 | One cached response, 24 KiB |
+| `queryResponseTtlSeconds` | 300 | A cached response is served for five minutes |
+| `queryResponseMaxCandidates` | 50 | Metadata candidates in one cached response (the 50-result page rule) |
+
+The logical bound is therefore 40 owners x (64 + 128) KiB = 7.5 MiB of owned payloads, plus 32 x 24 KiB = 768 KiB of query responses, excluding the identity notes and Hive file overhead. Hive keeps dead values until a box compacts, so the on-disk size is not claimed from these numbers; compaction behaviour is still to be observed.
+
+Enforcement, in `CatalogueOwnedCache` and `CatalogueQueryCache` (`lib/features/catalog/data/owned_cache/catalogue_owned_cache.dart`):
+
+- An entry is at the cap and kept at exactly the cap, and quarantined from retention one byte above it. A payload that is only over because of what the owner already holds makes room by dropping the owner's least recently written fetched fragment, or least recently used calculation. An overwritten value is counted once. Quarantine returns a typed outcome and a counter; the result the caller just computed is still the caller's, and nothing already retained, no other owner, no ledger and no identity note changes.
+- A calculation is matched by exact key: model, source solution, observer latitude, longitude and elevation, observing context and UTC interval. A changed observer, solution or release is a different key and never reuses an older value. Retention decides nothing about scientific validity.
+- A query response is keyed by source, release, mode, object family, alias namespace, normalised term and cursor. An incomplete, truncated or failed answer is never stored, so it cannot later read as a successful empty result; an answer for a past request generation (the source or index version changed since the request began) is refused instead of overwriting. When an object is evicted, the responses that list it are dropped; the installed index and the identity notes are not touched.
+
 ## 8. Offline and pack lifecycle
 
 **Owner decision:** offline mode shows Popular and cached Recents, uses only valid inputs for calculations, and clearly marks unavailable online search or weather. Weather has a separate five-day cache for the selected location and up to two most recently visited distinct other locations (today ±2 local calendar days in each location’s timezone), refreshed on app open/resume and every 30 minutes in the foreground. Preserve the last successful data on failure and display its update time. The detailed refresh, rollover and coverage contract is recorded under R3/R4 in [next steps](next-steps.md); object eviction must not delete shared weather. The two extra locations stop being cached/refreshed after six elapsed days without a visit, and their weather payloads are removed on the next eligibility check. A visit means selecting/opening a location; automatic refresh does not renew it. Keep at most three distinct location caches, evict displaced extras, and preserve saved location metadata. Other saved locations are not prefetched or refreshed.

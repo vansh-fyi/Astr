@@ -1061,10 +1061,11 @@ void main() {
           RetainOutcome.retained);
       expect(owned.readFetched(ticket, orbit), isNotNull);
 
-      // One more byte than fits: the older fragment (orbit) is pruned.
+      // Another fragment than fits (40 + 24 + 8 KiB): the least recently
+      // written one (orbit, since detail was just rewritten) is pruned, no more.
       expect(
           await owned.putFetched(
-              ticket, elements, payloadFor(elements.wire, 24 * kib + 1)),
+              ticket, elements, payloadFor(elements.wire, 8 * kib)),
           RetainOutcome.retained);
       expect(owned.readFetched(ticket, orbit), isNull);
       expect(owned.readFetched(ticket, detail), isNotNull);

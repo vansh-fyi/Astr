@@ -1,8 +1,10 @@
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
 import 'package:hive_ce/hive.dart';
 
+import '../../domain/identity/catalogue_limits.dart';
 import '../../domain/identity/object_id.dart';
 import 'catalogue_recents_store.dart';
 
@@ -100,8 +102,14 @@ final class FetchedPayloadKey extends Equatable {
 /// interval. A changed observer, solution or release is a different key, so
 /// scientific validity is decided by the caller and never by retention.
 final class CalculationKey extends Equatable {
-  const CalculationKey._(this.model, this.solution, this.latitude,
-      this.longitude, this.elevationMeters, this.context, this.startUtc,
+  const CalculationKey._(
+      this.model,
+      this.solution,
+      this.latitude,
+      this.longitude,
+      this.elevationMeters,
+      this.context,
+      this.startUtc,
       this.endUtc);
 
   /// The key, or null when a text part is empty or contains `|` or a control
@@ -190,6 +198,10 @@ final class _Entry {
   final int stamp;
   final String data;
 
+  /// The encoded bytes this entry counts against its owner's budget: its key
+  /// and its payload.
+  int get bytes => utf8.encode(key).length + utf8.encode(data).length;
+
   _Entry touched(int value) =>
       _Entry(key: key, slot: slot, stamp: value, data: data);
 }
@@ -271,6 +283,11 @@ final class _OwnerRecord {
 
 /// Retained fetched, orbit and calculated payloads, owned by Recents.
 ///
+/// What it keeps is bounded per owner (see [CatalogueLimits], provisional and
+/// unmeasured): a total of encoded bytes, a number of calculation entries and a
+/// calculation interval. A payload that is over a bound is quarantined from
+/// retention and the caller's own result is unaffected.
+///
 /// Nothing here is stored for an object that is not one of the newest 40
 /// distinct opened objects. A payload lives under the object's canonical ID and
 /// the ownership generation the Recents ledger gave it, in one of two disposable
@@ -313,9 +330,16 @@ final class CatalogueOwnedCache {
       token != null && _store.isCurrent(token) ? token : null;
 
   /// Retains a fetched or orbit payload under [ticket].
+  ///
+  /// An owner keeps at most [CatalogueLimits.ownedFetchedMaxBytes] of keys and
+  /// payloads together. A payload that would go over it makes room by dropping
+  /// the least recently written fragments of the same owner; one that is over
+  /// the budget on its own is quarantined ([RetainOutcome.tooLarge]) and nothing
+  /// already retained changes.
   Future<RetainOutcome> putFetched(
           OwnershipToken ticket, FetchedPayloadKey key, String data) =>
-      _put(_fetched, ticket, key.wire, key.slot, data);
+      _put(_fetched, ticket, key.wire, key.slot, data,
+          maxBytes: CatalogueLimits.ownedFetchedMaxBytes);
 
   /// The fetched payload stored for exactly [key], or null when the ticket was
   /// revoked or nothing matching is stored.
@@ -324,6 +348,13 @@ final class CatalogueOwnedCache {
 
   /// Retains a calculated payload under [ticket].
   ///
+  /// An owner keeps at most [CatalogueLimits.calculationMaxEntries] calculations
+  /// and [CatalogueLimits.ownedCalculationMaxBytes] of keys and payloads
+  /// together, dropping the least recently used first. A calculation over
+  /// [CatalogueLimits.calculationMaxIntervalHours] of elapsed time, or one that
+  /// is over the byte budget on its own, is quarantined and nothing already
+  /// retained changes.
+  ///
   /// [inputsCurrent] is asked inside the serialized commit and must say whether
   /// the observer, solution and release the work read are still the current
   /// ones. It throwing counts as no.
@@ -331,21 +362,55 @@ final class CatalogueOwnedCache {
           OwnershipToken ticket, CalculationKey key, String data,
           {bool Function()? inputsCurrent}) =>
       _put(_calculations, ticket, key.wire, key.wire, data,
+          maxBytes: CatalogueLimits.ownedCalculationMaxBytes,
+          maxEntries: CatalogueLimits.calculationMaxEntries,
+          interval: key.interval,
           inputsCurrent: inputsCurrent);
 
-  /// The calculation stored for exactly [key], or null.
-  Future<String?> readCalculation(OwnershipToken ticket, CalculationKey key) =>
-      Future<String?>.value(_read(_calculations, ticket, key.wire)?.data);
+  /// The calculation stored for exactly [key], or null. A hit makes it the
+  /// most recently used of its owner's calculations.
+  Future<String?> readCalculation(
+      OwnershipToken ticket, CalculationKey key) async {
+    if (!_store.isCurrent(ticket)) return null;
+    try {
+      return await _store.runOwned<String?>(ticket, () async {
+        final String owner = CatalogueRecentsStore.payloadKeyFor(ticket);
+        final _OwnerRecord record =
+            _OwnerRecord.decode(_calculations.get(owner));
+        final _Entry? entry = record.find(key.wire);
+        if (entry == null) return null;
+        if (record.entries.any((_Entry other) => other.stamp > entry.stamp)) {
+          final List<_Entry> entries = <_Entry>[
+            for (final _Entry other in record.entries)
+              if (other.key == entry.key) entry.touched(record.next) else other,
+          ];
+          try {
+            await _calculations.put(
+                owner, _OwnerRecord(entries, record.next + 1).encode());
+          } on Object {
+            // The value is still good; only its place in the order is not kept.
+          }
+        }
+        return entry.data;
+      });
+    } on Object {
+      return null;
+    }
+  }
 
   _Entry? _read(Box<String> box, OwnershipToken ticket, String key) {
     if (!_store.isCurrent(ticket)) return null;
-    return _OwnerRecord.decode(box.get(CatalogueRecentsStore.payloadKeyFor(ticket)))
+    return _OwnerRecord.decode(
+            box.get(CatalogueRecentsStore.payloadKeyFor(ticket)))
         .find(key);
   }
 
-  Future<RetainOutcome> _put(Box<String> box, OwnershipToken ticket,
-      String key, String slot, String data,
-      {bool Function()? inputsCurrent}) async {
+  Future<RetainOutcome> _put(Box<String> box, OwnershipToken ticket, String key,
+      String slot, String data,
+      {required int maxBytes,
+      int? maxEntries,
+      Duration? interval,
+      bool Function()? inputsCurrent}) async {
     try {
       final RetainOutcome? outcome =
           await _store.runOwned<RetainOutcome>(ticket, () async {
@@ -358,13 +423,34 @@ final class CatalogueOwnedCache {
           }
           if (!current) return RetainOutcome.inputsChanged;
         }
+        if (interval != null &&
+            interval >
+                const Duration(
+                    hours: CatalogueLimits.calculationMaxIntervalHours)) {
+          _quarantined++;
+          return RetainOutcome.intervalTooLong;
+        }
         final String owner = CatalogueRecentsStore.payloadKeyFor(ticket);
         final _OwnerRecord before = _OwnerRecord.decode(box.get(owner));
+        final _Entry added =
+            _Entry(key: key, slot: slot, stamp: before.next, data: data);
+        if (added.bytes > maxBytes) {
+          _quarantined++;
+          return RetainOutcome.tooLarge;
+        }
+        // An overwritten value is replaced, so it is counted once.
         final List<_Entry> entries = <_Entry>[
           for (final _Entry entry in before.entries)
             if (entry.slot != slot) entry,
-          _Entry(key: key, slot: slot, stamp: before.next, data: data),
-        ];
+        ]..sort((_Entry a, _Entry b) => a.stamp.compareTo(b.stamp));
+        int total = added.bytes +
+            entries.fold<int>(0, (int a, _Entry e) => a + e.bytes);
+        while (entries.isNotEmpty &&
+            (total > maxBytes ||
+                (maxEntries != null && entries.length + 1 > maxEntries))) {
+          total -= entries.removeAt(0).bytes;
+        }
+        entries.add(added);
         try {
           await box.put(owner, _OwnerRecord(entries, before.next + 1).encode());
         } on Object {
@@ -423,8 +509,8 @@ final class QueryCacheKey extends Equatable {
     for (final String? part in <String?>[family, namespace, cursor]) {
       if (part != null && part.isNotEmpty && !_isPart(part)) return null;
     }
-    return QueryCacheKey._(source, release, mode, family ?? '',
-        namespace ?? '', term, cursor ?? '');
+    return QueryCacheKey._(source, release, mode, family ?? '', namespace ?? '',
+        term, cursor ?? '');
   }
 
   final String source;
@@ -483,36 +569,95 @@ final class QueryResponse extends Equatable {
 ///
 /// It is transient and disposable: nothing is persisted, and it never holds
 /// the index itself, only the metadata of the candidates one query returned.
+/// It keeps at most [CatalogueLimits.queryCacheMaxEntries] responses of at most
+/// [CatalogueLimits.queryResponseMaxBytes] bytes and
+/// [CatalogueLimits.queryResponseMaxCandidates] candidates each, serves one for
+/// [CatalogueLimits.queryResponseTtlSeconds] seconds, and drops the least
+/// recently used first. A response that was incomplete, truncated or a failure
+/// is never kept, so it cannot later read as a successful miss.
+///
+/// A request captures [begin]'s generation before it starts. A change of source
+/// or release, or [clear], starts a new generation, so an answer that was still
+/// on its way for the old one is refused instead of overwriting the current one.
 final class CatalogueQueryCache {
   CatalogueQueryCache({DateTime Function()? now}) : _now = now ?? DateTime.now;
 
-  // ignore: unused_field
   final DateTime Function() _now;
+  final LinkedHashMap<QueryCacheKey, (QueryResponse, DateTime)> _entries =
+      LinkedHashMap<QueryCacheKey, (QueryResponse, DateTime)>();
+  int _generation = 1;
+  String? _source;
+  String? _release;
 
   /// The current request generation.
-  int get generation => 0;
+  int get generation => _generation;
 
   /// How many responses are held.
-  int get length => 0;
+  int get length => _entries.length;
 
   /// The generation to capture when a request starts.
-  int begin() => generation;
+  int begin() => _generation;
 
   /// Caches [response] for [key] if [requestGeneration] is still current.
   QueryCacheOutcome put(
-          int requestGeneration, QueryCacheKey key, QueryResponse response) =>
-      QueryCacheOutcome.notCacheable;
+      int requestGeneration, QueryCacheKey key, QueryResponse response) {
+    if (requestGeneration != _generation)
+      return QueryCacheOutcome.staleGeneration;
+    if (!response.cacheable) return QueryCacheOutcome.notCacheable;
+    if (response.candidates.length >
+        CatalogueLimits.queryResponseMaxCandidates) {
+      return QueryCacheOutcome.tooManyCandidates;
+    }
+    if (response.encodedBytes > CatalogueLimits.queryResponseMaxBytes) {
+      return QueryCacheOutcome.tooLarge;
+    }
+    _entries.remove(key);
+    _entries[key] = (response, _now());
+    while (_entries.length > CatalogueLimits.queryCacheMaxEntries) {
+      _entries.remove(_entries.keys.first);
+    }
+    return QueryCacheOutcome.stored;
+  }
 
-  /// The cached response for [key], or null.
-  QueryResponse? get(QueryCacheKey key) => null;
+  /// The cached response for [key], or null. A hit is a use; an expired
+  /// response is dropped and not served.
+  QueryResponse? get(QueryCacheKey key) {
+    final (QueryResponse, DateTime)? held = _entries.remove(key);
+    if (held == null) return null;
+    final Duration age = _now().difference(held.$2);
+    if (age >=
+        const Duration(seconds: CatalogueLimits.queryResponseTtlSeconds)) {
+      return null;
+    }
+    _entries[key] = held;
+    return held.$1;
+  }
 
   /// Drops everything when the source or release differs from the last one
-  /// seen, and starts a new generation.
-  void setVersion(String source, String release) {}
+  /// seen, and starts a new generation. The same version changes nothing.
+  void setVersion(String source, String release) {
+    if (source == _source && release == _release) return;
+    _source = source;
+    _release = release;
+    clear();
+  }
 
   /// Drops everything and starts a new generation.
-  void clear() {}
+  void clear() {
+    _entries.clear();
+    _generation++;
+  }
 
-  /// Removes every cached response that lists [id]; returns how many.
-  int stripObject(ObjectId id) => 0;
+  /// Removes every cached response that lists [id]; returns how many. The
+  /// installed index and the identity notes are not touched.
+  int stripObject(ObjectId id) {
+    final List<QueryCacheKey> stale = <QueryCacheKey>[
+      for (final MapEntry<QueryCacheKey, (QueryResponse, DateTime)> entry
+          in _entries.entries)
+        if (entry.value.$1.candidates.any((QueryCandidate c) => c.id == id))
+          entry.key,
+    ];
+    stale.forEach(_entries.remove);
+    return stale.length;
+  }
 }
