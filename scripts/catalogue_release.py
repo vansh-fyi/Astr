@@ -13,6 +13,9 @@ Commands (run with --help):
   publish-local   copy a verified release into a local fake bucket, then switch its pointer
   verify          check every inventory hash, length and block of a release directory
   run             run the restartable source pipeline from a JSON config into a work directory
+  sources         report, per matrix source, rights eligibility, local presence, terms and owner adoption
+  declare         write what a finished run observed as a declared-coverage proposal (never approved)
+  propose-ids     mint stable IDs for objects the ledger lacks into a file outside the repository
 
 Standard library only; reads no secrets and makes no network request.
 """
@@ -676,6 +679,15 @@ def main(argv=None):
     run.add_argument("--work", required=True, help="work directory holding the checkpoints; rerun it to resume")
     run.add_argument("--stop-after", choices=["fetch", "validate", "normalise", "resolve", "build", "reconcile"],
                      help="stop once this stage is sealed, as an interrupted run would")
+    sources = commands.add_parser("sources", help="report matrix eligibility, presence, terms and adoption")
+    sources.add_argument("--inputs", required=True, help="directory the owner staged the input files in")
+    declare = commands.add_parser("declare", help="write a declared-coverage proposal from a finished run")
+    declare.add_argument("--work", required=True)
+    declare.add_argument("--source", required=True)
+    declare.add_argument("--out", required=True, help="a new file; an existing file is never overwritten")
+    ids = commands.add_parser("propose-ids", help="mint IDs for objects the ledger lacks (idempotent)")
+    ids.add_argument("--work", required=True, help="a work directory whose normalise stage is sealed")
+    ids.add_argument("--out", required=True, help="a file outside the repository; an existing one is extended")
     args = parser.parse_args(argv)
     try:
         if args.command == "build-fixture":
@@ -690,6 +702,27 @@ def main(argv=None):
             if args.stop_after is None and not result.reconciled:
                 print("refused: the release did not reconcile with its declared coverage", file=sys.stderr)
                 return 1
+        elif args.command == "sources":
+            import catalogue_release_pipeline as pipeline
+            print(json.dumps(pipeline.eligibility_report(args.inputs), indent=2, sort_keys=True))
+        elif args.command == "declare":
+            import catalogue_release_pipeline as pipeline
+            out = Path(args.out)
+            if out.exists():
+                raise ReleaseError("output_exists", str(out))
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(canonical_bytes(pipeline.propose_declaration(args.work, args.source)))
+            print(f"wrote {out}: status proposed; a person must review it and set status to approved")
+        elif args.command == "propose-ids":
+            import catalogue_id_ledger
+            import catalogue_release_pipeline as pipeline
+            out = Path(args.out)
+            if not catalogue_id_ledger.outside_repository(out):
+                raise ReleaseError("inside_repository", f"{out}: proposed ids stay outside the repository")
+            existing = json.loads(out.read_text(encoding="utf-8")) if out.exists() else None
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(canonical_bytes(pipeline.propose_assignments(args.work, existing)))
+            print(f"wrote {out}")
         else:
             verify_release(args.release)
             print("ok")

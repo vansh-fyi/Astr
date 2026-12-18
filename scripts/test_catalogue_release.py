@@ -780,7 +780,7 @@ class RowValidation(Attempt):
             openngc_row("NGC0200", "G", "10:00:00.00", "+10:00:00.0", identifiers="PGC 1234"),
             openngc_row("NGC0201", "G", "10:10:00.00", "+10:00:00.0", identifiers="PGC 1234"),
             openngc_row("NGC0202", "G", "10:20:00.00", "+10:00:00.0", common="Twin Name"),
-            openngc_row("NGC0203", "Dup", ngc="200"),
+            openngc_row("NGC0203", "Dup", ngc="0200"),
             openngc_row("NGC0204", "G", "10:30:00.00", "+10:00:00.0", common="Twin Name"),
         ]
         quarantined = {"openngc:NGC0200@NGC.csv:2": "alias_collision:pgc:PGC1234",
@@ -788,7 +788,7 @@ class RowValidation(Attempt):
                        "openngc:NGC0203@NGC.csv:5": "redirect_target_unavailable"}
         declared = declared_doc("openngc", "v20260501",
                                 {"raw_rows": 5, "accepted": 2, "duplicate_redirects": 0, "excluded": 0,
-                                 "quarantined": 3}, 6, ["openngc:NGC0202", "openngc:NGC0204"], quarantined=quarantined)
+                                 "quarantined": 3}, 4, ["openngc:NGC0202", "openngc:NGC0204"], quarantined=quarantined)
         result, reason = self.attempt(self.ngc_config(rows, declared))
         self.assertIsNone(reason)
         self.assertEqual(result.report["problems"], [])
@@ -972,11 +972,23 @@ class SourceEligibility(Attempt):
     def test_a_real_run_with_approved_pins_marks_the_source_cleared_and_not_a_fixture(self):
         inputs = self.inputs()
         pins = {n: release.sha256_file(inputs / n) for n in ("NGC.csv", "addendum.csv")}
+        config = self.real_config(pins=pins)
+        config.id_policy = "ledger"
+        with mock.patch.object(pipeline.OpenNgcAdapter, "known_pins", pins):
+            result, reason = self.attempt(config)
+        self.assertIsNone(reason)
+        self.assertFalse(result.reconciled)  # four objects have no ledger id and are quarantined, so it stops
+        source = release.verify_release(self.root / "work/checkpoints/build/out/release")["sources"][0]
+        self.assertEqual((source["cleared"], source["fixture"], source["dry_run"]), (True, False, False))
+
+    def test_a_release_holding_fixture_ids_is_never_marked_cleared_even_from_a_real_run(self):
+        inputs = self.inputs()
+        pins = {n: release.sha256_file(inputs / n) for n in ("NGC.csv", "addendum.csv")}
         with mock.patch.object(pipeline.OpenNgcAdapter, "known_pins", pins):
             result, reason = self.attempt(self.real_config(pins=pins))
         self.assertIsNone(reason)
-        source = release.verify_release(result.release_dir)["sources"][0]
-        self.assertEqual((source["cleared"], source["fixture"], source["dry_run"]), (True, False, False))
+        source = release.verify_release(self.root / "work/checkpoints/build/out/release")["sources"][0]
+        self.assertEqual((source["cleared"], source["fixture"]), (False, True))
 
     def test_a_real_run_of_a_source_the_matrix_does_not_clear_is_refused(self):
         inputs = self.inputs()
@@ -1028,7 +1040,7 @@ class ProposedFiles(Attempt):
         self.assertIsNone(reason)
         self.assertFalse(result.reconciled)
         quarantined = result.report["sources"]["openngc"]["observed"]["counts"]["quarantined"]
-        self.assertEqual(quarantined, 4)
+        self.assertEqual(quarantined, 5)  # four unminted objects and the Dup row that pointed at one of them
         propose = self.needs("propose_assignments")
         first = propose(self.root / "work", None)
         keys = sorted((a["ns"], a["key"]) for a in first["assignments"])
@@ -1077,6 +1089,39 @@ class TwoSources(Attempt):
         self.assertEqual([s["id"] for s in manifest["sources"]], ["openngc", "hipparcos-i239"])
         self.assertEqual(manifest["content"], {"objects": 10, "aliases": 32, "packs": 1})
         self.assertEqual(manifest["coverage"]["scope"], "openngc+hipparcos-i239")
+
+
+class ProposalCommands(PipelineCase):
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, check=False)
+
+    def test_sources_declare_and_propose_ids_through_the_command_line(self):
+        listed = self.run_cli("sources", "--inputs", str(self.root / "nothing-staged"))
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        by_id = {row["id"]: row for row in json.loads(listed.stdout)}
+        self.assertEqual(by_id["openngc"]["local_presence"]["state"], "absent")
+        self.run_pipeline()
+        proposal = self.root / "proposal.json"
+        made = self.run_cli("declare", "--work", str(self.root / "work"), "--source", "openngc", "--out", str(proposal))
+        self.assertEqual(made.returncode, 0, made.stderr)
+        self.assertEqual(json.loads(proposal.read_text())["status"], "proposed")
+        again = self.run_cli("declare", "--work", str(self.root / "work"), "--source", "openngc", "--out", str(proposal))
+        self.assertEqual(again.returncode, 1)
+        self.assertIn("output_exists", again.stderr)
+        assignments = self.root / "ids.json"
+        minted = self.run_cli("propose-ids", "--work", str(self.root / "work"), "--out", str(assignments))
+        self.assertEqual(minted.returncode, 0, minted.stderr)
+        first = assignments.read_bytes()
+        self.assertEqual(self.run_cli("propose-ids", "--work", str(self.root / "work"), "--out", str(assignments)).returncode, 0)
+        self.assertEqual(assignments.read_bytes(), first)
+
+    def test_proposed_ids_are_refused_inside_the_repository(self):
+        self.run_pipeline()
+        inside = release.ROOT / ".catalogue-scratch-test-ids.json"
+        result = self.run_cli("propose-ids", "--work", str(self.root / "work"), "--out", str(inside))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("inside_repository", result.stderr)
+        self.assertFalse(inside.exists())
 
 
 class RealSourceEvidence(unittest.TestCase):
