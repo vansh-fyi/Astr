@@ -12,6 +12,7 @@ Commands (run with --help):
   build-fixture   write the synthetic fixture release to --out and print a JSON summary
   publish-local   copy a verified release into a local fake bucket, then switch its pointer
   verify          check every inventory hash, length and block of a release directory
+  run             run the restartable source pipeline from a JSON config into a work directory
 
 Standard library only; reads no secrets and makes no network request.
 """
@@ -462,9 +463,22 @@ def _inventory_entry(role, path, data, pack=None):
     return entry
 
 
-def build_release(out_dir, objects, release_id=DEFAULT_RELEASE_ID, created_at=DEFAULT_CREATED_AT):
-    """Write one immutable release directory for `objects` and return its manifest dict."""
+FIXTURE_SOURCES = [{"id": FIXTURE_SOURCE_ID, "release": "fixture-1", "cleared": False, "fixture": True,
+                    "dry_run": False, "licence": "none: synthetic data written by the test builder",
+                    "attribution": "Astr test fixture"}]
+FIXTURE_GAPS = ["synthetic fixture: not a catalogue and never complete"]
+
+
+def build_release(out_dir, objects, release_id=DEFAULT_RELEASE_ID, created_at=DEFAULT_CREATED_AT, *,
+                  sources=None, scope="fixture", known_gaps=None, rows_per_block=None):
+    """Write one immutable release directory for `objects` and return its manifest dict.
+
+    The defaults describe the synthetic fixture. The source pipeline passes its own `sources`,
+    `scope`, `known_gaps` and block sizes; a release is never marked complete or publishable here.
+    """
     out_dir = Path(out_dir)
+    detail_rows = (rows_per_block or {}).get("detail", DETAIL_ROWS_PER_BLOCK)
+    alias_rows_per_block = (rows_per_block or {}).get("alias", ALIAS_ROWS_PER_BLOCK)
     if not RELEASE_ID_RE.fullmatch(release_id):
         raise ReleaseError("bad_release_id", release_id)
     ordered = sorted(objects, key=lambda o: utf8_key(o["id"]))
@@ -492,12 +506,12 @@ def build_release(out_dir, objects, release_id=DEFAULT_RELEASE_ID, created_at=DE
         inventory.append(_inventory_entry(blocks_role, f"{base}.blocks", data, pack))
         inventory.append(_inventory_entry(fences_role, f"{base}.fences.json", fences, pack))
 
-    emit("detail", "core_detail_blocks", "core_detail_fences", "core/detail", core_rows, DETAIL_ROWS_PER_BLOCK)
-    emit("alias", "alias_blocks", "alias_fences", "index/alias", alias_keyed, ALIAS_ROWS_PER_BLOCK)
+    emit("detail", "core_detail_blocks", "core_detail_fences", "core/detail", core_rows, detail_rows)
+    emit("alias", "alias_blocks", "alias_fences", "index/alias", alias_keyed, alias_rows_per_block)
     packs = []
     for pack_id in sorted(pack_rows):
         emit("detail", "pack_detail_blocks", "pack_detail_fences", f"packs/{pack_id}/detail",
-             pack_rows[pack_id], DETAIL_ROWS_PER_BLOCK, pack_id)
+             pack_rows[pack_id], detail_rows, pack_id)
         files = [e for e in inventory if e.get("pack") == pack_id]
         packs.append({"pack_id": pack_id, "optional": True, "requires": ["core"],
                       "objects": len(pack_rows[pack_id]),
@@ -516,19 +530,17 @@ def build_release(out_dir, objects, release_id=DEFAULT_RELEASE_ID, created_at=DE
         "created_at": created_at,
         "content": {"objects": len(ordered), "aliases": len(alias_rows), "packs": len(packs)},
         "coverage": {
-            "scope": "fixture", "complete": False, "objects": len(ordered),
+            "scope": scope, "complete": False, "objects": len(ordered),
             "aliases": len(alias_rows),
             "with_detail_in_core": sum(1 for o in ordered if o["pack"] is None),
             "packs": [{"pack_id": p["pack_id"], "objects": p["objects"]} for p in packs],
-            "known_gaps": ["synthetic fixture: not a catalogue and never complete"],
+            "known_gaps": list(FIXTURE_GAPS if known_gaps is None else known_gaps),
         },
         "sizes": {"stored_bytes": sum(e["length"] for e in inventory),
                   "installed_bytes": sum(e["installed_length"] for e in inventory)},
         "inventory": inventory,
         "packs": packs,
-        "sources": [{"id": FIXTURE_SOURCE_ID, "release": "fixture-1", "cleared": False, "fixture": True,
-                     "dry_run": False, "licence": "none: synthetic data written by the test builder",
-                     "attribution": "Astr test fixture"}],
+        "sources": [dict(source) for source in (FIXTURE_SOURCES if sources is None else sources)],
         "publishable": False,
     }
     reason = validate_manifest(manifest)
@@ -659,6 +671,11 @@ def main(argv=None):
     publish.add_argument("--create-fake-bucket", action="store_true")
     check = commands.add_parser("verify", help="verify a release directory")
     check.add_argument("--release", required=True)
+    run = commands.add_parser("run", help="run the restartable source pipeline (docs/catalogue-build-reproduction.md)")
+    run.add_argument("--config", required=True, help="JSON pipeline config (see the reproduction document)")
+    run.add_argument("--work", required=True, help="work directory holding the checkpoints; rerun it to resume")
+    run.add_argument("--stop-after", choices=["fetch", "validate", "normalise", "resolve", "build", "reconcile"],
+                     help="stop once this stage is sealed, as an interrupted run would")
     args = parser.parse_args(argv)
     try:
         if args.command == "build-fixture":
@@ -666,6 +683,13 @@ def main(argv=None):
             print(json.dumps(summary(args.out), indent=2, sort_keys=True))
         elif args.command == "publish-local":
             print(json.dumps(publish_local(args.release, args.bucket, args.create_fake_bucket), sort_keys=True))
+        elif args.command == "run":
+            import catalogue_release_pipeline as pipeline
+            result, document = pipeline.run_command(args.config, args.work, args.stop_after)
+            print(json.dumps(document, indent=2, sort_keys=True))
+            if args.stop_after is None and not result.reconciled:
+                print("refused: the release did not reconcile with its declared coverage", file=sys.stderr)
+                return 1
         else:
             verify_release(args.release)
             print("ok")

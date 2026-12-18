@@ -9,15 +9,18 @@ Run: python3 -m unittest scripts/test_catalogue_release.py
 """
 
 import copy
+import csv
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import catalogue_release as release  # noqa: E402
+import catalogue_release_pipeline as pipeline  # noqa: E402
 
 SCRIPT = Path(release.__file__)
 VECTORS = json.loads((release.ROOT / "docs/data/catalogue-release-vectors.json").read_text(encoding="utf-8"))
@@ -313,6 +316,307 @@ class SharedVectors(unittest.TestCase):
         names = [case["name"] for case in VECTORS["manifests"]]
         self.assertEqual(len(names), len(set(names)))
         self.assertGreaterEqual(len([c for c in VECTORS["manifests"] if c["reason"]]), 40)
+
+
+# ----------------------------------------------------------------------------- source pipeline
+
+OPENNGC_HEADER = ["Name", "Type", "RA", "Dec", "Const", "MajAx", "MinAx", "PosAng", "B-Mag", "V-Mag", "J-Mag", "H-Mag",
+                  "K-Mag", "SurfBr", "Hubble", "Pax", "Pm-RA", "Pm-Dec", "RadVel", "Redshift", "Cstar U-Mag",
+                  "Cstar B-Mag", "Cstar V-Mag", "M", "NGC", "IC", "Cstar Names", "Identifiers", "Common names",
+                  "NED notes", "OpenNGC notes", "Sources"]
+
+
+def openngc_row(name, kind, ra="", dec="", const="", vmag="", m="", ngc="", ic="", identifiers="", common=""):
+    row = dict.fromkeys(OPENNGC_HEADER, "")
+    row.update({"Name": name, "Type": kind, "RA": ra, "Dec": dec, "Const": const, "V-Mag": vmag, "M": m, "NGC": ngc,
+                "IC": ic, "Identifiers": identifiers, "Common names": common})
+    return row
+
+
+# Synthetic rows in the real OpenNGC shape. Dup rows point at their target through the NGC or M column.
+NGC_ROWS = [
+    openngc_row("NGC0224", "G", "00:42:44.35", "+41:16:08.6", "And", "3.44", m="031",
+                identifiers="PGC 002557,UGC 00454", common="Andromeda Galaxy"),
+    openngc_row("NGC1976", "HII", "05:35:17.30", "-05:23:28.0", "Ori", "4.0", m="042", common="Orion Nebula"),
+    openngc_row("NGC0869", "OCl", "02:19:00.00", "+57:08:00.0", "Per", "3.7"),
+    openngc_row("NGC9001", "G", "12:00:00.00", "+10:00:00.0", "Vir", "12.1", identifiers="PGC 0099001"),
+    openngc_row("IC0010", "G", "00:20:17.34", "+59:18:13.6", "Cas", "11.8"),
+    openngc_row("NGC9002", "Dup", ngc="9001"),
+    openngc_row("NGC9003", "Dup", m="042"),
+    openngc_row("NGC9004", "NonEx"),
+]
+ADDENDUM_ROWS = [openngc_row("Mel020", "OCl", "03:24:00.00", "+49:52:00.0", "Per", "1.2", common="Alpha Persei Cluster")]
+OBJECT_KEYS = ["openngc:IC0010", "openngc:Mel020", "openngc:NGC0224", "openngc:NGC0869", "openngc:NGC1976",
+               "openngc:NGC9001"]
+
+
+def write_openngc(directory, ngc_rows=None, addendum_rows=None):
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    for name, rows in (("NGC.csv", NGC_ROWS if ngc_rows is None else ngc_rows),
+                       ("addendum.csv", ADDENDUM_ROWS if addendum_rows is None else addendum_rows)):
+        with (directory / name).open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(stream, fieldnames=OPENNGC_HEADER, delimiter=";")
+            writer.writeheader()
+            writer.writerows(rows)
+
+
+def declared_openngc():
+    """Hand-written, not derived from a run: nine rows, six objects, two Dup redirects, one NonEx."""
+    return {
+        "format": pipeline.DECLARED_FORMAT, "schema_version": 1, "status": "approved", "source": "openngc",
+        "source_release": "v20260501",
+        "counts": {"raw_rows": 9, "accepted": 6, "duplicate_redirects": 2, "excluded": 1, "quarantined": 0},
+        "aliases": 21,
+        "membership": {
+            "accepted": list(OBJECT_KEYS),
+            "duplicate_redirects": {"openngc:NGC9002": "openngc:NGC9001", "openngc:NGC9003": "openngc:NGC1976"},
+            "excluded": {"openngc:NGC9004": "nonexistent_in_source"},
+            "quarantined": {},
+        },
+    }
+
+
+class Interrupted(Exception):
+    """Raised from a pipeline event hook to stand in for a killed process."""
+
+
+class PipelineCase(TempCase):
+    def inputs(self, name="inputs", **kwargs):
+        write_openngc(self.root / name, **kwargs)
+        return self.root / name
+
+    def declare(self, document=None, name="declared.json"):
+        path = self.root / name
+        path.write_bytes(release.canonical_bytes(declared_openngc() if document is None else document))
+        return path
+
+    def config(self, inputs=None, declared=None, **kwargs):
+        source = pipeline.SourceInput(source="openngc", inputs_dir=str(inputs or self.inputs()),
+                                      declared_coverage=str(declared or self.declare()),
+                                      **kwargs.pop("source_kwargs", {}))
+        return pipeline.PipelineConfig(sources=[source], id_policy="ledger-or-fixture", **kwargs)
+
+    def run_pipeline(self, work="work", config=None, hook=None, **kwargs):
+        return pipeline.Pipeline(config or self.config(), self.root / work, on_event=hook).run(**kwargs)
+
+    def outputs(self, result, work="work"):
+        """Every byte a consumer could see: the release tree and the reconciliation report."""
+        report = (self.root / work / "checkpoints/reconcile/out/reconciliation.json").read_bytes()
+        return pipeline._hash_tree(result.release_dir), report
+
+
+class SourcePipeline(PipelineCase):
+    def test_a_clean_run_builds_a_release_that_reconciles_with_its_declared_coverage(self):
+        result = self.run_pipeline()
+        self.assertTrue(result.reconciled, result.report["problems"])
+        self.assertEqual(result.actions, {stage: "built" for stage in pipeline.STAGES})
+        manifest = release.verify_release(result.release_dir)
+        self.assertEqual(manifest["content"], {"objects": 6, "aliases": 21, "packs": 1})
+        self.assertEqual([p["pack_id"] for p in manifest["packs"]], ["openngc-deep-sky-1"])
+        self.assertEqual([p["objects"] for p in manifest["packs"]], [4])
+        self.assertFalse(manifest["coverage"]["complete"])
+        self.assertFalse(manifest["publishable"])
+        source = manifest["sources"][0]
+        self.assertEqual((source["id"], source["fixture"], source["cleared"]), ("openngc", True, False))
+        counts = result.report["sources"]["openngc"]["observed"]["counts"]
+        self.assertEqual(counts, {"raw_rows": 9, "accepted": 6, "duplicate_redirects": 2, "excluded": 1, "quarantined": 0})
+
+    def test_identities_follow_the_ledger_and_the_rest_take_deterministic_fixture_ids(self):
+        result = self.run_pipeline()
+        ledger_ids, names, _ = pipeline.load_ledger(release.LEDGER_PATH)
+        rows = {}
+        for line in (result.release_dir / "core/detail.blocks").read_text(encoding="utf-8").splitlines():
+            record = json.loads(line)
+            rows[record["id"]] = record
+        andromeda = ledger_ids[("ngc", "NGC224")]
+        self.assertEqual(rows[andromeda]["name"], names[andromeda])
+        fixtures = [i for i in rows if i.startswith("1FXT")]
+        self.assertEqual(len(fixtures), 4)
+        self.assertEqual(len(rows), 6)
+        self.assertEqual(rows[ledger_ids[("ngc", "NGC1976")]]["pack"], None)
+        again = self.run_pipeline("second")
+        self.assertEqual(sorted(i for i in json.loads(json.dumps(
+            [json.loads(l)["id"] for l in (again.release_dir / "core/detail.blocks").read_text().splitlines()]))), sorted(rows))
+
+    def test_a_duplicate_row_becomes_an_alias_of_its_target_and_a_nonexistent_row_leaves_no_trace(self):
+        result = self.run_pipeline()
+        aliases = [json.loads(l) for l in (result.release_dir / "index/alias.blocks").read_text().splitlines()]
+        keys = {(a["ns"], a["key"]) for a in aliases}
+        self.assertIn(("name", "ngc 9003"), keys)
+        self.assertIn(("name", "ngc 9002"), keys)
+        self.assertNotIn(("name", "ngc 9004"), keys)
+        self.assertNotIn(("ngc", "NGC9004"), keys)
+
+    def test_a_second_run_reuses_every_stage_and_writes_the_same_bytes(self):
+        first = self.run_pipeline()
+        before = self.outputs(first)
+        second = self.run_pipeline()
+        self.assertEqual(second.actions, {stage: "reused" for stage in pipeline.STAGES})
+        self.assertEqual(self.outputs(second), before)
+
+    def test_an_interrupted_run_resumes_to_exactly_the_clean_outputs(self):
+        clean = self.outputs(self.run_pipeline("clean"), "clean")
+        for index, stage in enumerate(pipeline.STAGES[:-1]):
+            with self.subTest(interrupted_after=stage):
+                work = f"resume-{stage}"
+
+                def hook(event, name, stage=stage):
+                    if (event, name) == ("sealed", stage):
+                        raise Interrupted()
+
+                with self.assertRaises(Interrupted):
+                    self.run_pipeline(work, hook=hook)
+                resumed = self.run_pipeline(work)
+                expected = {name: ("reused" if position <= index else "built")
+                            for position, name in enumerate(pipeline.STAGES)}
+                self.assertEqual(resumed.actions, expected)
+                self.assertEqual(self.outputs(resumed, work), clean)
+
+    def test_a_stage_that_dies_before_sealing_is_rebuilt_and_its_predecessors_reused(self):
+        clean = self.outputs(self.run_pipeline("clean"), "clean")
+
+        def hook(event, name):
+            if (event, name) == ("built", "build"):
+                raise Interrupted()
+
+        with self.assertRaises(Interrupted):
+            self.run_pipeline("crash", hook=hook)
+        self.assertFalse((self.root / "crash/checkpoints/build/marker.json").exists())
+        resumed = self.run_pipeline("crash")
+        self.assertEqual([resumed.actions[s] for s in pipeline.STAGES],
+                         ["reused", "reused", "reused", "reused", "built", "built"])
+        self.assertEqual(self.outputs(resumed, "crash"), clean)
+
+    def test_a_missing_input_stops_at_fetch_with_no_checkpoint_and_resumes_once_supplied(self):
+        inputs = self.root / "late"
+        config = self.config(inputs=inputs)
+        with self.assertRaises(release.ReleaseError) as caught:
+            self.run_pipeline(config=config)
+        self.assertEqual(caught.exception.reason, "input_missing")
+        self.assertFalse((self.root / "work/checkpoints/fetch/marker.json").exists())
+        write_openngc(inputs)
+        self.assertTrue(self.run_pipeline(config=config).reconciled)
+
+    def test_an_edited_checkpoint_output_is_rebuilt_and_unchanged_bytes_spare_the_later_stages(self):
+        clean = self.outputs(self.run_pipeline())
+        target = self.root / "work/checkpoints/normalise/out/records.jsonl"
+        target.write_bytes(target.read_bytes() + b"\n")
+        result = self.run_pipeline()
+        self.assertEqual([result.actions[s] for s in pipeline.STAGES],
+                         ["reused", "reused", "built", "reused", "reused", "reused"])
+        self.assertEqual(self.outputs(result), clean)
+
+    def test_a_changed_input_row_reruns_every_stage_that_depends_on_it(self):
+        config = self.config()
+        self.run_pipeline(config=config)
+        changed = [dict(r) for r in NGC_ROWS]
+        changed[2]["Const"] = "Cas"
+        write_openngc(self.root / "inputs", ngc_rows=changed)
+        result = self.run_pipeline(config=config)
+        self.assertEqual(result.actions, {stage: "built" for stage in pipeline.STAGES})
+        self.assertTrue(result.reconciled)
+
+    def test_a_pin_mismatch_is_refused_before_any_row_is_read(self):
+        wrong = {"NGC.csv": "0" * 64}
+        with self.assertRaises(release.ReleaseError) as caught:
+            self.run_pipeline(config=self.config(source_kwargs={"pins": wrong}))
+        self.assertEqual(caught.exception.reason, "pin_mismatch")
+        self.assertFalse((self.root / "work/checkpoints/validate").exists())
+
+    def test_matching_pins_are_recorded_in_the_snapshot(self):
+        inputs = self.inputs()
+        pins = {name: release.sha256_file(inputs / name) for name in ("NGC.csv", "addendum.csv")}
+        self.run_pipeline(config=self.config(inputs=inputs, source_kwargs={"pins": pins}))
+        snapshot = json.loads((self.root / "work/checkpoints/fetch/out/snapshot.json").read_text())
+        self.assertEqual({n: v["sha256"] for n, v in snapshot["openngc"].items()}, pins)
+        self.assertTrue(all(v["pinned"] for v in snapshot["openngc"].values()))
+
+
+class Reconciliation(PipelineCase):
+    def changed_declaration(self, edit):
+        document = declared_openngc()
+        edit(document)
+        return self.declare(document, "changed.json")
+
+    def test_a_wrong_object_count_is_not_acknowledged_and_no_release_is_offered(self):
+        path = self.changed_declaration(lambda d: d["counts"].update(accepted=7))
+        result = self.run_pipeline(config=self.config(declared=path))
+        self.assertFalse(result.reconciled)
+        self.assertIsNone(result.release_dir)
+        self.assertIn("count_mismatch", [p["code"] for p in result.report["problems"]])
+        self.assertFalse(result.report["acknowledged"])
+
+    def test_the_same_counts_with_the_wrong_membership_are_not_acknowledged(self):
+        def swap(document):
+            document["membership"]["accepted"][0] = "openngc:NGC0001"
+
+        result = self.run_pipeline(config=self.config(declared=self.changed_declaration(swap)))
+        self.assertFalse(result.reconciled)
+        problem = [p for p in result.report["problems"] if p["code"] == "membership_mismatch"][0]
+        self.assertEqual(problem["detail"]["set"], "accepted")
+        self.assertEqual(problem["detail"]["declared_only"], ["openngc:NGC0001"])
+        self.assertEqual(problem["detail"]["observed_only"], ["openngc:IC0010"])
+
+    def test_the_declared_fingerprint_depends_only_on_the_declaration(self):
+        declared = self.declare()
+        fingerprint = release.sha256_file(declared)
+        first = self.run_pipeline(config=self.config(declared=declared, source_kwargs={"approved_fingerprint": fingerprint}))
+        self.assertTrue(first.reconciled)
+        self.assertEqual(first.report["sources"]["openngc"]["declared_fingerprint"], fingerprint)
+        changed = [dict(r) for r in NGC_ROWS]
+        changed[2]["Const"] = "Cas"
+        write_openngc(self.root / "other", ngc_rows=changed)
+        second = self.run_pipeline("other-work", config=self.config(
+            inputs=self.root / "other", declared=declared, source_kwargs={"approved_fingerprint": fingerprint}))
+        self.assertEqual(second.report["sources"]["openngc"]["declared_fingerprint"], fingerprint)
+
+    def test_an_edited_declaration_no_longer_matches_the_approved_fingerprint(self):
+        approved = release.sha256_file(self.declare())
+        path = self.changed_declaration(lambda d: d.update(source_release="v20270101"))
+        result = self.run_pipeline(config=self.config(declared=path, source_kwargs={"approved_fingerprint": approved}))
+        self.assertFalse(result.reconciled)
+        self.assertIn("declared_changed", [p["code"] for p in result.report["problems"]])
+
+    def test_a_missing_declaration_is_a_problem_not_a_pass(self):
+        result = self.run_pipeline(config=self.config(declared=self.root / "absent.json"))
+        self.assertFalse(result.reconciled)
+        self.assertEqual([p["code"] for p in result.report["problems"]], ["declared_unreadable"])
+
+
+class PipelineCommandLine(PipelineCase):
+    def test_a_stopped_run_resumes_through_the_command_line(self):
+        inputs = self.inputs()
+        declared = self.declare()
+        config = self.root / "config.json"
+        config.write_text(json.dumps({
+            "id_policy": "ledger-or-fixture",
+            "sources": [{"source": "openngc", "inputs_dir": str(inputs), "declared_coverage": str(declared)}]}))
+        work = self.root / "cli-work"
+        script = [sys.executable, str(SCRIPT), "run", "--config", str(config), "--work", str(work)]
+        stopped = subprocess.run(script + ["--stop-after", "normalise"], capture_output=True, text=True, check=False)
+        self.assertEqual(stopped.returncode, 0, stopped.stderr)
+        self.assertEqual(json.loads(stopped.stdout)["reconciled"], False)
+        finished = subprocess.run(script, capture_output=True, text=True, check=False)
+        self.assertEqual(finished.returncode, 0, finished.stderr)
+        document = json.loads(finished.stdout)
+        self.assertTrue(document["reconciled"])
+        self.assertEqual([document["stages"][s]["action"] for s in pipeline.STAGES],
+                         ["reused", "reused", "reused", "built", "built", "built"])
+
+    def test_a_run_that_does_not_reconcile_exits_non_zero(self):
+        inputs = self.inputs()
+        bad = declared_openngc()
+        bad["counts"]["raw_rows"] = 10
+        declared = self.declare(bad)
+        config = self.root / "config.json"
+        config.write_text(json.dumps({
+            "id_policy": "ledger-or-fixture",
+            "sources": [{"source": "openngc", "inputs_dir": str(inputs), "declared_coverage": str(declared)}]}))
+        result = subprocess.run([sys.executable, str(SCRIPT), "run", "--config", str(config), "--work",
+                                 str(self.root / "w")], capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("did not reconcile", result.stderr)
 
 
 if __name__ == "__main__":
