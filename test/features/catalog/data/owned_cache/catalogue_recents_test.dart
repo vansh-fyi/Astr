@@ -947,4 +947,485 @@ void main() {
       expect(find.byIcon(TablerIcons.infoCircle), findsOneWidget);
     });
   });
+
+  // ---- Provisional, unmeasured budgets (CAT-06, D-11) ----------------------
+
+  int bytesOf(String text) => utf8.encode(text).length;
+
+  /// A payload that makes the entry (its key plus its data) exactly [total]
+  /// encoded bytes.
+  String payloadFor(String key, int total) => 'x' * (total - bytesOf(key));
+
+  CalculationKey calcAt(
+          {String model = 'events-v2',
+          String solution = 's1',
+          double latitude = 51.5,
+          double longitude = -0.12,
+          double elevation = 11,
+          String context = 'Europe/London',
+          DateTime? start,
+          Duration length = const Duration(hours: 24)}) =>
+      CalculationKey.tryCreate(
+          model: model,
+          solution: solution,
+          latitude: latitude,
+          longitude: longitude,
+          elevationMeters: elevation,
+          context: context,
+          startUtc: start ?? DateTime.utc(2026, 12, 18),
+          endUtc: (start ?? DateTime.utc(2026, 12, 18)).add(length))!;
+
+  FetchedPayloadKey fetchedKey(String kind, {String release = 'r1'}) =>
+      FetchedPayloadKey.tryCreate(
+          kind: kind,
+          source: 'sbdb',
+          release: release,
+          solution: 's1',
+          schema: '1')!;
+
+  group('per-owner byte budgets', () {
+    test('the provisional numbers are the documented proposals', () {
+      expect(CatalogueLimits.ownedFetchedMaxBytes, 64 * 1024);
+      expect(CatalogueLimits.ownedCalculationMaxBytes, 128 * 1024);
+      expect(CatalogueLimits.calculationMaxIntervalHours, 48);
+      expect(CatalogueLimits.calculationMaxEntries, 4);
+      expect(CatalogueLimits.queryCacheMaxEntries, 32);
+      expect(CatalogueLimits.queryResponseMaxBytes, 24 * 1024);
+      expect(CatalogueLimits.queryResponseTtlSeconds, 300);
+      expect(CatalogueLimits.queryResponseMaxCandidates, 50);
+      // 40 owners at the two caps plus the query cache: 7.5 MiB and 768 KiB.
+      expect(
+          CatalogueLimits.recentsCap *
+              (CatalogueLimits.ownedFetchedMaxBytes +
+                  CatalogueLimits.ownedCalculationMaxBytes),
+          7.5 * 1024 * 1024);
+      expect(
+          CatalogueLimits.queryCacheMaxEntries *
+              CatalogueLimits.queryResponseMaxBytes,
+          768 * 1024);
+    });
+
+    test('a fetched payload is kept at the cap and quarantined one byte above',
+        () async {
+      final CatalogueRecentsStore store = await open();
+      final CatalogueOwnedCache owned = cacheOn(store);
+      final OwnershipToken ticket = (await fill(store, 1)).single;
+      final FetchedPayloadKey detail = fetchedKey('detail');
+      const int cap = CatalogueLimits.ownedFetchedMaxBytes;
+      expect(
+          await owned.putFetched(
+              ticket, detail, payloadFor(detail.wire, cap - 1)),
+          RetainOutcome.retained);
+      expect(
+          await owned.putFetched(ticket, detail, payloadFor(detail.wire, cap)),
+          RetainOutcome.retained);
+      expect(owned.readFetched(ticket, detail)!.length,
+          cap - bytesOf(detail.wire));
+      final String kept = payloads.get(CatalogueRecentsStore.payloadKeyFor(ticket))!;
+
+      expect(
+          await owned.putFetched(
+              ticket, detail, payloadFor(detail.wire, cap + 1)),
+          RetainOutcome.tooLarge);
+      expect(owned.quarantinedCount, 1);
+      expect(payloads.get(CatalogueRecentsStore.payloadKeyFor(ticket)), kept,
+          reason: 'what was already retained is untouched');
+      await store.dispose();
+    });
+
+    test(
+        'the cap counts the fragments together, an overwrite once, and prunes the least recently written to make room',
+        () async {
+      final CatalogueRecentsStore store = await open();
+      final CatalogueOwnedCache owned = cacheOn(store);
+      final OwnershipToken ticket = (await fill(store, 1)).single;
+      final FetchedPayloadKey detail = fetchedKey('detail');
+      final FetchedPayloadKey orbit = fetchedKey('orbit');
+      final FetchedPayloadKey elements = fetchedKey('elements');
+      const int kib = 1024;
+      expect(
+          await owned.putFetched(
+              ticket, detail, payloadFor(detail.wire, 40 * kib)),
+          RetainOutcome.retained);
+      expect(
+          await owned.putFetched(
+              ticket, orbit, payloadFor(orbit.wire, 24 * kib)),
+          RetainOutcome.retained,
+          reason: '40 KiB and 24 KiB together are exactly 64 KiB');
+      expect(owned.readFetched(ticket, detail), isNotNull);
+
+      // Overwriting a slot replaces its bytes: 40 KiB again still fits.
+      expect(
+          await owned.putFetched(
+              ticket, detail, payloadFor(detail.wire, 40 * kib)),
+          RetainOutcome.retained);
+      expect(owned.readFetched(ticket, orbit), isNotNull);
+
+      // One more byte than fits: the older fragment (orbit) is pruned.
+      expect(
+          await owned.putFetched(
+              ticket, elements, payloadFor(elements.wire, 24 * kib + 1)),
+          RetainOutcome.retained);
+      expect(owned.readFetched(ticket, orbit), isNull);
+      expect(owned.readFetched(ticket, detail), isNotNull);
+      expect(owned.readFetched(ticket, elements), isNotNull);
+      expect(owned.quarantinedCount, 0);
+      await store.dispose();
+    });
+
+    test(
+        'a calculation is kept at 128 KiB and quarantined above it; the result is still the caller\'s',
+        () async {
+      final CatalogueRecentsStore store = await open();
+      final CatalogueOwnedCache owned = cacheOn(store);
+      final OwnershipToken ticket = (await fill(store, 1)).single;
+      final CalculationKey key = calcAt();
+      const int cap = CatalogueLimits.ownedCalculationMaxBytes;
+      expect(
+          await owned.putCalculation(
+              ticket, key, payloadFor(key.wire, cap - 1)),
+          RetainOutcome.retained);
+      expect(
+          await owned.putCalculation(ticket, key, payloadFor(key.wire, cap)),
+          RetainOutcome.retained);
+      expect(
+          await owned.putCalculation(
+              ticket, key, payloadFor(key.wire, cap + 1)),
+          RetainOutcome.tooLarge);
+      expect(await owned.readCalculation(ticket, key), hasLength(cap - bytesOf(key.wire)),
+          reason: 'the previous value stays; nothing partial was written');
+      expect(owned.quarantinedCount, 1);
+      await store.dispose();
+    });
+
+    test('an interval of 48 hours is kept and one minute more is quarantined',
+        () async {
+      final CatalogueRecentsStore store = await open();
+      final CatalogueOwnedCache owned = cacheOn(store);
+      final OwnershipToken ticket = (await fill(store, 1)).single;
+      final CalculationKey at48 =
+          calcAt(length: const Duration(hours: 48));
+      final CalculationKey over =
+          calcAt(length: const Duration(hours: 48, minutes: 1));
+      expect(await owned.putCalculation(ticket, at48, 'ok'),
+          RetainOutcome.retained);
+      expect(await owned.putCalculation(ticket, over, 'no'),
+          RetainOutcome.intervalTooLong);
+      expect(await owned.readCalculation(ticket, over), isNull);
+      expect(await owned.readCalculation(ticket, at48), 'ok');
+      expect(owned.quarantinedCount, 1);
+      await store.dispose();
+    });
+
+    test('an owner keeps four calculations and drops the least recently used',
+        () async {
+      final CatalogueRecentsStore store = await open();
+      final CatalogueOwnedCache owned = cacheOn(store);
+      final OwnershipToken ticket = (await fill(store, 1)).single;
+      final List<CalculationKey> keys = <CalculationKey>[
+        for (int i = 0; i < 5; i++) calcAt(start: DateTime.utc(2026, 12, 18 + i * 2)),
+      ];
+      for (int i = 0; i < 4; i++) {
+        expect(await owned.putCalculation(ticket, keys[i], 'v$i'),
+            RetainOutcome.retained);
+      }
+      // Reading the first makes it the most recently used.
+      expect(await owned.readCalculation(ticket, keys[0]), 'v0');
+      expect(await owned.putCalculation(ticket, keys[4], 'v4'),
+          RetainOutcome.retained);
+      expect(await owned.readCalculation(ticket, keys[1]), isNull,
+          reason: 'the least recently used went');
+      for (final int i in <int>[0, 2, 3, 4]) {
+        expect(await owned.readCalculation(ticket, keys[i]), 'v$i');
+      }
+      await store.dispose();
+    });
+
+    test(
+        'a changed observer, solution, model, context or interval is a different key and never reuses a calculation',
+        () async {
+      final CatalogueRecentsStore store = await open();
+      final CatalogueOwnedCache owned = cacheOn(store);
+      final OwnershipToken ticket = (await fill(store, 1)).single;
+      await owned.putCalculation(ticket, calcAt(), 'london');
+      expect(await owned.readCalculation(ticket, calcAt()), 'london');
+      for (final CalculationKey other in <CalculationKey>[
+        calcAt(latitude: 51.5000001),
+        calcAt(longitude: -0.1201),
+        calcAt(elevation: 12),
+        calcAt(solution: 's2'),
+        calcAt(model: 'events-v3'),
+        calcAt(context: 'Europe/Paris'),
+        calcAt(start: DateTime.utc(2026, 12, 18, 0, 1)),
+        calcAt(length: const Duration(hours: 23)),
+      ]) {
+        expect(await owned.readCalculation(ticket, other), isNull,
+            reason: other.wire);
+      }
+      expect(
+          FetchedPayloadKey.tryCreate(
+              kind: 'detail',
+              source: 'sbdb',
+              release: 'r1',
+              solution: 's1',
+              schema: '2')!.wire,
+          isNot(fetchedKey('detail').wire));
+      expect(CalculationKey.tryCreate(
+          model: 'm', solution: 's', latitude: 91, longitude: 0,
+          elevationMeters: 0, context: 'c',
+          startUtc: DateTime.utc(2026), endUtc: DateTime.utc(2027)), isNull);
+      expect(calcAt(length: const Duration(hours: 1)).interval,
+          const Duration(hours: 1));
+      await store.dispose();
+    });
+
+    test(
+        'quarantine and pruning never touch the ledger, the identity notes or another owner',
+        () async {
+      final CatalogueRecentsStore store = await open();
+      final CatalogueOwnedCache owned = cacheOn(store);
+      final CatalogueIdentityNotes notesStore = CatalogueIdentityNotes.open(box: notes);
+      await notesStore.write(note(1));
+      await notesStore.flush();
+      final List<OwnershipToken> tokens = await fill(store, 2);
+      await owned.putFetched(tokens[1], fetchedKey('detail'), 'other owner');
+      final String ledgerBefore = ledger.get(CatalogueRecentsStore.ledgerKey)!;
+      final Map<dynamic, String> notesBefore = notes.toMap().cast<dynamic, String>();
+      final String otherBefore =
+          payloads.get(CatalogueRecentsStore.payloadKeyFor(tokens[1]))!;
+
+      await owned.putFetched(tokens[0], fetchedKey('detail'),
+          'x' * (CatalogueLimits.ownedFetchedMaxBytes + 1));
+      await owned.putCalculation(tokens[0], calcAt(length: const Duration(days: 9)), 'x');
+      expect(owned.quarantinedCount, 2);
+      expect(ledger.get(CatalogueRecentsStore.ledgerKey), ledgerBefore);
+      expect(notes.toMap(), notesBefore);
+      expect(payloads.get(CatalogueRecentsStore.payloadKeyFor(tokens[1])), otherBefore);
+      expect(ownerKeys(payloads),
+          <String>[CatalogueRecentsStore.payloadKeyFor(tokens[1])]);
+      await store.dispose();
+    });
+
+    test('a damaged owner record is never offered and the next write replaces it',
+        () async {
+      final CatalogueRecentsStore store = await open();
+      final CatalogueOwnedCache owned = cacheOn(store);
+      final OwnershipToken ticket = (await fill(store, 1)).single;
+      final String key = CatalogueRecentsStore.payloadKeyFor(ticket);
+      await payloads.put(key, '{"v":1,"n":3,"e":[{"k":"a"}]}');
+      await calculations.put(key, 'not json');
+      expect(owned.readFetched(ticket, fetchedKey('detail')), isNull);
+      expect(await owned.readCalculation(ticket, calcAt()), isNull);
+      expect(await owned.putFetched(ticket, fetchedKey('detail'), 'fresh'),
+          RetainOutcome.retained);
+      expect(await owned.putCalculation(ticket, calcAt(), 'fresh'),
+          RetainOutcome.retained);
+      expect(owned.readFetched(ticket, fetchedKey('detail')), 'fresh');
+      expect(await owned.readCalculation(ticket, calcAt()), 'fresh');
+      await store.dispose();
+    });
+  });
+
+  group('transient query cache', () {
+    final QueryCacheKey base = QueryCacheKey.tryCreate(
+        source: 'astr', release: 'r1', mode: 'name', term: 'andromeda')!;
+    QueryResponse response(List<int> ids, {String name = 'Name'}) =>
+        QueryResponse(<QueryCandidate>[
+          for (final int i in ids) QueryCandidate(idOf(i), name)
+        ]);
+    DateTime clock = DateTime.utc(2026, 12, 18, 12);
+    CatalogueQueryCache cache() => CatalogueQueryCache(now: () => clock);
+    setUp(() => clock = DateTime.utc(2026, 12, 18, 12));
+
+    test('holds 32 responses and drops the least recently used for the 33rd',
+        () {
+      final CatalogueQueryCache queries = cache();
+      final int generation = queries.begin();
+      QueryCacheKey keyOf(int i) => QueryCacheKey.tryCreate(
+          source: 'astr', release: 'r1', mode: 'name', term: 't$i')!;
+      for (int i = 0; i < 32; i++) {
+        expect(queries.put(generation, keyOf(i), response(<int>[i])),
+            QueryCacheOutcome.stored);
+      }
+      expect(queries.length, 32);
+      expect(queries.get(keyOf(0)), isNotNull, reason: 'a read is a use');
+      expect(queries.put(generation, keyOf(32), response(<int>[32])),
+          QueryCacheOutcome.stored);
+      expect(queries.length, 32);
+      expect(queries.get(keyOf(1)), isNull);
+      expect(queries.get(keyOf(0)), isNotNull);
+      expect(queries.get(keyOf(32)), isNotNull);
+    });
+
+    test('a response is kept at 24 KiB and refused one byte above', () {
+      final QueryCacheKey key = base;
+      QueryResponse sized(int total) {
+        final int empty = response(<int>[1], name: '').encodedBytes;
+        return QueryResponse(
+            <QueryCandidate>[QueryCandidate(idOf(1), 'x' * (total - empty))]);
+      }
+      final int limit = CatalogueLimits.queryResponseMaxBytes;
+      expect(sized(limit).encodedBytes, limit);
+      final CatalogueQueryCache queries = cache();
+      final int generation = queries.begin();
+      expect(queries.put(generation, key, sized(limit - 1)),
+          QueryCacheOutcome.stored);
+      expect(queries.put(generation, key, sized(limit)),
+          QueryCacheOutcome.stored);
+      expect(queries.put(generation, key, sized(limit + 1)),
+          QueryCacheOutcome.tooLarge);
+      expect(queries.get(key)!.encodedBytes, limit,
+          reason: 'the earlier answer is not replaced by an oversize one');
+    });
+
+    test('50 candidates are kept and 51 are refused', () {
+      final CatalogueQueryCache queries = cache();
+      final int generation = queries.begin();
+      expect(
+          queries.put(generation, base,
+              response(<int>[for (int i = 1; i <= 50; i++) i])),
+          QueryCacheOutcome.stored);
+      expect(
+          queries.put(generation, base,
+              response(<int>[for (int i = 1; i <= 51; i++) i])),
+          QueryCacheOutcome.tooManyCandidates);
+      expect(queries.get(base)!.candidates, hasLength(50));
+    });
+
+    test('a response expires after five minutes, not before', () {
+      final CatalogueQueryCache queries = cache();
+      queries.put(queries.begin(), base, response(<int>[1]));
+      clock = clock.add(const Duration(minutes: 4, seconds: 59));
+      expect(queries.get(base), isNotNull);
+      clock = DateTime.utc(2026, 12, 18, 12, 5);
+      expect(queries.get(base), isNull);
+      expect(queries.length, 0, reason: 'an expired response is dropped');
+    });
+
+    test('incomplete, truncated and failed answers are never cached; a complete empty one is',
+        () {
+      final CatalogueQueryCache queries = cache();
+      final int generation = queries.begin();
+      for (final QueryResponse bad in <QueryResponse>[
+        const QueryResponse(<QueryCandidate>[], complete: false),
+        const QueryResponse(<QueryCandidate>[], truncated: true),
+        const QueryResponse(<QueryCandidate>[], failed: true),
+      ]) {
+        expect(queries.put(generation, base, bad), QueryCacheOutcome.notCacheable);
+        expect(queries.get(base), isNull,
+            reason: 'never becomes a successful miss');
+      }
+      expect(queries.put(generation, base, const QueryResponse(<QueryCandidate>[])),
+          QueryCacheOutcome.stored);
+      expect(queries.get(base)!.candidates, isEmpty);
+    });
+
+    test('every part of the key matters', () {
+      final CatalogueQueryCache queries = cache();
+      queries.put(queries.begin(), base, response(<int>[1]));
+      QueryCacheKey? alter(
+              {String source = 'astr',
+              String release = 'r1',
+              String mode = 'name',
+              String term = 'andromeda',
+              String? family,
+              String? namespace,
+              String? cursor}) =>
+          QueryCacheKey.tryCreate(
+              source: source,
+              release: release,
+              mode: mode,
+              term: term,
+              family: family,
+              namespace: namespace,
+              cursor: cursor);
+      for (final QueryCacheKey? other in <QueryCacheKey?>[
+        alter(source: 'other'),
+        alter(release: 'r2'),
+        alter(mode: 'designation'),
+        alter(term: 'andromed'),
+        alter(family: 'deepSky'),
+        alter(namespace: 'messier'),
+        alter(cursor: 'page2'),
+      ]) {
+        expect(queries.get(other!), isNull);
+      }
+      expect(queries.get(alter()!), isNotNull);
+      expect(
+          QueryCacheKey.tryCreate(
+              source: 'a|b', release: 'r', mode: 'm', term: 't'),
+          isNull);
+    });
+
+    test('a changed version clears the cache and a late answer for the old generation is refused',
+        () {
+      final CatalogueQueryCache queries = cache();
+      queries.setVersion('astr', 'r1');
+      final int first = queries.begin();
+      expect(queries.put(first, base, response(<int>[1])),
+          QueryCacheOutcome.stored);
+      queries.setVersion('astr', 'r1');
+      expect(queries.get(base), isNotNull,
+          reason: 'the same version changes nothing');
+
+      final int inFlight = queries.begin();
+      queries.setVersion('astr', 'r2');
+      expect(queries.get(base), isNull);
+      expect(queries.generation, greaterThan(first));
+      expect(queries.put(inFlight, base, response(<int>[2])),
+          QueryCacheOutcome.staleGeneration);
+      expect(queries.get(base), isNull, reason: 'it did not overwrite');
+      expect(queries.put(queries.begin(), base, response(<int>[3])),
+          QueryCacheOutcome.stored);
+      queries.clear();
+      expect(queries.length, 0);
+    });
+
+    test('stripping an evicted object drops the responses that list it and no others',
+        () {
+      final CatalogueQueryCache queries = cache();
+      final int generation = queries.begin();
+      QueryCacheKey keyOf(String t) => QueryCacheKey.tryCreate(
+          source: 'astr', release: 'r1', mode: 'name', term: t)!;
+      queries.put(generation, keyOf('a'), response(<int>[1, 2]));
+      queries.put(generation, keyOf('b'), response(<int>[2, 3]));
+      queries.put(generation, keyOf('c'), response(<int>[3, 4]));
+      expect(queries.stripObject(idOf(2)), 2);
+      expect(queries.get(keyOf('a')), isNull);
+      expect(queries.get(keyOf('b')), isNull);
+      expect(queries.get(keyOf('c')), isNotNull);
+      expect(queries.stripObject(idOf(9)), 0);
+    });
+
+    test('an eviction strips the query references and leaves the installed index and notes alone',
+        () async {
+      final CatalogueRecentsStore store = await open();
+      final CatalogueIdentityNotes notesStore = CatalogueIdentityNotes.open(box: notes);
+      await notesStore.write(note(1));
+      await notesStore.flush();
+      final Map<dynamic, String> notesBefore = notes.toMap().cast<dynamic, String>();
+      final ProviderContainer container = ProviderContainer(
+          overrides: <Override>[
+            catalogueRecentsStoreProvider.overrideWithValue(store),
+          ]);
+      addTearDown(container.dispose);
+      final CatalogueQueryCache queries =
+          container.read(catalogueQueryCacheProvider);
+      queries.put(queries.begin(), base, response(<int>[1, 2]));
+      final QueryCacheKey other = QueryCacheKey.tryCreate(
+          source: 'astr', release: 'r1', mode: 'name', term: 'other')!;
+      queries.put(queries.begin(), other, response(<int>[30]));
+
+      await fill(store, 41);
+      await store.flush();
+      for (int i = 0; i < 4; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(queries.get(base), isNull, reason: 'object 1 was evicted');
+      expect(queries.get(other), isNotNull);
+      expect(notes.toMap(), notesBefore,
+          reason: 'discoverability does not depend on detail ownership');
+      await store.dispose();
+    });
+  });
 }

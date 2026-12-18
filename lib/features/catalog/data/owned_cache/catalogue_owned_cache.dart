@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:equatable/equatable.dart';
 import 'package:hive_ce/hive.dart';
 
+import '../../domain/identity/object_id.dart';
 import 'catalogue_recents_store.dart';
 
 /// What one attempt to retain a fetched or calculated payload did.
@@ -23,6 +24,15 @@ enum RetainOutcome {
 
   /// The key or the payload is not something the cache stores.
   invalid,
+
+  /// The entry alone is larger than the owner's byte budget, so it is
+  /// quarantined from retention: the caller's result is unaffected and what was
+  /// already retained is untouched.
+  tooLarge,
+
+  /// The calculation covers a longer interval than the interval budget allows,
+  /// so it is quarantined from retention in the same way.
+  intervalTooLong,
 
   /// The write failed. The previous state is unchanged.
   storageFailed,
@@ -292,6 +302,10 @@ final class CatalogueOwnedCache {
   final CatalogueRecentsStore _store;
   final Box<String> _fetched;
   final Box<String> _calculations;
+  int _quarantined = 0;
+
+  /// How many payloads were kept out of retention for being over budget.
+  int get quarantinedCount => _quarantined;
 
   /// The ticket to capture when work for [token]'s object starts, or null when
   /// the object is not a recent and nothing it produces may be retained.
@@ -363,4 +377,142 @@ final class CatalogueOwnedCache {
       return RetainOutcome.storageFailed;
     }
   }
+}
+
+/// What the transient query cache did with one response.
+enum QueryCacheOutcome {
+  /// The response is cached.
+  stored,
+
+  /// The index or source version changed since the request began, so the answer
+  /// belongs to a past generation and was not cached.
+  staleGeneration,
+
+  /// The answer was incomplete, truncated or a failure. These are never cached:
+  /// they could later read as a successful empty result.
+  notCacheable,
+
+  /// The encoded response is over the byte budget.
+  tooLarge,
+
+  /// The response lists more metadata candidates than the budget allows.
+  tooManyCandidates,
+}
+
+/// What one cached query answered: the source and release, the query mode, the
+/// object family and alias namespace it was limited to, the normalised term and
+/// the page cursor. Two queries share an entry only when every part is equal.
+final class QueryCacheKey extends Equatable {
+  const QueryCacheKey._(this.source, this.release, this.mode, this.family,
+      this.namespace, this.term, this.cursor);
+
+  /// The key, or null when a required part is empty or any part contains `|` or
+  /// a control character.
+  static QueryCacheKey? tryCreate({
+    required String source,
+    required String release,
+    required String mode,
+    required String term,
+    String? family,
+    String? namespace,
+    String? cursor,
+  }) {
+    for (final String part in <String>[source, release, mode, term]) {
+      if (!_isPart(part)) return null;
+    }
+    for (final String? part in <String?>[family, namespace, cursor]) {
+      if (part != null && part.isNotEmpty && !_isPart(part)) return null;
+    }
+    return QueryCacheKey._(source, release, mode, family ?? '',
+        namespace ?? '', term, cursor ?? '');
+  }
+
+  final String source;
+  final String release;
+  final String mode;
+  final String family;
+  final String namespace;
+  final String term;
+  final String cursor;
+
+  @override
+  List<Object?> get props =>
+      <Object?>[source, release, mode, family, namespace, term, cursor];
+}
+
+/// One candidate's metadata in a cached query response.
+final class QueryCandidate extends Equatable {
+  const QueryCandidate(this.id, this.name);
+
+  final ObjectId id;
+  final String name;
+
+  @override
+  List<Object?> get props => <Object?>[id, name];
+}
+
+/// A search response as the cache sees it: candidate metadata and whether the
+/// answer was whole. A response that is not [complete], is [truncated] or
+/// [failed] is never cached.
+final class QueryResponse extends Equatable {
+  const QueryResponse(this.candidates,
+      {this.complete = true, this.truncated = false, this.failed = false});
+
+  final List<QueryCandidate> candidates;
+  final bool complete;
+  final bool truncated;
+  final bool failed;
+
+  /// Whether the answer may be cached at all, whatever its size.
+  bool get cacheable => complete && !truncated && !failed;
+
+  /// The encoded size the byte budget counts: the UTF-8 bytes of the candidates
+  /// as stored.
+  int get encodedBytes => utf8
+      .encode(jsonEncode(<Object?>[
+        for (final QueryCandidate c in candidates)
+          <String, String>{'i': c.id.value, 'n': c.name}
+      ]))
+      .length;
+
+  @override
+  List<Object?> get props => <Object?>[candidates, complete, truncated, failed];
+}
+
+/// A small, bounded, in-memory cache of recent search responses.
+///
+/// It is transient and disposable: nothing is persisted, and it never holds
+/// the index itself, only the metadata of the candidates one query returned.
+final class CatalogueQueryCache {
+  CatalogueQueryCache({DateTime Function()? now}) : _now = now ?? DateTime.now;
+
+  // ignore: unused_field
+  final DateTime Function() _now;
+
+  /// The current request generation.
+  int get generation => 0;
+
+  /// How many responses are held.
+  int get length => 0;
+
+  /// The generation to capture when a request starts.
+  int begin() => generation;
+
+  /// Caches [response] for [key] if [requestGeneration] is still current.
+  QueryCacheOutcome put(
+          int requestGeneration, QueryCacheKey key, QueryResponse response) =>
+      QueryCacheOutcome.notCacheable;
+
+  /// The cached response for [key], or null.
+  QueryResponse? get(QueryCacheKey key) => null;
+
+  /// Drops everything when the source or release differs from the last one
+  /// seen, and starts a new generation.
+  void setVersion(String source, String release) {}
+
+  /// Drops everything and starts a new generation.
+  void clear() {}
+
+  /// Removes every cached response that lists [id]; returns how many.
+  int stripObject(ObjectId id) => 0;
 }

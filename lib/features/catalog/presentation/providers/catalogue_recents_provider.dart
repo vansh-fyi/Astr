@@ -54,6 +54,14 @@ final Provider<CatalogueOwnedCache?> catalogueOwnedCacheProvider =
       store: store, fetchedBox: fetched, calculationBox: calculations);
 });
 
+/// The transient search-response cache.
+///
+/// It is bounded, in memory only and shared by every search surface. When an
+/// object loses its Recents ownership the responses that list it are dropped;
+/// the installed index and the identity notes are not touched.
+final Provider<CatalogueQueryCache> catalogueQueryCacheProvider =
+    Provider<CatalogueQueryCache>((Ref ref) => CatalogueQueryCache());
+
 /// The ownership a piece of work captured when it started.
 ///
 /// Work that can outlive the screen that asked for it (a detail load, a

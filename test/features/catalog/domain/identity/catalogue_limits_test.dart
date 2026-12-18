@@ -36,4 +36,36 @@ void main() {
       }
     });
   });
+
+  group('provisional owned-payload budgets (D-11)', () {
+    final String spec = File('docs/catalogue-spec.md').readAsStringSync();
+
+    int specValue(String name) {
+      final RegExpMatch? match =
+          RegExp('\\|\\s*`$name`\\s*\\|\\s*(\\d+)\\s*\\|').firstMatch(spec);
+      expect(match, isNotNull, reason: 'docs/catalogue-spec.md lists `$name`');
+      return int.parse(match!.group(1)!);
+    }
+
+    test('every budget equals the value the spec lists', () {
+      final Map<String, int> actual = <String, int>{
+        'ownedFetchedMaxBytes': CatalogueLimits.ownedFetchedMaxBytes,
+        'ownedCalculationMaxBytes': CatalogueLimits.ownedCalculationMaxBytes,
+        'calculationMaxIntervalHours': CatalogueLimits.calculationMaxIntervalHours,
+        'calculationMaxEntries': CatalogueLimits.calculationMaxEntries,
+        'queryCacheMaxEntries': CatalogueLimits.queryCacheMaxEntries,
+        'queryResponseMaxBytes': CatalogueLimits.queryResponseMaxBytes,
+        'queryResponseTtlSeconds': CatalogueLimits.queryResponseTtlSeconds,
+        'queryResponseMaxCandidates': CatalogueLimits.queryResponseMaxCandidates,
+      };
+      for (final MapEntry<String, int> entry in actual.entries) {
+        expect(specValue(entry.key), entry.value, reason: entry.key);
+      }
+    });
+
+    test('the spec labels them unmeasured proposals and the shared vectors do not carry them', () {
+      expect(spec, contains('unmeasured proposals'));
+      expect(limits.keys, isNot(contains('owned_fetched_max_bytes')));
+    });
+  });
 }

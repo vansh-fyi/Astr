@@ -40,4 +40,40 @@ abstract final class CatalogueLimits {
 
   /// Largest alias key, in UTF-8 bytes.
   static const int aliasKeyMaxBytes = 128;
+
+  // ---- Owned payload and query-response budgets (Phase 15, D-11) ----------
+  //
+  // PROVISIONAL, UNMEASURED proposals. No number below was measured on a device;
+  // they are conservative starting points that keep Recents from becoming an
+  // unbounded hidden cache, and the owner locks or changes them after the device
+  // runs (Phase 12 D-07, Phase 20). Unlike the limits above they are not in the
+  // shared identity vectors: they have no Python twin, and
+  // `catalogue_limits_test.dart` checks them against docs/catalogue-spec.md
+  // instead. Each bound counts the total encoded UTF-8 bytes of what it covers
+  // (keys and payloads of every entry together), not each fragment.
+
+  /// Most encoded bytes of fetched and orbit payloads one owner keeps.
+  static const int ownedFetchedMaxBytes = 64 * 1024;
+
+  /// Most encoded bytes of retained calculations one owner keeps.
+  static const int ownedCalculationMaxBytes = 128 * 1024;
+
+  /// Longest UTC interval, in elapsed hours, one retained calculation covers.
+  static const int calculationMaxIntervalHours = 48;
+
+  /// Most retained calculation entries one owner keeps; the least recently used
+  /// is dropped first.
+  static const int calculationMaxEntries = 4;
+
+  /// Most responses the transient search-query cache holds.
+  static const int queryCacheMaxEntries = 32;
+
+  /// Most encoded bytes one cached query response may take.
+  static const int queryResponseMaxBytes = 24 * 1024;
+
+  /// How long a cached query response is served, in seconds (five minutes).
+  static const int queryResponseTtlSeconds = 5 * 60;
+
+  /// Most metadata candidates one cached query response holds.
+  static const int queryResponseMaxCandidates = lookupCandidateCap;
 }
