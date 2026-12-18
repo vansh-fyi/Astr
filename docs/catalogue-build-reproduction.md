@@ -1,6 +1,6 @@
 # Catalogue build reproduction (Phase 15)
 
-Status: Phase 15, plans 03 and 04. This page describes only what ships today: the restartable source
+Status: Phase 15, plans 03, 04 and 07. This page describes the restartable source
 pipeline `scripts/catalogue_release_pipeline.py`, driven by `python3 scripts/catalogue_release.py`
 (`run`, `sources`, `declare`, `propose-ids`), and the publication side `scripts/catalogue_release_publish.py`
 (`publish-local`, `rollback-local`, `bucket-status`, `dry-run`), which writes only to a local fake bucket and to
@@ -243,16 +243,74 @@ law. The roughly 470 bytes per object here is not a catalogue size estimate and 
 
 ## Real source evidence
 
-None recorded. `RealSourceEvidence` in `scripts/test_catalogue_release.py` runs the pinned OpenNGC files
-through `fetch` to `resolve` and compares the row counts with `docs/data/catalogue-core-probe.json`
-(14,033 rows, 10 NonEx), but it skips unless the owner has staged the files with the commands in
-`scripts/catalogue_core_probe.py --help` under `${ASTR_D0_INPUTS:-/tmp/astr-d0}`. On the day this plan
-ran, that directory was absent, so the test was skipped and no real count is claimed. The bright-star
-file has never been supplied. A real build would also need a declared coverage with the full
-membership, which `declare` proposes from a finished run for a person to review.
+**OpenNGC v20260501 remains pending.** The source inventory reported both files absent under
+`${ASTR_D0_INPUTS:-/tmp/astr-d0}`. Stage the owner-supplied files with these pins:
+
+| Input | Required SHA-256 |
+| --- | --- |
+| `NGC.csv` | `840fe0c9ee1332e551b2e722a0e92726cd7b157914a3d2177602832aadd3aa9e` |
+| `addendum.csv` | `1d8f0914e643ada325a5a94d88d8fefad6a4937a2f77cc34f21483af22b11983` |
+
+```sh
+export ASTR_D0_INPUTS=/path/to/staged/verified/inputs
+python3 scripts/catalogue_release.py sources --inputs "$ASTR_D0_INPUTS"
+python3 -m unittest -v scripts.test_catalogue_release.RealSourceEvidence
+python3 scripts/catalogue_release.py run --config /outside/repo/openngc.json --work /outside/repo/openngc-work --stop-after resolve
+python3 scripts/catalogue_release.py propose-ids --work /outside/repo/openngc-work --out /outside/repo/openngc-ids.json
+# Review the proposed IDs, then set the assignments field in openngc.json.
+python3 scripts/catalogue_release.py run --config /outside/repo/openngc.json --work /outside/repo/openngc-work --stop-after build
+python3 scripts/catalogue_release.py declare --work /outside/repo/openngc-work --source openngc --out /outside/repo/openngc-proposed.json
+# Approve the reviewed declaration and add its path and fingerprint to openngc.json.
+python3 scripts/catalogue_release.py run --config /outside/repo/openngc.json --work /outside/repo/openngc-work
+```
+
+Use the configuration shape above with the two literal pins and local paths. Where the ledger needs
+assignments, use the reviewed IDs. Before the last command, supply the approved coverage file and its
+fingerprint. The targeted test checks the input through resolve against the historical probe's row totals.
+The final command separately checks the approved counts and membership in `reconciliation.json`.
+
+**Bright stars remain pending.** G3 is narrowed. Hipparcos I/239 is the measurement route and the
+implemented adapter, with the final choice and adoption still open. No owner-approved input, exact
+CSV pin or approved declaration was supplied. If that selection is approved, stage `bright-stars.csv`
+with the header above. In the configuration use `source: hipparcos-i239`, `run_kind: real` and
+`pins: {"bright-stars.csv": "<owner-approved SHA-256>"}`. Point the config to its own local input and
+approved coverage. Run these commands, reviewing the proposed IDs and declaration before the full run:
+
+```sh
+python3 scripts/catalogue_release.py run --config /outside/repo/bright-stars.json --work /outside/repo/bright-stars-work --stop-after resolve
+python3 scripts/catalogue_release.py propose-ids --work /outside/repo/bright-stars-work --out /outside/repo/bright-stars-ids.json
+# Review the proposed IDs, then set the assignments field in bright-stars.json.
+python3 scripts/catalogue_release.py run --config /outside/repo/bright-stars.json --work /outside/repo/bright-stars-work --stop-after build
+python3 scripts/catalogue_release.py declare --work /outside/repo/bright-stars-work --source hipparcos-i239 --out /outside/repo/bright-stars-proposed.json
+# Approve the reviewed declaration and add its path and fingerprint to bright-stars.json.
+python3 scripts/catalogue_release.py run --config /outside/repo/bright-stars.json --work /outside/repo/bright-stars-work
+```
+
+**Uncleared sample measurements remain pending.** No owner-authorized, lawfully supplied local
+sample was identified. Once staged in the format above, run
+`python3 scripts/catalogue_release.py dry-run --name OWNER_SAMPLE --samples /path/to/local/sample.csv`.
+Report the aggregate counts, bytes and elapsed times only. The earlier two synthetic runs remain
+separate scratch measurements.
+
+## Offline fixture lifecycle
+
+The same synthetic lifecycle can run without staged sources or a network:
+
+```sh
+python3 -m unittest -v scripts.test_catalogue_release
+flutter test --no-pub test/features/catalog/data/artifacts test/features/catalog/data/owned_cache
+flutter test --no-pub test/features/catalog/presentation/catalogue_status_example_test.dart
+```
+
+The Python suite builds and reconciles fixture adapters and rehearses publication, rollback and
+interruption using a fake bucket. The Dart suites install and reopen verified releases and optional
+packs, check disk preflight and killed-process recovery, and exercise Hive ownership generation and
+late writes. The widget suite uses installed release envelopes and typed install outcomes to verify
+the visible recovery behavior, and a complete synthetic lookup to verify confirmed absence.
 
 ## Not run
 
-No real OpenNGC or bright-star build has run, so the rights guard has accepted a matrix-cleared release
-only in tests with synthetic data. No call was made to any production Worker, R2 bucket or D1 database. The Dart reader has only read releases with one row per block; a pipeline release with
-larger blocks has not been read by it yet.
+Real OpenNGC, bright-star, and owner-supplied scratch runs are pending the separate inputs above.
+Production Worker, R2 and D1 operations were outside this run. D0 remains open with the bucket gate
+partial. Production-domain range and cache checks, kill-switch rehearsal, and physical-device
+storage, free-space, timing and release qualification remain pending.

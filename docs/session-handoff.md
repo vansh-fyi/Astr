@@ -1,5 +1,37 @@
 # Session handoff — 2026-10-11
 
+## Phase 15 catalogue release and owned-cache evidence
+
+The catalogue lookup page now demonstrates the offline, prior stale release, interrupted and
+unverified update, client incompatibility, low space, missing coverage, confirmed absence,
+retained detail and evicted detail outcomes using the shared feedback components. A temporary
+fake bucket and the app's installed-release reader drive the Flutter examples. The example tests
+also exercise typed installer refusals, a bounded candidate, Hive retention and eviction, and a
+complete synthetic source whose verified miss is a confirmed absence.
+
+| Check | Recorded result |
+| --- | --- |
+| `python3 -m unittest scripts/test_catalogue_release.py` | 128 passed, one skipped because the OpenNGC pins could not be checked against unstaged inputs |
+| `flutter test --no-pub test/features/catalog test/app test/core/engine/database` | 611 passed |
+| `flutter test --no-pub test/features/catalog/presentation/catalogue_status_example_test.dart` | 10 passed, including each recovery state |
+| `flutter analyze lib/features/catalog test/features/catalog` | Exited 1. The final broad analysis found one existing warning, 119 existing infos and zero errors. Every diagnosed file matched its pre-plan version. Targeted analysis of the Dart example and widget test reported zero issues |
+| `python3 scripts/catalogue_matrix_check.py --check-mdx` and `node website/scripts/sync-source.mjs --check` | Passed. The page tables match the matrix and all 121 source copies match their originals |
+| `npx tsc --noEmit`, `npm run lint`, `npm run build`, `npm run build:turbo`, `npm run check` from `website/` | Passed |
+| `npm run check -- --http prod` and `npm run check:catalogue` from `website/` | Passed. All expected pages and the icon returned 200 with clean Chrome and server logs. Python contracts passed and Dart matched the 27 shared reads |
+| Chrome walkthrough | All ten outcomes rendered at 1440 × 960 and 390 × 960, including doubled playground text at 390 px. Offline Retry entered Loading then restored the same provenance, and the six-row recovery table rendered correctly |
+
+Task 1 screenshots start with `astr-15-07-tracer-` and Task 2 screenshots with
+`astr-15-07-recovery-` under the local `.planning/ui-reviews/phase-15/` evidence directory.
+The review contact sheet and three `astr-15-07-diff-` captures show the recovery choices and
+the table added around the original card. The narrow site-wide Support control can overlap
+the article below the example.
+
+Real inputs are tracked independently. The pinned OpenNGC pair was absent. G3 remains narrowed,
+with the bright-star selection, CSV and approved pin pending. No lawfully supplied sample was
+identified for the local-only scale run. The [reproduction guide](catalogue-build-reproduction.md)
+records the required pins, commands and input gates. D0 stays open with the bucket gate partial.
+The production domain, kill switch, phone measurements and release qualification remain pending.
+
 ## Sky Map and navigation baseline — 2026-12-08
 
 The owner brought Sky Map into the current app. The centre action opens it full screen above the four-tab shell, and Back restores the previous tab. Once an observing site is available, the map opens on Ursa Major and prompts the user to raise the phone to follow the sky. Empty sky taps toggle the controls. Search sits inside the rotating compass ring and selecting a result guides the user toward it. Object details preserve local information when Wikipedia trivia is unavailable. See the [Sky Map implementation](catalogue-spec.md#13-interactive-sky-map) and the [navigation component](../website/content/components/nav-bar.mdx).
