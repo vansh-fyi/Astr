@@ -5,6 +5,8 @@
 // variant. It reads the app's own contract type: the data envelope with its
 // provenance.
 import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/features/catalog/data/artifacts/catalogue_installer.dart';
+import 'package:astr/features/catalog/data/artifacts/catalogue_manifest.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:flutter/material.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
@@ -33,13 +35,37 @@ final class CatalogueNote {
 /// from (the provenance in the envelope), never a fresh time, and a routine
 /// state with nothing to explain has no note at all.
 CatalogueNote? catalogueNote(
-    {required DataEnvelope<CelestialObject> envelope}) {
+    {required DataEnvelope<CelestialObject> envelope,
+    CatalogueInstallException? updateFailure,
+    bool locallyRetained = false}) {
   final String? release = envelope.provenance?.release;
   final String shown = release == null
       ? 'Showing the bundled catalogue'
       : 'Showing release $release';
+  if (updateFailure != null) {
+    if (updateFailure.manifestReason ==
+            CatalogueManifestReason.clientIncompatible ||
+        updateFailure.manifestReason ==
+            CatalogueManifestReason.unsupportedSchema) {
+      return CatalogueNote('Update needs a newer app · $shown');
+    }
+    return switch (updateFailure.reason) {
+      CatalogueInstallReason.lowDisk =>
+        CatalogueNote('Free space to update · $shown'),
+      CatalogueInstallReason.sourceFailed =>
+        CatalogueNote('Update interrupted · $shown', retryLabel: 'Retry'),
+      _ => CatalogueNote('Update could not be verified · $shown',
+          retryLabel: 'Retry'),
+    };
+  }
+  if (envelope.availability == Availability.stale) {
+    return CatalogueNote('Update pending · $shown', retryLabel: 'Retry');
+  }
   if (envelope.reason == FailureReason.offline) {
     return CatalogueNote('Offline · $shown', retryLabel: 'Retry');
+  }
+  if (locallyRetained) {
+    return CatalogueNote('Detail saved on this device · $shown');
   }
   return null;
 }
@@ -56,6 +82,9 @@ class CatalogueStatusExample extends StatelessWidget {
     required this.envelope,
     this.onRetry,
     this.retryBusy = false,
+    this.updateFailure,
+    this.locallyRetained = false,
+    this.evictedObjectName,
   });
 
   final DataEnvelope<CelestialObject> envelope;
@@ -63,15 +92,53 @@ class CatalogueStatusExample extends StatelessWidget {
   /// Null draws no Retry.
   final VoidCallback? onRetry;
   final bool retryBusy;
+  final CatalogueInstallException? updateFailure;
+  final bool locallyRetained;
+
+  /// An independently owned identity note for the detail that was evicted.
+  final String? evictedObjectName;
 
   @override
   Widget build(BuildContext context) {
     final CelestialObject? object = envelope.payload;
     if (object == null) {
-      return const AstrStatus(
-          kind: AstrStatusKind.unavailable, title: 'Catalogue unavailable');
+      final String? evictedName = evictedObjectName;
+      final String? release = envelope.provenance?.release;
+      if (evictedName != null) {
+        return AstrStatus(
+          kind: AstrStatusKind.offline,
+          title: '$evictedName detail cleared',
+          detail:
+              'You can still find it in search. Reconnect to fetch its detail.',
+          actionLabel: 'Retry',
+          onAction: onRetry,
+          actionBusy: retryBusy,
+        );
+      }
+      return switch (envelope.availability) {
+        Availability.confirmedAbsence => const AstrStatus(
+            kind: AstrStatusKind.empty,
+            title: 'Object not found',
+            detail: 'A complete catalogue lookup confirmed the absence.',
+          ),
+        Availability.missingCoverage => AstrStatus(
+            kind: AstrStatusKind.offline,
+            title: 'Detail unavailable offline',
+            detail: release == null
+                ? 'The on-device catalogue does not cover this detail.'
+                : 'Release $release does not cover this detail on this device.',
+          ),
+        _ => const AstrStatus(
+            kind: AstrStatusKind.unavailable,
+            title: 'Catalogue unavailable',
+          ),
+      };
     }
-    final CatalogueNote? note = catalogueNote(envelope: envelope);
+    final CatalogueNote? note = catalogueNote(
+      envelope: envelope,
+      updateFailure: updateFailure,
+      locallyRetained: locallyRetained,
+    );
     final AstrDataState state =
         retryBusy ? AstrDataState.loading : AstrDataState.data;
     final VoidCallback? retry = onRetry;
