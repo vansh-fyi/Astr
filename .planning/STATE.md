@@ -1,15 +1,15 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.1
-current_phase: "14.1"
-current_phase_name: Natural sky and aurora chance
-current_plan: 19
-status: testing
-stopped_at: Phase 14.1 UAT test 2
-last_updated: "2026-12-13T06:19:25Z"
-last_activity: 2026-12-13
-last_activity_desc: Owner accepted NSKY-04 after calibration
-state_head: c693e71d6936c9544dd06f27d342d61eb12b3d61
+current_phase: 15
+current_phase_name: Catalogue artifacts and owned caches
+current_plan: Not started
+status: planning
+stopped_at: Phase 15 context gathered
+last_updated: "2026-12-18T15:34:50.422Z"
+last_activity: 2026-12-14
+last_activity_desc: Phase 14.1 complete, transitioned to Phase 15
+state_head: 4ec7cc8f00749213626afa8173c1afad56e7b6f2
 progress:
   total_phases: 13
   completed_phases: 2
@@ -22,28 +22,30 @@ milestone_name: Launch Completion
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-08)
+See: .planning/PROJECT.md (updated 2026-12-14)
 
 **Core value:** Know instantly whether tonight's sky is worth going outside — and if not, know why.
-**Current focus:** Phase 14.1 — Natural sky and aurora chance
+**Current focus:** Phase 15 — Catalogue artifacts and owned caches
 
 **Baseline update, 2026-12-08:** The owner-approved interactive Sky Map is implemented in the current app. Future phases should preserve the centre nav route, shared observer selection, sensor and touch controls, map search/tracking and attribution. The map's search and tile caches have their own coverage. Keep the Objects catalogue work and the map's device and release qualification in their existing phases. [Sky Map implementation and evidence](../docs/catalogue-spec.md#13-interactive-sky-map)
 
 ## Current Position
 
-Current Plan: 19
-Total Plans in Phase: 19
-Phase: 14.1 (Natural sky and aurora chance) — UAT
-Plan: 19 of 19
-Status: NSKY-04 accepted. Phase UAT and refreshed verification are pending.
-Last activity: 2026-12-13 — Owner confirmed NSKY-04 after calibration.
-Next step: Continue Phase 14.1 UAT at the website table check.
+Current Plan: Not started
+Total Plans in Phase: 0
+Phase: 15 — Catalogue artifacts and owned caches
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-14 — Phase 14.1 complete, transitioned to Phase 15
+Next step: Discuss or plan Phase 15.
+
+Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora-chance/14.1-UAT.md) and [fresh verification](phases/14.1-natural-sky-and-aurora-chance/14.1-VERIFICATION.md).
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 40
+- Total plans completed: 59
 - Average duration: — min
 - Total execution time: 0 hours
 
@@ -54,6 +56,7 @@ Next step: Continue Phase 14.1 UAT at the website table check.
 | 11 | 14 | - | - |
 | 12 | 15 | - | - |
 | 13 | 11 | - | - |
+| 14.1 | 19 | - | - |
 
 **Recent Trend:**
 
@@ -366,9 +369,9 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-13T06:19:25Z
-Stopped at: Phase 14.1 UAT test 2
-Resume file: .planning/phases/14.1-natural-sky-and-aurora-chance/14.1-UAT.md
+Last session: 2026-12-18T15:34:50.102Z
+Stopped at: Phase 15 context gathered
+Resume file: .planning/phases/15-catalogue-artifacts-and-owned-caches/15-CONTEXT.md
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
-Next action: Continue Phase 14.1 UAT at the website table check.
+Next action: Discuss or plan Phase 15.
