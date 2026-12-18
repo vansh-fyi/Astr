@@ -5,6 +5,8 @@ import 'package:equatable/equatable.dart';
 import 'package:hive_ce/hive.dart';
 
 import '../../domain/identity/catalogue_limits.dart';
+import '../../domain/identity/identity_record.dart';
+import '../../domain/identity/identity_redirects.dart';
 import '../../domain/identity/object_id.dart';
 
 /// Proof that one opened object still owns its disposable payloads.
@@ -55,6 +57,58 @@ final class RecentsWriteFailed extends RecentsVisitOutcome {
   const RecentsWriteFailed(this.error);
 
   final Object error;
+}
+
+/// What [CatalogueRecentsStore.applyRedirects] changed.
+final class RecentsRedirectReport extends Equatable {
+  const RecentsRedirectReport({this.merged = const <ObjectId, ObjectId>{}, this.dropped = const <ObjectId>[]});
+
+  /// Each merged identity and the survivor it now stands for.
+  final Map<ObjectId, ObjectId> merged;
+
+  /// Identities removed from Recents because they resolve to no single object.
+  final List<ObjectId> dropped;
+
+  @override
+  List<Object?> get props => <Object?>[merged, dropped];
+}
+
+/// How one identity note write ended.
+enum NoteWriteOutcome {
+  /// The note is on disk.
+  stored,
+
+  /// The container is full of notes a saved reference points at, so nothing was
+  /// written and nothing was evicted.
+  overflow,
+
+  /// The record was refused or the write failed; nothing changed.
+  failed,
+}
+
+/// The per-device container of identity notes.
+final class CatalogueIdentityNotes {
+  CatalogueIdentityNotes._();
+
+  factory CatalogueIdentityNotes.open({
+    required Box<String> box,
+    Set<ObjectId> Function()? protectedIds,
+    int cap = CatalogueLimits.identityRecordContainerCap,
+  }) =>
+      CatalogueIdentityNotes._();
+
+  /// How many writes were refused because every note was protected.
+  int get overflowCount => 0;
+
+  /// Note owners, least recently written first.
+  List<ObjectId> get writeOrder => const <ObjectId>[];
+
+  Future<NoteWriteOutcome> write(IdentityRecord record) async => NoteWriteOutcome.failed;
+
+  /// The validated note for [id], or null.
+  IdentityRecord? read(ObjectId id) => null;
+
+  Future<void> flush() async {}
 }
 
 /// The ordered ownership ledger of the 40 newest distinct opened objects.
@@ -265,6 +319,9 @@ final class CatalogueRecentsStore {
           evicted: evictedKey == null ? null : ObjectId.parse(evictedKey),
         );
       });
+
+  /// Follows the permanent redirects of every recent.
+  Future<RecentsRedirectReport> applyRedirects(IdentityRedirectResolver resolver) async => const RecentsRedirectReport();
 
   /// Stores [data] as [token]'s disposable payload. Returns false, writing
   /// nothing, when the token is no longer current or the write fails.
