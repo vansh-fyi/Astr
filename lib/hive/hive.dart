@@ -11,6 +11,7 @@ const String _spaceWeatherBoxName = 'spaceWeatherCache';
 const String _catalogueRecentsLedgerBoxName = 'catalogueRecentsLedger';
 const String _catalogueRecentPayloadBoxName = 'catalogueRecentPayloads';
 const String _catalogueIdentityNotesBoxName = 'catalogueIdentityNotes';
+const String _catalogueCalculationBoxName = 'catalogueOwnedCalculations';
 
 Future<void> initHive() async {
   // Platform-specific initialization
@@ -33,7 +34,7 @@ Future<void> initHive() async {
   await openCatalogueOwnedBoxes();
 }
 
-/// Opens the Recents ledger, payload and identity note boxes.
+/// Opens the Recents ledger, payload, identity note and calculation boxes.
 ///
 /// Recents are disposable: without these boxes every object still opens, and
 /// the catalogue only forgets what was opened, so a failure is logged and not
@@ -43,6 +44,8 @@ Future<void> openCatalogueOwnedBoxes() async {
     await Hive.openBox<String>(_catalogueRecentsLedgerBoxName);
     await Hive.openBox<String>(_catalogueRecentPayloadBoxName);
     await Hive.openBox<String>(_catalogueIdentityNotesBoxName);
+    // Last, so that a box that cannot open never keeps the ones above closed.
+    await Hive.openBox<String>(_catalogueCalculationBoxName);
   } on Object catch (error) {
     debugPrint('[CatalogueRecents] owned cache could not open: $error');
   }
@@ -55,6 +58,10 @@ Box<String>? get catalogueRecentsLedgerBox =>
 /// Disposable per-object payloads keyed by object and generation, or null.
 Box<String>? get catalogueRecentPayloadBox =>
     _optionalStringBox(_catalogueRecentPayloadBoxName);
+
+/// Disposable retained calculations keyed by object and generation, or null.
+Box<String>? get catalogueOwnedCalculationBox =>
+    _optionalStringBox(_catalogueCalculationBoxName);
 
 /// Per-device identity notes that outlive eviction, or null when unavailable.
 Box<String>? get catalogueIdentityNotesBox =>

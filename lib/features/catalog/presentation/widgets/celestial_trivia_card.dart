@@ -32,8 +32,10 @@ class CelestialTriviaCard extends StatefulWidget {
 }
 
 class _CelestialTriviaCardState extends State<CelestialTriviaCard> {
-  static final Map<String, _WikipediaSummary> _cached =
-      <String, _WikipediaSummary>{};
+  // Current-screen work only: the previews live and die with this card. A
+  // shared cache would keep an evicted object's text in memory outside the
+  // catalogue's ownership, so nothing here outlives the sheet that asked.
+  final Map<String, _WikipediaSummary> _cached = <String, _WikipediaSummary>{};
 
   late bool _expanded;
   Future<_WikipediaSummary?>? _summary;
@@ -101,7 +103,6 @@ class _CelestialTriviaCardState extends State<CelestialTriviaCard> {
           source?.host != 'en.wikipedia.org') {
         continue;
       }
-      if (_cached.length >= 100) _cached.remove(_cached.keys.first);
       return _cached[title] = (text: text.trim(), source: source!);
     }
     return null;

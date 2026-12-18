@@ -7,6 +7,7 @@ import 'package:hive_ce/hive.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../hive/hive.dart';
 import '../../data/legacy/legacy_id_table.dart';
+import '../../data/owned_cache/catalogue_owned_cache.dart';
 import '../../data/owned_cache/catalogue_recents_store.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/celestial_type.dart';
@@ -28,8 +29,10 @@ final Provider<CatalogueRecentsStore?> catalogueRecentsStoreProvider =
   final Box<String>? ledger = catalogueRecentsLedgerBox;
   final Box<String>? payloads = catalogueRecentPayloadBox;
   if (ledger == null || payloads == null) return null;
-  final CatalogueRecentsStore store =
-      CatalogueRecentsStore.open(ledgerBox: ledger, payloadBox: payloads);
+  final CatalogueRecentsStore store = CatalogueRecentsStore.open(
+      ledgerBox: ledger,
+      payloadBox: payloads,
+      calculationBox: catalogueOwnedCalculationBox);
   ref.onDispose(() => unawaited(store.dispose()));
   // A merge, split or retirement published since the last run is applied once
   // per app session; with no redirects this writes nothing.
@@ -37,6 +40,68 @@ final Provider<CatalogueRecentsStore?> catalogueRecentsStoreProvider =
       IdentityRedirectResolver(ref.watch(catalogueRedirectTableProvider))));
   return store;
 });
+
+/// Retained fetched, orbit and calculated payloads, or null when the Recents
+/// store or either payload box is unavailable (every result is then used once
+/// and forgotten).
+final Provider<CatalogueOwnedCache?> catalogueOwnedCacheProvider =
+    Provider<CatalogueOwnedCache?>((Ref ref) {
+  final CatalogueRecentsStore? store = ref.watch(catalogueRecentsStoreProvider);
+  final Box<String>? fetched = catalogueRecentPayloadBox;
+  final Box<String>? calculations = catalogueOwnedCalculationBox;
+  if (store == null || fetched == null || calculations == null) return null;
+  return CatalogueOwnedCache(
+      store: store, fetchedBox: fetched, calculationBox: calculations);
+});
+
+/// The ownership a piece of work captured when it started.
+///
+/// Work that can outlive the screen that asked for it (a detail load, a
+/// calculation) captures this before its first await and asks [stillCurrent]
+/// when it is about to commit. A guard with no ticket belongs to an object that
+/// is not a recent: its work is current-screen work, bounded and never
+/// retained, and it is always current.
+final class OwnershipGuard {
+  const OwnershipGuard._(this._store, this.ticket);
+
+  /// A guard for work that holds no ownership: always current.
+  static const OwnershipGuard untracked = OwnershipGuard._(null, null);
+
+  final CatalogueRecentsStore? _store;
+
+  /// The token the object held when the work started, or null.
+  final OwnershipToken? ticket;
+
+  /// False once the object was evicted, merged away or reopened under a new
+  /// token since the work started.
+  bool get stillCurrent {
+    final OwnershipToken? held = ticket;
+    final CatalogueRecentsStore? store = _store;
+    return held == null || store == null || store.isCurrent(held);
+  }
+}
+
+/// Captures the ownership of the object [routeKey] names, before any await.
+OwnershipGuard captureOwnership(Ref ref, String routeKey) {
+  final CatalogueRecentsStore? store = ref.read(catalogueRecentsStoreProvider);
+  final ObjectId? id =
+      ref.read(catalogueVisitRecorderProvider).canonicalIdFor(routeKey);
+  return OwnershipGuard._(store, id == null ? null : store?.tokenFor(id));
+}
+
+/// Invalidates the calling provider when the object [routeKey] names loses its
+/// ownership, so a copy kept in memory for a past screen cannot outlive the
+/// object's eviction and a reopened object fetches again.
+void invalidateWhenEvicted(Ref ref, String routeKey) {
+  final CatalogueRecentsStore? store = ref.read(catalogueRecentsStoreProvider);
+  final ObjectId? id =
+      ref.read(catalogueVisitRecorderProvider).canonicalIdFor(routeKey);
+  if (store == null || id == null) return;
+  final StreamSubscription<ObjectId> subscription = store.evictions
+      .where((ObjectId evicted) => evicted == id)
+      .listen((ObjectId _) => ref.invalidateSelf());
+  ref.onDispose(subscription.cancel);
+}
 
 /// The saved-reference IDs whose identity notes must never be evicted.
 ///

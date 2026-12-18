@@ -4,6 +4,7 @@ import '../../../../core/data/data_envelope.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/repositories/i_catalog_repository.dart';
 import 'catalog_repository_provider.dart';
+import 'catalogue_recents_provider.dart';
 
 /// State for the object detail screen: an object's identity facts and the
 /// envelope of the lookup that produced (or failed to produce) them.
@@ -62,7 +63,11 @@ final StateNotifierProviderFamily<ObjectDetailNotifier, ObjectDetailState, Strin
     StateNotifierProvider.family<ObjectDetailNotifier, ObjectDetailState, String>(
   (StateNotifierProviderRef<ObjectDetailNotifier, ObjectDetailState> ref, String objectId) {
     final ICatalogRepository repository = ref.read(catalogRepositoryProvider);
-    return ObjectDetailNotifier(repository, ref, objectId);
+    // A detail kept in memory belongs to the object's Recents slot: evicting
+    // the object drops it, and reopening fetches again.
+    invalidateWhenEvicted(ref, objectId);
+    return ObjectDetailNotifier(repository, ref, objectId,
+        ownership: () => captureOwnership(ref, objectId));
   },
 );
 
@@ -71,13 +76,20 @@ class ObjectDetailNotifier extends StateNotifier<ObjectDetailState> {
   ObjectDetailNotifier(
     this._repository,
     this._ref,
-    this.objectId,
-  ) : super(const ObjectDetailState(isLoading: true)) {
+    this.objectId, {
+    OwnershipGuard Function() ownership = _untracked,
+  })  : _ownership = ownership,
+        super(const ObjectDetailState(isLoading: true)) {
     loadObject();
   }
   final ICatalogRepository _repository;
   final Ref _ref;
   final String objectId;
+
+  /// Captures the object's Recents ownership when a lookup starts.
+  final OwnershipGuard Function() _ownership;
+
+  static OwnershipGuard _untracked() => OwnershipGuard.untracked;
 
   /// Each request owns the state until a newer one starts: an earlier answer,
   /// or one that arrives after dispose, is dropped.
@@ -87,6 +99,9 @@ class ObjectDetailNotifier extends StateNotifier<ObjectDetailState> {
   Future<void> loadObject() async {
     if (!mounted) return;
     final int generation = ++_generation;
+    // Captured before the first await: a lookup that finishes after its object
+    // was evicted or reopened under a new token is dropped, never shown or kept.
+    final OwnershipGuard ownership = _ownership();
     state = state.copyWith(isLoading: true);
 
     DataEnvelope<CelestialObject> envelope;
@@ -98,7 +113,7 @@ class ObjectDetailNotifier extends StateNotifier<ObjectDetailState> {
         message: 'Object unavailable',
       );
     }
-    if (!mounted || generation != _generation) return;
+    if (!mounted || generation != _generation || !ownership.stillCurrent) return;
 
     final CelestialObject? loaded = envelope.payload;
     // A fresh state, never copyWith: success must clear the earlier error and

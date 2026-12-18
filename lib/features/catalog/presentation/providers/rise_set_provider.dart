@@ -18,6 +18,7 @@ import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../../dashboard/presentation/providers/home_facts_provider.dart';
 import '../../../dashboard/presentation/providers/night_window_provider.dart' show availabilityOf;
 import '../../domain/entities/celestial_object.dart';
+import 'catalogue_recents_provider.dart';
 
 // An object's rise and set depend on the observer, unlike its identity facts.
 // They are the qualified typed day (D-01, D-02, D-05, D-06): standard events
@@ -138,6 +139,11 @@ final ProviderFamily<ObserverInputKey?, CelestialObject> objectEventsInputKeyPro
 final FutureProviderFamily<CurrentInput<ObjectEvents>, CelestialObject> objectEventsResultProvider =
     FutureProvider.family<CurrentInput<ObjectEvents>, CelestialObject>((Ref ref, CelestialObject object) async {
   final ObserverInputKey? key = ref.watch(objectEventsInputKeyProvider(object));
+  // A day kept in memory for a past screen belongs to the object's Recents
+  // slot: evicting the object drops it, and a result that finishes after the
+  // eviction or a reopen under a new token is never kept.
+  invalidateWhenEvicted(ref, object.id);
+  final OwnershipGuard ownership = captureOwnership(ref, object.id);
   final AstrContext? observer = ref.read(astrContextProvider).asData?.value;
   final AstronomyObserverSite? site = ref.read(astronomyObserverSiteProvider);
   // The shared selection is awaited, not answered with empty events.
@@ -163,6 +169,7 @@ final FutureProviderFamily<CurrentInput<ObjectEvents>, CelestialObject> objectEv
     day = AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.calculation,
         recoverable: false, cause: StateError(why));
   }
+  if (!ownership.stillCurrent) return const CurrentInput<ObjectEvents>.pending(null);
   final Availability availability = switch (day) {
     AstronomyComputed<DailyAstronomyEvents>(:final DailyAstronomyEvents value) =>
       value.isComplete ? Availability.available : Availability.partial,

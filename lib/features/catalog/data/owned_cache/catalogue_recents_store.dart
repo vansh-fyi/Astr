@@ -435,9 +435,11 @@ final class CatalogueRecentsStore {
   CatalogueRecentsStore._({
     required Box<String> ledgerBox,
     required Box<String> payloadBox,
+    required Box<String>? calculationBox,
     required _Ledger ledger,
   })  : _ledgerBox = ledgerBox,
         _payloadBox = payloadBox,
+        _calculationBox = calculationBox,
         _ledger = ledger,
         _sequence = ledger.sequences.values
             .fold<int>(0, (int a, int b) => a > b ? a : b);
@@ -445,35 +447,55 @@ final class CatalogueRecentsStore {
   /// Reads the ledger from the already open [ledgerBox] and reconciles the
   /// payloads against it.
   ///
+  /// [payloadBox] holds fetched and orbit payloads; the optional
+  /// [calculationBox] holds retained calculations. Both are disposable, keyed by
+  /// owner and generation, and owned by this ledger.
+  ///
   /// An absent, legacy or damaged ledger opens empty; stored data never makes
   /// this throw. A payload whose owner and generation the ledger does not list
   /// is the leftover of an eviction that was interrupted, or of a ledger that
   /// could not be read, so it is removed (through the writer) and the allocator
   /// starts above its generation: a late writer holding that generation can
   /// never match a new owner. Keys that are not payload keys are left alone.
+  /// Reads check the ledger, so a leftover whose deletion failed is never
+  /// offered, and the next open retries the deletion.
   factory CatalogueRecentsStore.open(
-      {required Box<String> ledgerBox, required Box<String> payloadBox}) {
+      {required Box<String> ledgerBox,
+      required Box<String> payloadBox,
+      Box<String>? calculationBox}) {
     final _Ledger? stored = _Ledger.decode(ledgerBox.get(ledgerKey));
     int highest = 0;
-    final List<String> orphans = <String>[];
-    for (final dynamic key in payloadBox.keys) {
-      final (ObjectId, int)? owner = _parsePayloadKey(key);
-      if (owner == null) continue;
-      if (owner.$2 > highest) highest = owner.$2;
-      if (stored?.generations[owner.$1.value] != owner.$2)
-        orphans.add(key as String);
+    final Map<Box<String>, List<String>> orphans = <Box<String>, List<String>>{};
+    for (final Box<String> box in <Box<String>>[
+      payloadBox,
+      if (calculationBox != null) calculationBox
+    ]) {
+      for (final dynamic key in box.keys) {
+        final (ObjectId, int)? owner = _parsePayloadKey(key);
+        if (owner == null) continue;
+        if (owner.$2 > highest) highest = owner.$2;
+        if (stored?.generations[owner.$1.value] != owner.$2) {
+          orphans.putIfAbsent(box, () => <String>[]).add(key as String);
+        }
+      }
     }
     final _Ledger base = stored ?? _Ledger.empty;
     final _Ledger ledger =
         base.next > highest ? base : base.withNext(highest + 1);
     final CatalogueRecentsStore store = CatalogueRecentsStore._(
-        ledgerBox: ledgerBox, payloadBox: payloadBox, ledger: ledger);
+        ledgerBox: ledgerBox,
+        payloadBox: payloadBox,
+        calculationBox: calculationBox,
+        ledger: ledger);
     if (orphans.isNotEmpty) {
       unawaited(store._serial<void>(() async {
-        try {
-          await payloadBox.deleteAll(orphans);
-        } on Object {
-          // The next open finds the same orphans.
+        for (final MapEntry<Box<String>, List<String>> leftover
+            in orphans.entries) {
+          try {
+            await leftover.key.deleteAll(leftover.value);
+          } on Object {
+            // The next open finds the same orphans.
+          }
         }
       }));
     }
@@ -485,11 +507,14 @@ final class CatalogueRecentsStore {
 
   final Box<String> _ledgerBox;
   final Box<String> _payloadBox;
+  final Box<String>? _calculationBox;
   _Ledger _ledger;
   int _sequence;
   Future<void> _tail = Future<void>.value();
   final StreamController<List<ObjectId>> _changes =
       StreamController<List<ObjectId>>.broadcast();
+  final StreamController<ObjectId> _evictions =
+      StreamController<ObjectId>.broadcast();
   bool _disposed = false;
 
   /// The recents, newest first, at most [CatalogueLimits.recentsCap].
@@ -499,6 +524,14 @@ final class CatalogueRecentsStore {
 
   /// Emits the new order after every change that reached disk.
   Stream<List<ObjectId>> get changes => _changes.stream;
+
+  /// Emits each object that lost its ownership: evicted by the 41st open, merged
+  /// into a survivor, split or retired. It fires after the ledger no longer
+  /// lists the old token and after its payloads were removed (or their removal
+  /// failed and was left to the next open), so a listener that drops its own
+  /// copies, such as a memory cache or a transient query response, never sees
+  /// an owner that still holds the old token.
+  Stream<ObjectId> get evictions => _evictions.stream;
 
   /// The next visit sequence. Allocated when a route is entered, not when its
   /// object resolves, so two visits that resolve out of order still rank in the
@@ -664,6 +697,22 @@ final class CatalogueRecentsStore {
         }
       });
 
+  /// Runs [action] in the writer, but only while [token] still owns its object.
+  ///
+  /// Returns null without running [action] when the token was revoked before its
+  /// turn came. The check and the action share one turn of the single writer
+  /// that also revokes ownership, so a commit queued before an eviction lands
+  /// and is then removed with the owner, and a commit queued after it never
+  /// runs. This is the serialized commit boundary every retained payload write
+  /// goes through (docs/runtime-contracts.md, "Cache ownership").
+  Future<T?> runOwned<T>(
+          OwnershipToken token, Future<T> Function() action) =>
+      _serial<T?>(() async => isCurrent(token) ? await action() : null);
+
+  /// The Hive key under which [token]'s payload lives in a payload box.
+  static String payloadKeyFor(OwnershipToken token) =>
+      _payloadKey(token.id.value, token.generation);
+
   /// [token]'s payload, or null when it holds none or no longer owns it.
   String? readPayload(OwnershipToken token) => isCurrent(token)
       ? _payloadBox.get(_payloadKey(token.id.value, token.generation))
@@ -677,6 +726,7 @@ final class CatalogueRecentsStore {
     _disposed = true;
     await _tail;
     await _changes.close();
+    await _evictions.close();
   }
 
   static String _payloadKey(String id, int generation) => '$id@$generation';
@@ -693,11 +743,19 @@ final class CatalogueRecentsStore {
   }
 
   Future<void> _discardPayload(String id, int generation) async {
-    try {
-      await _payloadBox.delete(_payloadKey(id, generation));
-    } on Object {
-      // The ledger no longer lists the owner, so the leftover is unreachable and the next open removes it.
+    final String key = _payloadKey(id, generation);
+    final Box<String>? calculations = _calculationBox;
+    for (final Box<String> box in <Box<String>>[
+      _payloadBox,
+      if (calculations != null) calculations
+    ]) {
+      try {
+        await box.delete(key);
+      } on Object {
+        // The ledger no longer lists the owner, so the leftover is unreachable and the next open removes it.
+      }
     }
+    if (!_disposed) _evictions.add(ObjectId.parse(id));
   }
 
   void _publish() {
