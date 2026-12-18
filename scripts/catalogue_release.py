@@ -5,12 +5,15 @@ A release is one immutable directory: a `manifest.json`, a keyed identity/detail
 fence file (the core), an alias index (blocks plus fences) and any number of optional packs. The
 format is described in docs/catalogue-pack-format.md. Nothing here talks to a network or to the
 production bucket: `publish-local` writes only into a directory that carries the fake-bucket marker.
-The synthetic fixture it builds is stamped `fixture` and `cleared: false`, so no hosting step can
-accept it.
+The synthetic fixture it builds is stamped `fixture` and `cleared: false`; it can enter the fake bucket
+and nowhere else, and a source-built release enters it only after the rights guard in
+scripts/catalogue_release_publish.py reads the source matrix itself.
 
 Commands (run with --help):
   build-fixture   write the synthetic fixture release to --out and print a JSON summary
-  publish-local   copy a verified release into a local fake bucket, then switch its pointer
+  publish-local   rights-check a verified release, copy it into a local fake bucket, then switch its pointer
+  rollback-local  switch a fake bucket's pointer back to its previous known-good release
+  bucket-status   print a fake bucket's pointer, build status (last attempted and last successful) and checks
   verify          check every inventory hash, length and block of a release directory
   run             run the restartable source pipeline from a JSON config into a work directory
   sources         report, per matrix source, rights eligibility, local presence, terms and owner adoption
@@ -25,7 +28,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -629,35 +631,15 @@ def _atomic_write(path, data):
         raise
 
 
-def publish_local(release_dir, bucket_dir, create=False):
-    """Copy a verified release into a fake bucket and switch the bucket pointer last.
+def publish_local(release_dir, bucket_dir, create=False, **options):
+    """Publish a verified, rights-cleared release into a local fake bucket and switch its pointer last.
 
-    Only a directory carrying the fake-bucket marker is accepted, and a release whose manifest is
-    not `publishable` can go nowhere else. Returns the pointer dict.
+    The work lives in scripts/catalogue_release_publish.py (rights guard, writer lock, recovery,
+    rollback); this is the long-standing entry point. Options: `reconciliation`, `matrix`, `on_seam`.
+    Returns the pointer dict.
     """
-    release_dir, bucket = Path(release_dir), Path(bucket_dir)
-    manifest = verify_release(release_dir)
-    marker = bucket / FAKE_BUCKET_MARKER
-    if create and not bucket.exists():
-        bucket.mkdir(parents=True)
-        marker.write_text("local fake bucket for tests; never a hosting target\n", encoding="utf-8")
-    if not marker.is_file():
-        raise ReleaseError("not_a_fake_bucket", str(bucket))
-    release_id = manifest["release_id"]
-    target = bucket / "releases" / release_id
-    if target.exists():
-        raise ReleaseError("release_exists", release_id)
-    staging = bucket / "releases" / f".{release_id}.partial"
-    if staging.exists():
-        shutil.rmtree(staging)
-    shutil.copytree(release_dir, staging)
-    os.replace(staging, target)
-    manifest_bytes = (target / "manifest.json").read_bytes()
-    pointer = {"format": POINTER_FORMAT, "schema_version": SCHEMA_VERSION, "release_id": release_id,
-               "manifest_path": f"releases/{release_id}/manifest.json",
-               "manifest_sha256": sha256_hex(manifest_bytes)}
-    _atomic_write(bucket / "pointer.json", canonical_bytes(pointer))
-    return pointer
+    import catalogue_release_publish as publication
+    return publication.publish_local(release_dir, bucket_dir, create, **options)
 
 
 # ----------------------------------------------------------------------------- command line
@@ -672,6 +654,11 @@ def main(argv=None):
     publish.add_argument("--release", required=True)
     publish.add_argument("--bucket", required=True)
     publish.add_argument("--create-fake-bucket", action="store_true")
+    publish.add_argument("--reconciliation", help="the pipeline's reconciliation.json; required unless the release is the synthetic fixture")
+    rollback = commands.add_parser("rollback-local", help="switch a fake bucket back to its previous release")
+    rollback.add_argument("--bucket", required=True)
+    state = commands.add_parser("bucket-status", help="print a fake bucket's pointer and build status")
+    state.add_argument("--bucket", required=True)
     check = commands.add_parser("verify", help="verify a release directory")
     check.add_argument("--release", required=True)
     run = commands.add_parser("run", help="run the restartable source pipeline (docs/catalogue-build-reproduction.md)")
@@ -694,7 +681,14 @@ def main(argv=None):
             build_fixture(args.out, args.release_id)
             print(json.dumps(summary(args.out), indent=2, sort_keys=True))
         elif args.command == "publish-local":
-            print(json.dumps(publish_local(args.release, args.bucket, args.create_fake_bucket), sort_keys=True))
+            print(json.dumps(publish_local(args.release, args.bucket, args.create_fake_bucket,
+                                           reconciliation=args.reconciliation), sort_keys=True))
+        elif args.command in ("rollback-local", "bucket-status"):
+            import catalogue_release_publish as publication
+            if args.command == "rollback-local":
+                print(json.dumps(publication.rollback_local(args.bucket), sort_keys=True))
+            else:
+                print(json.dumps(publication.bucket_state(args.bucket), indent=2, sort_keys=True))
         elif args.command == "run":
             import catalogue_release_pipeline as pipeline
             result, document = pipeline.run_command(args.config, args.work, args.stop_after)
@@ -733,4 +727,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # Run the imported module, not `__main__`: the pipeline and publisher import this file by name, and
+    # a second copy would make their ReleaseError a different class that `main` could not catch.
+    import catalogue_release as _module
+    sys.exit(_module.main())

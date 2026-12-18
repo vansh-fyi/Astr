@@ -1,8 +1,9 @@
 # Catalogue build reproduction (Phase 15)
 
-Status: Phase 15, plan 03. This page describes only what ships today: the restartable source
+Status: Phase 15, plans 03 and 04. This page describes only what ships today: the restartable source
 pipeline `scripts/catalogue_release_pipeline.py`, driven by `python3 scripts/catalogue_release.py`
-(`run`, `sources`, `declare`, `propose-ids`).
+(`run`, `sources`, `declare`, `propose-ids`), and the publication side `scripts/catalogue_release_publish.py`
+(`publish-local`, `rollback-local`, `bucket-status`), which writes only to a local fake bucket.
 The release it writes uses the format in [the pack format](catalogue-pack-format.md); the lifecycle
 rules behind it are in [the catalogue specification](catalogue-spec.md), sections 7 and 8.
 
@@ -127,6 +128,71 @@ downstream may treat that release as reconciled.
 | `unexpected_deletions` | Keys of the previous release's accepted set are gone and appear in no set of this one, above `max_deleted_fraction` (default 0.01) |
 | `inventory_inconsistent` | The built release no longer verifies, or its manifest counts differ from the observation |
 
+## Publishing to a fake bucket
+
+```text
+python3 scripts/catalogue_release.py publish-local --release DIR --bucket BUCKET --create-fake-bucket \
+    [--reconciliation work/checkpoints/reconcile/out/reconciliation.json]
+python3 scripts/catalogue_release.py rollback-local --bucket BUCKET
+python3 scripts/catalogue_release.py bucket-status --bucket BUCKET
+```
+
+A fake bucket is a directory with a `.fake-bucket` marker. Nothing here reads a credential or makes a
+network request, and no command can write anywhere else. Every check below runs before the bucket is
+touched, so a refusal leaves no artifact, pointer, status or lock behind.
+
+**Rights guard.** The guard reads `docs/data/catalogue-source-matrix.json` itself and treats the
+manifest's `cleared`, `fixture`, `dry_run` and `publishable` fields as claims. Each source the manifest
+names must be in the matrix, with a cleared rights status, a built route (`core` or `static-blocks`), no
+unresolved licence chain, established obligations, the matrix's own source release, its exact stated
+licence and its exact attribution text, and the stamp must say `cleared: true, fixture: false,
+dry_run: false`. Every pack inherits the manifest's whole source list, so one uncleared source behind any
+pack refuses the release. The only exemption is the synthetic fixture registry: a release whose sources
+are exactly `catalogue_release.FIXTURE_SOURCES` is a test fixture, and only while the matrix has no source
+of that id. A fixture stamp on any other source gets no exemption. A release under a dry-run scratch
+directory is refused by location, whatever its stamps say. Any other release also needs the pipeline's
+`reconciliation.json`: acknowledged, no problems, and bound to this release id and this exact
+`manifest.json` hash.
+
+| Code | Refused because |
+| --- | --- |
+| `source_unknown`, `matrix_uncleared`, `route_not_built` | The source is not in the matrix, is not cleared there, or is not on a built route |
+| `licence_chain_unresolved`, `obligations_not_established` | The matrix itself flags the source's upstream licence chain or obligations as unresolved |
+| `stamp_not_cleared`, `stamp_dry_run`, `stamp_fixture` | The manifest's own stamp says uncleared, dry run or fixture |
+| `release_mismatch`, `licence_mismatch`, `attribution_mismatch`, `attribution_missing` | The manifest's source release, licence or attribution is not the matrix's |
+| `duplicate_source`, `no_sources`, `malformed_source` | The source list is not a plain list of distinct sources |
+| `dry_run_artifact` | The release sits under `.catalogue-scratch` or a directory marked `.dry-run` |
+| `reconciliation_missing`, `reconciliation_unreadable`, `reconciliation_not_acknowledged`, `reconciliation_mismatch` | A source-built release has no usable acknowledged reconciliation for this exact manifest |
+
+**Bucket files.** `releases/<id>/` holds immutable releases. `pointer.json` (unchanged format) is the
+single statement of what users get. `status.json` records `active` and `previous` (the known-good
+rollback target), `last_attempt` (the newest publish, rollback or failed build, with its outcome and
+reason) and `last_success` (the newest one that succeeded) separately, plus `stale`, which is true when
+the newest attempt failed or was interrupted while an earlier one succeeded. `intent.json` exists only
+while an attempt is between its start and its end.
+
+**Publishing** is: verify the release, apply the guard, take the writer lock, recover, then record the
+attempt and its intent, copy to `releases/.<id>.partial`, verify the copy against its own manifest, rename
+it to `releases/<id>`, replace `pointer.json` atomically, write the new status and remove the intent. An
+identical, unreferenced release left by an interrupted publication is reused; a different release under
+an existing id, or the release already served or kept as previous, is `release_exists` and nothing is
+overwritten. Nothing deletes a release, so the active and the previous release always stay on disk.
+`rollback-local` switches the pointer to the previous release after re-verifying it whole, and the release
+switched away from becomes the new previous one.
+
+**Interruption.** The pointer is authoritative. If a writer dies, the next writer (or `bucket-status`,
+read-only) decides from the pointer and the intent record whether the attempt finished: when the pointer
+names the intent's release and manifest hash, the attempt succeeded and status is completed from it;
+otherwise the attempt is recorded as interrupted, the last good release keeps serving, and status is
+stale. The writer lock is an operating-system file lock, so a killed writer never leaves the bucket locked.
+The tests kill a real child process (`os._exit`, so no cleanup runs) after each of the eight publication
+seams and the five rollback seams.
+
+Limits. This is a local rehearsal. It does not model R2's own consistency, partial uploads, or a
+storage ceiling, and has no pruning policy: a hosting step would need all three, measured. Locking is POSIX
+only. A matrix release string is the only release pin the guard can check on a manifest; the file pins
+themselves are checked by the pipeline's `fetch` stage.
+
 ## Real source evidence
 
 None recorded. `RealSourceEvidence` in `scripts/test_catalogue_release.py` runs the pinned OpenNGC files
@@ -139,6 +205,6 @@ membership, which `declare` proposes from a finished run for a person to review.
 
 ## Not run
 
-No real OpenNGC or bright-star build has run. No call was made to any production Worker, R2 bucket or
-D1 database. The Dart reader has only read releases with one row per block; a pipeline release with
+No real OpenNGC or bright-star build has run, so the rights guard has accepted a matrix-cleared release
+only in tests with synthetic data. No call was made to any production Worker, R2 bucket or D1 database. The Dart reader has only read releases with one row per block; a pipeline release with
 larger blocks has not been read by it yet.

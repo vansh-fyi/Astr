@@ -10,7 +10,10 @@ Run: python3 -m unittest scripts/test_catalogue_release.py
 
 import copy
 import csv
+import fcntl
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,6 +24,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import catalogue_release as release  # noqa: E402
 import catalogue_release_pipeline as pipeline  # noqa: E402
+import catalogue_release_publish as publication  # noqa: E402
 
 SCRIPT = Path(release.__file__)
 VECTORS = json.loads((release.ROOT / "docs/data/catalogue-release-vectors.json").read_text(encoding="utf-8"))
@@ -1150,6 +1154,407 @@ class RealSourceEvidence(unittest.TestCase):
         self.assertEqual(sum(counts[k] for k in ("accepted", "duplicate_redirects", "quarantined")),
                          recorded["rows"] - recorded["nonex"])
 
+
+# ----------------------------------------------------------------------------- plan 15-04: publication
+
+MATRIX = pipeline.read_matrix(pipeline.MATRIX_PATH)
+
+# A child process that publishes or rolls back and dies, with no cleanup at all, right after one persisted seam.
+KILL_CHILD = """
+import os, sys
+sys.path.insert(0, sys.argv[1])
+import catalogue_release_publish as publication
+seam, op, bucket = sys.argv[2], sys.argv[3], sys.argv[4]
+def hook(name):
+    if name == seam:
+        os._exit(137)
+if op == "publish":
+    publication.publish_local(sys.argv[5], bucket, on_seam=hook)
+else:
+    publication.rollback_local(bucket, on_seam=hook)
+os._exit(0)
+"""
+
+
+def cleared_stamp(source="openngc", **changes):
+    """The stamp a faithful build of a matrix-cleared source carries. `changes` forge single fields."""
+    row = MATRIX[source]
+    stamp = {"id": source, "release": row["release"], "cleared": True, "fixture": False, "dry_run": False,
+             "licence": row["stated_licence"], "attribution": row["attribution_text"]}
+    stamp.update(changes)
+    return stamp
+
+
+class PublicationCase(TempCase):
+    def fixture_release(self, name, release_id):
+        out = self.root / name
+        release.build_fixture(out, release_id=release_id)
+        return out
+
+    def source_release(self, name, sources, release_id="source-1"):
+        out = self.root / name
+        release.build_release(out, release.fixture_objects(), release_id, sources=sources, scope="rights-test")
+        return out
+
+    def reconciliation(self, release_dir, name="reconciliation.json", **changes):
+        manifest = json.loads((release_dir / "manifest.json").read_bytes())
+        document = {"format": pipeline.RECONCILIATION_FORMAT, "schema_version": 1, "release_id": manifest["release_id"],
+                    "manifest_sha256": release.sha256_file(release_dir / "manifest.json"), "acknowledged": True,
+                    "problems": [], "sources": {}}
+        document.update(changes)
+        path = self.root / name
+        path.write_bytes(release.canonical_bytes(document))
+        return path
+
+    def publish(self, release_dir, bucket=None, **options):
+        return publication.publish_local(release_dir, bucket or self.root / "bucket", create=True, **options)
+
+    def pointer_bytes(self, bucket):
+        return (Path(bucket) / "pointer.json").read_bytes()
+
+    def snapshot(self, path):
+        return pipeline._hash_tree(path) if Path(path).exists() else None
+
+
+class RightsGuardAtPublication(PublicationCase):
+    def refused(self, release_dir, reason, bucket=None, **options):
+        bucket = bucket or self.root / "bucket"
+        before = self.snapshot(bucket)
+        with self.assertRaises(release.ReleaseError) as caught:
+            publication.publish_local(release_dir, bucket, create=True, **options)
+        self.assertEqual(caught.exception.reason, reason)
+        self.assertEqual(self.snapshot(bucket), before, "a refusal must write no artifact, pointer, status or lock")
+
+    def test_the_synthetic_fixture_reaches_the_fake_bucket(self):
+        pointer = self.publish(self.fixture_release("a", "rel-a"))
+        self.assertEqual(pointer["release_id"], "rel-a")
+
+    def test_a_matrix_cleared_source_publishes_with_an_acknowledged_reconciliation_for_this_manifest(self):
+        out = self.source_release("src", [cleared_stamp()])
+        pointer = self.publish(out, reconciliation=self.reconciliation(out))
+        self.assertEqual(pointer["release_id"], "source-1")
+        self.assertEqual(publication.bucket_state(self.root / "bucket")["status"]["active"]["release_id"], "source-1")
+
+    def test_a_fixture_stamp_on_a_real_source_never_borrows_the_fixture_exemption(self):
+        out = self.source_release("src", [cleared_stamp(cleared=False, fixture=True)])
+        self.refused(out, "stamp_not_cleared", reconciliation=self.reconciliation(out))
+
+    def test_an_uncleared_matrix_source_is_refused_even_when_its_stamp_claims_cleared(self):
+        out = self.source_release("src", [cleared_stamp("pgc2003", licence=MATRIX["pgc2003"]["stated_licence"])])
+        self.refused(out, "matrix_uncleared", reconciliation=self.reconciliation(out))
+
+    def test_a_source_the_matrix_has_never_heard_of_is_refused(self):
+        out = self.source_release("src", [{**cleared_stamp(), "id": "invented-catalogue"}])
+        self.refused(out, "source_unknown", reconciliation=self.reconciliation(out))
+
+    def test_a_source_built_release_without_its_reconciliation_is_refused_before_any_write(self):
+        out = self.source_release("src", [cleared_stamp()])
+        self.refused(out, "reconciliation_missing")
+
+    def test_a_reconciliation_that_is_not_acknowledged_or_is_for_another_manifest_is_refused(self):
+        out = self.source_release("src", [cleared_stamp()])
+        self.refused(out, "reconciliation_not_acknowledged", reconciliation=self.reconciliation(out, acknowledged=False))
+        self.refused(out, "reconciliation_not_acknowledged",
+                     reconciliation=self.reconciliation(out, problems=[{"source": "openngc", "code": "x"}]))
+        self.refused(out, "reconciliation_mismatch", reconciliation=self.reconciliation(out, manifest_sha256="0" * 64))
+        self.refused(out, "reconciliation_mismatch", reconciliation=self.reconciliation(out, release_id="other-1"))
+        self.refused(out, "reconciliation_unreadable", reconciliation=self.root / "missing.json")
+
+    def test_a_refusal_after_an_earlier_publication_changes_nothing_in_the_bucket(self):
+        bucket = self.root / "bucket"
+        self.publish(self.fixture_release("a", "rel-a"), bucket)
+        out = self.source_release("src", [cleared_stamp(cleared=False)])
+        self.refused(out, "stamp_not_cleared", bucket=bucket, reconciliation=self.reconciliation(out))
+
+    def test_a_corrupt_release_is_refused_by_verification_before_the_rights_guard_or_any_write(self):
+        out = self.source_release("src", [cleared_stamp()])
+        (out / "core/detail.blocks").write_bytes(b"x")
+        self.refused(out, "length_mismatch", reconciliation=self.reconciliation(out))
+
+
+class FakeBucketRehearsal(PublicationCase):
+    """Local fake bucket only. Every kill is a real `os._exit` in a child process, so no finally block runs."""
+
+    def seeded(self):
+        """A, B, then a rollback: A is served, B is the previous release, three attempts have succeeded."""
+        bucket = self.root / "seed"
+        for name, release_id in (("a", "rel-a"), ("b", "rel-b")):
+            self.publish(self.fixture_release(name, release_id), bucket)
+        publication.rollback_local(bucket)
+        return bucket
+
+    def copy_of(self, seed, name):
+        target = self.root / name
+        shutil.copytree(seed, target)
+        return target
+
+    def kill(self, op, seam, bucket, release_dir=None):
+        args = [sys.executable, "-I", "-c", KILL_CHILD, str(SCRIPT.parent), seam, op, str(bucket)]
+        if release_dir is not None:
+            args.append(str(release_dir))
+        result = subprocess.run(args, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 137, f"the child was meant to die at {seam}: {result.stderr}")
+
+    def served(self, bucket):
+        return json.loads(self.pointer_bytes(bucket))["release_id"]
+
+    def test_a_to_b_back_to_a_keeps_both_releases_and_the_pointer_follows(self):
+        bucket = self.root / "bucket"
+        self.publish(self.fixture_release("a", "rel-a"), bucket)
+        first_pointer = self.pointer_bytes(bucket)
+        self.assertEqual(publication.bucket_state(bucket)["status"]["previous"], None)
+        self.publish(self.fixture_release("b", "rel-b"), bucket)
+        status = publication.bucket_state(bucket)["status"]
+        self.assertEqual((status["active"]["release_id"], status["previous"]["release_id"]), ("rel-b", "rel-a"))
+        publication.rollback_local(bucket)
+        self.assertEqual(self.pointer_bytes(bucket), first_pointer, "rolling back restores the exact pointer bytes of A")
+        state = publication.bucket_state(bucket)
+        status = state["status"]
+        self.assertEqual((status["active"]["release_id"], status["previous"]["release_id"]), ("rel-a", "rel-b"))
+        self.assertEqual((status["last_attempt"]["op"], status["last_attempt"]["outcome"], status["last_attempt"]["attempt"]),
+                         ("rollback", "succeeded", 3))
+        self.assertEqual((status["last_success"]["release_id"], status["last_success"]["attempt"]), ("rel-a", 3))
+        self.assertFalse(status["stale"])
+        self.assertTrue(state["active_verified"])
+        self.assertFalse(state["needs_recovery"])
+        self.assertEqual(sorted(p.name for p in (bucket / "releases").iterdir()), ["rel-a", "rel-b"])
+        for release_id in ("rel-a", "rel-b"):
+            release.verify_release(bucket / "releases" / release_id)
+        publication.rollback_local(bucket)  # a rollback can be undone: the release switched away from is kept
+        self.assertEqual(self.served(bucket), "rel-b")
+
+    def test_a_publish_killed_before_the_pointer_moves_leaves_the_last_good_release_serving(self):
+        seed = self.seeded()
+        c = self.fixture_release("c", "rel-c")
+        for seam in publication.PUBLISH_SEAMS[:5]:
+            with self.subTest(killed_after=seam):
+                bucket = self.copy_of(seed, f"bucket-{seam}")
+                before = self.pointer_bytes(bucket)
+                self.kill("publish", seam, bucket, c)
+                self.assertEqual(self.pointer_bytes(bucket), before)
+                state = publication.bucket_state(bucket)
+                self.assertTrue(state["active_verified"], "the pointer must still name a verified release")
+                status = state["status"]
+                self.assertEqual((status["active"]["release_id"], status["previous"]["release_id"]), ("rel-a", "rel-b"))
+                self.assertEqual(status["last_success"]["attempt"], 3)
+                if seam == "locked":  # nothing had been recorded yet
+                    self.assertEqual((status["last_attempt"]["attempt"], status["stale"]), (3, False))
+                else:
+                    self.assertEqual((status["last_attempt"]["attempt"], status["last_attempt"]["release_id"],
+                                      status["last_attempt"]["outcome"]), (4, "rel-c", "interrupted"))
+                    self.assertTrue(status["stale"], "the newest attempt did not succeed, so users hold the last good release")
+                    self.assertTrue(state["needs_recovery"])
+                # the dead writer's lock is gone with it: the same publication simply runs again
+                self.publish(c, bucket)
+                after = publication.bucket_state(bucket)
+                self.assertEqual((self.served(bucket), after["status"]["previous"]["release_id"]), ("rel-c", "rel-a"))
+                self.assertEqual(after["status"]["last_attempt"]["outcome"], "succeeded")
+                self.assertFalse(after["status"]["stale"])
+                self.assertTrue(after["active_verified"])
+                self.assertFalse(after["needs_recovery"])
+
+    def test_a_publish_killed_after_the_pointer_moves_is_matched_to_the_pointer_by_release_and_attempt(self):
+        seed = self.seeded()
+        c = self.fixture_release("c", "rel-c")
+        for seam in publication.PUBLISH_SEAMS[5:]:
+            with self.subTest(killed_after=seam):
+                bucket = self.copy_of(seed, f"bucket-{seam}")
+                self.kill("publish", seam, bucket, c)
+                self.assertEqual(self.served(bucket), "rel-c")
+                state = publication.bucket_state(bucket)
+                status = state["status"]
+                self.assertTrue(state["active_verified"])
+                self.assertEqual((status["active"]["release_id"], status["previous"]["release_id"]), ("rel-c", "rel-a"))
+                self.assertEqual((status["last_success"]["release_id"], status["last_success"]["attempt"],
+                                  status["last_success"]["op"]), ("rel-c", 4, "publish"))
+                self.assertEqual((status["last_attempt"]["outcome"], status["stale"]), ("succeeded", False))
+                self.assertEqual(state["needs_recovery"], seam != "intent_cleared")
+                settled = publication.recover_local(bucket)
+                self.assertEqual(settled, status)
+                self.assertFalse(publication.bucket_state(bucket)["needs_recovery"])
+                self.assertEqual(sorted(p.name for p in (bucket / "releases").iterdir()), ["rel-a", "rel-b", "rel-c"])
+
+    def test_a_rollback_killed_at_any_seam_leaves_a_served_verified_release_and_a_truthful_status(self):
+        bucket_ab = self.root / "ab"
+        for name, release_id in (("a", "rel-a"), ("b", "rel-b")):
+            self.publish(self.fixture_release(name, release_id), bucket_ab)
+        for seam in publication.ROLLBACK_SEAMS:
+            with self.subTest(killed_after=seam):
+                bucket = self.copy_of(bucket_ab, f"rollback-{seam}")
+                self.kill("rollback", seam, bucket)
+                state = publication.bucket_state(bucket)
+                status = state["status"]
+                self.assertTrue(state["active_verified"])
+                moved = seam in ("pointer_replaced", "status_recorded", "intent_cleared")
+                self.assertEqual(self.served(bucket), "rel-a" if moved else "rel-b")
+                self.assertEqual(status["active"]["release_id"], "rel-a" if moved else "rel-b")
+                if moved:
+                    self.assertEqual((status["previous"]["release_id"], status["last_success"]["op"]), ("rel-b", "rollback"))
+                    self.assertFalse(status["stale"])
+                elif seam == "attempt_recorded":
+                    self.assertEqual((status["last_attempt"]["outcome"], status["stale"]), ("interrupted", True))
+                    self.assertEqual(status["last_success"]["attempt"], 2)
+
+    def test_a_copy_that_fails_verification_is_recorded_as_failed_and_leaves_no_staging_or_release(self):
+        bucket = self.seeded()
+        before = self.pointer_bytes(bucket)
+        c = self.fixture_release("c", "rel-c")
+
+        def corrupt(seam):
+            if seam == "staged":
+                staged = bucket / "releases/.rel-c.partial"
+                (staged / "core/detail.blocks").write_bytes(b"x")
+
+        with self.assertRaises(release.ReleaseError) as caught:
+            publication.publish_local(c, bucket, on_seam=corrupt)
+        self.assertEqual(caught.exception.reason, "length_mismatch")
+        self.assertEqual(self.pointer_bytes(bucket), before)
+        self.assertFalse((bucket / "releases/.rel-c.partial").exists())
+        self.assertFalse((bucket / "releases/rel-c").exists())
+        self.assertFalse((bucket / "intent.json").exists())
+        status = publication.bucket_state(bucket)["status"]
+        self.assertEqual((status["last_attempt"]["outcome"], status["last_attempt"]["reason"], status["last_attempt"]["attempt"]),
+                         ("failed", "length_mismatch", 4))
+        self.assertEqual((status["last_success"]["attempt"], status["stale"], status["active"]["release_id"]), (3, True, "rel-a"))
+
+    def test_an_upstream_build_failure_keeps_the_last_good_release_and_turns_the_status_stale(self):
+        bucket = self.root / "bucket"
+        self.publish(self.fixture_release("a", "rel-a"), bucket)
+        before = self.pointer_bytes(bucket)
+        status = publication.record_failed_build(bucket, "rel-b", "upstream_unavailable")
+        self.assertEqual(self.pointer_bytes(bucket), before)
+        self.assertEqual((status["last_attempt"]["op"], status["last_attempt"]["outcome"], status["last_attempt"]["release_id"],
+                          status["last_attempt"]["attempt"]), ("build", "failed", "rel-b", 2))
+        self.assertEqual((status["last_success"]["release_id"], status["last_success"]["attempt"], status["stale"]),
+                         ("rel-a", 1, True))
+        self.publish(self.fixture_release("b", "rel-b"), bucket)
+        after = publication.bucket_state(bucket)["status"]
+        self.assertEqual((after["last_attempt"]["attempt"], after["last_attempt"]["outcome"], after["stale"]), (3, "succeeded", False))
+
+    def test_a_second_writer_is_turned_away_and_the_bucket_is_untouched(self):
+        bucket = self.root / "bucket"
+        self.publish(self.fixture_release("a", "rel-a"), bucket)
+        b = self.fixture_release("b", "rel-b")
+        before = self.snapshot(bucket)
+        with open(bucket / ".writer.lock", "a+b") as held:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with self.assertRaises(release.ReleaseError) as caught:
+                publication.publish_local(b, bucket)
+            self.assertEqual(caught.exception.reason, "writer_busy")
+            with self.assertRaises(release.ReleaseError) as caught:
+                publication.rollback_local(bucket)
+            self.assertEqual(caught.exception.reason, "writer_busy")
+        self.assertEqual(self.snapshot(bucket), before)
+        self.publish(b, bucket)
+        self.assertEqual(self.served(bucket), "rel-b")
+
+    def test_a_different_release_under_a_published_id_is_never_written_over(self):
+        bucket = self.root / "bucket"
+        self.publish(self.fixture_release("a", "rel-a"), bucket)
+        other = self.root / "other"
+        release.build_fixture(other, release_id="rel-a", created_at="2027-01-01T00:00:00Z")
+        before = self.snapshot(bucket)
+        with self.assertRaises(release.ReleaseError) as caught:
+            publication.publish_local(other, bucket)
+        self.assertEqual(caught.exception.reason, "release_exists")
+        self.assertEqual(self.snapshot(bucket), before)
+        with self.assertRaises(release.ReleaseError) as caught:  # nor the identical one, which is already served
+            publication.publish_local(self.root / "a", bucket)
+        self.assertEqual(caught.exception.reason, "release_exists")
+
+    def test_an_unreferenced_leftover_that_is_not_identical_blocks_publication_instead_of_being_overwritten(self):
+        bucket = self.root / "bucket"
+        self.publish(self.fixture_release("a", "rel-a"), bucket)
+        shutil.copytree(self.fixture_release("x", "rel-c"), bucket / "releases/rel-c")
+        different = self.root / "different"
+        release.build_fixture(different, release_id="rel-c", created_at="2027-01-01T00:00:00Z")
+        with self.assertRaises(release.ReleaseError) as caught:
+            publication.publish_local(different, bucket)
+        self.assertEqual(caught.exception.reason, "release_exists")
+        self.assertEqual(release.sha256_file(bucket / "releases/rel-c/manifest.json"),
+                         release.sha256_file(self.root / "x/manifest.json"))
+
+    def test_a_bucket_written_before_there_was_a_status_file_is_adopted_not_trusted_away(self):
+        bucket = self.root / "legacy"
+        a = self.fixture_release("a", "rel-a")
+        (bucket / "releases").mkdir(parents=True)
+        (bucket / ".fake-bucket").write_text("x", encoding="utf-8")
+        shutil.copytree(a, bucket / "releases/rel-a")
+        manifest_bytes = (a / "manifest.json").read_bytes()
+        (bucket / "pointer.json").write_bytes(release.canonical_bytes(publication.pointer_document(
+            {"release_id": "rel-a", "manifest_sha256": release.sha256_hex(manifest_bytes)})))
+        state = publication.bucket_state(bucket)
+        self.assertEqual((state["status"]["active"]["release_id"], state["status"]["last_success"]["op"]), ("rel-a", "adopted"))
+        self.assertTrue(state["needs_recovery"])
+        self.publish(self.fixture_release("b", "rel-b"), bucket)
+        status = publication.bucket_state(bucket)["status"]
+        self.assertEqual((status["active"]["release_id"], status["previous"]["release_id"], status["last_attempt"]["attempt"]),
+                         ("rel-b", "rel-a", 1))
+        with self.assertRaises(release.ReleaseError) as caught:  # the adopted release counts as held
+            publication.publish_local(a, bucket)
+        self.assertEqual(caught.exception.reason, "release_exists")
+
+    def test_a_rollback_with_no_target_or_a_damaged_target_refuses_and_writes_nothing(self):
+        bucket = self.root / "bucket"
+        self.publish(self.fixture_release("a", "rel-a"), bucket)
+        before = self.snapshot(bucket)
+        with self.assertRaises(release.ReleaseError) as caught:
+            publication.rollback_local(bucket)
+        self.assertEqual(caught.exception.reason, "no_rollback_target")
+        self.assertEqual(self.snapshot(bucket), before)
+        self.publish(self.fixture_release("b", "rel-b"), bucket)
+        (bucket / "releases/rel-a/core/detail.blocks").write_bytes(b"x")
+        before = self.snapshot(bucket)
+        with self.assertRaises(release.ReleaseError) as caught:
+            publication.rollback_local(bucket)
+        self.assertEqual(caught.exception.reason, "rollback_target_unverified")
+        self.assertEqual(self.snapshot(bucket), before)
+        self.assertEqual(self.served(bucket), "rel-b")
+
+    def test_a_directory_without_the_marker_is_never_rolled_back_or_inspected(self):
+        stranger = self.root / "stranger"
+        stranger.mkdir()
+        for call in (publication.rollback_local, publication.bucket_state, publication.recover_local):
+            with self.assertRaises(release.ReleaseError) as caught:
+                call(stranger)
+            self.assertEqual(caught.exception.reason, "not_a_fake_bucket")
+        self.assertEqual(list(stranger.iterdir()), [])
+
+
+class BucketCommandLine(PublicationCase):
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, check=False)
+
+    def test_publish_rollback_and_status_through_the_command_line(self):
+        bucket = self.root / "bucket"
+        for name, release_id in (("a", "rel-a"), ("b", "rel-b")):
+            out = self.fixture_release(name, release_id)
+            self.assertEqual(self.run_cli("publish-local", "--release", str(out), "--bucket", str(bucket),
+                                          "--create-fake-bucket").returncode, 0)
+        rolled = self.run_cli("rollback-local", "--bucket", str(bucket))
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        self.assertEqual(json.loads(rolled.stdout)["release_id"], "rel-a")
+        status = json.loads(self.run_cli("bucket-status", "--bucket", str(bucket)).stdout)
+        self.assertEqual((status["pointer"]["release_id"], status["status"]["previous"]["release_id"], status["active_verified"]),
+                         ("rel-a", "rel-b", True))
+
+    def test_a_rights_refusal_exits_non_zero_with_the_reason_and_writes_nothing(self):
+        out = self.root / "src"
+        release.build_release(out, release.fixture_objects(), "source-1", sources=[cleared_stamp(dry_run=True)], scope="x")
+        bucket = self.root / "bucket"
+        result = self.run_cli("publish-local", "--release", str(out), "--bucket", str(bucket), "--create-fake-bucket")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("stamp_dry_run", result.stderr)
+        self.assertFalse(bucket.exists())
+
+    def test_a_pipeline_failure_is_a_refusal_not_a_traceback(self):
+        config = self.root / "config.json"
+        config.write_text(json.dumps({"id_policy": "ledger-or-fixture", "sources": [
+            {"source": "openngc", "inputs_dir": "nowhere", "declared_coverage": "declared.json"}]}), encoding="utf-8")
+        result = self.run_cli("run", "--config", str(config), "--work", str(self.root / "work"))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("refused: input_missing", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
 
 if __name__ == "__main__":
     unittest.main()
