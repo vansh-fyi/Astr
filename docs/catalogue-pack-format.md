@@ -1,6 +1,6 @@
 # Catalogue release and pack format (v1)
 
-Status: Phase 15, plan 01. This page describes only what ships today: the Python builder
+Status: Phase 15, plans 01 and 05. This page describes only what ships today: the Python builder
 `scripts/catalogue_release.py`, the Dart reader and installer under
 `lib/features/catalog/data/artifacts/`, and the shared vectors in
 `docs/data/catalogue-release-vectors.json`. Everything the later plans add is listed under
@@ -143,11 +143,80 @@ manifest_sha256}`. The builder's `publish-local` verifies the release, copies it
 with an atomic rename. A release id that already exists is refused.
 
 The installer takes an explicit byte source (nothing downloads at startup), reads the pointer, checks the
-manifest against the pointer's hash, decodes it, stages each file while hashing it (refusing a stream
-longer than its declared length), renames the staging directory to `releases/<release_id>/`, and writes
-`active.json` last through a temporary file in the same directory renamed over it. Any failure before the
-last step leaves the previous pointer, and so the previous release, untouched. `active.json` records the
-active release, the previous one, the manifest hash, the install time and the packs installed.
+manifest against the pointer's hash and decodes it. A source can also stream from a byte offset, which is
+how a resumed file asks only for the bytes after its verified prefix.
+
+## Device install, candidate and confirmation
+
+On the device `catalogue/active.json` has three slots, replaced whole by a flushed temp file renamed over
+it (schema 2; the plan 01 single-release pointer still reads as an active release):
+
+| Slot | Meaning |
+| --- | --- |
+| `active` | The only release reads serve. Always one whose core opened once (`confirmed_at`). |
+| `candidate` | Staged, validated and renamed into `releases/<id>/`, but its core has not opened. Never served. |
+| `previous` | The release a confirmation replaced, kept until pruning. |
+
+Each slot records the release id, the manifest hash, the install time and the packs installed.
+
+1. **Space.** Before any byte is written the installer asks the platform for free bytes on the app-support
+   volume (`astr/catalogue_storage`: Android `StatFs.availableBytes`, iOS volume available capacity) and
+   needs the bytes still to write, plus a 4 MiB streaming workspace, plus a margin of 10 percent (at least
+   8 MiB). Too little is `lowDisk`. A platform that cannot answer is `spaceUnknown`. Both are typed
+   refusals; they delete nothing, and the active release and the bundled catalogue stay readable.
+2. **Staging.** `staging/<release>.<manifest hash>.<pack choice>/` receives each file as `<path>.part`,
+   flushed as it grows and after the first chunk. A stream longer than the declared length is refused
+   before it writes past it. A volume that fills mid-write is `lowDisk`. A failed source or full volume
+   keeps the verified prefix; a hash, length or validation failure deletes the staging directory.
+3. **Resume.** A later install resumes only a staging directory whose manifest is byte-identical to the one
+   it is installing and whose pack choice is the same. A partial file is reconciled by hashing its prefix
+   locally and requesting the bytes after it; a finished file is reverified; a partial file longer than its
+   declared length is discarded; any other staging directory is abandoned.
+4. **Validate and place.** The staged tree is opened as a reader (manifest hash, schema, client range, pack
+   dependency graph, file lengths, fence hashes, first core block), renamed to its immutable release
+   directory on the same volume, and recorded as the candidate. A pack whose own dependency is not
+   installed makes a release unreadable, so a lookup never sees core, index and packs from different states.
+5. **Confirm.** The next read, or an install with `confirmNow`, opens the candidate's core. Only then is the
+   pointer replaced so the candidate is active and the former active is previous. Confirmation is one
+   pointer write; pruning is a separate step after it.
+6. **Prune.** The previous release is cleared from the pointer, then its directory is deleted, unless the
+   installer was told to retain it or a reader holds a lease on it. A pinned release is deleted when its
+   last lease closes. Pins are in-process.
+7. **Stale.** A candidate that cannot open leaves the active release serving, with envelopes marked stale
+   and carrying the active release's own provenance. Nothing is deleted. The candidate is tried again on the
+   next start; a newer install replaces it.
+8. **Carrying packs.** An install with no explicit pack choice carries over the packs the active release
+   holds, where the new manifest still lists them and their dependencies are met. An explicit empty choice
+   installs none.
+
+The seams a killed process can leave are `partialDownload`, `stagingComplete`, `stagingValidated`,
+`releaseRenamed`, `pointerTempWritten`, `pointerSwapped`, `coreOpened`, `confirmTempWritten`, `confirmed`,
+`prunePointerCleared` and `pruned`. A fresh process runs one recovery pass before its first read: it deletes
+leftover pointer temp files, release directories no slot names and no reader pins, moved-aside packs,
+spent or 14-day-old staging, drops a candidate whose directory is gone, and rewrites a pack list that
+disagrees with the files. It deletes no release while the pointer is unreadable. Tests kill a host Dart child
+with SIGKILL at each of these seams (`test/features/catalog/data/artifacts/catalogue_crash_worker.dart`),
+reopen the root in a new process and finish the install in another.
+
+Pack lifecycle on a device:
+
+- **Install a pack** into the active release only from the source that published that exact release
+  (`releaseMismatch` otherwise). Its dependencies come with it, placed first. Each pack directory is
+  renamed into the release whole, so a reader sees a pack complete or not at all.
+- **Remove a pack** by moving its directory aside, then updating the pointer, then deleting the bytes. It is
+  refused while another installed pack needs it (`packRequired`) or while a reader holds the release
+  (`readersActive`). The identity rows and alias index live in the core, so the pack's objects still
+  resolve and answer missing coverage with the release and the pack named; saved references and identity
+  notes are never touched.
+- **Roll back** by switching the pointer to the previous release while it still exists and opens
+  (`switched`). When it has been pruned, or does not open, an older verified release is staged from a
+  source whose pointer names it and activated only after its core opens (`staged`). With neither a
+  previous release nor a source the rollback is refused (`noRollbackTarget`) and nothing changes.
+
+Not covered by this format: a pack that owns the only alias-index segment. In v1 the alias index is a core
+file (`alias_blocks` exactly once, no pack), so removing a pack cannot remove discoverability. A pack-owned
+index would need a new file role and its own missing-coverage rule for discoverability; that is named
+under [Pending expansion](#pending-expansion).
 
 ## Reading, provenance and fallback
 
@@ -195,8 +264,10 @@ Named so that nothing above is read as shipped:
 - A signature or other proof of who published a manifest.
 - Resumable build checkpoints, source adapters and coverage reconciliation (plan 15-03).
 - The publish rights guard, rollback rehearsal and dry-run scratch runs (plan 15-04).
-- Disk-space checks, killed-process recovery at every install step, candidate confirmation before the
-  previous release is deleted, and rollback after cleanup (plan 15-05).
+- A pack that owns an alias-index segment, with its own discoverability and missing-coverage rule.
+- Cross-process pins and directory flushes (Dart exposes none), so a power loss is covered only as far as
+  each file and the pointer are flushed before they are renamed; and any device measurement of the
+  space numbers or the native free-space calls (Phase 20).
 - The Popular and Recents ledger and per-object payload caps (plans 15-02 and 15-06).
 - Installing a pack into an already installed release; today packs are chosen at install time.
 - Prefix, typo and free-text search over the index (Phase 18).
