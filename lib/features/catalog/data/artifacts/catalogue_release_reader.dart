@@ -725,6 +725,39 @@ final class InstalledCatalogue {
     }
   }
 
+  /// Rolls back to an older release; see [CatalogueInstaller.rollback].
+  Future<CatalogueRollbackResult> rollback({CatalogueByteSource? source}) async {
+    final CatalogueInstaller installer = await this.installer();
+    _recovered = true;
+    try {
+      return await installer.rollback(source: source);
+    } finally {
+      invalidate();
+    }
+  }
+
+  /// Installs one optional pack into the active release; see [CatalogueInstaller.installPack].
+  Future<CatalogueInstallResult> installPack(CatalogueByteSource source, String packId) async {
+    final CatalogueInstaller installer = await this.installer();
+    _recovered = true;
+    try {
+      return await installer.installPack(source, packId);
+    } finally {
+      invalidate();
+    }
+  }
+
+  /// Removes an installed pack's content; see [CatalogueInstaller.removePack].
+  Future<void> removePack(String packId) async {
+    final CatalogueInstaller installer = await this.installer();
+    _recovered = true;
+    try {
+      await installer.removePack(packId);
+    } finally {
+      invalidate();
+    }
+  }
+
   /// Forgets the cached reader.
   void invalidate() {
     _cacheKey = null;

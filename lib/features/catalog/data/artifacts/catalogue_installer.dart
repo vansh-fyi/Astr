@@ -64,6 +64,21 @@ enum CatalogueInstallReason {
 
   /// The staged files did not open as a release; nothing was activated.
   stagingInvalid,
+
+  /// There is no installed release for the operation to act on.
+  noActiveRelease,
+
+  /// The source names a different release than the installed one a pack belongs to.
+  releaseMismatch,
+
+  /// Another installed pack depends on the pack being removed.
+  packRequired,
+
+  /// A reader pins the release, so its files cannot change under it.
+  readersActive,
+
+  /// Neither a previous release nor a source to stage an older one from exists.
+  noRollbackTarget,
 }
 
 /// An install that stopped. Nothing was activated: the previous release, if
@@ -290,6 +305,36 @@ enum CatalogueInstallStage {
 
   /// Unreferenced release directories were deleted.
   pruned,
+
+  /// A pack directory was renamed into the active release; the pointer's pack
+  /// list does not name it yet.
+  packPlaced,
+
+  /// A pack directory was moved aside; the pointer still lists it and its bytes
+  /// are not yet deleted.
+  packTrashed,
+}
+
+/// How a rollback took effect.
+enum CatalogueRollbackMode {
+  /// The previous release still existed and the pointer switched back to it.
+  switched,
+
+  /// The previous release was gone; an older verified release was staged from
+  /// the source and became active only after its core opened.
+  staged,
+}
+
+final class CatalogueRollbackResult {
+  const CatalogueRollbackResult({required this.mode, required this.releaseId, required this.activated});
+
+  final CatalogueRollbackMode mode;
+
+  /// The release the rollback targeted.
+  final String releaseId;
+
+  /// True when that release is now the active one.
+  final bool activated;
 }
 
 /// Observation and fault seams for tests and the crash worker. Production
@@ -496,6 +541,25 @@ final class CatalogueInstaller {
   /// cannot open stays a candidate and the active release keeps serving.
   Future<CatalogueConfirmation> confirm() => _serial(_confirm);
 
+  /// Rolls back to an older release (spec section 7). While the previous
+  /// release still exists on disk and opens, the pointer switches back to it.
+  /// Otherwise, with a [source] that names an older release, that release is
+  /// staged and verified like any install and becomes active only after its
+  /// core opens. Either way the pointer never names a missing directory, and the
+  /// release rolled away from is pruned once no reader pins it.
+  Future<CatalogueRollbackResult> rollback({CatalogueByteSource? source}) => _serial(() => _rollback(source));
+
+  /// Installs one optional pack into the active release from the source that
+  /// published that exact release. Its dependencies come with it. The pack
+  /// directory is staged, hash-checked and renamed into place whole, so a
+  /// reader sees the pack complete or not at all.
+  Future<CatalogueInstallResult> installPack(CatalogueByteSource source, String packId) =>
+      _serial(() => _installPack(source, packId));
+
+  /// Removes an installed pack's content. Identity metadata, the alias index and
+  /// every saved reference stay; the pack's objects answer missing coverage.
+  Future<void> removePack(String packId) => _serial(() => _removePack(packId));
+
   /// Deletes what pruning allows: the previous release unless [retainPrevious]
   /// or a reader pins it, and every release directory no slot names.
   Future<void> prune() => _serial(() async {
@@ -625,6 +689,20 @@ final class CatalogueInstaller {
     await _writePointer(next, tempStage: CatalogueInstallStage.confirmTempWritten, swapStage: CatalogueInstallStage.confirmed);
     await _prune();
     return CatalogueConfirmation(CatalogueConfirmState.confirmed, releaseId: candidate.id);
+  }
+
+  // ---- rollback and packs ------------------------------------------------
+
+  Future<CatalogueRollbackResult> _rollback(CatalogueByteSource? source) {
+    throw UnimplementedError('rollback');
+  }
+
+  Future<CatalogueInstallResult> _installPack(CatalogueByteSource source, String packId) {
+    throw UnimplementedError('installPack');
+  }
+
+  Future<void> _removePack(String packId) {
+    throw UnimplementedError('removePack');
   }
 
   // ---- install -----------------------------------------------------------
