@@ -9,6 +9,9 @@ import '../../../../hive/hive.dart';
 import '../../data/legacy/legacy_id_table.dart';
 import '../../data/owned_cache/catalogue_recents_store.dart';
 import '../../domain/entities/celestial_object.dart';
+import '../../domain/entities/celestial_type.dart';
+import '../../domain/identity/catalog_object.dart';
+import '../../domain/identity/identity_record.dart';
 import '../../domain/identity/identity_redirects.dart';
 import '../../domain/identity/namespaced_alias.dart';
 import '../../domain/identity/object_id.dart';
@@ -20,13 +23,35 @@ import 'catalog_repository_provider.dart';
 /// Recents are disposable, so a device whose storage is unavailable still opens
 /// every object; it only forgets what was opened. The store is created once in
 /// app scope and every detail route shares it.
-final Provider<CatalogueRecentsStore?> catalogueRecentsStoreProvider = Provider<CatalogueRecentsStore?>((Ref ref) {
+final Provider<CatalogueRecentsStore?> catalogueRecentsStoreProvider =
+    Provider<CatalogueRecentsStore?>((Ref ref) {
   final Box<String>? ledger = catalogueRecentsLedgerBox;
   final Box<String>? payloads = catalogueRecentPayloadBox;
   if (ledger == null || payloads == null) return null;
-  final CatalogueRecentsStore store = CatalogueRecentsStore.open(ledgerBox: ledger, payloadBox: payloads);
+  final CatalogueRecentsStore store =
+      CatalogueRecentsStore.open(ledgerBox: ledger, payloadBox: payloads);
   ref.onDispose(() => unawaited(store.dispose()));
+  // A merge, split or retirement published since the last run is applied once
+  // per app session; with no redirects this writes nothing.
+  unawaited(store.applyRedirects(
+      IdentityRedirectResolver(ref.watch(catalogueRedirectTableProvider))));
   return store;
+});
+
+/// The saved-reference IDs whose identity notes must never be evicted.
+///
+/// No object reference is persisted yet (docs/catalogue-spec.md, "Identity
+/// record"), so none are protected until the saved-objects feature supplies them.
+final Provider<Set<ObjectId> Function()> catalogueProtectedIdsProvider =
+    Provider<Set<ObjectId> Function()>((Ref ref) => () => const <ObjectId>{});
+
+/// The per-device identity notes, or null when their box could not be opened.
+final Provider<CatalogueIdentityNotes?> catalogueIdentityNotesProvider =
+    Provider<CatalogueIdentityNotes?>((Ref ref) {
+  final Box<String>? box = catalogueIdentityNotesBox;
+  if (box == null) return null;
+  return CatalogueIdentityNotes.open(
+      box: box, protectedIds: ref.watch(catalogueProtectedIdsProvider));
 });
 
 /// The permanent redirects the app currently knows.
@@ -70,17 +95,25 @@ final class CatalogueVisitIntent {
 /// settles it when the object is first identified. Reopening the same object in
 /// a new route is a new intent, so it counts as a new visit.
 final class CatalogueVisitRecorder {
-  CatalogueVisitRecorder({required CatalogueRecentsStore? store, IRedirectTable? redirects, LegacyIdTable? table})
-      : _store = store,
-        _redirects = IdentityRedirectResolver(redirects ?? const _NoRedirects()),
+  CatalogueVisitRecorder({
+    required CatalogueRecentsStore? store,
+    CatalogueIdentityNotes? notes,
+    IRedirectTable? redirects,
+    LegacyIdTable? table,
+  })  : _store = store,
+        _notes = notes,
+        _redirects =
+            IdentityRedirectResolver(redirects ?? const _NoRedirects()),
         _table = table ?? LegacyIdTable.genesis;
 
   final CatalogueRecentsStore? _store;
+  final CatalogueIdentityNotes? _notes;
   final IdentityRedirectResolver _redirects;
   final LegacyIdTable _table;
 
   /// Claims the order position for a route that was just entered.
-  CatalogueVisitIntent begin(String routeKey) => CatalogueVisitIntent._(routeKey, _store?.nextVisitSequence() ?? 0);
+  CatalogueVisitIntent begin(String routeKey) =>
+      CatalogueVisitIntent._(routeKey, _store?.nextVisitSequence() ?? 0);
 
   /// Drops [intent]: a route dismissed before its object resolved records nothing.
   void cancel(CatalogueVisitIntent intent) => intent._closed = true;
@@ -90,35 +123,76 @@ final class CatalogueVisitRecorder {
   /// Settles once. The identity is the object's canonical ID followed through
   /// the permanent redirects; text that names no canonical identity, and a
   /// split, retired or malformed redirect chain, records nothing.
-  Future<RecentsVisitOutcome?> settle(CatalogueVisitIntent intent, CelestialObject object) async {
+  Future<RecentsVisitOutcome?> settle(
+      CatalogueVisitIntent intent, CelestialObject object) async {
     if (intent._closed) return null;
     intent._closed = true;
     final CatalogueRecentsStore? store = _store;
     if (store == null) return null;
-    final ObjectId? canonical = canonicalIdFor(object.id) ?? canonicalIdFor(intent.routeKey);
+    final ObjectId? canonical =
+        canonicalIdFor(object.id) ?? canonicalIdFor(intent.routeKey);
     if (canonical == null) return null;
     final RedirectResolution resolution = _redirects.resolve(canonical);
     if (resolution is! RedirectFinal) return null;
-    return store.visit(resolution.id, sequence: intent.sequence);
+    final RecentsVisitOutcome outcome =
+        await store.visit(resolution.id, sequence: intent.sequence);
+    if (outcome is RecentsVisited) await _keepNote(resolution.id, object);
+    return outcome;
   }
+
+  /// Keeps the identity note that lets a recent keep its name after eviction.
+  /// Best effort: no note is written for an ID whose record would not be valid
+  /// (a device-scope ID needs a provider alias), and a full container of saved
+  /// notes only counts the overflow.
+  Future<void> _keepNote(ObjectId id, CelestialObject object) async {
+    final CatalogueIdentityNotes? notes = _notes;
+    if (notes == null) return;
+    final LegacyIdEntry? entry = _table.entryFor(id);
+    final IdentityRecord? record = IdentityRecord.tryCreate(
+      id: id,
+      family: entry?.family ?? _familyOf(object.type),
+      name: object.name,
+      aliases: <IdentityAlias>[
+        for (final LegacyKey key in entry?.keys ?? const <LegacyKey>[])
+          if (!key.namespace.wire.startsWith('legacy_'))
+            IdentityAlias(namespaceWire: key.namespace.wire, text: key.key),
+      ],
+    );
+    if (record != null) await notes.write(record);
+  }
+
+  static ObjectFamily _familyOf(CelestialType type) => switch (type) {
+        CelestialType.planet => ObjectFamily.solarSystem,
+        CelestialType.star => ObjectFamily.star,
+        CelestialType.galaxy ||
+        CelestialType.nebula ||
+        CelestialType.cluster =>
+          ObjectFamily.deepSky,
+        CelestialType.satellite => ObjectFamily.artificialSatellite,
+        CelestialType.constellation => ObjectFamily.constellation,
+      };
 
   /// The canonical ID a route key names: a canonical ID itself, or a seed slug
   /// the genesis table binds to one. Null for anything else; an identity is
   /// never guessed from a name.
   ObjectId? canonicalIdFor(String key) =>
-      ObjectId.tryParse(key) ?? _table.canonicalFor(AliasNamespace.legacySeed, key);
+      ObjectId.tryParse(key) ??
+      _table.canonicalFor(AliasNamespace.legacySeed, key);
 }
 
 /// The recorder every detail route shares.
-final Provider<CatalogueVisitRecorder> catalogueVisitRecorderProvider = Provider<CatalogueVisitRecorder>((Ref ref) {
+final Provider<CatalogueVisitRecorder> catalogueVisitRecorderProvider =
+    Provider<CatalogueVisitRecorder>((Ref ref) {
   return CatalogueVisitRecorder(
     store: ref.watch(catalogueRecentsStoreProvider),
+    notes: ref.watch(catalogueIdentityNotesProvider),
     redirects: ref.watch(catalogueRedirectTableProvider),
   );
 });
 
 /// The recents, newest first, as canonical IDs. Empty when storage is unavailable.
-final StreamProvider<List<ObjectId>> catalogueRecentIdsProvider = StreamProvider<List<ObjectId>>((Ref ref) async* {
+final StreamProvider<List<ObjectId>> catalogueRecentIdsProvider =
+    StreamProvider<List<ObjectId>>((Ref ref) async* {
   final CatalogueRecentsStore? store = ref.watch(catalogueRecentsStoreProvider);
   if (store == null) {
     yield const <ObjectId>[];
@@ -133,9 +207,11 @@ final StreamProvider<List<ObjectId>> catalogueRecentIdsProvider = StreamProvider
 /// It reads the repository's bundled metadata only, so it is the same after a
 /// restart, with no storage and with no connection. A failure to read it is an
 /// error, never an empty list that looks like "nothing is popular".
-final FutureProvider<List<CelestialObject>> cataloguePopularProvider = FutureProvider<List<CelestialObject>>((Ref ref) async {
+final FutureProvider<List<CelestialObject>> cataloguePopularProvider =
+    FutureProvider<List<CelestialObject>>((Ref ref) async {
   final ICatalogRepository repository = ref.watch(catalogRepositoryProvider);
-  final Either<Failure, List<CelestialObject>> result = await repository.getAllObjects();
+  final Either<Failure, List<CelestialObject>> result =
+      await repository.getAllObjects();
   return result.fold(
     (Failure failure) => throw StateError(failure.message),
     (List<CelestialObject> objects) => objects,

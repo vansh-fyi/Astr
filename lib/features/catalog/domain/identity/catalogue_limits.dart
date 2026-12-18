@@ -22,7 +22,11 @@ abstract final class CatalogueLimits {
 
   /// Most identity records in one container.
   ///
-  /// A proposal pending owner or Phase 15 confirmation (assumption A4).
+  /// Confirmed with the Recents store in Phase 15 as a count of records, not
+  /// bytes. A new note evicts the least recently written note no saved reference
+  /// points at; when every note is protected the write is refused and counted
+  /// (`CatalogueIdentityNotes.overflowCount`). The number itself is still an
+  /// unmeasured proposal for the owner to adjust after the device runs.
   static const int identityRecordContainerCap = 1000;
 
   /// Most merge redirects followed before a lookup gives up.

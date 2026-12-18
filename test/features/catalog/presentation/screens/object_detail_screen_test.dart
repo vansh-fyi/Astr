@@ -788,6 +788,8 @@ void main() {
       final CatalogueRecentsStore store = container(tester).read(catalogueRecentsStoreProvider)!;
       expect(store.recents, <ObjectId>[siriusId]);
       expect(redirects.reads, 1);
+      expect(container(tester).read(catalogueIdentityNotesProvider)!.read(siriusId)!.name, 'Sirius',
+          reason: 'the note that outlives eviction is written with the visit');
 
       // A restart: the boxes close, reopen from disk, and a new store reads the one ledger.
       await drive(tester, Hive.close());

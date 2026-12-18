@@ -2,6 +2,7 @@
 // objects and their ownership generations live in one Hive ledger record that
 // a restart restores. Real Hive boxes in a temporary directory, closed and
 // reopened; nothing here touches a network.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:astr/features/catalog/data/owned_cache/catalogue_recents_store.dart';
@@ -359,7 +360,7 @@ void main() {
           await store.applyRedirects(IdentityRedirectResolver(table));
       expect(report.merged, <ObjectId, ObjectId>{idOf(1): idOf(9)});
       expect(store.recents, <ObjectId>[idOf(3), idOf(2), idOf(9)],
-          reason: 'the survivor keeps the merged object\'s visit position');
+          reason: 'the survivor keeps the merged object visit position');
       expect(store.isCurrent(old), isFalse);
       expect(store.readPayload(old), isNull);
       expect(store.tokenFor(idOf(9))!.generation, greaterThan(old.generation));
@@ -438,8 +439,11 @@ void main() {
       CatalogueIdentityNotes container = openNotes();
       expect(await container.write(note(1)), NoteWriteOutcome.stored);
       expect(container.read(idOf(1)), note(1));
+      final Map<String, Object?> stored =
+          jsonDecode(notes.get(idOf(1).value)!) as Map<String, Object?>;
       expect(
-          (notes.get(idOf(1).value)! as String).contains('"aliases"'), isTrue);
+          stored.keys.toSet(), <String>{'v', 'id', 'family', 'name', 'aliases'},
+          reason: 'exactly the five keys');
       await Hive.close();
       Hive.init(directory.path);
       notes = await Hive.openBox<String>('notes');
