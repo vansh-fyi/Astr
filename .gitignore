@@ -226,3 +226,6 @@ assets/ephemeris/*.part
 
 # GSD research tool cache
 .planning/research/.cache/
+
+# Catalogue dry-run scratch output (plan 15-04): scale measurements only, never committed or published
+/.catalogue-scratch/

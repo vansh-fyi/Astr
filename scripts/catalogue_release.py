@@ -14,6 +14,7 @@ Commands (run with --help):
   publish-local   rights-check a verified release, copy it into a local fake bucket, then switch its pointer
   rollback-local  switch a fake bucket's pointer back to its previous known-good release
   bucket-status   print a fake bucket's pointer, build status (last attempted and last successful) and checks
+  dry-run         measure scale from local samples or synthetic rows into the gitignored scratch root
   verify          check every inventory hash, length and block of a release directory
   run             run the restartable source pipeline from a JSON config into a work directory
   sources         report, per matrix source, rights eligibility, local presence, terms and owner adoption
@@ -659,6 +660,11 @@ def main(argv=None):
     rollback.add_argument("--bucket", required=True)
     state = commands.add_parser("bucket-status", help="print a fake bucket's pointer and build status")
     state.add_argument("--bucket", required=True)
+    dry = commands.add_parser("dry-run", help="scale measurement into the gitignored scratch root; never publishable")
+    dry.add_argument("--name", required=True, help="one directory name below .catalogue-scratch")
+    dry.add_argument("--samples", help="a local CSV: key,name,family,ra_deg,dec_deg,magnitude")
+    dry.add_argument("--synthetic-rows", type=int, help="generate this many deterministic synthetic rows instead")
+    dry.add_argument("--replace", action="store_true", help="replace an earlier dry run of this name")
     check = commands.add_parser("verify", help="verify a release directory")
     check.add_argument("--release", required=True)
     run = commands.add_parser("run", help="run the restartable source pipeline (docs/catalogue-build-reproduction.md)")
@@ -683,12 +689,15 @@ def main(argv=None):
         elif args.command == "publish-local":
             print(json.dumps(publish_local(args.release, args.bucket, args.create_fake_bucket,
                                            reconciliation=args.reconciliation), sort_keys=True))
-        elif args.command in ("rollback-local", "bucket-status"):
+        elif args.command in ("rollback-local", "bucket-status", "dry-run"):
             import catalogue_release_publish as publication
             if args.command == "rollback-local":
                 print(json.dumps(publication.rollback_local(args.bucket), sort_keys=True))
-            else:
+            elif args.command == "bucket-status":
                 print(json.dumps(publication.bucket_state(args.bucket), indent=2, sort_keys=True))
+            else:
+                print(json.dumps(publication.dry_run(args.name, samples=args.samples, synthetic_rows=args.synthetic_rows,
+                                                     replace=args.replace), indent=2, sort_keys=True))
         elif args.command == "run":
             import catalogue_release_pipeline as pipeline
             result, document = pipeline.run_command(args.config, args.work, args.stop_after)

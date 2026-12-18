@@ -21,15 +21,26 @@ moves lets recovery decide, from the pointer alone, whether the attempt finished
 by an advisory file lock that the operating system drops when the holder dies. Nothing deletes a release:
 the active release and the previous known-good release always stay on disk.
 
+Scratch dry runs. `dry-run` builds a release from lawfully supplied local sample rows, or from deterministic
+synthetic rows, only to measure scale. Its output lives under the gitignored `.catalogue-scratch/`, every
+manifest it writes is stamped `dry_run` and uncleared, and the only thing meant to leave the directory is
+a handful of aggregate numbers (elapsed time, bytes, counts). The sample contract is generic: it names
+no catalogue and adopts none, so no uncleared family (PGC2003, 2MASS XSC, JPL SBDB, CelesTrak, Quaero-derived
+indexes) becomes a source by being measured.
+
 Standard library only (POSIX file locking).
 """
 from __future__ import annotations
 
+import csv
 import datetime
 import json
+import math
 import os
 import shutil
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 try:  # POSIX only; without it a writer cannot be serialised, so the bucket is refused
@@ -99,21 +110,24 @@ def rights_problems(manifest, matrix=None):
         row = rows.get(name)
         if row is None:
             problems.append(_problem(name, "source_unknown", "not a source in the rights matrix"))
-            continue
-        if not pipeline.release_cleared(row):
-            problems.append(_problem(name, "matrix_uncleared", row["rights_status"]))
-        if row["route"] not in pipeline.BUILDABLE_ROUTES:
-            problems.append(_problem(name, "route_not_built", row["route"]))
-        if row.get("licence_chain_unresolved"):
-            problems.append(_problem(name, "licence_chain_unresolved"))
-        if "not-established" in row["obligations"]:
-            problems.append(_problem(name, "obligations_not_established"))
+        else:
+            if not pipeline.release_cleared(row):
+                problems.append(_problem(name, "matrix_uncleared", row["rights_status"]))
+            if row["route"] not in pipeline.BUILDABLE_ROUTES:
+                problems.append(_problem(name, "route_not_built", row["route"]))
+            if row.get("licence_chain_unresolved"):
+                problems.append(_problem(name, "licence_chain_unresolved"))
+            if "not-established" in row["obligations"]:
+                problems.append(_problem(name, "obligations_not_established"))
+        # the stamp is a claim: it is checked on its own, whatever the matrix says
         if source.get("cleared") is not True:
             problems.append(_problem(name, "stamp_not_cleared"))
         if source.get("dry_run") is not False:
             problems.append(_problem(name, "stamp_dry_run"))
         if source.get("fixture") is not False:
             problems.append(_problem(name, "stamp_fixture"))
+        if row is None:
+            continue
         if source.get("release") != row["release"]:
             problems.append(_problem(name, "release_mismatch", {"manifest": source.get("release"), "matrix": row["release"]}))
         if source.get("licence") != row["stated_licence"]:
@@ -502,3 +516,190 @@ def bucket_state(bucket_dir):
             verified = False
     return {"pointer": pointer, "status": status, "needs_recovery": changed or intent is not None,
             "active_verified": verified}
+
+
+# ----------------------------------------------------------------------------- scratch dry runs
+
+SAMPLE_COLUMNS = ("key", "name", "family", "ra_deg", "dec_deg", "magnitude")
+SAMPLE_FAMILIES = ("star", "deepSky", "solarSystem", "constellation")  # the ledger's families
+SAMPLE_KEY_MAX_BYTES = 64
+SAMPLE_NAME_MAX_BYTES = 128
+MAX_SAMPLE_ROWS = 500_000
+MAX_SAMPLE_FILE_BYTES = 256 * 1024 * 1024
+SCRATCH_SOURCE_ID = "scale-sample"
+SCRATCH_SOURCE = {"id": SCRATCH_SOURCE_ID, "release": "scratch-1", "cleared": False, "fixture": False, "dry_run": True,
+                  "licence": "none: local scale sample, never distributable",
+                  "attribution": "none: dry-run output is never published"}
+METRICS_FORMAT = "astr-catalogue-scratch-metrics"
+SCRATCH_ROWS_PER_BLOCK = {"detail": 32, "alias": 64}
+CROCKFORD = pipeline.CROCKFORD
+
+
+def scratch_is_ignored(repo_root=None):
+    """True when git, run in the repository, ignores a path inside the scratch root."""
+    repo = Path(repo_root) if repo_root else release.ROOT
+    probe = f"{SCRATCH_DIR_NAME}/probe/manifest.json"
+    try:
+        result = subprocess.run(["git", "check-ignore", "-q", "--no-index", "--", probe], cwd=repo,
+                                capture_output=True, check=False)
+    except OSError:
+        return False
+    return result.returncode == 0
+
+
+def scratch_root(repo_root=None):
+    """The scratch root, created if needed, once it is proven to be a real directory git ignores."""
+    repo = Path(repo_root) if repo_root else release.ROOT
+    root = repo / SCRATCH_DIR_NAME
+    if root.is_symlink() or (root.exists() and not root.is_dir()):
+        raise ReleaseError("scratch_unsafe", "the scratch root is a symlink or not a directory")
+    if not scratch_is_ignored(repo):
+        raise ReleaseError("scratch_not_ignored", f"git does not ignore {SCRATCH_DIR_NAME}/ here; add it to .gitignore first")
+    root.mkdir(exist_ok=True)
+    if os.path.realpath(root) != os.path.join(os.path.realpath(repo), SCRATCH_DIR_NAME):
+        raise ReleaseError("scratch_unsafe", "the scratch root resolves outside the repository")
+    return root
+
+
+def _scratch_target(root, name, replace):
+    """`root/name`, which must be new, or an earlier dry run of ours when `replace` is set."""
+    out = root / name
+    if out.is_symlink():
+        raise ReleaseError("scratch_unsafe", f"{name} is a symlink")
+    if out.exists():
+        if not replace:
+            raise ReleaseError("scratch_exists", f"{name} already holds a dry run; pass replace to start over")
+        if not out.is_dir() or not (out / DRY_RUN_MARKER).is_file():
+            raise ReleaseError("scratch_unsafe", f"{name} was not made by a dry run, so it is left alone")
+        shutil.rmtree(out)
+    if os.path.dirname(os.path.realpath(out)) != os.path.realpath(root):
+        raise ReleaseError("scratch_unsafe", f"{name} resolves outside the scratch root")
+    return out
+
+
+def _sample_error(line, why):
+    return ReleaseError("bad_sample", f"line {line}: {why}")
+
+
+def _finite(text, line, column, low, high, *, high_open=False, optional=False):
+    if text == "" and optional:
+        return None
+    try:
+        value = float(text)
+    except ValueError as error:
+        raise _sample_error(line, f"{column} is not a number") from error
+    if not math.isfinite(value) or value < low or (value >= high if high_open else value > high):
+        raise _sample_error(line, f"{column} is out of range")
+    return value
+
+
+def read_samples(path):
+    """Rows of a local sample file. The contract: a CSV with exactly `SAMPLE_COLUMNS` as its header, one
+    object per row, unique keys, a family the ledger knows, RA in [0, 360), Dec in [-90, 90] and an
+    optional magnitude. Any broken row fails the whole file: a scale measurement has no quarantine."""
+    path = Path(path)
+    try:
+        if path.stat().st_size > MAX_SAMPLE_FILE_BYTES:
+            raise ReleaseError("bad_sample", "the sample file is too large")
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise ReleaseError("bad_sample", "the sample file cannot be read as UTF-8 text") from error
+    reader = csv.reader(text.splitlines())
+    header = next(reader, None)
+    if tuple(header or ()) != SAMPLE_COLUMNS:
+        raise ReleaseError("bad_sample", f"the header must be exactly {','.join(SAMPLE_COLUMNS)}")
+    rows, seen = [], set()
+    for line, cells in enumerate(reader, start=2):
+        if len(cells) != len(SAMPLE_COLUMNS):
+            raise _sample_error(line, f"expected {len(SAMPLE_COLUMNS)} columns")
+        key, name, family, ra, dec, magnitude = cells
+        if not key.strip() or len(key.encode("utf-8")) > SAMPLE_KEY_MAX_BYTES:
+            raise _sample_error(line, "key is empty or too long")
+        if key in seen:
+            raise _sample_error(line, "duplicate key")
+        seen.add(key)
+        if not name.strip() or len(name.encode("utf-8")) > SAMPLE_NAME_MAX_BYTES:
+            raise _sample_error(line, "name is empty or too long")
+        if family not in SAMPLE_FAMILIES:
+            raise _sample_error(line, "unknown family")
+        rows.append({"key": key, "name": name, "family": family,
+                     "ra": _finite(ra, line, "ra_deg", 0.0, 360.0, high_open=True),
+                     "dec": _finite(dec, line, "dec_deg", -90.0, 90.0),
+                     "magnitude": _finite(magnitude, line, "magnitude", -30.0, 40.0, optional=True)})
+        if len(rows) > MAX_SAMPLE_ROWS:
+            raise ReleaseError("bad_sample", f"more than {MAX_SAMPLE_ROWS} rows")
+    if not rows:
+        raise ReleaseError("bad_sample", "the sample file has no rows")
+    return rows
+
+
+def synthetic_sample_rows(count):
+    """Deterministic rows for a scale run when no sample file exists. They resemble nothing real."""
+    return [{"key": f"S{i:07d}", "name": f"Scale Sample {i}", "family": "star" if i % 3 else "deepSky",
+             "ra": ((i * 1375077) % 3600000) / 10000, "dec": ((i * 7919) % 18001) / 100 - 90,
+             "magnitude": 2 + (i % 1400) / 100} for i in range(count)]
+
+
+def _scale_id(index):
+    """A test id in the ledger's reserved `1FXT` range, by row position, so two rows never share one."""
+    chars, number = [], index
+    for _ in range(9):
+        chars.append(CROCKFORD[number & 31])
+        number >>= 5
+    return "1FXT" + "".join(reversed(chars))
+
+
+def _scale_objects(rows):
+    objects = []
+    for index, row in enumerate(rows):
+        detail = {"type": "sample", "ra": row["ra"], "dec": row["dec"]}
+        if row["magnitude"] is not None:
+            detail["magnitude"] = row["magnitude"]
+        aliases = [{"ns": ns, "text": text, "key": release.normalise_alias_key(ns, text)}
+                   for ns, text in (("name", row["name"]), ("scale", row["key"]))]
+        objects.append({"id": _scale_id(index), "family": row["family"], "name": row["name"], "pack": None,
+                        "aliases": aliases, "detail": detail})
+    return objects
+
+
+def dry_run(name, *, samples=None, synthetic_rows=None, repo_root=None, replace=False, clock=time.perf_counter):
+    """Build a release from local rows into `.catalogue-scratch/<name>/` and return aggregate metrics.
+
+    The release is stamped `dry_run` and uncleared; the directory carries a `.dry-run` marker beside it;
+    nothing is written outside the gitignored scratch root. The metrics hold counts, bytes and elapsed
+    seconds, never a row, a name or a path, and say they are a scratch measurement, not source evidence.
+    """
+    if (samples is None) == (synthetic_rows is None):
+        raise ReleaseError("bad_dry_run", "give exactly one of a sample file or a synthetic row count")
+    if synthetic_rows is not None and (not isinstance(synthetic_rows, int) or isinstance(synthetic_rows, bool)
+                                       or not 1 <= synthetic_rows <= MAX_SAMPLE_ROWS):
+        raise ReleaseError("bad_dry_run", f"synthetic rows must be a whole number from 1 to {MAX_SAMPLE_ROWS}")
+    if not isinstance(name, str) or not release.SEGMENT_RE.fullmatch(name):
+        raise ReleaseError("bad_scratch_name", "a run name is one plain directory name")
+    begin = clock()
+    rows = read_samples(samples) if samples is not None else synthetic_sample_rows(synthetic_rows)
+    input_bytes = Path(samples).stat().st_size if samples is not None else None
+    objects = _scale_objects(rows)
+    read_done = clock()
+    out = _scratch_target(scratch_root(repo_root), name, replace)
+    out.mkdir()
+    (out / DRY_RUN_MARKER).write_text("dry run: scale measurement only; never publish, never copy out\n", encoding="utf-8")
+    manifest = release.build_release(out / "release", objects, f"dry-run-{name.lower()}"[:64], sources=[dict(SCRATCH_SOURCE)],
+                                     scope=f"dry-run:{SCRATCH_SOURCE_ID}", rows_per_block=dict(SCRATCH_ROWS_PER_BLOCK),
+                                     known_gaps=["dry run: a scale measurement of local rows, not a catalogue"])
+    built = clock()
+    release.verify_release(out / "release")
+    done = clock()
+    blocks = {kind: len(json.loads((out / "release" / path).read_bytes())["blocks"])
+              for kind, path in (("detail", "core/detail.fences.json"), ("alias", "index/alias.fences.json"))}
+    metrics = {
+        "format": METRICS_FORMAT, "kind": "scratch", "real_source_evidence": False, "dry_run": True,
+        "input": {"kind": "local_sample" if samples is not None else "synthetic", "rows": len(rows), "bytes": input_bytes},
+        "counts": {"rows": len(rows), "objects": manifest["content"]["objects"], "aliases": manifest["content"]["aliases"],
+                   "detail_blocks": blocks["detail"], "alias_blocks": blocks["alias"]},
+        "bytes": {"stored": manifest["sizes"]["stored_bytes"], "installed": manifest["sizes"]["installed_bytes"]},
+        "elapsed_seconds": {"read": round(read_done - begin, 3), "build": round(built - read_done, 3),
+                            "verify": round(done - built, 3), "total": round(done - begin, 3)},
+    }
+    (out / "metrics.json").write_bytes(canonical_bytes(metrics))
+    return metrics

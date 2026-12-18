@@ -3,7 +3,8 @@
 Status: Phase 15, plans 03 and 04. This page describes only what ships today: the restartable source
 pipeline `scripts/catalogue_release_pipeline.py`, driven by `python3 scripts/catalogue_release.py`
 (`run`, `sources`, `declare`, `propose-ids`), and the publication side `scripts/catalogue_release_publish.py`
-(`publish-local`, `rollback-local`, `bucket-status`), which writes only to a local fake bucket.
+(`publish-local`, `rollback-local`, `bucket-status`, `dry-run`), which writes only to a local fake bucket and to
+the gitignored scratch root.
 The release it writes uses the format in [the pack format](catalogue-pack-format.md); the lifecycle
 rules behind it are in [the catalogue specification](catalogue-spec.md), sections 7 and 8.
 
@@ -192,6 +193,53 @@ Limits. This is a local rehearsal. It does not model R2's own consistency, parti
 storage ceiling, and has no pruning policy: a hosting step would need all three, measured. Locking is POSIX
 only. A matrix release string is the only release pin the guard can check on a manifest; the file pins
 themselves are checked by the pipeline's `fetch` stage.
+
+## Scratch dry runs
+
+```text
+python3 scripts/catalogue_release.py dry-run --name NAME --samples sample.csv
+python3 scripts/catalogue_release.py dry-run --name NAME --synthetic-rows 100000 [--replace]
+```
+
+A dry run answers "how big and how slow would this be?" for rows that are not cleared to ship. It is not
+a build of any catalogue and it produces nothing that can be published.
+
+- **Where.** Output goes to `.catalogue-scratch/<NAME>/`, a root `.gitignore` ignores (`/.catalogue-scratch/`).
+  Before it writes anything the command checks, with `git check-ignore`, that git ignores the root, that
+  the root and the run directory are real directories and not symlinks, that the name is one plain
+  directory name (letters, digits, `.`, `_`, `-`, starting with a letter or digit), and that the run
+  directory resolves directly under the root. `--replace` deletes only an earlier dry run it made itself
+  (one carrying a `.dry-run` marker), never an unrelated directory.
+- **Stamp.** The release's single source is `scale-sample`, stamped `dry_run: true, cleared: false,
+  fixture: false`, with `publishable: false` and `coverage.complete: false`. A `.dry-run` marker sits
+  beside `release/`. The publication guard refuses it twice over: by location (anything under
+  `.catalogue-scratch/` or a directory with that marker, even if someone edits the stamps to say cleared) and by
+  stamp (`scale-sample` is not a matrix source, and `dry_run` is set).
+- **Input contract.** A local CSV whose header is exactly `key,name,family,ra_deg,dec_deg,magnitude`: one
+  object per row, unique non-empty keys (64 bytes at most), a name (128 bytes at most), a family from the
+  ledger (`star`, `deepSky`, `solarSystem`, `constellation`), RA in [0, 360), Dec in [-90, 90] and an
+  optional magnitude. A broken row fails the whole file. The contract names no catalogue: measuring a
+  sample adopts no source, adds no pipeline adapter, and changes nothing in the rights matrix, so PGC2003,
+  2MASS XSC, JPL SBDB, CelesTrak and Quaero-derived indexes stay exactly as uncleared as they were. Rows get
+  positional test ids in the ledger's reserved `1FXT` range.
+- **Metrics.** `metrics.json` and the command's output hold aggregates only: row, object, alias and block
+  counts, stored and installed bytes, and elapsed seconds for reading, building and verifying. No row, name,
+  key or path is recorded. Every record says `kind: scratch` and `real_source_evidence: false`. A
+  scratch metric measures the builder on rows the owner chose; it says nothing about what a real source
+  contains, and it is never a substitute for the `RealSourceEvidence` check above.
+
+Scratch measurements, 2026-12-18, one run each on the development Mac, deterministic synthetic rows (not any
+catalogue), detail blocks of 32 rows and alias blocks of 64 rows. They are timings of a single run, not a
+benchmark, and device performance is unmeasured.
+
+| Rows | Objects | Aliases | Detail + alias blocks | Stored bytes | Build | Verify | Total |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 10,000 | 10,000 | 20,000 | 313 + 313 | 4,661,051 | 0.114 s | 0.005 s | 0.166 s |
+| 100,000 | 100,000 | 200,000 | 3,125 + 3,125 | 47,315,151 | 1.306 s | 0.049 s | 1.883 s |
+
+The synthetic rows carry short names and one magnitude each, so real bytes per object will differ. Between
+these two runs size and builder time grew in rough proportion to the rows; two points are not a scaling
+law. The roughly 470 bytes per object here is not a catalogue size estimate and must not be used as one.
 
 ## Real source evidence
 

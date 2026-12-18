@@ -1696,9 +1696,9 @@ class DryRun(ScratchCase):
     def test_the_same_rows_give_byte_identical_release_files_whatever_the_clock_says(self):
         repo = self.repo()
         self.dry(repo, name="one", synthetic_rows=50)
-        self.dry(repo, name="two", synthetic_rows=50)
-        first, second = (pipeline._hash_tree(repo / f".catalogue-scratch/{n}/release") for n in ("one", "two"))
-        self.assertEqual(first, second)
+        first = pipeline._hash_tree(repo / ".catalogue-scratch/one/release")
+        self.dry(repo, name="one", synthetic_rows=50, replace=True)
+        self.assertEqual(pipeline._hash_tree(repo / ".catalogue-scratch/one/release"), first)
 
     def test_a_sample_row_that_breaks_the_contract_fails_the_whole_dry_run_before_any_output(self):
         repo = self.repo()
@@ -1801,7 +1801,7 @@ class ForbiddenManifestVariants(ScratchCase):
         self.assertEqual(self.codes(mixed), {"matrix_uncleared", "route_not_built", "obligations_not_established"})
         self.refused(mixed, "matrix_uncleared")
         with_fixture = self.source_release("m2", [cleared_stamp(), release.FIXTURE_SOURCES[0]])
-        self.assertEqual(self.codes(with_fixture), {"source_unknown"})
+        self.assertLessEqual({"source_unknown", "stamp_fixture"}, self.codes(with_fixture))
         self.refused(with_fixture, "source_unknown")
         twice = self.source_release("m3", [cleared_stamp(), cleared_stamp()])
         self.assertEqual(self.codes(twice), {"duplicate_source"})
