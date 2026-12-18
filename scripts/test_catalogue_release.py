@@ -1556,5 +1556,302 @@ class BucketCommandLine(PublicationCase):
         self.assertIn("refused: input_missing", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
 
+# ----------------------------------------------------------------------------- plan 15-04: scratch dry runs
+
+SAMPLE_HEADER = "key,name,family,ra_deg,dec_deg,magnitude"
+SAMPLE_ROWS = ["QX-1,Quillon One,star,10.5,20.25,3.2", "QX-2,Quillon Two,deepSky,200.0,-45.5,11.8",
+               "QX-3,Quillon Three,star,359.99,89.5,"]
+METRIC_KEYS = {"format", "kind", "real_source_evidence", "dry_run", "input", "counts", "bytes", "elapsed_seconds"}
+
+
+class ScratchCase(PublicationCase):
+    def needs(self, name):
+        found = getattr(publication, name, None)
+        if found is None:
+            self.fail(f"publication.{name} does not exist yet")
+        return found
+
+    def repo(self, name="repo", ignore=True):
+        """A throwaway git repository, ignoring the scratch root unless told not to."""
+        repo = self.root / name
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        if ignore:
+            (repo / ".gitignore").write_text(".catalogue-scratch/\n", encoding="utf-8")
+        return repo
+
+    def samples(self, lines=None, header=SAMPLE_HEADER, name="samples.csv"):
+        path = self.root / name
+        path.write_text("\n".join([header, *(SAMPLE_ROWS if lines is None else lines)]) + "\n", encoding="utf-8")
+        return path
+
+    def dry(self, repo, name="run", **kwargs):
+        return self.needs("dry_run")(name, repo_root=repo, **kwargs)
+
+    def refused_with(self, reason, call, *args, **kwargs):
+        with self.assertRaises(release.ReleaseError) as caught:
+            call(*args, **kwargs)
+        self.assertEqual(caught.exception.reason, reason)
+
+
+class ScratchRoot(ScratchCase):
+    def test_git_ignores_the_scratch_root_of_this_repository(self):
+        result = subprocess.run(["git", "check-ignore", "-q", ".catalogue-scratch/fixture/manifest.json"],
+                                cwd=release.ROOT, check=False)
+        self.assertEqual(result.returncode, 0, "the scratch root must be gitignored in this repository")
+        self.assertTrue(self.needs("scratch_is_ignored")(release.ROOT))
+
+    def test_a_scratch_root_git_does_not_ignore_is_refused_and_nothing_is_created(self):
+        repo = self.repo(ignore=False)
+        self.refused_with("scratch_not_ignored", self.needs("scratch_root"), repo)
+        self.assertFalse((repo / ".catalogue-scratch").exists())
+        plain = self.root / "not-a-repository"
+        plain.mkdir()
+        self.refused_with("scratch_not_ignored", self.needs("scratch_root"), plain)
+        self.assertEqual(list(plain.iterdir()), [])
+
+    def test_a_scratch_root_that_is_a_symlink_is_refused(self):
+        repo = self.repo()
+        outside = self.root / "elsewhere"
+        outside.mkdir()
+        (repo / ".catalogue-scratch").symlink_to(outside, target_is_directory=True)
+        self.refused_with("scratch_unsafe", self.needs("scratch_root"), repo)
+        self.refused_with("scratch_unsafe", self.dry, repo, synthetic_rows=5)
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_a_run_name_cannot_traverse_or_hide(self):
+        repo = self.repo()
+        for name in ("../escape", "a/b", "..", ".", "", ".hidden", "x\\y", "has space", "/abs", None):
+            with self.subTest(name=name):
+                self.refused_with("bad_scratch_name", self.dry, repo, name=name, synthetic_rows=5)
+        self.assertEqual(sorted(p.name for p in self.root.iterdir() if p.name != "repo"), [])
+
+    def test_a_run_directory_that_is_a_symlink_is_never_followed(self):
+        repo = self.repo()
+        outside = self.root / "elsewhere"
+        outside.mkdir()
+        (outside / "keep.txt").write_text("keep", encoding="utf-8")
+        scratch = self.needs("scratch_root")(repo)
+        (scratch / "run").symlink_to(outside, target_is_directory=True)
+        self.refused_with("scratch_unsafe", self.dry, repo, synthetic_rows=5)
+        self.refused_with("scratch_unsafe", self.dry, repo, synthetic_rows=5, replace=True)
+        self.assertEqual([p.name for p in outside.iterdir()], ["keep.txt"])
+
+    def test_an_earlier_run_is_kept_unless_replacement_is_asked_for_and_only_our_own_output_is_replaced(self):
+        repo = self.repo()
+        self.dry(repo, synthetic_rows=5)
+        self.refused_with("scratch_exists", self.dry, repo, synthetic_rows=5)
+        self.dry(repo, synthetic_rows=7, replace=True)
+        stranger = repo / ".catalogue-scratch/stranger"
+        stranger.mkdir()
+        (stranger / "notes.txt").write_text("not a dry run", encoding="utf-8")
+        self.refused_with("scratch_unsafe", self.dry, repo, name="stranger", synthetic_rows=5, replace=True)
+        self.assertEqual((stranger / "notes.txt").read_text(encoding="utf-8"), "not a dry run")
+
+
+class DryRun(ScratchCase):
+    def test_a_synthetic_dry_run_is_stamped_dry_run_and_uncleared_inside_the_scratch_root(self):
+        repo = self.repo()
+        metrics = self.dry(repo, synthetic_rows=70)
+        out = repo / ".catalogue-scratch/run"
+        manifest = release.verify_release(out / "release")
+        self.assertEqual(len(manifest["sources"]), 1)
+        stamp = manifest["sources"][0]
+        self.assertEqual((stamp["id"], stamp["dry_run"], stamp["cleared"], stamp["fixture"]), ("scale-sample", True, False, False))
+        self.assertFalse(manifest["publishable"])
+        self.assertEqual(manifest["coverage"]["complete"], False)
+        self.assertTrue((out / ".dry-run").is_file())
+        self.assertEqual((metrics["counts"]["objects"], metrics["counts"]["aliases"]), (70, 140))
+        self.assertEqual(sorted(p.name for p in out.iterdir() if p.name != ".dry-run"), ["metrics.json", "release"])
+
+    def test_a_dry_run_leaves_nothing_tracked_untracked_or_staged(self):
+        repo = self.repo()
+        subprocess.run(["git", "add", ".gitignore"], cwd=repo, check=True)
+        self.dry(repo, synthetic_rows=40)
+        status = subprocess.run(["git", "status", "--porcelain"], cwd=repo, capture_output=True, text=True, check=True)
+        self.assertEqual(status.stdout.strip(), "A  .gitignore")
+        ignored = subprocess.run(["git", "status", "--porcelain", "--ignored"], cwd=repo, capture_output=True, text=True, check=True)
+        self.assertIn("!! .catalogue-scratch/", ignored.stdout)
+
+    def test_the_metrics_are_aggregates_only_and_say_they_are_not_source_evidence(self):
+        repo = self.repo()
+        metrics = self.dry(repo, samples=self.samples())
+        self.assertEqual(set(metrics), METRIC_KEYS)
+        self.assertEqual((metrics["kind"], metrics["real_source_evidence"], metrics["dry_run"]), ("scratch", False, True))
+        self.assertEqual(metrics["input"]["kind"], "local_sample")
+        self.assertEqual(metrics["input"]["rows"], 3)
+        self.assertEqual((metrics["counts"]["objects"], metrics["counts"]["aliases"]), (3, 6))
+        manifest = json.loads((repo / ".catalogue-scratch/run/release/manifest.json").read_bytes())
+        self.assertEqual((metrics["bytes"]["stored"], metrics["bytes"]["installed"]),
+                         (manifest["sizes"]["stored_bytes"], manifest["sizes"]["installed_bytes"]))
+        self.assertTrue(all(isinstance(v, (int, float)) and v >= 0 for v in metrics["elapsed_seconds"].values()))
+        text = (repo / ".catalogue-scratch/run/metrics.json").read_text(encoding="utf-8")
+        self.assertEqual(json.loads(text), metrics)
+        for row in SAMPLE_ROWS:
+            for cell in row.split(",")[:2]:
+                self.assertNotIn(cell, text, "metrics must hold no row content")
+        self.assertNotIn(str(self.root), text, "metrics must hold no local path")
+        self.assertFalse((repo / ".catalogue-scratch/run/reconciliation.json").exists())
+
+    def test_the_same_rows_give_byte_identical_release_files_whatever_the_clock_says(self):
+        repo = self.repo()
+        self.dry(repo, name="one", synthetic_rows=50)
+        self.dry(repo, name="two", synthetic_rows=50)
+        first, second = (pipeline._hash_tree(repo / f".catalogue-scratch/{n}/release") for n in ("one", "two"))
+        self.assertEqual(first, second)
+
+    def test_a_sample_row_that_breaks_the_contract_fails_the_whole_dry_run_before_any_output(self):
+        repo = self.repo()
+        bad = {
+            "wrong header": (None, "key,name,family,ra,dec,mag"),
+            "no rows": ([], SAMPLE_HEADER),
+            "duplicate key": (["K1,One,star,1,1,1", "K1,Two,star,2,2,2"], SAMPLE_HEADER),
+            "empty name": (["K1,,star,1,1,1"], SAMPLE_HEADER),
+            "unknown family": (["K1,One,galaxy-ish,1,1,1"], SAMPLE_HEADER),
+            "ra out of range": (["K1,One,star,360,1,1"], SAMPLE_HEADER),
+            "dec out of range": (["K1,One,star,1,90.5,1"], SAMPLE_HEADER),
+            "bad magnitude": (["K1,One,star,1,1,bright"], SAMPLE_HEADER),
+            "short row": (["K1,One,star"], SAMPLE_HEADER),
+        }
+        for label, (lines, header) in bad.items():
+            with self.subTest(label):
+                path = self.samples(lines=lines if lines is not None else SAMPLE_ROWS, header=header)
+                self.refused_with("bad_sample", self.dry, repo, name=f"bad-{label.replace(' ', '-')}", samples=path)
+        scratch = repo / ".catalogue-scratch"
+        self.assertEqual(sorted(p.name for p in scratch.iterdir()) if scratch.exists() else [], [])
+
+    def test_exactly_one_input_is_required(self):
+        repo = self.repo()
+        self.refused_with("bad_dry_run", self.dry, repo)
+        self.refused_with("bad_dry_run", self.dry, repo, samples=self.samples(), synthetic_rows=5)
+        self.refused_with("bad_dry_run", self.dry, repo, synthetic_rows=0)
+
+    def test_the_scale_contract_adopts_no_uncleared_family_and_adds_no_pipeline_adapter(self):
+        self.assertEqual(sorted(pipeline.ADAPTERS), ["hipparcos-i239", "openngc"])
+        self.assertNotIn("scale-sample", pipeline.read_matrix(pipeline.MATRIX_PATH))
+        self.assertEqual(tuple(self.needs("SAMPLE_COLUMNS")), ("key", "name", "family", "ra_deg", "dec_deg", "magnitude"))
+
+    def test_the_command_line_refuses_a_bad_name_without_writing_and_requires_an_input(self):
+        run = lambda *a: subprocess.run([sys.executable, str(SCRIPT), "dry-run", *a], capture_output=True, text=True, check=False)
+        result = run("--name", "../escape", "--synthetic-rows", "5")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("bad_scratch_name", result.stderr)
+        result = run("--name", "no-input")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("bad_dry_run", result.stderr)
+        self.assertFalse((release.ROOT / ".catalogue-scratch/no-input").exists())
+
+
+class ForbiddenManifestVariants(ScratchCase):
+    """Publication refuses every way a release can claim more than the matrix and its own build allow."""
+
+    def refused(self, out, reason, **options):
+        bucket = self.root / "bucket"
+        with self.assertRaises(release.ReleaseError) as caught:
+            publication.publish_local(out, bucket, create=True, reconciliation=self.reconciliation(out), **options)
+        self.assertEqual(caught.exception.reason, reason)
+        self.assertFalse(bucket.exists(), "a refused release must not even create the bucket")
+
+    def codes(self, out):
+        manifest = json.loads((out / "manifest.json").read_bytes())
+        return {p["code"] for p in publication.rights_problems(manifest)}
+
+    def test_a_dry_run_release_is_refused_by_location_and_by_stamp(self):
+        repo = self.repo()
+        self.dry(repo, synthetic_rows=20)
+        out = repo / ".catalogue-scratch/run/release"
+        self.refused(out, "dry_run_artifact")
+        elsewhere = self.root / "copied"
+        shutil.copytree(out, elsewhere)
+        self.assertLessEqual({"stamp_dry_run", "stamp_not_cleared", "source_unknown"}, self.codes(elsewhere))
+        self.refused(elsewhere, "source_unknown")
+
+    def test_stamps_forged_cleared_cannot_save_a_release_that_sits_in_the_scratch_root(self):
+        repo = self.repo()
+        scratch = self.needs("scratch_root")(repo)
+        forged = scratch / "forged"
+        release.build_release(forged / "release", release.fixture_objects(), "forged-1", sources=[cleared_stamp()], scope="x")
+        self.assertEqual(self.codes(forged / "release"), set(), "the stamps alone would pass")
+        with mock.patch.object(release, "ROOT", repo):
+            self.refused(forged / "release", "dry_run_artifact")
+        marked = self.root / "elsewhere/run"
+        shutil.copytree(forged, marked)
+        (marked / ".dry-run").write_text("x", encoding="utf-8")
+        self.refused(marked / "release", "dry_run_artifact")
+
+    def test_a_dry_run_flag_forged_on_an_otherwise_eligible_release_is_refused(self):
+        out = self.source_release("a", [cleared_stamp(dry_run=True)])
+        self.assertEqual(self.codes(out), {"stamp_dry_run"})
+        self.refused(out, "stamp_dry_run")
+
+    def test_an_uncleared_source_forged_onto_an_eligible_release_is_refused(self):
+        out = self.source_release("a", [cleared_stamp(cleared=False)])
+        self.assertEqual(self.codes(out), {"stamp_not_cleared"})
+        self.refused(out, "stamp_not_cleared")
+
+    def test_a_forged_publishable_claim_does_not_help(self):
+        out = self.source_release("a", [cleared_stamp(cleared=False)])
+        manifest = json.loads((out / "manifest.json").read_bytes())
+        manifest["publishable"] = True
+        (out / "manifest.json").write_bytes(release.canonical_bytes(manifest))
+        self.refused(out, "uncleared_publishable")
+
+    def test_one_bad_source_among_cleared_ones_refuses_the_whole_release(self):
+        mixed = self.source_release("m1", [cleared_stamp(), cleared_stamp("pgc2003", licence=MATRIX["pgc2003"]["stated_licence"])])
+        self.assertEqual(self.codes(mixed), {"matrix_uncleared", "route_not_built", "obligations_not_established"})
+        self.refused(mixed, "matrix_uncleared")
+        with_fixture = self.source_release("m2", [cleared_stamp(), release.FIXTURE_SOURCES[0]])
+        self.assertEqual(self.codes(with_fixture), {"source_unknown"})
+        self.refused(with_fixture, "source_unknown")
+        twice = self.source_release("m3", [cleared_stamp(), cleared_stamp()])
+        self.assertEqual(self.codes(twice), {"duplicate_source"})
+
+    def test_a_synthetic_fixture_stamp_forged_cleared_is_not_the_fixture_registry(self):
+        out = self.source_release("a", [{**release.FIXTURE_SOURCES[0], "cleared": True, "fixture": False}])
+        self.assertEqual(self.codes(out), {"source_unknown"})
+
+    def test_an_upstream_licence_chain_the_matrix_flags_refuses_the_release_behind_it(self):
+        out = self.source_release("a", [cleared_stamp()])
+        matrix = {k: dict(v) for k, v in MATRIX.items()}
+        matrix["openngc"]["licence_chain_unresolved"] = True
+        self.assertEqual(self.codes(out), set())
+        manifest = json.loads((out / "manifest.json").read_bytes())
+        self.assertEqual({p["code"] for p in publication.rights_problems(manifest, matrix)}, {"licence_chain_unresolved"})
+        self.refused(out, "licence_chain_unresolved", matrix=self.matrix_file(matrix))
+
+    def test_the_terms_must_be_the_matrixs_exact_terms(self):
+        cases = (("release", {"release": "v1"}, "release_mismatch"),
+                 ("licence", {"licence": "CC0"}, "licence_mismatch"),
+                 ("attribution", {"attribution": "OpenNGC"}, "attribution_mismatch"))
+        for number, (field, changes, code) in enumerate(cases):
+            with self.subTest(field):
+                out = self.source_release(f"terms-{number}", [cleared_stamp(**changes)], release_id=f"terms-{number}")
+                self.assertEqual(self.codes(out), {code})
+                self.refused(out, code)
+        with self.assertRaises(release.ReleaseError) as caught:  # a blank attribution cannot even be built
+            self.source_release("blank", [cleared_stamp(attribution="")], release_id="blank-1")
+        self.assertEqual(caught.exception.reason, "bad_source")
+
+    def test_a_cleared_source_on_a_live_only_route_is_not_a_built_artifact(self):
+        self.assertEqual(MATRIX["gaia-dr3"]["route"], "live-only")
+        out = self.source_release("a", [cleared_stamp("gaia-dr3")])
+        self.assertIn("route_not_built", self.codes(out))
+        self.refused(out, "route_not_built")
+
+    def test_a_manifest_edited_after_reconciliation_no_longer_matches_its_report(self):
+        out = self.source_release("a", [cleared_stamp()])
+        report = self.reconciliation(out)
+        manifest = json.loads((out / "manifest.json").read_bytes())
+        manifest["coverage"]["known_gaps"] = ["edited after reconciliation"]
+        (out / "manifest.json").write_bytes(release.canonical_bytes(manifest))
+        bucket = self.root / "bucket"
+        self.refused_with("reconciliation_mismatch", publication.publish_local, out, bucket, True, reconciliation=report)
+        self.assertFalse(bucket.exists())
+
+    def matrix_file(self, matrix):
+        path = self.root / "matrix.json"
+        path.write_text(json.dumps({"sources": list(matrix.values())}), encoding="utf-8")
+        return path
+
 if __name__ == "__main__":
     unittest.main()
