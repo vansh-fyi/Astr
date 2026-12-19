@@ -569,6 +569,20 @@ void main() {
           containsAll(<String>['name', 'ngc']));
     });
 
+    test('the moon listing sits over an installed version 1 release without changing its capabilities', () async {
+      final ProviderContainer container = world.container();
+      final ICatalogLookup lookup = container.read(catalogLookupProvider);
+      await container.read(installedCatalogueProvider).install(world.source, packIds: <String>{kPackId});
+
+      final CatalogResolved packed = await lookup.resolveId(ObjectId.parse(kPackObjectId)) as CatalogResolved;
+      expect(packed.provenance.release, world.releaseId);
+      expect(packed.object.capabilities.statusOf(ObjectCapability.position), isA<CapabilitySupported>());
+      final CatalogResolved io = await lookup.resolveAlias(alias('name', 'Io')) as CatalogResolved;
+      expect(io.object.subtype, 'naturalSatellite');
+      expect(await lookup.resolveId(io.object.id), io);
+      expect(io.object.capabilities.statusOf(ObjectCapability.position), isA<CapabilityUnsupported>());
+    });
+
     test('the same alias key in another namespace does not match', () async {
       final ProviderContainer container = world.container();
       final ICatalogLookup lookup = container.read(catalogLookupProvider);

@@ -16,6 +16,8 @@ import 'package:astr/features/astronomy/domain/entities/celestial_body.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
 import 'package:astr/features/astronomy/domain/repositories/i_astro_engine.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
+import 'package:astr/features/catalog/data/legacy/natural_satellite_data.dart';
+import 'package:astr/features/catalog/data/legacy/natural_satellite_lookup.dart';
 import 'package:astr/features/catalog/data/services/catalogue_observing_impl.dart';
 import 'package:astr/features/catalog/domain/identity/capability.dart';
 import 'package:astr/features/catalog/domain/identity/catalog_lookup.dart';
@@ -24,6 +26,7 @@ import 'package:astr/features/catalog/domain/identity/namespaced_alias.dart';
 import 'package:astr/features/catalog/domain/identity/object_id.dart';
 import 'package:astr/features/catalog/domain/identity/source_record.dart';
 import 'package:astr/features/catalog/domain/repositories/i_catalog_lookup.dart';
+import 'package:astr/features/catalog/domain/repositories/i_natural_satellite_directory.dart';
 import 'package:astr/features/catalog/domain/services/i_catalogue_observing.dart';
 import 'package:astr/features/catalog/presentation/providers/catalog_lookup_provider.dart';
 import 'package:flutter/services.dart';
@@ -81,6 +84,30 @@ class _OneObject extends Fake implements ICatalogLookup {
   Future<CatalogLookup> resolveId(ObjectId id) async =>
       CatalogResolved(object: object, provenance: const Provenance(provider: 'synthetic', schemaVersion: 1));
 }
+
+/// A lookup that gives one answer to everything.
+class _Always extends Fake implements ICatalogLookup {
+  _Always(this.answer);
+
+  final CatalogLookup answer;
+
+  @override
+  Future<CatalogLookup> resolveId(ObjectId id) async => answer;
+
+  @override
+  Future<CatalogLookup> resolveAlias(NamespacedAlias alias) async => answer;
+}
+
+CatalogObject _synthetic(String id, String name, ObjectFamily family) => CatalogObject(
+      id: ObjectId.parse(id),
+      family: family,
+      displayName: name,
+      recordVersion: 1,
+      capabilities: _none,
+    );
+
+CatalogResolved _answer(CatalogObject object) =>
+    CatalogResolved(object: object, provenance: const Provenance(provider: 'synthetic', schemaVersion: 1));
 
 /// Every capability unsupported, as for an identity with no data.
 final ObjectCapabilities _none = ObjectCapabilities(<ObjectCapability, CapabilityStatus>{
@@ -323,6 +350,148 @@ void main() {
           await untouchable().position(_request(ObjectId.parse('1FXT000000002')));
       expect((answer as CatalogueObservationUnidentified<CelestialPosition>).lookup, isA<CatalogNotFound>());
       expect(answer.computation, isNull);
+    });
+  });
+
+  group('the listing', () {
+    late INaturalSatelliteDirectory directory;
+
+    setUp(() => directory = container.read(naturalSatelliteDirectoryProvider));
+
+    List<NaturalSatellite> listed() => (directory.list() as NaturalSatellitesListed).satellites;
+
+    test('holds the 460 moons of the pinned snapshot in its order, and Earth’s Moon is not one', () {
+      final NaturalSatellitesListed listing = directory.list() as NaturalSatellitesListed;
+      final List<Object?> snapshot = (jsonDecode(
+              File('docs/data/natural-satellite-directory.json').readAsStringSync()) as Map<String, dynamic>)['satellites']
+          as List<Object?>;
+
+      expect(listing.satellites.map((NaturalSatellite m) => m.object.id.value),
+          snapshot.map((Object? m) => (m! as Map<String, dynamic>)['id']));
+      expect(directory.list(), listing);
+      expect(listing.scope.complete, isFalse);
+      expect(listing.provenance.release, '2026-12-19');
+
+      final Map<String, int> perParent = <String, int>{};
+      for (final NaturalSatellite moon in listing.satellites) {
+        perParent[moon.parentName] = (perParent[moon.parentName] ?? 0) + 1;
+      }
+      expect(perParent,
+          <String, int>{'Mars': 2, 'Jupiter': 115, 'Saturn': 293, 'Uranus': 29, 'Neptune': 16, 'Pluto': 5});
+      expect(listing.satellites.where((NaturalSatellite m) => m.naifCode == null).map((NaturalSatellite m) {
+        return m.object.displayName;
+      }), <String>['S/2009 S1']);
+      expect(listing.satellites.map((NaturalSatellite m) => m.object.id), isNot(contains(_bodyId(CelestialBody.moon))));
+    });
+
+    test('every moon resolves by its ID and each alias as itself, never as its parent', () async {
+      final Set<ObjectId> ids = <ObjectId>{};
+      for (final NaturalSatellite moon in listed()) {
+        final CatalogObject object = moon.object;
+        expect(ids.add(object.id), isTrue);
+        expect(object.id.scope, ObjectIdScope.hosted);
+        expect(moon.parentId,
+            _bodyId(CelestialBody.values.byName(moon.parentName.toLowerCase())));
+        expect(object.id, isNot(moon.parentId));
+        expect(object.capabilities.statusOf(ObjectCapability.position), isA<CapabilityUnsupported>());
+        expect(_resolved(await lookup.resolveId(object.id)), object);
+        for (final NamespacedAlias alias in object.aliases) {
+          expect(_resolved(directory.findByName(alias.text)), object, reason: alias.text);
+        }
+      }
+    });
+
+    test('name search folds case and space, takes whole names only and reads no bare number', () async {
+      String found(String query) => _resolved(directory.findByName(query)).displayName;
+
+      expect(found('  iO '), 'Io');
+      expect(found('pluto   i'), 'Charon');
+      expect(found('S/1975 J1'), 'Themisto');
+      expect(found('s/2000 j1'), 'Themisto');
+      expect(found('S/2009 S1'), 'S/2009 S1');
+
+      for (final String query in <String>['I', 'Gany', 'Jupiter', 'Moon', '501', 'S/2000J1', '']) {
+        final CatalogLookup answer = directory.findByName(query);
+        expect(answer, isA<CatalogNotFound>(), reason: query);
+        expect((answer as CatalogNotFound).isConfirmedMiss, isFalse, reason: query);
+      }
+      expect(await lookup.resolveAlias(_name('Io', namespace: 'legacy_seed')), isA<CatalogNotFound>());
+      expect(await lookup.resolveAlias(_name('501', namespace: 'hip')), isA<CatalogNotFound>());
+    });
+
+    test('Earth’s Moon still resolves from the seed with a computed position', () async {
+      final CatalogObject moon = _resolved(await lookup.resolveAlias(_name('moon', namespace: 'legacy_seed')));
+      expect(moon.id, _bodyId(CelestialBody.moon));
+      expect(moon.capabilities.statusOf(ObjectCapability.position), isA<CapabilitySupported>());
+    });
+
+    test('a name two moons share is ambiguous and neither is chosen', () async {
+      final NaturalSatelliteLookup twins =
+          NaturalSatelliteLookup(_Always(const CatalogUnavailable(FailureReason.offline)),
+              records: const <NaturalSatelliteData>[
+            NaturalSatelliteData('1FXT0000000S1', 'jupiter', null, 'Twin', <String>[], null),
+            NaturalSatelliteData('1FXT0000000S2', 'saturn', null, 'Twin', <String>[], null),
+          ]);
+
+      final CatalogAmbiguous byName = twins.findByName('twin') as CatalogAmbiguous;
+      expect(byName.reason, AmbiguityReason.sharedCommonName);
+      expect(byName.candidates.map((CatalogCandidate c) => c.id.value), <String>['1FXT0000000S1', '1FXT0000000S2']);
+      final CatalogAmbiguous byAlias = await twins.resolveAlias(_name('Twin')) as CatalogAmbiguous;
+      expect(byAlias.reason, AmbiguityReason.aliasCollision);
+      expect(byAlias.candidates, hasLength(2));
+    });
+
+    test('a name another catalogue object holds is ambiguous, not overridden', () async {
+      // Atlas is both a moon of Saturn and a star of the Pleiades.
+      final CatalogObject star = _synthetic('1FXT000000003', 'Atlas', ObjectFamily.star);
+      final CatalogObject moon = _resolved(directory.findByName('Atlas'));
+
+      final CatalogAmbiguous both =
+          await NaturalSatelliteLookup(_Always(_answer(star))).resolveAlias(_name('Atlas')) as CatalogAmbiguous;
+      expect(both.reason, AmbiguityReason.aliasCollision);
+      expect(both.candidates.map((CatalogCandidate c) => c.id), <ObjectId>[star.id, moon.id]);
+
+      final CatalogAmbiguous already = CatalogAmbiguous(
+        candidates: <CatalogCandidate>[
+          CatalogCandidate(id: star.id, displayName: 'Atlas', family: ObjectFamily.star),
+          CatalogCandidate(id: ObjectId.parse('1FXT000000004'), displayName: 'Atlas', family: ObjectFamily.deepSky),
+        ],
+        reason: AmbiguityReason.sharedCommonName,
+      );
+      final CatalogAmbiguous three =
+          await NaturalSatelliteLookup(_Always(already)).resolveAlias(_name('Atlas')) as CatalogAmbiguous;
+      expect(three.reason, AmbiguityReason.sharedCommonName);
+      expect(three.candidates, hasLength(3));
+      expect(three.candidates.last.id, moon.id);
+    });
+
+    test('an outage behind the listing neither hides a moon nor becomes a miss', () async {
+      final NaturalSatelliteLookup offline =
+          NaturalSatelliteLookup(_Always(const CatalogUnavailable(FailureReason.offline)));
+      expect(_resolved(await offline.resolveId(ObjectId.parse(kIoId))).displayName, 'Io');
+      expect(_resolved(await offline.resolveAlias(_name('Io'))).displayName, 'Io');
+      expect(await offline.resolveAlias(_name('Atlantis')), isA<CatalogUnavailable>());
+      expect(await offline.resolveId(ObjectId.parse('1FXT000000005')), isA<CatalogUnavailable>());
+    });
+
+    test('a listing that is not there is unresolved, never an empty success', () async {
+      for (final List<NaturalSatelliteData>? records in <List<NaturalSatelliteData>?>[
+        null,
+        const <NaturalSatelliteData>[]
+      ]) {
+        final NaturalSatelliteLookup missing =
+            NaturalSatelliteLookup(_Always(const CatalogUnavailable(FailureReason.offline)), records: records);
+        expect(missing.list(), const NaturalSatellitesUnresolved(FailureReason.providerUnavailable));
+        expect(missing.findByName('Io'), isA<CatalogUnavailable>());
+        expect(await missing.resolveAlias(_name('Io')), isA<CatalogUnavailable>());
+        expect(await missing.resolveId(ObjectId.parse(kIoId)), isA<CatalogUnavailable>());
+      }
+    });
+
+    test('an unsupported operation leaves the identity as it was', () async {
+      final CatalogLookup before = await lookup.resolveId(ObjectId.parse(kIoId));
+      await untouchable().position(_request(ObjectId.parse(kIoId)));
+      expect(await lookup.resolveId(ObjectId.parse(kIoId)), before);
     });
   });
 }

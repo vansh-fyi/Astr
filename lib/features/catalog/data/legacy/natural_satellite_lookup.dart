@@ -188,7 +188,8 @@ final class NaturalSatelliteLookup implements ICatalogLookup, INaturalSatelliteD
   static SourceRecord _source(NaturalSatelliteData record, String url, String sha256, String retrievedUtc) =>
       SourceRecord.tryCreate(
         namespace: AliasNamespace.unknown,
-        upstreamId: record.naif?.toString() ?? record.designations.first,
+        // Without a code the source knows the moon by designation or name.
+        upstreamId: record.naif?.toString() ?? (record.designations.isEmpty ? record.name! : record.designations.first),
         release: naturalSatelliteRelease,
         url: url,
         retrievedAt: DateTime.parse(retrievedUtc),
