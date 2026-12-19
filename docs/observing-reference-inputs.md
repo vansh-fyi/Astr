@@ -73,6 +73,9 @@ Raw and restricted downloads sit in `data/reference-cache/` at the repository ro
 | `celestrak-gp/gps-ops-*` | `https://celestrak.org/NORAD/elements/gp.php?GROUP=gps-ops&FORMAT=csv` | `User-Agent: Astr/1.0.0` |
 | `celestrak-gp/geodetic-*` | `https://celestrak.org/NORAD/elements/gp.php?GROUP=geodetic&FORMAT=csv` | `User-Agent: Astr/1.0.0` |
 | `aiaa-2006-6753`, `sofa-2023-10-11`, `jpl-satellites-2026-12-19`, `terms-pages` | Moved from the audit's temporary directory; not fetched again | Nothing |
+| `openngc-v20260501` | `https://raw.githubusercontent.com/mattiaverga/OpenNGC/v20260501/database_files/NGC.csv` and `addendum.csv` (plan 16-01; both match the hashes below) | `User-Agent: Astr/1.0.0` |
+
+Plan 16-01 also asked CDS for the ten listed stars of I/239 once through VizieR (HTTP 404) and once through TAPVizieR (no connection), sending `User-Agent: Astr/1.0.0`. Nothing was received or kept, so the parallax extract is still not pinned.
 
 The command for an element set is `curl -sS --compressed -A 'Astr/1.0.0' -o <cache file> '<address>'`. Stop on any status other than 200.
 

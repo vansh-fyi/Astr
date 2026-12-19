@@ -1,25 +1,42 @@
 // Time-dependent fixed-sky records through the three qualified entry points
 // (position, day events, altitude curve) against an independent IAU SOFA
 // reference with refraction off (docs/fixed-sky-qualification.md,
-// scripts/ephemeris/generate_fixed_sky_reference.py).
+// scripts/ephemeris/generate_fixed_sky_reference.py), and the listed objects
+// through the app's own event and graph providers.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
 import 'package:astr/core/engine/ephemeris/fixed_sky_astrometry.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/core/error/failure.dart';
+import 'package:astr/core/providers/observer_input_provider.dart';
 import 'package:astr/features/astronomy/data/jpl_astro_engine.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
+import 'package:astr/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:astr/features/catalog/data/repositories/fixed_sky_seed_inputs.dart';
+import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
+import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
+import 'package:astr/features/catalog/domain/entities/graph_point.dart';
+import 'package:astr/features/catalog/domain/entities/visibility_graph_data.dart';
+import 'package:astr/features/catalog/presentation/providers/rise_set_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/visibility_graph_notifier.dart';
+import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
+
+import '../../dashboard/presentation/providers/tonight_highlights_provider_test.dart' show Observer;
 
 final Map<String, dynamic> _reference =
     jsonDecode(File('test/fixtures/ephemeris/fixed_sky_sofa_reference.json').readAsStringSync())
@@ -77,16 +94,51 @@ Matcher _invalid<T>() => isA<AstronomyFailure<T>>()
 Matcher _unsupported<T>() => isA<AstronomyDateUnsupported<T>>()
     .having((AstronomyDateUnsupported<T> o) => o.limit, 'limit', AstronomyCoverageLimit.earthRotation);
 
+/// The real service, holding each fixed-sky day until the test lets it answer.
+class _HeldSky extends Fake implements IQualifiedObservingEphemeris, IFixedSkyObservingEphemeris {
+  _HeldSky(this._inner);
+
+  final JplObservingEphemeris _inner;
+  final List<Completer<void>> held = <Completer<void>>[];
+  final List<DateTime> asked = <DateTime>[];
+
+  @override
+  Future<AstronomyOutcome<DailyAstronomyEvents>> fixedSkyDailyEvents({
+    required FixedSkyInput input,
+    required DateTime instant,
+    required AstronomyObserverSite site,
+  }) async {
+    final Completer<void> gate = Completer<void>();
+    held.add(gate);
+    asked.add(instant);
+    await gate.future;
+    return _inner.fixedSkyDailyEvents(input: input, instant: instant, site: site);
+  }
+}
+
+Future<void> _until(bool Function() done) async {
+  for (int i = 0; i < 1000 && !done(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+  expect(done(), isTrue, reason: 'the provider did not settle');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   tz_data.initializeTimeZones();
   late JplObservingEphemeris sut;
   late JplAstroEngine engine;
+  late Map<String, CelestialObject> listed;
 
   setUpAll(() async {
     final SpkType2 kernel = await BundledKernel.load(rootBundle);
     sut = JplObservingEphemeris(loadKernel: () async => kernel);
     engine = JplAstroEngine(loadKernel: () async => kernel);
+    listed = <String, CelestialObject>{
+      for (final CelestialObject object
+          in (await CatalogRepositoryImpl().getAllObjects()).getOrElse((Failure f) => fail(f.message)))
+        object.id: object,
+    };
   });
 
   Future<AstronomySkyPosition> position(FixedSkyInput input, DateTime instant, AstronomyObserverSite site) async =>
@@ -316,5 +368,171 @@ void main() {
     expect(
         await sut.fixedSkyDailyEvents(input: arcturus, instant: ceiling.add(const Duration(hours: 12)), site: site),
         _unsupported<DailyAstronomyEvents>());
+  });
+
+  group('listed objects', () {
+    ProviderContainer container(Observer observer, {IObservingEphemeris? ephemeris}) {
+      final ProviderContainer container = ProviderContainer(overrides: <Override>[
+        astrContextProvider.overrideWith(() => observer),
+        // Only the kernel load is replaced: the app's own providers do the rest.
+        if (ephemeris == null) jplObservingEphemerisProvider.overrideWithValue(sut),
+        if (ephemeris != null) observingEphemerisProvider.overrideWithValue(ephemeris),
+      ]);
+      addTearDown(container.dispose);
+      return container;
+    }
+
+    Future<AstronomyOutcome<DailyAstronomyEvents>> providerDay(ProviderContainer scope, CelestialObject object) async {
+      await scope.read(astrContextProvider.future);
+      scope.listen<CurrentInput<ObjectEvents>>(objectEventsStateProvider(object), (_, __) {});
+      await _until(() => scope.read(objectEventsStateProvider(object)).value != null);
+      return scope.read(objectEventsStateProvider(object)).value!.day;
+    }
+
+    test('records match listed stars by catalogue number and the bundled rows', () {
+      final Map<String, dynamic> names =
+          jsonDecode(File('assets/sky_map/star_names.json').readAsStringSync()) as Map<String, dynamic>;
+      final ByteData rows = File('assets/sky_map/bright.bin').readAsBytesSync().buffer.asByteData();
+      // Little-endian HIP, magnitude, right ascension and declination in
+      // radians, proper motion and colour.
+      final Map<int, int> offsets = <int, int>{
+        for (int at = 0; at < rows.lengthInBytes; at += 28) rows.getUint32(at, Endian.little): at,
+      };
+      double field(int hip, int index) => rows.getFloat32(offsets[hip]! + 4 * index, Endian.little);
+
+      final List<String> matched = <String>[];
+      for (final CelestialObject object in listed.values) {
+        final FixedSkyInput? record = fixedSkySeedInput(object);
+        if (record == null) continue;
+        matched.add(object.id);
+        final int hip = int.parse(record.sourceId.replaceFirst('HIP ', ''));
+        expect((names['$hip'] as List<dynamic>).first, object.name);
+        expect(record.raDegrees, closeTo(field(hip, 2) * 180 / math.pi, 1e-6));
+        expect(record.decDegrees, closeTo(field(hip, 3) * 180 / math.pi, 1e-6));
+        expect(record.properMotion!.raCosDecMasPerYear, closeTo(field(hip, 4), 1e-3));
+        expect(record.properMotion!.decMasPerYear, closeTo(field(hip, 5), 1e-3));
+        expect((record.parallaxMas, record.radialVelocityKmPerSecond), (null, null));
+        // At J2000 it is the object the list already names, to the rounding of
+        // the stored direction.
+        final FixedSkyDirection j2000 =
+            fixedSkyDirectionAt(record, 0, observerPositionKm: <double>[0, 0, 0]);
+        expect(_separation(j2000.decDegrees, j2000.raDegrees, object.dec!, object.ra!), lessThan(15),
+            reason: object.id);
+      }
+      expect(matched, <String>[
+        'sirius', 'canopus', 'arcturus', 'vega', 'capella',
+        'rigel', 'procyon', 'betelgeuse', 'altair', 'aldebaran',
+      ]);
+      expect(
+          fixedSkySeedInput(const CelestialObject(id: 'vega', name: 'Vega', type: CelestialType.star, iconPath: '')),
+          isNull,
+          reason: 'no stored direction stays no sky position');
+    });
+
+    for (final DateTime date in <DateTime>[
+      DateTime.utc(2026, 10, 12, 9),
+      DateTime.utc(2026, 12, 19, 9),
+      DateTime.utc(2027, 1, 15, 9),
+    ]) {
+      test('a listed star uses its record in the event and graph providers on $date', () async {
+        final CelestialObject arcturus = listed['arcturus']!;
+        final Observer observer = Observer();
+        final ProviderContainer scope = container(observer);
+        await scope.read(astrContextProvider.future);
+        observer.select(date: date);
+
+        final AstronomyComputed<DailyAstronomyEvents> day =
+            await providerDay(scope, arcturus) as AstronomyComputed<DailyAstronomyEvents>;
+        final AstronomyObserverSite site = day.provenance.site!;
+        expect(day.provenance.frame, startsWith('HIP 69673'));
+        final DailyAstronomyEvents moved = _computed(
+            await sut.fixedSkyDailyEvents(input: fixedSkySeedInput(arcturus)!, instant: date, site: site));
+        final DailyAstronomyEvents stored = _computed(
+            await sut.fixedDailyEvents(ra: arcturus.ra!, dec: arcturus.dec!, instant: date, site: site));
+        expect(day.value.crossings.map((AstronomyCrossing c) => c.utc),
+            moved.crossings.map((AstronomyCrossing c) => c.utc));
+        // At this latitude the motion in right ascension and declination nearly
+        // cancel at rise and add at set.
+        final List<Duration> shifts = <Duration>[
+          for (int i = 0; i < stored.crossings.length; i++)
+            day.value.crossings[i].utc.difference(stored.crossings[i].utc).abs(),
+        ];
+        expect(shifts.reduce((Duration a, Duration b) => a > b ? a : b), greaterThan(const Duration(seconds: 3)));
+
+        scope.listen<CurrentInput<VisibilityGraphData>>(visibilityGraphStateProvider(arcturus.id), (_, __) {});
+        await _until(() => scope.read(visibilityGraphStateProvider(arcturus.id)).value != null);
+        final VisibilityGraphData plot = scope.read(visibilityGraphStateProvider(arcturus.id)).value!;
+        final DateTime start = plot.night!.start;
+        final DateTime end = plot.night!.end;
+        List<double> altitudes(AstronomyTrajectory curve) =>
+            <double>[for (final AstronomyAltitudeSample s in curve.samples) s.altitudeDegrees];
+        final List<double> plotted = <double>[for (final GraphPoint p in plot.objectCurve) p.value];
+        expect(
+            plotted,
+            altitudes(_computed(await sut.fixedSkyTrajectory(
+                input: fixedSkySeedInput(arcturus)!, start: start, end: end, site: site))));
+        final List<double> static = altitudes(_computed(await sut.fixedTrajectory(
+            ra: arcturus.ra!, dec: arcturus.dec!, start: start, end: end, site: site)));
+        double largest = 0;
+        for (int i = 0; i < plotted.length; i++) {
+          largest = math.max(largest, (plotted[i] - static[i]).abs() * 3600);
+        }
+        expect(largest, greaterThan(20), reason: 'arcseconds from the stored direction');
+      });
+    }
+
+    test('a deep-sky centre keeps its stored direction', () async {
+      final CelestialObject andromeda = listed['andromeda-galaxy']!;
+      expect(fixedSkySeedInput(andromeda), isNull);
+      final Observer observer = Observer();
+      final AstronomyComputed<DailyAstronomyEvents> day = await providerDay(container(observer), andromeda)
+          as AstronomyComputed<DailyAstronomyEvents>;
+      final DailyAstronomyEvents stored = _computed(await sut.fixedDailyEvents(
+          ra: andromeda.ra!,
+          dec: andromeda.dec!,
+          instant: observer.state.requireValue.selectedDate,
+          site: day.provenance.site!));
+      expect(day.provenance.frame, startsWith('Fixed J2000 direction'));
+      expect(day.value.crossings.map((AstronomyCrossing c) => c.utc),
+          stored.crossings.map((AstronomyCrossing c) => c.utc));
+    });
+
+    test('a listed star past the Earth-rotation limit is a typed unsupported date', () async {
+      final Observer observer = Observer();
+      final ProviderContainer scope = container(observer);
+      await scope.read(astrContextProvider.future);
+      observer.select(date: DateTime.utc(2027, 3, 5, 9));
+      expect(await providerDay(scope, listed['arcturus']!), _unsupported<DailyAstronomyEvents>());
+    });
+
+    test('a late answer for a replaced date is never shown', () async {
+      final CelestialObject arcturus = listed['arcturus']!;
+      final _HeldSky held = _HeldSky(sut);
+      final Observer observer = Observer();
+      final ProviderContainer scope = container(observer, ephemeris: held);
+      await scope.read(astrContextProvider.future);
+      final List<ObjectEvents> shown = <ObjectEvents>[];
+      scope.listen<CurrentInput<ObjectEvents>>(objectEventsStateProvider(arcturus), (_, CurrentInput<ObjectEvents> next) {
+        if (next.value != null) shown.add(next.value!);
+      }, fireImmediately: true);
+      await _until(() => held.held.length == 1);
+
+      final DateTime later = DateTime.utc(2027, 1, 15, 9);
+      observer.select(date: later);
+      await _until(() => held.held.length == 2);
+      // The first day answers last.
+      held.held[1].complete();
+      await _until(() => shown.isNotEmpty);
+      held.held[0].complete();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      expect(held.asked.last, later);
+      for (final ObjectEvents events in <ObjectEvents>[
+        ...shown,
+        scope.read(objectEventsStateProvider(arcturus)).value!,
+      ]) {
+        expect(events.computed!.startUtc.isAfter(DateTime.utc(2027)), isTrue);
+      }
+    });
   });
 }

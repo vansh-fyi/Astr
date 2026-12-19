@@ -7,7 +7,7 @@ Status, 2026-12-04: **the app runs on the JPL chain and Swiss Ephemeris is remov
 | Surface | Boundary / backend | Remaining requirement |
 | --- | --- | --- |
 | Home sky verdict, observing night, highlight times | `observingEphemerisProvider`, the same provider object as `qualifiedObservingEphemerisProvider`, returns `JplObservingEphemeris` as `IQualifiedObservingEphemeris` (11-07) | None for the typed outcomes and site height (11-01 to 11-07). No source of verified ellipsoidal height exists yet, so ground sites use the recorded 0 m assumption |
-| Catalogue rise/set, visibility graph | Same interface; fixed objects use `fixedDailyEvents` and `fixedTrajectory` on stored J2000 directions (11-05, 11-12) | Proper motion, parallax and epoch for catalogue objects |
+| Catalogue rise/set, visibility graph | Same interface; the ten listed stars use `fixedSkyDailyEvents` and `fixedSkyTrajectory` on [Hipparcos records](fixed-sky-qualification.md), other fixed objects use `fixedDailyEvents` and `fixedTrajectory` on stored J2000 directions | Parallax and radial velocity for stars; a recorded source for stored centres |
 | Astronomy state and forecasts | `astroEngineProvider` returns `JplAstroEngine` as `IAstroEngine`; `qualifiedAstroEngineProvider` exposes its site-aware `getPositionForSite` and the geocentric `getMoonPhaseInfo` | Converge `IAstroEngine` with the observing interface |
 | Observing-night selection | `observingNightFrom` / `observingNightAt` in `domain/logic/observing_night_logic.dart` | None; scripted edge cases run against it |
 | Swiss backend, platform shims, `AstroEngineImpl`, `legacy_swiss_body.dart` | Deleted | — |
@@ -173,9 +173,9 @@ Phase 16 adds time-dependent catalogue records beside the Phase 11 stored direct
 
 **Evaluation.** `fixedSkyDirectionAt` moves a position and velocity in ICRS built from the local east and north unit vectors, so cos δ is never divided out and the poles are not singular, then subtracts the observer's barycentric position when a distance is known. `TopocentricFrame.fixedSky` adds the same aberration and horizon steps as a stored direction. A record with no motion and no parallax is returned exactly as stored.
 
-**Entry points.** `IFixedSkyObservingEphemeris` (an opt-in companion of the typed observing interface) gives a position, the civil day's events and an altitude curve on `JplObservingEphemeris`; `JplAstroEngine.getFixedSkyPositionForSite` gives the same position through the engine. Every sample evaluates the direction at its own instant.
+**Entry points.** `IFixedSkyObservingEphemeris` (an opt-in companion of the typed observing interface) gives a position, the civil day's events and an altitude curve on `JplObservingEphemeris`; `JplAstroEngine.getFixedSkyPositionForSite` gives the same position through the engine. Every sample evaluates the direction at its own instant. The Object detail events and graph find a listed star's record by its seed id; an ephemeris without the companion serves the stored direction.
 
-**Reference.** IAU SOFA `iauPmsafe` and `iauAtco13` with refraction off agree within 0.03″ over 272 positions and within 0.04 s over 44 rise and set crossings (limits fixed beforehand: 0.1″ and 1 s). This is model agreement under the app's UT1 = UTC policy, not accuracy of a catalogue record. Records, sources, tolerances and limits: [fixed-sky qualification](fixed-sky-qualification.md).
+**Reference.** IAU SOFA `iauPmsafe` and `iauAtco13` with refraction off agree within 0.029″ over 272 positions and within 0.033 s over 44 rise and set crossings (limits fixed beforehand: 0.1″ and 1 s). This is model agreement under the app's UT1 = UTC policy, not accuracy of a catalogue record. Records, sources, tolerances and limits: [fixed-sky qualification](fixed-sky-qualification.md).
 
 ## Required acceptance sequence
 

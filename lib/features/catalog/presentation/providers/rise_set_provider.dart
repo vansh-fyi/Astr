@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/data/data_envelope.dart';
+import '../../../../core/engine/ephemeris/fixed_sky_astrometry.dart';
 import '../../../../core/providers/astronomy_observer_site_provider.dart';
 import '../../../../core/providers/observer_input_provider.dart';
 import '../../../../core/utils/timezone_helper.dart';
@@ -17,6 +18,7 @@ import '../../../context/domain/entities/observer_timezone.dart';
 import '../../../context/presentation/providers/astr_context_provider.dart';
 import '../../../dashboard/presentation/providers/home_facts_provider.dart';
 import '../../../dashboard/presentation/providers/night_window_provider.dart' show availabilityOf;
+import '../../data/repositories/fixed_sky_seed_inputs.dart';
 import '../../domain/entities/celestial_object.dart';
 import 'catalogue_recents_provider.dart';
 
@@ -31,9 +33,10 @@ import 'catalogue_recents_provider.dart';
 // do an unsupported date, a verified-height requirement and a failure.
 
 /// An object's typed day of events: the planet, Sun or Moon from
-/// `dailyEvents`, a stored right ascension and declination from
-/// `fixedDailyEvents`, both at the standard event altitude (D-05: −34′ for a
-/// point source). A slot is a certified crossing, a confirmed absence or
+/// `dailyEvents`, a listed star with a catalogue record from
+/// `fixedSkyDailyEvents` (its motion applied at every instant), and any other
+/// stored right ascension and declination from `fixedDailyEvents`. The last two
+/// use the standard event altitude of a point source (D-05: −34′). A slot is a certified crossing, a confirmed absence or
 /// indeterminate; a slot never reads as an absence unless the day says so.
 class ObjectEvents {
   const ObjectEvents(this.day);
@@ -157,11 +160,21 @@ final FutureProviderFamily<CurrentInput<ObjectEvents>, CelestialObject> objectEv
   // exactly them, and it carries [key], so a reply for a superseded place,
   // zone, height or date is never shown under the current one.
   final DateTime instant = observer.selectedDate;
+  final FixedSkyInput? record = body == null ? fixedSkySeedInput(object) : null;
+  // An ephemeris without the fixed-sky companion serves the stored direction.
+  final IFixedSkyObservingEphemeris? sky = switch (ephemeris) {
+    final IFixedSkyObservingEphemeris companion => companion,
+    _ => null,
+  };
   AstronomyOutcome<DailyAstronomyEvents> day;
   try {
-    day = body != null
-        ? await ephemeris.dailyEvents(body: body, instant: instant, site: site)
-        : await ephemeris.fixedDailyEvents(ra: object.ra!, dec: object.dec!, instant: instant, site: site);
+    if (body != null) {
+      day = await ephemeris.dailyEvents(body: body, instant: instant, site: site);
+    } else if (record != null && sky != null) {
+      day = await sky.fixedSkyDailyEvents(input: record, instant: instant, site: site);
+    } else {
+      day = await ephemeris.fixedDailyEvents(ra: object.ra!, dec: object.dec!, instant: instant, site: site);
+    }
   } on Object catch (error) {
     day = AstronomyFailure<DailyAstronomyEvents>(AstronomyFailureKind.calculation, recoverable: false, cause: error);
   }
@@ -200,8 +213,9 @@ final ProviderFamily<CurrentInput<ObjectEvents>, CelestialObject> objectEventsSt
     Provider.family<CurrentInput<ObjectEvents>, CelestialObject>((Ref ref, CelestialObject object) =>
         settledForKey(ref.watch(objectEventsResultProvider(object)), ref.watch(objectEventsInputKeyProvider(object))));
 
-/// Maps only planets, the Sun and the Moon to a [CelestialBody]. Stars, deep-sky
-/// objects and constellations use their stored right ascension and declination.
+/// Maps only planets, the Sun and the Moon to a [CelestialBody]. Listed stars use
+/// their catalogue record; deep-sky objects and constellations use their stored
+/// right ascension and declination.
 CelestialBody? _celestialBodyOf(CelestialObject object) {
   switch (object.name.toLowerCase()) {
     case 'sun':
