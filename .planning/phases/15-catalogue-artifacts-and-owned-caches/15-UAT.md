@@ -71,9 +71,9 @@ note: at 200% text the stage is taller than a 960px viewport (expected, no horiz
 ## Summary
 
 total: 10
-passed: 7
+passed: 8
 issues: 0
-pending: 1
+pending: 0
 skipped: 0
 blocked: 2
 
