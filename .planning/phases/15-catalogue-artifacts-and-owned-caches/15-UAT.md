@@ -9,10 +9,10 @@ updated: 2026-12-19T06:42:17Z
 ## Current Test
 <!-- OVERWRITE each test - shows where we are -->
 
-number: 9
-name: Budget numbers hold on a real phone
+number: 10
+name: Docs playground readable at wide, narrow and 200% text
 expected: |
-  The provisional owned-cache budgets are sensible on a real phone, and on-disk size after Hive compaction stays near the logical bound.
+  The catalogue recovery playground shows all ten outcomes readably at 1440 wide, 390 wide and doubled text, with focus returning sensibly after Retry.
 awaiting: user response
 
 ## Tests
@@ -62,7 +62,10 @@ source: code-check: boxes, runOwned/ticketFor/evictions, RetainOutcome values, p
 
 ### 9. Budget numbers hold on a real phone
 expected: The provisional owned-cache budgets are sensible on a real phone, and on-disk size after Hive compaction stays near the logical bound.
-result: [pending]
+result: blocked
+blocked_by: prior-phase
+reason: "blocked"
+evidence: No production code calls putFetched/putCalculation yet (producers arrive with Phase 16 models and Phase 18), so a phone holds no retained payloads to measure. Device measurement is owned by Phase 20.
 
 ### 10. Docs playground readable at wide, narrow and 200% text
 expected: The catalogue recovery playground (website catalogue-paths page) shows all ten outcomes readably at 1440 wide, 390 wide and doubled text, with focus returning sensibly after Retry.
@@ -73,9 +76,9 @@ result: [pending]
 total: 10
 passed: 7
 issues: 0
-pending: 2
+pending: 1
 skipped: 0
-blocked: 1
+blocked: 2
 
 ## Gaps
 
