@@ -93,6 +93,44 @@ abstract interface class IFixedSkyObservingEphemeris {
   });
 }
 
+/// A target known about the Sun: its ICRF position in km at a TDB instant,
+/// counted in seconds from J2000.
+typedef HeliocentricTarget = List<double> Function(double tdbSeconds);
+
+/// Where a [HeliocentricTarget] appears, with the three distances its
+/// brightness depends on. [rangeKm] is from the observer at emission time.
+typedef AstronomyHeliocentricSighting = ({
+  DateTime utc,
+  double altitudeDegrees,
+  double azimuthDegrees,
+  double rangeKm,
+  double targetSunKm,
+  double observerSunKm,
+});
+
+/// A companion to [IQualifiedObservingEphemeris] for comets and asteroids
+/// (docs/small-body-qualification.md). The caller owns the orbit model and its
+/// limits. The site, height, date, Sun-kernel and event rules are the same as
+/// for the other operations.
+abstract interface class IHeliocentricObservingEphemeris {
+  Future<AstronomyOutcome<AstronomyHeliocentricSighting>> heliocentricSighting({
+    required HeliocentricTarget target,
+    required DateTime instant,
+    required AstronomyObserverSite site,
+  });
+
+  /// Standard −34′ rise and set for a direction that may be wrong by up to
+  /// [directionErrorDegrees]. A crossing that such an error would move by more
+  /// than five minutes is indeterminate, and so is an absent event on a day
+  /// that comes within that error of the horizon at its extremes or midnights.
+  Future<AstronomyOutcome<DailyAstronomyEvents>> heliocentricDailyEvents({
+    required HeliocentricTarget target,
+    required DateTime instant,
+    required AstronomyObserverSite site,
+    required double directionErrorDegrees,
+  });
+}
+
 /// The stable public name of the one typed observing interface. Startup and
 /// the migrated feature callers read the same instance through
 /// `observingEphemerisProvider` and `qualifiedObservingEphemerisProvider`.
