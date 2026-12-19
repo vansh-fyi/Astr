@@ -1,6 +1,7 @@
 import 'package:fpdart/fpdart.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../../core/engine/ephemeris/fixed_sky_astrometry.dart';
 import '../../../../core/error/failure.dart';
 import '../../../astronomy/data/jpl_observing_ephemeris.dart';
 import '../../../astronomy/domain/entities/astronomy_observer_site.dart';
@@ -14,6 +15,7 @@ import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/graph_point.dart';
 import '../../domain/entities/visibility_graph_data.dart';
 import '../../domain/services/i_visibility_service.dart';
+import '../repositories/fixed_sky_seed_inputs.dart';
 
 class VisibilityServiceImpl implements IVisibilityService {
   const VisibilityServiceImpl(this._ephemeris, this._astroEngine);
@@ -39,11 +41,24 @@ class VisibilityServiceImpl implements IVisibilityService {
       );
     }
 
-    final AstronomyOutcome<AstronomyTrajectory> outcome = body != null
-        ? await _ephemeris.altitudeTrajectory(
-            body: body, start: night.start, end: night.end, site: site)
-        : await _ephemeris.fixedTrajectory(
-            ra: ra!, dec: dec!, start: night.start, end: night.end, site: site);
+    // The same record lookup as the events, so both use one direction.
+    final FixedSkyInput? record =
+        body == null ? fixedSkySeedInput(object) : null;
+    final IFixedSkyObservingEphemeris? sky = switch (_ephemeris) {
+      final IFixedSkyObservingEphemeris companion => companion,
+      _ => null,
+    };
+    final AstronomyOutcome<AstronomyTrajectory> outcome;
+    if (body != null) {
+      outcome = await _ephemeris.altitudeTrajectory(
+          body: body, start: night.start, end: night.end, site: site);
+    } else if (record != null && sky != null) {
+      outcome = await sky.fixedSkyTrajectory(
+          input: record, start: night.start, end: night.end, site: site);
+    } else {
+      outcome = await _ephemeris.fixedTrajectory(
+          ra: ra!, dec: dec!, start: night.start, end: night.end, site: site);
+    }
     return switch (outcome) {
       AstronomyComputed<AstronomyTrajectory>(
         :final AstronomyTrajectory value,

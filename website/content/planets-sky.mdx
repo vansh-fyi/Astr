@@ -51,7 +51,7 @@ The app reads **JPL's DE442s planetary ephemeris** with its own Dart code and tu
 
 The standard altitude $h_0$ is $-0.8333^\circ$ for the Sun (34′ of refraction plus a 16′ semidiameter), $-34' - s_\text{Moon}$ for the Moon, where $s_\text{Moon}$ is its topocentric semidiameter, and $-34'$ for planets and stars. A crossing can therefore occur below 0° on a geometric altitude curve. A same-side touch produces no rise or set. The search records confirmed crossings in time order and flags intervals it cannot resolve. A claim that the body stayed above or below $h_0$ requires a complete search.
 
-DE442s holds the Sun, Mercury, Venus, the Moon and Earth themselves, but only the **system barycentres** of Mars to Pluto. The app uses those barycentres in place of the planets. Seen from Earth, the offset is at most 0.11″: measured for Pluto at 0.1025″, and estimated for the others with a margin. Fixed objects such as stars and deep-sky objects go through the same aberration and horizon steps from their catalogue right ascension and declination. The bundled catalogue stores no proper motion or parallax, so its positions are used as given.
+DE442s holds the Sun, Mercury, Venus, the Moon and Earth themselves, but only the **system barycentres** of Mars to Pluto. The app uses those barycentres in place of the planets. Seen from Earth, the offset is at most 0.11″: measured for Pluto at 0.1025″, and estimated for the others with a margin. Stars and deep-sky objects go through the same aberration and horizon steps from a catalogue direction. The ten listed stars move from their Hipparcos position (Credit: ESA) by their proper motion to each instant used. Deep-sky centres and constellations keep one stored direction. No parallax or radial velocity is applied to the listed objects.
 
 <DocTable
   head={["Check against an independent reference (12 October 2026)", "Cases", "Largest difference", "Limit"]}
@@ -98,11 +98,30 @@ Only a complete day can establish that a rise or set is absent, or that the body
 
 `fixedDailyEvents` uses the same civil-day search at −34′ for a finite stored J2000 right ascension and declination. The calculation needs the Earth reception segments to account for the observer's motion. It uses the stored direction for the whole day and applies no proper motion or parallax.
 
+A listed star uses `fixedSkyDailyEvents` with its catalogue record, and `fixedSkyTrajectory` for its curve. The record holds the position at epoch $J_0 = 1991.25$ and the proper motion, and the direction is evaluated again at every instant:
+
+$$\mathbf{r}(t) = \mathbf{p} + (t - J_0)\,(\mu_{\alpha*}\,\mathbf{e} + \mu_\delta\,\mathbf{n})$$
+
+<DocTable
+  head={["Symbol", "Meaning", "Unit"]}
+  rows={[
+    ["$\\mathbf{p}$", "unit vector to the star at the catalogue epoch", "none"],
+    ["$\\mathbf{e}$, $\\mathbf{n}$", "unit vectors east and north at that place on the sky", "none"],
+    ["$\\mu_{\\alpha*}$, $\\mu_\\delta$", "proper motion; the right ascension part already includes $\\cos\\delta$", "radians per year"],
+    ["$J_0$", "epoch of the catalogue position", "Julian years"],
+    ["$t$", "epoch of the instant", "Julian years"],
+  ]}
+/>
+
+The direction is $\mathbf{r}(t)$ scaled to unit length.
+
+Against IAU SOFA with refraction off, directions agree within 0.029″ and rise and set within 0.033 s. That is agreement between two models, not the accuracy of a catalogue record. Sirius and Procyon are double stars whose orbital motion is not modelled, so an error of a few arcseconds is expected for them; this is unverified against an orbit solution.
+
 ### Altitude curves
 
 `altitudeTrajectory` and `fixedTrajectory` sample geometric altitude every 15 minutes from the requested start, with the last sample exactly at the requested end. They use the same site, height and time policy as the daily events. A curve is a claim about its whole interval: both ends must lie inside the UTC–TAI and Earth-rotation ranges and inside the target's ephemeris segments. Otherwise the result is an unsupported date with its limit, and nothing is sampled. A curve is never shortened or partly filled. If one sample fails or is not a finite number, the whole curve fails with that cause. The rise and set markers are separate: a curve that crosses a limit does not remove a rise or set that `dailyEvents` confirmed on the supported part of the day.
 
-The curves add no new reference comparison. Body samples come from the position chain checked above, and fixed directions use the path whose crossings the event check covers. Every screen reads these typed curves: the coordinate-only curve calls and their compatibility projections were removed in 11-07.
+The curves add no new reference comparison. Body samples come from the position chain checked above, and fixed directions use the path whose crossings the event check covers. A listed star's curve with its motion applied is compared with SOFA in 49 samples, within 0.1″. Every screen reads these typed curves: the coordinate-only curve calls and their compatibility projections were removed in 11-07.
 
 ### Supported dates and heights
 
@@ -179,7 +198,7 @@ The planets and the Sun and Moon come from the ephemeris. Everything else comes 
 
 That is a seed, not a catalogue. The object corpus is a core goal of the project: see the [overview](/sky-science) for the plan to reach parity with the best planetarium apps.
 
-**An object's own events.** On an object's detail screen the rise and set follow the shared place and date, like Home's cards. Since Phase 11 they are the object's typed day on the place's own calendar date: a planet, the Sun and the Moon from `dailyEvents`, and a star or deep-sky object from `fixedDailyEvents` with its stored right ascension and declination. The former scan, which interpolated a crossing of 0° geometric altitude from a 15-minute curve, is gone. The day is keyed by the object, the place, its time zone, the effective height and its source, and the date. A new selection shows loading cells in the same frame while the object's name, type and magnitude stay, and a late reply for the previous selection is dropped. Times and the UTC offset are the observed place's, never the phone's; before the place resolves there is no offset to show. A certified time stays beside an absent or indeterminate sibling; an absence, or a whole day above or below the horizon, is stated only from a complete day; an unsupported date, a height requirement and a failure each have their own words, with Retry only when a new attempt can help (see the [object visibility graph](/components/object-graph#rise-and-set) page). A catalogue entry with no sky position says so plainly and offers no Retry, and nothing there claims the object is supported. The visibility graph uses the same place plus the night, and never waits for weather.
+**An object's own events.** On an object's detail screen the rise and set follow the shared place and date, like Home's cards. Since Phase 11 they are the object's typed day on the place's own calendar date: a planet, the Sun and the Moon from `dailyEvents`, a listed star from `fixedSkyDailyEvents` with its catalogue record, and a deep-sky object or constellation from `fixedDailyEvents` with its stored right ascension and declination. The former scan, which interpolated a crossing of 0° geometric altitude from a 15-minute curve, is gone. The day is keyed by the object, the place, its time zone, the effective height and its source, and the date. A new selection shows loading cells in the same frame while the object's name, type and magnitude stay, and a late reply for the previous selection is dropped. Times and the UTC offset are the observed place's, never the phone's; before the place resolves there is no offset to show. A certified time stays beside an absent or indeterminate sibling; an absence, or a whole day above or below the horizon, is stated only from a complete day; an unsupported date, a height requirement and a failure each have their own words, with Retry only when a new attempt can help (see the [object visibility graph](/components/object-graph#rise-and-set) page). A catalogue entry with no sky position says so plainly and offers no Retry, and nothing there claims the object is supported. The visibility graph uses the same place plus the night, and never waits for weather.
 
 </DocSection>
 
