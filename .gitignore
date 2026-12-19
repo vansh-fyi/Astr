@@ -229,3 +229,6 @@ assets/ephemeris/*.part
 
 # Catalogue dry-run scratch output (plan 15-04): scale measurements only, never committed or published
 /.catalogue-scratch/
+
+# Phase 16 reference downloads (restricted or raw): local cache only, never committed
+/data/reference-cache/
