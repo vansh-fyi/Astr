@@ -151,6 +151,70 @@ class Verify(TempCase):
         self.assertEqual(caught.exception.reason, "bad_path")
 
 
+class VerifyMatchesTheReader(TempCase):
+    """verify_release is the publish gate, so it refuses what the Dart reader would refuse (WR-07)."""
+
+    def rewrite_fences(self, out, manifest, rel_path, edit):
+        entry = next(e for e in manifest["inventory"] if e["path"] == rel_path)
+        document = json.loads((out / rel_path).read_bytes())
+        edit(document)
+        data = release.canonical_bytes(document)
+        (out / rel_path).write_bytes(data)
+        entry["length"] = entry["installed_length"] = len(data)
+        entry["sha256"] = release.sha256_hex(data)
+        (out / "manifest.json").write_bytes(release.canonical_bytes(manifest))
+
+    def assert_refused(self, edit, path="core/detail.fences.json"):
+        out, manifest = self.build()
+        self.rewrite_fences(out, manifest, path, edit)
+        # The manifest's size totals are not what is under test; only the fence rules are.
+        with mock.patch.object(release, "validate_manifest", return_value=None):
+            with self.assertRaises(release.ReleaseError) as caught:
+                release.verify_release(out)
+        self.assertEqual(caught.exception.reason, "bad_fences")
+
+    def test_the_built_fixture_still_verifies(self):
+        out, _ = self.build()
+        release.verify_release(out)
+
+    def test_a_gap_between_blocks_is_refused(self):
+        self.assert_refused(lambda d: d["blocks"][-1].__setitem__("offset", d["blocks"][-1]["offset"] + 1))
+
+    def test_a_negative_offset_is_refused(self):
+        self.assert_refused(lambda d: d["blocks"][0].__setitem__("offset", -1))
+
+    def test_blocks_that_stop_short_of_the_file_are_refused(self):
+        self.assert_refused(lambda d: d["blocks"].pop())
+
+    def test_a_block_with_no_rows_is_refused(self):
+        self.assert_refused(lambda d: d["blocks"][0].__setitem__("rows", 0))
+
+    def test_a_row_count_that_differs_from_the_block_is_refused(self):
+        self.assert_refused(lambda d: d["blocks"][0].__setitem__("rows", d["blocks"][0]["rows"] + 1))
+
+    def test_unsorted_fences_are_refused(self):
+        def swap(document):
+            document["blocks"][0]["first"], document["blocks"][1]["first"] = (
+                document["blocks"][1]["first"], document["blocks"][0]["first"])
+        self.assert_refused(swap, "index/alias.fences.json")
+
+    def test_the_wrong_kind_is_refused(self):
+        self.assert_refused(lambda d: d.__setitem__("kind", "alias"))
+
+
+class CoverageTypes(unittest.TestCase):
+    def test_a_pack_count_must_be_an_int_as_the_reader_requires(self):
+        with tempfile.TemporaryDirectory() as temp:
+            manifest = release.build_fixture(Path(temp) / "r")
+        self.assertTrue(release._coverage_ok(manifest["coverage"], manifest["packs"]))
+        for bad in (True, 1.0, "1"):
+            coverage = json.loads(json.dumps(manifest["coverage"]))
+            packs = json.loads(json.dumps(manifest["packs"]))
+            packs[0]["objects"] = 1
+            coverage["packs"][0]["objects"] = bad
+            self.assertFalse(release._coverage_ok(coverage, packs), repr(bad))
+
+
 class LocalBucket(TempCase):
     def test_publish_writes_immutable_files_then_the_pointer(self):
         out, manifest = self.build()

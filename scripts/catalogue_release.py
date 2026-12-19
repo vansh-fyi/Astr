@@ -210,8 +210,11 @@ def _coverage_ok(coverage, packs):
     listed = coverage.get("packs")
     if not isinstance(listed, list) or not all(isinstance(p, dict) for p in listed):
         return False
+    # Dart requires every listed count to be an int (not a bool or a float) and refuses a repeated id.
+    if not all(isinstance(p.get("pack_id"), str) and _is_count(p.get("objects")) for p in listed):
+        return False
     declared = {p["pack_id"]: p["objects"] for p in packs}
-    return {p.get("pack_id"): p.get("objects") for p in listed} == declared and len(listed) == len(declared)
+    return {p["pack_id"]: p["objects"] for p in listed} == declared and len(listed) == len(declared)
 
 
 def _sources_ok(sources):
@@ -580,6 +583,64 @@ def summary(release_dir):
 
 # ----------------------------------------------------------------------------- verify
 
+def _check_fences(entry, document):
+    """The rules the Dart reader enforces when it loads a fence file: format, kind, contiguous
+    ranges from offset 0, a block-size cap, at least one row per block, a sha256 per block and
+    first keys in order (strictly for detail, non-decreasing for the alias index). Returns the
+    blocks and the end offset of the last one."""
+    alias = entry["role"] == "alias_fences"
+
+    def refuse(what):
+        raise ReleaseError("bad_fences", f"{entry['path']}: {what}")
+
+    if not isinstance(document, dict) or document.get("format") != FENCES_FORMAT or document.get("schema_version") != SCHEMA_VERSION:
+        refuse("not a fence file")
+    if document.get("kind") != ("alias" if alias else "detail"):
+        refuse("wrong fence kind")
+    blocks = document.get("blocks")
+    if not isinstance(blocks, list):
+        refuse("blocks")
+    expected = 0
+    last = None
+    for block in blocks:
+        if not isinstance(block, dict):
+            refuse("block")
+        first, offset, length, rows, digest = (block.get(k) for k in ("first", "offset", "length", "rows", "sha256"))
+        if alias:
+            if not (isinstance(first, list) and len(first) == 2 and all(isinstance(p, str) for p in first)):
+                refuse("alias fence key")
+            parts = tuple(first)
+        else:
+            if not isinstance(first, str):
+                refuse("detail fence key")
+            parts = (first,)
+        if not (_is_int(offset) and _is_int(length) and _is_int(rows)) or not isinstance(digest, str):
+            refuse("a field has the wrong type")
+        if offset != expected or length < 0 or length > MAX_BLOCK_BYTES or rows < 1 or len(digest) != 64:
+            refuse("block range")
+        key = utf8_key(*parts)
+        if last is not None and (key < last if alias else key <= last):
+            refuse("fences are not sorted")
+        last = key
+        expected = offset + length
+    return {"blocks": blocks, "end": expected}
+
+
+def _row_count(body, path):
+    """Non-empty JSON-object lines in a block, as the Dart reader counts them."""
+    rows = 0
+    try:
+        for line in re.split(r"\r\n|\r|\n", body.decode("utf-8")):
+            if not line:
+                continue
+            if not isinstance(json.loads(line), dict):
+                raise ValueError("row is not an object")
+            rows += 1
+    except ValueError as error:
+        raise ReleaseError("bad_fences", f"{path}: block does not decode: {error}") from error
+    return rows
+
+
 def verify_release(release_dir):
     """Raise ReleaseError unless every inventory file exists with its declared length and hash,
     its blocks match their fences, and nothing undeclared sits beside them."""
@@ -603,12 +664,16 @@ def verify_release(release_dir):
             raise ReleaseError("hash_mismatch", entry["path"])
         if entry["role"].endswith("_fences"):
             blocks_path = path.with_name(path.name.replace(".fences.json", ".blocks"))
-            fences = json.loads(path.read_bytes())
+            fences = _check_fences(entry, json.loads(path.read_bytes()))
             data = blocks_path.read_bytes()
+            if fences["end"] != len(data):
+                raise ReleaseError("bad_fences", f"{entry['path']}: blocks do not cover the file")
             for block in fences["blocks"]:
                 body = data[block["offset"]:block["offset"] + block["length"]]
                 if len(body) != block["length"] or sha256_hex(body) != block["sha256"]:
                     raise ReleaseError("block_mismatch", entry["path"])
+                if _row_count(body, entry["path"]) != block["rows"]:
+                    raise ReleaseError("bad_fences", f"{entry['path']}: block row count differs from its fence")
     found = {p.relative_to(release_dir).as_posix() for p in release_dir.rglob("*") if p.is_file()}
     if found != declared:
         raise ReleaseError("undeclared_file", ",".join(sorted(found ^ declared)))
