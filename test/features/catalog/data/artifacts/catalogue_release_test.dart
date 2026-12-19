@@ -1509,6 +1509,33 @@ void main() {
       );
     });
 
+    test('a damaged pack directory is moved aside, and a failed rename is a typed storage failure (WR-05)', () async {
+      final InstalledCatalogue installed = world.container().read(installedCatalogueProvider);
+      await installed.install(world.source, packIds: <String>{});
+      final Directory packDir = Directory('${world.installedRelease.path}/packs/$kPackId')..createSync(recursive: true);
+      File('${packDir.path}/stray.bin').writeAsBytesSync(<int>[1, 2, 3]);
+
+      final CatalogueInstallResult result = await installed.installPack(world.source, kPackId);
+      expect(result.packs, <String>[kPackId]);
+      expect(File('${packDir.path}/stray.bin').existsSync(), isFalse, reason: 'the damaged copy is not merged into');
+      expect(_stagingNames(world).where((String n) => !n.startsWith('trash-')), isEmpty);
+
+      // A rename the volume refuses is a typed reason, not a raw FileSystemException.
+      if (Platform.isWindows) return;
+      final Directory packs = Directory('${world.installedRelease.path}/packs');
+      Process.runSync('chmod', <String>['555', packs.path]);
+      addTearDown(() => Process.runSync('chmod', <String>['755', packs.path]));
+      try {
+        await expectLater(
+          installed.removePack(kPackId),
+          throwsA(isA<CatalogueInstallException>().having((CatalogueInstallException e) => e.reason, 'reason', CatalogueInstallReason.storageFailed)),
+        );
+      } finally {
+        Process.runSync('chmod', <String>['755', packs.path]);
+      }
+      expect(_pointer(world).packs, <String>[kPackId], reason: 'the pointer still lists the pack that stayed');
+    });
+
     test('a pack from a source that names another release is refused', () async {
       final _World second = _World.create(releaseId: 'fixture-2026-12-18.2');
       addTearDown(second.dispose);

@@ -924,7 +924,14 @@ final class CatalogueInstaller {
     final List<String> placed = <String>[];
     try {
       for (final String id in placementOrder) {
-        Directory('${staging.path}/packs/$id').renameSync('${releasePacks.path}/$id');
+        try {
+          // A directory here is a damaged copy (its files failed the pack check): move it aside, never merge into it.
+          final Directory damaged = Directory('${releasePacks.path}/$id');
+          if (damaged.existsSync()) damaged.renameSync('${stagingDirectory.path}/trash-$id-${_nonce()}');
+          Directory('${staging.path}/packs/$id').renameSync('${releasePacks.path}/$id');
+        } on FileSystemException catch (e) {
+          throw CatalogueInstallException(CatalogueInstallReason.storageFailed, 'could not place pack $id: ${e.message}');
+        }
         placed.add(id);
         if (placed.length == 1) await _stage(CatalogueInstallStage.packPlaced);
       }
@@ -980,7 +987,11 @@ final class CatalogueInstaller {
     }
     stagingDirectory.createSync(recursive: true);
     final Directory trash = Directory('${stagingDirectory.path}/trash-$packId-${_nonce()}');
-    Directory('${releaseDirectory(active.id).path}/packs/$packId').renameSync(trash.path);
+    try {
+      Directory('${releaseDirectory(active.id).path}/packs/$packId').renameSync(trash.path);
+    } on FileSystemException catch (e) {
+      throw CatalogueInstallException(CatalogueInstallReason.storageFailed, 'could not remove pack $packId: ${e.message}');
+    }
     await _stage(CatalogueInstallStage.packTrashed);
     final List<String> packs = <String>[...installedNow]..remove(packId);
     await _writePointer(pointer.copyWith(activeRef: active.copyWith(packs: packs..sort())));
