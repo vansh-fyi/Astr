@@ -1,8 +1,10 @@
 # Catalogue release and pack format (v1)
 
-Status: Phase 15, plans 01 and 05. This page describes only what ships today: the Python builder
-`scripts/catalogue_release.py`, the Dart reader and installer under
-`lib/features/catalog/data/artifacts/`, and the shared vectors in
+Status: Phase 15, plans 01 to 07. This page describes only what ships today: the Python builder
+`scripts/catalogue_release.py`, its source pipeline (`catalogue_release_pipeline.py`) and guarded
+local publication (`catalogue_release_publish.py`), the Dart reader and installer under
+`lib/features/catalog/data/artifacts/`, the owned Recents and payload caches under
+`lib/features/catalog/data/owned_cache/`, and the shared vectors in
 `docs/data/catalogue-release-vectors.json`. Everything the later plans add is listed under
 [Pending expansion](#pending-expansion) and is not claimed here. The lifecycle rules this format
 serves are in [the catalogue specification](catalogue-spec.md), sections 7 and 8.
@@ -271,17 +273,15 @@ drifting fails its own suite.
 
 ## Pending expansion
 
-Named so that nothing above is read as shipped:
+Named so that nothing above is read as shipped. Build checkpoints, the publish rights guard, rollback and
+dry runs, the Recents ledger and payload caps, and `installPack` are shipped and are described elsewhere
+in this page or in the catalogue specification.
 
 - Compression or any `encoding` other than `identity`; stored and installed lengths are equal today.
 - A signature or other proof of who published a manifest.
-- Resumable build checkpoints, source adapters and coverage reconciliation (plan 15-03).
-- The publish rights guard, rollback rehearsal and dry-run scratch runs (plan 15-04).
 - A pack that owns an alias-index segment, with its own discoverability and missing-coverage rule.
 - Cross-process pins and directory flushes (Dart exposes none), so a power loss is covered only as far as
   each file and the pointer are flushed before they are renamed; and any device measurement of the
   space numbers or the native free-space calls (Phase 20).
-- The Popular and Recents ledger and per-object payload caps (plans 15-02 and 15-06).
-- Installing a pack into an already installed release; today packs are chosen at install time.
 - Prefix, typo and free-text search over the index (Phase 18).
 - A real build from OpenNGC or the bright-star catalogue, and any measurement on a named phone.

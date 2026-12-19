@@ -9,21 +9,23 @@ updated: 2026-12-19T06:42:17Z
 ## Current Test
 <!-- OVERWRITE each test - shows where we are -->
 
-number: 1
-name: Pack format doc matches what shipped
+number: 3
+name: Real pinned OpenNGC build reconciles
 expected: |
-  Open docs/catalogue-pack-format.md. Its status line covers all of Phase 15 (not just plans 01 and 05), and the "Pending expansion" list holds only genuinely pending items (compression, signatures, alias-index segment, device measurement, Phase 18 search, real source builds). Shipped work (build checkpoints, publish rights guard, rollback, dry run, Recents ledger, installPack) is not listed as pending.
+  With owner-staged pinned OpenNGC inputs, the real build reconciles with the recorded core probe counts.
 awaiting: user response
 
 ## Tests
 
 ### 1. Pack format doc matches what shipped
 expected: docs/catalogue-pack-format.md status line and Pending expansion list agree with shipped code; nothing shipped is listed as pending.
-result: [pending]
+result: pass
+source: code-check (stale status line and 4 shipped bullets were found and fixed in the doc, uncommitted)
 
 ### 2. Catalogue spec describes the built store
 expected: docs/catalogue-spec.md accurately describes the Recents store, ordering, ownership, redirect and note rules as built (40 distinct Recents, 1,000 notes, eviction by least recently written unprotected).
-result: [pending]
+result: pass
+source: code-check: Recents cap 40, note cap 1,000, protected-note overflow, no-redirects, box names and budget table match code; stale 'sets later' sentence and box count fixed in the doc (uncommitted)
 
 ### 3. Real pinned OpenNGC build reconciles
 expected: With owner-staged pinned OpenNGC inputs, the real build reconciles with the recorded core probe counts and RealSourceEvidence no longer skips.
@@ -31,7 +33,8 @@ result: [pending]
 
 ### 4. Dry run stays in the scratch root
 expected: Running the dry-run command writes only under the gitignored .catalogue-scratch/ root, stamps manifests dry_run and uncleared, leaves git status clean, and records aggregate metrics only. (Plan 04 coverage entry D5 failed validation, so a human check is needed.)
-result: [pending]
+result: pass
+source: ran dry-run --synthetic-rows 2000: wrote only under gitignored .catalogue-scratch/, source stamped dry_run true / cleared false / publishable false, metrics aggregate-only, git status unchanged, publish-local refused it (dry_run_artifact); scratch removed
 
 ### 5. Real source-built release passes the publication guard
 expected: A release built from owner-staged pinned real inputs passes the rights guard and an acknowledged reconciliation, then publishes to the local fake bucket.
@@ -43,11 +46,13 @@ result: [pending]
 
 ### 7. Install and recovery docs match behaviour
 expected: docs/catalogue-pack-format.md and the lifecycle section of docs/runtime-contracts.md describe the shipped install, candidate-confirm, rollback and recovery behaviour and name what is not covered.
-result: [pending]
+result: pass
+source: code-check: preflight 4 MiB/10%/8 MiB floor, 14-day staging, 11 seams, retainPrevious, native channel handlers, recovery all match code; no doc change needed
 
 ### 8. Ownership and budget docs match behaviour
 expected: docs/runtime-contracts.md and docs/catalogue-spec.md describe the shipped ownership, eviction and budget behaviour and name what is not covered.
-result: [pending]
+result: pass
+source: code-check: boxes, runOwned/ticketFor/evictions, RetainOutcome values, provider guards, budget constants match code; no production payload writer confirmed; no doc change needed
 
 ### 9. Budget numbers hold on a real phone
 expected: The provisional owned-cache budgets are sensible on a real phone, and on-disk size after Hive compaction stays near the logical bound.
@@ -60,9 +65,9 @@ result: [pending]
 ## Summary
 
 total: 10
-passed: 0
+passed: 5
 issues: 0
-pending: 10
+pending: 5
 skipped: 0
 blocked: 0
 
