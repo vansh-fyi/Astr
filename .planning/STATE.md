@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 15
 current_phase_name: Catalogue artifacts and owned caches
-current_plan: Not started
-status: planning
-stopped_at: Phase 15 context gathered
-last_updated: "2026-12-18T15:34:50.422Z"
-last_activity: 2026-12-14
-last_activity_desc: Phase 14.1 complete, transitioned to Phase 15
-state_head: 4ec7cc8f00749213626afa8173c1afad56e7b6f2
+current_plan: 7
+status: executing
+stopped_at: Completed 15-06-PLAN.md
+last_updated: "2026-12-19T06:30:08.887Z"
+last_activity: 2026-12-19
+last_activity_desc: Phase 15 execution started
+state_head: b2b880b593e0840b0d2fb376a8c0f3389d7f1441
 progress:
   total_phases: 13
   completed_phases: 2
-  total_plans: 103
-  completed_plans: 103
+  total_plans: 110
+  completed_plans: 110
 milestone_name: Launch Completion
 ---
 
@@ -31,13 +31,13 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: Not started
-Total Plans in Phase: 0
-Phase: 15 — Catalogue artifacts and owned caches
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-14 — Phase 14.1 complete, transitioned to Phase 15
-Next step: Discuss or plan Phase 15.
+Current Plan: 7
+Total Plans in Phase: 7
+Phase: 15 (Catalogue artifacts and owned caches) — EXECUTING
+Plan: 7 of 7
+Status: Verification found gaps (CR-01 installer pointer, stale pack-format doc)
+Last activity: 2026-12-19 - Completed quick task 261219-gam: Phase 15 follow-up WR-04 rollback ordering and WR-08 update-failure copy
+Next step: /gsd-plan-phase 15 --gaps (see 15-VERIFICATION.md).
 
 Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora-chance/14.1-UAT.md) and [fresh verification](phases/14.1-natural-sky-and-aurora-chance/14.1-VERIFICATION.md).
 
@@ -154,6 +154,12 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 14.1 P16 | 61 min | 2 tasks | 5 files |
 | Phase 14.1 P17 | 12 min | 3 tasks | 3 files |
 | Phase 14.1 P18 | 35min | 2 tasks | 9 files |
+| Phase 15 P01 | 13 min | 2 tasks | 11 files |
+| Phase 15 P02 | 22 min | 2 tasks | 9 files |
+| Phase 15 P03 | 11 min | 2 tasks | 4 files |
+| Phase 15 P05 | 26 min | 2 tasks | 10 files |
+| Phase 15 P04 | 11min | 2 tasks | 5 files |
+| Phase 15 P06 | 34min | 2 tasks | 16 files |
 
 ## Accumulated Context
 
@@ -319,6 +325,17 @@ Recent decisions affecting current work:
 - [Phase 14.1]: 14.1-17: verdict-check.json records codeCommit rather than the git HEAD so that --check stays byte-identical after the results commit
 - [Phase 14.1]: 14.1-18: the failed Set A absolute-bias gate (0.491 mag against at most 0.30) is published as failed and a measured limit in the report, the synthesis and the website; no term switched off
 - [Phase 14.1]: 14.1-18: the verdict result lives as a section of the sky-brightness page (no new route); OQ10 free-tier licence flagged for the owner, not solved
+- [Phase 15]: Installed catalogue data is served by a decorator over the unchanged repository; alias-1 folds ASCII only and keeps legacy_* exact; fences use UTF-8 byte order
+- [Phase 15]: 15-02: a detail visit takes its order from a sequence claimed at route entry, so out-of-order resolutions keep the opened order and never demote a recent
+- [Phase 15]: 15-02: note container cap is by count including protected notes; a full container of protected notes refuses and counts the write; D-11 byte caps stay with plan 15-06
+- [Phase 15]: Checkpoints are keyed per stage and hash-verified before reuse; row defects are quarantined and reconcile refuses any quarantine the approved declared coverage does not list; releases holding fixture ids are never marked cleared
+- [Phase 15]: 15-05: a fresh install is a candidate; only a successful bounded core open makes it active, and pruning of the previous release is a separate step after confirmation
+- [Phase 15]: 15-05: unknown free space is a typed refusal (spaceUnknown), never a guess; free bytes come through the astr/catalogue_storage channel on Android and iOS
+- [Phase 15]: 15-04: rights guard reads the source matrix itself; manifest stamps are claims. Fixture exemption is exact equality with the synthetic registry entry only.
+- [Phase 15]: 15-04: pointer.json format unchanged; status.json, intent.json and an OS file lock live beside it. Nothing deletes a release, no pruning.
+- [Phase 15]: 15-06: Trivia previews are current-screen work (per-card map), not an owned payload, so nothing outlives the catalogue's ownership
+- [Phase 15]: 15-06: D-11 budgets (64 KiB, 128 KiB, 48 h, 4 entries, 32 x 24 KiB, 5 min, 50 candidates) are Dart-only, labelled unmeasured proposals and checked against docs/catalogue-spec.md
+- [Phase 15]: 15-06: An evicted object's query responses are dropped whole, never edited, so no response is served as complete with a hole
 
 ### Pending Todos
 
@@ -356,6 +373,7 @@ Recent decisions affecting current work:
 | 261213-2ex | Apply the two confirmed verdict-bias offsets as a labeled calibration (Python, Dart, TypeScript, vectors, docs): 16.6% of observer hours change state; frozen studies byte-identical and reproduce on BASE 50784cd; cache key sky-verdict-6 | 2026-12-13 | 660b295 | Needs Review | [261213-2ex-apply-the-two-confirmed-calibration-offs](./quick/261213-2ex-apply-the-two-confirmed-calibration-offs/) |
 | 261213-dkr | Make the frozen model hash tests independent of Git history | 2026-12-13 | 2b93c31 | Complete | [261213-dkr-make-the-frozen-model-hash-tests-indepen](./quick/261213-dkr-make-the-frozen-model-hash-tests-indepen/) |
 | 261213-en1 | Make the remaining frozen calibration tests independent of Git history | 2026-12-13 | c693e71 | Complete | [261213-en1-make-the-remaining-frozen-calibration-te](./quick/261213-en1-make-the-remaining-frozen-calibration-te/) |
+| 261219-gam | Phase 15 follow-up: WR-04 rollback ordering and WR-08 update-failure copy | 2026-12-19 | b2b880b | — | [261219-gam-phase-15-follow-up-wr-04-rollback-orderi](./quick/261219-gam-phase-15-follow-up-wr-04-rollback-orderi/) |
 
 ### Roadmap Evolution
 
@@ -369,9 +387,9 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-18T15:34:50.102Z
-Stopped at: Phase 15 context gathered
-Resume file: .planning/phases/15-catalogue-artifacts-and-owned-caches/15-CONTEXT.md
+Last session: 2026-12-18T18:31:58.531Z
+Stopped at: Completed 15-06-PLAN.md
+Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
 Next action: Discuss or plan Phase 15.
