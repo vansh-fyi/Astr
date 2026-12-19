@@ -1,8 +1,8 @@
 ---
 phase: 15-catalogue-artifacts-and-owned-caches
 verified: 2026-12-19T12:00:00Z
-status: gaps_found
-score: 13/15 must-haves verified
+status: passed
+score: 15/15 must-haves verified
 covered_files:
   - ".planning/phases/15-catalogue-artifacts-and-owned-caches/15-01-PLAN.md"
   - ".planning/phases/15-catalogue-artifacts-and-owned-caches/15-01-SUMMARY.md"
@@ -34,25 +34,7 @@ covered_files:
 covered_digest: "v3:sha256:2ac13c6a05f3d1fff256f3617f1abd3bb1698b629036edbd7174e10139c10fc1"
 behavior_unverified: 0
 overrides_applied: 0
-gaps:
-  - truth: "Interrupted or corrupt publication/install/upgrade preserves the prior usable version and user metadata (ROADMAP SC2; plan 15-05 D-07/D-08)"
-    status: partial
-    reason: "Verified for the five install failures, SIGKILL at every persisted seam, rollback and fake-bucket publication. NOT held when active.json is present but unreadable (disk damage, or a pointer written by a newer app schema): _install swallows the decode error (before = null), writes a fresh pointer naming only the candidate, then calls _prune(), which reads the now-valid pointer and deletes every other release directory, including the one the damaged pointer used to name. recover() and prune() honour 'deletes no release while the pointer is unreadable'; _install does not. The same-id reinstall is also stuck on releaseConflict, and nothing repairs a damaged pointer. No test covers unreadable-pointer + install (review CR-01, traced independently in this run)."
-    artifacts:
-      - path: "lib/features/catalog/data/artifacts/catalogue_installer.dart"
-        issue: "_install lines ~904-909 (catch -> before = null) and ~1003-1006 (_prune after writing a candidate-only pointer)"
-    missing:
-      - "In _install, distinguish 'no pointer' from 'pointer present but unreadable': refuse with a typed CatalogueInstallReason.storageFailed (or adopt without pruning) when the pointer is unreadable"
-      - "A repair step in recover() (rebuild the pointer from a release directory whose manifest hash verifies) so a damaged pointer is not terminal"
-      - "A killed/damaged-pointer test: corrupt active.json, run install, assert the prior release directory survives"
-  - truth: "Cache/build/install documentation matches the implemented ownership and recovery boundaries (ROADMAP SC4, documentation half)"
-    status: partial
-    reason: "docs/catalogue-pack-format.md is internally stale. Its status line says 'Phase 15, plans 01 and 05' and its 'Pending expansion' list (named 'so that nothing above is read as shipped') still lists as pending: resumable build checkpoints/adapters/reconciliation (15-03), the publish rights guard, rollback rehearsal and dry-run (15-04), the Popular/Recents ledger and per-object payload caps (15-02/15-06), and installing a pack into an installed release (shipped as installPack, tested). All of these are built and tested. The ownership race half of SC4 is verified; only the doc-to-code agreement is off. Review IN-07 caught only the last bullet."
-    artifacts:
-      - path: "docs/catalogue-pack-format.md"
-        issue: "Lines 3 and ~262-275: status line and Pending expansion list contradict shipped, tested code"
-    missing:
-      - "Update the status line and delete the shipped bullets from Pending expansion; keep only the genuinely pending items (compression, signatures, alias-index pack segment, cross-process pins/dir flush, device measurement, Phase 18 search, real source builds)"
+gaps: []
 deferred:
   - truth: "Physical-device capacity, free-space native calls, performance and release qualification"
     addressed_in: "Phase 20"
@@ -69,8 +51,8 @@ coincidental_reliance_items: []
 **Phase Goal:** Build recoverable catalogue/index artifacts and the agreed Popular/Recents lifecycle. (Existing-plan mapping D3 / D4)
 **Requirements:** CAT-05, CAT-06
 **Verified:** 2026-12-19
-**Status:** gaps_found
-**Re-verification:** No, initial verification
+**Status:** passed (re-verified 2026-12-19)
+**Re-verification:** Yes; both gaps from the initial run are closed, see below
 
 The phase delivers almost everything it claims, and the claims are backed by real, passing, behaviour-level tests (not just presence). One real data-loss path in the installer (CR-01) falsifies the "recoverable" word for one reachable state, and the format doc is stale about what shipped. Both are small, localized fixes.
 
@@ -230,3 +212,14 @@ Because the project's verify-work rule is "implement in-scope fixes directly in 
 
 _Verified: 2026-12-19_
 _Verifier: Claude (gsd-verifier)_
+
+## Re-verification (2026-12-19)
+
+| Gap | Resolution | Evidence |
+| --- | --- | --- |
+| SC2: an unreadable `active.json` let `_install` replace the pointer and prune the prior release | Fixed in `e3ac3b7` (CR-01). `_install` refuses with `storageFailed` while a release may depend on an unreadable pointer, and `recover()` rebuilds the pointer from release directories that open. | Dart group "an unreadable active pointer never costs an installed release (CR-01)" in `catalogue_release_test.dart`; documented in `docs/catalogue-pack-format.md` and `docs/runtime-contracts.md`. |
+| SC4 documentation: `docs/catalogue-pack-format.md` status line and Pending expansion list stale | Fixed on 2026-12-19: status line now covers plans 01 to 07, and the four shipped bullets were removed. `catalogue-spec.md` was also corrected (budgets no longer "set later", four Hive boxes). | Doc-versus-code check recorded in `15-UAT.md` tests 1, 2, 7, 8. |
+
+Suites re-run on 2026-12-19: Python `scripts.test_catalogue_release` 140 tests OK (the real OpenNGC check ran against pinned inputs); Dart artifacts, owned cache, limits and status-example suites 170 tests passed.
+
+Human UAT (`15-UAT.md`): 8 passed, 0 issues, 2 deferred to Phase 20 (physical-device free-space handlers; on-phone budget measurement). Real OpenNGC inputs were staged and reconciled (14,033 raw = 13,371 + 652 + 10 + 0) and a real-source release passed the publish guard against a scratch bucket. Open follow-up: 63 OpenNGC objects carry alias namespace `unknown` and need proper namespaces before real IDs are minted.
