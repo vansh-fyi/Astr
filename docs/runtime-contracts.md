@@ -586,6 +586,10 @@ Every curve caller reads these typed curves (11-07 removed the coordinate-only c
 
 Concurrent callers share one kernel load. If that attempt fails recoverably, only that memoised attempt is cleared, so the next same-key Retry makes one new load. A malformed or unsupported kernel is a non-recoverable failure that stays memoised and is not re-read for each request. An unsupported date, an invalid input and a required height are returned before any load, so Retry cannot change them.
 
+### Phase 16 comets and asteroids
+
+`IHeliocentricObservingEphemeris` takes a target's heliocentric ICRF position as a function of TDB time and applies the same site, height, date, kernel, light-time, aberration and event rules. A rise or set that a 0.5 degree direction error would move by more than five minutes is indeterminate, and a day that comes within that error of the horizon claims no absent event. The orbit model and its limits belong to `SmallBodyObserving`, which refuses a missing or rejected solution, a poorly determined orbit, a date more than 365 days from the element epoch, a sungrazing orbit and a close approach to Earth or Jupiter. A refusal has no computation and says why; a failed kernel load or calculation is a not-computed outcome, not a refusal. Brightness is only returned as a labelled estimate. [Measured limits](small-body-qualification.md). No screen uses these operations yet.
+
 ### Phase 11 operation limits
 
 These are the limits the typed boundary applies. The Planets and the sky page publishes the same limits. Each was checked on 2026-12-04 against the reproduced references and the typed calls ([acceptance record](astronomy-replacement.md#phase-11-acceptance-record--2026-12-04)). Upper bounds are excluded.

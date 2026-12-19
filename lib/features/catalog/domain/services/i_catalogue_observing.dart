@@ -85,6 +85,39 @@ final class ConicElements extends Equatable {
       ];
 }
 
+/// The brightness parameters a source states. Nothing here is ever assumed.
+sealed class SmallBodyPhotometry extends Equatable {
+  const SmallBodyPhotometry();
+}
+
+/// The IAU H, G system of an asteroid.
+final class AsteroidPhotometry extends SmallBodyPhotometry {
+  const AsteroidPhotometry({required this.absoluteMagnitude, required this.slope});
+
+  /// H.
+  final double absoluteMagnitude;
+
+  /// G.
+  final double slope;
+
+  @override
+  List<Object?> get props => <Object?>[absoluteMagnitude, slope];
+}
+
+/// A comet's total magnitude law, M1 and K1.
+final class CometPhotometry extends SmallBodyPhotometry {
+  const CometPhotometry({required this.totalMagnitude, required this.slope});
+
+  /// M1.
+  final double totalMagnitude;
+
+  /// K1, the coefficient of the logarithm of the distance to the Sun.
+  final double slope;
+
+  @override
+  List<Object?> get props => <Object?>[totalMagnitude, slope];
+}
+
 /// A comet or asteroid solution.
 final class SmallBodyOrbitInput extends OrbitInput {
   const SmallBodyOrbitInput({
@@ -98,6 +131,7 @@ final class SmallBodyOrbitInput extends OrbitInput {
     required this.elements,
     this.conditionCode,
     this.dataArcDays,
+    this.photometry,
   });
 
   final SmallBodyKind kind;
@@ -111,11 +145,13 @@ final class SmallBodyOrbitInput extends OrbitInput {
   /// Days between the first and last observation used, when stated.
   final int? dataArcDays;
 
+  final SmallBodyPhotometry? photometry;
+
   @override
   OrbitTimeScale get epochScale => OrbitTimeScale.tdb;
 
   @override
-  List<Object?> get props => <Object?>[...super.props, kind, elements, conditionCode, dataArcDays];
+  List<Object?> get props => <Object?>[...super.props, kind, elements, conditionCode, dataArcDays, photometry];
 }
 
 /// An artificial satellite's element set.

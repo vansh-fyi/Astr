@@ -257,7 +257,8 @@ Every object declares capabilities independently: identity, position, rise and s
 | --- | --- | --- | --- |
 | Sun, Moon, planets, Pluto | The existing planetary operations, with their date, site and kernel limits. Mars to Pluto remain system barycentres. | Not offered | The planetary model's value |
 | Moons of other planets | Unsupported: no satellite kernel or model. The parent planet is a separate object and is never used in the moon's place. | Not offered | Unsupported: none held |
-| Comets, asteroids, artificial satellites | Unsupported until their propagators exist (`SmallBodyOrbitInput`, `SatelliteOrbitInput`) | Unsupported until then | Unsupported until then |
+| Comets, asteroids | Two-body motion from a JPL SBDB solution (`SmallBodyOrbitInput`), within 365 days of its element epoch and clear of the refusals in [the qualification](small-body-qualification.md). Outside them: no position and no rise or set. | Not offered | JPL's H, G or M1, K1 law, labelled an estimate; unknown without the parameters |
+| Artificial satellites | Unsupported until their propagator exists (`SatelliteOrbitInput`) | Unsupported until then | Unsupported until then |
 | Stars, deep sky, constellations | Not offered by this contract; the fixed-sky operations compute them | Not offered | Unsupported: none held |
 
 Only an identity the ID ledger binds to a named `CelestialBody` reaches the planetary engine. No screen uses the contract yet.

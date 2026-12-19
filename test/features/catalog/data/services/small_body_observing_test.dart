@@ -39,6 +39,7 @@ const String _localPath = 'data/reference-cache/small-bodies/dataset.json';
 const double _barDegrees = 0.5;
 const double _windowErrorDegrees = 0.25;
 const Duration _eventTolerance = Duration(minutes: 5);
+const double _magnitudeTolerance = 0.1;
 const List<int> _candidateDays = <int>[7, 15, 30, 60, 90, 180, 365];
 
 const double _j2000 = 2451545;
@@ -49,11 +50,13 @@ DateTime _fromJd(double jd) =>
 /// Angle between two horizontal directions, degrees.
 double _separation(double altitude1, double azimuth1, double altitude2, double azimuth2) {
   List<double> unit(double altitude, double azimuth) {
-    final double a = altitude * math.pi / 180, z = azimuth * math.pi / 180;
+    final double a = altitude * math.pi / 180;
+    final double z = azimuth * math.pi / 180;
     return <double>[math.cos(a) * math.cos(z), math.cos(a) * math.sin(z), math.sin(a)];
   }
 
-  final List<double> u = unit(altitude1, azimuth1), v = unit(altitude2, azimuth2);
+  final List<double> u = unit(altitude1, azimuth1);
+  final List<double> v = unit(altitude2, azimuth2);
   final List<double> cross = <double>[
     u[1] * v[2] - u[2] * v[1],
     u[2] * v[0] - u[0] * v[2],
@@ -79,6 +82,7 @@ SmallBodyOrbitInput _orbit(
   SmallBodyKind kind = SmallBodyKind.asteroid,
   int? conditionCode = 0,
   int? dataArcDays,
+  SmallBodyPhotometry? photometry,
   String source = 'jpl-sbdb',
   int schemaVersion = 1,
 }) =>
@@ -93,6 +97,7 @@ SmallBodyOrbitInput _orbit(
       elements: elements,
       conditionCode: conditionCode,
       dataArcDays: dataArcDays,
+      photometry: photometry,
     );
 
 ConicElements _elements(Map<String, dynamic> m) => ConicElements(
@@ -200,7 +205,8 @@ void main() {
           final List<double> wanted = <double>[
             for (final dynamic v in expected[key] as List<dynamic>) (v as num) + 0.0
           ];
-          double difference = 0, size = 0;
+          double difference = 0;
+          double size = 0;
           for (int i = 0; i < 3; i++) {
             difference += math.pow(actual[i] - wanted[i], 2);
             size += wanted[i] * wanted[i];
@@ -214,40 +220,88 @@ void main() {
       expect(seen, containsAll(synthetic.keys));
       expect(synthetic.keys,
           containsAll(<String>['near-parabolic-below', 'parabolic', 'near-parabolic-above', 'hyperbolic']));
-      printOnFailure('worst relative difference $worst');
+      // ignore: avoid_print
+      print('CSPICE states: largest relative difference ${worst.toStringAsExponential(1)}');
     });
   });
 
-  final List<Map<String, dynamic>> asteroidDays = (fixture['topocentric'] as List<dynamic>)
-      .cast<Map<String, dynamic>>()
-      .where((Map<String, dynamic> d) => d['orbit'] == 'elliptic')
-      .toList();
+  group('the bounded solver far from perihelion', () {
+    SmallBodyPropagator conic(double q, double e) => SmallBodyPropagator(
+          perihelionDistanceAu: q,
+          eccentricity: e,
+          inclinationDegrees: 40,
+          ascendingNodeDegrees: 50,
+          argumentOfPerihelionDegrees: 60,
+          perihelionTdbSeconds: 0,
+        );
+
+    test('keeps the orbit energy and angular momentum of every conic', () {
+      const double year = 365.25 * 86400;
+      for (final double e in <double>[0, 0.5, 0.999999, 1, 1.000001, 6, 50]) {
+        for (final double q in <double>[0.1, 1, 30]) {
+          final double km = q * kilometresPerAu;
+          for (final double years in <double>[-30, -1, -1e-6, 1e-6, 1, 30]) {
+            final SmallBodyState state = conic(q, e).stateAt(years * year);
+            final List<double> r = state.positionKm, v = state.velocityKmPerSecond;
+            final double radius = math.sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
+            final double speed2 = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+            final List<double> h = <double>[
+              r[1] * v[2] - r[2] * v[1],
+              r[2] * v[0] - r[0] * v[2],
+              r[0] * v[1] - r[1] * v[0],
+            ];
+            final String reason = 'q $q, e $e, $years years';
+            // Relative to the perihelion potential, the scale of both terms.
+            expect((speed2 / 2 - sunGmKm3PerSecond2 / radius - sunGmKm3PerSecond2 * (e - 1) / (2 * km)).abs(),
+                lessThan(1e-9 * (1 + e) * sunGmKm3PerSecond2 / km),
+                reason: reason);
+            expect(
+                math.sqrt(h[0] * h[0] + h[1] * h[1] + h[2] * h[2]),
+                closeTo(
+                    math.sqrt(sunGmKm3PerSecond2 * km * (1 + e)), 1e-9 * math.sqrt(sunGmKm3PerSecond2 * km * (1 + e))),
+                reason: reason);
+          }
+        }
+      }
+    });
+
+    test('refuses elements that describe no orbit', () {
+      for (final (double q, double e) in <(double, double)>[(0, 0.5), (-1, 0.5), (1, -0.1), (1, double.nan)]) {
+        expect(() => conic(q, e), throwsArgumentError, reason: 'q $q, e $e');
+      }
+    });
+  });
 
   group('synthetic orbits through the adapter against CSPICE', () {
     test('topocentric directions', () async {
-      for (final Map<String, dynamic> day in asteroidDays) {
+      double worst = 0;
+      for (final dynamic raw in fixture['topocentric'] as List<dynamic>) {
+        final Map<String, dynamic> day = raw as Map<String, dynamic>;
         final SmallBodyOrbitInput orbit = _orbit(_elements(synthetic[day['orbit']]!), epochJd: epochJd);
         for (final dynamic s in day['samples'] as List<dynamic>) {
           final Map<String, dynamic> wanted = s as Map<String, dynamic>;
           final CelestialPosition seen = computed(await sut
               .position(request(DateTime.parse(wanted['utc'] as String), orbit, site: _site(day, zone: 'UTC'))));
-          expect(
-            _separation(seen.altitude, seen.azimuth, (wanted['altitudeDegrees'] as num).toDouble(),
-                    (wanted['azimuthDegrees'] as num).toDouble()) *
-                3600,
-            lessThanOrEqualTo((limits['separationArcsec'] as num).toDouble()),
-            reason: '${day['orbit']} ${wanted['utc']}',
-          );
+          final double arcsec = 3600 *
+              _separation(seen.altitude, seen.azimuth, (wanted['altitudeDegrees'] as num).toDouble(),
+                  (wanted['azimuthDegrees'] as num).toDouble());
+          worst = math.max(worst, arcsec);
+          expect(arcsec, lessThanOrEqualTo((limits['separationArcsec'] as num).toDouble()),
+              reason: '${day['orbit']} ${wanted['utc']}');
           expect(seen.magnitude, isNaN, reason: 'a position carries no brightness');
           expect(seen.provenance!.targetIdentity, AstronomyTargetIdentity.bodyCentre);
           expect(seen.provenance!.targetNaifId, isNull);
         }
       }
+      // ignore: avoid_print
+      print('CSPICE directions: largest separation ${worst.toStringAsFixed(1)} arcsec');
     });
 
     test('rise and set, and days with neither', () async {
       final Duration tolerance = Duration(seconds: (limits['eventSeconds'] as num).round());
-      for (final Map<String, dynamic> day in asteroidDays) {
+      Duration worst = Duration.zero;
+      for (final dynamic raw in fixture['topocentric'] as List<dynamic>) {
+        final Map<String, dynamic> day = raw as Map<String, dynamic>;
         final SmallBodyOrbitInput orbit = _orbit(_elements(synthetic[day['orbit']]!), epochJd: epochJd);
         final DailyAstronomyEvents events = computed(await sut
             .dailyEvents(request(DateTime.parse('${day['day']}T12:00:00Z'), orbit, site: _site(day, zone: 'UTC'))));
@@ -258,7 +312,9 @@ void main() {
             reason: '${day['orbit']}');
         for (int i = 0; i < wanted.length; i++) {
           final DateTime at = DateTime.parse((wanted[i] as Map<String, dynamic>)['utc'] as String);
-          expect(events.crossings[i].utc.difference(at).abs(), lessThanOrEqualTo(tolerance), reason: '${day['orbit']}');
+          final Duration difference = events.crossings[i].utc.difference(at).abs();
+          if (difference > worst) worst = difference;
+          expect(difference, lessThanOrEqualTo(tolerance), reason: '${day['orbit']}');
         }
         if (wanted.isEmpty) {
           expect(
@@ -268,6 +324,8 @@ void main() {
                   : AstronomyHorizonState.alwaysBelow);
         }
       }
+      // ignore: avoid_print
+      print('CSPICE events: largest difference ${worst.inMilliseconds / 1000} s');
     });
   });
 
@@ -279,6 +337,7 @@ void main() {
       final CatalogueObservationRequest asked = request(instant ?? at, orbit);
       expect(await sut.position(asked), refused(cause));
       expect(await sut.dailyEvents(asked), refused(cause));
+      expect(await sut.estimatedMagnitude(asked), refused(cause));
     }
 
     test('the class follows the eccentricity, then the kind', () {
@@ -292,9 +351,12 @@ void main() {
       expect(of('hyperbolic', SmallBodyKind.comet), SmallBodyClass.hyperbolic);
     });
 
-    test('an asteroid has a window, and nothing is computed past either end of it', () async {
+    test('every class has a window, and nothing is computed past either end of it', () async {
       for (final (String name, SmallBodyKind kind) in <(String, SmallBodyKind)>[
         ('elliptic', SmallBodyKind.asteroid),
+        ('elliptic', SmallBodyKind.comet),
+        ('near-parabolic-above', SmallBodyKind.comet),
+        ('hyperbolic', SmallBodyKind.comet),
       ]) {
         // Noon, so the day at either edge is only partly inside the window.
         final SmallBodyOrbitInput orbit = _orbit(_elements(synthetic[name]!), epochJd: 2461101, kind: kind);
@@ -502,19 +564,58 @@ void main() {
     });
   });
 
+  group('estimated brightness', () {
+    final ConicElements elliptic = _elements(synthetic['elliptic']!);
+    final DateTime at = _fromJd(epochJd + 1);
+
+    test('a comet law is evaluated at the computed distances and labelled', () async {
+      final SmallBodyOrbitInput orbit = _orbit(elliptic,
+          epochJd: epochJd, kind: SmallBodyKind.comet, photometry: const CometPhotometry(totalMagnitude: 10, slope: 8));
+      final EstimatedMagnitude estimate = computed(await sut.estimatedMagnitude(request(at, orbit)));
+      final double range = computed(await sut.position(request(at, orbit))).distance;
+      final List<double> r = _propagator(elliptic).stateAt((epochJd + 1 - _j2000) * 86400).positionKm;
+      final double sun = math.sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]) / kilometresPerAu;
+      expect(estimate.value, closeTo(10 + 5 * math.log(range) / math.ln10 + 8 * math.log(sun) / math.ln10, 1e-3));
+      expect(estimate.model, startsWith('Estimate'));
+    });
+
+    test('missing, mismatched or non-finite parameters stay unknown', () async {
+      for (final (SmallBodyKind kind, SmallBodyPhotometry? law) in <(SmallBodyKind, SmallBodyPhotometry?)>[
+        (SmallBodyKind.asteroid, null),
+        (SmallBodyKind.comet, null),
+        (SmallBodyKind.comet, const AsteroidPhotometry(absoluteMagnitude: 10, slope: 0.15)),
+        (SmallBodyKind.asteroid, const CometPhotometry(totalMagnitude: 10, slope: 8)),
+        (SmallBodyKind.asteroid, const AsteroidPhotometry(absoluteMagnitude: double.nan, slope: 0.15)),
+      ]) {
+        final CatalogueObservation<EstimatedMagnitude> answer =
+            await sut.estimatedMagnitude(request(at, _orbit(elliptic, epochJd: epochJd, kind: kind, photometry: law)));
+        expect(answer, refused(CatalogueUnsupportedCause.operationNotOffered), reason: '$kind $law');
+        expect((answer as CatalogueObservationUnsupported<EstimatedMagnitude>).reason,
+            CapabilityAbsenceReason.noPhotometry);
+      }
+    });
+  });
+
   final File localFile = File(_localPath);
   final String? localSkip = localFile.existsSync() ? null : 'No local Horizons dataset at $_localPath';
   final Map<String, dynamic> local = localFile.existsSync()
       ? jsonDecode(localFile.readAsStringSync()) as Map<String, dynamic>
       : <String, dynamic>{'cases': <dynamic>[]};
-  final List<Map<String, dynamic>> cases = (local['cases'] as List<dynamic>)
-      .cast<Map<String, dynamic>>()
-      .where((Map<String, dynamic> c) => c['id'] == 'vesta')
-      .toList();
+  final List<Map<String, dynamic>> cases = (local['cases'] as List<dynamic>).cast<Map<String, dynamic>>();
 
   SmallBodyKind kindOf(Map<String, dynamic> c) => (c['sbdb'] as Map<String, dynamic>)['kind'].toString().startsWith('c')
       ? SmallBodyKind.comet
       : SmallBodyKind.asteroid;
+
+  SmallBodyPhotometry? lawOf(Map<String, dynamic> sbdb) {
+    final num? h = sbdb['H'] as num?;
+    final num? g = sbdb['G'] as num?;
+    final num? m1 = sbdb['M1'] as num?;
+    final num? k1 = sbdb['K1'] as num?;
+    if (m1 != null && k1 != null) return CometPhotometry(totalMagnitude: m1.toDouble(), slope: k1.toDouble());
+    if (h != null && g != null) return AsteroidPhotometry(absoluteMagnitude: h.toDouble(), slope: g.toDouble());
+    return null;
+  }
 
   /// The solution as the product would hold it, at one of the three element
   /// epochs. At the SBDB epoch the elements are SBDB's own.
@@ -528,6 +629,7 @@ void main() {
       kind: kindOf(c),
       conditionCode: sbdb['conditionCode'] as int?,
       dataArcDays: sbdb['dataArcDays'] as int?,
+      photometry: lawOf(sbdb),
     );
   }
 
@@ -583,12 +685,24 @@ void main() {
           if (_candidateDays.takeWhile((int d) => m.value[d]! <= _windowErrorDegrees).isNotEmpty)
             m.key: _candidateDays.takeWhile((int d) => m.value[d]! <= _windowErrorDegrees).last,
       };
-      expect(worst.keys, <SmallBodyClass>[SmallBodyClass.asteroid]);
+      expect(worst.keys, containsAll(SmallBodyClass.values));
       expect(SmallBodyObserving.windowDays, byRule);
     });
 
+    /// True for the one refusal the real cases produce: 3I/ATLAS passes within
+    /// 1 au of Jupiter in spring 2026, and the predeclared rule refuses any
+    /// interval that crosses the passage.
+    bool nearJupiter<T>(Map<String, dynamic> c, CatalogueObservation<T> answer) {
+      if (answer is! CatalogueObservationUnsupported<T>) return false;
+      expect('${c['id']}', '3i');
+      expect(answer.cause, CatalogueUnsupportedCause.orbitOutsideModel);
+      expect(answer.computation, isNull);
+      return true;
+    }
+
     test('inside its window the adapter meets the 0.5 degree bar', () async {
       int compared = 0;
+      int refusedSamples = 0;
       final Set<String> covered = <String>{};
       double worst = 0;
       for (final Map<String, dynamic> c in cases) {
@@ -598,8 +712,13 @@ void main() {
           for (final dynamic raw in c['samples'] as List<dynamic>) {
             final Map<String, dynamic> wanted = raw as Map<String, dynamic>;
             if (ageDays(wanted, orbit).abs() > days - 0.01) continue;
-            final CelestialPosition seen =
-                computed(await sut.position(request(DateTime.parse(wanted['utc'] as String), orbit, site: _site(c))));
+            final CatalogueObservation<CelestialPosition> answer =
+                await sut.position(request(DateTime.parse(wanted['utc'] as String), orbit, site: _site(c)));
+            if (nearJupiter(c, answer)) {
+              refusedSamples++;
+              continue;
+            }
+            final CelestialPosition seen = computed(answer);
             final double error = _separation(seen.altitude, seen.azimuth, (wanted['altitudeDegrees'] as num).toDouble(),
                 (wanted['azimuthDegrees'] as num).toDouble());
             worst = math.max(worst, error);
@@ -611,7 +730,8 @@ void main() {
       }
       expect(covered, cases.map((Map<String, dynamic> c) => c['id']).toSet());
       // ignore: avoid_print
-      print('$compared positions inside the window, largest error ${worst.toStringAsFixed(4)} degrees');
+      print('$compared positions inside the windows, largest error ${worst.toStringAsFixed(4)} degrees; '
+          '$refusedSamples refused near Jupiter');
     });
 
     test('rise and set on 2026-03-03', () async {
@@ -624,10 +744,27 @@ void main() {
             .cast<Map<String, dynamic>>()
             .firstWhere((Map<String, dynamic> e) => (e['epochJdTdb'] as num) == 2461072.5);
         final SmallBodyOrbitInput orbit = solution(c, elements);
-        final DailyAstronomyEvents events = computed(await sut.dailyEvents(request(middle, orbit, site: _site(c))));
+        final CatalogueObservation<DailyAstronomyEvents> answer =
+            await sut.dailyEvents(request(middle, orbit, site: _site(c)));
+        final DailyAstronomyEvents events;
+        if (nearJupiter(c, answer)) {
+          // The product refuses; the model is still compared underneath.
+          final SmallBodyPropagator p = _propagator(orbit.elements);
+          events = ((await ephemeris.heliocentricDailyEvents(
+            target: (double tdb) => p.stateAt(tdb).positionKm,
+            instant: middle,
+            site: _site(c),
+            directionErrorDegrees: SmallBodyObserving.directionErrorDegrees,
+          )) as AstronomyComputed<DailyAstronomyEvents>)
+              .value;
+          lines.add('${c['id']}: refused by the product; model comparison follows');
+        } else {
+          events = computed(answer);
+        }
         final List<Map<String, dynamic>> wanted = (day['events'] as List<dynamic>).cast<Map<String, dynamic>>();
         expect(events.isComplete, isTrue, reason: '${c['id']}');
-        expect(events.crossings.map((AstronomyCrossing x) => x.kind.name), wanted.map((dynamic e) => e['kind']),
+        expect(events.crossings.map((AstronomyCrossing x) => x.kind.name),
+            wanted.map((Map<String, dynamic> e) => e['kind']),
             reason: '${c['id']}');
         final List<String> differences = <String>[];
         for (int i = 0; i < wanted.length; i++) {
@@ -645,6 +782,64 @@ void main() {
         }
         lines.add('${c['id']}: ${differences.join(', ')}');
       }
+      // ignore: avoid_print
+      print(lines.join('\n'));
+    });
+
+    test('estimated magnitudes', () async {
+      final List<String> lines = <String>[];
+      for (final Map<String, dynamic> c in cases) {
+        double worst = 0;
+        int compared = 0;
+        for (final dynamic e in c['elements'] as List<dynamic>) {
+          final SmallBodyOrbitInput orbit = solution(c, e as Map<String, dynamic>);
+          final int days = SmallBodyObserving.windowDays[SmallBodyObserving.classOf(orbit)]!;
+          for (final dynamic raw in c['samples'] as List<dynamic>) {
+            final Map<String, dynamic> wanted = raw as Map<String, dynamic>;
+            final num? reference = wanted['magnitude'] as num?;
+            if (reference == null || ageDays(wanted, orbit).abs() > days - 0.01) continue;
+            final CatalogueObservation<EstimatedMagnitude> answer =
+                await sut.estimatedMagnitude(request(DateTime.parse(wanted['utc'] as String), orbit, site: _site(c)));
+            if (nearJupiter(c, answer)) continue;
+            final EstimatedMagnitude estimate = computed(answer);
+            final double difference = (estimate.value - reference).abs();
+            worst = math.max(worst, difference);
+            expect(difference, lessThanOrEqualTo(_magnitudeTolerance), reason: '${c['id']} ${wanted['utc']}');
+            compared++;
+          }
+        }
+        expect(compared, greaterThan(0), reason: '${c['id']}');
+        lines.add('${c['id']}: $compared magnitudes, largest difference ${worst.toStringAsFixed(3)}');
+      }
+      // ignore: avoid_print
+      print(lines.join('\n'));
+    });
+
+    test('a close Earth approach defeats two-body motion and is refused', () async {
+      final Map<String, dynamic> stress = local['stress'] as Map<String, dynamic>;
+      final Map<String, dynamic> elements = (stress['elements'] as List<dynamic>).single as Map<String, dynamic>;
+      final SmallBodyOrbitInput orbit = _orbit(_elements(elements), epochJd: (elements['epochJdTdb'] as num) + 0.0);
+      final SmallBodyPropagator p = _propagator(orbit.elements);
+      final List<String> lines = <String>[];
+      double worst = 0;
+      for (final dynamic raw in stress['samples'] as List<dynamic>) {
+        final Map<String, dynamic> wanted = raw as Map<String, dynamic>;
+        final DateTime at = DateTime.parse(wanted['utc'] as String);
+        final AstronomyHeliocentricSighting seen = ((await ephemeris.heliocentricSighting(
+                target: (double tdb) => p.stateAt(tdb).positionKm,
+                instant: at,
+                site: _site(stress))) as AstronomyComputed<AstronomyHeliocentricSighting>)
+            .value;
+        final double error = _separation(seen.altitudeDegrees, seen.azimuthDegrees,
+            (wanted['altitudeDegrees'] as num).toDouble(), (wanted['azimuthDegrees'] as num).toDouble());
+        worst = math.max(worst, error);
+        final CatalogueObservation<CelestialPosition> answer =
+            await sut.position(request(at, orbit, site: _site(stress)));
+        if (error > _barDegrees) expect(answer.computation, isNull, reason: '$at error $error');
+        lines.add('$at: two-body error ${error.toStringAsFixed(3)} degrees, '
+            '${answer is CatalogueObservationUnsupported<CelestialPosition> ? answer.cause.name : 'computed'}');
+      }
+      expect(worst, greaterThan(_barDegrees), reason: 'the case no longer stresses the model');
       // ignore: avoid_print
       print(lines.join('\n'));
     });

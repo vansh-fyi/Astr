@@ -97,6 +97,8 @@ final class CatalogueObservingImpl implements ICatalogueObserving {
           detail: 'No brightness value is held for this object.',
           identity: identity,
         ),
+        smallBody: (SmallBodyObserving model, SmallBodyOrbitInput orbit, CatalogResolved found) =>
+            model.estimatedMagnitude(request, orbit, identity: found.provenance),
       );
 
   /// Passes apply to artificial satellites only, so no planetary body has one.

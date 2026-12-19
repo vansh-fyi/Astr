@@ -52,6 +52,9 @@ final class SmallBodyObserving {
   /// see the qualification record before changing one.
   static const Map<SmallBodyClass, int> windowDays = <SmallBodyClass, int>{
     SmallBodyClass.asteroid: 365,
+    SmallBodyClass.comet: 365,
+    SmallBodyClass.nearParabolic: 365,
+    SmallBodyClass.hyperbolic: 365,
   };
 
   static const int _maximumConditionCode = 5;
@@ -59,6 +62,7 @@ final class SmallBodyObserving {
   static const double _minimumPerihelionAu = 0.1;
   static const double _earthApproachAu = 0.1;
   static const double _jupiterApproachAu = 1;
+  static const double _maximumHgPhaseDegrees = 120;
   static final DateTime _j2000 = DateTime.utc(2000, 1, 1, 12);
 
   static SmallBodyClass classOf(SmallBodyOrbitInput orbit) {
@@ -112,6 +116,56 @@ final class SmallBodyObserving {
         : CatalogueObservationNotComputed<DailyAstronomyEvents>(request, outcome);
   }
 
+  /// JPL's brightness law for the solution, at the computed distances. It is
+  /// unknown when the source states no parameters for this kind of body.
+  Future<CatalogueObservation<EstimatedMagnitude>> estimatedMagnitude(
+    CatalogueObservationRequest request,
+    SmallBodyOrbitInput orbit, {
+    required Provenance identity,
+  }) =>
+      _sighted(request, orbit, identity, (AstronomyHeliocentricSighting seen, AstronomyProvenance provenance) {
+        final EstimatedMagnitude? estimate = _magnitude(
+          orbit,
+          seen.targetSunKm / kilometresPerAu,
+          seen.rangeKm / kilometresPerAu,
+          seen.observerSunKm / kilometresPerAu,
+        );
+        return estimate == null
+            ? CatalogueObservationUnsupported<EstimatedMagnitude>(
+                request,
+                cause: CatalogueUnsupportedCause.operationNotOffered,
+                reason: CapabilityAbsenceReason.noPhotometry,
+                detail: 'JPL states no brightness model that covers this view.',
+                identity: identity,
+              )
+            : CatalogueObservationComputed<EstimatedMagnitude>(request, estimate,
+                identity: identity, astronomy: provenance);
+      });
+
+  static EstimatedMagnitude? _magnitude(SmallBodyOrbitInput orbit, double sunAu, double rangeAu, double observerAu) {
+    final SmallBodyPhotometry? law = orbit.photometry;
+    final double distances = 5 * _log10(sunAu * rangeAu);
+    switch (law) {
+      case AsteroidPhotometry(:final double absoluteMagnitude, :final double slope)
+          when orbit.kind == SmallBodyKind.asteroid:
+        final double phase = math.acos(
+            ((sunAu * sunAu + rangeAu * rangeAu - observerAu * observerAu) / (2 * sunAu * rangeAu)).clamp(-1.0, 1.0));
+        if (phase * 180 / math.pi > _maximumHgPhaseDegrees) return null;
+        final double half = math.tan(phase / 2);
+        final double phi1 = math.exp(-3.33 * math.pow(half, 0.63));
+        final double phi2 = math.exp(-1.87 * math.pow(half, 1.22));
+        final double value = absoluteMagnitude + distances - 2.5 * _log10((1 - slope) * phi1 + slope * phi2);
+        return value.isFinite ? EstimatedMagnitude(value: value, model: 'Estimate from JPL H and G') : null;
+      case CometPhotometry(:final double totalMagnitude, :final double slope) when orbit.kind == SmallBodyKind.comet:
+        final double value = totalMagnitude + 5 * _log10(rangeAu) + slope * _log10(sunAu);
+        return value.isFinite ? EstimatedMagnitude(value: value, model: 'Estimate from JPL M1 and K1') : null;
+      case AsteroidPhotometry() || CometPhotometry() || null:
+        return null;
+    }
+  }
+
+  static double _log10(double value) => math.log(value) / math.ln10;
+
   Future<CatalogueObservation<T>> _sighted<T>(
     CatalogueObservationRequest request,
     SmallBodyOrbitInput orbit,
@@ -126,12 +180,20 @@ final class SmallBodyObserving {
       site: request.site,
     );
     return switch (outcome) {
-      AstronomyComputed<AstronomyHeliocentricSighting>(:final value, :final provenance) => computed(value, provenance),
-      AstronomyDateUnsupported<AstronomyHeliocentricSighting>(:final limit) =>
+      AstronomyComputed<AstronomyHeliocentricSighting>(
+        :final AstronomyHeliocentricSighting value,
+        :final AstronomyProvenance provenance,
+      ) =>
+        computed(value, provenance),
+      AstronomyDateUnsupported<AstronomyHeliocentricSighting>(:final AstronomyCoverageLimit limit) =>
         CatalogueObservationNotComputed<T>(request, AstronomyDateUnsupported<T>(limit)),
       AstronomyVerifiedHeightRequired<AstronomyHeliocentricSighting>() =>
         CatalogueObservationNotComputed<T>(request, AstronomyVerifiedHeightRequired<T>()),
-      AstronomyFailure<AstronomyHeliocentricSighting>(:final kind, :final recoverable, :final cause) =>
+      AstronomyFailure<AstronomyHeliocentricSighting>(
+        :final AstronomyFailureKind kind,
+        :final bool recoverable,
+        :final Object? cause,
+      ) =>
         CatalogueObservationNotComputed<T>(request, AstronomyFailure<T>(kind, recoverable: recoverable, cause: cause)),
     };
   }
@@ -215,7 +277,8 @@ final class SmallBodyObserving {
     }
     final int? days = windowDays[classOf(orbit)];
     final double epoch = _seconds(orbit.epoch);
-    final double start = _seconds(from), end = _seconds(to);
+    final double start = _seconds(from);
+    final double end = _seconds(to);
     final double reach = (days ?? -1) * Duration.secondsPerDay.toDouble();
     if ((start - epoch).abs() > reach || (end - epoch).abs() > reach) {
       return _no(CatalogueUnsupportedCause.orbitOutsideValidity, 'The orbit is too far from this date.');
@@ -229,7 +292,8 @@ final class SmallBodyObserving {
           recoverable: error is! FormatException && error is! UnsupportedError);
     }
     try {
-      final double low = math.min(epoch, start), high = math.max(epoch, end);
+      final double low = math.min(epoch, start);
+      final double high = math.max(epoch, end);
       // A day is short against the time any body stays inside these spheres.
       for (double at = low;; at += Duration.secondsPerDay) {
         final double tdb = math.min(at, high);

@@ -51,9 +51,12 @@ class SmallBodyPropagator {
     final double i = inclinationDegrees * math.pi / 180;
     final double node = ascendingNodeDegrees * math.pi / 180;
     final double argp = argumentOfPerihelionDegrees * math.pi / 180;
-    final double cn = math.cos(node), sn = math.sin(node);
-    final double cw = math.cos(argp), sw = math.sin(argp);
-    final double ci = math.cos(i), si = math.sin(i);
+    final double cn = math.cos(node);
+    final double sn = math.sin(node);
+    final double cw = math.cos(argp);
+    final double sw = math.sin(argp);
+    final double ci = math.cos(i);
+    final double si = math.sin(i);
     final double q = perihelionDistanceAu * kilometresPerAu;
     final double speed = math.sqrt(gmKm3PerSecond2 * (1 + eccentricity) / q);
     final List<double> toPerihelion = _equatorial(<double>[cn * cw - sn * sw * ci, sn * cw + cn * sw * ci, sw * si]);
@@ -108,12 +111,13 @@ class SmallBodyPropagator {
 
   /// Solves the universal Kepler equation from perihelion,
   /// e chi^3 S + q chi = sqrt(GM) dt. Its derivative is the radius, never
-  /// below q, so the root lies between zero and target / q: Newton steps that
-  /// leave that bracket are replaced by bisection.
+  /// below q, so the root is bracketed: Newton steps that leave the bracket
+  /// are replaced by bisection.
   double _solve(double alpha, double target) {
     if (target == 0) return 0;
-    double low = target > 0 ? 0 : target / _q;
-    double high = target > 0 ? target / _q : 0;
+    final double bound = _rootBound(alpha, target.abs());
+    double low = target > 0 ? 0 : -bound;
+    double high = target > 0 ? bound : 0;
     double chi = (low + high) / 2;
     for (int iteration = 0; iteration < _maxIterations; iteration++) {
       final (double c, double s) = _stumpff(alpha * chi * chi);
@@ -133,11 +137,34 @@ class SmallBodyPropagator {
     throw StateError('Universal Kepler equation did not converge');
   }
 
+  /// The smallest of the bounds on |chi| that hold for this conic. A loose
+  /// bracket on a hyperbola leaves Newton creeping down an exponential.
+  double _rootBound(double alpha, double target) {
+    double bound = target / _q;
+    if (alpha > 0) {
+      // Half a period at most, after the reduction: eccentric anomaly pi.
+      bound = math.min(bound, math.pi / math.sqrt(alpha));
+    } else {
+      // S is at least 1/6 when z is not positive, and e is at least 1.
+      bound = math.min(bound, math.pow(6 * target / _e, 1 / 3).toDouble());
+      if (alpha < 0) {
+        // e sinh H - H = N gives sinh H <= N / (e - 1).
+        final double k = math.sqrt(-alpha);
+        final double x = target * k * k * k / (_e - 1);
+        bound = math.min(bound, math.log(x + math.sqrt(x * x + 1)) / k);
+      }
+    }
+    // Rounding must not leave the root just outside.
+    return bound * (1 + 1e-9);
+  }
+
   /// Stumpff functions C and S, by series near zero where the closed forms
   /// lose their digits.
   static (double, double) _stumpff(double z) {
     if (z.abs() < 1) {
-      double c = 0, s = 0, term = 1;
+      double c = 0;
+      double s = 0;
+      double term = 1;
       for (int k = 0; k < 12; k++) {
         // term is (-z)^k / (2k)!
         c += term / ((2 * k + 1) * (2 * k + 2));
@@ -148,12 +175,14 @@ class SmallBodyPropagator {
     }
     final double y = math.sqrt(z.abs());
     if (z > 0) return ((1 - math.cos(y)) / z, (y - math.sin(y)) / (y * y * y));
-    final double up = math.exp(y), down = math.exp(-y);
+    final double up = math.exp(y);
+    final double down = math.exp(-y);
     return (((up + down) / 2 - 1) / -z, ((up - down) / 2 - y) / (y * y * y));
   }
 
   static List<double> _equatorial(List<double> ecliptic) {
-    final double c = math.cos(_obliquityRadians), s = math.sin(_obliquityRadians);
+    final double c = math.cos(_obliquityRadians);
+    final double s = math.sin(_obliquityRadians);
     return <double>[ecliptic[0], c * ecliptic[1] - s * ecliptic[2], s * ecliptic[1] + c * ecliptic[2]];
   }
 }

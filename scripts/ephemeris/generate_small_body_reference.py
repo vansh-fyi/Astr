@@ -399,6 +399,7 @@ def public():
                                 'maximumAltitude': highest + EVENT_ALTITUDE})
 
     FIXTURE.write_text(json.dumps({
+        'scope': 'Algorithm only: synthetic orbits. It sets no product limit and says nothing about a real object.',
         'sources': {k: {'sha256': PINNED[k], 'url': URLS[k]} for k in KERNELS},
         'reference': {'spiceypy': spice.__version__, 'toolkit': spice.tkvrsn('TOOLKIT'),
                       'method': 'conics in ECLIPJ2000; SPK type 5 and azlcpo ELLIPSOID, CN+S, ITRF93; '
