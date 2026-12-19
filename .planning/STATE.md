@@ -5,11 +5,11 @@ current_phase: 16
 current_phase_name: Per-family observing support
 current_plan: Not started
 status: planning
-stopped_at: Phase 15 complete, ready to plan Phase 16
-last_updated: "2026-12-19T13:35:15.613Z"
+stopped_at: Phase 16 context gathered
+last_updated: "2026-12-19T13:57:40.289Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 15 complete, transitioned to Phase 16
-state_head: 4baa1040673ea4d83c636ad4e8e9dbcf0bcb808f
+state_head: 82b5f28ed3bded57223cbfd75e415a3f7d4bf269
 progress:
   total_phases: 13
   completed_phases: 2
@@ -388,9 +388,9 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-18T18:31:58.531Z
-Stopped at: Phase 15 complete, ready to plan Phase 16
-Resume file: None
+Last session: 2026-12-19T13:57:39.897Z
+Stopped at: Phase 16 context gathered
+Resume file: .planning/phases/16-per-family-observing-support/16-CONTEXT.md
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
 Next action: Discuss or plan Phase 15.
