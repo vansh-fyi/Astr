@@ -9,10 +9,10 @@ updated: 2026-12-19T06:42:17Z
 ## Current Test
 <!-- OVERWRITE each test - shows where we are -->
 
-number: 5
-name: Real source-built release passes the publication guard
+number: 9
+name: Budget numbers hold on a real phone
 expected: |
-  A release built from pinned real inputs passes the rights guard and an acknowledged reconciliation, then publishes to the local fake bucket.
+  The provisional owned-cache budgets are sensible on a real phone, and on-disk size after Hive compaction stays near the logical bound.
 awaiting: user response
 
 ## Tests
@@ -39,7 +39,9 @@ source: ran dry-run --synthetic-rows 2000: wrote only under gitignored .catalogu
 
 ### 5. Real source-built release passes the publication guard
 expected: A release built from owner-staged pinned real inputs passes the rights guard and an acknowledged reconciliation, then publishes to the local fake bucket.
-result: [pending]
+result: pass
+source: ran the real OpenNGC v20260501 pipeline (pins matched) in a scratch work dir outside the repo with owner-approved throwaway ID assignments (13,369) and an owner-approved coverage declaration; reconciliation acknowledged with 0 problems (14,033 raw = 13,371 accepted + 652 redirects + 10 excluded + 0 quarantined); publish-local was refused without --reconciliation (reconciliation_missing, my omission), then accepted with it; bucket-status active_verified true, needs_recovery false. Nothing added to the repo ID ledger.
+note: 63 objects (Messier M40, Melotte, Barnard, Caldwell, ESO, UGC, PGC, MWSC, HCG, H, CL) get alias namespace "unknown" because the OpenNGC adapter only recognises NGC and IC designations. Follow-up before minting real IDs; not a Phase 15 plan promise.
 
 ### 6. Free-space handlers on a device
 expected: On a real Android and iOS device the astr/catalogue_storage handlers compile and report real free bytes; a low-space install is refused with the typed lowDisk outcome.
@@ -69,9 +71,9 @@ result: [pending]
 ## Summary
 
 total: 10
-passed: 6
+passed: 7
 issues: 0
-pending: 3
+pending: 2
 skipped: 0
 blocked: 1
 
