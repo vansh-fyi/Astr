@@ -9,10 +9,10 @@ updated: 2026-12-19T06:42:17Z
 ## Current Test
 <!-- OVERWRITE each test - shows where we are -->
 
-number: 3
-name: Real pinned OpenNGC build reconciles
+number: 5
+name: Real source-built release passes the publication guard
 expected: |
-  With owner-staged pinned OpenNGC inputs, the real build reconciles with the recorded core probe counts.
+  A release built from pinned real inputs passes the rights guard and an acknowledged reconciliation, then publishes to the local fake bucket.
 awaiting: user response
 
 ## Tests
@@ -29,7 +29,8 @@ source: code-check: Recents cap 40, note cap 1,000, protected-note overflow, no-
 
 ### 3. Real pinned OpenNGC build reconciles
 expected: With owner-staged pinned OpenNGC inputs, the real build reconciles with the recorded core probe counts and RealSourceEvidence no longer skips.
-result: [pending]
+result: pass
+source: staged NGC.csv and addendum.csv from OpenNGC tag v20260501 into /tmp/astr-d0 (outside repo); SHA-256 matched both pins; RealSourceEvidence ran (not skipped) and passed against the core probe counts
 
 ### 4. Dry run stays in the scratch root
 expected: Running the dry-run command writes only under the gitignored .catalogue-scratch/ root, stamps manifests dry_run and uncleared, leaves git status clean, and records aggregate metrics only. (Plan 04 coverage entry D5 failed validation, so a human check is needed.)
@@ -65,9 +66,9 @@ result: [pending]
 ## Summary
 
 total: 10
-passed: 5
+passed: 6
 issues: 0
-pending: 5
+pending: 4
 skipped: 0
 blocked: 0
 
