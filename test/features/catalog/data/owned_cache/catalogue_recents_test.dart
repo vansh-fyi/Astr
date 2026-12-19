@@ -714,6 +714,36 @@ void main() {
     });
 
     test(
+        'a fetched payload for inputs that are no longer current is refused, never replacing a newer one (WR-06)',
+        () async {
+      final CatalogueRecentsStore store = await open();
+      final CatalogueOwnedCache owned = cacheOn(store);
+      final OwnershipToken ticket = (await fill(store, 1)).single;
+      final FetchedPayloadKey newer = FetchedPayloadKey.tryCreate(
+          kind: 'detail',
+          source: 'sbdb',
+          release: 'r2',
+          solution: 's1',
+          schema: '1')!;
+      expect(
+          await owned.putFetched(ticket, newer, 'new', inputsCurrent: () => true),
+          RetainOutcome.retained);
+      // The older release's request finishes late; r2 is now the current release.
+      expect(
+          await owned.putFetched(ticket, detailKey, 'old',
+              inputsCurrent: () => false),
+          RetainOutcome.inputsChanged);
+      expect(
+          await owned.putFetched(ticket, detailKey, 'old',
+              inputsCurrent: () => throw StateError('lost')),
+          RetainOutcome.inputsChanged,
+          reason: 'not knowing the inputs is not permission to keep');
+      expect(owned.readFetched(ticket, newer), 'new');
+      expect(owned.readFetched(ticket, detailKey), isNull);
+      await store.dispose();
+    });
+
+    test(
         'a same-owner reopen reorders without revoking, and exact keys decide a hit',
         () async {
       final CatalogueRecentsStore store = await open();

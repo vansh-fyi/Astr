@@ -336,10 +336,18 @@ final class CatalogueOwnedCache {
   /// the least recently written fragments of the same owner; one that is over
   /// the budget on its own is quarantined ([RetainOutcome.tooLarge]) and nothing
   /// already retained changes.
+  ///
+  /// A slot is replaced in arrival order, so a request for an older release or
+  /// solution that finishes after a newer one was retained would overwrite it.
+  /// [inputsCurrent] is asked inside the serialized commit and must say whether
+  /// the release and solution [key] names are still the current ones; false, or
+  /// throwing, refuses the write with [RetainOutcome.inputsChanged].
   Future<RetainOutcome> putFetched(
-          OwnershipToken ticket, FetchedPayloadKey key, String data) =>
+          OwnershipToken ticket, FetchedPayloadKey key, String data,
+          {bool Function()? inputsCurrent}) =>
       _put(_fetched, ticket, key.wire, key.slot, data,
-          maxBytes: CatalogueLimits.ownedFetchedMaxBytes);
+          maxBytes: CatalogueLimits.ownedFetchedMaxBytes,
+          inputsCurrent: inputsCurrent);
 
   /// The fetched payload stored for exactly [key], or null when the ticket was
   /// revoked or nothing matching is stored.
