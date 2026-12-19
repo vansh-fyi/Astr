@@ -10,7 +10,7 @@ and nowhere else, and a source-built release enters it only after the rights gua
 scripts/catalogue_release_publish.py reads the source matrix itself.
 
 Commands (run with --help):
-  build-fixture   write the synthetic fixture release to --out and print a JSON summary
+  build-fixture   write the synthetic fixture release to --out and print a JSON summary (--created-at sets its time)
   publish-local   rights-check a verified release, copy it into a local fake bucket, then switch its pointer
   rollback-local  switch a fake bucket's pointer back to its previous known-good release
   bucket-status   print a fake bucket's pointer, build status (last attempted and last successful) and checks
@@ -716,6 +716,7 @@ def main(argv=None):
     build = commands.add_parser("build-fixture", help="write the synthetic fixture release")
     build.add_argument("--out", required=True)
     build.add_argument("--release-id", default=DEFAULT_RELEASE_ID)
+    build.add_argument("--created-at", default=DEFAULT_CREATED_AT, help="the manifest created_at, YYYY-MM-DDTHH:MM:SSZ")
     publish = commands.add_parser("publish-local", help="copy a release into a local fake bucket")
     publish.add_argument("--release", required=True)
     publish.add_argument("--bucket", required=True)
@@ -749,7 +750,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command == "build-fixture":
-            build_fixture(args.out, args.release_id)
+            build_fixture(args.out, args.release_id, args.created_at)
             print(json.dumps(summary(args.out), indent=2, sort_keys=True))
         elif args.command == "publish-local":
             print(json.dumps(publish_local(args.release, args.bucket, args.create_fake_bucket,

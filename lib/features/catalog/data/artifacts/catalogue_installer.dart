@@ -79,6 +79,10 @@ enum CatalogueInstallReason {
 
   /// Neither a previous release nor a source to stage an older one from exists.
   noRollbackTarget,
+
+  /// The source names a release created after the installed one, so it is not a
+  /// rollback (D-02). Nothing was changed.
+  rollbackNotOlder,
 }
 
 /// An install that stopped. Nothing was activated: the previous release, if
@@ -326,7 +330,8 @@ enum CatalogueRollbackMode {
 }
 
 final class CatalogueRollbackResult {
-  const CatalogueRollbackResult({required this.mode, required this.releaseId, required this.activated});
+  const CatalogueRollbackResult(
+      {required this.mode, required this.releaseId, required this.activated, this.droppedCandidateId});
 
   final CatalogueRollbackMode mode;
 
@@ -335,6 +340,10 @@ final class CatalogueRollbackResult {
 
   /// True when that release is now the active one.
   final bool activated;
+
+  /// The staged but unconfirmed candidate this rollback un-recorded, if any, so a
+  /// caller can tell the person that update was set aside (D-01).
+  final String? droppedCandidateId;
 }
 
 /// Observation and fault seams for tests and the crash worker. Production
@@ -800,16 +809,24 @@ final class CatalogueInstaller {
       pointer = null;
     }
     final CatalogueReleaseRef? previous = pointer?.previousRef;
+    final String? waitingCandidate = pointer?.candidateRef?.id;
     String? previousProblem;
     if (pointer != null && pointer.activeRef != null && previous != null) {
       final Directory directory = releaseDirectory(previous.id);
       try {
         if (!directory.existsSync()) throw const FileSystemException('the previous release is gone');
         await validator?.call(directory, previous.manifestSha256, previous.installedAt);
-        // Mode 1: switch back. The release rolled away from becomes unreferenced and is pruned.
+        // Mode 1: switch back. The new pointer holds only the previous release, so a waiting
+        // candidate is dropped on purpose: keeping it would let the next read re-activate the
+        // release just rolled away from. The release rolled away from is pruned.
         await _writePointer(CatalogueActivePointer(activeRef: previous));
         await _prune();
-        return CatalogueRollbackResult(mode: CatalogueRollbackMode.switched, releaseId: previous.id, activated: true);
+        return CatalogueRollbackResult(
+          mode: CatalogueRollbackMode.switched,
+          releaseId: previous.id,
+          activated: true,
+          droppedCandidateId: waitingCandidate,
+        );
       } on Object catch (error) {
         previousProblem = '$error';
       }
@@ -822,6 +839,16 @@ final class CatalogueInstaller {
       throw const CatalogueInstallException(
           CatalogueInstallReason.noRollbackTarget, 'no previous release is kept and no source was given');
     }
+    // Mode 2: release order is the manifest created_at (fixed UTC form, so text order is time
+    // order). A release strictly later than the installed one is not a rollback. Checked before
+    // anything is written or downloaded; equal times are allowed.
+    final (String id, String createdAt)? installed = _activeCreatedAt(pointer);
+    if (installed != null) {
+      final (CatalogueManifest offered, _, _) = await _readBucketManifest(source);
+      if (offered.createdAt.compareTo(installed.$2) > 0) {
+        throw _notOlder(offered, installed);
+      }
+    }
     // Mode 2: stage the older release the source names, verified like any install,
     // and activate it only after its core opens. A previous copy that did not open
     // is replaced: it is dropped from the pointer first so its id can be installed again.
@@ -830,13 +857,49 @@ final class CatalogueInstaller {
       await _prune();
     }
     final CatalogueInstallResult staged = await _install(source, null);
+    // The source was read again by the install; if it moved on to a newer release in between,
+    // the staged copy is discarded and the active release keeps serving.
+    if (installed != null && staged.manifest.createdAt.compareTo(installed.$2) > 0) {
+      CatalogueActivePointer? current;
+      try {
+        current = readPointer();
+      } on Object {
+        current = null;
+      }
+      if (current != null) await _writePointer(current.copyWith(clearCandidate: true));
+      await _prune();
+      throw _notOlder(staged.manifest, installed);
+    }
     final CatalogueConfirmation confirmation = await _confirm();
     return CatalogueRollbackResult(
       mode: CatalogueRollbackMode.staged,
       releaseId: staged.releaseId,
       activated: confirmation.state == CatalogueConfirmState.confirmed,
+      droppedCandidateId: waitingCandidate != null && waitingCandidate != staged.releaseId ? waitingCandidate : null,
     );
   }
+
+  /// The active release's id and manifest created_at, or null when there is no
+  /// active release or its manifest cannot be read: no order is known then, and a
+  /// damaged release must never block the rollback that gets away from it.
+  (String, String)? _activeCreatedAt(CatalogueActivePointer? pointer) {
+    final CatalogueReleaseRef? active = pointer?.activeRef;
+    if (active == null) return null;
+    try {
+      final CatalogueManifest manifest =
+          CatalogueManifest.decode(File('${releaseDirectory(active.id).path}/manifest.json').readAsBytesSync());
+      return (active.id, manifest.createdAt);
+    } on Object {
+      return null;
+    }
+  }
+
+  CatalogueInstallException _notOlder(CatalogueManifest offered, (String, String) installed) =>
+      CatalogueInstallException(
+        CatalogueInstallReason.rollbackNotOlder,
+        '${offered.releaseId} (created ${offered.createdAt}) is newer than the installed '
+        '${installed.$1} (created ${installed.$2})',
+      );
 
   Future<CatalogueInstallResult> _installPack(CatalogueByteSource source, String packId) async {
     await _recover();

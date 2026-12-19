@@ -58,7 +58,7 @@ same bucket, so a signature would be a separate, pending mechanism.
 | `normaliser_version` | The alias key normaliser the index was built with; `alias-1`. |
 | `supported_client` | `{min, max}`, inclusive range of catalogue client formats. This build is client format `1`. |
 | `encoding` | How stored bytes become installed bytes. Only `identity` exists. |
-| `created_at` | UTC time supplied to the builder, `YYYY-MM-DDTHH:MM:SSZ`. Because it is an input, the same inputs and time give identical bytes. |
+| `created_at` | UTC time supplied to the builder, `YYYY-MM-DDTHH:MM:SSZ`. Because it is an input, the same inputs and time give identical bytes. It also orders releases: a staged rollback to a later `created_at` is refused. |
 | `content` | Counts of objects, aliases and packs. Informational. |
 | `coverage` | What the release claims to cover: `scope`, `complete`, `objects`, `aliases`, `with_detail_in_core`, per-pack object counts, `known_gaps`. A release is never presumed complete. |
 | `sizes` | `stored_bytes` and `installed_bytes`; must equal the inventory sums. |
@@ -216,6 +216,15 @@ Pack lifecycle on a device:
   (`switched`). When it has been pruned, or does not open, an older verified release is staged from a
   source whose pointer names it and activated only after its core opens (`staged`). With neither a
   previous release nor a source the rollback is refused (`noRollbackTarget`) and nothing changes.
+  Release order is the manifest `created_at`, whose fixed UTC form makes text order time order. A staged
+  rollback whose release is strictly later than the active release is not a rollback: it is refused
+  (`rollbackNotOlder`) before anything is downloaded or changed, and the active release keeps serving. An
+  equal time is allowed. When the active release's manifest cannot be read, no order is known and the
+  check is skipped, so a damaged release can always be rolled away from. The source is read once for the
+  check and again by the install; a release that has turned newer in between is discarded and refused the
+  same way. Switching back drops a staged but unconfirmed candidate on purpose (keeping it would let the
+  next read re-activate the release just rolled away from) and names it in `droppedCandidateId`. A staged
+  rollback that replaces a different waiting candidate reports it the same way.
 
 Not covered by this format: a pack that owns the only alias-index segment. In v1 the alias index is a core
 file (`alias_blocks` exactly once, no pack), so removing a pack cannot remove discoverability. A pack-owned

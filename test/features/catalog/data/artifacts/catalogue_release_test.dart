@@ -47,10 +47,17 @@ final class _World {
   final Directory root;
   final Map<String, Object?> summary;
 
-  static _World create({String releaseId = 'fixture-2026-12-18.1'}) {
+  static _World create({String releaseId = 'fixture-2026-12-18.1', String? createdAt}) {
     final Directory temp = Directory.systemTemp.createTempSync('astr_catalogue_release_');
     final Directory release = Directory('${temp.path}/release-$releaseId');
-    final ProcessResult built = _python(<String>['build-fixture', '--out', release.path, '--release-id', releaseId]);
+    final ProcessResult built = _python(<String>[
+      'build-fixture',
+      '--out',
+      release.path,
+      '--release-id',
+      releaseId,
+      if (createdAt != null) ...<String>['--created-at', createdAt],
+    ]);
     expect(built.exitCode, 0, reason: '${built.stderr}');
     final Directory bucket = Directory('${temp.path}/bucket');
     final ProcessResult published = _python(<String>[
@@ -124,6 +131,26 @@ final class _ChunkedSource implements CatalogueByteSource {
     if (padBytes > 0 && padPathEnd != null && path.endsWith(padPathEnd!)) {
       yield List<int>.filled(padBytes, 0x41);
     }
+  }
+}
+
+/// Serves [first] until the second open of `pointer.json`, then [later]: a bucket
+/// whose release moves on between the installer's two reads of it.
+final class _MovingSource implements CatalogueByteSource {
+  _MovingSource(this.first, this.later);
+
+  final CatalogueByteSource first;
+  final CatalogueByteSource later;
+  int pointerReads = 0;
+  late CatalogueByteSource _current = first;
+
+  @override
+  Stream<List<int>> open(String path, {int offset = 0}) {
+    if (path == 'pointer.json') {
+      pointerReads++;
+      _current = pointerReads >= 2 ? later : first;
+    }
+    return _current.open(path, offset: offset);
   }
 }
 
@@ -1429,6 +1456,7 @@ void main() {
       final CatalogueRollbackResult switched = await installed.rollback();
       expect(switched.mode, CatalogueRollbackMode.switched);
       expect(switched.activated, isTrue);
+      expect(switched.droppedCandidateId, isNull, reason: 'no candidate was waiting');
       expect(_pointer(world).active, world.releaseId);
       expect(_pointer(world).previous, isNull);
       expect(_releaseNames(world), <String>[world.releaseId], reason: 'the release rolled away from is pruned');
@@ -1448,6 +1476,7 @@ void main() {
       final CatalogueRollbackResult staged = await pruning.rollback(source: world.source);
       expect(staged.mode, CatalogueRollbackMode.staged);
       expect(staged.activated, isTrue);
+      expect(staged.droppedCandidateId, isNull, reason: 'no other candidate was waiting');
       expect(_pointer(world).active, world.releaseId);
       expect(_pointer(world).candidate, isNull);
       expect(_pointer(world).previous, isNull);
@@ -1478,6 +1507,168 @@ void main() {
       expect(staged.activated, isTrue);
       expect(_pointer(world).active, world.releaseId);
       await metadata.expectPreserved('rollback past a damaged previous release');
+    });
+  });
+
+  group('rollback ordering and release roll-in (WR-04)', () {
+    late _World second;
+    late _World newer;
+
+    InstalledCatalogue keeping() => InstalledCatalogue(
+          rootResolver: () async => world.root,
+          diskSpace: const FixedCatalogueDiskSpace(1 << 40),
+          retainPrevious: true,
+        );
+
+    Matcher refusedAsNewer() => throwsA(isA<CatalogueInstallException>()
+        .having((CatalogueInstallException e) => e.reason, 'reason', CatalogueInstallReason.rollbackNotOlder));
+
+    setUp(() {
+      // Equal created_at to the base release, and a strictly later one.
+      second = _World.create(releaseId: 'fixture-2026-12-18.2');
+      addTearDown(second.dispose);
+      newer = _World.create(releaseId: 'fixture-2026-12-20.1', createdAt: '2026-12-20T00:00:00Z');
+      addTearDown(newer.dispose);
+    });
+
+    test('mode 1 reports the candidate it drops and does not bring it back', () async {
+      final InstalledCatalogue installed = keeping();
+      await installed.install(world.source);
+      await installed.install(second.source);
+      await installed.install(newer.source, confirmNow: false);
+      expect(_pointer(world).active, second.releaseId);
+      expect(_pointer(world).previous, world.releaseId);
+      expect(_pointer(world).candidate, newer.releaseId);
+
+      final CatalogueRollbackResult result = await installed.rollback();
+      expect(result.mode, CatalogueRollbackMode.switched);
+      expect(result.releaseId, world.releaseId);
+      expect(result.activated, isTrue);
+      expect(result.droppedCandidateId, newer.releaseId);
+      expect(_pointer(world).active, world.releaseId);
+      expect(_pointer(world).previous, isNull);
+      expect(_pointer(world).candidate, isNull);
+      expect(_releaseNames(world), <String>[world.releaseId]);
+      // A read does not re-activate the release that was rolled away from.
+      expect((await installed.status()).servedRelease, world.releaseId);
+      expect((await installed.activeReader())!.manifest.releaseId, world.releaseId);
+      expect(_pointer(world).active, world.releaseId);
+    });
+
+    test('mode 2 refuses a strictly newer release and changes nothing', () async {
+      final InstalledCatalogue installed = InstalledCatalogue(
+          rootResolver: () async => world.root, diskSpace: const FixedCatalogueDiskSpace(1 << 40));
+      await installed.install(world.source);
+      await installed.install(second.source, confirmNow: false);
+      final String pointerBefore = _pointerText(world);
+      final List<String> releasesBefore = _releaseNames(world);
+      final List<String> stagingBefore = _stagingNames(world);
+
+      await expectLater(installed.rollback(source: newer.source), refusedAsNewer());
+
+      expect(_pointerText(world), pointerBefore, reason: 'the pointer file is byte-identical');
+      expect(_releaseNames(world), releasesBefore);
+      expect(_stagingNames(world), stagingBefore);
+      expect(_pointer(world).active, world.releaseId, reason: 'the active release keeps serving');
+      expect(_pointer(world).candidate, second.releaseId, reason: 'the waiting candidate is untouched');
+    });
+
+    test('mode 2 accepts an older release', () async {
+      final InstalledCatalogue installed = InstalledCatalogue(
+          rootResolver: () async => world.root, diskSpace: const FixedCatalogueDiskSpace(1 << 40));
+      await installed.install(newer.source);
+      expect(_pointer(world).active, newer.releaseId);
+
+      final CatalogueRollbackResult result = await installed.rollback(source: world.source);
+      expect(result.mode, CatalogueRollbackMode.staged);
+      expect(result.activated, isTrue);
+      expect(result.releaseId, world.releaseId);
+      expect(result.droppedCandidateId, isNull);
+      expect(_pointer(world).active, world.releaseId);
+      expect(_pointer(world).candidate, isNull);
+      expect(_releaseNames(world), <String>[world.releaseId]);
+      expect(_stagingNames(world), isEmpty);
+    });
+
+    test('mode 2 accepts a release created at the same time', () async {
+      final InstalledCatalogue installed = InstalledCatalogue(
+          rootResolver: () async => world.root, diskSpace: const FixedCatalogueDiskSpace(1 << 40));
+      await installed.install(world.source);
+      final CatalogueRollbackResult result = await installed.rollback(source: second.source);
+      expect(result.mode, CatalogueRollbackMode.staged);
+      expect(result.activated, isTrue);
+      expect(_pointer(world).active, second.releaseId);
+    });
+
+    test('mode 2 discards a release that turns newer between the two source reads', () async {
+      final InstalledCatalogue installed = InstalledCatalogue(
+          rootResolver: () async => world.root, diskSpace: const FixedCatalogueDiskSpace(1 << 40));
+      await installed.install(world.source);
+      final _MovingSource moving = _MovingSource(second.source, newer.source);
+
+      await expectLater(installed.rollback(source: moving), refusedAsNewer());
+
+      expect(moving.pointerReads, 2, reason: 'the ordering check and the install each read the source');
+      expect(_pointer(world).active, world.releaseId, reason: 'the active release keeps serving');
+      expect(_pointer(world).candidate, isNull);
+      expect(_releaseNames(world), <String>[world.releaseId]);
+      expect(_stagingNames(world), isEmpty);
+    });
+
+    test('a newer release replaces an unconfirmed candidate', () async {
+      final InstalledCatalogue installed = InstalledCatalogue(
+          rootResolver: () async => world.root, diskSpace: const FixedCatalogueDiskSpace(1 << 40));
+      await installed.install(world.source);
+      await installed.install(second.source, confirmNow: false);
+      expect(_pointer(world).candidate, second.releaseId);
+      await installed.install(newer.source, confirmNow: false);
+
+      expect(_pointer(world).candidate, newer.releaseId);
+      expect(_releaseNames(world)..sort(), <String>[world.releaseId, newer.releaseId]..sort());
+      expect((await installed.status()).servedRelease, newer.releaseId, reason: 'a read confirms the new candidate');
+      expect(_pointer(world).active, newer.releaseId);
+    });
+
+    test('a release rolled away from can be installed again', () async {
+      final InstalledCatalogue installed = keeping();
+      await installed.install(world.source);
+      await installed.install(second.source);
+      await installed.rollback();
+      expect(_pointer(world).active, world.releaseId);
+
+      final CatalogueInstallResult again = await installed.install(second.source);
+      expect(again.confirmed, isTrue);
+      expect(_pointer(world).active, second.releaseId);
+      expect(_pointer(world).previous, world.releaseId);
+      expect(_releaseNames(world)..sort(), <String>[world.releaseId, second.releaseId]..sort());
+    });
+
+    test('mode 2 is not blocked by a damaged active manifest', () async {
+      final InstalledCatalogue installed = InstalledCatalogue(
+          rootResolver: () async => world.root, diskSpace: const FixedCatalogueDiskSpace(1 << 40));
+      await installed.install(world.source);
+      File('${world.installedRelease.path}/manifest.json').writeAsBytesSync(Uint8List.fromList(<int>[1, 2, 3]));
+
+      final CatalogueRollbackResult result = await installed.rollback(source: newer.source);
+      expect(result.mode, CatalogueRollbackMode.staged);
+      expect(result.releaseId, newer.releaseId);
+      expect(result.activated, isTrue);
+      expect(_pointer(world).active, newer.releaseId);
+    });
+
+    test('mode 2 reports a different candidate it replaces', () async {
+      final InstalledCatalogue installed = InstalledCatalogue(
+          rootResolver: () async => world.root, diskSpace: const FixedCatalogueDiskSpace(1 << 40));
+      await installed.install(newer.source);
+      await installed.install(second.source, confirmNow: false);
+      expect(_pointer(world).candidate, second.releaseId);
+
+      final CatalogueRollbackResult result = await installed.rollback(source: world.source);
+      expect(result.activated, isTrue);
+      expect(result.releaseId, world.releaseId);
+      expect(result.droppedCandidateId, second.releaseId);
+      expect(_pointer(world).candidate, isNull);
+      expect(_releaseNames(world), <String>[world.releaseId]);
     });
   });
 

@@ -298,6 +298,19 @@ class CommandLine(TempCase):
         self.assertEqual(published.returncode, 0, published.stderr)
         self.assertEqual(self.run_cli("verify", "--release", str(out)).returncode, 0)
 
+    def test_build_fixture_takes_a_created_at(self):
+        out = self.root / "release"
+        built = self.run_cli("build-fixture", "--out", str(out), "--created-at", "2026-12-20T00:00:00Z")
+        self.assertEqual(built.returncode, 0, built.stderr)
+        manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["created_at"], "2026-12-20T00:00:00Z")
+
+    def test_build_fixture_refuses_a_malformed_created_at(self):
+        out = self.root / "release"
+        built = self.run_cli("build-fixture", "--out", str(out), "--created-at", "yesterday")
+        self.assertEqual(built.returncode, 1)
+        self.assertIn("malformed", built.stderr)
+
     def test_a_refusal_exits_non_zero_with_a_reason(self):
         out = self.root / "release"
         self.run_cli("build-fixture", "--out", str(out))
