@@ -1,9 +1,9 @@
 ---
-status: partial
+status: complete
 phase: 15-catalogue-artifacts-and-owned-caches
 source: [15-01-SUMMARY.md, 15-02-SUMMARY.md, 15-03-SUMMARY.md, 15-04-SUMMARY.md, 15-05-SUMMARY.md, 15-06-SUMMARY.md, 15-07-SUMMARY.md]
 started: 2026-12-19T06:42:17Z
-updated: 2026-12-19T13:18:17.294Z
+updated: 2026-12-19T13:32:48.039Z
 ---
 
 ## Current Test
@@ -40,9 +40,8 @@ note: 63 objects (Messier M40, Melotte, Barnard, Caldwell, ESO, UGC, PGC, MWSC, 
 
 ### 6. Free-space handlers on a device
 expected: On a real Android and iOS device the astr/catalogue_storage handlers compile and report real free bytes; a low-space install is refused with the typed lowDisk outcome.
-result: blocked
-blocked_by: physical-device
-reason: "blocked"
+result: skipped
+reason: "Deferred follow-up: Run the astr/catalogue_storage free-space handlers on a physical Android and iOS device and trigger the lowDisk refusal end to end with a debug harness (Phase 20 device qualification)."
 evidence: Android debug build compiles (JDK 17); iOS simulator and Android emulator returned real free bytes through PlatformCatalogueDiskSpace (iOS matched df); not run on physical hardware; lowDisk refusal not triggered end to end because no screen calls the installer yet. Re-run in Phase 20 with a debug harness. Minor: both handlers return a number for a nonexistent path instead of the unreadable error.
 
 ### 7. Install and recovery docs match behaviour
@@ -57,9 +56,8 @@ source: code-check: boxes, runOwned/ticketFor/evictions, RetainOutcome values, p
 
 ### 9. Budget numbers hold on a real phone
 expected: The provisional owned-cache budgets are sensible on a real phone, and on-disk size after Hive compaction stays near the logical bound.
-result: blocked
-blocked_by: prior-phase
-reason: "blocked"
+result: skipped
+reason: "Deferred follow-up: Measure the provisional owned-cache budgets and Hive on-disk size on a real phone once Phase 16/18 producers write retained payloads (Phase 20)."
 evidence: No production code calls putFetched/putCalculation yet (producers arrive with Phase 16 models and Phase 18), so a phone holds no retained payloads to measure. Device measurement is owned by Phase 20.
 
 ### 10. Docs playground readable at wide, narrow and 200% text
@@ -74,9 +72,18 @@ total: 10
 passed: 8
 issues: 0
 pending: 0
-skipped: 0
-blocked: 2
+skipped: 2
+blocked: 0
 
 ## Gaps
 
 [none yet]
+
+## Deferred Follow-Ups
+
+- test: 6
+  idea: "Run the astr/catalogue_storage free-space handlers on a physical Android and iOS device and trigger the lowDisk refusal end to end with a debug harness (Phase 20 device qualification)."
+  deferred_at: 2026-12-19
+- test: 9
+  idea: "Measure the provisional owned-cache budgets and Hive on-disk size on a real phone once Phase 16/18 producers write retained payloads (Phase 20)."
+  deferred_at: 2026-12-19
