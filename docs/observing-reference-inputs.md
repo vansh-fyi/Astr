@@ -24,22 +24,22 @@ Check it with `python3 scripts/ephemeris/check_observing_reference_inputs.py --c
 | `openngc-listed-deep-sky` | eligible | eligible | not-sought | eligible | yes | 16-01 |
 | `sofa-c` | eligible | not-sought | not-sought | eligible | yes | 16-01 |
 | `iers-finals2000a` | eligible | not-sought | not-sought | pending | yes | 16-01, 16-03, 16-04 |
-| `horizons-asteroid` | pending | declined | not-sought | not-sought | no | 16-03, 16-08 |
-| `horizons-comet` | pending | declined | not-sought | not-sought | no | 16-03, 16-08 |
-| `horizons-near-parabolic` | pending | declined | not-sought | not-sought | no | 16-03, 16-08 |
-| `horizons-hyperbolic` | pending | declined | not-sought | not-sought | no | 16-03, 16-08 |
-| `horizons-perturbed` | pending | declined | not-sought | not-sought | no | 16-03, 16-08 |
+| `horizons-asteroid` | eligible | declined | not-sought | not-sought | no | 16-03, 16-08 |
+| `horizons-comet` | eligible | declined | not-sought | not-sought | no | 16-03, 16-08 |
+| `horizons-near-parabolic` | eligible | declined | not-sought | not-sought | no | 16-03, 16-08 |
+| `horizons-hyperbolic` | eligible | declined | not-sought | not-sought | no | 16-03, 16-08 |
+| `horizons-perturbed` | eligible | declined | not-sought | not-sought | no | 16-03, 16-08 |
 | `cspice-conics` | eligible | not-sought | not-sought | eligible | yes | 16-03 |
-| `sbdb-live` | pending | pending | declined | declined | per fetch | 16-03, 16-05, 16-06, 16-08 |
+| `sbdb-live` | eligible | eligible | declined | declined | per fetch | 16-03, 16-05, 16-06, 16-08 |
 | `celestrak-live` | eligible | eligible | declined | declined | per fetch | 16-05, 16-06, 16-08 |
-| `vallado-sgp4-code` | eligible | pending | not-sought | not-sought | yes | 16-04 |
+| `vallado-sgp4-code` | eligible | eligible | not-sought | not-sought | yes | 16-04 |
 | `vallado-sgp4-agpl-repository` | not-sought | declined | not-sought | declined | no | 16-04 |
-| `vallado-vectors` | eligible | not-sought | not-sought | pending | yes | 16-04 |
+| `vallado-vectors` | eligible | not-sought | not-sought | eligible | yes | 16-04 |
 | `pass-reference` | eligible | not-sought | not-sought | eligible | yes | 16-04 |
-| `ilrs-precise-orbits` | pending | not-sought | not-sought | not-sought | no | 16-04, 16-08 |
+| `ilrs-precise-orbits` | eligible | not-sought | not-sought | not-sought | no | 16-04, 16-08 |
 | `igs-final-orbits` | eligible | not-sought | not-sought | not-sought | no | 16-04, 16-08 |
-| `matched-gp-windows` | pending | not-sought | not-sought | not-sought | no | 16-04, 16-08 |
-| `jpl-satellite-identity` | eligible | not-sought | pending | pending | yes | 16-02 |
+| `matched-gp-windows` | eligible | not-sought | not-sought | not-sought | yes | 16-04, 16-08 |
+| `jpl-satellite-identity` | eligible | not-sought | eligible | eligible | yes | 16-02 |
 | `wgpsn-satellite-names` | eligible | not-sought | not-sought | not-sought | no | 16-02 |
 <!-- observing-ledger:table:end -->
 
@@ -49,17 +49,57 @@ Check it with `python3 scripts/ephemeris/check_observing_reference_inputs.py --c
 
 **Blocked: a synthetic counterexample.** A made-up orbit table with no stated terms goes through the same audit and is refused for all four uses.
 
+## Owner approvals, 2026-12-19
+
+The five open decisions were put to the owner with a recommendation for each. The reply, verbatim: "go with the what you think its best. if somthing needs to be fetched, cache it." The recommendations therefore apply, by delegation, at exactly this scope.
+
+| Decision | Approved | Not approved, or left open |
+| --- | --- | --- |
+| A | Horizons as a local reference; SBDB as a local reference and runtime input. Both identify as `Astr/<app version> (https://github.com/vansh-fyi/Astr)`. No email address or personal detail is sent. | Horizons at runtime; publishing any SBDB payload; plan 16-08's live smoke call keeps its own opt-in. |
+| B | Translating the SGP4/SDP4 code of the AIAA 2006-6753 download into the app, cited in the source and in NOTICE. | The AGPL GitHub copy stays ruled out. |
+| C | Committing the published SGP4-VER.TLE cases and expected outputs as public test data, with citation. | Nothing else from the package. |
+| D | ILRS for local comparison; IGS as already cleared; saving matching element sets from CelesTrak from now on. | Publishing ILRS files; a Space-Track account. Only measured error figures are published. |
+| E | Shipping names and identifiers from the two JPL moon pages as the 2026-12-19 snapshot, also in test data, credited to NASA/JPL Solar System Dynamics with no endorsement implied. | A newer snapshot; the mean elements as a position source. |
+
+**Residual gap (B and C).** The publisher states that the code has no licence and may be used for any purpose with citation. It does not mention redistribution, modification or the test files. The owner accepted this gap; it is not a licence grant.
+
+## Local cache and reproduction
+
+Raw and restricted downloads sit in `data/reference-cache/` at the repository root. Git ignores it. `data/reference-cache/manifest.json` records the SHA-256, source address and retrieval time of each file; earlier audit pages whose address was not written down at retrieval say so. Check the cache before any request and reuse what is there.
+
+| Logical dataset | Request, once | Sent |
+| --- | --- | --- |
+| `celestrak-gp/index-*` | `https://celestrak.org/NORAD/elements/`, to confirm the group names | `User-Agent: Astr/1.0.0` |
+| `celestrak-gp/gps-ops-*` | `https://celestrak.org/NORAD/elements/gp.php?GROUP=gps-ops&FORMAT=csv` | `User-Agent: Astr/1.0.0` |
+| `celestrak-gp/geodetic-*` | `https://celestrak.org/NORAD/elements/gp.php?GROUP=geodetic&FORMAT=csv` | `User-Agent: Astr/1.0.0` |
+| `aiaa-2006-6753`, `sofa-2023-10-11`, `jpl-satellites-2026-12-19`, `terms-pages` | Moved from the audit's temporary directory; not fetched again | Nothing |
+
+The command for an element set is `curl -sS --compressed -A 'Astr/1.0.0' -o <cache file> '<address>'`. Stop on any status other than 200.
+
+### The matched window is not there yet
+
+The first capture, 2026-12-19 15:43 UTC, holds 32 GPS sets (element epochs 2026-12-17 to 12-19) and 10 geodetic sets (12-14 to 12-19: LARETS, Stella, Starlette, LARES and Ajisai at about 700 to 1,500 km, LAGEOS-1, LAGEOS-2 and LARES-2 near 5,800 km, two Etalon near 19,100 km). It is one snapshot. It measures nothing until these are collected:
+
+1. IGS final orbit files covering each element epoch and the ages to be tested after it. IGS states 12 to 19 days of latency, so files for 2026-12-19 are due from about 2026-12-31.
+2. ILRS orbit files for the same dates, for whichever geodetic satellites a product exists. Whether the data centres require registration, and on what conditions, is not established.
+3. Further element snapshots on later dates, saved the same way, so that the result does not rest on one day. Plan 16-04 sets how many, how far apart and the oldest age tested.
+4. An orbit source for low orbits. ILRS routine products are not confirmed below about 5,800 km.
+
+Nothing is scheduled; each collection is a manual step. The query used here returns only current element sets, so a date that is not captured is not recovered this way.
+
 ## What stays open and what still runs
 
 Nothing below stops deterministic work. A blocked input leaves its named qualification row open and no product limit is claimed for it.
 
 | Open input | Left open | Still runs |
 | --- | --- | --- |
-| Horizons per conic case, SBDB solutions | Small-body position and event tolerance per case (16-03); live SBDB smoke (16-08) | CSPICE comparison on synthetic elements; injected-transport client tests |
-| SGP4 port grant | Porting the published code (16-04) | An implementation written from the published equations, checked with locally run vectors |
-| Vallado vectors as fixtures | Committing the verification cases | Running them locally from the hashed package; committed synthetic cases |
-| ILRS orbits, matched GP windows | Satellite element-age limit and measured tolerance, low orbits first (16-04, 16-08) | TEME, frame and pass logic on vectors and synthetic elements |
-| Natural-satellite snapshot | Listing real moons in the app (16-02) | The directory over synthetic records, production capability off |
+| Horizons cases (approved, none selected or fetched) | Small-body position and event tolerance per case (16-03) | CSPICE comparison on synthetic elements |
+| SBDB (approved, not yet called) | Live smoke, with its own opt-in (16-08) | Injected-transport client tests |
+| Matched orbit windows (one element snapshot captured) | Satellite element-age limit and measured tolerance, low orbits first (16-04, 16-08) | TEME, frame and pass logic on vectors and synthetic elements |
+| Hipparcos parallax (cleared, not extracted) | Parallax use until the extract is pinned (16-01) | Position and proper motion |
+| IERS rows in new fixtures | Committing those rows | Local comparison |
+
+Follow-up outside this plan: add the SGP4 citation (Vallado, Crawford, Hujsak, Kelso, AIAA 2006-6753) and the JPL Solar System Dynamics credit to NOTICE when the code or snapshot ships. NOTICE was not edited here because it holds other uncommitted work.
 
 ## Findings from this audit
 
@@ -72,7 +112,7 @@ Nothing below stops deterministic work. A blocked input leaves its named qualifi
 
 ## How this audit was done
 
-Public terms, licence and documentation pages were read on 2026-12-19 by unauthenticated GET with no personal detail. The SOFA C archive and the AIAA 2006-6753 package were downloaded to a temporary directory only to hash and list them; nothing in them was run. The two JPL satellite pages were read and hashed. Nothing downloaded is committed. No Horizons, SBDB or GP data request was made, no correspondence was sent and no production service was called.
+Public terms, licence and documentation pages were read on 2026-12-19 by unauthenticated GET with no personal detail. The SOFA C archive and the AIAA 2006-6753 package were downloaded to a temporary directory only to hash and list them; nothing in them was run. The two JPL satellite pages were read and hashed. Nothing downloaded is committed. The audit itself made no Horizons, SBDB or GP data request. After the approvals, the three CelesTrak requests listed above were made; no Horizons or SBDB request has been made, because no case is selected. No correspondence was sent and no production service was called.
 
 Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, and the CDDIS policy address answered 404. The IERS legal page states a liability disclaimer only. That SpiceyPy 8.2.0 exposes `evsgp4` was not checked (plan 16-04).
 
@@ -158,7 +198,8 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       "date": "2026-12-19",
       "says": "Download only what is needed, when it is used, once per update (GP every 2 hours, CSV preferred); stop on any non-200. No redistribution licence is stated.",
       "covers": {
-        "celestrak-live": {"version": "GP CSV and SATCAT", "operations": ["local_reference", "runtime_input"]}
+        "celestrak-live": {"version": "GP CSV and SATCAT", "operations": ["local_reference", "runtime_input"]},
+        "matched-gp-windows": {"version": "GP CSV forward capture from 2026-12-19", "operations": ["local_reference"]}
       }
     },
     "live-only-decision": {
@@ -205,6 +246,57 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       "says": "Everything in the Gazetteer of Planetary Nomenclature is in the public domain.",
       "covers": {
         "wgpsn-satellite-names": {"version": "gazetteer as published 2026-12-19", "operations": ["local_reference"]}
+      }
+    },
+    "owner-a-jpl": {
+      "kind": "owner-approval",
+      "ref": "Owner reply to plan 16-09 Task 2, decision A",
+      "date": "2026-12-19",
+      "says": "JPL Horizons as a local reference and JPL SBDB as a local reference and runtime input, identifying as Astr/<app version> (https://github.com/vansh-fyi/Astr). The public project address is the contact. No email address or other personal detail is sent. Approved by delegation, the owner replying: \"go with the what you think its best. if somthing needs to be fetched, cache it.\"",
+      "covers": {
+        "horizons-asteroid": {"version": "Horizons API 1.3", "operations": ["local_reference"]},
+        "horizons-comet": {"version": "Horizons API 1.3", "operations": ["local_reference"]},
+        "horizons-near-parabolic": {"version": "Horizons API 1.3", "operations": ["local_reference"]},
+        "horizons-hyperbolic": {"version": "Horizons API 1.3", "operations": ["local_reference"]},
+        "horizons-perturbed": {"version": "Horizons API 1.3", "operations": ["local_reference"]},
+        "sbdb-live": {"version": "API 1.3", "operations": ["local_reference", "runtime_input"]}
+      }
+    },
+    "owner-b-sgp4-port": {
+      "kind": "owner-approval",
+      "ref": "Owner reply to plan 16-09 Task 2, decision B",
+      "date": "2026-12-19",
+      "says": "Translate the SGP4/SDP4 code of the AIAA 2006-6753 download only into the app, with citation in the source and in NOTICE. The publisher states no licence and does not mention redistribution; that gap remains. The AGPL GitHub copy stays ruled out. Approved by delegation, the owner replying: \"go with the what you think its best. if somthing needs to be fetched, cache it.\"",
+      "covers": {
+        "vallado-sgp4-code": {"version": "AIAA-2006-6753.zip, newest member 2022-12-14", "operations": ["runtime_input"]}
+      }
+    },
+    "owner-c-vectors": {
+      "kind": "owner-approval",
+      "ref": "Owner reply to plan 16-09 Task 2, decision C",
+      "date": "2026-12-19",
+      "says": "Commit the published SGP4-VER.TLE cases and expected outputs as public test data, with citation. The publisher states no licence and does not mention redistribution; that gap remains. Approved by delegation, the owner replying: \"go with the what you think its best. if somthing needs to be fetched, cache it.\"",
+      "covers": {
+        "vallado-vectors": {"version": "AIAA-2006-6753.zip, newest member 2022-12-14", "operations": ["public_fixture"]}
+      }
+    },
+    "owner-d-orbits": {
+      "kind": "owner-approval",
+      "ref": "Owner reply to plan 16-09 Task 2, decision D",
+      "date": "2026-12-19",
+      "says": "ILRS orbits for local comparison only, publishing only Astr's measured error figures; IGS as already cleared; matching element sets saved from CelesTrak from now on within its stated cadence. No Space-Track account. Approved by delegation, the owner replying: \"go with the what you think its best. if somthing needs to be fetched, cache it.\"",
+      "covers": {
+        "ilrs-precise-orbits": {"version": "precise orbit products, windows unselected", "operations": ["local_reference"]},
+        "matched-gp-windows": {"version": "GP CSV forward capture from 2026-12-19", "operations": ["local_reference"]}
+      }
+    },
+    "owner-e-satellites": {
+      "kind": "owner-approval",
+      "ref": "Owner reply to plan 16-09 Task 2, decision E",
+      "date": "2026-12-19",
+      "says": "Ship names and identifiers from the two JPL moon pages as the dated 2026-12-19 snapshot, credited to NASA/JPL Solar System Dynamics with no endorsement implied; also usable in test data. Approved by delegation, the owner replying: \"go with the what you think its best. if somthing needs to be fetched, cache it.\"",
+      "covers": {
+        "jpl-satellite-identity": {"version": "pages as read 2026-12-19", "operations": ["identity_distribution", "public_fixture"]}
       }
     }
   },
@@ -340,91 +432,91 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       "id": "horizons-asteroid",
       "role": "horizons-asteroid",
       "source": "JPL Horizons airless topocentric output for one ordinary asteroid, with its matching SBDB solution",
-      "version": "unselected",
-      "provenance": {"missing": "Nothing acquired."},
+      "version": "Horizons API 1.3",
+      "provenance": {"missing": "No case selected or fetched."},
       "relevance": {"frame": "Airless topocentric altitude and azimuth", "time": "UTC output against a TDB osculation epoch", "site": "WGS84, matching the calculation"},
-      "terms": "SSD FAQ: public domain. API fair use: one request at a time and a User-Agent with contact information.",
+      "terms": "SSD FAQ: public domain. API fair use: one request at a time, cache and reuse, back off on errors. Identify as Astr/<app version> (https://github.com/vansh-fyi/Astr); send no other contact.",
       "operations": {
-        "local_reference": {"disposition": "pending", "reason": "No contact approved for the API User-Agent and no owner-supplied export."},
+        "local_reference": {"disposition": "eligible", "evidence": ["owner-a-jpl"]},
         "runtime_input": {"disposition": "declined", "reason": "Horizons is not a runtime dependency (catalogue specification, section 9)."},
         "identity_distribution": {"disposition": "not-sought"},
         "public_fixture": {"disposition": "not-sought"}
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-03", "16-08"],
-      "blocked": "Asteroid position and event tolerance."
+      "blocked": "Asteroid tolerance until plan 16-03 selects the case, fetches it once into the local cache and pins its hash here."
     },
     {
       "id": "horizons-comet",
       "role": "horizons-comet",
       "source": "JPL Horizons airless topocentric output for one ordinary comet, with its matching SBDB solution",
-      "version": "unselected",
-      "provenance": {"missing": "Nothing acquired."},
+      "version": "Horizons API 1.3",
+      "provenance": {"missing": "No case selected or fetched."},
       "relevance": {"frame": "Airless topocentric altitude and azimuth", "time": "UTC output against a TDB osculation epoch", "site": "WGS84, matching the calculation"},
       "terms": "As for the asteroid case.",
       "operations": {
-        "local_reference": {"disposition": "pending", "reason": "No contact approved for the API User-Agent and no owner-supplied export."},
+        "local_reference": {"disposition": "eligible", "evidence": ["owner-a-jpl"]},
         "runtime_input": {"disposition": "declined", "reason": "Horizons is not a runtime dependency (catalogue specification, section 9)."},
         "identity_distribution": {"disposition": "not-sought"},
         "public_fixture": {"disposition": "not-sought"}
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-03", "16-08"],
-      "blocked": "Comet position and event tolerance."
+      "blocked": "Comet tolerance until plan 16-03 selects the case, fetches it once into the local cache and pins its hash here."
     },
     {
       "id": "horizons-near-parabolic",
       "role": "horizons-near-parabolic",
       "source": "JPL Horizons airless topocentric output for one real near-parabolic comet, with its matching SBDB solution",
-      "version": "unselected",
-      "provenance": {"missing": "Nothing acquired."},
+      "version": "Horizons API 1.3",
+      "provenance": {"missing": "No case selected or fetched."},
       "relevance": {"frame": "Airless topocentric altitude and azimuth", "time": "UTC output against a TDB osculation epoch", "site": "WGS84, matching the calculation"},
       "terms": "As for the asteroid case.",
       "operations": {
-        "local_reference": {"disposition": "pending", "reason": "No contact approved for the API User-Agent and no owner-supplied export."},
+        "local_reference": {"disposition": "eligible", "evidence": ["owner-a-jpl"]},
         "runtime_input": {"disposition": "declined", "reason": "Horizons is not a runtime dependency (catalogue specification, section 9)."},
         "identity_distribution": {"disposition": "not-sought"},
         "public_fixture": {"disposition": "not-sought"}
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-03", "16-08"],
-      "blocked": "Near-parabolic position and event tolerance."
+      "blocked": "Near-parabolic tolerance until plan 16-03 selects the case, fetches it once into the local cache and pins its hash here."
     },
     {
       "id": "horizons-hyperbolic",
       "role": "horizons-hyperbolic",
       "source": "JPL Horizons airless topocentric output for one real hyperbolic object, with its matching SBDB solution",
-      "version": "unselected",
-      "provenance": {"missing": "Nothing acquired."},
+      "version": "Horizons API 1.3",
+      "provenance": {"missing": "No case selected or fetched."},
       "relevance": {"frame": "Airless topocentric altitude and azimuth", "time": "UTC output against a TDB osculation epoch", "site": "WGS84, matching the calculation"},
       "terms": "As for the asteroid case.",
       "operations": {
-        "local_reference": {"disposition": "pending", "reason": "No contact approved for the API User-Agent and no owner-supplied export."},
+        "local_reference": {"disposition": "eligible", "evidence": ["owner-a-jpl"]},
         "runtime_input": {"disposition": "declined", "reason": "Horizons is not a runtime dependency (catalogue specification, section 9)."},
         "identity_distribution": {"disposition": "not-sought"},
         "public_fixture": {"disposition": "not-sought"}
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-03", "16-08"],
-      "blocked": "Hyperbolic position and event tolerance."
+      "blocked": "Hyperbolic tolerance until plan 16-03 selects the case, fetches it once into the local cache and pins its hash here."
     },
     {
       "id": "horizons-perturbed",
       "role": "horizons-perturbed",
       "source": "JPL Horizons airless topocentric output for one perturbation or close-approach stress case, with its matching SBDB solution",
-      "version": "unselected",
-      "provenance": {"missing": "Nothing acquired."},
+      "version": "Horizons API 1.3",
+      "provenance": {"missing": "No case selected or fetched."},
       "relevance": {"frame": "Airless topocentric altitude and azimuth", "time": "UTC output against a TDB osculation epoch", "site": "WGS84, matching the calculation"},
       "terms": "As for the asteroid case.",
       "operations": {
-        "local_reference": {"disposition": "pending", "reason": "No contact approved for the API User-Agent and no owner-supplied export."},
+        "local_reference": {"disposition": "eligible", "evidence": ["owner-a-jpl"]},
         "runtime_input": {"disposition": "declined", "reason": "Horizons is not a runtime dependency (catalogue specification, section 9)."},
         "identity_distribution": {"disposition": "not-sought"},
         "public_fixture": {"disposition": "not-sought"}
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-03", "16-08"],
-      "blocked": "The two-body limit under perturbation."
+      "blocked": "Perturbation-case tolerance until plan 16-03 selects the case, fetches it once into the local cache and pins its hash here."
     },
     {
       "id": "cspice-conics",
@@ -452,16 +544,16 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       "version": "API 1.3",
       "provenance": {"live": "Solution identifier, epoch, fetch time and payload hash per fetch."},
       "relevance": {"frame": "Heliocentric ecliptic elements as the response states", "time": "TDB osculation epoch", "site": "None"},
-      "terms": "API fair use: one request at a time, cache, back off, and a User-Agent with product, version and contact. No embedding in a website.",
+      "terms": "API fair use: one request at a time, cache, back off. Identify as Astr/<app version> (https://github.com/vansh-fyi/Astr); send no other contact. No embedding in a website.",
       "operations": {
-        "local_reference": {"disposition": "pending", "reason": "No contact approved for the User-Agent."},
-        "runtime_input": {"disposition": "pending", "reason": "No contact approved for the User-Agent. Clients are built and tested with injected transports."},
+        "local_reference": {"disposition": "eligible", "evidence": ["owner-a-jpl"]},
+        "runtime_input": {"disposition": "eligible", "evidence": ["owner-a-jpl"]},
         "identity_distribution": {"disposition": "declined", "reason": "Live-only: Astr publishes none of it (D-09)."},
         "public_fixture": {"disposition": "declined", "reason": "Live-only: Astr publishes none of it (D-09)."}
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-03", "16-05", "16-06", "16-08"],
-      "blocked": "Any live SBDB call."
+      "blocked": "Publication of any payload. The native smoke call still waits for plan 16-08's opt-in."
     },
     {
       "id": "celestrak-live",
@@ -488,16 +580,16 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       "version": "AIAA-2006-6753.zip, newest member 2022-12-14",
       "provenance": {"files": {"AIAA-2006-6753.zip": "3642043b706c76be87cf012db3f22e04da6b80498d00f515e51879e0ffadc115"}},
       "relevance": {"frame": "TEME state from mean elements", "time": "Minutes from the UTC element epoch", "site": "None"},
-      "terms": "Publisher statement: no licence, any use, citation requested. It does not name copying, modification or redistribution.",
+      "terms": "Publisher statement: no licence, any use, citation requested. It does not name copying, modification or redistribution; the owner accepted that gap. Cite the source in the ported code and in NOTICE.",
       "operations": {
         "local_reference": {"disposition": "eligible", "evidence": ["vallado-faq"]},
-        "runtime_input": {"disposition": "pending", "reason": "A Dart port redistributes a modified copy. The owner accepts the statement for that or names another source."},
+        "runtime_input": {"disposition": "eligible", "evidence": ["owner-b-sgp4-port"]},
         "identity_distribution": {"disposition": "not-sought"},
         "public_fixture": {"disposition": "not-sought"}
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-04"],
-      "blocked": "Porting this code into the app."
+      "blocked": "Nothing for a port of this package. The NOTICE credit is still to be written."
     },
     {
       "id": "vallado-sgp4-agpl-repository",
@@ -524,16 +616,16 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       "version": "AIAA-2006-6753.zip, newest member 2022-12-14",
       "provenance": {"files": {"SGP4-VER.TLE": "d246d1d9d768ace445a38a965713fa9ba52d80fd8a41a0502ff83d7acffe2881", "tforverf.out": "cbe6f3ed115de11e0fe0a803910a3f99d41ccf2bb678881836b1cb5fee1efec7", "tmatverDec2015.out": "60dc65d67b6713840f4abbe4203f204016d465ad2d74dde73c1aa622df8414b7"}},
       "relevance": {"frame": "TEME position and velocity, near-Earth and deep-space cases", "time": "Minutes from each element epoch", "site": "None"},
-      "terms": "The publisher statement speaks of the code; the element sets originate from US space-surveillance data.",
+      "terms": "The publisher statement speaks of the code, not of these files; the element sets originate from US space-surveillance data. The owner accepted that gap. Committed copies carry the citation.",
       "operations": {
         "local_reference": {"disposition": "eligible", "evidence": ["vallado-faq"]},
         "runtime_input": {"disposition": "not-sought"},
         "identity_distribution": {"disposition": "not-sought"},
-        "public_fixture": {"disposition": "pending", "reason": "Committing the element sets and expected states is not clearly covered."}
+        "public_fixture": {"disposition": "eligible", "evidence": ["owner-c-vectors"]}
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-04"],
-      "blocked": "Committed verification vectors."
+      "blocked": "Nothing when the committed copies carry the citation."
     },
     {
       "id": "pass-reference",
@@ -557,19 +649,19 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       "id": "ilrs-precise-orbits",
       "role": "ilrs-orbits",
       "source": "ILRS precise orbit products from CDDIS or EDC",
-      "version": "unselected",
+      "version": "precise orbit products, windows unselected",
       "provenance": {"missing": "Nothing acquired."},
       "relevance": {"frame": "Terrestrial frame, centre of mass", "time": "Product time scale, converted to UTC", "site": "None; orbit comparison"},
-      "terms": "No reuse terms located.",
+      "terms": "No reuse terms located. Local comparison only; only Astr's own measured error figures are published.",
       "operations": {
-        "local_reference": {"disposition": "pending", "reason": "No reuse terms located on the ILRS pages read and the data-centre policy pages could not be read."},
+        "local_reference": {"disposition": "eligible", "evidence": ["owner-d-orbits"]},
         "runtime_input": {"disposition": "not-sought"},
         "identity_distribution": {"disposition": "not-sought"},
         "public_fixture": {"disposition": "not-sought"}
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-04", "16-08"],
-      "blocked": "Physical age error for low orbits."
+      "blocked": "Physical age error. No orbit file is acquired. The ILRS pages read name routine analysis for LAGEOS-1, LAGEOS-2 and LARES-2 (about 5,800 to 5,900 km); no low-orbit product is confirmed."
     },
     {
       "id": "igs-final-orbits",
@@ -592,20 +684,20 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
     {
       "id": "matched-gp-windows",
       "role": "matched-gp-windows",
-      "source": "Element sets from the same dates and objects as the ILRS and IGS windows",
-      "version": "unselected",
-      "provenance": {"missing": "Nothing acquired."},
+      "source": "CelesTrak GP CSV, groups gps-ops and geodetic, saved forward to pair with IGS and ILRS orbit files of the same dates",
+      "version": "GP CSV forward capture from 2026-12-19",
+      "provenance": {"files": {"celestrak-gp/gps-ops-20261219T154332Z/gps-ops.csv": "d7a0008dc6a793f8320c393560dee17b0be9c7e5af088ce17c17a8925a4479bf", "celestrak-gp/geodetic-20261219T154334Z/geodetic.csv": "3babb39446deaa0a886689043ec801c9904bc64fcbf816e99876c4f8964e614f"}},
       "relevance": {"frame": "TEME mean elements", "time": "Epochs inside the orbit windows", "site": "None"},
-      "terms": "Depends on the route. Space-Track needs the owner's account; its page records a blanket approval to redistribute basic element data with citation.",
+      "terms": "CelesTrak usage policy. Local comparison only, never committed. No Space-Track account.",
       "operations": {
-        "local_reference": {"disposition": "pending", "reason": "Route not chosen: forward capture from CelesTrak, the owner's Space-Track account, or sets the owner supplies."},
+        "local_reference": {"disposition": "eligible", "evidence": ["owner-d-orbits", "celestrak-policy"]},
         "runtime_input": {"disposition": "not-sought"},
         "identity_distribution": {"disposition": "not-sought"},
         "public_fixture": {"disposition": "not-sought"}
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-04", "16-08"],
-      "blocked": "Satellite element-age limit and measured tolerance."
+      "blocked": "Satellite element-age limit and measured tolerance. One snapshot is not a matched window: later collections and orbit files are needed."
     },
     {
       "id": "jpl-satellite-identity",
@@ -614,16 +706,16 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       "version": "pages as read 2026-12-19",
       "provenance": {"files": {"ssd.jpl.nasa.gov/sats/elem/": "52c7f383c284bc9300fd151758d1df80c43993e3d1b1a1143554430c80032ed5", "ssd.jpl.nasa.gov/sats/discovery.html": "4836d801269036704bcc685000d198d92a3eb36dc9622b298b3e7c94d8c0daa5"}},
       "relevance": {"frame": "Identity only; mean elements are never used for positions", "time": "A dated listing", "site": "None"},
-      "terms": "SSD FAQ: public domain, cite JPL SSD, imply no endorsement.",
+      "terms": "SSD FAQ: public domain. Credit NASA/JPL Solar System Dynamics and imply no endorsement.",
       "operations": {
         "local_reference": {"disposition": "eligible", "evidence": ["jpl-ssd-faq"]},
         "runtime_input": {"disposition": "not-sought"},
-        "identity_distribution": {"disposition": "pending", "reason": "The owner has not selected a snapshot for distribution."},
-        "public_fixture": {"disposition": "pending", "reason": "Follows the distribution choice."}
+        "identity_distribution": {"disposition": "eligible", "evidence": ["owner-e-satellites"]},
+        "public_fixture": {"disposition": "eligible", "evidence": ["owner-e-satellites"]}
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-02"],
-      "blocked": "Listing and searching real moons in the app."
+      "blocked": "Nothing for names and identifiers in this dated snapshot. A newer reading needs new evidence."
     },
     {
       "id": "wgpsn-satellite-names",
