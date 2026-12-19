@@ -44,7 +44,7 @@ No separate re-verification loop is required. Existing scientific accuracy, regr
 | 13 | Air quality in sky state and Atmospherics | AIR-01, AIR-02, AIR-03, AIR-04, AIR-05 | Complete    |
 | 14 | Rebuilt and validated zone release | ZREL-01, ZREL-02, ZREL-03, ZREL-04 | In Progress |
 | 14.1 | Natural sky and aurora chance | NSKY-01–04, AUR-01–03 | Complete (2026-12-14) |
-| 15 | Catalogue artifacts and owned caches | CAT-05, CAT-06 | In Progress |
+| 15 | Catalogue artifacts and owned caches | CAT-05, CAT-06 | Complete    |
 | 16 | Per-family observing support | CAT-07 | Not started |
 | 17 | ISS tracking in Objects | ISS-01, ISS-02, ISS-03, ISS-04 | Not started |
 | 18 | Extensive catalogue discovery and observing details | CAT-03, CAT-04, CAT-08 | Not started |
@@ -424,7 +424,7 @@ Plans:
 - [x] 15-06-PLAN.md — Owned data eviction and provisional cache budgets
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 15-07-PLAN.md — Offline examples, reproduction and execution evidence
+- [x] 15-07-PLAN.md — Offline examples, reproduction and execution evidence
 
 **Success criteria:**
 

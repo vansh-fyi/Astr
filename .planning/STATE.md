@@ -1,15 +1,15 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.1
-current_phase: 15
-current_phase_name: Catalogue artifacts and owned caches
-current_plan: 7
-status: executing
-stopped_at: Completed 15-06-PLAN.md
-last_updated: "2026-12-19T06:30:08.887Z"
+current_phase: 16
+current_phase_name: Per-family observing support
+current_plan: Not started
+status: planning
+stopped_at: Phase 15 complete, ready to plan Phase 16
+last_updated: "2026-12-19T13:35:15.613Z"
 last_activity: 2026-12-19
-last_activity_desc: Phase 15 execution started
-state_head: b2b880b593e0840b0d2fb376a8c0f3389d7f1441
+last_activity_desc: Phase 15 complete, transitioned to Phase 16
+state_head: 4baa1040673ea4d83c636ad4e8e9dbcf0bcb808f
 progress:
   total_phases: 13
   completed_phases: 2
@@ -31,12 +31,12 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 7
+Current Plan: Not started
 Total Plans in Phase: 7
-Phase: 15 (Catalogue artifacts and owned caches) — EXECUTING
+Phase: 16 — Per-family observing support
 Plan: 7 of 7
-Status: Verification found gaps (CR-01 installer pointer, stale pack-format doc)
-Last activity: 2026-12-19 - Completed quick task 261219-gam: Phase 15 follow-up WR-04 rollback ordering and WR-08 update-failure copy
+Status: Ready to plan
+Last activity: 2026-12-19 — Phase 15 complete, transitioned to Phase 16
 Next step: /gsd-plan-phase 15 --gaps (see 15-VERIFICATION.md).
 
 Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora-chance/14.1-UAT.md) and [fresh verification](phases/14.1-natural-sky-and-aurora-chance/14.1-VERIFICATION.md).
@@ -45,7 +45,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 
 **Velocity:**
 
-- Total plans completed: 59
+- Total plans completed: 66
 - Average duration: — min
 - Total execution time: 0 hours
 
@@ -57,6 +57,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | 12 | 15 | - | - |
 | 13 | 11 | - | - |
 | 14.1 | 19 | - | - |
+| 15 | 7 | - | - |
 
 **Recent Trend:**
 
@@ -388,7 +389,7 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-12-18T18:31:58.531Z
-Stopped at: Completed 15-06-PLAN.md
+Stopped at: Phase 15 complete, ready to plan Phase 16
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.

@@ -31,7 +31,7 @@ covered_files:
   - "scripts/catalogue_release_publish.py"
   - "website/content/catalogue-paths.mdx"
   - "website/src/components/app/catalogue-status-example.tsx"
-covered_digest: "v3:sha256:2ac13c6a05f3d1fff256f3617f1abd3bb1698b629036edbd7174e10139c10fc1"
+covered_digest: "v3:sha256:8a4bb080299534e1742e57db9b8e7eef27710a442b670cb66b09deaee28ee770"
 behavior_unverified: 0
 overrides_applied: 0
 gaps: []
@@ -219,6 +219,8 @@ _Verifier: Claude (gsd-verifier)_
 | --- | --- | --- |
 | SC2: an unreadable `active.json` let `_install` replace the pointer and prune the prior release | Fixed in `e3ac3b7` (CR-01). `_install` refuses with `storageFailed` while a release may depend on an unreadable pointer, and `recover()` rebuilds the pointer from release directories that open. | Dart group "an unreadable active pointer never costs an installed release (CR-01)" in `catalogue_release_test.dart`; documented in `docs/catalogue-pack-format.md` and `docs/runtime-contracts.md`. |
 | SC4 documentation: `docs/catalogue-pack-format.md` status line and Pending expansion list stale | Fixed on 2026-12-19: status line now covers plans 01 to 07, and the four shipped bullets were removed. `catalogue-spec.md` was also corrected (budgets no longer "set later", four Hive boxes). | Doc-versus-code check recorded in `15-UAT.md` tests 1, 2, 7, 8. |
+
+Note: this re-verification was performed in the verify-work session (code and test tracing, suite re-runs, a real-input build) and, with the owner's approval, the covered-input digest was regenerated with `verification.fingerprint`; a fresh gsd-verifier agent was not dispatched.
 
 Suites re-run on 2026-12-19: Python `scripts.test_catalogue_release` 140 tests OK (the real OpenNGC check ran against pinned inputs); Dart artifacts, owned cache, limits and status-example suites 170 tests passed.
 
