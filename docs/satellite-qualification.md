@@ -1,6 +1,6 @@
 # Artificial satellite qualification (Phase 16, CAT-07)
 
-Status: 2026-12-19. Thresholds, cases and limit rules are predeclared here, before any comparison. No comparison has been run yet. **No element-age limit is measured, so no satellite position or pass is available in the product.**
+Status: 2026-12-19. Sections 1 to 3 (thresholds, cases, limit rules) were committed before any comparison. The near-Earth calculation passes them. **No element-age limit is measured, so no satellite position or pass is available in the product.**
 
 ## 1. Predeclared thresholds
 
@@ -42,3 +42,29 @@ Real CelesTrak elements and anything computed from them stay local and are never
 **Search size.** One pass request covers at most 10 days.
 
 **Element age (for plan 16-08 to measure).** Classes are near-Earth (period under 225 minutes), deep space without resonance, synchronous resonance and half-day resonance. A class window is the largest of 1, 2, 3, 5, 7, 10 and 14 days such that `atan(|Astr position - precise orbit position| / perigee altitude)` is at most 0.25 degrees (half the product bar) at every sample within that element age, for every element set and reference object of the class. It needs independent precise orbits (IGS or ILRS), at least two objects per class and element sets from at least three capture dates, each at least three days apart. The window applies both sides of the epoch, inclusive. A class without this evidence has no window and is unavailable.
+
+## 4. What computes a pass, and the rights to it
+
+`Sgp4Propagator` (`lib/core/engine/ephemeris/sgp4_propagator.dart`) is a Dart translation of `SGP4.cpp` from the code package of Vallado, Crawford, Hujsak and Kelso, "Revisiting Spacetrack Report #3", [AIAA 2006-6753](https://celestrak.org/publications/AIAA/2006-6753/) (`AIAA-2006-6753.zip`, SHA-256 `3642043b...`; `SGP4.cpp` `2ee7ad0e...`). It uses WGS72 and the AFSPC compatible mode. The publisher states that the code has no licence and may be used for any purpose with citation; it does not mention redistribution. The owner accepted that gap (approval B in [the input ledger](observing-reference-inputs.md)). The AGPL repository was not read or used. The published verification cases are committed unchanged under `test/fixtures/ephemeris/sgp4/` with the same citation (approval C). `NOTICE` still needs the credit.
+
+`SatelliteObserving` (`lib/features/catalog/data/services/satellite_observing.dart`) turns a TEME state into altitude, azimuth and range: Greenwich mean sidereal time of 1982 to the Earth-fixed frame, then east, north and up at the WGS84 site. The pass search samples every 30 s, finds each turning point of the altitude to a millisecond and then the horizon crossings between turning points, so a pass or a dip shorter than the step is still found. A pass already under way at the start has no rise, and one still under way at the end has no set. Satellite brightness is unknown and no value is given.
+
+## 5. Near-Earth results
+
+| Check | Largest difference | Threshold |
+| --- | --- | --- |
+| 9 published near-Earth cases, position | 7.3e-9 km | 1e-4 km |
+| The same, velocity | 7.8e-10 km/s | 1e-7 km/s |
+| State against CSPICE `evsgp4` | 1.1e-7 km | 0.01 km |
+| Direction against the reference chain | 0.0000003 degrees | 0.01 degrees |
+| Range | 0.000005 km | 0.1 km |
+| Rise and set | 0.0004 s | 1 s |
+| Peak time | 0.011 s | 1 s |
+| Peak altitude, peak direction | 0.0002 and 0.0047 degrees | 0.01 and 0.05 degrees |
+| Rise and set azimuth | 0.00008 degrees | 0.1 degrees |
+
+The same comparison of the real STELLA, STARLETTE and LARES sets captured from CelesTrak (local only) stayed within 0.022 s and 0.004 degrees.
+
+On these passes, moving UT1 by 0.9 s changes a direction by up to 0.039 degrees, and raising the site by 10 km by up to 0.71 degrees. The second is over the 0.5 degree product bar, so the planets' assumed 0 m height cannot be inherited for low orbits.
+
+Reproduce with the wheels of `scripts/ephemeris/requirements.txt`: `python -I scripts/ephemeris/generate_satellite_reference.py public` (or `local`), then `flutter test test/features/catalog/data/services/satellite_observing_test.dart`.

@@ -154,6 +154,41 @@ final class SmallBodyOrbitInput extends OrbitInput {
   List<Object?> get props => <Object?>[...super.props, kind, elements, conditionCode, dataArcDays, photometry];
 }
 
+/// SGP4 mean elements of an artificial satellite, as the public element sets
+/// state them (TEME, WGS72). They mean nothing to another propagator.
+final class SatelliteMeanElements extends Equatable {
+  const SatelliteMeanElements({
+    required this.meanMotionRevolutionsPerDay,
+    required this.eccentricity,
+    required this.inclinationDegrees,
+    required this.ascendingNodeDegrees,
+    required this.argumentOfPericenterDegrees,
+    required this.meanAnomalyDegrees,
+    required this.bstar,
+  });
+
+  final double meanMotionRevolutionsPerDay;
+  final double eccentricity;
+  final double inclinationDegrees;
+  final double ascendingNodeDegrees;
+  final double argumentOfPericenterDegrees;
+  final double meanAnomalyDegrees;
+
+  /// The SGP4 drag term, per Earth radius.
+  final double bstar;
+
+  @override
+  List<Object?> get props => <Object?>[
+        meanMotionRevolutionsPerDay,
+        eccentricity,
+        inclinationDegrees,
+        ascendingNodeDegrees,
+        argumentOfPericenterDegrees,
+        meanAnomalyDegrees,
+        bstar,
+      ];
+}
+
 /// An artificial satellite's element set.
 final class SatelliteOrbitInput extends OrbitInput {
   const SatelliteOrbitInput({
@@ -163,10 +198,17 @@ final class SatelliteOrbitInput extends OrbitInput {
     required super.schemaVersion,
     required super.epoch,
     required super.fetchedAt,
+    required this.elements,
   });
+
+  /// The elements at [epoch].
+  final SatelliteMeanElements elements;
 
   @override
   OrbitTimeScale get epochScale => OrbitTimeScale.utc;
+
+  @override
+  List<Object?> get props => <Object?>[...super.props, elements];
 }
 
 /// What is asked: one object, one observer and an instant or an interval.
@@ -204,7 +246,8 @@ final class CatalogueObservationRequest extends Equatable {
   List<Object?> get props => <Object?>[objectId, site, instant, until, orbit];
 }
 
-/// One geometric pass above the horizon. It says nothing about visibility.
+/// One geometric pass above the horizon, as far as it lies inside the asked
+/// interval. It says nothing about visibility.
 final class GeometricPass extends Equatable {
   const GeometricPass({
     required this.riseUtc,
@@ -216,13 +259,18 @@ final class GeometricPass extends Equatable {
     required this.setAzimuthDegrees,
   });
 
-  final DateTime riseUtc;
-  final double riseAzimuthDegrees;
+  /// Null when the object was already above the horizon at the start.
+  final DateTime? riseUtc;
+  final double? riseAzimuthDegrees;
+
+  /// The highest point inside the interval.
   final DateTime peakUtc;
   final double peakAltitudeDegrees;
   final double peakAzimuthDegrees;
-  final DateTime setUtc;
-  final double setAzimuthDegrees;
+
+  /// Null when the object is still above the horizon at the end.
+  final DateTime? setUtc;
+  final double? setAzimuthDegrees;
 
   @override
   List<Object?> get props => <Object?>[
@@ -273,6 +321,13 @@ enum CatalogueUnsupportedCause {
   /// The orbit meets a case two-body motion cannot follow: a close approach
   /// to the Earth or Jupiter, or a passage very close to the Sun.
   orbitOutsideModel,
+
+  /// The element set says the satellite has decayed by the asked time.
+  orbitDecayed,
+
+  /// No element-age limit is measured for this kind of orbit, so nothing from
+  /// it can be offered.
+  orbitAgeUnqualified,
 }
 
 /// The typed answer of one operation. [computation] is null unless it was

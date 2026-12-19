@@ -40,6 +40,16 @@ import '../../../../../scripts/ephemeris/validate_phase11_topocentric.dart' show
 /// Permanent IDs from docs/data/natural-satellite-directory.json.
 const String kIoId = '0NH6Y97EFK3NJ';
 
+const SatelliteMeanElements _anySatelliteElements = SatelliteMeanElements(
+  meanMotionRevolutionsPerDay: 15.5,
+  eccentricity: 0.001,
+  inclinationDegrees: 51.6,
+  ascendingNodeDegrees: 1,
+  argumentOfPericenterDegrees: 1,
+  meanAnomalyDegrees: 1,
+  bstar: 0,
+);
+
 const ConicElements _anyElements = ConicElements(
   perihelionDistanceAu: 2,
   eccentricity: 0.1,
@@ -311,7 +321,8 @@ void main() {
               solutionId: 's-2',
               schemaVersion: 1,
               epoch: DateTime.utc(2026),
-              fetchedAt: DateTime.utc(2026, 10)),
+              fetchedAt: DateTime.utc(2026, 10),
+              elements: _anySatelliteElements),
         ),
       ];
       expect(cases.map(((ObjectFamily, OrbitInput) c) => c.$2.epochScale),
@@ -353,7 +364,8 @@ void main() {
           solutionId: 's-4',
           schemaVersion: 1,
           epoch: DateTime.utc(2026),
-          fetchedAt: DateTime.utc(2026));
+          fetchedAt: DateTime.utc(2026),
+          elements: _anySatelliteElements);
       expect(() => _request(id, orbit: other), throwsArgumentError);
       expect(() => _request(id, until: _instant), throwsArgumentError);
     });

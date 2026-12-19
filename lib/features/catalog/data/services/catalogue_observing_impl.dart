@@ -14,33 +14,38 @@ import '../../domain/identity/object_id.dart';
 import '../../domain/repositories/i_catalog_lookup.dart';
 import '../../domain/services/i_catalogue_observing.dart';
 import '../legacy/legacy_id_table.dart';
+import 'satellite_observing.dart';
 import 'small_body_observing.dart';
 
-/// [ICatalogueObserving] over the existing planetary operations and the
-/// comet and asteroid adapter.
+/// [ICatalogueObserving] over the existing planetary operations, the comet and
+/// asteroid adapter and the artificial satellite adapter.
 ///
 /// Only an identity the ID ledger binds to a named `CelestialBody` (the Sun,
 /// the Moon, the planets and Pluto) reaches the planetary engine, so a moon of
 /// another planet can never be computed as its parent. Every other object is
-/// looked up: a small body goes to [SmallBodyObserving] with its own orbit
-/// solution, and the rest answer with a typed unsupported outcome.
+/// looked up: a small body goes to [SmallBodyObserving] and an artificial
+/// satellite to [SatelliteObserving], each with its own orbit solution, and
+/// the rest answer with a typed unsupported outcome.
 final class CatalogueObservingImpl implements ICatalogueObserving {
   CatalogueObservingImpl({
     required ICatalogLookup lookup,
     required IQualifiedObservingEphemeris events,
     required IQualifiedAstroEngine positions,
     SmallBodyObserving? smallBodies,
+    SatelliteObserving? satellites,
     LegacyIdTable? table,
   })  : _lookup = lookup,
         _events = events,
         _positions = positions,
         _smallBodies = smallBodies,
+        _satellites = satellites,
         _table = table ?? LegacyIdTable.genesis;
 
   final ICatalogLookup _lookup;
   final IQualifiedObservingEphemeris _events;
   final IQualifiedAstroEngine _positions;
   final SmallBodyObserving? _smallBodies;
+  final SatelliteObserving? _satellites;
   final LegacyIdTable _table;
 
   static const Provenance _ledgerIdentity = Provenance(provider: 'astr-id-ledger', schemaVersion: 1);
@@ -52,6 +57,8 @@ final class CatalogueObservingImpl implements ICatalogueObserving {
   @override
   Future<CatalogueObservation<CelestialPosition>> position(CatalogueObservationRequest request) =>
       _dispatch(request, smallBody: (SmallBodyObserving model, SmallBodyOrbitInput orbit, CatalogResolved found) {
+        return model.position(request, orbit, name: found.object.displayName, identity: found.provenance);
+      }, satellite: (SatelliteObserving model, SatelliteOrbitInput orbit, CatalogResolved found) {
         return model.position(request, orbit, name: found.object.displayName, identity: found.provenance);
       }, (CelestialBody body) async {
         final Either<Failure, CelestialPosition> result =
@@ -67,6 +74,13 @@ final class CatalogueObservingImpl implements ICatalogueObserving {
   Future<CatalogueObservation<DailyAstronomyEvents>> dailyEvents(CatalogueObservationRequest request) =>
       _dispatch(request, smallBody: (SmallBodyObserving model, SmallBodyOrbitInput orbit, CatalogResolved found) {
         return model.dailyEvents(request, orbit, identity: found.provenance);
+      }, satellite: (_, __, CatalogResolved found) async {
+        return CatalogueObservationUnsupported<DailyAstronomyEvents>(
+          request,
+          cause: CatalogueUnsupportedCause.operationNotOffered,
+          detail: 'A satellite has passes, not daily rise and set.',
+          identity: found.provenance,
+        );
       }, (CelestialBody body) async {
         final AstronomyOutcome<DailyAstronomyEvents> outcome =
             await _events.dailyEvents(body: body, instant: request.instant, site: request.site);
@@ -99,6 +113,13 @@ final class CatalogueObservingImpl implements ICatalogueObserving {
         ),
         smallBody: (SmallBodyObserving model, SmallBodyOrbitInput orbit, CatalogResolved found) =>
             model.estimatedMagnitude(request, orbit, identity: found.provenance),
+        satellite: (_, __, CatalogResolved found) async => CatalogueObservationUnsupported<EstimatedMagnitude>(
+          request,
+          cause: CatalogueUnsupportedCause.operationNotOffered,
+          reason: CapabilityAbsenceReason.noPhotometry,
+          detail: 'No brightness value is held for this satellite.',
+          identity: found.provenance,
+        ),
       );
 
   /// Passes apply to artificial satellites only, so no planetary body has one.
@@ -117,6 +138,8 @@ final class CatalogueObservingImpl implements ICatalogueObserving {
       (_) async => notOffered(_ledgerIdentity),
       unmodelled: notOffered,
       smallBody: (_, __, CatalogResolved found) async => notOffered(found.provenance),
+      satellite: (SatelliteObserving model, SatelliteOrbitInput orbit, CatalogResolved found) =>
+          model.geometricPasses(request, orbit, identity: found.provenance),
     );
   }
 
@@ -127,6 +150,7 @@ final class CatalogueObservingImpl implements ICatalogueObserving {
     Future<CatalogueObservation<T>> Function(CelestialBody) planet, {
     CatalogueObservation<T> Function(Provenance)? unmodelled,
     Future<CatalogueObservation<T>> Function(SmallBodyObserving, SmallBodyOrbitInput, CatalogResolved)? smallBody,
+    Future<CatalogueObservation<T>> Function(SatelliteObserving, SatelliteOrbitInput, CatalogResolved)? satellite,
   }) async {
     final CelestialBody? body = _bodyFor(request.objectId);
     if (body != null && request.orbit == null) return planet(body);
@@ -145,6 +169,20 @@ final class CatalogueObservingImpl implements ICatalogueObserving {
             : CatalogueUnsupportedCause.orbitSolutionRejected,
         reason: CapabilityAbsenceReason.noOrbitSolution,
         detail: 'No comet or asteroid orbit is held for this object.',
+        identity: found.provenance,
+      );
+    }
+    final SatelliteObserving? satellites = _satellites;
+    if (family == ObjectFamily.artificialSatellite && satellites != null && satellite != null) {
+      final OrbitInput? orbit = request.orbit;
+      if (orbit is SatelliteOrbitInput) return satellite(satellites, orbit, found);
+      return CatalogueObservationUnsupported<T>(
+        request,
+        cause: orbit == null
+            ? CatalogueUnsupportedCause.orbitSolutionMissing
+            : CatalogueUnsupportedCause.orbitSolutionRejected,
+        reason: CapabilityAbsenceReason.noOrbitSolution,
+        detail: 'No element set is held for this satellite.',
         identity: found.provenance,
       );
     }

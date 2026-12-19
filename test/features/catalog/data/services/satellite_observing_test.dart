@@ -1,0 +1,450 @@
+// Artificial satellite observing (Phase 16, D-06, D-07, D-08, D-10).
+// Thresholds were predeclared in docs/satellite-qualification.md before any
+// comparison.
+//
+// Public evidence: the published Vallado SGP4 verification cases, and a
+// separate CSPICE and ERFA chain for states, directions and passes (committed
+// fixtures). Real CelesTrak elements are compared from a local, git-ignored
+// dataset; that group is skipped where
+// scripts/ephemeris/generate_satellite_reference.py has not built it.
+//
+// No element-age limit is measured, so every computed case here runs inside a
+// test-only age window.
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/engine/ephemeris/sgp4_propagator.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
+import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
+import 'package:astr/features/astronomy/domain/repositories/i_astro_engine.dart';
+import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
+import 'package:astr/features/catalog/data/services/catalogue_observing_impl.dart';
+import 'package:astr/features/catalog/data/services/satellite_observing.dart';
+import 'package:astr/features/catalog/domain/identity/capability.dart';
+import 'package:astr/features/catalog/domain/identity/catalog_lookup.dart';
+import 'package:astr/features/catalog/domain/identity/catalog_object.dart';
+import 'package:astr/features/catalog/domain/identity/object_id.dart';
+import 'package:astr/features/catalog/domain/repositories/i_catalog_lookup.dart';
+import 'package:astr/features/catalog/domain/services/i_catalogue_observing.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const String _referencePath = 'test/fixtures/ephemeris/satellite_pass_reference.json';
+const String _localPath = 'data/reference-cache/celestrak-gp/pass-dataset.json';
+const String _elementPath = 'test/fixtures/ephemeris/sgp4/SGP4-VER.TLE';
+const String _outputPath = 'test/fixtures/ephemeris/sgp4/tforverf.out';
+
+// Predeclared thresholds.
+const double _publishedPositionKm = 1e-4;
+const double _publishedVelocity = 1e-7;
+const double _referencePositionKm = 0.01;
+const double _referenceVelocity = 1e-5;
+const double _directionDegrees = 0.01;
+const double _rangeKm = 0.1;
+const Duration _passTime = Duration(seconds: 1);
+const double _peakAltitudeDegrees = 0.01;
+const double _peakDirectionDegrees = 0.05;
+const double _azimuthDegrees = 0.1;
+
+const Map<SatelliteOrbitClass, Duration> _testAge = <SatelliteOrbitClass, Duration>{
+  SatelliteOrbitClass.nearEarth: Duration(days: 30),
+  SatelliteOrbitClass.deepSpace: Duration(days: 30),
+  SatelliteOrbitClass.synchronousResonance: Duration(days: 30),
+  SatelliteOrbitClass.halfDayResonance: Duration(days: 30),
+};
+
+final ObjectId _id = ObjectId.parse('1FXT000000001');
+const Provenance _identity = Provenance(provider: 'fixture', schemaVersion: 1);
+
+Map<String, dynamic> _json(String path) => jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
+
+SatelliteOrbitInput _orbit(
+  Map<String, dynamic> el, {
+  String source = 'celestrak-gp',
+  int schemaVersion = 1,
+  double? eccentricity,
+}) =>
+    SatelliteOrbitInput(
+      objectId: _id,
+      source: source,
+      solutionId: 'case',
+      schemaVersion: schemaVersion,
+      epoch: DateTime.parse(el['epochUtc'] as String),
+      fetchedAt: DateTime.utc(2026, 12, 19),
+      elements: SatelliteMeanElements(
+        meanMotionRevolutionsPerDay: (el['meanMotion'] as num).toDouble(),
+        eccentricity: eccentricity ?? (el['eccentricity'] as num).toDouble(),
+        inclinationDegrees: (el['inclination'] as num).toDouble(),
+        ascendingNodeDegrees: (el['ascendingNode'] as num).toDouble(),
+        argumentOfPericenterDegrees: (el['argumentOfPericenter'] as num).toDouble(),
+        meanAnomalyDegrees: (el['meanAnomaly'] as num).toDouble(),
+        bstar: (el['bstar'] as num).toDouble(),
+      ),
+    );
+
+Sgp4Propagator _propagator(SatelliteOrbitInput orbit) => Sgp4Propagator(
+      epochUtc: orbit.epoch,
+      meanMotionRevolutionsPerDay: orbit.elements.meanMotionRevolutionsPerDay,
+      eccentricity: orbit.elements.eccentricity,
+      inclinationDegrees: orbit.elements.inclinationDegrees,
+      ascendingNodeDegrees: orbit.elements.ascendingNodeDegrees,
+      argumentOfPericenterDegrees: orbit.elements.argumentOfPericenterDegrees,
+      meanAnomalyDegrees: orbit.elements.meanAnomalyDegrees,
+      bstar: orbit.elements.bstar,
+    );
+
+AstronomyObserverSite _site(Map<String, dynamic> m, {String zone = 'UTC'}) => AstronomyObserverSite(
+      latitudeDegrees: (m['latitude'] as num).toDouble(),
+      longitudeDegrees: (m['longitude'] as num).toDouble(),
+      timeZoneId: zone,
+      verifiedHeight:
+          VerifiedEllipsoidalHeight(metres: (m['heightMetres'] as num).toDouble(), source: 'reference site'),
+    );
+
+CatalogueObservationRequest _request(
+  AstronomyObserverSite site,
+  DateTime instant, {
+  DateTime? until,
+  SatelliteOrbitInput? orbit,
+}) =>
+    CatalogueObservationRequest(objectId: _id, site: site, instant: instant, until: until, orbit: orbit);
+
+/// Angle between two horizontal directions, degrees.
+double _separation(double altitude1, double azimuth1, double altitude2, double azimuth2) {
+  List<double> unit(double altitude, double azimuth) {
+    final double a = altitude * math.pi / 180;
+    final double z = azimuth * math.pi / 180;
+    return <double>[math.cos(a) * math.cos(z), math.cos(a) * math.sin(z), math.sin(a)];
+  }
+
+  final List<double> u = unit(altitude1, azimuth1);
+  final List<double> v = unit(altitude2, azimuth2);
+  final List<double> cross = <double>[
+    u[1] * v[2] - u[2] * v[1],
+    u[2] * v[0] - u[0] * v[2],
+    u[0] * v[1] - u[1] * v[0],
+  ];
+  final double dot = u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  return math.atan2(math.sqrt(cross.fold<double>(0, (double s, double c) => s + c * c)), dot) * 180 / math.pi;
+}
+
+double _azimuthGap(double a, double b) => ((a - b + 540) % 360 - 180).abs();
+
+double _distance(List<double> a, List<dynamic> b) => math.sqrt(<int>[0, 1, 2]
+    .fold<double>(0, (double s, int i) => s + math.pow(a[i] - (b[i] as num).toDouble(), 2)));
+
+/// The largest differences seen, printed for the qualification record.
+final Map<String, double> _measured = <String, double>{};
+
+void _within(String key, double value, double limit, String where) {
+  _measured[key] = math.max(_measured[key] ?? 0, value);
+  expect(value, lessThanOrEqualTo(limit), reason: '$key at $where');
+}
+
+Future<void> _compare(Map<String, dynamic> reference, String group) async {
+  final String name = '$group ${reference['name']}';
+  final SatelliteObserving sut = SatelliteObserving.withElementAge(_testAge);
+  final SatelliteOrbitInput orbit = _orbit(reference['elements'] as Map<String, dynamic>);
+  final AstronomyObserverSite site = _site(reference['site'] as Map<String, dynamic>);
+  final Sgp4Propagator propagator = _propagator(orbit);
+
+  for (final Map<String, dynamic> sample in (reference['samples'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+    final DateTime at = DateTime.parse(sample['utc'] as String);
+    final Sgp4State state =
+        propagator.propagate(at.difference(orbit.epoch).inMicroseconds / Duration.microsecondsPerMinute);
+    _within('$group state km', _distance(state.positionKm, sample['position'] as List<dynamic>),
+        _referencePositionKm, '$name $at');
+    _within('$group velocity km/s', _distance(state.velocityKmPerSecond, sample['velocity'] as List<dynamic>),
+        _referenceVelocity, '$name $at');
+    final CatalogueObservation<CelestialPosition> answer =
+        await sut.position(_request(site, at), orbit, name: 'x', identity: _identity);
+    final CelestialPosition seen = answer.computation!;
+    _within(
+        '$group direction degrees',
+        _separation(seen.altitude, seen.azimuth, (sample['altitude'] as num).toDouble(),
+            (sample['azimuth'] as num).toDouble()),
+        _directionDegrees,
+        '$name $at');
+    _within('$group range km', (seen.distance * 149597870.7 - (sample['rangeKm'] as num).toDouble()).abs(),
+        _rangeKm, '$name $at');
+    expect(seen.magnitude.isNaN, isTrue);
+  }
+
+  final CatalogueObservation<List<GeometricPass>> answer = await sut.geometricPasses(
+      _request(site, DateTime.parse(reference['start'] as String),
+          until: DateTime.parse(reference['end'] as String)),
+      orbit,
+      identity: _identity);
+  final List<GeometricPass> passes = answer.computation!;
+  final List<Map<String, dynamic>> expected = (reference['passes'] as List<dynamic>).cast<Map<String, dynamic>>();
+  expect(passes, hasLength(expected.length), reason: name);
+  for (int i = 0; i < passes.length; i++) {
+    final GeometricPass pass = passes[i];
+    final Map<String, dynamic> want = expected[i];
+    final String where = '$name pass $i';
+    void time(DateTime? got, String key) {
+      if (want[key] == null) {
+        expect(got, isNull, reason: '$key $where');
+        return;
+      }
+      _within('$group $key seconds', got!.difference(DateTime.parse(want[key] as String)).inMicroseconds.abs() / 1e6,
+          _passTime.inMicroseconds / 1e6, where);
+    }
+
+    time(pass.riseUtc, 'rise');
+    time(pass.peakUtc, 'peak');
+    time(pass.setUtc, 'set');
+    _within('$group peak altitude degrees', (pass.peakAltitudeDegrees - (want['peakAltitude'] as num)).abs(),
+        _peakAltitudeDegrees, where);
+    _within(
+        '$group peak direction degrees',
+        _separation(pass.peakAltitudeDegrees, pass.peakAzimuthDegrees, (want['peakAltitude'] as num).toDouble(),
+            (want['peakAzimuth'] as num).toDouble()),
+        _peakDirectionDegrees,
+        where);
+    if (want['rise'] != null) {
+      _within('$group rise azimuth degrees',
+          _azimuthGap(pass.riseAzimuthDegrees!, (want['riseAzimuth'] as num).toDouble()), _azimuthDegrees, where);
+    } else {
+      expect(pass.riseAzimuthDegrees, isNull);
+    }
+    if (want['set'] != null) {
+      _within('$group set azimuth degrees',
+          _azimuthGap(pass.setAzimuthDegrees!, (want['setAzimuth'] as num).toDouble()), _azimuthDegrees, where);
+    } else {
+      expect(pass.setAzimuthDegrees, isNull);
+    }
+  }
+}
+
+/// One published element set: its two lines and the verification run times.
+typedef _Published = ({String number, SatelliteOrbitInput orbit, double start, double stop, double step});
+
+List<_Published> _publishedElements() {
+  final List<String> lines = File(_elementPath).readAsLinesSync();
+  return <_Published>[
+    for (int i = 0; i + 1 < lines.length; i++)
+      if (lines[i].startsWith('1 ') && lines[i + 1].startsWith('2 ')) _parse(lines[i], lines[i + 1]),
+  ];
+}
+
+_Published _parse(String first, String second) {
+  double field(String line, int from, int to) => double.parse(line.substring(from, to).trim());
+  final int twoDigit = int.parse(first.substring(18, 20));
+  final DateTime epoch = DateTime.utc(twoDigit < 57 ? 2000 + twoDigit : 1900 + twoDigit)
+      .add(Duration(microseconds: ((field(first, 20, 32) - 1) * Duration.microsecondsPerDay).round()));
+  final String drag = first.substring(53, 61);
+  final List<String> run = second.substring(69).trim().split(RegExp(r'\s+'));
+  return (
+    number: int.parse(first.substring(2, 7)).toString(),
+    orbit: _orbit(<String, dynamic>{
+      'epochUtc': epoch.toIso8601String(),
+      'meanMotion': field(second, 52, 63),
+      'eccentricity': double.parse('0.${second.substring(26, 33).trim()}'),
+      'inclination': field(second, 8, 16),
+      'ascendingNode': field(second, 17, 25),
+      'argumentOfPericenter': field(second, 34, 42),
+      'meanAnomaly': field(second, 43, 51),
+      'bstar': double.parse('${drag[0].trim()}0.${drag.substring(1, 6).trim()}') *
+          math.pow(10, int.parse(drag.substring(6, 8))),
+    }),
+    start: double.parse(run[0]),
+    stop: double.parse(run[1]),
+    step: double.parse(run[2]),
+  );
+}
+
+/// The published output, one block of `[minutes, x, y, z, vx, vy, vz]` rows
+/// for each element set, in file order.
+List<(String, List<List<double>>)> _publishedOutput() {
+  final List<(String, List<List<double>>)> blocks = <(String, List<List<double>>)>[];
+  for (final String line in File(_outputPath).readAsLinesSync()) {
+    final List<String> parts = line.trim().split(RegExp(r'\s+'));
+    if (parts.length == 2 && parts[1] == 'xx') {
+      blocks.add((parts[0], <List<double>>[]));
+    } else if (parts.length >= 7) {
+      blocks.last.$2.add(<double>[for (int i = 0; i < 7; i++) double.parse(parts[i])]);
+    }
+  }
+  return blocks;
+}
+
+/// Every published line of one case, and a refusal where the run stopped.
+void _verifyPublished(_Published published, List<List<double>> rows) {
+  final Sgp4Propagator propagator = _propagator(published.orbit);
+  for (final List<double> row in rows) {
+    final Sgp4State state = propagator.propagate(row[0]);
+    final String where = '${published.number} at ${row[0]}';
+    _within('published position km', _distance(state.positionKm, row.sublist(1, 4)), _publishedPositionKm, where);
+    _within('published velocity km/s', _distance(state.velocityKmPerSecond, row.sublist(4)), _publishedVelocity,
+        where);
+  }
+  final double last = rows.last[0];
+  if (rows.length > 1 && last >= published.stop - 1e-6) return;
+  final double next =
+      last == 0 && published.start != 0 ? published.start : math.min(last + published.step, published.stop);
+  expect(() => propagator.propagate(next), throwsA(isA<Sgp4Exception>()),
+      reason: '${published.number} should stop at $next');
+}
+
+void main() {
+  final Map<String, dynamic> reference = _json(_referencePath);
+  final List<Map<String, dynamic>> cases = (reference['cases'] as List<dynamic>).cast<Map<String, dynamic>>();
+  Map<String, dynamic> named(String name) => cases.firstWhere((Map<String, dynamic> c) => c['name'] == name);
+
+  tearDownAll(() {
+    // ignore: avoid_print
+    print(const JsonEncoder.withIndent('  ').convert(_measured));
+  });
+
+  group('published Vallado cases', () {
+    final List<_Published> elements = _publishedElements();
+    final List<(String, List<List<double>>)> output = _publishedOutput();
+
+    test('the two published files pair up', () {
+      expect(elements, hasLength(output.length));
+      for (int i = 0; i < elements.length; i++) {
+        expect(output[i].$1, elements[i].number);
+      }
+    });
+
+    test('near-Earth cases match every published line', () {
+      int verified = 0;
+      for (int i = 0; i < elements.length; i++) {
+        final _Published published = elements[i];
+        if (published.orbit.elements.meanMotionRevolutionsPerDay < 6.5) continue;
+        _verifyPublished(published, output[i].$2);
+        verified++;
+      }
+      expect(verified, 9);
+    });
+  });
+
+  group('near-Earth passes against the separate chain', () {
+    for (final String name in <String>[
+      'near-earth-06251',
+      'near-earth-06251-clipped',
+      'sun-synchronous-28057',
+      'zenith',
+      'north-wrap',
+      'grazing',
+      'short',
+      'longitude-east',
+      'longitude-west',
+    ]) {
+      test(name, () => _compare(named(name), 'reference'));
+    }
+
+    test('the cases are what their names say', () {
+      List<Map<String, dynamic>> passes(String name) =>
+          (named(name)['passes'] as List<dynamic>).cast<Map<String, dynamic>>();
+      double peak(String name) => (passes(name).single['peakAltitude'] as num).toDouble();
+      expect(peak('zenith'), greaterThan(89));
+      expect(peak('grazing'), inInclusiveRange(0.001, 0.1));
+      expect(peak('short'), inInclusiveRange(0.5, 1.5));
+      expect(_azimuthGap((passes('north-wrap').single['peakAzimuth'] as num).toDouble(), 0), lessThan(5));
+      expect(passes('near-earth-06251-clipped').first['rise'], isNull);
+      expect(passes('near-earth-06251-clipped').last['set'], isNull);
+    });
+  });
+
+  group(
+    'real element sets against the separate chain (local only)',
+    () {
+      late final List<Map<String, dynamic>> real =
+          (_json(_localPath)['cases'] as List<dynamic>).cast<Map<String, dynamic>>();
+
+      test('near-Earth sets', () async {
+        final List<Map<String, dynamic>> near = real
+            .where((Map<String, dynamic> c) => ((c['elements'] as Map<String, dynamic>)['meanMotion'] as num) > 6.5)
+            .toList();
+        expect(near, isNotEmpty);
+        for (final Map<String, dynamic> one in near) {
+          await _compare(one, 'local');
+        }
+      });
+    },
+    skip: File(_localPath).existsSync() ? false : 'The local CelesTrak dataset is not built here.',
+  );
+
+  group('the service', () {
+    final Map<String, dynamic> near = named('near-earth-06251');
+    final AstronomyObserverSite site = _site(near['site'] as Map<String, dynamic>);
+    final SatelliteOrbitInput orbit = _orbit(near['elements'] as Map<String, dynamic>);
+    final DateTime from = DateTime.parse(near['start'] as String);
+    final DateTime to = DateTime.parse(near['end'] as String);
+
+    test('the catalogue contract gives a satellite identity its passes and nothing else', () async {
+      final CatalogueObservingImpl sut = _contract(SatelliteObserving.withElementAge(_testAge));
+      final CatalogueObservationRequest request = _request(site, from, until: to, orbit: orbit);
+      final CatalogueObservation<List<GeometricPass>> passes = await sut.geometricPasses(request);
+      expect(passes.computation, hasLength((near['passes'] as List<dynamic>).length));
+      expect((await sut.position(request)).computation!.name, 'Synthetic satellite');
+      expect(await sut.dailyEvents(request), _refused(CatalogueUnsupportedCause.operationNotOffered));
+      expect(await sut.estimatedMagnitude(request), _refused(CatalogueUnsupportedCause.operationNotOffered));
+      expect(await sut.geometricPasses(_request(site, from, until: to)),
+          _refused(CatalogueUnsupportedCause.orbitSolutionMissing));
+    });
+
+    test('the civil time zone does not change the calculation', () async {
+      final SatelliteObserving sut = SatelliteObserving.withElementAge(_testAge);
+      Future<List<GeometricPass>?> passes(String zone) async => (await sut.geometricPasses(
+              _request(_site(near['site'] as Map<String, dynamic>, zone: zone), from, until: to), orbit,
+              identity: _identity))
+          .computation;
+      expect(await passes('Pacific/Kiritimati'), await passes('UTC'));
+    });
+
+    test('the product has no element-age limit, so it computes nothing', () async {
+      expect(SatelliteObserving.qualifiedElementAge, isEmpty);
+      final CatalogueObservingImpl sut = _contract(SatelliteObserving());
+      final CatalogueObservationRequest request = _request(site, from, until: to, orbit: orbit);
+      expect(await sut.position(request), _refused(CatalogueUnsupportedCause.orbitAgeUnqualified));
+      expect(await sut.geometricPasses(request), _refused(CatalogueUnsupportedCause.orbitAgeUnqualified));
+    });
+  });
+}
+
+/// An unsupported answer with this cause and no computation.
+Matcher _refused(CatalogueUnsupportedCause cause) => predicate<CatalogueObservation<Object?>>(
+    (CatalogueObservation<Object?> answer) =>
+        answer is CatalogueObservationUnsupported<Object?> && answer.cause == cause && answer.computation == null,
+    'unsupported: ${cause.name}');
+
+CatalogueObservingImpl _contract(SatelliteObserving satellites) => CatalogueObservingImpl(
+      lookup: _OneSatellite(),
+      events: _UnusedEvents(),
+      positions: _UnusedPositions(),
+      satellites: satellites,
+    );
+
+class _OneSatellite implements ICatalogLookup {
+  @override
+  Future<CatalogLookup> resolveId(ObjectId id) async => CatalogResolved(
+        object: CatalogObject(
+          id: id,
+          family: ObjectFamily.artificialSatellite,
+          displayName: 'Synthetic satellite',
+          recordVersion: 1,
+          capabilities: ObjectCapabilities(<ObjectCapability, CapabilityStatus>{
+            for (final ObjectCapability capability in ObjectCapability.values)
+              capability: const CapabilityUnsupported(reason: CapabilityAbsenceReason.notModelledYet),
+          }),
+        ),
+        provenance: _identity,
+      );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw StateError('unexpected ${invocation.memberName}');
+}
+
+class _UnusedEvents implements IQualifiedObservingEphemeris {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw StateError('planetary events must not be asked');
+}
+
+class _UnusedPositions implements IQualifiedAstroEngine {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw StateError('planetary positions must not be asked');
+}

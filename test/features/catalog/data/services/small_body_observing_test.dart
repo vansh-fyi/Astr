@@ -481,7 +481,20 @@ void main() {
           await sut.position(request(
               at,
               SatelliteOrbitInput(
-                  objectId: _id, source: 'celestrak', solutionId: 's', schemaVersion: 1, epoch: at, fetchedAt: at))),
+                  objectId: _id,
+                  source: 'celestrak',
+                  solutionId: 's',
+                  schemaVersion: 1,
+                  epoch: at,
+                  fetchedAt: at,
+                  elements: const SatelliteMeanElements(
+                      meanMotionRevolutionsPerDay: 15.5,
+                      eccentricity: 0.001,
+                      inclinationDegrees: 51.6,
+                      ascendingNodeDegrees: 1,
+                      argumentOfPericenterDegrees: 1,
+                      meanAnomalyDegrees: 1,
+                      bstar: 0)))),
           refused(CatalogueUnsupportedCause.orbitSolutionRejected));
       expect(await sut.geometricPasses(request(at, _orbit(elliptic, epochJd: epochJd))),
           refused(CatalogueUnsupportedCause.operationNotOffered));
