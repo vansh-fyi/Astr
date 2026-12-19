@@ -1,0 +1,1051 @@
+{
+ "sources": {
+  "kernel": {
+   "sha256": "54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp"
+  },
+  "lsk": {
+   "sha256": "678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls"
+  },
+  "pck": {
+   "sha256": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc"
+  },
+  "eop": {
+   "sha256": "652b02c0b3a5a283d393497f7f96e1fe4aa47ee6dcc035a089eb9e6b5df86643",
+   "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/earth_620120_260806.bpc"
+  }
+ },
+ "reference": {
+  "spiceypy": "8.2.0",
+  "toolkit": "CSPICE_N0067",
+  "method": "conics in ECLIPJ2000; SPK type 5 and azlcpo ELLIPSOID, CN+S, ITRF93; -34 arcmin crossings bisected to 0.01 s",
+  "python": "3.14.6",
+  "host": "macOS-27.2.1-arm64-arm-64bit-Mach-O"
+ },
+ "muSunKm3PerSecond2": 132712440041.27942,
+ "tolerance": {
+  "stateRelative": 1e-08,
+  "separationArcsec": 60.0,
+  "eventSeconds": 30.0
+ },
+ "orbits": [
+  {
+   "name": "elliptic",
+   "q": 1.3,
+   "e": 0.2,
+   "i": 12.0,
+   "om": 80.0,
+   "w": 73.0,
+   "tp": 2461000.5
+  },
+  {
+   "name": "eccentric",
+   "q": 0.6,
+   "e": 0.97,
+   "i": 55.0,
+   "om": 210.0,
+   "w": 135.0,
+   "tp": 2461000.5
+  },
+  {
+   "name": "near-parabolic-below",
+   "q": 0.9,
+   "e": 0.999999,
+   "i": 100.0,
+   "om": 20.0,
+   "w": 300.0,
+   "tp": 2461000.5
+  },
+  {
+   "name": "parabolic",
+   "q": 0.9,
+   "e": 1.0,
+   "i": 100.0,
+   "om": 20.0,
+   "w": 300.0,
+   "tp": 2461000.5
+  },
+  {
+   "name": "near-parabolic-above",
+   "q": 0.9,
+   "e": 1.000001,
+   "i": 100.0,
+   "om": 20.0,
+   "w": 300.0,
+   "tp": 2461000.5
+  },
+  {
+   "name": "hyperbolic",
+   "q": 1.5,
+   "e": 3.0,
+   "i": 165.0,
+   "om": 322.0,
+   "w": 128.0,
+   "tp": 2461000.5
+  }
+ ],
+ "states": [
+  {
+   "orbit": "elliptic",
+   "daysFromPerihelion": -400,
+   "positionKm": [
+    235579828.2555062,
+    -126582778.71665484,
+    -115143629.42228496
+   ],
+   "velocityKmPerSecond": [
+    11.001297903452484,
+    14.949906830933982,
+    4.596950480595302
+   ]
+  },
+  {
+   "orbit": "elliptic",
+   "daysFromPerihelion": -100,
+   "positionKm": [
+    17385208.97494758,
+    196476791.8506557,
+    89907315.80879048
+   ],
+   "velocityKmPerSecond": [
+    -25.39836338197224,
+    -4.355289250777361,
+    3.806655195400203
+   ]
+  },
+  {
+   "orbit": "elliptic",
+   "daysFromPerihelion": -30,
+   "positionKm": [
+    -126633387.35651307,
+    122363466.29574262,
+    87865497.27272883
+   ],
+   "velocityKmPerSecond": [
+    -19.724138562543274,
+    -19.749589186338827,
+    -4.86922875139543
+   ]
+  },
+  {
+   "orbit": "elliptic",
+   "daysFromPerihelion": -1,
+   "positionKm": [
+    -168159844.09938437,
+    67055831.62617813,
+    71050649.70927078
+   ],
+   "velocityKmPerSecond": [
+    -13.07444972294568,
+    -24.011399773675056,
+    -8.44868781771019
+   ]
+  },
+  {
+   "orbit": "elliptic",
+   "daysFromPerihelion": 0,
+   "positionKm": [
+    -169278126.89479008,
+    64976777.548768654,
+    70315914.74015749
+   ],
+   "velocityKmPerSecond": [
+    -12.811433780386734,
+    -24.11431254484558,
+    -8.558875944891753
+   ]
+  },
+  {
+   "orbit": "elliptic",
+   "daysFromPerihelion": 1,
+   "positionKm": [
+    -170373610.16138735,
+    62888971.95727536,
+    69571709.14567032
+   ],
+   "velocityKmPerSecond": [
+    -12.546692330080063,
+    -24.21397748022813,
+    -8.667911320007631
+   ]
+  },
+  {
+   "orbit": "elliptic",
+   "daysFromPerihelion": 30,
+   "positionKm": [
+    -191728357.9451705,
+    -161497.9495185688,
+    44377798.12404868
+   ],
+   "velocityKmPerSecond": [
+    -4.3883713409407745,
+    -25.636166227193545,
+    -11.239505409166576
+   ]
+  },
+  {
+   "orbit": "elliptic",
+   "daysFromPerihelion": 100,
+   "positionKm": [
+    -161909998.36170995,
+    -141001490.56673467,
+    -29873612.962616257
+   ],
+   "velocityKmPerSecond": [
+    12.950206875293107,
+    -19.07524489199462,
+    -12.122838154279581
+   ]
+  },
+  {
+   "orbit": "elliptic",
+   "daysFromPerihelion": 400,
+   "positionKm": [
+    267490521.30983087,
+    -66518898.35592058,
+    -93825198.72597933
+   ],
+   "velocityKmPerSecond": [
+    5.920065930131961,
+    16.900318769325413,
+    6.707627629291732
+   ]
+  },
+  {
+   "orbit": "elliptic",
+   "daysFromPerihelion": 5000,
+   "positionKm": [
+    277950198.85563326,
+    24181413.882677708,
+    -52885326.74872826
+   ],
+   "velocityKmPerSecond": [
+    -2.053382934750543,
+    17.50247943408709,
+    8.844289413149031
+   ]
+  },
+  {
+   "orbit": "eccentric",
+   "daysFromPerihelion": -400,
+   "positionKm": [
+    -704915918.5854964,
+    -271148730.1385232,
+    -215353735.24928373
+   ],
+   "velocityKmPerSecond": [
+    15.355235137680445,
+    0.35082256070361684,
+    7.595989302414524
+   ]
+  },
+  {
+   "orbit": "eccentric",
+   "daysFromPerihelion": -100,
+   "positionKm": [
+    -199605163.25795296,
+    -204950485.53514576,
+    6038313.74054803
+   ],
+   "velocityKmPerSecond": [
+    26.991357404252813,
+    8.094177915852674,
+    9.442362206937384
+   ]
+  },
+  {
+   "orbit": "eccentric",
+   "daysFromPerihelion": -30,
+   "positionKm": [
+    -10409664.398372298,
+    -117120126.3494437,
+    55965819.84442995
+   ],
+   "velocityKmPerSecond": [
+    35.78064575539983,
+    26.358357033915908,
+    4.34532355237147
+   ]
+  },
+  {
+   "orbit": "eccentric",
+   "daysFromPerihelion": -1,
+   "positionKm": [
+    71208390.02409032,
+    -24565093.0111426,
+    48920901.419174016
+   ],
+   "velocityKmPerSecond": [
+    23.249073246492397,
+    46.976717955102444,
+    -12.784461402087754
+   ]
+  },
+  {
+   "orbit": "eccentric",
+   "daysFromPerihelion": 0,
+   "positionKm": [
+    73167929.26371357,
+    -20490422.71738071,
+    47783103.23319179
+   ],
+   "velocityKmPerSecond": [
+    22.10507719278022,
+    47.33371245971216,
+    -13.550709424791943
+   ]
+  },
+  {
+   "orbit": "eccentric",
+   "daysFromPerihelion": 1,
+   "positionKm": [
+    75027275.7888062,
+    -16387693.804294847,
+    46579873.11726694
+   ],
+   "velocityKmPerSecond": [
+    20.93083157781788,
+    47.62593342737555,
+    -14.298414059877363
+   ]
+  },
+  {
+   "orbit": "eccentric",
+   "daysFromPerihelion": 30,
+   "positionKm": [
+    88737705.15803035,
+    95184632.45286328,
+    -4812850.294305578
+   ],
+   "velocityKmPerSecond": [
+    -5.732466785698974,
+    37.983959027044406,
+    -22.765261126511597
+   ]
+  },
+  {
+   "orbit": "eccentric",
+   "daysFromPerihelion": 100,
+   "positionKm": [
+    15852371.484927336,
+    256409812.2759316,
+    -126040050.93652081
+   ],
+   "velocityKmPerSecond": [
+    -14.06220349489906,
+    19.591084078735385,
+    -17.36810732902578
+   ]
+  },
+  {
+   "orbit": "eccentric",
+   "daysFromPerihelion": 400,
+   "positionKm": [
+    -317894070.5009337,
+    557583090.750315,
+    -452603329.93302274
+   ],
+   "velocityKmPerSecond": [
+    -11.513576919248408,
+    7.8753394152945315,
+    -9.950977424525181
+   ]
+  },
+  {
+   "orbit": "near-parabolic-below",
+   "daysFromPerihelion": -400,
+   "positionKm": [
+    -711872745.3754114,
+    -320927672.3992742,
+    19986064.5458439
+   ],
+   "velocityKmPerSecond": [
+    13.47197267961751,
+    10.5025629936972,
+    -6.928145281012133
+   ]
+  },
+  {
+   "orbit": "near-parabolic-below",
+   "daysFromPerihelion": -100,
+   "positionKm": [
+    -242412902.77836692,
+    -7980923.167422965,
+    -143006156.69112134
+   ],
+   "velocityKmPerSecond": [
+    27.18843978617431,
+    13.90168727595247,
+    -3.195340664183022
+   ]
+  },
+  {
+   "orbit": "near-parabolic-below",
+   "daysFromPerihelion": -30,
+   "positionKm": [
+    -44952406.588682786,
+    70309505.52240728,
+    -132683440.75199553
+   ],
+   "velocityKmPerSecond": [
+    38.63549983198359,
+    9.710639795139365,
+    10.31279528821303
+   ]
+  },
+  {
+   "orbit": "near-parabolic-below",
+   "daysFromPerihelion": -1,
+   "positionKm": [
+    53087179.51889576,
+    84235959.36931837,
+    -90668770.92240198
+   ],
+   "velocityKmPerSecond": [
+    37.70841992104123,
+    0.4416397981082252,
+    23.42806699515474
+   ]
+  },
+  {
+   "orbit": "near-parabolic-below",
+   "daysFromPerihelion": 0,
+   "positionKm": [
+    56334195.82797933,
+    84257023.918055,
+    -88626327.15195896
+   ],
+   "velocityKmPerSecond": [
+    37.451426705634496,
+    0.04590885799920308,
+    23.849167823403345
+   ]
+  },
+  {
+   "orbit": "near-parabolic-below",
+   "daysFromPerihelion": 1,
+   "positionKm": [
+    59558348.321846835,
+    84243891.88339847,
+    -86547913.4712776
+   ],
+   "velocityKmPerSecond": [
+    37.17923652580724,
+    -0.3498407109136572,
+    24.260591184416327
+   ]
+  },
+  {
+   "orbit": "near-parabolic-below",
+   "daysFromPerihelion": 30,
+   "positionKm": [
+    139121057.20639884,
+    70535147.19361013,
+    -15464970.962069098
+   ],
+   "velocityKmPerSecond": [
+    25.703174932334587,
+    -9.631771902953895,
+    30.658243386763232
+   ]
+  },
+  {
+   "orbit": "near-parabolic-below",
+   "daysFromPerihelion": 100,
+   "positionKm": [
+    232129749.9944933,
+    -7399217.390712544,
+    159183862.7785582
+   ],
+   "velocityKmPerSecond": [
+    8.62847519330469,
+    -13.857782041668962,
+    26.00364708668977
+   ]
+  },
+  {
+   "orbit": "near-parabolic-below",
+   "daysFromPerihelion": 400,
+   "positionKm": [
+    283544474.7251089,
+    -319707466.0726436,
+    653870389.5163347
+   ],
+   "velocityKmPerSecond": [
+    -0.5614607354870951,
+    -10.48673697819721,
+    15.14959351746332
+   ]
+  },
+  {
+   "orbit": "parabolic",
+   "daysFromPerihelion": -400,
+   "positionKm": [
+    -711873458.7375126,
+    -320927666.63845605,
+    19985600.4624919
+   ],
+   "velocityKmPerSecond": [
+    13.472002688125704,
+    10.502566995898238,
+    -6.928132035709346
+   ]
+  },
+  {
+   "orbit": "parabolic",
+   "daysFromPerihelion": -100,
+   "positionKm": [
+    -242412990.09136432,
+    -7980904.535743795,
+    -143006240.00372434
+   ],
+   "velocityKmPerSecond": [
+    27.18845409785062,
+    13.901683901941965,
+    -3.1953265349215583
+   ]
+  },
+  {
+   "orbit": "parabolic",
+   "daysFromPerihelion": -30,
+   "positionKm": [
+    -44952429.60641777,
+    70309506.43699154,
+    -132683456.80399552
+   ],
+   "velocityKmPerSecond": [
+    38.63550812389076,
+    9.710638602499063,
+    10.312802347270914
+   ]
+  },
+  {
+   "orbit": "parabolic",
+   "daysFromPerihelion": -1,
+   "positionKm": [
+    53087178.71000048,
+    84235959.36832854,
+    -90668771.4375112
+   ],
+   "velocityKmPerSecond": [
+    37.70842928195044,
+    0.4416398095028402,
+    23.428072956325163
+   ]
+  },
+  {
+   "orbit": "parabolic",
+   "daysFromPerihelion": 0,
+   "positionKm": [
+    56334195.82797933,
+    84257023.918055,
+    -88626327.15195896
+   ],
+   "velocityKmPerSecond": [
+    37.45143606849469,
+    0.04590886947642403,
+    23.849173785697538
+   ]
+  },
+  {
+   "orbit": "parabolic",
+   "daysFromPerihelion": 1,
+   "positionKm": [
+    59558349.13074444,
+    84243891.88439178,
+    -86547912.95617202
+   ],
+   "velocityKmPerSecond": [
+    37.1792458868238,
+    -0.34984069935848616,
+    24.260597145417865
+   ]
+  },
+  {
+   "orbit": "parabolic",
+   "daysFromPerihelion": 30,
+   "positionKm": [
+    139121081.48587888,
+    70535148.16617244,
+    -15464956.895077154
+   ],
+   "velocityKmPerSecond": [
+    25.70318483395009,
+    -9.631770688011533,
+    30.65824791338882
+   ]
+  },
+  {
+   "orbit": "parabolic",
+   "daysFromPerihelion": 100,
+   "positionKm": [
+    232129862.38542426,
+    -7399198.514231481,
+    159183906.63794622
+   ],
+   "velocityKmPerSecond": [
+    8.62849404388311,
+    -13.85777862700737,
+    26.00365407524004
+   ]
+  },
+  {
+   "orbit": "parabolic",
+   "daysFromPerihelion": 400,
+   "positionKm": [
+    283545196.96716917,
+    -319707458.5520274,
+    653870839.6295191
+   ],
+   "velocityKmPerSecond": [
+    -0.5614360338777404,
+    -10.486740913333271,
+    15.149615111708442
+   ]
+  },
+  {
+   "orbit": "near-parabolic-above",
+   "daysFromPerihelion": -400,
+   "positionKm": [
+    -711874172.098853,
+    -320927660.87741935,
+    19985136.379302636
+   ],
+   "velocityKmPerSecond": [
+    13.47203269659306,
+    10.502570998079175,
+    -6.928118790402914
+   ]
+  },
+  {
+   "orbit": "near-parabolic-above",
+   "daysFromPerihelion": -100,
+   "positionKm": [
+    -242413077.40433234,
+    -7980885.904077321,
+    -143006323.3162898
+   ],
+   "velocityKmPerSecond": [
+    27.18846840951784,
+    13.901680527933687,
+    -3.1953124056691884
+   ]
+  },
+  {
+   "orbit": "near-parabolic-above",
+   "daysFromPerihelion": -30,
+   "positionKm": [
+    -44952452.62414726,
+    70309507.35157557,
+    -132683472.85599169
+   ],
+   "velocityKmPerSecond": [
+    38.63551641579629,
+    9.710637409859215,
+    10.312809406327085
+   ]
+  },
+  {
+   "orbit": "near-parabolic-above",
+   "daysFromPerihelion": -1,
+   "positionKm": [
+    53087177.9011054,
+    84235959.3673387,
+    -90668771.9526203
+   ],
+   "velocityKmPerSecond": [
+    37.708438642857296,
+    0.4416398208974517,
+    23.428078917494098
+   ]
+  },
+  {
+   "orbit": "near-parabolic-above",
+   "daysFromPerihelion": 0,
+   "positionKm": [
+    56334195.82797933,
+    84257023.918055,
+    -88626327.15195896
+   ],
+   "velocityKmPerSecond": [
+    37.45144543135253,
+    0.045908880953637876,
+    23.849179747990238
+   ]
+  },
+  {
+   "orbit": "near-parabolic-above",
+   "daysFromPerihelion": 1,
+   "positionKm": [
+    59558349.93964184,
+    84243891.88538508,
+    -86547912.44106658
+   ],
+   "velocityKmPerSecond": [
+    37.17925524783801,
+    -0.3498406878033187,
+    24.26060310641791
+   ]
+  },
+  {
+   "orbit": "near-parabolic-above",
+   "daysFromPerihelion": 30,
+   "positionKm": [
+    139121105.76535314,
+    70535149.13873452,
+    -15464942.828088548
+   ],
+   "velocityKmPerSecond": [
+    25.703194735563343,
+    -9.631769473069633,
+    30.658252440013655
+   ]
+  },
+  {
+   "orbit": "near-parabolic-above",
+   "daysFromPerihelion": 100,
+   "positionKm": [
+    232129974.77630872,
+    -7399179.637763239,
+    159183950.4973235
+   ],
+   "velocityKmPerSecond": [
+    8.628512894449443,
+    -13.85777521234803,
+    26.00366106378592
+   ]
+  },
+  {
+   "orbit": "near-parabolic-above",
+   "daysFromPerihelion": 400,
+   "positionKm": [
+    283545919.20875984,
+    -319707451.0311942,
+    653871289.7420826
+   ],
+   "velocityKmPerSecond": [
+    -0.5614113322823899,
+    -10.4867448484493,
+    15.149636705915002
+   ]
+  },
+  {
+   "orbit": "hyperbolic",
+   "daysFromPerihelion": -400,
+   "positionKm": [
+    489711415.0384846,
+    -1221965524.1094959,
+    -329647272.7582307
+   ],
+   "velocityKmPerSecond": [
+    -20.46963573329373,
+    29.518026490598213,
+    9.386245314005391
+   ]
+  },
+  {
+   "orbit": "hyperbolic",
+   "daysFromPerihelion": -100,
+   "positionKm": [
+    -52377278.006651945,
+    -410584670.0116302,
+    -75030452.85365808
+   ],
+   "velocityKmPerSecond": [
+    -21.20444812114808,
+    35.352224689395634,
+    10.696026893608128
+   ]
+  },
+  {
+   "orbit": "hyperbolic",
+   "daysFromPerihelion": -30,
+   "positionKm": [
+    -174326607.01678807,
+    -178195445.61567247,
+    -7592308.408254057
+   ],
+   "velocityKmPerSecond": [
+    -17.773305905728336,
+    42.39600939782959,
+    11.56603535081753
+   ]
+  },
+  {
+   "orbit": "hyperbolic",
+   "daysFromPerihelion": -1,
+   "positionKm": [
+    -212941476.12638974,
+    -67596307.53046902,
+    21303477.888159014
+   ],
+   "velocityKmPerSecond": [
+    -12.611440667252694,
+    45.577723936712,
+    11.364041006136013
+   ]
+  },
+  {
+   "orbit": "hyperbolic",
+   "daysFromPerihelion": 0,
+   "positionKm": [
+    -214021755.48015308,
+    -63655486.98184164,
+    22284382.95622007
+   ],
+   "velocityKmPerSecond": [
+    -12.394828932470089,
+    45.6443119141844,
+    11.34192749880458
+   ]
+  },
+  {
+   "orbit": "hyperbolic",
+   "daysFromPerihelion": 1,
+   "positionKm": [
+    -215083271.27136222,
+    -59709085.67480385,
+    23263334.323767632
+   ],
+   "velocityKmPerSecond": [
+    -12.177130669980027,
+    45.70689872231007,
+    11.3188197608508
+   ]
+  },
+  {
+   "orbit": "hyperbolic",
+   "daysFromPerihelion": 30,
+   "positionKm": [
+    -237817945.6806967,
+    55613224.24283376,
+    50505642.26548649
+   ],
+   "velocityKmPerSecond": [
+    -6.187896466361506,
+    45.84180339242799,
+    10.359738822353636
+   ]
+  },
+  {
+   "orbit": "hyperbolic",
+   "daysFromPerihelion": 100,
+   "positionKm": [
+    -250875226.35615975,
+    320389699.87707347,
+    106605723.90258828
+   ],
+   "velocityKmPerSecond": [
+    0.27005275344381163,
+    41.73928477026155,
+    8.4600579370435
+   ]
+  },
+  {
+   "orbit": "hyperbolic",
+   "daysFromPerihelion": 400,
+   "positionKm": [
+    -197541818.46481854,
+    1308864156.958574,
+    299225976.73809016
+   ],
+   "velocityKmPerSecond": [
+    2.576858511334568,
+    36.372637186948985,
+    6.98659719228328
+   ]
+  }
+ ],
+ "topocentric": [
+  {
+   "orbit": "elliptic",
+   "site": "Greenwich",
+   "latitude": 51.4779,
+   "longitude": -0.0015,
+   "heightMetres": 46.0,
+   "timeZone": "Europe/London",
+   "day": "2025-11-26",
+   "samples": [
+    {
+     "utc": "2025-11-26T00:00:00Z",
+     "azimuthDegrees": 54.3534263521164,
+     "altitudeDegrees": -21.350007531855017
+    },
+    {
+     "utc": "2025-11-26T06:00:00Z",
+     "azimuthDegrees": 130.7237357678918,
+     "altitudeDegrees": 30.82849696174358
+    },
+    {
+     "utc": "2025-11-26T12:00:00Z",
+     "azimuthDegrees": 237.82218503436727,
+     "altitudeDegrees": 26.40224335965464
+    },
+    {
+     "utc": "2025-11-26T18:00:00Z",
+     "azimuthDegrees": 313.87562487804564,
+     "altitudeDegrees": -25.70522789766134
+    }
+   ],
+   "events": [
+    {
+     "kind": "rise",
+     "utc": "2025-11-26T02:23:55.148Z"
+    },
+    {
+     "kind": "set",
+     "utc": "2025-11-26T15:00:29.696Z"
+    }
+   ],
+   "minimumAltitude": -35.70972459902432,
+   "maximumAltitude": 41.472620236901314
+  },
+  {
+   "orbit": "near-parabolic-below",
+   "site": "Sydney",
+   "latitude": -33.8568,
+   "longitude": 151.2153,
+   "heightMetres": 58.0,
+   "timeZone": "Australia/Sydney",
+   "day": "2025-11-17",
+   "samples": [
+    {
+     "utc": "2025-11-17T00:00:00Z",
+     "azimuthDegrees": 177.33501369870908,
+     "altitudeDegrees": 52.80926883156583
+    },
+    {
+     "utc": "2025-11-17T06:00:00Z",
+     "azimuthDegrees": 202.59156428415326,
+     "altitudeDegrees": 33.69169026737577
+    },
+    {
+     "utc": "2025-11-17T12:00:00Z",
+     "azimuthDegrees": 182.22662968252928,
+     "altitudeDegrees": 15.52585716824002
+    },
+    {
+     "utc": "2025-11-17T18:00:00Z",
+     "azimuthDegrees": 159.21432645058698,
+     "altitudeDegrees": 29.624384564528167
+    }
+   ],
+   "events": [],
+   "minimumAltitude": 15.437835924130745,
+   "maximumAltitude": 52.88837353721876
+  },
+  {
+   "orbit": "near-parabolic-above",
+   "site": "Sydney",
+   "latitude": -33.8568,
+   "longitude": 151.2153,
+   "heightMetres": 58.0,
+   "timeZone": "Australia/Sydney",
+   "day": "2025-11-17",
+   "samples": [
+    {
+     "utc": "2025-11-17T00:00:00Z",
+     "azimuthDegrees": 177.33501552976938,
+     "altitudeDegrees": 52.809270406544634
+    },
+    {
+     "utc": "2025-11-17T06:00:00Z",
+     "azimuthDegrees": 202.59156570084733,
+     "altitudeDegrees": 33.69168886854849
+    },
+    {
+     "utc": "2025-11-17T12:00:00Z",
+     "azimuthDegrees": 182.2266285667912,
+     "altitudeDegrees": 15.525855812265274
+    },
+    {
+     "utc": "2025-11-17T18:00:00Z",
+     "azimuthDegrees": 159.21432477678474,
+     "altitudeDegrees": 29.624385295978964
+    }
+   ],
+   "events": [],
+   "minimumAltitude": 15.437834680600467,
+   "maximumAltitude": 52.8883749802461
+  },
+  {
+   "orbit": "parabolic",
+   "site": "Greenwich",
+   "latitude": 51.4779,
+   "longitude": -0.0015,
+   "heightMetres": 46.0,
+   "timeZone": "Europe/London",
+   "day": "2025-11-22",
+   "samples": [
+    {
+     "utc": "2025-11-22T00:00:00Z",
+     "azimuthDegrees": 182.80330631542546,
+     "altitudeDegrees": -66.07381347351037
+    },
+    {
+     "utc": "2025-11-22T06:00:00Z",
+     "azimuthDegrees": 156.66220811821083,
+     "altitudeDegrees": -50.78334908909319
+    },
+    {
+     "utc": "2025-11-22T12:00:00Z",
+     "azimuthDegrees": 177.35179042080813,
+     "altitudeDegrees": -37.04385641474083
+    },
+    {
+     "utc": "2025-11-22T18:00:00Z",
+     "azimuthDegrees": 201.1366218235146,
+     "altitudeDegrees": -46.802825141767705
+    }
+   ],
+   "events": [],
+   "minimumAltitude": -66.13871567752953,
+   "maximumAltitude": -36.925296687626556
+  },
+  {
+   "orbit": "hyperbolic",
+   "site": "Sydney",
+   "latitude": -33.8568,
+   "longitude": 151.2153,
+   "heightMetres": 58.0,
+   "timeZone": "Australia/Sydney",
+   "day": "2025-11-24",
+   "samples": [
+    {
+     "utc": "2025-11-24T00:00:00Z",
+     "azimuthDegrees": 353.22631285843335,
+     "altitudeDegrees": 60.628955528311465
+    },
+    {
+     "utc": "2025-11-24T06:00:00Z",
+     "azimuthDegrees": 264.1168905799944,
+     "altitudeDegrees": -0.4396959186302702
+    },
+    {
+     "utc": "2025-11-24T12:00:00Z",
+     "azimuthDegrees": 173.6521078527161,
+     "altitudeDegrees": -51.3357450584233
+    },
+    {
+     "utc": "2025-11-24T18:00:00Z",
+     "azimuthDegrees": 91.45043926886109,
+     "altitudeDegrees": 6.131834854571717
+    }
+   ],
+   "events": [
+    {
+     "kind": "set",
+     "utc": "2025-11-24T06:00:36.757Z"
+    },
+    {
+     "kind": "rise",
+     "utc": "2025-11-24T17:27:46.351Z"
+    }
+   ],
+   "minimumAltitude": -51.51804943387517,
+   "maximumAltitude": 60.74302599962262
+  }
+ ]
+}

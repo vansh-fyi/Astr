@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/engine/ephemeris/bundled_kernel.dart';
@@ -23,7 +25,8 @@ typedef _EventSample = ({double altitude, double residual});
 /// policy on an explicit site and returns a typed outcome; there is no
 /// coordinate-only or untyped entry. Mars through Pluto refer to their
 /// approved system barycentres.
-class JplObservingEphemeris implements IObservingEphemeris, IFixedSkyObservingEphemeris {
+class JplObservingEphemeris
+    implements IObservingEphemeris, IFixedSkyObservingEphemeris, IHeliocentricObservingEphemeris {
   JplObservingEphemeris({
     Future<SpkType2> Function()? loadKernel,
     JplOperationCoverage coverage = const JplOperationCoverage(),
@@ -239,12 +242,79 @@ class JplObservingEphemeris implements IObservingEphemeris, IFixedSkyObservingEp
     }, record: input);
   }
 
+  @override
+  Future<AstronomyOutcome<AstronomyHeliocentricSighting>> heliocentricSighting({
+    required HeliocentricTarget target,
+    required DateTime instant,
+    required AstronomyObserverSite site,
+  }) =>
+      _withQualifiedWindow<AstronomyHeliocentricSighting>(
+        site: site,
+        start: instant,
+        end: instant,
+        targetId: _sun,
+        compute: (SpkType2 kernel, AstronomyHeight height, JplEventWindow window) {
+          final TopocentricFrame frame = _coverage.topocentricFrame(kernel, window.startUtc, site, height);
+          final HorizontalPosition seen = frame.aboutSun(target);
+          final List<double> fromSun = target(frame.tdb - seen.lightTimeSeconds);
+          return AstronomyComputed<AstronomyHeliocentricSighting>(
+            (
+              utc: window.startUtc,
+              altitudeDegrees: seen.altitudeDegrees,
+              azimuthDegrees: seen.azimuthDegrees,
+              rangeKm: seen.distanceKm,
+              targetSunKm: math.sqrt(fromSun.fold<double>(0, (double sum, double v) => sum + v * v)),
+              observerSunKm: frame.sunDistanceKm,
+            ),
+            _heliocentricProvenance(site, height),
+          );
+        },
+      );
+
+  @override
+  Future<AstronomyOutcome<DailyAstronomyEvents>> heliocentricDailyEvents({
+    required HeliocentricTarget target,
+    required DateTime instant,
+    required AstronomyObserverSite site,
+    required double directionErrorDegrees,
+  }) async {
+    if (!directionErrorDegrees.isFinite || directionErrorDegrees < 0) return _invalidInput<DailyAstronomyEvents>();
+    return _dailyEvents(
+      instant,
+      site,
+      _sun,
+      (TopocentricFrame frame) {
+        final double altitude = frame.aboutSun(target).altitudeDegrees;
+        return (altitude: altitude, residual: altitude - pointEventAltitudeDegrees);
+      },
+      provenance: (AstronomyHeight height) => _heliocentricProvenance(site, height),
+      directionErrorDegrees: directionErrorDegrees,
+    );
+  }
+
+  static const int _sun = 10;
+
+  AstronomyProvenance _heliocentricProvenance(AstronomyObserverSite site, AstronomyHeight height) {
+    final AstronomyProvenance base = _coverage.topocentricProvenance(site, height, null);
+    return AstronomyProvenance(
+      kernelSha256: base.kernelSha256,
+      timeSource: base.timeSource,
+      frame: 'Heliocentric ICRF orbit on the DE442s Sun; geometric WGS84 topocentric with light time and aberration',
+      targetIdentity: AstronomyTargetIdentity.bodyCentre,
+      site: site,
+      height: height,
+      earthRotation: base.earthRotation,
+    );
+  }
+
   Future<AstronomyOutcome<DailyAstronomyEvents>> _dailyEvents(
     DateTime instant,
     AstronomyObserverSite site,
     int? targetId,
     _EventSample Function(TopocentricFrame) evaluate, {
     FixedSkyInput? record,
+    AstronomyProvenance Function(AstronomyHeight)? provenance,
+    double directionErrorDegrees = 0,
   }) async {
     if (!site.hasValidCoordinates) return _invalidInput<DailyAstronomyEvents>();
     final tz.Location zone;
@@ -310,8 +380,72 @@ class JplObservingEphemeris implements IObservingEphemeris, IFixedSkyObservingEp
           : null,
     );
     return AstronomyComputed<DailyAstronomyEvents>(
-      result,
-      _coverage.topocentricProvenance(site, height, targetId, record: record),
+      directionErrorDegrees > 0
+          ? _withinDirectionError(result, (DateTime utc) => at(utc)?.altitude, directionErrorDegrees)
+          : result,
+      provenance?.call(height) ?? _coverage.topocentricProvenance(site, height, targetId, record: record),
+    );
+  }
+
+  /// The time a published crossing may be wrong by, in minutes.
+  static const int _crossingToleranceMinutes = 5;
+
+  /// Extremes are sampled every ten minutes, which can miss this much.
+  static const double _extremeSamplingDegrees = 0.1;
+
+  /// Withholds what a direction wrong by [error] degrees could change.
+  static DailyAstronomyEvents _withinDirectionError(
+    DailyAstronomyEvents events,
+    double? Function(DateTime) altitude,
+    double error,
+  ) {
+    const Duration half = Duration(seconds: 30);
+    final double minimumPerMinute = error / _crossingToleranceMinutes;
+    bool steep(AstronomyCrossing crossing) {
+      final double? before = altitude(crossing.utc.subtract(half));
+      final double? after = altitude(crossing.utc.add(half));
+      return before != null && after != null && (after - before).abs() >= minimumPerMinute;
+    }
+
+    final List<AstronomyCrossing> kept = events.crossings.where(steep).toList();
+    final DateTime last = events.endUtc.subtract(const Duration(microseconds: 1));
+    final List<double?> day = <double?>[
+      for (DateTime t = events.startUtc; t.isBefore(last); t = t.add(const Duration(minutes: 10))) altitude(t),
+      altitude(last),
+    ];
+    bool near(double? value) =>
+        value == null || (value - pointEventAltitudeDegrees).abs() < error + _extremeSamplingDegrees;
+    final List<double> known = day.whereType<double>().toList();
+    final bool grazing = known.length != day.length ||
+        near(day.first) ||
+        near(day.last) ||
+        near(known.reduce(math.max)) ||
+        near(known.reduce(math.min));
+
+    const AstronomyEventIndeterminate unsure = AstronomyEventIndeterminate(AstronomyEventUncertainty.modelSensitivity);
+    bool withheld = false;
+    AstronomyEventSlot slot(AstronomyCrossingKind kind, AstronomyEventSlot original) {
+      final bool dropped = events.crossings.any((AstronomyCrossing c) => c.kind == kind && !kept.contains(c));
+      if (dropped || (original is AstronomyEventAbsent && grazing)) {
+        withheld = true;
+        return events.limitation ?? unsure;
+      }
+      return original;
+    }
+
+    final AstronomyEventSlot rise = slot(AstronomyCrossingKind.rise, events.rise);
+    final AstronomyEventSlot set = slot(AstronomyCrossingKind.set, events.set);
+    final bool unsafeWholeDay = grazing && events.wholeDayState != null;
+    final AstronomyEventIndeterminate? limitation = events.limitation ?? (withheld || unsafeWholeDay ? unsure : null);
+    return DailyAstronomyEvents(
+      startUtc: events.startUtc,
+      endUtc: events.endUtc,
+      crossings: kept,
+      rise: rise,
+      set: set,
+      limitation: limitation,
+      wholeDayState: limitation == null ? events.wholeDayState : null,
+      peakAltitudeUtc: limitation == null ? events.peakAltitudeUtc : null,
     );
   }
 

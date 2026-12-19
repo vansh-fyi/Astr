@@ -14,27 +14,33 @@ import '../../domain/identity/object_id.dart';
 import '../../domain/repositories/i_catalog_lookup.dart';
 import '../../domain/services/i_catalogue_observing.dart';
 import '../legacy/legacy_id_table.dart';
+import 'small_body_observing.dart';
 
-/// [ICatalogueObserving] over the existing planetary operations.
+/// [ICatalogueObserving] over the existing planetary operations and the
+/// comet and asteroid adapter.
 ///
 /// Only an identity the ID ledger binds to a named `CelestialBody` (the Sun,
 /// the Moon, the planets and Pluto) reaches the planetary engine, so a moon of
 /// another planet can never be computed as its parent. Every other object is
-/// looked up and answers with a typed unsupported outcome.
+/// looked up: a small body goes to [SmallBodyObserving] with its own orbit
+/// solution, and the rest answer with a typed unsupported outcome.
 final class CatalogueObservingImpl implements ICatalogueObserving {
   CatalogueObservingImpl({
     required ICatalogLookup lookup,
     required IQualifiedObservingEphemeris events,
     required IQualifiedAstroEngine positions,
+    SmallBodyObserving? smallBodies,
     LegacyIdTable? table,
   })  : _lookup = lookup,
         _events = events,
         _positions = positions,
+        _smallBodies = smallBodies,
         _table = table ?? LegacyIdTable.genesis;
 
   final ICatalogLookup _lookup;
   final IQualifiedObservingEphemeris _events;
   final IQualifiedAstroEngine _positions;
+  final SmallBodyObserving? _smallBodies;
   final LegacyIdTable _table;
 
   static const Provenance _ledgerIdentity = Provenance(provider: 'astr-id-ledger', schemaVersion: 1);
@@ -45,7 +51,9 @@ final class CatalogueObservingImpl implements ICatalogueObserving {
 
   @override
   Future<CatalogueObservation<CelestialPosition>> position(CatalogueObservationRequest request) =>
-      _dispatch(request, (CelestialBody body) async {
+      _dispatch(request, smallBody: (SmallBodyObserving model, SmallBodyOrbitInput orbit, CatalogResolved found) {
+        return model.position(request, orbit, name: found.object.displayName, identity: found.provenance);
+      }, (CelestialBody body) async {
         final Either<Failure, CelestialPosition> result =
             await _positions.getPositionForSite(body: body, time: request.instant, site: request.site);
         return result.fold(
@@ -57,7 +65,9 @@ final class CatalogueObservingImpl implements ICatalogueObserving {
 
   @override
   Future<CatalogueObservation<DailyAstronomyEvents>> dailyEvents(CatalogueObservationRequest request) =>
-      _dispatch(request, (CelestialBody body) async {
+      _dispatch(request, smallBody: (SmallBodyObserving model, SmallBodyOrbitInput orbit, CatalogResolved found) {
+        return model.dailyEvents(request, orbit, identity: found.provenance);
+      }, (CelestialBody body) async {
         final AstronomyOutcome<DailyAstronomyEvents> outcome =
             await _events.dailyEvents(body: body, instant: request.instant, site: request.site);
         return outcome is AstronomyComputed<DailyAstronomyEvents>
@@ -100,7 +110,12 @@ final class CatalogueObservingImpl implements ICatalogueObserving {
           detail: 'Passes are computed for artificial satellites only.',
           identity: identity,
         );
-    return _dispatch(request, (_) async => notOffered(_ledgerIdentity), unmodelled: notOffered);
+    return _dispatch(
+      request,
+      (_) async => notOffered(_ledgerIdentity),
+      unmodelled: notOffered,
+      smallBody: (_, __, CatalogResolved found) async => notOffered(found.provenance),
+    );
   }
 
   /// Sends a named body to [planet] and answers every other object by why it
@@ -109,6 +124,7 @@ final class CatalogueObservingImpl implements ICatalogueObserving {
     CatalogueObservationRequest request,
     Future<CatalogueObservation<T>> Function(CelestialBody) planet, {
     CatalogueObservation<T> Function(Provenance)? unmodelled,
+    Future<CatalogueObservation<T>> Function(SmallBodyObserving, SmallBodyOrbitInput, CatalogResolved)? smallBody,
   }) async {
     final CelestialBody? body = _bodyFor(request.objectId);
     if (body != null && request.orbit == null) return planet(body);
@@ -116,6 +132,20 @@ final class CatalogueObservingImpl implements ICatalogueObserving {
     final CatalogLookup found = await _lookup.resolveId(request.objectId);
     if (found is! CatalogResolved) return CatalogueObservationUnidentified<T>(request, found);
     final ObjectFamily family = found.object.family;
+    final SmallBodyObserving? model = _smallBodies;
+    if (family == ObjectFamily.smallBody && model != null && smallBody != null) {
+      final OrbitInput? orbit = request.orbit;
+      if (orbit is SmallBodyOrbitInput) return smallBody(model, orbit, found);
+      return CatalogueObservationUnsupported<T>(
+        request,
+        cause: orbit == null
+            ? CatalogueUnsupportedCause.orbitSolutionMissing
+            : CatalogueUnsupportedCause.orbitSolutionRejected,
+        reason: CapabilityAbsenceReason.noOrbitSolution,
+        detail: 'No comet or asteroid orbit is held for this object.',
+        identity: found.provenance,
+      );
+    }
     if (request.orbit != null ||
         family == ObjectFamily.smallBody ||
         family == ObjectFamily.artificialSatellite) {

@@ -40,6 +40,15 @@ import '../../../../../scripts/ephemeris/validate_phase11_topocentric.dart' show
 /// Permanent IDs from docs/data/natural-satellite-directory.json.
 const String kIoId = '0NH6Y97EFK3NJ';
 
+const ConicElements _anyElements = ConicElements(
+  perihelionDistanceAu: 2,
+  eccentricity: 0.1,
+  inclinationDegrees: 5,
+  ascendingNodeDegrees: 80,
+  argumentOfPerihelionDegrees: 70,
+  perihelionTimeJdTdb: 2461000.5,
+);
+
 /// Planetary operations that must never be reached.
 class _NoEvents extends Fake implements IQualifiedObservingEphemeris {}
 
@@ -290,7 +299,9 @@ void main() {
               solutionId: 's-1',
               schemaVersion: 1,
               epoch: DateTime.utc(2026),
-              fetchedAt: DateTime.utc(2026, 10)),
+              fetchedAt: DateTime.utc(2026, 10),
+              kind: SmallBodyKind.asteroid,
+              elements: _anyElements),
         ),
         (
           ObjectFamily.artificialSatellite,
@@ -327,7 +338,9 @@ void main() {
                 solutionId: 's-3',
                 schemaVersion: 1,
                 epoch: DateTime.utc(2026),
-                fetchedAt: DateTime.utc(2026)))),
+                fetchedAt: DateTime.utc(2026),
+                kind: SmallBodyKind.asteroid,
+                elements: _anyElements))),
         _unsupported(CatalogueUnsupportedCause.orbitModelUnavailable, CapabilityAbsenceReason.notModelledYet),
       );
     });

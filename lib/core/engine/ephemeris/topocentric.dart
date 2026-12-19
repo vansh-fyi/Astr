@@ -147,11 +147,27 @@ class TopocentricFrame {
 
   /// A solar-system body: topocentric light time, then stellar plus diurnal
   /// aberration.
-  HorizontalPosition body(int target) {
+  HorizontalPosition body(int target) => _lightTimed((double at) => _kernel.state(target, 0, at));
+
+  /// A target known only about the Sun, as [fromSunKm] gives its ICRF position
+  /// at a TDB instant. It takes the same steps as [body].
+  HorizontalPosition aboutSun(List<double> Function(double tdbSeconds) fromSunKm) => _lightTimed((double at) {
+        final List<double> sun = _kernel.state(10, 0, at);
+        final List<double> offset = fromSunKm(at);
+        return List<double>.generate(3, (int i) => sun[i] + offset[i]);
+      });
+
+  /// Distance from the observer to the Sun at this instant, km.
+  double get sunDistanceKm {
+    final List<double> sun = _kernel.state(10, 0, tdb);
+    return _norm(List<double>.generate(3, (int i) => sun[i] - _observer[i]));
+  }
+
+  HorizontalPosition _lightTimed(List<double> Function(double tdbSeconds) barycentricKm) {
     double delay = 0;
     List<double>? relative;
     for (int iteration = 0; iteration < 10; iteration++) {
-      final List<double> t = _kernel.state(target, 0, tdb - delay);
+      final List<double> t = barycentricKm(tdb - delay);
       final List<double> r = List<double>.generate(3, (int i) => t[i] - _observer[i]);
       final double next = _norm(r) / _c0;
       relative = r;

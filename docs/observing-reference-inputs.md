@@ -24,11 +24,11 @@ Check it with `python3 scripts/ephemeris/check_observing_reference_inputs.py --c
 | `openngc-listed-deep-sky` | eligible | eligible | not-sought | eligible | yes | 16-01 |
 | `sofa-c` | eligible | not-sought | not-sought | eligible | yes | 16-01 |
 | `iers-finals2000a` | eligible | not-sought | not-sought | pending | yes | 16-01, 16-03, 16-04 |
-| `horizons-asteroid` | eligible | declined | not-sought | not-sought | no | 16-03, 16-08 |
-| `horizons-comet` | eligible | declined | not-sought | not-sought | no | 16-03, 16-08 |
-| `horizons-near-parabolic` | eligible | declined | not-sought | not-sought | no | 16-03, 16-08 |
-| `horizons-hyperbolic` | eligible | declined | not-sought | not-sought | no | 16-03, 16-08 |
-| `horizons-perturbed` | eligible | declined | not-sought | not-sought | no | 16-03, 16-08 |
+| `horizons-asteroid` | eligible | declined | not-sought | not-sought | yes | 16-03, 16-08 |
+| `horizons-comet` | eligible | declined | not-sought | not-sought | yes | 16-03, 16-08 |
+| `horizons-near-parabolic` | eligible | declined | not-sought | not-sought | yes | 16-03, 16-08 |
+| `horizons-hyperbolic` | eligible | declined | not-sought | not-sought | yes | 16-03, 16-08 |
+| `horizons-perturbed` | eligible | declined | not-sought | not-sought | yes | 16-03, 16-08 |
 | `cspice-conics` | eligible | not-sought | not-sought | eligible | yes | 16-03 |
 | `sbdb-live` | eligible | eligible | declined | declined | per fetch | 16-03, 16-05, 16-06, 16-08 |
 | `celestrak-live` | eligible | eligible | declined | declined | per fetch | 16-05, 16-06, 16-08 |
@@ -73,6 +73,8 @@ Raw and restricted downloads sit in `data/reference-cache/` at the repository ro
 | `celestrak-gp/gps-ops-*` | `https://celestrak.org/NORAD/elements/gp.php?GROUP=gps-ops&FORMAT=csv` | `User-Agent: Astr/1.0.0` |
 | `celestrak-gp/geodetic-*` | `https://celestrak.org/NORAD/elements/gp.php?GROUP=geodetic&FORMAT=csv` | `User-Agent: Astr/1.0.0` |
 | `aiaa-2006-6753`, `sofa-2023-10-11`, `jpl-satellites-2026-12-19`, `terms-pages` | Moved from the audit's temporary directory; not fetched again | Nothing |
+| `small-bodies/*` | `python scripts/ephemeris/generate_small_body_reference.py fetch` (plan 16-03): one SBDB lookup for each of seven objects, and Horizons element, sample and one-day tables; 30 requests, one at a time. `local` then builds `dataset.json` from them. | `User-Agent: Astr/1.0.0 (https://github.com/vansh-fyi/Astr)` |
+| `naif/*`, `python-wheels/*` | The leap-second, constants and Earth-orientation kernels at the addresses in `generate_topocentric_reference.py`, and `pip download -r scripts/ephemeris/requirements.txt`; the kernel and wheel hashes match the pins | `User-Agent: Astr/1.0.0` for the kernels |
 | `openngc-v20260501` | `https://raw.githubusercontent.com/mattiaverga/OpenNGC/v20260501/database_files/NGC.csv` and `addendum.csv` (plan 16-01; both match the hashes below) | `User-Agent: Astr/1.0.0` |
 
 Plan 16-01 also asked CDS for the ten listed stars of I/239 once through VizieR (HTTP 404) and once through TAPVizieR (no connection), sending `User-Agent: Astr/1.0.0`. Nothing was received or kept, so the parallax extract is still not pinned.
@@ -96,8 +98,8 @@ Nothing below stops deterministic work. A blocked input leaves its named qualifi
 
 | Open input | Left open | Still runs |
 | --- | --- | --- |
-| Horizons cases (approved, none selected or fetched) | Small-body position and event tolerance per case (16-03) | CSPICE comparison on synthetic elements |
-| SBDB (approved, not yet called) | Live smoke, with its own opt-in (16-08) | Injected-transport client tests |
+| Horizons cases (fetched once, 2026-12-19) | Nothing for plan 16-03; a new case or epoch is a new fetch with its own hash | Local comparison from the cache |
+| SBDB (called for the seven reference cases only) | Live smoke from the app, with its own opt-in (16-08) | Injected-transport client tests |
 | Matched orbit windows (one element snapshot captured) | Satellite element-age limit and measured tolerance, low orbits first (16-04, 16-08) | TEME, frame and pass logic on vectors and synthetic elements |
 | Hipparcos parallax (cleared, not extracted) | Parallax use until the extract is pinned (16-01) | Position and proper motion |
 | IERS rows in new fixtures | Committing those rows | Local comparison |
@@ -115,7 +117,7 @@ Follow-up outside this plan: add the SGP4 citation (Vallado, Crawford, Hujsak, K
 
 ## How this audit was done
 
-Public terms, licence and documentation pages were read on 2026-12-19 by unauthenticated GET with no personal detail. The SOFA C archive and the AIAA 2006-6753 package were downloaded to a temporary directory only to hash and list them; nothing in them was run. The two JPL satellite pages were read and hashed. Nothing downloaded is committed. The audit itself made no Horizons, SBDB or GP data request. After the approvals, the three CelesTrak requests listed above were made; no Horizons or SBDB request has been made, because no case is selected. No correspondence was sent and no production service was called.
+Public terms, licence and documentation pages were read on 2026-12-19 by unauthenticated GET with no personal detail. The SOFA C archive and the AIAA 2006-6753 package were downloaded to a temporary directory only to hash and list them; nothing in them was run. The two JPL satellite pages were read and hashed. Nothing downloaded is committed. The audit itself made no Horizons, SBDB or GP data request. After the approvals, the three CelesTrak requests listed above were made. Plan 16-03 then made the seven SBDB and 23 Horizons requests listed under `small-bodies/*`. Their responses report API versions 1.3 (SBDB) and 1.2 (Horizons). The Horizons rows keep the version name 1.3, taken from the documentation page read on 2026-12-19; approval A names the service, not a response version. No correspondence was sent and no production service was called.
 
 Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, and the CDDIS policy address answered 404. The IERS legal page states a liability disclaimer only. That SpiceyPy 8.2.0 exposes `evsgp4` was not checked (plan 16-04).
 
@@ -436,7 +438,7 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       "role": "horizons-asteroid",
       "source": "JPL Horizons airless topocentric output for one ordinary asteroid, with its matching SBDB solution",
       "version": "Horizons API 1.3",
-      "provenance": {"missing": "No case selected or fetched."},
+      "provenance": {"files": {"small-bodies/vesta-elements.json": "0c2bb24aa3925f9834b3f63e7576d03680ef0c65ee27e0e8e2ae37459da9d359", "small-bodies/vesta-samples.json": "e3799f77ff9e0298877f3c4142eb715f5e1fc5a10ce45710cbb2b7ddbf805759", "small-bodies/vesta-day.json": "45e9695624aca56952bed86989dcd553337e823adc25219fe8781ca9e645d310", "small-bodies/eros-elements.json": "6f7e708d891b30eb0babfb7580b936339d93002335561f26908eb560d0590e28", "small-bodies/eros-samples.json": "31428bc2ef55f55d439c0c79471a06413a7446e36fa6a18fe319e6144903df73", "small-bodies/eros-day.json": "27addbbe8b2f53a9ea1ad39dfd34d88a2d50bebca9ed9829882e898eaa49efb3"}},
       "relevance": {"frame": "Airless topocentric altitude and azimuth", "time": "UTC output against a TDB osculation epoch", "site": "WGS84, matching the calculation"},
       "terms": "SSD FAQ: public domain. API fair use: one request at a time, cache and reuse, back off on errors. Identify as Astr/<app version> (https://github.com/vansh-fyi/Astr); send no other contact.",
       "operations": {
@@ -447,14 +449,14 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-03", "16-08"],
-      "blocked": "Asteroid tolerance until plan 16-03 selects the case, fetches it once into the local cache and pins its hash here."
+      "blocked": "Nothing for local comparison. Fetched and compared 2026-12-19 (small-body-qualification.md). Publication of values stays not sought."
     },
     {
       "id": "horizons-comet",
       "role": "horizons-comet",
       "source": "JPL Horizons airless topocentric output for one ordinary comet, with its matching SBDB solution",
       "version": "Horizons API 1.3",
-      "provenance": {"missing": "No case selected or fetched."},
+      "provenance": {"files": {"small-bodies/tempel2-elements.json": "5d466f6a2ba209324e2a656ec9f632a48fc1a8d0adef19a51f3fe5bec2202b27", "small-bodies/tempel2-samples.json": "12341ee118bf749bfa6bd2cf010681f00e309b0f05cf18229fa1dcd221d36584", "small-bodies/tempel2-day.json": "474be3b0bba33bac5326ad158917a0072436667e244e87e5a2c3f48ece92a93d", "small-bodies/encke-elements.json": "fd2be3b91b603c5afac410e3102c30985d1ef191ab6e690f3cb6799badca5d3e", "small-bodies/encke-samples.json": "dfc985c88203418b7a8241732b981a00e903b34786278bde682870a3a4129041", "small-bodies/encke-day.json": "6fad98bde8646f4ad3fccd48ed97694cb98fe6d5708866a00a90ddbfbb18d7f8"}},
       "relevance": {"frame": "Airless topocentric altitude and azimuth", "time": "UTC output against a TDB osculation epoch", "site": "WGS84, matching the calculation"},
       "terms": "As for the asteroid case.",
       "operations": {
@@ -465,14 +467,14 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-03", "16-08"],
-      "blocked": "Comet tolerance until plan 16-03 selects the case, fetches it once into the local cache and pins its hash here."
+      "blocked": "Nothing for local comparison. Fetched and compared 2026-12-19 (small-body-qualification.md). Publication of values stays not sought."
     },
     {
       "id": "horizons-near-parabolic",
       "role": "horizons-near-parabolic",
       "source": "JPL Horizons airless topocentric output for one real near-parabolic comet, with its matching SBDB solution",
       "version": "Horizons API 1.3",
-      "provenance": {"missing": "No case selected or fetched."},
+      "provenance": {"files": {"small-bodies/lemmon-elements.json": "5b5d1655ae11e3c3026f0969cba3c9072c5fd92b0f6b1fa9499245d43bf0f0e8", "small-bodies/lemmon-samples.json": "3132a7f1616c295749723e4899219604e2f8851d3170113e47436c3379d708d0", "small-bodies/lemmon-day.json": "ef36b35ba37f379b14e9c5009bcce3e92648d2e0761701c24a2750229f63c055", "small-bodies/atlas2023-elements.json": "bf47c241402dcc5ed2bf92491d6202461abc0beef5a651fa93cbbe5fd754e3d5", "small-bodies/atlas2023-samples.json": "cd582c6668f0bb62101fdbd994c014d971d20e4a475955c9a2133556ae9b32ab", "small-bodies/atlas2023-day.json": "6c946a35eac9831847b0d2b484119ed6b75cb029be92601303f57a2dac8c5135"}},
       "relevance": {"frame": "Airless topocentric altitude and azimuth", "time": "UTC output against a TDB osculation epoch", "site": "WGS84, matching the calculation"},
       "terms": "As for the asteroid case.",
       "operations": {
@@ -483,14 +485,14 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-03", "16-08"],
-      "blocked": "Near-parabolic tolerance until plan 16-03 selects the case, fetches it once into the local cache and pins its hash here."
+      "blocked": "Nothing for local comparison. Fetched and compared 2026-12-19 (small-body-qualification.md). Publication of values stays not sought."
     },
     {
       "id": "horizons-hyperbolic",
       "role": "horizons-hyperbolic",
       "source": "JPL Horizons airless topocentric output for one real hyperbolic object, with its matching SBDB solution",
       "version": "Horizons API 1.3",
-      "provenance": {"missing": "No case selected or fetched."},
+      "provenance": {"files": {"small-bodies/3i-elements.json": "cf6e74d2c3570d48b0fedfd14f05420a05c41007ad7ff82372220fa837c0ac70", "small-bodies/3i-samples.json": "ae08ac5e16088f97405ca0bab2594a8b0c70e659b9cd0cae29b9ac9b949a1f01", "small-bodies/3i-day.json": "f142df49e3677e179bd28f86f111b9c0127f7feb3c951fadc96029d95f9babe8"}},
       "relevance": {"frame": "Airless topocentric altitude and azimuth", "time": "UTC output against a TDB osculation epoch", "site": "WGS84, matching the calculation"},
       "terms": "As for the asteroid case.",
       "operations": {
@@ -501,14 +503,14 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-03", "16-08"],
-      "blocked": "Hyperbolic tolerance until plan 16-03 selects the case, fetches it once into the local cache and pins its hash here."
+      "blocked": "Nothing for local comparison. Fetched and compared 2026-12-19 (small-body-qualification.md). Publication of values stays not sought."
     },
     {
       "id": "horizons-perturbed",
       "role": "horizons-perturbed",
       "source": "JPL Horizons airless topocentric output for one perturbation or close-approach stress case, with its matching SBDB solution",
       "version": "Horizons API 1.3",
-      "provenance": {"missing": "No case selected or fetched."},
+      "provenance": {"files": {"small-bodies/duende-elements.json": "5dece445023ef8942a19b00846a43294dd9782106d3807985d27d4cf68e0a529", "small-bodies/duende-samples.json": "185aeef221c711c3dc8df37fd80067c0bc21612acf05138489fbcdd07d057995"}},
       "relevance": {"frame": "Airless topocentric altitude and azimuth", "time": "UTC output against a TDB osculation epoch", "site": "WGS84, matching the calculation"},
       "terms": "As for the asteroid case.",
       "operations": {
@@ -519,16 +521,16 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       },
       "disposition_date": "2026-12-19",
       "affects": ["16-03", "16-08"],
-      "blocked": "Perturbation-case tolerance until plan 16-03 selects the case, fetches it once into the local cache and pins its hash here."
+      "blocked": "Nothing for local comparison. Fetched and compared 2026-12-19 (small-body-qualification.md). Publication of values stays not sought."
     },
     {
       "id": "cspice-conics",
       "role": "cspice-conics",
-      "source": "CSPICE two-body propagation (prop2b, conics) on synthetic elements",
+      "source": "CSPICE two-body propagation (conics) on synthetic elements, and their topocentric directions through an SPK type 5 segment and azlcpo",
       "version": "SpiceyPy 8.2.0 / CSPICE N0067",
       "cases": ["elliptic", "near-parabolic-below", "near-parabolic-above", "parabolic", "hyperbolic"],
-      "provenance": {"files": {"spiceypy-8.2.0-cp314-cp314-macosx_11_0_arm64.whl": "f356e910bc5a080a898e234c077cd7b500e29bd81215f8063d27698d48a6b55d"}},
-      "relevance": {"frame": "Inertial Cartesian state", "time": "TDB offsets before and after the epoch", "site": "None; state comparison only"},
+      "provenance": {"files": {"spiceypy-8.2.0-cp314-cp314-macosx_11_0_arm64.whl": "f356e910bc5a080a898e234c077cd7b500e29bd81215f8063d27698d48a6b55d", "naif/naif0012.tls": "678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b", "naif/pck00011.tpc": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1", "naif/earth_620120_260806.bpc": "652b02c0b3a5a283d393497f7f96e1fe4aa47ee6dcc035a089eb9e6b5df86643", "assets/ephemeris/de442s.bsp": "54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c"}},
+      "relevance": {"frame": "Heliocentric Cartesian state; topocentric directions on DE442s with ITRF93", "time": "TDB offsets before and after perihelion", "site": "Greenwich and Sydney for the directions"},
       "terms": "NAIF rules. Agreement is model comparison, not physical accuracy.",
       "operations": {
         "local_reference": {"disposition": "eligible", "evidence": ["naif-rules"]},

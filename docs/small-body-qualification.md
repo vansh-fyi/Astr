@@ -1,6 +1,6 @@
 # Comet and asteroid qualification (Phase 16, CAT-07)
 
-Status: thresholds and cases predeclared on 2026-12-19, before any comparison. No result yet.
+Status: 2026-12-19. Thresholds and cases were predeclared before any comparison. The first asteroid is qualified; the other classes are not yet and compute nothing.
 
 ## 1. Predeclared thresholds
 
@@ -40,3 +40,13 @@ These were written before any CSPICE or Horizons comparison was made. They are n
 | Close-encounter stress | (367943) Duende across its 2013-02-15 Earth approach |
 
 Element epochs for each real object: the JPL SBDB solution's own epoch, 2025-06-01 and 2026-02-01 (TDB). The last two are osculating elements of the same JPL solution from Horizons. The stress case uses elements of 2013-01-01.
+
+## 3. Model and sources
+
+`SmallBodyPropagator` (`lib/core/engine/ephemeris/small_body_propagation.dart`) is two-body motion about the Sun from the perihelion distance, eccentricity, three angles and perihelion time, in the ecliptic of J2000, solved with universal variables. `SmallBodyObserving` adds the Sun from DE442s and uses the same site, light time, aberration and event chain as the planets. The solution provider is JPL SBDB. Horizons is a local reference only and no app code calls it.
+
+The two checks have different jobs. **CSPICE** shows that Astr solves the two-body problem and the observer geometry correctly, on synthetic orbits, with a committed fixture. **Horizons** shows how far two-body motion is from JPL's integrated orbit for a real object; that data stays in the git-ignored cache.
+
+## 4. First case: (4) Vesta
+
+SBDB orbit 36, epoch 2026-06-09. Its elements and Horizons' at that epoch agree to better than 1e-6 in every element. Largest direction error from the site at 51.48° N within 365 days of each of the three element epochs: 0.022°. Rise and set on 2026-03-03: within 0.2 s.

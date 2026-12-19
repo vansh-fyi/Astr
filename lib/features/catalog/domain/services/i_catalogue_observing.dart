@@ -50,6 +50,41 @@ sealed class OrbitInput extends Equatable {
   List<Object?> get props => <Object?>[objectId, source, solutionId, schemaVersion, epoch, fetchedAt];
 }
 
+/// What kind of small body a solution describes.
+enum SmallBodyKind { asteroid, comet }
+
+/// Heliocentric conic elements in the ecliptic and equinox of J2000, as JPL
+/// states them. They hold for every eccentricity, a parabola included.
+final class ConicElements extends Equatable {
+  const ConicElements({
+    required this.perihelionDistanceAu,
+    required this.eccentricity,
+    required this.inclinationDegrees,
+    required this.ascendingNodeDegrees,
+    required this.argumentOfPerihelionDegrees,
+    required this.perihelionTimeJdTdb,
+  });
+
+  final double perihelionDistanceAu;
+  final double eccentricity;
+  final double inclinationDegrees;
+  final double ascendingNodeDegrees;
+  final double argumentOfPerihelionDegrees;
+
+  /// The time of perihelion, as a TDB Julian date.
+  final double perihelionTimeJdTdb;
+
+  @override
+  List<Object?> get props => <Object?>[
+        perihelionDistanceAu,
+        eccentricity,
+        inclinationDegrees,
+        ascendingNodeDegrees,
+        argumentOfPerihelionDegrees,
+        perihelionTimeJdTdb,
+      ];
+}
+
 /// A comet or asteroid solution.
 final class SmallBodyOrbitInput extends OrbitInput {
   const SmallBodyOrbitInput({
@@ -59,10 +94,28 @@ final class SmallBodyOrbitInput extends OrbitInput {
     required super.schemaVersion,
     required super.epoch,
     required super.fetchedAt,
+    required this.kind,
+    required this.elements,
+    this.conditionCode,
+    this.dataArcDays,
   });
+
+  final SmallBodyKind kind;
+
+  /// The elements at [epoch].
+  final ConicElements elements;
+
+  /// The source's orbit condition code, 0 (best) to 9, when it states one.
+  final int? conditionCode;
+
+  /// Days between the first and last observation used, when stated.
+  final int? dataArcDays;
 
   @override
   OrbitTimeScale get epochScale => OrbitTimeScale.tdb;
+
+  @override
+  List<Object?> get props => <Object?>[...super.props, kind, elements, conditionCode, dataArcDays];
 }
 
 /// An artificial satellite's element set.
@@ -168,6 +221,22 @@ enum CatalogueUnsupportedCause {
 
   /// The operation does not apply to this object through this service.
   operationNotOffered,
+
+  /// No orbit solution was given for an orbit-family object.
+  orbitSolutionMissing,
+
+  /// The solution's source, schema or numbers are not ones the model accepts.
+  orbitSolutionRejected,
+
+  /// The asked time is further from the orbit's epoch than the model covers.
+  orbitOutsideValidity,
+
+  /// The source rates the orbit too poorly determined.
+  orbitQualityInsufficient,
+
+  /// The orbit meets a case two-body motion cannot follow: a close approach
+  /// to the Earth or Jupiter, or a passage very close to the Sun.
+  orbitOutsideModel,
 }
 
 /// The typed answer of one operation. [computation] is null unless it was
