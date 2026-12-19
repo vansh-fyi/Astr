@@ -282,9 +282,12 @@ def public_cases(sensitivity):
     latitude, longitude = beneath(orbit, middle)
     out.append(case('zenith', synthetic(120.0), Site(latitude, longitude, 0.0), *window, sensitivity))
     out.append(case('north-wrap', synthetic(120.0), Site(latitude - 5.0, longitude, 0.0), *window, sensitivity))
-    for name, peak in (('grazing', 0.02), ('short', 1.0)):
+    for name, peak in (('grazing', 0.02), ('short', 1.0), ('sliver', 0.002)):
         offset = offset_for_peak(orbit, latitude, longitude, *window, peak)
-        out.append(case(name, synthetic(120.0), Site(latitude - offset, longitude, 0.0), *window, sensitivity))
+        # The sliver lasts under the app's 30 s search step; this shift puts it between two samples.
+        shift = datetime.timedelta(seconds=15 if name == 'sliver' else 0)
+        out.append(case(name, synthetic(120.0), Site(latitude - offset, longitude, 0.0),
+                        window[0] + shift, window[1], sensitivity))
     # The same pass moved to the antimeridian, seen from each side of it.
     node = (120.0 + 180.0 - longitude) % 360.0
     latitude, _ = beneath(Orbit(synthetic(node)), middle)

@@ -17,6 +17,7 @@ import 'dart:math' as math;
 import 'package:astr/core/data/data_envelope.dart';
 import 'package:astr/core/engine/ephemeris/sgp4_propagator.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
+import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
 import 'package:astr/features/astronomy/domain/repositories/i_astro_engine.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
@@ -309,15 +310,64 @@ void main() {
       }
     });
 
-    test('near-Earth cases match every published line', () {
-      int verified = 0;
+    test('every case matches every published line, and stops where it stops', () {
+      final Map<String, int> branches = <String, int>{};
       for (int i = 0; i < elements.length; i++) {
         final _Published published = elements[i];
-        if (published.orbit.elements.meanMotionRevolutionsPerDay < 6.5) continue;
+        if (published.number == '33334') {
+          // The model cannot start this case. The published driver still
+          // writes its arrays, so the one line repeats the case before.
+          expect(output[i].$2.single.sublist(1), output[i - 1].$2.last.sublist(1));
+          expect(() => _propagator(published.orbit), throwsA(isA<Sgp4Exception>()));
+          continue;
+        }
         _verifyPublished(published, output[i].$2);
-        verified++;
+        final String branch = SatelliteObserving.classOf(_propagator(published.orbit)).name;
+        branches[branch] = (branches[branch] ?? 0) + 1;
       }
-      expect(verified, 9);
+      expect(elements, hasLength(33));
+      expect(branches.keys.toSet(), SatelliteOrbitClass.values.map((SatelliteOrbitClass c) => c.name).toSet());
+      _measured['published cases $branches'] = 0;
+    });
+
+    test('the order of evaluation does not matter', () {
+      // Cases 09880 (half-day) and 28626 (synchronous) use the integrator.
+      for (final String number in <String>['9880', '28626']) {
+        final _Published published = elements.firstWhere((_Published p) => p.number == number);
+        final Sgp4Propagator propagator = _propagator(published.orbit);
+        const List<double> times = <double>[-2880, -720, -1, 0, 1, 719.5, 720, 4321, 100000];
+        final List<List<double>> forward = <List<double>>[
+          for (final double t in times) propagator.propagate(t).positionKm,
+        ];
+        for (final int i in <int>[8, 0, 4, 7, 1, 3, 8, 2, 6, 5]) {
+          expect(propagator.propagate(times[i]).positionKm, forward[i], reason: '$number at ${times[i]}');
+          expect(_propagator(published.orbit).propagate(times[i]).positionKm, forward[i]);
+        }
+      }
+    });
+  });
+
+  group('deep-space passes against the separate chain', () {
+    const Map<String, SatelliteOrbitClass> expected = <String, SatelliteOrbitClass>{
+      'half-day-08195': SatelliteOrbitClass.halfDayResonance,
+      'gps-28129': SatelliteOrbitClass.deepSpace,
+      'synchronous-24208-always-above': SatelliteOrbitClass.synchronousResonance,
+      'synchronous-28626-never': SatelliteOrbitClass.synchronousResonance,
+    };
+    for (final MapEntry<String, SatelliteOrbitClass> one in expected.entries) {
+      test(one.key, () async {
+        expect(SatelliteObserving.classOf(_propagator(_orbit(named(one.key)['elements'] as Map<String, dynamic>))),
+            one.value);
+        await _compare(named(one.key), 'reference');
+      });
+    }
+
+    test('one stays above the horizon and one never rises', () {
+      final Map<String, dynamic> above =
+          (named('synchronous-24208-always-above')['passes'] as List<dynamic>).single as Map<String, dynamic>;
+      expect(above['rise'], isNull);
+      expect(above['set'], isNull);
+      expect(named('synchronous-28626-never')['passes'], isEmpty);
     });
   });
 
@@ -330,6 +380,7 @@ void main() {
       'north-wrap',
       'grazing',
       'short',
+      'sliver',
       'longitude-east',
       'longitude-west',
     ]) {
@@ -343,6 +394,12 @@ void main() {
       expect(peak('zenith'), greaterThan(89));
       expect(peak('grazing'), inInclusiveRange(0.001, 0.1));
       expect(peak('short'), inInclusiveRange(0.5, 1.5));
+      // Above the horizon for less than the search step, between two samples.
+      final Map<String, dynamic> sliver = passes('sliver').single;
+      final DateTime start = DateTime.parse(named('sliver')['start'] as String);
+      final int rise = DateTime.parse(sliver['rise'] as String).difference(start).inMicroseconds;
+      final int set = DateTime.parse(sliver['set'] as String).difference(start).inMicroseconds;
+      expect(rise ~/ 30000000, set ~/ 30000000);
       expect(_azimuthGap((passes('north-wrap').single['peakAzimuth'] as num).toDouble(), 0), lessThan(5));
       expect(passes('near-earth-06251-clipped').first['rise'], isNull);
       expect(passes('near-earth-06251-clipped').last['set'], isNull);
@@ -355,12 +412,9 @@ void main() {
       late final List<Map<String, dynamic>> real =
           (_json(_localPath)['cases'] as List<dynamic>).cast<Map<String, dynamic>>();
 
-      test('near-Earth sets', () async {
-        final List<Map<String, dynamic>> near = real
-            .where((Map<String, dynamic> c) => ((c['elements'] as Map<String, dynamic>)['meanMotion'] as num) > 6.5)
-            .toList();
-        expect(near, isNotEmpty);
-        for (final Map<String, dynamic> one in near) {
+      test('low, medium and geodetic sets', () async {
+        expect(real, isNotEmpty);
+        for (final Map<String, dynamic> one in real) {
           await _compare(one, 'local');
         }
       });
@@ -394,6 +448,144 @@ void main() {
               identity: _identity))
           .computation;
       expect(await passes('Pacific/Kiritimati'), await passes('UTC'));
+    });
+
+    Future<CatalogueObservation<List<GeometricPass>>> search(
+      SatelliteObserving sut,
+      SatelliteOrbitInput input, {
+      AstronomyObserverSite? at,
+      DateTime? start,
+      DateTime? end,
+    }) =>
+        sut.geometricPasses(_request(at ?? site, start ?? from, until: end ?? to, orbit: input), input,
+            identity: _identity);
+
+    Future<CatalogueObservation<CelestialPosition>> look(
+      SatelliteObserving sut,
+      SatelliteOrbitInput input, {
+      AstronomyObserverSite? at,
+      DateTime? instant,
+    }) =>
+        sut.position(_request(at ?? site, instant ?? from, orbit: input), input, name: 'x', identity: _identity);
+
+    test('elements older than the class window are refused, both sides of the epoch', () async {
+      final SatelliteObserving sut = SatelliteObserving.withElementAge(
+          <SatelliteOrbitClass, Duration>{SatelliteOrbitClass.nearEarth: const Duration(days: 1)});
+      const Duration day = Duration(days: 1);
+      const Duration tick = Duration(microseconds: 1);
+      for (final DateTime edge in <DateTime>[orbit.epoch.add(day), orbit.epoch.subtract(day)]) {
+        expect((await look(sut, orbit, instant: edge)).computation, isNotNull);
+      }
+      expect(await look(sut, orbit, instant: orbit.epoch.add(day + tick)),
+          _refused(CatalogueUnsupportedCause.orbitOutsideValidity));
+      expect(await look(sut, orbit, instant: orbit.epoch.subtract(day + tick)),
+          _refused(CatalogueUnsupportedCause.orbitOutsideValidity));
+      // The interval's end counts as well: no passes, not an empty list.
+      expect(await search(sut, orbit, start: orbit.epoch, end: orbit.epoch.add(day + tick)),
+          _refused(CatalogueUnsupportedCause.orbitOutsideValidity));
+    });
+
+    test('a class without a window is refused while others compute', () async {
+      final SatelliteObserving sut = SatelliteObserving.withElementAge(
+          <SatelliteOrbitClass, Duration>{SatelliteOrbitClass.deepSpace: const Duration(days: 30)});
+      expect(await look(sut, orbit), _refused(CatalogueUnsupportedCause.orbitAgeUnqualified));
+      final Map<String, dynamic> gps = named('gps-28129');
+      expect(
+          (await look(sut, _orbit(gps['elements'] as Map<String, dynamic>),
+                  at: _site(gps['site'] as Map<String, dynamic>),
+                  instant: DateTime.parse(gps['start'] as String)))
+              .computation,
+          isNotNull);
+    });
+
+    test('a decayed satellite has its own reason and no partial passes', () async {
+      _Published published(String number) => _publishedElements().firstWhere((_Published p) => p.number == number);
+      final SatelliteObserving sut = SatelliteObserving.withElementAge(_testAge);
+      // Case 29141 is in its last day: drag takes it down within eight hours.
+      final SatelliteOrbitInput decaying = published('29141').orbit;
+      final DateTime epoch = decaying.epoch;
+      expect((await look(sut, decaying, instant: epoch)).computation, isNotNull);
+      // The bare model gives a state again 1376 minutes on, far from perigee.
+      expect(_propagator(decaying).propagate(1376).positionKm, hasLength(3));
+      for (final Duration later in const <Duration>[Duration(hours: 8), Duration(minutes: 1376)]) {
+        expect(await look(sut, decaying, instant: epoch.add(later)), _refused(CatalogueUnsupportedCause.orbitDecayed));
+      }
+      expect(await search(sut, decaying, start: epoch, end: epoch.add(const Duration(hours: 8))),
+          _refused(CatalogueUnsupportedCause.orbitDecayed));
+      // Case 28872 already dips below the ground at its epoch.
+      final SatelliteOrbitInput lost = published('28872').orbit;
+      expect(await look(sut, lost, instant: lost.epoch), _refused(CatalogueUnsupportedCause.orbitDecayed));
+    });
+
+    test('a low orbit needs a verified height and a high one does not', () async {
+      final SatelliteObserving sut = SatelliteObserving.withElementAge(_testAge);
+      AstronomyObserverSite unverified(Map<String, dynamic> m, {bool ground = true}) => AstronomyObserverSite(
+            latitudeDegrees: (m['latitude'] as num).toDouble(),
+            longitudeDegrees: (m['longitude'] as num).toDouble(),
+            timeZoneId: 'UTC',
+            isGroundSite: ground,
+          );
+      final CatalogueObservation<List<GeometricPass>> low =
+          await search(sut, orbit, at: unverified(near['site'] as Map<String, dynamic>));
+      expect((low as CatalogueObservationNotComputed<List<GeometricPass>>).outcome,
+          isA<AstronomyVerifiedHeightRequired<List<GeometricPass>>>());
+      expect(low.computation, isNull);
+
+      final Map<String, dynamic> gps = named('gps-28129');
+      final SatelliteOrbitInput high = _orbit(gps['elements'] as Map<String, dynamic>);
+      final DateTime at = DateTime.parse(gps['start'] as String);
+      expect((await look(sut, high, at: unverified(gps['site'] as Map<String, dynamic>), instant: at)).computation,
+          isNotNull);
+      final CatalogueObservation<CelestialPosition> aloft = await look(sut, high,
+          at: unverified(gps['site'] as Map<String, dynamic>, ground: false), instant: at);
+      expect((aloft as CatalogueObservationNotComputed<CelestialPosition>).outcome,
+          isA<AstronomyVerifiedHeightRequired<CelestialPosition>>());
+    });
+
+    test('dates and inputs outside the limits are refused before any pass answer', () async {
+      final SatelliteObserving sut = SatelliteObserving.withElementAge(<SatelliteOrbitClass, Duration>{
+        for (final SatelliteOrbitClass c in SatelliteOrbitClass.values) c: const Duration(days: 40000),
+      });
+      final CatalogueObservation<List<GeometricPass>> late_ = await search(sut, orbit,
+          start: DateTime.utc(2027, 2, 26, 23), end: DateTime.utc(2027, 2, 27, 1));
+      expect((late_ as CatalogueObservationNotComputed<List<GeometricPass>>).outcome,
+          isA<AstronomyDateUnsupported<List<GeometricPass>>>());
+
+      Matcher invalid<T>() => isA<CatalogueObservationNotComputed<T>>().having(
+          (CatalogueObservationNotComputed<T> a) => (a.outcome as AstronomyFailure<T>).kind,
+          'kind',
+          AstronomyFailureKind.invalidInput);
+      expect(await search(sut, orbit, end: from.add(const Duration(days: 10, microseconds: 1))),
+          invalid<List<GeometricPass>>());
+      expect(await sut.geometricPasses(_request(site, from, orbit: orbit), orbit, identity: _identity),
+          invalid<List<GeometricPass>>());
+      expect(
+          await look(sut, orbit,
+              at: const AstronomyObserverSite(latitudeDegrees: 91, longitudeDegrees: 0, timeZoneId: 'UTC')),
+          invalid<CelestialPosition>());
+      expect(
+          await look(sut, orbit,
+              at: const AstronomyObserverSite(
+                  latitudeDegrees: 0,
+                  longitudeDegrees: 0,
+                  timeZoneId: 'UTC',
+                  verifiedHeight: VerifiedEllipsoidalHeight(metres: 20000, source: 'balloon'))),
+          invalid<CelestialPosition>());
+
+      final Map<String, dynamic> el = near['elements'] as Map<String, dynamic>;
+      for (final SatelliteOrbitInput bad in <SatelliteOrbitInput>[
+        _orbit(el, source: 'elsewhere'),
+        _orbit(el, schemaVersion: 2),
+        _orbit(el, eccentricity: 1),
+        _orbit(el, eccentricity: -0.001),
+        _orbit(el, eccentricity: double.nan),
+        _orbit(<String, dynamic>{...el, 'meanMotion': 0}),
+        _orbit(<String, dynamic>{...el, 'inclination': 181}),
+        _orbit(<String, dynamic>{...el, 'epochUtc': '1900-01-01T00:00:00Z'}),
+      ]) {
+        expect(await look(sut, bad), _refused(CatalogueUnsupportedCause.orbitSolutionRejected));
+        expect(await search(sut, bad), _refused(CatalogueUnsupportedCause.orbitSolutionRejected));
+      }
     });
 
     test('the product has no element-age limit, so it computes nothing', () async {

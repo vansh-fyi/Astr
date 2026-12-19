@@ -87,7 +87,7 @@ The first capture, 2026-12-19 15:43 UTC, holds 32 GPS sets (element epochs 2026-
 
 1. IGS final orbit files covering each element epoch and the ages to be tested after it. IGS states 12 to 19 days of latency, so files for 2026-12-19 are due from about 2026-12-31.
 2. ILRS orbit files for the same dates, for whichever geodetic satellites a product exists. Whether the data centres require registration, and on what conditions, is not established.
-3. Further element snapshots on later dates, saved the same way, so that the result does not rest on one day. Plan 16-04 sets how many, how far apart and the oldest age tested.
+3. Further element snapshots on later dates, saved the same way, so that the result does not rest on one day. Plan 16-04 set the rule: at least three capture dates, each at least three days apart, ages up to 14 days, and at least two objects in each orbit class ([satellite qualification](satellite-qualification.md#3-predeclared-limit-rules)).
 4. An orbit source for low orbits. ILRS routine products are not confirmed below about 5,800 km.
 
 Nothing is scheduled; each collection is a manual step. The query used here returns only current element sets, so a date that is not captured is not recovered this way.
@@ -119,7 +119,7 @@ Follow-up outside this plan: add the SGP4 citation (Vallado, Crawford, Hujsak, K
 
 Public terms, licence and documentation pages were read on 2026-12-19 by unauthenticated GET with no personal detail. The SOFA C archive and the AIAA 2006-6753 package were downloaded to a temporary directory only to hash and list them; nothing in them was run. The two JPL satellite pages were read and hashed. Nothing downloaded is committed. The audit itself made no Horizons, SBDB or GP data request. After the approvals, the three CelesTrak requests listed above were made. Plan 16-03 then made the seven SBDB and 23 Horizons requests listed under `small-bodies/*`. Their responses report API versions 1.3 (SBDB) and 1.2 (Horizons). The Horizons rows keep the version name 1.3, taken from the documentation page read on 2026-12-19; approval A names the service, not a response version. No correspondence was sent and no production service was called.
 
-Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, and the CDDIS policy address answered 404. The IERS legal page states a liability disclaimer only. That SpiceyPy 8.2.0 exposes `evsgp4` was not checked (plan 16-04).
+Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, and the CDDIS policy address answered 404. The IERS legal page states a liability disclaimer only. SpiceyPy 8.2.0 was found to expose `evsgp4`, which plan 16-04 uses in its reference chain (`generate_satellite_reference.py`; the real-element comparison is written to `celestrak-gp/pass-dataset.json` in the cache, from the captures already there). Plan 16-04 made no network request.
 
 ## Ledger
 

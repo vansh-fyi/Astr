@@ -80,7 +80,13 @@ final class SatelliteObserving {
   static final DateTime _j2000 = DateTime.utc(2000, 1, 1, 12);
   static final DateTime _anyEpoch = DateTime.utc(1957);
 
-  static SatelliteOrbitClass classOf(Sgp4Propagator propagator) => SatelliteOrbitClass.nearEarth;
+  static SatelliteOrbitClass classOf(Sgp4Propagator propagator) => !propagator.isDeepSpace
+      ? SatelliteOrbitClass.nearEarth
+      : switch (propagator.resonance) {
+          1 => SatelliteOrbitClass.synchronousResonance,
+          2 => SatelliteOrbitClass.halfDayResonance,
+          _ => SatelliteOrbitClass.deepSpace,
+        };
 
   Future<CatalogueObservation<CelestialPosition>> position(
     CatalogueObservationRequest request,
@@ -185,9 +191,6 @@ final class SatelliteObserving {
     } on Sgp4Exception catch (error) {
       if (error.failure == Sgp4Failure.invalidElements) throw rejected;
       rethrow;
-    } on UnsupportedError {
-      throw const _Refused.unsupported(CatalogueUnsupportedCause.orbitModelUnavailable,
-          'This kind of orbit is not modelled yet.', CapabilityAbsenceReason.notModelledYet);
     }
     final Duration? age = _elementAge[classOf(propagator)];
     if (age == null) {
@@ -205,6 +208,13 @@ final class SatelliteObserving {
     }
     final AstronomyCoverageLimit? limit = _coverage.topocentricTimeLimit(from) ?? _coverage.topocentricTimeLimit(to);
     if (limit != null) throw _Refused.notComputed(AstronomyDateUnsupported<Never>(limit));
+    // Drag only lowers an orbit, so the two ends bound the interval. The
+    // model's own decay error is not enough: it goes quiet again away from
+    // perigee.
+    for (final DateTime end in <DateTime>[from, to]) {
+      final double minutes = end.difference(orbit.epoch).inMicroseconds / Duration.microsecondsPerMinute;
+      if (propagator.meanPerigeeAltitudeKmAt(minutes) < 0) throw const Sgp4Exception(Sgp4Failure.decayed);
+    }
     return (propagator: propagator, look: _observer(propagator, orbit.epoch, site, _height(propagator, site)));
   }
 
