@@ -674,6 +674,24 @@ void main() {
       expect(damaged.provenance!.release, world.releaseId);
     });
 
+    test('a block file removed after the release opened is unreadable, never a thrown file error (WR-01)', () async {
+      final ProviderContainer container = world.container();
+      final ICatalogRepository repository = container.read(catalogRepositoryProvider);
+      await container.read(installedCatalogueProvider).install(world.source, packIds: <String>{kPackId});
+      expect(await container.read(installedCatalogueProvider).activeReader(), isNotNull);
+
+      // The reader is cached and validated; the file goes away underneath it.
+      File('${world.installedRelease.path}/core/detail.blocks').deleteSync();
+      File('${world.installedRelease.path}/packs/$kPackId/detail.blocks').deleteSync();
+
+      final DataEnvelope<CelestialObject> sirius = await repository.getObjectData(kSiriusId);
+      expect(sirius.availability, Availability.available);
+      expect(sirius.provenance!.provider, 'bundled-seed');
+      final DataEnvelope<CelestialObject> packed = await repository.getObjectData(kPackObjectId);
+      expect(packed.availability, Availability.corrupt);
+      expect(packed.availability, isNot(Availability.confirmedAbsence));
+    });
+
     test('damage found when the release is opened leaves every bundled id usable', () async {
       final ProviderContainer container = world.container();
       final ICatalogRepository repository = container.read(catalogRepositoryProvider);

@@ -416,13 +416,18 @@ final class CatalogueReleaseReader {
     final CatalogueInventoryEntry? entry = manifest.entryFor(role, pack: pack);
     if (entry == null) throw CatalogueReadException('no ${role.wire} entry');
     _blockReads++;
-    final RandomAccessFile handle = File('${_directory.path}/${entry.path}').openSync();
     final Uint8List body;
     try {
-      handle.setPositionSync(block.offset);
-      body = handle.readSync(block.length);
-    } finally {
-      handle.closeSync();
+      final RandomAccessFile handle = File('${_directory.path}/${entry.path}').openSync();
+      try {
+        handle.setPositionSync(block.offset);
+        body = handle.readSync(block.length);
+      } finally {
+        handle.closeSync();
+      }
+    } on FileSystemException catch (e) {
+      // A file removed or cut short after open is an unreadable release, never an answer.
+      throw CatalogueReadException('could not read ${entry.path}: ${e.message}');
     }
     if (body.length != block.length || sha256Hex(body) != block.sha256) {
       throw CatalogueReadException('block at ${block.offset} of ${entry.path} failed its hash');
@@ -443,9 +448,13 @@ final class CatalogueReleaseReader {
   }
 
   static Uint8List _readCapped(File file, int cap) {
-    if (!file.existsSync()) throw CatalogueReadException('missing ${file.path.split('/').last}');
-    if (file.lengthSync() > cap) throw const CatalogueReadException('file exceeds the size cap');
-    return file.readAsBytesSync();
+    try {
+      if (!file.existsSync()) throw CatalogueReadException('missing ${file.path.split('/').last}');
+      if (file.lengthSync() > cap) throw const CatalogueReadException('file exceeds the size cap');
+      return file.readAsBytesSync();
+    } on FileSystemException catch (e) {
+      throw CatalogueReadException('could not read ${file.path.split('/').last}: ${e.message}');
+    }
   }
 
   static void _checkFiles(Directory directory, List<CatalogueInventoryEntry> files) {
@@ -454,8 +463,13 @@ final class CatalogueReleaseReader {
       if (FileSystemEntity.typeSync(path, followLinks: false) != FileSystemEntityType.file) {
         throw CatalogueReadException('missing or non-regular file ${entry.path}');
       }
-      if (File(path).lengthSync() != entry.installedLength)
-        throw CatalogueReadException('${entry.path} has the wrong length');
+      final int length;
+      try {
+        length = File(path).lengthSync();
+      } on FileSystemException catch (e) {
+        throw CatalogueReadException('could not read ${entry.path}: ${e.message}');
+      }
+      if (length != entry.installedLength) throw CatalogueReadException('${entry.path} has the wrong length');
     }
   }
 
