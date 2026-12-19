@@ -132,6 +132,8 @@ final class SmallBodyOrbitInput extends OrbitInput {
     this.conditionCode,
     this.dataArcDays,
     this.photometry,
+    this.notValidBefore,
+    this.notValidAfter,
   });
 
   final SmallBodyKind kind;
@@ -147,11 +149,24 @@ final class SmallBodyOrbitInput extends OrbitInput {
 
   final SmallBodyPhotometry? photometry;
 
+  /// The source's own limits on the solution, UTC, when it states them.
+  final DateTime? notValidBefore;
+  final DateTime? notValidAfter;
+
   @override
   OrbitTimeScale get epochScale => OrbitTimeScale.tdb;
 
   @override
-  List<Object?> get props => <Object?>[...super.props, kind, elements, conditionCode, dataArcDays, photometry];
+  List<Object?> get props => <Object?>[
+        ...super.props,
+        kind,
+        elements,
+        conditionCode,
+        dataArcDays,
+        photometry,
+        notValidBefore,
+        notValidAfter,
+      ];
 }
 
 /// SGP4 mean elements of an artificial satellite, as the public element sets

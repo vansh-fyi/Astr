@@ -283,6 +283,11 @@ final class SmallBodyObserving {
     if ((start - epoch).abs() > reach || (end - epoch).abs() > reach) {
       return _no(CatalogueUnsupportedCause.orbitOutsideValidity, 'The orbit is too far from this date.');
     }
+    final DateTime? notBefore = orbit.notValidBefore;
+    final DateTime? notAfter = orbit.notValidAfter;
+    if ((notBefore != null && from.isBefore(notBefore)) || (notAfter != null && to.isAfter(notAfter))) {
+      return _no(CatalogueUnsupportedCause.orbitOutsideValidity, 'JPL does not state this orbit for this date.');
+    }
     List<double> target(double tdb) => propagator.stateAt(tdb).positionKm;
     final SpkType2 kernel;
     try {
