@@ -1070,13 +1070,14 @@ final class InstalledFirstCatalogLookup implements ICatalogLookup {
         for (final String id in ids) {
           final CatalogueIdentityRecord? identity = await reader.readIdentity(id);
           final ObjectId? parsed = ObjectId.tryParse(id);
-          if (identity == null || parsed == null) {
-            throw const CatalogueReadException('the alias index names an unlisted object');
+          final ObjectFamily? family = identity == null ? null : ObjectFamily.values.asNameMap()[identity.family];
+          if (identity == null || parsed == null || family == null) {
+            throw const CatalogueReadException('the alias index names an unlisted or unknown object');
           }
           candidates.add(CatalogCandidate(
               id: parsed,
               displayName: identity.name,
-              family: ObjectFamily.values.byName(identity.family),
+              family: family,
               matchedAlias: alias));
         }
         return CatalogAmbiguous(candidates: candidates, reason: AmbiguityReason.aliasCollision);
