@@ -173,6 +173,15 @@ class _ObjectDetailScreenState extends ConsumerState<ObjectDetailScreen> {
     void retry() => ref.read(objectDetailNotifierProvider(objectId).notifier).loadObject();
     switch (state.availability) {
       case Availability.missingCoverage:
+        // An installed release that lists the object but lacks its pack knows the object
+        // exists: say what is missing, not that the object may not be listed.
+        final DataEnvelope<CelestialObject>? missing = state.envelope;
+        if (missing?.provenance?.release != null) {
+          return AstrStatus(
+              kind: AstrStatusKind.unavailable,
+              title: 'Detail not installed',
+              detail: missing?.message ?? 'This object is listed, but its detail is not installed on this device.');
+        }
         return const AstrStatus(
             kind: AstrStatusKind.unavailable,
             title: 'Not in the bundled catalogue',

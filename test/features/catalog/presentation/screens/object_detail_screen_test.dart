@@ -271,6 +271,23 @@ void main() {
           AstrStatusKind.unavailable);
     });
 
+    testWidgets('a listed object whose pack is not installed names the missing pack, not a starter-set miss',
+        (WidgetTester tester) async {
+      const String message = 'The optional pack fixture-pack-1 is not installed, so the details of x are not available yet.';
+      await pump(tester,
+          state: ObjectDetailState(
+              envelope: const DataEnvelope<CelestialObject>(
+                  availability: Availability.missingCoverage,
+                  provenance: Provenance(provider: 'catalogue-release', schemaVersion: 1, release: 'r1'),
+                  message: message),
+              error: message));
+      expect(find.text('Detail not installed'), findsOneWidget);
+      expect(find.text(message), findsOneWidget);
+      expect(find.text('Not in the bundled catalogue'), findsNothing);
+      expect(find.textContaining('may exist'), findsNothing);
+      expect(find.text('Retry'), findsNothing);
+    });
+
     testWidgets('evidence-backed absence is "Object not found"',
         (WidgetTester tester) async {
       await pump(tester,
