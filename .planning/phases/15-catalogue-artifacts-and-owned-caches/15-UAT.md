@@ -9,10 +9,10 @@ updated: 2026-12-19T06:42:17Z
 ## Current Test
 <!-- OVERWRITE each test - shows where we are -->
 
-number: 6
-name: Free-space handlers on a device
+number: 5
+name: Real source-built release passes the publication guard
 expected: |
-  On a real Android and iOS device the astr/catalogue_storage handlers compile and report real free bytes; a low-space install is refused with the typed lowDisk outcome.
+  A release built from pinned real inputs passes the rights guard and an acknowledged reconciliation, then publishes to the local fake bucket.
 awaiting: user response
 
 ## Tests
@@ -43,7 +43,10 @@ result: [pending]
 
 ### 6. Free-space handlers on a device
 expected: On a real Android and iOS device the astr/catalogue_storage handlers compile and report real free bytes; a low-space install is refused with the typed lowDisk outcome.
-result: [pending]
+result: blocked
+blocked_by: physical-device
+reason: "blocked"
+evidence: Android debug build compiles (JDK 17); iOS simulator and Android emulator returned real free bytes through PlatformCatalogueDiskSpace (iOS matched df); not run on physical hardware; lowDisk refusal not triggered end to end because no screen calls the installer yet. Re-run in Phase 20 with a debug harness. Minor: both handlers return a number for a nonexistent path instead of the unreadable error.
 
 ### 7. Install and recovery docs match behaviour
 expected: docs/catalogue-pack-format.md and the lifecycle section of docs/runtime-contracts.md describe the shipped install, candidate-confirm, rollback and recovery behaviour and name what is not covered.
@@ -68,9 +71,9 @@ result: [pending]
 total: 10
 passed: 6
 issues: 0
-pending: 4
+pending: 3
 skipped: 0
-blocked: 0
+blocked: 1
 
 ## Gaps
 
