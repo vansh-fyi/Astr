@@ -6,6 +6,7 @@ import 'package:lat_lng_to_timezone/lat_lng_to_timezone.dart' as tzmap;
 import '../../../core/engine/ephemeris/bundled_kernel.dart';
 import '../../../core/engine/ephemeris/earth_orientation.dart';
 import '../../../core/engine/ephemeris/ephemeris_time.dart';
+import '../../../core/engine/ephemeris/fixed_sky_astrometry.dart';
 import '../../../core/engine/ephemeris/leap_seconds.dart';
 import '../../../core/engine/ephemeris/light_time.dart';
 import '../../../core/engine/ephemeris/spk_type2.dart';
@@ -128,12 +129,27 @@ class JplAstroEngine implements IAstroEngine, IQualifiedAstroEngine {
     required String name,
     required DateTime time,
     required AstronomyObserverSite site,
+  }) =>
+      getFixedSkyPositionForSite(
+        input: FixedSkyInput.stationary(raDegrees: ra, decDegrees: dec),
+        name: name,
+        time: time,
+        site: site,
+      );
+
+  /// A catalogue record at [time], with its motion applied by the evaluator
+  /// the events and curves use. The distance stays unreported (0).
+  Future<Either<Failure, CelestialPosition>> getFixedSkyPositionForSite({
+    required FixedSkyInput input,
+    required String name,
+    required DateTime time,
+    required AstronomyObserverSite site,
   }) async {
-    if (!ra.isFinite || ra < 0 || ra > 360 || !dec.isFinite || dec.abs() > 90) {
+    if (!input.isValid) {
       return Left<Failure, CelestialPosition>(_invalidInput('Invalid J2000 coordinates.'));
     }
     return _atQualifiedSite(time, site, null, (_, TopocentricFrame frame, AstronomyProvenance provenance) {
-      final (double altitude, double azimuth) = frame.direction(ra, dec);
+      final (double altitude, double azimuth) = frame.fixedSky(input);
       return CelestialPosition(
         name: name,
         time: time,
@@ -143,15 +159,16 @@ class JplAstroEngine implements IAstroEngine, IQualifiedAstroEngine {
         magnitude: 0,
         provenance: provenance,
       );
-    });
+    }, record: input);
   }
 
   Future<Either<Failure, CelestialPosition>> _atQualifiedSite(
     DateTime time,
     AstronomyObserverSite site,
     int? target,
-    CelestialPosition Function(SpkType2, TopocentricFrame, AstronomyProvenance) calculate,
-  ) async {
+    CelestialPosition Function(SpkType2, TopocentricFrame, AstronomyProvenance) calculate, {
+    FixedSkyInput? record,
+  }) async {
     if (!site.hasValidCoordinates) {
       return Left<Failure, CelestialPosition>(_invalidInput('Invalid observer coordinates.'));
     }
@@ -178,7 +195,7 @@ class JplAstroEngine implements IAstroEngine, IQualifiedAstroEngine {
       return Right<Failure, CelestialPosition>(calculate(
         kernel,
         frame,
-        _coverage.topocentricProvenance(site, height, target),
+        _coverage.topocentricProvenance(site, height, target, record: record),
       ));
     } on Object catch (error) {
       return Left<Failure, CelestialPosition>(_calculationFailure(error));

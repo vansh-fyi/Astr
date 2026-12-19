@@ -1,5 +1,6 @@
 import '../../../core/engine/ephemeris/bundled_kernel.dart';
 import '../../../core/engine/ephemeris/ephemeris_time.dart';
+import '../../../core/engine/ephemeris/fixed_sky_astrometry.dart';
 import '../../../core/engine/ephemeris/leap_seconds.dart';
 import '../../../core/engine/ephemeris/spk_type2.dart';
 import '../../../core/engine/ephemeris/topocentric.dart';
@@ -135,14 +136,18 @@ class JplOperationCoverage {
   AstronomyProvenance topocentricProvenance(
     AstronomyObserverSite site,
     AstronomyHeight height,
-    int? targetNaifId,
-  ) =>
+    int? targetNaifId, {
+    FixedSkyInput? record,
+  }) =>
       AstronomyProvenance(
         kernelSha256: BundledKernel.sha256,
         timeSource: LeapSeconds.source,
-        frame: targetNaifId == null
-            ? 'Fixed J2000 direction in geometric WGS84 topocentric coordinates with aberration'
-            : 'DE442s J2000 treated as GCRS; geometric WGS84 topocentric with reception light time and aberration',
+        frame: targetNaifId != null
+            ? 'DE442s J2000 treated as GCRS; geometric WGS84 topocentric with reception light time and aberration'
+            : record == null || record.isStationary
+                ? 'Fixed J2000 direction in geometric WGS84 topocentric coordinates with aberration'
+                : '${record.sourceId} ICRS J${record.epochJulianYear} moved to each instant; '
+                    'geometric WGS84 topocentric with aberration',
         targetIdentity: switch (targetNaifId) {
           null => AstronomyTargetIdentity.fixedDirection,
           >= 4 && <= 9 => AstronomyTargetIdentity.systemBarycentre,

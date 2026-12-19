@@ -165,6 +165,18 @@ Sampled altitude curves for bodies and stored fixed directions use the same site
 
 **Not run in this record.** No simulator, physical-device or release-artifact run was made. Release timing and memory on a phone remain Phase 20 evidence. The 2026-10-12 release-artifact inspection is the latest evidence that no Swiss code ships. Since then the boundary test and a search of the tracked platform and dependency files found no Swiss import, dependency or symbol.
 
+## Fixed-sky records — 2026-12-19
+
+Phase 16 adds time-dependent catalogue records beside the Phase 11 stored directions. The Phase 11 contracts are unchanged: the same site and height policy, UTC-as-UT1 Earth rotation, the −34′ event altitude, typed outcomes, and the exclusive Earth-rotation end at 2027-02-27.
+
+**Evaluated fields** (`FixedSkyInput` in `fixed_sky_astrometry.dart`): source and source identifier; ICRS right ascension and declination in degrees at a Julian epoch in TT; proper motion as mu alpha star (cos δ already included) and mu delta in mas per year; parallax in mas; radial velocity in km/s. Motion, parallax and radial velocity are nullable. A null, zero or negative parallax means the distance is unknown: no annual parallax is applied and radial velocity has no effect. Non-finite or out-of-bounds values are invalid input.
+
+**Evaluation.** `fixedSkyDirectionAt` moves a position and velocity in ICRS built from the local east and north unit vectors, so cos δ is never divided out and the poles are not singular, then subtracts the observer's barycentric position when a distance is known. `TopocentricFrame.fixedSky` adds the same aberration and horizon steps as a stored direction. A record with no motion and no parallax is returned exactly as stored.
+
+**Entry points.** `IFixedSkyObservingEphemeris` (an opt-in companion of the typed observing interface) gives a position, the civil day's events and an altitude curve on `JplObservingEphemeris`; `JplAstroEngine.getFixedSkyPositionForSite` gives the same position through the engine. Every sample evaluates the direction at its own instant.
+
+**Reference.** IAU SOFA `iauPmsafe` and `iauAtco13` with refraction off agree within 0.03″ over 272 positions and within 0.04 s over 44 rise and set crossings (limits fixed beforehand: 0.1″ and 1 s). This is model agreement under the app's UT1 = UTC policy, not accuracy of a catalogue record. Records, sources, tolerances and limits: [fixed-sky qualification](fixed-sky-qualification.md).
+
 ## Required acceptance sequence
 
 1. Freeze input/output conventions: canonical target/centre, UTC input and explicit internal time scales, frame and epoch, observer elevation provenance, geometric/apparent coordinates, refraction policy, event horizon definition and typed unavailable/no-event outcomes. Resolve the catalogue identity and observer contracts rather than introducing parallel ones.

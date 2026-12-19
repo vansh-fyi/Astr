@@ -1,0 +1,2735 @@
+{
+ "sources": {
+  "sofa_c-20231011.tar.gz": {
+   "sha256": "d9c10833cae8b4d9361a0ffda31ec361fd1262362025bec4d4e51a880150ace2",
+   "url": "https://www.iausofa.org/s/sofa_c-20231011tar.gz"
+  },
+  "assets/sky_map/bright.bin": {
+   "sha256": "563d9de3b613d574efdf0a177a53bd6917a22c471a5bd6a4cf8c3210cfcc7dc7",
+   "credit": "Hipparcos (CDS I/239); Credit: ESA; CC BY-NC 3.0 IGO"
+  }
+ },
+ "reference": {
+  "method": "iauPmsafe to J2000.0, iauAtco13 without refraction, bisected roots",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "python": "3.14.6",
+  "host": "macOS-27.2.1-arm64-arm-64bit-Mach-O"
+ },
+ "policy": {
+  "ut1MinusUtcSeconds": 0,
+  "polarMotion": 0,
+  "refraction": "none",
+  "eventAltitudeDegrees": -0.5666666666666667
+ },
+ "tolerance": {
+  "separationArcsec": 0.1,
+  "eventSeconds": 1.0
+ },
+ "stars": [
+  {
+   "id": "sirius",
+   "kind": "catalogue",
+   "hip": 32349,
+   "raDegrees": 101.28854301370338,
+   "decDegrees": -16.71314334239375,
+   "epochJulianYear": 1991.25,
+   "pmRaCosDecMasPerYear": -546.010009765625,
+   "pmDecMasPerYear": -1223.0799560546875,
+   "parallaxMas": null,
+   "radialVelocityKmPerSecond": null
+  },
+  {
+   "id": "canopus",
+   "kind": "catalogue",
+   "hip": 30438,
+   "raDegrees": 95.9878790856666,
+   "decDegrees": -52.69571882406502,
+   "epochJulianYear": 1991.25,
+   "pmRaCosDecMasPerYear": 19.989999771118164,
+   "pmDecMasPerYear": 23.670000076293945,
+   "parallaxMas": null,
+   "radialVelocityKmPerSecond": null
+  },
+  {
+   "id": "arcturus",
+   "kind": "catalogue",
+   "hip": 69673,
+   "raDegrees": 213.91810971021437,
+   "decDegrees": 19.187270086204148,
+   "epochJulianYear": 1991.25,
+   "pmRaCosDecMasPerYear": -1093.449951171875,
+   "pmDecMasPerYear": -1999.4000244140625,
+   "parallaxMas": null,
+   "radialVelocityKmPerSecond": null
+  },
+  {
+   "id": "vega",
+   "kind": "catalogue",
+   "hip": 91262,
+   "raDegrees": 279.2341159127791,
+   "decDegrees": 38.782992314964225,
+   "epochJulianYear": 1991.25,
+   "pmRaCosDecMasPerYear": 201.02000427246094,
+   "pmDecMasPerYear": 287.4599914550781,
+   "parallaxMas": null,
+   "radialVelocityKmPerSecond": null
+  },
+  {
+   "id": "capella",
+   "kind": "catalogue",
+   "hip": 24608,
+   "raDegrees": 79.17206263212194,
+   "decDegrees": 45.99902911647475,
+   "epochJulianYear": 1991.25,
+   "pmRaCosDecMasPerYear": 75.5199966430664,
+   "pmDecMasPerYear": -427.1300048828125,
+   "parallaxMas": null,
+   "radialVelocityKmPerSecond": null
+  },
+  {
+   "id": "rigel",
+   "kind": "catalogue",
+   "hip": 24436,
+   "raDegrees": 78.6344652727394,
+   "decDegrees": -8.20163907515889,
+   "epochJulianYear": 1991.25,
+   "pmRaCosDecMasPerYear": 1.8700000047683716,
+   "pmDecMasPerYear": -0.5600000023841858,
+   "parallaxMas": null,
+   "radialVelocityKmPerSecond": null
+  },
+  {
+   "id": "procyon",
+   "kind": "catalogue",
+   "hip": 37279,
+   "raDegrees": 114.8272415336651,
+   "decDegrees": 5.2275074793840615,
+   "epochJulianYear": 1991.25,
+   "pmRaCosDecMasPerYear": -716.5700073242188,
+   "pmDecMasPerYear": -1034.5799560546875,
+   "parallaxMas": null,
+   "radialVelocityKmPerSecond": null
+  },
+  {
+   "id": "betelgeuse",
+   "kind": "catalogue",
+   "hip": 27989,
+   "raDegrees": 88.79286902151597,
+   "decDegrees": 7.407036211460763,
+   "epochJulianYear": 1991.25,
+   "pmRaCosDecMasPerYear": 27.329999923706055,
+   "pmDecMasPerYear": 10.859999656677246,
+   "parallaxMas": null,
+   "radialVelocityKmPerSecond": null
+  },
+  {
+   "id": "altair",
+   "kind": "catalogue",
+   "hip": 97649,
+   "raDegrees": 297.6945053146794,
+   "decDegrees": 8.86738529752285,
+   "epochJulianYear": 1991.25,
+   "pmRaCosDecMasPerYear": 536.8200073242188,
+   "pmDecMasPerYear": 385.5400085449219,
+   "parallaxMas": null,
+   "radialVelocityKmPerSecond": null
+  },
+  {
+   "id": "aldebaran",
+   "kind": "catalogue",
+   "hip": 21421,
+   "raDegrees": 68.97999971111554,
+   "decDegrees": 16.50976079947828,
+   "epochJulianYear": 1991.25,
+   "pmRaCosDecMasPerYear": 62.779998779296875,
+   "pmDecMasPerYear": -189.36000061035156,
+   "parallaxMas": null,
+   "radialVelocityKmPerSecond": null
+  },
+  {
+   "id": "synthetic-high-motion",
+   "kind": "synthetic",
+   "raDegrees": 269.45,
+   "decDegrees": 4.7,
+   "epochJulianYear": 1991.25,
+   "pmRaCosDecMasPerYear": -800.0,
+   "pmDecMasPerYear": 10300.0,
+   "parallaxMas": 545.0,
+   "radialVelocityKmPerSecond": -110.0
+  },
+  {
+   "id": "synthetic-near-pole",
+   "kind": "synthetic",
+   "raDegrees": 37.95,
+   "decDegrees": 89.99,
+   "epochJulianYear": 1991.25,
+   "pmRaCosDecMasPerYear": 500.0,
+   "pmDecMasPerYear": -500.0,
+   "parallaxMas": null,
+   "radialVelocityKmPerSecond": null
+  },
+  {
+   "id": "synthetic-ra-wrap",
+   "kind": "synthetic",
+   "raDegrees": 359.9999,
+   "decDegrees": -30.0,
+   "epochJulianYear": 1991.25,
+   "pmRaCosDecMasPerYear": 2000.0,
+   "pmDecMasPerYear": 0.0,
+   "parallaxMas": 100.0,
+   "radialVelocityKmPerSecond": 20.0
+  },
+  {
+   "id": "synthetic-near-parallax",
+   "kind": "synthetic",
+   "raDegrees": 120.0,
+   "decDegrees": 10.0,
+   "epochJulianYear": 1991.25,
+   "pmRaCosDecMasPerYear": null,
+   "pmDecMasPerYear": null,
+   "parallaxMas": 750.0,
+   "radialVelocityKmPerSecond": null
+  },
+  {
+   "id": "synthetic-motion-only",
+   "kind": "synthetic",
+   "raDegrees": 200.0,
+   "decDegrees": -55.0,
+   "epochJulianYear": 1991.25,
+   "pmRaCosDecMasPerYear": -3000.0,
+   "pmDecMasPerYear": 800.0,
+   "parallaxMas": null,
+   "radialVelocityKmPerSecond": null
+  },
+  {
+   "id": "synthetic-non-positive-parallax",
+   "kind": "synthetic",
+   "raDegrees": 200.0,
+   "decDegrees": -55.0,
+   "epochJulianYear": 1991.25,
+   "pmRaCosDecMasPerYear": -3000.0,
+   "pmDecMasPerYear": 800.0,
+   "parallaxMas": -2.0,
+   "radialVelocityKmPerSecond": 50.0
+  },
+  {
+   "id": "deep-sky-centre",
+   "kind": "synthetic",
+   "raDegrees": 10.68,
+   "decDegrees": 41.27,
+   "epochJulianYear": 1991.25,
+   "pmRaCosDecMasPerYear": null,
+   "pmDecMasPerYear": null,
+   "parallaxMas": null,
+   "radialVelocityKmPerSecond": null
+  }
+ ],
+ "sites": [
+  {
+   "id": "greenwich",
+   "latitude": 51.4779,
+   "longitude": -0.0015,
+   "heightMetres": 46.0,
+   "timeZone": "Europe/London"
+  },
+  {
+   "id": "quito",
+   "latitude": -0.1807,
+   "longitude": -78.4678,
+   "heightMetres": 2850.0,
+   "timeZone": "America/Guayaquil"
+  },
+  {
+   "id": "sydney",
+   "latitude": -33.8568,
+   "longitude": 151.2153,
+   "heightMetres": 58.0,
+   "timeZone": "Australia/Sydney"
+  },
+  {
+   "id": "tromso",
+   "latitude": 69.6492,
+   "longitude": 18.9553,
+   "heightMetres": 100.0,
+   "timeZone": "Europe/Oslo"
+  }
+ ],
+ "positions": [
+  {
+   "star": "sirius",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 21.80367083213099,
+   "azimuthDegrees": 179.6473603166775
+  },
+  {
+   "star": "sirius",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -46.59692427466021,
+   "azimuthDegrees": 49.040563363950014
+  },
+  {
+   "star": "sirius",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 12.127729647369932,
+   "azimuthDegrees": 138.01425507338445
+  },
+  {
+   "star": "sirius",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -33.58327871160775,
+   "azimuthDegrees": 286.16577025734995
+  },
+  {
+   "star": "sirius",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 10.76596864455712,
+   "azimuthDegrees": 106.99048833049964
+  },
+  {
+   "star": "sirius",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -41.94724109192259,
+   "azimuthDegrees": 247.05142962016606
+  },
+  {
+   "star": "sirius",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -30.003521965680648,
+   "azimuthDegrees": 109.5525516573139
+  },
+  {
+   "star": "sirius",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 42.82230067486535,
+   "azimuthDegrees": 247.03591791231247
+  },
+  {
+   "star": "sirius",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -32.31080295899338,
+   "azimuthDegrees": 213.47302021956696
+  },
+  {
+   "star": "sirius",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 72.49689036807348,
+   "azimuthDegrees": 347.08325833797767
+  },
+  {
+   "star": "sirius",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -4.988683489857706,
+   "azimuthDegrees": 245.98450215645929
+  },
+  {
+   "star": "sirius",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 12.91494773616968,
+   "azimuthDegrees": 101.67443921367116
+  },
+  {
+   "star": "sirius",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 2.6331693083944003,
+   "azimuthDegrees": 197.82063311040972
+  },
+  {
+   "star": "sirius",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -28.426456518149962,
+   "azimuthDegrees": 58.800066171878754
+  },
+  {
+   "star": "sirius",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 1.9297440248406161,
+   "azimuthDegrees": 156.94847940931973
+  },
+  {
+   "star": "sirius",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -32.25595379772773,
+   "azimuthDegrees": 316.14799460297075
+  },
+  {
+   "star": "canopus",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -14.25886816970555,
+   "azimuthDegrees": 183.09414832470986
+  },
+  {
+   "star": "canopus",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -66.79097610957123,
+   "azimuthDegrees": 108.14596443440752
+  },
+  {
+   "star": "canopus",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -18.880895704441286,
+   "azimuthDegrees": 156.98349858815143
+  },
+  {
+   "star": "canopus",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -59.1724074679542,
+   "azimuthDegrees": 247.17821649403342
+  },
+  {
+   "star": "canopus",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 10.048644021335178,
+   "azimuthDegrees": 143.83158431382643
+  },
+  {
+   "star": "canopus",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -27.36551261448639,
+   "azimuthDegrees": 206.18531742452566
+  },
+  {
+   "star": "canopus",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -15.310139179753108,
+   "azimuthDegrees": 145.66028133728764
+  },
+  {
+   "star": "canopus",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 22.92140924019249,
+   "azimuthDegrees": 210.4012519260954
+  },
+  {
+   "star": "canopus",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -0.9850871224925726,
+   "azimuthDegrees": 194.1754085275283
+  },
+  {
+   "star": "canopus",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 69.9938745765531,
+   "azimuthDegrees": 196.79161773194878
+  },
+  {
+   "star": "canopus",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 14.001284928912014,
+   "azimuthDegrees": 214.90861900797896
+  },
+  {
+   "star": "canopus",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 32.03702879514248,
+   "azimuthDegrees": 135.26681282518513
+  },
+  {
+   "star": "canopus",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -33.58192487545942,
+   "azimuthDegrees": 197.1465804014274
+  },
+  {
+   "star": "canopus",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -59.341371996219635,
+   "azimuthDegrees": 86.43322118558487
+  },
+  {
+   "star": "canopus",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -33.113962810786205,
+   "azimuthDegrees": 166.6056373342665
+  },
+  {
+   "star": "canopus",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -67.53028700795886,
+   "azimuthDegrees": 302.17502396307896
+  },
+  {
+   "star": "arcturus",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 1.5814084451045005,
+   "azimuthDegrees": 60.456328968349275
+  },
+  {
+   "star": "arcturus",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 8.771617629215115,
+   "azimuthDegrees": 289.7869148286175
+  },
+  {
+   "star": "arcturus",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -16.343482739082333,
+   "azimuthDegrees": 23.906258194080564
+  },
+  {
+   "star": "arcturus",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 56.484857411438604,
+   "azimuthDegrees": 198.49969058188503
+  },
+  {
+   "star": "arcturus",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -67.93945409861735,
+   "azimuthDegrees": 330.11882530775347
+  },
+  {
+   "star": "arcturus",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 61.25772519889955,
+   "azimuthDegrees": 313.40763901790206
+  },
+  {
+   "star": "arcturus",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -33.6634084676795,
+   "azimuthDegrees": 292.9452572790457
+  },
+  {
+   "star": "arcturus",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 20.877220305572962,
+   "azimuthDegrees": 69.49480458336751
+  },
+  {
+   "star": "arcturus",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 25.647653950782328,
+   "azimuthDegrees": 319.55530750449185
+  },
+  {
+   "star": "arcturus",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -25.659026354691463,
+   "azimuthDegrees": 83.36891450217348
+  },
+  {
+   "star": "arcturus",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 36.93047175863726,
+   "azimuthDegrees": 5.314589933904937
+  },
+  {
+   "star": "arcturus",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -68.10614958518593,
+   "azimuthDegrees": 231.97099889807708
+  },
+  {
+   "star": "arcturus",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 16.566795682047854,
+   "azimuthDegrees": 79.41309506931518
+  },
+  {
+   "star": "arcturus",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 8.47123138189194,
+   "azimuthDegrees": 303.4422459138318
+  },
+  {
+   "star": "arcturus",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 3.807556946557199,
+   "azimuthDegrees": 40.47413750096154
+  },
+  {
+   "star": "arcturus",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 36.266983431723745,
+   "azimuthDegrees": 215.4357513631644
+  },
+  {
+   "star": "vega",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 0.27512057083211516,
+   "azimuthDegrees": 1.3432056655155966
+  },
+  {
+   "star": "vega",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 62.67358167996205,
+   "azimuthDegrees": 256.1277916483483
+  },
+  {
+   "star": "vega",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 7.108344916333351,
+   "azimuthDegrees": 329.0289633995359
+  },
+  {
+   "star": "vega",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 50.51413870444591,
+   "azimuthDegrees": 86.69279912821902
+  },
+  {
+   "star": "vega",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -10.412211239212809,
+   "azimuthDegrees": 309.5169770453935
+  },
+  {
+   "star": "vega",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 34.23171176773858,
+   "azimuthDegrees": 40.541876233450246
+  },
+  {
+   "star": "vega",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 22.37544576855025,
+   "azimuthDegrees": 312.77034631620063
+  },
+  {
+   "star": "vega",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -32.24983698001785,
+   "azimuthDegrees": 42.354641729759585
+  },
+  {
+   "star": "vega",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 13.14920831676767,
+   "azimuthDegrees": 21.35620859667873
+  },
+  {
+   "star": "vega",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -83.04168804332036,
+   "azimuthDegrees": 43.06866775200593
+  },
+  {
+   "star": "vega",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -7.177764764366529,
+   "azimuthDegrees": 47.45442824752348
+  },
+  {
+   "star": "vega",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -25.103496250535883,
+   "azimuthDegrees": 301.26708432677356
+  },
+  {
+   "star": "vega",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 19.49205440856349,
+   "azimuthDegrees": 16.978770212129962
+  },
+  {
+   "star": "vega",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 48.36269070319411,
+   "azimuthDegrees": 251.2676895296004
+  },
+  {
+   "star": "vega",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 19.653279886081563,
+   "azimuthDegrees": 341.9532920920738
+  },
+  {
+   "star": "vega",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 53.89379380219124,
+   "azimuthDegrees": 129.67323744822852
+  },
+  {
+   "star": "capella",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 74.70111145984242,
+   "azimuthDegrees": 257.58302574801553
+  },
+  {
+   "star": "capella",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 18.287379302887558,
+   "azimuthDegrees": 36.73252538225321
+  },
+  {
+   "star": "capella",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 75.08097532492263,
+   "azimuthDegrees": 103.10310721595589
+  },
+  {
+   "star": "capella",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 11.9948351913486,
+   "azimuthDegrees": 336.1215497030575
+  },
+  {
+   "star": "capella",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 22.284128943405562,
+   "azimuthDegrees": 38.86192109892147
+  },
+  {
+   "star": "capella",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -39.69006189017395,
+   "azimuthDegrees": 338.7978190913144
+  },
+  {
+   "star": "capella",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -6.80520654209316,
+   "azimuthDegrees": 43.583005593908666
+  },
+  {
+   "star": "capella",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 15.762864311951049,
+   "azimuthDegrees": 318.4764106032597
+  },
+  {
+   "star": "capella",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -76.73579879938521,
+   "azimuthDegrees": 338.31428446298224
+  },
+  {
+   "star": "capella",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 6.7380238032919095,
+   "azimuthDegrees": 342.1051064412166
+  },
+  {
+   "star": "capella",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -50.527105071613676,
+   "azimuthDegrees": 303.26773989564936
+  },
+  {
+   "star": "capella",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -8.288032287712056,
+   "azimuthDegrees": 38.91894630272832
+  },
+  {
+   "star": "capella",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 59.035375156539175,
+   "azimuthDegrees": 241.7631625527573
+  },
+  {
+   "star": "capella",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 37.383323271265404,
+   "azimuthDegrees": 57.078235529756796
+  },
+  {
+   "star": "capella",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 66.35014807034445,
+   "azimuthDegrees": 176.16765801203456
+  },
+  {
+   "star": "capella",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 26.25857788871464,
+   "azimuthDegrees": 347.8204571167877
+  },
+  {
+   "star": "rigel",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 27.299669258189446,
+   "azimuthDegrees": 205.0152476638936
+  },
+  {
+   "star": "rigel",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -27.455048700808675,
+   "azimuthDegrees": 66.73812332356339
+  },
+  {
+   "star": "rigel",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 27.803325076670397,
+   "azimuthDegrees": 156.98014241895035
+  },
+  {
+   "star": "rigel",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -38.46140355180873,
+   "azimuthDegrees": 314.9372055901252
+  },
+  {
+   "star": "rigel",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 33.48390122851978,
+   "azimuthDegrees": 99.730380656883
+  },
+  {
+   "star": "rigel",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -65.58259505871652,
+   "azimuthDegrees": 249.4189158328872
+  },
+  {
+   "star": "rigel",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -8.802733326368681,
+   "azimuthDegrees": 98.29685042761056
+  },
+  {
+   "star": "rigel",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 22.307206527276634,
+   "azimuthDegrees": 261.23605246327423
+  },
+  {
+   "star": "rigel",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -47.49297044434044,
+   "azimuthDegrees": 189.50275737154976
+  },
+  {
+   "star": "rigel",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 54.477698082113704,
+   "azimuthDegrees": 310.1311630057866
+  },
+  {
+   "star": "rigel",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -27.22821042421694,
+   "azimuthDegrees": 237.47498724869783
+  },
+  {
+   "star": "rigel",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 27.02978572220023,
+   "azimuthDegrees": 81.36769057875524
+  },
+  {
+   "star": "rigel",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 7.176153882895022,
+   "azimuthDegrees": 221.14706167250594
+  },
+  {
+   "star": "rigel",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -13.06632356858863,
+   "azimuthDegrees": 78.15729067891183
+  },
+  {
+   "star": "rigel",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 12.173433888389468,
+   "azimuthDegrees": 178.48412465191498
+  },
+  {
+   "star": "rigel",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -27.7515098589259,
+   "azimuthDegrees": 343.0626321029488
+  },
+  {
+   "star": "procyon",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 42.32621950940672,
+   "azimuthDegrees": 161.14938313087123
+  },
+  {
+   "star": "procyon",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -30.978361474570548,
+   "azimuthDegrees": 22.514347268014347
+  },
+  {
+   "star": "procyon",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 24.27395590590929,
+   "azimuthDegrees": 114.09466877520055
+  },
+  {
+   "star": "procyon",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -7.994111621899634,
+   "azimuthDegrees": 288.7859805579895
+  },
+  {
+   "star": "procyon",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -2.351986643114188,
+   "azimuthDegrees": 84.77940870242813
+  },
+  {
+   "star": "procyon",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -30.659975887211047,
+   "azimuthDegrees": 275.9371238515308
+  },
+  {
+   "star": "procyon",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -44.92906731080117,
+   "azimuthDegrees": 82.89068324689815
+  },
+  {
+   "star": "procyon",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 58.33212925141444,
+   "azimuthDegrees": 280.1479164611577
+  },
+  {
+   "star": "procyon",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -41.21259309036475,
+   "azimuthDegrees": 243.77907886058154
+  },
+  {
+   "star": "procyon",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 49.918070517891046,
+   "azimuthDegrees": 14.846370360469919
+  },
+  {
+   "star": "procyon",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -6.637338063219701,
+   "azimuthDegrees": 271.7683725778036
+  },
+  {
+   "star": "procyon",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -10.385613777136967,
+   "azimuthDegrees": 90.7448950874245
+  },
+  {
+   "star": "procyon",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 25.488108525187812,
+   "azimuthDegrees": 185.60350452412817
+  },
+  {
+   "star": "procyon",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -10.79083647095797,
+   "azimuthDegrees": 38.83013077482942
+  },
+  {
+   "star": "procyon",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 20.991573615300055,
+   "azimuthDegrees": 139.26353941028057
+  },
+  {
+   "star": "procyon",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -7.6001458969977165,
+   "azimuthDegrees": 308.33648631841135
+  },
+  {
+   "star": "betelgeuse",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 44.798409040663884,
+   "azimuthDegrees": 197.11064998817423
+  },
+  {
+   "star": "betelgeuse",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -19.49539989068994,
+   "azimuthDegrees": 48.36749031722039
+  },
+  {
+   "star": "betelgeuse",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 39.215346928272524,
+   "azimuthDegrees": 139.26539759083724
+  },
+  {
+   "star": "betelgeuse",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -19.965369907516134,
+   "azimuthDegrees": 312.584898055713
+  },
+  {
+   "star": "betelgeuse",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 23.45215318137977,
+   "azimuthDegrees": 81.84458646541101
+  },
+  {
+   "star": "betelgeuse",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -56.12660899349697,
+   "azimuthDegrees": 283.10018622755285
+  },
+  {
+   "star": "betelgeuse",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -18.97835268239065,
+   "azimuthDegrees": 82.22223877860388
+  },
+  {
+   "star": "betelgeuse",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 32.386691326452095,
+   "azimuthDegrees": 278.9015432545585
+  },
+  {
+   "star": "betelgeuse",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -59.414068281889,
+   "azimuthDegrees": 213.89999143250117
+  },
+  {
+   "star": "betelgeuse",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 45.871536135214555,
+   "azimuthDegrees": 336.15118005810785
+  },
+  {
+   "star": "betelgeuse",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -29.380578319009686,
+   "azimuthDegrees": 258.4951321123886
+  },
+  {
+   "star": "betelgeuse",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 9.693900931009395,
+   "azimuthDegrees": 74.20682854310778
+  },
+  {
+   "star": "betelgeuse",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 24.58896618260532,
+   "azimuthDegrees": 214.29647022482015
+  },
+  {
+   "star": "betelgeuse",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -1.6630733256198198,
+   "azimuthDegrees": 63.30669224961802
+  },
+  {
+   "star": "betelgeuse",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 27.299897805673474,
+   "azimuthDegrees": 166.9245261191342
+  },
+  {
+   "star": "betelgeuse",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -11.003048010120622,
+   "azimuthDegrees": 334.42469742746823
+  },
+  {
+   "star": "altair",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -27.948340741041292,
+   "azimuthDegrees": 341.20805510198556
+  },
+  {
+   "star": "altair",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 45.34514886208313,
+   "azimuthDegrees": 203.349520991434
+  },
+  {
+   "star": "altair",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -10.987475941929532,
+   "azimuthDegrees": 299.87320333029925
+  },
+  {
+   "star": "altair",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 17.474136010009218,
+   "azimuthDegrees": 97.69589696983915
+  },
+  {
+   "star": "altair",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 5.1145750284207026,
+   "azimuthDegrees": 278.92104429077966
+  },
+  {
+   "star": "altair",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 27.514319542970767,
+   "azimuthDegrees": 79.8620844670823
+  },
+  {
+   "star": "altair",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 47.16643431739579,
+   "azimuthDegrees": 283.41448472382734
+  },
+  {
+   "star": "altair",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -60.37554790277392,
+   "azimuthDegrees": 72.01484426104112
+  },
+  {
+   "star": "altair",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 29.27367791601131,
+   "azimuthDegrees": 53.920383430976244
+  },
+  {
+   "star": "altair",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -62.5536743507503,
+   "azimuthDegrees": 207.42007712785207
+  },
+  {
+   "star": "altair",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -3.5619598503772494,
+   "azimuthDegrees": 81.61945649435879
+  },
+  {
+   "star": "altair",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 4.735181932260204,
+   "azimuthDegrees": 284.0818324100413
+  },
+  {
+   "star": "altair",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -11.466873602085627,
+   "azimuthDegrees": 2.236291844763716
+  },
+  {
+   "star": "altair",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 25.169241211664996,
+   "azimuthDegrees": 219.14748755629
+  },
+  {
+   "star": "altair",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -6.621977710950418,
+   "azimuthDegrees": 319.71817530539556
+  },
+  {
+   "star": "altair",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 20.294287650571647,
+   "azimuthDegrees": 121.37533094132608
+  },
+  {
+   "star": "aldebaran",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 46.79392076595506,
+   "azimuthDegrees": 227.8539614023163
+  },
+  {
+   "star": "aldebaran",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -1.6610448829094082,
+   "azimuthDegrees": 60.43275910676892
+  },
+  {
+   "star": "aldebaran",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 54.02914016980251,
+   "azimuthDegrees": 162.08910099889613
+  },
+  {
+   "star": "aldebaran",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -18.683723764113253,
+   "azimuthDegrees": 335.2282607320502
+  },
+  {
+   "star": "aldebaran",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 41.230390545756435,
+   "azimuthDegrees": 67.63017937431727
+  },
+  {
+   "star": "aldebaran",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -68.98962736029398,
+   "azimuthDegrees": 321.7527255909039
+  },
+  {
+   "star": "aldebaran",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 0.5914552633857113,
+   "azimuthDegrees": 73.4330821268866
+  },
+  {
+   "star": "aldebaran",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 12.331442336829454,
+   "azimuthDegrees": 287.00786496664955
+  },
+  {
+   "star": "aldebaran",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -72.41629024822731,
+   "azimuthDegrees": 169.84781226313845
+  },
+  {
+   "star": "aldebaran",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 28.889984916617514,
+   "azimuthDegrees": 319.5971444805373
+  },
+  {
+   "star": "aldebaran",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -50.50910579244507,
+   "azimuthDegrees": 254.08039323206165
+  },
+  {
+   "star": "aldebaran",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 18.5098359322497,
+   "azimuthDegrees": 54.08263859403677
+  },
+  {
+   "star": "aldebaran",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 28.46286493997468,
+   "azimuthDegrees": 237.8487014809561
+  },
+  {
+   "star": "aldebaran",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 13.421879675973614,
+   "azimuthDegrees": 78.59547118130607
+  },
+  {
+   "star": "aldebaran",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 36.67722473167245,
+   "azimuthDegrees": 189.68710705377936
+  },
+  {
+   "star": "aldebaran",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -3.6989040585150974,
+   "azimuthDegrees": 354.71178539564903
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -32.939736983328416,
+   "azimuthDegrees": 13.70609585980891
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 30.437107556329735,
+   "azimuthDegrees": 234.28567650587723
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -27.7153816122576,
+   "azimuthDegrees": 324.26124905485034
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 30.35209828225588,
+   "azimuthDegrees": 125.44870995180581
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -22.9763613559806,
+   "azimuthDegrees": 275.0574987809115
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 55.83821410626179,
+   "azimuthDegrees": 81.24293731147642
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 19.636460835494333,
+   "azimuthDegrees": 275.1613815778232
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -33.21805784529654,
+   "azimuthDegrees": 84.38153618954358
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 48.105757028765424,
+   "azimuthDegrees": 26.306254580046208
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -57.38582888150617,
+   "azimuthDegrees": 149.68680710567122
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 21.5077512186228,
+   "azimuthDegrees": 68.11992426046571
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -16.233842781179035,
+   "azimuthDegrees": 264.8107509138386
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -12.796071354340285,
+   "azimuthDegrees": 31.209969639468085
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 13.409293810494944,
+   "azimuthDegrees": 246.56306711349234
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -15.078629046375454,
+   "azimuthDegrees": 347.29808028148346
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 22.96253347742622,
+   "azimuthDegrees": 151.77828276466155
+  },
+  {
+   "star": "synthetic-near-pole",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 51.485452252320336,
+   "azimuthDegrees": 359.9912836765346
+  },
+  {
+   "star": "synthetic-near-pole",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 51.43898337589359,
+   "azimuthDegrees": 359.9574564414003
+  },
+  {
+   "star": "synthetic-near-pole",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 51.409614220556634,
+   "azimuthDegrees": 0.21199610681258205
+  },
+  {
+   "star": "synthetic-near-pole",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 51.57728996795376,
+   "azimuthDegrees": 359.826632228633
+  },
+  {
+   "star": "synthetic-near-pole",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -0.1738173795583151,
+   "azimuthDegrees": 0.0063926827763205
+  },
+  {
+   "star": "synthetic-near-pole",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -0.16244127940582587,
+   "azimuthDegrees": 359.95665200952396
+  },
+  {
+   "star": "synthetic-near-pole",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -0.3238226459060485,
+   "azimuthDegrees": 359.959796849216
+  },
+  {
+   "star": "synthetic-near-pole",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -0.05518233326729671,
+   "azimuthDegrees": 0.07604368013712808
+  },
+  {
+   "star": "synthetic-near-pole",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -33.86605959511468,
+   "azimuthDegrees": 0.0014971342927530247
+  },
+  {
+   "star": "synthetic-near-pole",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -33.8354837146027,
+   "azimuthDegrees": 0.05068374317955247
+  },
+  {
+   "star": "synthetic-near-pole",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -33.73343594367293,
+   "azimuthDegrees": 359.90021439936936
+  },
+  {
+   "star": "synthetic-near-pole",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -33.99591273798079,
+   "azimuthDegrees": 0.05624842443885415
+  },
+  {
+   "star": "synthetic-near-pole",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 69.6545603289056,
+   "azimuthDegrees": 359.97811677735893
+  },
+  {
+   "star": "synthetic-near-pole",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 69.6037647088129,
+   "azimuthDegrees": 359.964239768906
+  },
+  {
+   "star": "synthetic-near-pole",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 69.62722803467467,
+   "azimuthDegrees": 0.4227222611114729
+  },
+  {
+   "star": "synthetic-near-pole",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 69.70787667424594,
+   "azimuthDegrees": 359.6129011532115
+  },
+  {
+   "star": "synthetic-ra-wrap",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -29.58259270819481,
+   "azimuthDegrees": 257.86762426750937
+  },
+  {
+   "star": "synthetic-ra-wrap",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -0.8666438735550628,
+   "azimuthDegrees": 141.4778142415056
+  },
+  {
+   "star": "synthetic-ra-wrap",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -5.987322196342177,
+   "azimuthDegrees": 227.79098289331068
+  },
+  {
+   "star": "synthetic-ra-wrap",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -50.75292096168488,
+   "azimuthDegrees": 74.07059844023088
+  },
+  {
+   "star": "synthetic-ra-wrap",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 53.296685284979134,
+   "azimuthDegrees": 213.64625054356932
+  },
+  {
+   "star": "synthetic-ra-wrap",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -29.21615371134392,
+   "azimuthDegrees": 124.99854315005247
+  },
+  {
+   "star": "synthetic-ra-wrap",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 54.57567589826015,
+   "azimuthDegrees": 148.68489558972885
+  },
+  {
+   "star": "synthetic-ra-wrap",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -45.89897703649203,
+   "azimuthDegrees": 224.07079283696416
+  },
+  {
+   "star": "synthetic-ra-wrap",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 3.3449484058104133,
+   "azimuthDegrees": 124.33279833256391
+  },
+  {
+   "star": "synthetic-ra-wrap",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 5.073734214491225,
+   "azimuthDegrees": 237.06064044745295
+  },
+  {
+   "star": "synthetic-ra-wrap",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -20.51414081966864,
+   "azimuthDegrees": 152.9987576906356
+  },
+  {
+   "star": "synthetic-ra-wrap",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 76.04479480801221,
+   "azimuthDegrees": 282.37912147115657
+  },
+  {
+   "star": "synthetic-ra-wrap",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -38.24368485590708,
+   "azimuthDegrees": 287.0968867574877
+  },
+  {
+   "star": "synthetic-ra-wrap",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -11.49856793353942,
+   "azimuthDegrees": 156.3427977527415
+  },
+  {
+   "star": "synthetic-ra-wrap",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -23.53691287566059,
+   "azimuthDegrees": 247.24100264601424
+  },
+  {
+   "star": "synthetic-ra-wrap",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -36.96042171366342,
+   "azimuthDegrees": 76.26221091920858
+  },
+  {
+   "star": "synthetic-near-parallax",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 45.691726175296935,
+   "azimuthDegrees": 152.59706787782375
+  },
+  {
+   "star": "synthetic-near-parallax",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -27.358176062880318,
+   "azimuthDegrees": 15.636150752684607
+  },
+  {
+   "star": "synthetic-near-parallax",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 25.097660669431235,
+   "azimuthDegrees": 106.42603121078312
+  },
+  {
+   "star": "synthetic-near-parallax",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -1.0953617279106425,
+   "azimuthDegrees": 287.5039258357108
+  },
+  {
+   "star": "synthetic-near-parallax",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -7.436304663301172,
+   "azimuthDegrees": 79.93967239009682
+  },
+  {
+   "star": "synthetic-near-parallax",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -25.22096017298891,
+   "azimuthDegrees": 280.9473405250738
+  },
+  {
+   "star": "synthetic-near-parallax",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -49.353702958092725,
+   "azimuthDegrees": 74.87455296082537
+  },
+  {
+   "star": "synthetic-near-parallax",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 62.1653901332775,
+   "azimuthDegrees": 292.02818435307967
+  },
+  {
+   "star": "synthetic-near-parallax",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -40.21745840567203,
+   "azimuthDegrees": 252.9333908725915
+  },
+  {
+   "star": "synthetic-near-parallax",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 43.99499680741657,
+   "azimuthDegrees": 20.352249513939725
+  },
+  {
+   "star": "synthetic-near-parallax",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -4.979561183232121,
+   "azimuthDegrees": 278.62050095140376
+  },
+  {
+   "star": "synthetic-near-parallax",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -17.29996027131004,
+   "azimuthDegrees": 89.51859783823372
+  },
+  {
+   "star": "synthetic-near-parallax",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 30.349324215320685,
+   "azimuthDegrees": 179.88987728050216
+  },
+  {
+   "star": "synthetic-near-parallax",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -7.171627046976212,
+   "azimuthDegrees": 32.75066799616273
+  },
+  {
+   "star": "synthetic-near-parallax",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 24.36314909870144,
+   "azimuthDegrees": 132.594026719291
+  },
+  {
+   "star": "synthetic-near-parallax",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -1.5725748130632553,
+   "azimuthDegrees": 304.7326515646084
+  },
+  {
+   "star": "synthetic-motion-only",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -44.18069334405445,
+   "azimuthDegrees": 127.8101449188901
+  },
+  {
+   "star": "synthetic-motion-only",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -51.88696315203879,
+   "azimuthDegrees": 237.9210429189423
+  },
+  {
+   "star": "synthetic-motion-only",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -67.20761245797058,
+   "azimuthDegrees": 114.27091092971666
+  },
+  {
+   "star": "synthetic-motion-only",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -18.543546277827403,
+   "azimuthDegrees": 194.49986183640584
+  },
+  {
+   "star": "synthetic-motion-only",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -34.78958013452862,
+   "azimuthDegrees": 178.254699808479
+  },
+  {
+   "star": "synthetic-motion-only",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 27.923925871227326,
+   "azimuthDegrees": 202.17001239530282
+  },
+  {
+   "star": "synthetic-motion-only",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -25.678815630177013,
+   "azimuthDegrees": 204.23290865649562
+  },
+  {
+   "star": "synthetic-motion-only",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 19.825295166446026,
+   "azimuthDegrees": 150.58038986620704
+  },
+  {
+   "star": "synthetic-motion-only",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 48.455203360614355,
+   "azimuthDegrees": 223.1052972867239
+  },
+  {
+   "star": "synthetic-motion-only",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 24.68119384591168,
+   "azimuthDegrees": 141.08121083109003
+  },
+  {
+   "star": "synthetic-motion-only",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 67.74860093489032,
+   "azimuthDegrees": 194.222702553358
+  },
+  {
+   "star": "synthetic-motion-only",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -0.93496801173103,
+   "azimuthDegrees": 182.42758722227578
+  },
+  {
+   "star": "synthetic-motion-only",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -47.18619449012709,
+   "azimuthDegrees": 123.74482783726307
+  },
+  {
+   "star": "synthetic-motion-only",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -64.75048947876249,
+   "azimuthDegrees": 280.99179635934
+  },
+  {
+   "star": "synthetic-motion-only",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -61.30884075835061,
+   "azimuthDegrees": 89.30949756683565
+  },
+  {
+   "star": "synthetic-motion-only",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -38.685271837638055,
+   "azimuthDegrees": 210.26737619617757
+  },
+  {
+   "star": "synthetic-non-positive-parallax",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -44.18069334405445,
+   "azimuthDegrees": 127.8101449188901
+  },
+  {
+   "star": "synthetic-non-positive-parallax",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -51.88696315203879,
+   "azimuthDegrees": 237.9210429189423
+  },
+  {
+   "star": "synthetic-non-positive-parallax",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -67.20761245797058,
+   "azimuthDegrees": 114.27091092971666
+  },
+  {
+   "star": "synthetic-non-positive-parallax",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -18.543546277827403,
+   "azimuthDegrees": 194.49986183640584
+  },
+  {
+   "star": "synthetic-non-positive-parallax",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -34.78958013452862,
+   "azimuthDegrees": 178.254699808479
+  },
+  {
+   "star": "synthetic-non-positive-parallax",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 27.923925871227326,
+   "azimuthDegrees": 202.17001239530282
+  },
+  {
+   "star": "synthetic-non-positive-parallax",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -25.678815630177013,
+   "azimuthDegrees": 204.23290865649562
+  },
+  {
+   "star": "synthetic-non-positive-parallax",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 19.825295166446026,
+   "azimuthDegrees": 150.58038986620704
+  },
+  {
+   "star": "synthetic-non-positive-parallax",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 48.455203360614355,
+   "azimuthDegrees": 223.1052972867239
+  },
+  {
+   "star": "synthetic-non-positive-parallax",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 24.68119384591168,
+   "azimuthDegrees": 141.08121083109003
+  },
+  {
+   "star": "synthetic-non-positive-parallax",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 67.74860093489032,
+   "azimuthDegrees": 194.222702553358
+  },
+  {
+   "star": "synthetic-non-positive-parallax",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -0.93496801173103,
+   "azimuthDegrees": 182.42758722227578
+  },
+  {
+   "star": "synthetic-non-positive-parallax",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -47.18619449012709,
+   "azimuthDegrees": 123.74482783726307
+  },
+  {
+   "star": "synthetic-non-positive-parallax",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -64.75048947876249,
+   "azimuthDegrees": 280.99179635934
+  },
+  {
+   "star": "synthetic-non-positive-parallax",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -61.30884075835061,
+   "azimuthDegrees": 89.30949756683565
+  },
+  {
+   "star": "synthetic-non-positive-parallax",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -38.685271837638055,
+   "azimuthDegrees": 210.26737619617757
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "greenwich",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 30.921437926528995,
+   "azimuthDegrees": 298.824672010258
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "greenwich",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 50.71242782074021,
+   "azimuthDegrees": 82.01266787527483
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "greenwich",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 56.44694380526684,
+   "azimuthDegrees": 271.5985133247331
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "greenwich",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 7.457607200559707,
+   "azimuthDegrees": 24.922540837706954
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "quito",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 47.19003174053726,
+   "azimuthDegrees": 346.92362341014865
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "quito",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -32.267192244043315,
+   "azimuthDegrees": 38.83547543624039
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "quito",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 39.83769237624118,
+   "azimuthDegrees": 30.201919630183543
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "quito",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": -32.41003685734087,
+   "azimuthDegrees": 321.41241706799593
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "sydney",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": -41.715165432687854,
+   "azimuthDegrees": 62.22087543881581
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "sydney",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": -24.70190277616517,
+   "azimuthDegrees": 304.51810996287605
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "sydney",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": -73.43608239674725,
+   "azimuthDegrees": 57.383620632405815
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "sydney",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 14.577381669230903,
+   "azimuthDegrees": 356.06669539754336
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "tromso",
+   "utc": "2000-01-02T00:00:00Z",
+   "altitudeDegrees": 32.166387989479794,
+   "azimuthDegrees": 303.0340585020089
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "tromso",
+   "utc": "2010-06-21T03:00:00Z",
+   "altitudeDegrees": 55.67647041295527,
+   "azimuthDegrees": 125.539178941723
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "tromso",
+   "utc": "2026-12-19T22:00:00Z",
+   "altitudeDegrees": 46.43898698960192,
+   "azimuthDegrees": 265.7401662876061
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "tromso",
+   "utc": "2027-02-20T05:00:00Z",
+   "altitudeDegrees": 27.561065639135265,
+   "azimuthDegrees": 42.370590247699
+  }
+ ],
+ "events": [
+  {
+   "star": "arcturus",
+   "site": "greenwich",
+   "startUtc": "2010-06-20T23:00:00.000Z",
+   "endUtc": "2010-06-21T23:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "set",
+     "utc": "2010-06-21T04:06:45.702Z"
+    },
+    {
+     "kind": "rise",
+     "utc": "2010-06-21T12:30:09.425Z"
+    }
+   ]
+  },
+  {
+   "star": "arcturus",
+   "site": "greenwich",
+   "startUtc": "2027-01-15T00:00:00.000Z",
+   "endUtc": "2027-01-16T00:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "set",
+     "utc": "2027-01-15T14:24:41.291Z"
+    },
+    {
+     "kind": "rise",
+     "utc": "2027-01-15T22:49:13.340Z"
+    }
+   ]
+  },
+  {
+   "star": "arcturus",
+   "site": "quito",
+   "startUtc": "2010-06-21T05:00:00.000Z",
+   "endUtc": "2010-06-22T05:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "set",
+     "utc": "2010-06-21T07:34:35.587Z"
+    },
+    {
+     "kind": "rise",
+     "utc": "2010-06-21T19:28:20.523Z"
+    }
+   ]
+  },
+  {
+   "star": "arcturus",
+   "site": "quito",
+   "startUtc": "2027-01-15T05:00:00.000Z",
+   "endUtc": "2027-01-16T05:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "rise",
+     "utc": "2027-01-15T05:50:46.165Z"
+    },
+    {
+     "kind": "set",
+     "utc": "2027-01-15T17:53:05.334Z"
+    }
+   ]
+  },
+  {
+   "star": "arcturus",
+   "site": "sydney",
+   "startUtc": "2010-06-20T14:00:00.000Z",
+   "endUtc": "2010-06-21T14:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "set",
+     "utc": "2010-06-20T15:25:30.729Z"
+    },
+    {
+     "kind": "rise",
+     "utc": "2010-06-21T05:04:58.530Z"
+    }
+   ]
+  },
+  {
+   "star": "arcturus",
+   "site": "sydney",
+   "startUtc": "2027-01-14T13:00:00.000Z",
+   "endUtc": "2027-01-15T13:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "rise",
+     "utc": "2027-01-14T15:27:07.647Z"
+    },
+    {
+     "kind": "set",
+     "utc": "2027-01-15T01:44:16.956Z"
+    }
+   ]
+  },
+  {
+   "star": "sirius",
+   "site": "greenwich",
+   "startUtc": "2010-06-20T23:00:00.000Z",
+   "endUtc": "2010-06-21T23:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "rise",
+     "utc": "2010-06-21T08:12:33.923Z"
+    },
+    {
+     "kind": "set",
+     "utc": "2010-06-21T17:21:44.924Z"
+    }
+   ]
+  },
+  {
+   "star": "sirius",
+   "site": "greenwich",
+   "startUtc": "2027-01-15T00:00:00.000Z",
+   "endUtc": "2027-01-16T00:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "set",
+     "utc": "2027-01-15T03:44:04.551Z"
+    },
+    {
+     "kind": "rise",
+     "utc": "2027-01-15T18:31:13.997Z"
+    }
+   ]
+  },
+  {
+   "star": "sirius",
+   "site": "quito",
+   "startUtc": "2010-06-21T05:00:00.000Z",
+   "endUtc": "2010-06-22T05:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "rise",
+     "utc": "2010-06-21T11:58:34.265Z"
+    },
+    {
+     "kind": "set",
+     "utc": "2010-06-22T00:01:45.564Z"
+    }
+   ]
+  },
+  {
+   "star": "sirius",
+   "site": "quito",
+   "startUtc": "2027-01-15T05:00:00.000Z",
+   "endUtc": "2027-01-16T05:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "set",
+     "utc": "2027-01-15T10:24:13.404Z"
+    },
+    {
+     "kind": "rise",
+     "utc": "2027-01-15T22:17:06.118Z"
+    }
+   ]
+  },
+  {
+   "star": "sirius",
+   "site": "sydney",
+   "startUtc": "2010-06-20T14:00:00.000Z",
+   "endUtc": "2010-06-21T14:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "rise",
+     "utc": "2010-06-20T19:55:36.351Z"
+    },
+    {
+     "kind": "set",
+     "utc": "2010-06-21T09:32:16.601Z"
+    }
+   ]
+  },
+  {
+   "star": "sirius",
+   "site": "sydney",
+   "startUtc": "2027-01-14T13:00:00.000Z",
+   "endUtc": "2027-01-15T13:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "set",
+     "utc": "2027-01-14T19:54:48.597Z"
+    },
+    {
+     "kind": "rise",
+     "utc": "2027-01-15T06:14:04.047Z"
+    }
+   ]
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "greenwich",
+   "startUtc": "2010-06-20T23:00:00.000Z",
+   "endUtc": "2010-06-21T23:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "set",
+     "utc": "2010-06-21T06:28:35.574Z"
+    },
+    {
+     "kind": "rise",
+     "utc": "2010-06-21T17:31:27.199Z"
+    }
+   ]
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "greenwich",
+   "startUtc": "2027-01-15T00:00:00.000Z",
+   "endUtc": "2027-01-16T00:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "rise",
+     "utc": "2027-01-15T03:53:40.509Z"
+    },
+    {
+     "kind": "set",
+     "utc": "2027-01-15T16:47:20.007Z"
+    }
+   ]
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "quito",
+   "startUtc": "2010-06-21T05:00:00.000Z",
+   "endUtc": "2010-06-22T05:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "set",
+     "utc": "2010-06-21T11:16:13.365Z"
+    },
+    {
+     "kind": "rise",
+     "utc": "2010-06-21T23:09:50.409Z"
+    }
+   ]
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "quito",
+   "startUtc": "2027-01-15T05:00:00.000Z",
+   "endUtc": "2027-01-16T05:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "rise",
+     "utc": "2027-01-15T09:32:17.251Z"
+    },
+    {
+     "kind": "set",
+     "utc": "2027-01-15T21:34:44.257Z"
+    }
+   ]
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "sydney",
+   "startUtc": "2010-06-20T14:00:00.000Z",
+   "endUtc": "2010-06-21T14:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "set",
+     "utc": "2010-06-20T19:47:45.980Z"
+    },
+    {
+     "kind": "rise",
+     "utc": "2010-06-21T08:05:50.926Z"
+    }
+   ]
+  },
+  {
+   "star": "synthetic-high-motion",
+   "site": "sydney",
+   "startUtc": "2027-01-14T13:00:00.000Z",
+   "endUtc": "2027-01-15T13:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "rise",
+     "utc": "2027-01-14T18:28:24.890Z"
+    },
+    {
+     "kind": "set",
+     "utc": "2027-01-15T06:06:09.731Z"
+    }
+   ]
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "greenwich",
+   "startUtc": "2010-06-20T23:00:00.000Z",
+   "endUtc": "2010-06-21T23:00:00.000Z",
+   "crossings": []
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "greenwich",
+   "startUtc": "2027-01-15T00:00:00.000Z",
+   "endUtc": "2027-01-16T00:00:00.000Z",
+   "crossings": []
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "quito",
+   "startUtc": "2010-06-21T05:00:00.000Z",
+   "endUtc": "2010-06-22T05:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "rise",
+     "utc": "2010-06-21T05:57:27.908Z"
+    },
+    {
+     "kind": "set",
+     "utc": "2010-06-21T18:00:15.119Z"
+    }
+   ]
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "quito",
+   "startUtc": "2027-01-15T05:00:00.000Z",
+   "endUtc": "2027-01-16T05:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "rise",
+     "utc": "2027-01-15T16:16:07.332Z"
+    },
+    {
+     "kind": "set",
+     "utc": "2027-01-16T04:18:54.800Z"
+    }
+   ]
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "sydney",
+   "startUtc": "2010-06-20T14:00:00.000Z",
+   "endUtc": "2010-06-21T14:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "rise",
+     "utc": "2010-06-20T17:03:22.033Z"
+    },
+    {
+     "kind": "set",
+     "utc": "2010-06-21T00:21:54.070Z"
+    }
+   ]
+  },
+  {
+   "star": "deep-sky-centre",
+   "site": "sydney",
+   "startUtc": "2027-01-14T13:00:00.000Z",
+   "endUtc": "2027-01-15T13:00:00.000Z",
+   "crossings": [
+    {
+     "kind": "rise",
+     "utc": "2027-01-15T03:22:35.012Z"
+    },
+    {
+     "kind": "set",
+     "utc": "2027-01-15T10:40:00.279Z"
+    }
+   ]
+  }
+ ],
+ "trajectory": {
+  "star": "arcturus",
+  "site": "greenwich",
+  "startUtc": "2027-01-15T18:00:00Z",
+  "endUtc": "2027-01-16T06:00:00Z",
+  "samples": [
+   {
+    "utc": "2027-01-15T18:00:00.000Z",
+    "altitudeDegrees": -19.018207290508343
+   },
+   {
+    "utc": "2027-01-15T18:15:00.000Z",
+    "altitudeDegrees": -19.319374450965256
+   },
+   {
+    "utc": "2027-01-15T18:30:00.000Z",
+    "altitudeDegrees": -19.467686784704938
+   },
+   {
+    "utc": "2027-01-15T18:45:00.000Z",
+    "altitudeDegrees": -19.462090011330787
+   },
+   {
+    "utc": "2027-01-15T19:00:00.000Z",
+    "altitudeDegrees": -19.302624096850778
+   },
+   {
+    "utc": "2027-01-15T19:15:00.000Z",
+    "altitudeDegrees": -18.99042198973197
+   },
+   {
+    "utc": "2027-01-15T19:30:00.000Z",
+    "altitudeDegrees": -18.52767408280387
+   },
+   {
+    "utc": "2027-01-15T19:45:00.000Z",
+    "altitudeDegrees": -17.91756110421528
+   },
+   {
+    "utc": "2027-01-15T20:00:00.000Z",
+    "altitudeDegrees": -17.164160388602596
+   },
+   {
+    "utc": "2027-01-15T20:15:00.000Z",
+    "altitudeDegrees": -16.272332097535482
+   },
+   {
+    "utc": "2027-01-15T20:30:00.000Z",
+    "altitudeDegrees": -15.247592796794095
+   },
+   {
+    "utc": "2027-01-15T20:45:00.000Z",
+    "altitudeDegrees": -14.095983846529052
+   },
+   {
+    "utc": "2027-01-15T21:00:00.000Z",
+    "altitudeDegrees": -12.823941429536958
+   },
+   {
+    "utc": "2027-01-15T21:15:00.000Z",
+    "altitudeDegrees": -11.43817392384608
+   },
+   {
+    "utc": "2027-01-15T21:30:00.000Z",
+    "altitudeDegrees": -9.945550940143761
+   },
+   {
+    "utc": "2027-01-15T21:45:00.000Z",
+    "altitudeDegrees": -8.353006900279496
+   },
+   {
+    "utc": "2027-01-15T22:00:00.000Z",
+    "altitudeDegrees": -6.6674606946618695
+   },
+   {
+    "utc": "2027-01-15T22:15:00.000Z",
+    "altitudeDegrees": -4.895751831590303
+   },
+   {
+    "utc": "2027-01-15T22:30:00.000Z",
+    "altitudeDegrees": -3.044592632689316
+   },
+   {
+    "utc": "2027-01-15T22:45:00.000Z",
+    "altitudeDegrees": -1.1205354426186744
+   },
+   {
+    "utc": "2027-01-15T23:00:00.000Z",
+    "altitudeDegrees": 0.8700465158172079
+   },
+   {
+    "utc": "2027-01-15T23:15:00.000Z",
+    "altitudeDegrees": 2.9209661393679625
+   },
+   {
+    "utc": "2027-01-15T23:30:00.000Z",
+    "altitudeDegrees": 5.026218761254725
+   },
+   {
+    "utc": "2027-01-15T23:45:00.000Z",
+    "altitudeDegrees": 7.179969105468487
+   },
+   {
+    "utc": "2027-01-16T00:00:00.000Z",
+    "altitudeDegrees": 9.376529969744581
+   },
+   {
+    "utc": "2027-01-16T00:15:00.000Z",
+    "altitudeDegrees": 11.610333452399402
+   },
+   {
+    "utc": "2027-01-16T00:30:00.000Z",
+    "altitudeDegrees": 13.875895233333353
+   },
+   {
+    "utc": "2027-01-16T00:45:00.000Z",
+    "altitudeDegrees": 16.16777209951141
+   },
+   {
+    "utc": "2027-01-16T01:00:00.000Z",
+    "altitudeDegrees": 18.480512577290057
+   },
+   {
+    "utc": "2027-01-16T01:15:00.000Z",
+    "altitudeDegrees": 20.808600202420834
+   },
+   {
+    "utc": "2027-01-16T01:30:00.000Z",
+    "altitudeDegrees": 23.14638862660057
+   },
+   {
+    "utc": "2027-01-16T01:45:00.000Z",
+    "altitudeDegrees": 25.48802743267602
+   },
+   {
+    "utc": "2027-01-16T02:00:00.000Z",
+    "altitudeDegrees": 27.827377221754986
+   },
+   {
+    "utc": "2027-01-16T02:15:00.000Z",
+    "altitudeDegrees": 30.157912270702155
+   },
+   {
+    "utc": "2027-01-16T02:30:00.000Z",
+    "altitudeDegrees": 32.47260888746474
+   },
+   {
+    "utc": "2027-01-16T02:45:00.000Z",
+    "altitudeDegrees": 34.763817602263
+   },
+   {
+    "utc": "2027-01-16T03:00:00.000Z",
+    "altitudeDegrees": 37.023117672498934
+   },
+   {
+    "utc": "2027-01-16T03:15:00.000Z",
+    "altitudeDegrees": 39.24115328520963
+   },
+   {
+    "utc": "2027-01-16T03:30:00.000Z",
+    "altitudeDegrees": 41.40745267569598
+   },
+   {
+    "utc": "2027-01-16T03:45:00.000Z",
+    "altitudeDegrees": 43.51023466931651
+   },
+   {
+    "utc": "2027-01-16T04:00:00.000Z",
+    "altitudeDegrees": 45.536212595136114
+   },
+   {
+    "utc": "2027-01-16T04:15:00.000Z",
+    "altitudeDegrees": 47.470413929091464
+   },
+   {
+    "utc": "2027-01-16T04:30:00.000Z",
+    "altitudeDegrees": 49.29604609751263
+   },
+   {
+    "utc": "2027-01-16T04:45:00.000Z",
+    "altitudeDegrees": 50.99445463194762
+   },
+   {
+    "utc": "2027-01-16T05:00:00.000Z",
+    "altitudeDegrees": 52.54523761801979
+   },
+   {
+    "utc": "2027-01-16T05:15:00.000Z",
+    "altitudeDegrees": 53.92659517206312
+   },
+   {
+    "utc": "2027-01-16T05:30:00.000Z",
+    "altitudeDegrees": 55.11599482910076
+   },
+   {
+    "utc": "2027-01-16T05:45:00.000Z",
+    "altitudeDegrees": 56.091209099597
+   },
+   {
+    "utc": "2027-01-16T06:00:00.000Z",
+    "altitudeDegrees": 56.83171630986
+   }
+  ]
+ }
+}

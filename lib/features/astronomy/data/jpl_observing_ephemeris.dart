@@ -1,6 +1,7 @@
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/engine/ephemeris/bundled_kernel.dart';
+import '../../../core/engine/ephemeris/fixed_sky_astrometry.dart';
 import '../../../core/engine/ephemeris/horizon_events.dart';
 import '../../../core/engine/ephemeris/spk_type2.dart';
 import '../../../core/engine/ephemeris/topocentric.dart';
@@ -22,7 +23,7 @@ typedef _EventSample = ({double altitude, double residual});
 /// policy on an explicit site and returns a typed outcome; there is no
 /// coordinate-only or untyped entry. Mars through Pluto refer to their
 /// approved system barycentres.
-class JplObservingEphemeris implements IObservingEphemeris {
+class JplObservingEphemeris implements IObservingEphemeris, IFixedSkyObservingEphemeris {
   JplObservingEphemeris({
     Future<SpkType2> Function()? loadKernel,
     JplOperationCoverage coverage = const JplOperationCoverage(),
@@ -123,6 +124,40 @@ class JplObservingEphemeris implements IObservingEphemeris {
     return _trajectory(site, start, end, null, (TopocentricFrame frame) => frame.direction(ra, dec).$1);
   }
 
+  @override
+  Future<AstronomyOutcome<AstronomyTrajectory>> fixedSkyTrajectory({
+    required FixedSkyInput input,
+    required DateTime start,
+    required DateTime end,
+    required AstronomyObserverSite site,
+  }) async {
+    if (!input.isValid) return _invalidInput<AstronomyTrajectory>();
+    return _trajectory(site, start, end, null, (TopocentricFrame frame) => frame.fixedSky(input).$1, record: input);
+  }
+
+  @override
+  Future<AstronomyOutcome<AstronomySkyPosition>> fixedSkyPosition({
+    required FixedSkyInput input,
+    required DateTime instant,
+    required AstronomyObserverSite site,
+  }) async {
+    if (!input.isValid) return _invalidInput<AstronomySkyPosition>();
+    return _withQualifiedWindow<AstronomySkyPosition>(
+      site: site,
+      start: instant,
+      end: instant,
+      targetId: null,
+      compute: (SpkType2 kernel, AstronomyHeight height, JplEventWindow window) {
+        final (double altitude, double azimuth) =
+            _coverage.topocentricFrame(kernel, window.startUtc, site, height).fixedSky(input);
+        return AstronomyComputed<AstronomySkyPosition>(
+          (utc: window.startUtc, altitudeDegrees: altitude, azimuthDegrees: azimuth),
+          _coverage.topocentricProvenance(site, height, null, record: input),
+        );
+      },
+    );
+  }
+
   /// One unusable sample fails the whole curve with its cause. A curve is
   /// never cut short at a coverage limit or filled with assumed values.
   Future<AstronomyOutcome<AstronomyTrajectory>> _trajectory(
@@ -130,8 +165,9 @@ class JplObservingEphemeris implements IObservingEphemeris {
     DateTime start,
     DateTime end,
     int? targetId,
-    double Function(TopocentricFrame) altitude,
-  ) =>
+    double Function(TopocentricFrame) altitude, {
+    FixedSkyInput? record,
+  }) =>
       _withQualifiedWindow<AstronomyTrajectory>(
         site: site,
         start: start,
@@ -154,7 +190,7 @@ class JplObservingEphemeris implements IObservingEphemeris {
           }
           return AstronomyComputed<AstronomyTrajectory>(
             AstronomyTrajectory(startUtc: window.startUtc, endUtc: window.endUtc, step: _sample, samples: samples),
-            _coverage.topocentricProvenance(site, height, targetId),
+            _coverage.topocentricProvenance(site, height, targetId, record: record),
           );
         },
       );
@@ -190,12 +226,26 @@ class JplObservingEphemeris implements IObservingEphemeris {
     });
   }
 
+  @override
+  Future<AstronomyOutcome<DailyAstronomyEvents>> fixedSkyDailyEvents({
+    required FixedSkyInput input,
+    required DateTime instant,
+    required AstronomyObserverSite site,
+  }) async {
+    if (!input.isValid) return _invalidInput<DailyAstronomyEvents>();
+    return _dailyEvents(instant, site, null, (TopocentricFrame frame) {
+      final double altitude = frame.fixedSky(input).$1;
+      return (altitude: altitude, residual: altitude - pointEventAltitudeDegrees);
+    }, record: input);
+  }
+
   Future<AstronomyOutcome<DailyAstronomyEvents>> _dailyEvents(
     DateTime instant,
     AstronomyObserverSite site,
     int? targetId,
-    _EventSample Function(TopocentricFrame) evaluate,
-  ) async {
+    _EventSample Function(TopocentricFrame) evaluate, {
+    FixedSkyInput? record,
+  }) async {
     if (!site.hasValidCoordinates) return _invalidInput<DailyAstronomyEvents>();
     final tz.Location zone;
     try {
@@ -261,7 +311,7 @@ class JplObservingEphemeris implements IObservingEphemeris {
     );
     return AstronomyComputed<DailyAstronomyEvents>(
       result,
-      _coverage.topocentricProvenance(site, height, targetId),
+      _coverage.topocentricProvenance(site, height, targetId, record: record),
     );
   }
 

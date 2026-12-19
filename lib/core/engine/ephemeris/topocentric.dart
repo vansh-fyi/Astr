@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'earth_orientation.dart';
 import 'ephemeris_time.dart';
+import 'fixed_sky_astrometry.dart';
 import 'geodetic_site.dart';
 import 'spk_type2.dart';
 import 'stellar_aberration.dart';
@@ -177,6 +178,15 @@ class TopocentricFrame {
     final double ra = raDegrees * math.pi / 180;
     final double dec = decDegrees * math.pi / 180;
     return _horizontal(<double>[math.cos(dec) * math.cos(ra), math.cos(dec) * math.sin(ra), math.sin(dec)]);
+  }
+
+  /// A catalogue record at this instant: its space motion and, where measured,
+  /// annual parallax from this observer, then the same aberration and horizon
+  /// steps as [direction]. Every fixed-sky position, event and curve sample
+  /// goes through here.
+  (double, double) fixedSky(FixedSkyInput input) {
+    final FixedSkyDirection seen = fixedSkyDirectionAt(input, tdb, observerPositionKm: _observer);
+    return direction(seen.raDegrees, seen.decDegrees);
   }
 
   /// Altitude and azimuth, degrees, of a GCRS vector after aberration.
