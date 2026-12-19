@@ -1,19 +1,14 @@
 ---
-status: testing
+status: partial
 phase: 15-catalogue-artifacts-and-owned-caches
 source: [15-01-SUMMARY.md, 15-02-SUMMARY.md, 15-03-SUMMARY.md, 15-04-SUMMARY.md, 15-05-SUMMARY.md, 15-06-SUMMARY.md, 15-07-SUMMARY.md]
 started: 2026-12-19T06:42:17Z
-updated: 2026-12-19T06:42:17Z
+updated: 2026-12-19T13:18:17.294Z
 ---
 
 ## Current Test
-<!-- OVERWRITE each test - shows where we are -->
 
-number: 10
-name: Docs playground readable at wide, narrow and 200% text
-expected: |
-  The catalogue recovery playground shows all ten outcomes readably at 1440 wide, 390 wide and doubled text, with focus returning sensibly after Retry.
-awaiting: user response
+[testing complete]
 
 ## Tests
 
@@ -69,7 +64,9 @@ evidence: No production code calls putFetched/putCalculation yet (producers arri
 
 ### 10. Docs playground readable at wide, narrow and 200% text
 expected: The catalogue recovery playground (website catalogue-paths page) shows all ten outcomes readably at 1440 wide, 390 wide and doubled text, with focus returning sensibly after Retry.
-result: [pending]
+result: pass
+source: re-captured against current code with headless Chrome (CDP) at 1440, 390 and 390 with doubled type; all ten outcomes (offline retained, prior release, interrupted, unverified update, incompatible, low space, not saved, space unknown, already installed, missing coverage, confirmed absence, retained detail, evicted detail chips; initial offline state plus nine switched) rendered with expected text, no horizontal overflow, correct Retry presence; focus returns to the Retry button after Retry at all three sizes; screenshots reviewed.
+note: at 200% text the stage is taller than a 960px viewport (expected, no horizontal overflow); the floating "Support me" site button overlaps the lower text on a narrow screen (site chrome, not the playground); chip label "Retained detail" still sits beside the in-card note "Detail saved on this device" (review IN-07 wording mismatch, unchanged).
 
 ## Summary
 
