@@ -194,7 +194,11 @@ The seams a killed process can leave are `partialDownload`, `stagingComplete`, `
 `prunePointerCleared` and `pruned`. A fresh process runs one recovery pass before its first read: it deletes
 leftover pointer temp files, release directories no slot names and no reader pins, moved-aside packs,
 spent or 14-day-old staging, drops a candidate whose directory is gone, and rewrites a pack list that
-disagrees with the files. It deletes no release while the pointer is unreadable. Tests kill a host Dart child
+disagrees with the files. It deletes no release while the pointer is unreadable. An unreadable pointer is
+rebuilt from the release directories that open (one or two: the newest becomes active, the other the previous
+release) and nothing is pruned in that pass; a pointer written by a newer build, or three or more openable
+releases, are left alone. An install never replaces an unreadable pointer while any release could depend on it:
+it refuses with `storageFailed` instead. Tests kill a host Dart child
 with SIGKILL at each of these seams (`test/features/catalog/data/artifacts/catalogue_crash_worker.dart`),
 reopen the root in a new process and finish the install in another.
 

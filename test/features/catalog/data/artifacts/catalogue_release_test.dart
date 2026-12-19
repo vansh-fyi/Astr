@@ -762,6 +762,109 @@ void main() {
     });
   });
 
+  group('an unreadable active pointer never costs an installed release (CR-01)', () {
+    late _World second;
+
+    setUp(() async {
+      second = _World.create(releaseId: 'fixture-2026-12-18.2');
+      addTearDown(second.dispose);
+      await world.container().read(installedCatalogueProvider).install(world.source, packIds: <String>{kPackId});
+    });
+
+    test('a damaged pointer is rebuilt from the release that verifies, and the upgrade then stages beside it', () async {
+      world.activePointer.writeAsStringSync('{"format": "astr-catalogue-active", "schema_ver');
+      final InstalledCatalogue installed = world.container().read(installedCatalogueProvider);
+      final CatalogueRecoveryReport report = await installed.recover();
+      expect(report.repairedPointer, isTrue);
+      expect(report.removedOrphans, isEmpty, reason: 'a rebuilt pointer prunes nothing in the same pass');
+      expect(_pointer(world).active, world.releaseId);
+      expect(_pointer(world).activeRef!.confirmedAt, isNotNull);
+      expect(_pointer(world).packs, <String>[kPackId]);
+      expect(_releaseNames(world), <String>[world.releaseId]);
+      expect((await installed.status()).servedRelease, world.releaseId);
+
+      // Damage it again and install straight away: recovery inside the install repairs first.
+      world.activePointer.writeAsStringSync('not a pointer');
+      final CatalogueInstallResult staged = await installed.install(second.source, confirmNow: false);
+      expect(staged.releaseId, second.releaseId);
+      expect(_pointer(world).active, world.releaseId, reason: 'the release the damaged pointer named is kept');
+      expect(_pointer(world).candidate, second.releaseId);
+      expect(_releaseNames(world), <String>[world.releaseId, second.releaseId]..sort());
+    });
+
+    test('a pointer a newer build wrote is not replaced, and an install is refused with a typed reason', () async {
+      const String newer = '{"format":"astr-catalogue-active","schema_version":3,"active":{}}';
+      world.activePointer.writeAsStringSync(newer);
+      final InstalledCatalogue installed = world.container().read(installedCatalogueProvider);
+      await expectLater(
+        installed.install(second.source),
+        throwsA(isA<CatalogueInstallException>().having((CatalogueInstallException e) => e.reason, 'reason', CatalogueInstallReason.storageFailed)),
+      );
+      expect(_pointerText(world), newer, reason: 'the unreadable pointer is untouched');
+      expect(_releaseNames(world), <String>[world.releaseId], reason: 'nothing was pruned');
+      expect(world.installedRelease.existsSync(), isTrue);
+      final CatalogueRecoveryReport report = await installed.recover();
+      expect(report.repairedPointer, isFalse);
+      expect(report.removedOrphans, isEmpty);
+      expect(_pointerText(world), newer);
+      expect(_releaseNames(world), <String>[world.releaseId]);
+    });
+
+    test('an ambiguous disk is not guessed at: three verified releases leave the pointer and the releases alone', () async {
+      final InstalledCatalogue installed = InstalledCatalogue(
+        rootResolver: () async => world.root,
+        diskSpace: const FixedCatalogueDiskSpace(1 << 40),
+        retainPrevious: true,
+      );
+      await installed.install(second.source);
+      final _World third = _World.create(releaseId: 'fixture-2026-12-18.3');
+      addTearDown(third.dispose);
+      final Directory thirdSource = Directory('${third.bucket.path}/releases/${third.releaseId}');
+      final Directory thirdDir = Directory('${world.root.path}/catalogue/releases/${third.releaseId}');
+      for (final FileSystemEntity e in thirdSource.listSync(recursive: true, followLinks: false)) {
+        final String relative = e.path.substring(thirdSource.path.length);
+        if (e is Directory) {
+          Directory('${thirdDir.path}$relative').createSync(recursive: true);
+        } else if (e is File) {
+          File('${thirdDir.path}$relative')
+            ..parent.createSync(recursive: true)
+            ..writeAsBytesSync(e.readAsBytesSync());
+        }
+      }
+      world.activePointer.writeAsStringSync('garbage');
+      final List<String> before = _releaseNames(world);
+      expect(before.length, 3);
+      final CatalogueRecoveryReport report = await installed.recover();
+      expect(report.repairedPointer, isFalse);
+      expect(_pointerText(world), 'garbage');
+      expect(_releaseNames(world), before);
+      await expectLater(
+        installed.install(second.source),
+        throwsA(isA<CatalogueInstallException>().having((CatalogueInstallException e) => e.reason, 'reason', CatalogueInstallReason.storageFailed)),
+      );
+      expect(_releaseNames(world), before);
+    });
+
+    test('a damaged pointer with no usable release does not block installing', () async {
+      world.installedRelease.deleteSync(recursive: true);
+      world.activePointer.writeAsStringSync('garbage');
+      final InstalledCatalogue installed = world.container().read(installedCatalogueProvider);
+      final CatalogueInstallResult result = await installed.install(second.source);
+      expect(result.confirmed, isTrue);
+      expect(_pointer(world).active, second.releaseId);
+    });
+
+    test('the same release id can be installed again once its damaged leftovers are the only copy', () async {
+      File('${world.installedRelease.path}/core/detail.blocks').writeAsBytesSync(<int>[1, 2, 3]);
+      world.activePointer.writeAsStringSync('garbage');
+      final InstalledCatalogue installed = world.container().read(installedCatalogueProvider);
+      final CatalogueInstallResult result = await installed.install(world.source);
+      expect(result.releaseId, world.releaseId);
+      expect(result.confirmed, isTrue);
+      expect(_pointer(world).active, world.releaseId);
+    });
+  });
+
   group('device upgrade through a bounded candidate (D-06, D-08)', () {
     NamespacedAlias alias(String namespace, String text) => NamespacedAlias.tryCreate(
           namespaceWire: namespace,

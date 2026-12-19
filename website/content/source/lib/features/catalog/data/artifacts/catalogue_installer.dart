@@ -376,6 +376,7 @@ final class CatalogueRecoveryReport {
     this.removedStaging = const <String>[],
     this.clearedCandidate,
     this.repairedPacks = false,
+    this.repairedPointer = false,
   });
 
   /// Leftover `active.json.*.tmp` files.
@@ -393,12 +394,17 @@ final class CatalogueRecoveryReport {
   /// The pointer's pack list was rewritten to match the files on disk.
   final bool repairedPacks;
 
+  /// An unreadable pointer was rebuilt from release directories that verified.
+  /// Nothing is pruned in the same pass.
+  final bool repairedPointer;
+
   bool get isEmpty =>
       removedTemps.isEmpty &&
       removedOrphans.isEmpty &&
       removedStaging.isEmpty &&
       clearedCandidate == null &&
-      !repairedPacks;
+      !repairedPacks &&
+      !repairedPointer;
 
   Map<String, Object?> toJson() => <String, Object?>{
         'removed_temps': removedTemps,
@@ -406,6 +412,7 @@ final class CatalogueRecoveryReport {
         'removed_staging': removedStaging,
         'cleared_candidate': clearedCandidate,
         'repaired_packs': repairedPacks,
+        'repaired_pointer': repairedPointer,
       };
 }
 
@@ -525,7 +532,11 @@ final class CatalogueInstaller {
   /// directories no pointer slot names, moved-aside packs, abandoned staging, a
   /// candidate whose directory is gone, and a pack list that disagrees with the
   /// disk. It never touches an active release, never deletes a pinned release,
-  /// and deletes no release at all while the pointer is unreadable.
+  /// and deletes no release at all while the pointer is unreadable. An
+  /// unreadable pointer is rebuilt when one or two release directories verify
+  /// (the newest becomes active, the other the previous release); a pointer
+  /// written by a newer build, or a disk where the choice is ambiguous, is left
+  /// as it is. A rebuilt pointer prunes nothing in that same pass.
   Future<CatalogueRecoveryReport> recover() => _serial(_recover);
 
   /// Installs the release the source's `pointer.json` names as the pointer's
@@ -596,10 +607,19 @@ final class CatalogueInstaller {
     }
     CatalogueActivePointer? pointer;
     bool damaged = false;
+    bool repairedPointer = false;
     try {
       pointer = readPointer();
-    } on Object {
+    } on Object catch (error) {
       damaged = true;
+      // A failed read of the file is not proof the file is damaged: leave it alone.
+      if (error is! FileSystemException) {
+        pointer = await _repairPointer();
+        if (pointer != null) {
+          damaged = false;
+          repairedPointer = true;
+        }
+      }
     }
     String? clearedCandidate;
     bool repaired = false;
@@ -620,14 +640,86 @@ final class CatalogueInstaller {
         }
       }
     }
-    final List<String> orphans = damaged ? <String>[] : await _prune();
+    final List<String> orphans = damaged || repairedPointer ? <String>[] : await _prune();
     return CatalogueRecoveryReport(
       removedTemps: temps,
       removedOrphans: orphans,
       removedStaging: staging,
       clearedCandidate: clearedCandidate,
       repairedPacks: repaired,
+      repairedPointer: repairedPointer,
     );
+  }
+
+  /// True when the pointer file is a well-formed pointer of a schema this build
+  /// does not know: a newer build wrote it, so it is not damage and not ours to replace.
+  bool _pointerIsFromNewerBuild() {
+    try {
+      final Object? raw = jsonDecode(pointerFile.readAsStringSync());
+      if (raw is! Map<String, Object?> || raw['format'] != 'astr-catalogue-active') return false;
+      final Object? version = raw['schema_version'];
+      return version is int && version > 2;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Release directories whose manifest decodes, names the directory's release
+  /// and whose core files are whole and open as a release, newest first. Used
+  /// only while the pointer is unreadable.
+  Future<List<(CatalogueManifest, Uint8List)>> _verifiedReleases() async {
+    final List<(CatalogueManifest, Uint8List)> verified = <(CatalogueManifest, Uint8List)>[];
+    if (!releasesDirectory.existsSync()) return verified;
+    for (final FileSystemEntity entity in releasesDirectory.listSync(followLinks: false)) {
+      if (entity is! Directory) continue;
+      final String name = entity.path.split('/').last;
+      final File manifestFile = File('${entity.path}/manifest.json');
+      try {
+        if (!isValidCatalogueReleaseId(name) || !manifestFile.existsSync()) continue;
+        final Uint8List bytes = manifestFile.readAsBytesSync();
+        final CatalogueManifest manifest = CatalogueManifest.decode(bytes);
+        if (manifest.releaseId != name) continue;
+        final bool coreWhole = manifest.coreFiles.every((CatalogueInventoryEntry e) {
+          final File file = File('${entity.path}/${e.path}');
+          return file.existsSync() && file.lengthSync() == e.installedLength;
+        });
+        if (!coreWhole) continue;
+        await validator?.call(entity, manifest.sha256, _clock().toUtc());
+        verified.add((manifest, bytes));
+      } on Object {
+        continue;
+      }
+    }
+    verified.sort(((CatalogueManifest, Uint8List) a, (CatalogueManifest, Uint8List) b) {
+      final int byCreated = b.$1.createdAt.compareTo(a.$1.createdAt);
+      return byCreated != 0 ? byCreated : b.$1.releaseId.compareTo(a.$1.releaseId);
+    });
+    return verified;
+  }
+
+  /// Rebuilds an unreadable pointer from the release directories that verify,
+  /// or returns null and leaves the file as it is. Only one or two verified
+  /// releases are adopted (active, then previous); more would be a guess about
+  /// which one a staged candidate was, and a pointer a newer build wrote is
+  /// never replaced.
+  Future<CatalogueActivePointer?> _repairPointer() async {
+    if (_pointerIsFromNewerBuild()) return null;
+    final List<(CatalogueManifest, Uint8List)> verified = await _verifiedReleases();
+    if (verified.isEmpty || verified.length > 2) return null;
+    final DateTime now = _clock().toUtc();
+    CatalogueReleaseRef refFor((CatalogueManifest, Uint8List) entry) => CatalogueReleaseRef(
+          id: entry.$1.releaseId,
+          manifestSha256: entry.$1.sha256,
+          installedAt: now,
+          confirmedAt: now,
+          packs: (installedPackIds(entry.$1.releaseId).toList()..sort()),
+        );
+    final CatalogueActivePointer rebuilt = CatalogueActivePointer(
+      activeRef: refFor(verified.first),
+      previousRef: verified.length == 2 ? refFor(verified.last) : null,
+    );
+    await _writePointer(rebuilt);
+    return rebuilt;
   }
 
   static bool _hasFiles(Directory directory) =>
@@ -902,9 +994,18 @@ final class CatalogueInstaller {
     final (CatalogueManifest manifest, Uint8List manifestBytes, String manifestPath) =
         await _readBucketManifest(source);
     CatalogueActivePointer? before;
+    bool pointerLost = false;
     try {
       before = readPointer();
-    } on Object {
+    } on Object catch (error) {
+      // Recovery could not rebuild the pointer. Writing a fresh one and pruning
+      // would delete whatever the old one named, so refuse unless nothing on
+      // disk is a usable release and the file is not a newer build's.
+      if (error is FileSystemException || _pointerIsFromNewerBuild() || (await _verifiedReleases()).isNotEmpty) {
+        throw const CatalogueInstallException(CatalogueInstallReason.storageFailed,
+            'the active pointer is unreadable; it is not replaced while an installed release may depend on it');
+      }
+      pointerLost = true;
       before = null;
     }
     final Set<String> chosen = packIds ?? _carriedPacks(manifest, before);
@@ -922,6 +1023,9 @@ final class CatalogueInstaller {
       );
     }
     final Directory target = releaseDirectory(manifest.releaseId);
+    // With the pointer lost and no verified release, a directory under this id is damaged
+    // leftovers no pointer names; it would block the same release forever.
+    if (pointerLost && target.existsSync()) target.deleteSync(recursive: true);
     if (target.existsSync() || (before?.referencedIds.contains(manifest.releaseId) ?? false)) {
       throw CatalogueInstallException(
           CatalogueInstallReason.releaseConflict, '${manifest.releaseId} is already installed');
