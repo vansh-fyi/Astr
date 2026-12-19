@@ -9,10 +9,10 @@ updated: 2026-12-19T06:42:17Z
 ## Current Test
 <!-- OVERWRITE each test - shows where we are -->
 
-number: 5
-name: Real source-built release passes the publication guard
+number: 6
+name: Free-space handlers on a device
 expected: |
-  A release built from pinned real inputs passes the rights guard and an acknowledged reconciliation, then publishes to the local fake bucket.
+  On a real Android and iOS device the astr/catalogue_storage handlers compile and report real free bytes; a low-space install is refused with the typed lowDisk outcome.
 awaiting: user response
 
 ## Tests
