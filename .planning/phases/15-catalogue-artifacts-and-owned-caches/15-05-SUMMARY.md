@@ -152,9 +152,9 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): upgrade through a bounded candidate and reopen after interruption** - `9d35986` (feat)
-2. **Task 2 (TDD) RED: killed-process, rollback, pack and reader tests** - `d785345` (test)
-3. **Task 2 (TDD) GREEN: rollback, pack install and removal, and the documentation** - `02a2a2c` (feat)
+1. **Task 1: tracer, upgrade through a bounded candidate and reopen after interruption** - `9d35986` (feat)
+2. **Task 2: TDD RED, killed-process, rollback, pack and reader tests** - `d785345` (test)
+3. **Task 2: TDD GREEN, rollback, pack install and removal, and the documentation** - `02a2a2c` (feat)
 
 No REFACTOR commit: nothing needed cleaning after GREEN.
 

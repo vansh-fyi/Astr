@@ -327,12 +327,17 @@ An installed release keeps answering offline. Try each outcome with detail from 
   ["Offline or prior release", "Details retain the release in `provenance.release`. A candidate that cannot open leaves the prior release serving as stale.", "Retry when a source can answer."],
   ["Interrupted or unverified update", "The verified release and saved references stay available.", "Retry resumes the verified prefix after interruption or downloads the invalid files again."],
   ["Incompatible update or low space", "The verified release stays available. Saved references and installed packs stay on the device.", "Use a compatible app or free space before trying the update again."],
+  ["Update could not be saved", "The verified release and saved references stay available.", "Retry once storage works."],
+  ["Free space could not be checked", "The verified release stays available. Nothing is started or written.", "No Retry, because the update is refused rather than guessed."],
+  ["Release already installed", "Nothing changed, and this is not a failure.", "The note needs no Retry."],
   ["Missing coverage", "The installed release may still know the object identity. Its missing detail is shown as unavailable offline.", "Install the optional pack when it is available."],
   ["Confirmed absence", "A complete lookup explicitly reports that the requested object is absent. Installed releases never infer this from missing coverage.", "The confirmed result needs no Retry."],
-  ["Saved or evicted detail", "Recents can retain fetched payloads. When the 41st distinct visit evicts one, its saved reference and search identity survive. Independently installed packs are unaffected.", "Reopen the object and reconnect to fetch an evicted detail."],
+  ["Retained or evicted detail", "Recents can retain fetched payloads. When the 41st distinct visit evicts one, its saved reference and search identity survive. Independently installed packs are unaffected.", "Reopen the object and reconnect to fetch an evicted detail."],
 ]} />
 
-Retry temporarily switches its own card or status to Loading. The playground restores the same fixture after a short interval. The displayed release and last successful fetch time belong to the data that was actually read.
+Retry temporarily switches its own card or status to Loading. The playground restores the same fixture after a short interval. If Retry had keyboard focus, it regains focus when it returns unless you moved to another control. The displayed release and last successful fetch time belong to the data that was actually read.
+
+The other install refusals (a pack or rollback the installer refuses, or a catalogue in use) each have their own note in `catalogueNote`, listed one by one in the Flutter test. Only a cause that can pass offers Retry.
 
 The card is made only from components that already have pages: the [Readout](/components/readout) cells, the info form of the [Pill](/components/pill), the icon form of the busy action on the [Status](/components/status) page, and the plain glass card. It adds no component and no variant. The example's React and Flutter code is in the tabs under [Implementation](#implementation), read from the files that draw it. The contract types it reads are cut from the app's own source:
 

@@ -130,9 +130,9 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): build, install and read a release through the app composition** - `7714886` (feat)
-2. **Task 2 (TDD) RED: shared vectors in both languages** - `9987010` (test)
-3. **Task 2 (TDD) GREEN: manifest, alias, cursor agreement and the format document** - `8745d48` (feat)
+1. **Task 1: tracer, build, install and read a release through the app composition** - `7714886` (feat)
+2. **Task 2: TDD RED, shared vectors in both languages** - `9987010` (test)
+3. **Task 2: TDD GREEN, manifest, alias, cursor agreement and the format document** - `8745d48` (feat)
 
 No REFACTOR commit: nothing needed cleaning after GREEN.
 

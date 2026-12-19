@@ -36,6 +36,8 @@ These are built capabilities with the evidence below, not blanket scientific/dev
 - Shared observer selection, observing-night handling and weather/zone data envelopes exist; remaining integrations still need acceptance.
 - Red Mode and token mirrors have automated coverage. The full migration's recorded baseline is 887 passing tests, 12 skips, zero failures and 545 analysis findings with zero errors; these historical results were not rerun for milestone planning.
 
+- ✓ Natural sky and aurora chance (NSKY-01–04, AUR-01–03) — Phase 14.1, 2026-12-14. Solar-cycle airglow is part of the sky verdict. Eligible places have a separate NOAA Kp-based aurora indicator. The validation report publishes the original preregistered result and the later calibration separately. [Verification](phases/14.1-natural-sky-and-aurora-chance/14.1-VERIFICATION.md).
+
 ### Active
 
 - [ ] Requirements in REQUIREMENTS.md: remaining release work only, with precise completion evidence.
@@ -87,9 +89,11 @@ The website has extensive pre-existing uncommitted documentation/component chang
 | Interactive Sky Map in the current app | The owner approved bringing the map forward on 2026-12-08 | Implemented baseline; device and release qualification remain open |
 | zr-20261210-legacy-1 is the launch zone dataset | Owner accepted the live release with its published measured accuracy and limits; docs describe the live release only (UAT 2026-12-11) | Confirmed by owner |
 
+| Use solar-cycle airglow and a Kp-based aurora indicator | The natural-sky evidence supported the airglow term. Aurora chance follows the accepted eligibility, forecast age and viewing-note rules. | Accepted in Phase 14.1 UAT. Airglow constants and aurora chance levels remain unvalidated for Astr. |
+
 ## Evolution
 
 At each phase transition update implemented capabilities, remaining requirements, verification evidence and material decisions. At milestone boundaries review scope and actual implementation; preserve superseded plans as history without claiming shipment. Update this document when facts change.
 
 ---
-*Last updated: 2026-12-08*
+*Last updated: 2026-12-14 after Phase 14.1*

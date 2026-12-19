@@ -165,9 +165,9 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): evict a real delayed write and reopen without payload resurrection** - `0ac8fd5` (feat); website source copies in a separate commit `47b2046` (chore)
-2. **Task 2 (TDD) RED: failing tests for owned-payload byte, interval and query-cache budgets** - `379018d` (test)
-3. **Task 2 (TDD) GREEN: bound owned payloads and the transient query cache** - `9ea05f4` (feat)
+1. **Task 1: tracer, evict a real delayed write and reopen without payload resurrection** - `0ac8fd5` (feat); website source copies in a separate commit `47b2046` (chore)
+2. **Task 2: TDD RED, failing tests for owned-payload byte, interval and query-cache budgets** - `379018d` (test)
+3. **Task 2: TDD GREEN, bound owned payloads and the transient query cache** - `9ea05f4` (feat)
 
 No REFACTOR commit: nothing needed cleaning after GREEN.
 

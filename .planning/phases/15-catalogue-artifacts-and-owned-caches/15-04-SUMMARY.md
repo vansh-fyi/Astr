@@ -134,9 +134,9 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): rehearse permission-checked fake publication and rollback** - `34cc031` (feat)
-2. **Task 2 (TDD) RED: failing tests for scratch dry runs and forbidden manifest variants** - `cac9fd9` (test)
-3. **Task 2 (TDD) GREEN: measure scale in a gitignored scratch root and refuse dry-run artifacts** - `bff36bc` (feat)
+1. **Task 1: tracer, rehearse permission-checked fake publication and rollback** - `34cc031` (feat)
+2. **Task 2: TDD RED, failing tests for scratch dry runs and forbidden manifest variants** - `cac9fd9` (test)
+3. **Task 2: TDD GREEN, measure scale in a gitignored scratch root and refuse dry-run artifacts** - `bff36bc` (feat)
 
 No REFACTOR commit: nothing needed cleaning after GREEN.
 

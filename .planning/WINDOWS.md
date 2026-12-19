@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 3
+open_count: 16
 waived_count: 0
 fixed_count: 4
-total_count: 7
-last_updated: 2026-12-04T06:24:10.610Z
+total_count: 20
+last_updated: 2026-12-18T18:30:38.636Z
 ---
 
 # Broken Windows Ledger
@@ -22,6 +22,19 @@ last_updated: 2026-12-04T06:24:10.610Z
 | 5 | 10 | unrun-verify | lib/features/context/presentation/providers/observer_lifecycle_provider.dart |  | 10-04 Task 2 human-check not run: simulator/device OS permission prompt, date/location picker, short switch and genuine five-minute return; only controlled-clock and widget tests ran | fixed | Phase 10 simulator checklist confirmed by owner | 2026-11-01T16:32:14.815Z | 2026-12-02T06:25:15Z |
 | 6 | 10 | unrun-verify | website/content/components/conditions-graph.mdx |  | 10-09 visual review not captured: desktop/narrow doc screenshots, simulator sheets (loading/error/partial/NoNight), 200% text, Red Mode, reduced motion | fixed | Phase 10 simulator checklist confirmed by owner | 2026-11-02T10:08:11.576Z | 2026-12-02T06:25:15Z |
 | 7 | 11 | unrun-verify | lib/features/forecast/presentation/forecast_screen.dart |  | 11-06 human-check not run: app simulator Forecast rows (Moon pill, --%), Red Mode, reduced motion, VoiceOver/TalkBack, keyboard focus and browser 200% text zoom on the Status Forecast cases | open |  | 2026-12-04T06:24:10.610Z |  |
+| 8 | 15 | stub | lib/features/catalog/data/artifacts/catalogue_release_reader.dart |  | Installed objects use one generic icon asset per CelestialType until the detail screen is rebuilt in Phase 18 | open |  | 2026-12-18T16:42:04.261Z |  |
+| 9 | 15 | stub | lib/features/catalog/presentation/providers/catalogue_recents_provider.dart |  | catalogueRedirectTableProvider is an empty table until a published projection of the ID ledger supplies merges, splits and retirements; applyRedirects is tested but a no-op in production | open |  | 2026-12-18T17:08:48.360Z |  |
+| 10 | 15 | stub | lib/features/catalog/presentation/providers/catalogue_recents_provider.dart |  | catalogueProtectedIdsProvider protects no notes because no saved-object reference store exists yet; the note eviction rule is tested with a supplied set | open |  | 2026-12-18T17:08:48.485Z |  |
+| 11 | 15 | unrun-verify | scripts/test_catalogue_release.py |  | RealSourceEvidence (15-03) skips until the owner stages the pinned OpenNGC files; no real source count is recorded | open |  | 2026-12-18T17:28:06.149Z |  |
+| 12 | 15 | unrun-verify | android/app/src/main/kotlin/com/astr/app/MainActivity.kt |  | 15-05: astr/catalogue_storage freeBytes (StatFs) not compiled or run; ./gradlew fails on this host (JDK 25) and no device was used. Verify on a device in Phase 20. | open |  | 2026-12-18T17:55:17.878Z |  |
+| 13 | 15 | unrun-verify | ios/Runner/AppDelegate.swift |  | 15-05: astr/catalogue_storage freeBytes handler only syntax-parsed (swiftc -parse); not type-checked against Flutter or run on a device. Verify in Phase 20. | open |  | 2026-12-18T17:55:17.992Z |  |
+| 14 | 15 | unrun-verify | lib/features/catalog/data/artifacts/catalogue_installer.dart |  | 15-05: a full volume is injected as ENOSPC at the write seam, never produced on a real disk; space margins are unmeasured proposals (Phase 20). | open |  | 2026-12-18T17:55:18.110Z |  |
+| 15 | 15 | unrun-verify | lib/features/catalog/data/artifacts/catalogue_release_reader.dart |  | 15-05: the reader's pack-dependency refusal and dependency-first pack placement have no test; the fixture release has one pack. Add a two-pack fixture when the builder supports it. | open |  | 2026-12-18T17:55:18.225Z |  |
+| 16 | 15 | deviation | docs/catalogue-pack-format.md |  | 15-05: the pack-owned-index missingCoverage case is not applicable to format v1 (the alias index is a core file); documented under Pending expansion. | open |  | 2026-12-18T17:55:18.356Z |  |
+| 17 | 15 | unrun-verify | docs/catalogue-build-reproduction.md |  | 15-04: the publication rights guard has accepted a matrix-cleared source-built release only in tests with synthetic data; no real OpenNGC or bright-star release has reached it (needs the owner-staged pinned inputs from 15-03) | open |  | 2026-12-18T18:15:32.780Z |  |
+| 18 | 15 | stub | lib/features/catalog/data/owned_cache/catalogue_owned_cache.dart |  | 15-06: no production code produces a retained fetched, orbit or calculated payload or reads the query cache yet; the guarded write path is proven with real Hive in tests and the screens only drop memory copies on eviction. Producers arrive with Phase 16 models and Phase 18 search | open |  | 2026-12-18T18:30:38.414Z |  |
+| 19 | 15 | unrun-verify | docs/catalogue-spec.md |  | 15-06: owned-payload and query-response budgets (64 KiB, 128 KiB, 48 h, 4 entries, 32 x 24 KiB, 5 min, 50 candidates) are unmeasured proposals; no device run and no on-disk size after Hive compaction observed (Phase 20) | open |  | 2026-12-18T18:30:38.525Z |  |
+| 20 | 15 | unrun-verify | test/features/catalog/data/owned_cache/catalogue_recents_test.dart |  | 15-06: neighbouring-store byte comparison uses stand-ins (a release directory and plain Hive boxes named for saved, pinned, weather, air and Sky Map stores) plus the real identity-notes container, not the real repositories | open |  | 2026-12-18T18:30:38.636Z |  |
 
 ````json
 [
@@ -113,6 +126,175 @@ last_updated: 2026-12-04T06:24:10.610Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-12-04T06:24:10.610Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 8,
+    "kind": "stub",
+    "phase": "15",
+    "file": "lib/features/catalog/data/artifacts/catalogue_release_reader.dart",
+    "line": null,
+    "description": "Installed objects use one generic icon asset per CelestialType until the detail screen is rebuilt in Phase 18",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-18T16:42:04.261Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 9,
+    "kind": "stub",
+    "phase": "15",
+    "file": "lib/features/catalog/presentation/providers/catalogue_recents_provider.dart",
+    "line": null,
+    "description": "catalogueRedirectTableProvider is an empty table until a published projection of the ID ledger supplies merges, splits and retirements; applyRedirects is tested but a no-op in production",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-18T17:08:48.360Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 10,
+    "kind": "stub",
+    "phase": "15",
+    "file": "lib/features/catalog/presentation/providers/catalogue_recents_provider.dart",
+    "line": null,
+    "description": "catalogueProtectedIdsProvider protects no notes because no saved-object reference store exists yet; the note eviction rule is tested with a supplied set",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-18T17:08:48.485Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 11,
+    "kind": "unrun-verify",
+    "phase": "15",
+    "file": "scripts/test_catalogue_release.py",
+    "line": null,
+    "description": "RealSourceEvidence (15-03) skips until the owner stages the pinned OpenNGC files; no real source count is recorded",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-18T17:28:06.149Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 12,
+    "kind": "unrun-verify",
+    "phase": "15",
+    "file": "android/app/src/main/kotlin/com/astr/app/MainActivity.kt",
+    "line": null,
+    "description": "15-05: astr/catalogue_storage freeBytes (StatFs) not compiled or run; ./gradlew fails on this host (JDK 25) and no device was used. Verify on a device in Phase 20.",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-18T17:55:17.878Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 13,
+    "kind": "unrun-verify",
+    "phase": "15",
+    "file": "ios/Runner/AppDelegate.swift",
+    "line": null,
+    "description": "15-05: astr/catalogue_storage freeBytes handler only syntax-parsed (swiftc -parse); not type-checked against Flutter or run on a device. Verify in Phase 20.",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-18T17:55:17.992Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 14,
+    "kind": "unrun-verify",
+    "phase": "15",
+    "file": "lib/features/catalog/data/artifacts/catalogue_installer.dart",
+    "line": null,
+    "description": "15-05: a full volume is injected as ENOSPC at the write seam, never produced on a real disk; space margins are unmeasured proposals (Phase 20).",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-18T17:55:18.110Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 15,
+    "kind": "unrun-verify",
+    "phase": "15",
+    "file": "lib/features/catalog/data/artifacts/catalogue_release_reader.dart",
+    "line": null,
+    "description": "15-05: the reader's pack-dependency refusal and dependency-first pack placement have no test; the fixture release has one pack. Add a two-pack fixture when the builder supports it.",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-18T17:55:18.225Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 16,
+    "kind": "deviation",
+    "phase": "15",
+    "file": "docs/catalogue-pack-format.md",
+    "line": null,
+    "description": "15-05: the pack-owned-index missingCoverage case is not applicable to format v1 (the alias index is a core file); documented under Pending expansion.",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-18T17:55:18.356Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 17,
+    "kind": "unrun-verify",
+    "phase": "15",
+    "file": "docs/catalogue-build-reproduction.md",
+    "line": null,
+    "description": "15-04: the publication rights guard has accepted a matrix-cleared source-built release only in tests with synthetic data; no real OpenNGC or bright-star release has reached it (needs the owner-staged pinned inputs from 15-03)",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-18T18:15:32.780Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 18,
+    "kind": "stub",
+    "phase": "15",
+    "file": "lib/features/catalog/data/owned_cache/catalogue_owned_cache.dart",
+    "line": null,
+    "description": "15-06: no production code produces a retained fetched, orbit or calculated payload or reads the query cache yet; the guarded write path is proven with real Hive in tests and the screens only drop memory copies on eviction. Producers arrive with Phase 16 models and Phase 18 search",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-18T18:30:38.414Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 19,
+    "kind": "unrun-verify",
+    "phase": "15",
+    "file": "docs/catalogue-spec.md",
+    "line": null,
+    "description": "15-06: owned-payload and query-response budgets (64 KiB, 128 KiB, 48 h, 4 entries, 32 x 24 KiB, 5 min, 50 candidates) are unmeasured proposals; no device run and no on-disk size after Hive compaction observed (Phase 20)",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-18T18:30:38.525Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 20,
+    "kind": "unrun-verify",
+    "phase": "15",
+    "file": "test/features/catalog/data/owned_cache/catalogue_recents_test.dart",
+    "line": null,
+    "description": "15-06: neighbouring-store byte comparison uses stand-ins (a release directory and plain Hive boxes named for saved, pinned, weather, air and Sky Map stores) plus the real identity-notes container, not the real repositories",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-18T18:30:38.636Z",
     "resolved_at": null,
     "milestone": "v1.1"
   }

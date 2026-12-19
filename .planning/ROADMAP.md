@@ -43,7 +43,8 @@ No separate re-verification loop is required. Existing scientific accuracy, regr
 | 12 | Catalogue source feasibility and repository contracts | CAT-01, CAT-02 | Complete    |
 | 13 | Air quality in sky state and Atmospherics | AIR-01, AIR-02, AIR-03, AIR-04, AIR-05 | Complete    |
 | 14 | Rebuilt and validated zone release | ZREL-01, ZREL-02, ZREL-03, ZREL-04 | In Progress |
-| 15 | Catalogue artifacts and owned caches | CAT-05, CAT-06 | Not started |
+| 14.1 | Natural sky and aurora chance | NSKY-01–04, AUR-01–03 | Complete (2026-12-14) |
+| 15 | Catalogue artifacts and owned caches | CAT-05, CAT-06 | In Progress |
 | 16 | Per-family observing support | CAT-07 | Not started |
 | 17 | ISS tracking in Objects | ISS-01, ISS-02, ISS-03, ISS-04 | Not started |
 | 18 | Extensive catalogue discovery and observing details | CAT-03, CAT-04, CAT-08 | Not started |
@@ -367,7 +368,7 @@ Plans:
 **Goal:** Make the live sky state's natural sky specific to place, date and time, and add an aurora chance indicator, without changing the fixed zone.
 **Requirements:** NSKY-01, NSKY-02, NSKY-03, NSKY-04, AUR-01, AUR-02, AUR-03
 **Depends on:** Phase 14 (fixed zone baseline and matching reference atmosphere, 14-CONTEXT D-16a, D-17, D-18)
-**Plans:** 19/19 plans executed in 15 waves. [Follow-up verification](phases/14.1-natural-sky-and-aurora-chance/14.1-VERIFICATION.md) verified all nine grouped checks and closed all four implementation gaps. The owner accepted the NSKY-04 evidence after calibration. The [preregistered result](../docs/verdict_validation.md) and the [calibrated post-hoc results](../docs/calibration_before_after.md) are published separately. Phase UAT continues.
+**Plans:** 19/19 plans complete in 15 waves. [Follow-up verification](phases/14.1-natural-sky-and-aurora-chance/14.1-VERIFICATION.md) verified all nine grouped checks and closed all four implementation gaps. The owner accepted the NSKY-04 evidence after calibration. The [preregistered result](../docs/verdict_validation.md) and the [calibrated post-hoc results](../docs/calibration_before_after.md) are published separately. [UAT](phases/14.1-natural-sky-and-aurora-chance/14.1-UAT.md) passed all 57 checks.
 - [x] 14.1-01-PLAN.md
 - [x] 14.1-02-PLAN.md
 - [x] 14.1-03-PLAN.md
@@ -407,7 +408,23 @@ Plans:
 **Existing-plan mapping:** D3 / D4
 **Depends on:** Phase 12; runtime ownership from Phase 10
 **Requirements:** CAT-05, CAT-06
-**Plans:** Not created — ready for phase discussion/planning.
+**Plans:** 0/7 complete
+
+Plans:
+**Wave 1**
+- [x] 15-01-PLAN.md — Installed release and bounded detail lookup
+- [x] 15-02-PLAN.md — Explicit detail visits and persistent Popular/Recents
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 15-03-PLAN.md — Restartable source builds and coverage reconciliation
+- [x] 15-05-PLAN.md — Device upgrades, rollback and crash recovery
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 15-04-PLAN.md — Source rights, local dry runs and fake publication rollback
+- [x] 15-06-PLAN.md — Owned data eviction and provisional cache budgets
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 15-07-PLAN.md — Offline examples, reproduction and execution evidence
 
 **Success criteria:**
 

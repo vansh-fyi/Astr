@@ -134,9 +134,9 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): record and restore one real route visit** - `7e15e49` (feat); source mirror in a separate website commit `eb5cc75` (chore)
-2. **Task 2 (TDD) RED: failing tests for ownership order, redirects, orphan reconcile and notes** - `ddf335f` (test)
-3. **Task 2 (TDD) GREEN: distinct ordering, redirect handling and durable ownership** - `794eeca` (feat)
+1. **Task 1: tracer, record and restore one real route visit** - `7e15e49` (feat); source mirror in a separate website commit `eb5cc75` (chore)
+2. **Task 2: TDD RED, failing tests for ownership order, redirects, orphan reconcile and notes** - `ddf335f` (test)
+3. **Task 2: TDD GREEN, distinct ordering, redirect handling and durable ownership** - `794eeca` (feat)
 
 No REFACTOR commit: nothing needed cleaning after GREEN.
 

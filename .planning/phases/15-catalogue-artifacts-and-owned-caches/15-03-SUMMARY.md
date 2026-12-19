@@ -135,9 +135,9 @@ status: complete
 
 ## Task Commits
 
-1. **Task 1 (tracer): resume a reconciled release after a failed stage** - `9c0fbc4` (feat)
-2. **Task 2 (TDD) RED: failing tests for eligible sources and coverage drift** - `249e0bd` (test)
-3. **Task 2 (TDD) GREEN: ingest eligible fixed-sky sources and reject coverage drift** - `f9fee19` (feat)
+1. **Task 1: tracer, resume a reconciled release after a failed stage** - `9c0fbc4` (feat)
+2. **Task 2: TDD RED, failing tests for eligible sources and coverage drift** - `249e0bd` (test)
+3. **Task 2: TDD GREEN, ingest eligible fixed-sky sources and reject coverage drift** - `f9fee19` (feat)
 
 No REFACTOR commit: nothing needed cleaning after GREEN.
 
