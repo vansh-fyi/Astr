@@ -1,3 +1,4 @@
+import '../../../../core/engine/ephemeris/fixed_sky_astrometry.dart';
 import '../entities/astronomy_observer_site.dart';
 import '../entities/astronomy_outcome.dart';
 import '../entities/celestial_body.dart';
@@ -55,6 +56,37 @@ abstract interface class IQualifiedObservingEphemeris {
   Future<AstronomyOutcome<AstronomyTrajectory>> fixedTrajectory({
     required double ra,
     required double dec,
+    required DateTime start,
+    required DateTime end,
+    required AstronomyObserverSite site,
+  });
+}
+
+/// Geometric altitude and azimuth (from north through east) at one instant.
+typedef AstronomySkyPosition = ({DateTime utc, double altitudeDegrees, double azimuthDegrees});
+
+/// An opt-in companion to [IQualifiedObservingEphemeris] for catalogue records
+/// with an epoch and measured motion (docs/fixed-sky-qualification.md). The
+/// direction is evaluated again at every instant used, with the same site,
+/// height, date and kernel limits as the stored-direction operations. An
+/// invalid record is invalid input.
+abstract interface class IFixedSkyObservingEphemeris {
+  Future<AstronomyOutcome<AstronomySkyPosition>> fixedSkyPosition({
+    required FixedSkyInput input,
+    required DateTime instant,
+    required AstronomyObserverSite site,
+  });
+
+  /// [IQualifiedObservingEphemeris.fixedDailyEvents] for a catalogue record.
+  Future<AstronomyOutcome<DailyAstronomyEvents>> fixedSkyDailyEvents({
+    required FixedSkyInput input,
+    required DateTime instant,
+    required AstronomyObserverSite site,
+  });
+
+  /// [IQualifiedObservingEphemeris.fixedTrajectory] for a catalogue record.
+  Future<AstronomyOutcome<AstronomyTrajectory>> fixedSkyTrajectory({
+    required FixedSkyInput input,
     required DateTime start,
     required DateTime end,
     required AstronomyObserverSite site,
