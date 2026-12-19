@@ -358,6 +358,129 @@ void main() {
     });
   }
 
+  // Every install refusal has its own explicit note (WR-08). A new reason must
+  // get a decision here before it can ship.
+  const Map<CatalogueInstallReason, (String, bool)> notes =
+      <CatalogueInstallReason, (String, bool)>{
+    CatalogueInstallReason.sourceFailed: ('Update interrupted', true),
+    CatalogueInstallReason.pointerInvalid: (
+      'Update could not be verified',
+      true
+    ),
+    CatalogueInstallReason.manifestHashMismatch: (
+      'Update could not be verified',
+      true
+    ),
+    CatalogueInstallReason.manifestRejected: (
+      'Update could not be verified',
+      true
+    ),
+    CatalogueInstallReason.lengthMismatch: (
+      'Update could not be verified',
+      true
+    ),
+    CatalogueInstallReason.hashMismatch: ('Update could not be verified', true),
+    CatalogueInstallReason.stagingInvalid: (
+      'Update could not be verified',
+      true
+    ),
+    CatalogueInstallReason.lowDisk: ('Free space to update', false),
+    CatalogueInstallReason.spaceUnknown: (
+      'Free space could not be checked. The installed release stays available.',
+      false
+    ),
+    CatalogueInstallReason.storageFailed: (
+      'Update could not be saved. The installed release stays available.',
+      true
+    ),
+    CatalogueInstallReason.releaseConflict: (
+      'This release is already installed',
+      false
+    ),
+    CatalogueInstallReason.readersActive: (
+      'Update paused while the catalogue is in use',
+      true
+    ),
+    CatalogueInstallReason.noRollbackTarget: (
+      'No earlier release is available',
+      false
+    ),
+    CatalogueInstallReason.rollbackNotOlder: (
+      'That release is newer than the installed one',
+      false
+    ),
+    CatalogueInstallReason.unknownPack: (
+      'That pack is not in this release',
+      false
+    ),
+    CatalogueInstallReason.packDependencyMissing: (
+      'That pack needs another pack first',
+      false
+    ),
+    CatalogueInstallReason.packRequired: ('Another pack needs this one', false),
+    CatalogueInstallReason.releaseMismatch: (
+      'That pack is for a different release',
+      false
+    ),
+    CatalogueInstallReason.noActiveRelease: (
+      'No release is installed yet',
+      false
+    ),
+  };
+
+  test('every install reason has a decided note', () {
+    expect(notes.keys.toSet(), CatalogueInstallReason.values.toSet());
+  });
+
+  for (final CatalogueInstallReason reason in CatalogueInstallReason.values) {
+    testWidgets('says the right thing for ${reason.name}',
+        (WidgetTester tester) async {
+      final (String lead, bool retry) = notes[reason]!;
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: CatalogueStatusExample(
+        envelope: prior,
+        updateFailure: CatalogueInstallException(reason),
+        onRetry: () {},
+      ))));
+      expect(find.bySemanticsLabel('$lead · Showing release $_release'),
+          findsOneWidget);
+      expect(find.bySemanticsLabel('Retry'),
+          retry ? findsOneWidget : findsNothing);
+    });
+  }
+
+  for (final (CatalogueManifestReason manifestReason, String lead, bool retry)
+      in <(CatalogueManifestReason, String, bool)>[
+    (CatalogueManifestReason.malformed, 'Update could not be verified', true),
+    (
+      CatalogueManifestReason.clientIncompatible,
+      'Update needs a newer app',
+      false
+    ),
+    (
+      CatalogueManifestReason.unsupportedSchema,
+      'Update needs a newer app',
+      false
+    ),
+  ]) {
+    testWidgets('says the right thing for a rejected manifest: $manifestReason',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: CatalogueStatusExample(
+        envelope: prior,
+        updateFailure: CatalogueInstallException(
+            CatalogueInstallReason.manifestRejected, null, manifestReason),
+        onRetry: () {},
+      ))));
+      expect(find.bySemanticsLabel('$lead · Showing release $_release'),
+          findsOneWidget);
+      expect(find.bySemanticsLabel('Retry'),
+          retry ? findsOneWidget : findsNothing);
+    });
+  }
+
   for (final String label in <String>[
     'Detail unavailable offline',
     'Object not found',

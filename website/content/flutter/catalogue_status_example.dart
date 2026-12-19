@@ -34,6 +34,10 @@ final class CatalogueNote {
 /// A usable payload always keeps showing. The note names the release it comes
 /// from (the provenance in the envelope), never a fresh time, and a routine
 /// state with nothing to explain has no note at all.
+///
+/// Every install refusal has its own explicit note, with no catch-all, so a new
+/// reason cannot compile until it is decided here. Retry is offered only where
+/// trying again can plausibly help; a cause that cannot pass offers none.
 CatalogueNote? catalogueNote(
     {required DataEnvelope<CelestialObject> envelope,
     CatalogueInstallException? updateFailure,
@@ -50,12 +54,44 @@ CatalogueNote? catalogueNote(
       return CatalogueNote('Update needs a newer app · $shown');
     }
     return switch (updateFailure.reason) {
-      CatalogueInstallReason.lowDisk =>
-        CatalogueNote('Free space to update · $shown'),
       CatalogueInstallReason.sourceFailed =>
         CatalogueNote('Update interrupted · $shown', retryLabel: 'Retry'),
-      _ => CatalogueNote('Update could not be verified · $shown',
+      CatalogueInstallReason.pointerInvalid ||
+      CatalogueInstallReason.manifestHashMismatch ||
+      CatalogueInstallReason.manifestRejected ||
+      CatalogueInstallReason.lengthMismatch ||
+      CatalogueInstallReason.hashMismatch ||
+      CatalogueInstallReason.stagingInvalid =>
+        CatalogueNote('Update could not be verified · $shown',
+            retryLabel: 'Retry'),
+      CatalogueInstallReason.lowDisk =>
+        CatalogueNote('Free space to update · $shown'),
+      CatalogueInstallReason.spaceUnknown =>
+        CatalogueNote('Free space could not be checked. '
+            'The installed release stays available. · $shown'),
+      CatalogueInstallReason.storageFailed => CatalogueNote(
+          'Update could not be saved. '
+          'The installed release stays available. · $shown',
           retryLabel: 'Retry'),
+      CatalogueInstallReason.releaseConflict =>
+        CatalogueNote('This release is already installed · $shown'),
+      CatalogueInstallReason.readersActive => CatalogueNote(
+          'Update paused while the catalogue is in use · $shown',
+          retryLabel: 'Retry'),
+      CatalogueInstallReason.noRollbackTarget =>
+        CatalogueNote('No earlier release is available · $shown'),
+      CatalogueInstallReason.rollbackNotOlder =>
+        CatalogueNote('That release is newer than the installed one · $shown'),
+      CatalogueInstallReason.unknownPack =>
+        CatalogueNote('That pack is not in this release · $shown'),
+      CatalogueInstallReason.packDependencyMissing =>
+        CatalogueNote('That pack needs another pack first · $shown'),
+      CatalogueInstallReason.packRequired =>
+        CatalogueNote('Another pack needs this one · $shown'),
+      CatalogueInstallReason.releaseMismatch =>
+        CatalogueNote('That pack is for a different release · $shown'),
+      CatalogueInstallReason.noActiveRelease =>
+        CatalogueNote('No release is installed yet · $shown'),
     };
   }
   if (envelope.availability == Availability.stale) {
