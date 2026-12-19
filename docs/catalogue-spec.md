@@ -251,6 +251,17 @@ Small-body support must handle elliptic, near-parabolic and hyperbolic cases. A 
 
 Every object declares capabilities independently: identity, position, rise and set, brightness estimate, observing window. Missing capabilities have reasons. Catalogue coverage must not be reduced just because an object lacks photometry, but broad search alone does not satisfy observing support for otherwise supported classes.
 
+**Observing contract (Phase 16, built for identity dispatch).** `ICatalogueObserving` (`lib/features/catalog/domain/services/i_catalogue_observing.dart`) takes one canonical ID, the observer site, an instant or interval and, for an orbit family, a dated solution. It offers position, daily events, geometric passes and an estimated magnitude. Every answer is typed: computed, unsupported (with a cause), not computed (the engine's own unsupported date, required height or failure) or unidentified (the lookup's answer). No answer carries a substitute target. Passes are an operation of this contract only; the version 1 `ObjectCapabilities` set is unchanged.
+
+| Family | Position and daily events | Passes | Estimated magnitude |
+| --- | --- | --- | --- |
+| Sun, Moon, planets, Pluto | The existing planetary operations, with their date, site and kernel limits. Mars to Pluto remain system barycentres. | Not offered | The planetary model's value |
+| Moons of other planets | Unsupported: no satellite kernel or model. The parent planet is a separate object and is never used in the moon's place. | Not offered | Unsupported: none held |
+| Comets, asteroids, artificial satellites | Unsupported until their propagators exist (`SmallBodyOrbitInput`, `SatelliteOrbitInput`) | Unsupported until then | Unsupported until then |
+| Stars, deep sky, constellations | Not offered by this contract; the fixed-sky operations compute them | Not offered | Unsupported: none held |
+
+Only an identity the ID ledger binds to a named `CelestialBody` reaches the planetary engine. No screen uses the contract yet.
+
 ### ISS tracking — explicit launch requirement, 2026-10-30
 
 The owner explicitly requested ISS tracking within Objects. Resolve `ISS`, `International Space Station` and `NORAD 25544` to one canonical identity and one Recents slot. Use the shared observer and selected instant; advance tracking in current-time mode and respect a manually selected time. Show observer-relative altitude, azimuth/direction, range, and upcoming passes with start/end, peak time and maximum altitude, in the observer's timezone. Separate geometric passes from likely visible passes using satellite illumination, observer darkness and available weather; missing brightness is unknown, not a fabricated magnitude or visibility guarantee.
