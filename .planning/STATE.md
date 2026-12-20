@@ -5,7 +5,7 @@ current_phase: 17
 current_phase_name: ISS tracking in Objects
 current_plan: 10
 status: executing
-stopped_at: Completed 17-09-PLAN.md (built behind the 17-07 hold)
+stopped_at: Halted 17-10-PLAN.md at open gates (D-02 age limit, D-04 provider permission, device gates); phase acceptance OPEN
 last_updated: "2026-12-20T22:51:15.844Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 17 execution started
@@ -35,9 +35,9 @@ Current Plan: 10
 Total Plans in Phase: 10
 Phase: 17 (ISS tracking in Objects) — EXECUTING
 Plan: 10 of 10
-Status: Ready to execute
-Last activity: 2026-12-21 — 17-09 built behind the 17-07 hold (route shows the unavailable state as shipped)
-Next step: /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
+Status: Halted at open gates (17-10)
+Last activity: 2026-12-21 — 17-10 halted at the open gates (keep-stopped recorded for the D-04 retry; docs, sky page and handoff reconciled; nothing enabled)
+Next step: resolve the open gates listed in 17-10-SUMMARY.md (How to Resume), then re-run 17-07 and 17-10; /gsd-execute-phase 17 (17-07 is halted at the orbit-limit decision and unchecked; 17-08 and 17-09 were built behind that hold, see their summaries (the shipped route shows --:-- and "Orbit accuracy not yet verified"); CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
 
 Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora-chance/14.1-UAT.md) and [fresh verification](phases/14.1-natural-sky-and-aurora-chance/14.1-VERIFICATION.md).
 
@@ -446,7 +446,7 @@ Recent decisions affecting current work:
 ## Session Continuity
 
 Last session: 2026-12-20T22:51:15.692Z
-Stopped at: Completed 17-09-PLAN.md (built behind the 17-07 hold)
+Stopped at: Halted 17-10-PLAN.md at open gates; Phase 17 acceptance OPEN, ISS not launch-ready
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.

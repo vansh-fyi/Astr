@@ -17,5 +17,25 @@
   **What:** these are the existing identity facts of the shared detail screen and predate Phase 17. A satellite-specific identity block is a design decision for the owner.
 
 - No run on a device, with a screen reader or in the app's Red Mode
-  status: open (17-10)
+  status: open (17-10 re-checked 2026-12-21: still not run; test-engine renders and a semantics dump only)
   **What:** 17-09 was reviewed through Flutter test-engine renders (icon glyphs draw as boxes there) and headless Chrome renders of the website pages only.
+
+- `flutter analyze lib` exits 1 on 516 pre-existing findings (0 errors, 21 warnings)
+  status: open
+  **What:** 17-10's Task 3 command cannot pass. The findings are across `lib/core/engine`, `lib/features/catalog/data` and others, none on a line Phase 17 wrote.
+
+- The ISS route title breaks inside words at 320 wide with 200 percent text
+  status: open
+  **What:** "International Space Station" shows as "Inter / natio / nal / Spac / e / Statio / n" (17-10 test-engine render). Readable but poor; a design decision for the owner (title size under large text).
+
+- The station's route shows the Sun picture as its artwork
+  status: open
+  **What:** the shared detail screen's fallback art for a satellite is the Sun image beside a generic `Satellite` pill. Pre-existing, see the generic-identity item above.
+
+- Pass-row spoken label repeats its date
+  status: open
+  **What:** "Show pass details for Sat 19 Dec, 04:34 / Sat 19 Dec, 04:34 / Maximum altitude ..." in the semantics dump. Minor; confirm with a real screen reader before changing.
+
+- `docs/twilight-and-iss.md` is untracked and git-ignored
+  status: open
+  **What:** 17-10 edited it on disk (delivery status) but did not force-add it. Owner to decide whether it should be tracked.
