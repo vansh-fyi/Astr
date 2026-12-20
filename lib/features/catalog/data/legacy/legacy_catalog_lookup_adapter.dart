@@ -7,6 +7,7 @@ import '../../domain/identity/namespaced_alias.dart';
 import '../../domain/identity/object_id.dart';
 import '../../domain/repositories/i_catalog_lookup.dart';
 import '../../domain/repositories/i_catalog_repository.dart';
+import '../repositories/catalog_repository_impl.dart' show kIssName, kIssNoradNumber, kIssObjectId;
 import 'legacy_id_table.dart';
 
 /// Answers the stable [ICatalogLookup] contract from the existing
@@ -36,8 +37,35 @@ final class LegacyCatalogLookupAdapter implements ICatalogLookup {
   /// or the table answered without asking it.
   static const String _kSeedRelease = 'bundled-seed-v1';
 
+  /// The one bundled identity the ledger does not hold yet: the International
+  /// Space Station, NORAD 25544 (Phase 17). It holds no orbit; position and
+  /// passes come from the observing contract.
+  static final CatalogResolved _iss = CatalogResolved(
+    object: CatalogObject(
+      id: ObjectId.parse(kIssObjectId),
+      family: ObjectFamily.artificialSatellite,
+      subtype: 'satellite',
+      displayName: kIssName,
+      aliases: <NamespacedAlias>[
+        NamespacedAlias.tryCreate(
+          namespaceWire: AliasNamespace.norad.wire,
+          text: kIssNoradNumber,
+          key: kIssNoradNumber,
+          normaliserVersion: _kNormaliserVersion,
+        )!,
+      ],
+      recordVersion: 1,
+      capabilities: ObjectCapabilities(<ObjectCapability, CapabilityStatus>{
+        for (final ObjectCapability capability in ObjectCapability.values)
+          capability: const CapabilityUnsupported(reason: CapabilityAbsenceReason.noOrbitSolution),
+      }),
+    ),
+    provenance: const Provenance(provider: 'bundled-seed', schemaVersion: 1),
+  );
+
   @override
   Future<CatalogLookup> resolveAlias(NamespacedAlias alias) async {
+    if (alias.namespace == AliasNamespace.norad && alias.key == kIssNoradNumber) return _iss;
     final ObjectId? id = _table.canonicalFor(alias.namespace, alias.key);
     final QueryMode mode = alias.namespace == AliasNamespace.unknown ? QueryMode.alias : QueryMode.exact;
     if (id == null) return CatalogNotFound(_seedScope(mode: mode));
@@ -45,7 +73,10 @@ final class LegacyCatalogLookupAdapter implements ICatalogLookup {
   }
 
   @override
-  Future<CatalogLookup> resolveId(ObjectId id) => _resolve(id, QueryMode.exact);
+  Future<CatalogLookup> resolveId(ObjectId id) async {
+    if (id == _iss.object.id) return _iss;
+    return _resolve(id, QueryMode.exact);
+  }
 
   Future<CatalogLookup> _resolve(ObjectId id, QueryMode mode) async {
     final LegacyIdEntry? entry = _table.entryFor(id);

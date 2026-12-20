@@ -1,0 +1,318 @@
+// Phase 17, ISS-01: the exact local lookup on Objects opens the International
+// Space Station through the app's own router and screens. One identity, one
+// detail route, one Recents visit; anything else opens and asks nothing. Real
+// router, Objects screen, detail screen, notifier and Recents providers over
+// real Hive boxes; only the observer, the sky maths and the startup gates are
+// replaced, and every provider of orbits or lookups is counted so that a call
+// from raw input would fail here. Nothing touches a network.
+import 'dart:async';
+import 'dart:io';
+
+import 'package:astr/app/router/app_router.dart';
+import 'package:astr/core/data/data_envelope.dart';
+import 'package:astr/core/design/astr_glass.dart';
+import 'package:astr/core/design/astr_list.dart';
+import 'package:astr/core/error/failure.dart';
+import 'package:astr/core/providers/observer_input_provider.dart';
+import 'package:astr/core/services/location_service_provider.dart';
+import 'package:astr/features/astronomy/presentation/providers/astronomy_provider.dart';
+import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
+import 'package:astr/features/catalog/data/legacy/legacy_id_table.dart';
+import 'package:astr/features/catalog/data/legacy/natural_satellite_data.dart';
+import 'package:astr/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
+import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
+import 'package:astr/features/catalog/domain/identity/catalog_lookup.dart';
+import 'package:astr/features/catalog/domain/identity/catalog_object.dart';
+import 'package:astr/features/catalog/domain/identity/namespaced_alias.dart';
+import 'package:astr/features/catalog/domain/identity/object_id.dart';
+import 'package:astr/features/catalog/domain/repositories/i_catalog_lookup.dart';
+import 'package:astr/features/catalog/domain/repositories/i_catalog_repository.dart';
+import 'package:astr/features/catalog/presentation/providers/catalog_lookup_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/catalog_repository_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/catalogue_artifacts_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/catalogue_observing_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/catalogue_recents_provider.dart';
+import 'package:astr/features/catalog/presentation/screens/catalog_screen.dart';
+import 'package:astr/features/catalog/presentation/screens/object_detail_screen.dart';
+import 'package:astr/features/context/presentation/providers/astr_context_provider.dart';
+import 'package:astr/features/dashboard/domain/entities/bortle_scale.dart';
+import 'package:astr/features/dashboard/presentation/providers/bortle_provider.dart';
+import 'package:astr/features/dashboard/presentation/providers/visibility_provider.dart';
+import 'package:astr/features/dashboard/presentation/providers/weather_provider.dart';
+import 'package:astr/features/profile/presentation/providers/settings_provider.dart';
+import 'package:astr/features/profile/presentation/providers/tos_provider.dart';
+import 'package:astr/features/splash/presentation/providers/initialization_provider.dart';
+import 'package:astr/features/splash/presentation/providers/startup_intro_provider.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart' show Either;
+import 'package:hive_ce/hive.dart';
+import 'package:astr/hive/hive.dart' show openCatalogueOwnedBoxes;
+import 'package:timezone/data/latest.dart' as tz_data;
+
+import '../../../../navigation/navigation_test.dart'
+    show
+        FakeAstrContextNotifier,
+        FakeObservingEphemeris,
+        MockAstronomyNotifier,
+        MockInitializationNotifier,
+        MockLocationService,
+        MockSettingsNotifier,
+        MockTosNotifier,
+        MockVisibilityNotifier,
+        MockWeatherNotifier;
+
+/// The sequence has already played.
+class _IntroDone extends StartupIntroNotifier {
+  @override
+  bool build() => true;
+}
+
+/// The bundled repository, remembering every id a detail asked for.
+class _RecordingRepository implements ICatalogRepository {
+  final ICatalogRepository _inner = CatalogRepositoryImpl();
+  final List<String> asked = <String>[];
+
+  @override
+  Future<DataEnvelope<CelestialObject>> getObjectData(String id) {
+    asked.add(id);
+    return _inner.getObjectData(id);
+  }
+
+  @override
+  Future<Either<Failure, List<CelestialObject>>> getObjectsByType(CelestialType type) =>
+      _inner.getObjectsByType(type);
+  @override
+  Future<Either<Failure, List<CelestialObject>>> getAllObjects() => _inner.getAllObjects();
+  @override
+  Future<Either<Failure, CelestialObject>> getObjectById(String id) => _inner.getObjectById(id);
+}
+
+/// A lookup contract that must not be asked by the Objects screen.
+class _CountingLookup implements ICatalogLookup {
+  int calls = 0;
+
+  @override
+  Future<CatalogLookup> resolveAlias(NamespacedAlias alias) {
+    calls++;
+    throw StateError('The exact local lookup asks no provider');
+  }
+
+  @override
+  Future<CatalogLookup> resolveId(ObjectId id) {
+    calls++;
+    throw StateError('The exact local lookup asks no provider');
+  }
+}
+
+final ObjectId _issId = ObjectId.parse(kIssObjectId);
+
+void main() {
+  setUpAll(tz_data.initializeTimeZones);
+
+  group('identity', () {
+    test('the station is one hosted Astr ID that no ledger line or moon holds', () {
+      expect(_issId.scope, ObjectIdScope.hosted);
+      expect(LegacyIdTable.genesis.entryFor(_issId), isNull);
+      expect(File('docs/data/catalogue-id-ledger.jsonl').readAsStringSync(), isNot(contains(kIssObjectId)));
+      expect(naturalSatelliteData.map((NaturalSatelliteData moon) => moon.idText), isNot(contains(kIssObjectId)));
+    });
+
+    test('the bundled catalogue answers it by id and lists it in no category', () async {
+      final CatalogRepositoryImpl repository = CatalogRepositoryImpl();
+      final DataEnvelope<CelestialObject> answer = await repository.getObjectData(kIssObjectId);
+      expect(answer.availability, Availability.available);
+      expect(answer.payload!.id, kIssObjectId);
+      expect(answer.payload!.name, 'International Space Station');
+      expect(answer.payload!.type, CelestialType.satellite);
+
+      final List<CelestialObject> all = (await repository.getAllObjects()).getOrElse((_) => <CelestialObject>[]);
+      expect(all, hasLength(32));
+      expect(all.map((CelestialObject o) => o.id), isNot(contains(kIssObjectId)));
+    });
+
+    test('the lookup contract answers NORAD 25544 and the id with that one identity', () async {
+      final Directory root = Directory.systemTemp.createTempSync('astr-iss-lookup-');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final ProviderContainer container = ProviderContainer(overrides: <Override>[
+        catalogueRootResolverProvider.overrideWithValue(() async => root),
+      ]);
+      addTearDown(container.dispose);
+      final ICatalogLookup lookup = container.read(catalogLookupProvider);
+      final NamespacedAlias norad = NamespacedAlias.tryCreate(
+          namespaceWire: 'norad', text: '25544', key: '25544', normaliserVersion: 'alias-1')!;
+
+      for (final CatalogLookup answer in <CatalogLookup>[await lookup.resolveAlias(norad), await lookup.resolveId(_issId)]) {
+        final CatalogObject object = (answer as CatalogResolved).object;
+        expect(object.id, _issId);
+        expect(object.family, ObjectFamily.artificialSatellite);
+        expect(object.displayName, 'International Space Station');
+      }
+    });
+
+    test('only an exact name is a match, whatever the case and the spacing around it', () {
+      for (final String name in <String>['ISS', 'iss', 'Iss', '  ISS  ', 'iss\n']) {
+        expect(exactIssMatch(name)?.id, kIssObjectId, reason: '"$name"');
+      }
+      for (final String other in <String>['', ' ', 'IS', 'I SS', 'ISSS', 'ISS Zarya', 'Vega', '25544', 'İSS']) {
+        expect(exactIssMatch(other), isNull, reason: '"$other"');
+      }
+    });
+  });
+
+  group('the Objects route', () {
+    late Directory hiveDirectory;
+    late _RecordingRepository repository;
+    late _CountingLookup lookup;
+    late int orbitClients;
+
+    setUp(() {
+      hiveDirectory = Directory.systemTemp.createTempSync('astr-iss-route-');
+      repository = _RecordingRepository();
+      lookup = _CountingLookup();
+      orbitClients = 0;
+    });
+    tearDown(() => hiveDirectory.deleteSync(recursive: true));
+
+    ProviderContainer container(WidgetTester tester) =>
+        ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+
+    /// Lets real file and Hive work finish, then the frames that depend on it.
+    Future<void> settleIo(WidgetTester tester) async {
+      for (int i = 0; i < 8; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    /// Runs [action] to completion while real time passes and frames pump.
+    Future<void> drive(WidgetTester tester, Future<void> action) async {
+      bool done = false;
+      unawaited(action.then((_) => done = true));
+      for (int i = 0; i < 400 && !done; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+      expect(done, isTrue, reason: 'the storage work finished');
+    }
+
+    /// The app's router at `/catalog`, on a phone-sized view.
+    Future<void> app(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.runAsync(() async {
+        Hive.init(hiveDirectory.path);
+        await openCatalogueOwnedBoxes();
+      });
+      final ProviderContainer scope = ProviderContainer(overrides: <Override>[
+        locationServiceProvider.overrideWithValue(MockLocationService()),
+        astrContextProvider.overrideWith(FakeAstrContextNotifier.new),
+        weatherProvider.overrideWith(MockWeatherNotifier.new),
+        astronomyProvider.overrideWith(MockAstronomyNotifier.new),
+        observingEphemerisProvider.overrideWithValue(FakeObservingEphemeris()),
+        visibilityProvider.overrideWith((Ref ref) => MockVisibilityNotifier()),
+        bortleProvider.overrideWithValue(BortleScale.class4),
+        settingsNotifierProvider.overrideWith(MockSettingsNotifier.new),
+        tosNotifierProvider.overrideWith(MockTosNotifier.new),
+        initializationNotifierProvider.overrideWith(MockInitializationNotifier.new),
+        startupIntroProvider.overrideWith(_IntroDone.new),
+        catalogRepositoryProvider.overrideWithValue(repository),
+        catalogLookupProvider.overrideWithValue(lookup),
+        orbitProviderClientsProvider.overrideWith((Ref ref) {
+          orbitClients++;
+          throw StateError('The exact local lookup asks no provider');
+        }),
+      ]);
+      addTearDown(scope.dispose);
+      scope.read(goRouterProvider).go('/catalog');
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: scope,
+        child: Consumer(
+            builder: (BuildContext context, WidgetRef ref, Widget? child) =>
+                MaterialApp.router(routerConfig: ref.watch(goRouterProvider))),
+      ));
+      await settleIo(tester);
+    }
+
+    Future<void> type(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump();
+      await settleIo(tester);
+    }
+
+    Future<void> back(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Back').evaluate().isEmpty
+          ? find.bySemanticsLabel('Back')
+          : find.byTooltip('Back'));
+      await settleIo(tester);
+    }
+
+    Future<void> finish(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await drive(tester, Hive.close());
+    }
+
+    ObjectDetailScreen detail(WidgetTester tester) =>
+        tester.widget<ObjectDetailScreen>(find.byType(ObjectDetailScreen));
+
+    testWidgets('typing ISS opens the canonical detail route once, with one visit', (WidgetTester tester) async {
+      await app(tester);
+      expect(find.byType(CatalogScreen), findsOneWidget);
+      expect(find.text('An exact name opens its page'), findsOneWidget);
+      expect(repository.asked, isEmpty);
+
+      await type(tester, 'ISS');
+      expect(find.byType(ObjectDetailScreen), findsOneWidget);
+      expect(detail(tester).objectId, kIssObjectId);
+      expect(find.text('International Space Station'), findsOneWidget);
+      expect(repository.asked, <String>[kIssObjectId], reason: 'the raw text is never asked for');
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, <ObjectId>[_issId]);
+      expect(container(tester).read(catalogueIdentityNotesProvider)!.read(_issId)!.name, 'International Space Station');
+
+      // Back keeps the Objects screen, its text and a row to open it again.
+      await back(tester);
+      expect(find.byType(ObjectDetailScreen), findsNothing);
+      expect(find.widgetWithText(AstrListRow, 'NORAD 25544'), findsOneWidget);
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'ISS');
+
+      // Editing the spacing of a name that already matches does not open it again.
+      await type(tester, 'iss ');
+      expect(find.byType(ObjectDetailScreen), findsNothing);
+
+      await tester.tap(find.widgetWithText(AstrListRow, 'NORAD 25544'));
+      await settleIo(tester);
+      expect(detail(tester).objectId, kIssObjectId);
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, <ObjectId>[_issId],
+          reason: 'a second visit keeps one slot');
+      expect(lookup.calls, 0);
+      expect(orbitClients, 0);
+      await finish(tester);
+    });
+
+    testWidgets('an unrelated query opens nothing, asks nothing and leaves the categories', (WidgetTester tester) async {
+      await app(tester);
+      expect(find.text('Mercury'), findsOneWidget);
+      for (final String query in <String>['Vega', 'ISS Zarya', '25544', 'IS', 'International Space Station']) {
+        await type(tester, query);
+        expect(find.byType(ObjectDetailScreen), findsNothing, reason: query);
+        expect(find.text('No exact match'), findsOneWidget, reason: query);
+        expect(find.widgetWithText(AstrListRow, 'NORAD 25544'), findsNothing, reason: query);
+      }
+      expect(repository.asked, isEmpty);
+      expect(lookup.calls, 0);
+      expect(orbitClients, 0);
+      expect(container(tester).read(catalogueRecentsStoreProvider)!.recents, isEmpty);
+
+      // The category list is untouched and still switches.
+      expect(find.text('Mercury'), findsOneWidget);
+      await tester.tap(find.text('Stars'));
+      await settleIo(tester);
+      expect(find.text('Sirius'), findsOneWidget);
+      expect(find.byType(AstrGlassTextField), findsOneWidget);
+      await finish(tester);
+    });
+  });
+}

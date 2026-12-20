@@ -18,6 +18,7 @@ import '../../domain/identity/object_id.dart';
 import '../../domain/repositories/i_catalog_lookup.dart';
 import '../../domain/repositories/i_catalog_repository.dart';
 import '../legacy/legacy_route_id.dart';
+import '../repositories/catalog_repository_impl.dart' show kIssObjectId;
 import 'catalogue_disk_space.dart';
 import 'catalogue_installer.dart';
 import 'catalogue_manifest.dart';
@@ -997,9 +998,9 @@ final class InstalledCatalogueRepository implements ICatalogRepository {
         installed.availability != Availability.unavailable) {
       return installed;
     }
-    // Unreadable or unlisted: a seed-backed id is still served from the bundled seed.
+    // Unreadable or unlisted: a bundled id (a seed-backed one, or the space station's) is still served from the bundle.
     final String seedKey = routeObjectKey(id);
-    if (seedKey != id) return _fallback.getObjectData(seedKey);
+    if (seedKey != id || id == kIssObjectId) return _fallback.getObjectData(seedKey);
     if (installed != null) return installed;
     return _fallback.getObjectData(id);
   }

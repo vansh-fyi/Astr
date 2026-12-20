@@ -5,6 +5,11 @@ import '../../data/repositories/catalog_repository_impl.dart';
 import '../../domain/repositories/i_catalog_repository.dart';
 import 'catalogue_artifacts_provider.dart';
 
+/// The Objects screen's exact local lookup: what a typed name opens, or null.
+/// Only the International Space Station has one (Phase 17). Nothing is searched.
+final Provider<ExactObjectMatch? Function(String query)> exactObjectLookupProvider =
+    Provider<ExactObjectMatch? Function(String query)>((Ref ref) => exactIssMatch);
+
 /// Provider for catalog repository.
 ///
 /// An installed catalogue release answers ids it lists; everything else, and

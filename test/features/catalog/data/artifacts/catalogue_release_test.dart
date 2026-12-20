@@ -14,6 +14,7 @@ import 'package:astr/features/catalog/data/artifacts/catalogue_installer.dart';
 import 'package:astr/features/catalog/data/artifacts/catalogue_manifest.dart';
 import 'package:astr/features/catalog/data/artifacts/catalogue_release_reader.dart';
 import 'package:astr/features/catalog/data/owned_cache/catalogue_recents_store.dart';
+import 'package:astr/features/catalog/data/repositories/catalog_repository_impl.dart' show kIssObjectId;
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/identity/capability.dart';
 import 'package:astr/features/catalog/domain/identity/catalog_lookup.dart';
@@ -728,6 +729,10 @@ void main() {
       final DataEnvelope<CelestialObject> sirius = await repository.getObjectData(kSiriusId);
       expect(sirius.availability, Availability.available);
       expect(sirius.provenance!.provider, 'bundled-seed');
+      // The space station is bundled with no seed slug (Phase 17): it stays usable too.
+      final DataEnvelope<CelestialObject> station = await repository.getObjectData(kIssObjectId);
+      expect(station.availability, Availability.available);
+      expect(station.provenance!.provider, 'bundled-seed');
       final DataEnvelope<CelestialObject> packed = await repository.getObjectData(kPackObjectId);
       expect(packed.availability, Availability.corrupt);
       expect(packed.availability, isNot(Availability.confirmedAbsence));
