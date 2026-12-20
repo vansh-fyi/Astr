@@ -61,7 +61,7 @@ class ObjectDetailState {
 /// Provider for object detail notifier
 final StateNotifierProviderFamily<ObjectDetailNotifier, ObjectDetailState, String> objectDetailNotifierProvider =
     StateNotifierProvider.family<ObjectDetailNotifier, ObjectDetailState, String>(
-  (StateNotifierProviderRef<ObjectDetailNotifier, ObjectDetailState> ref, String objectId) {
+  (Ref ref, String objectId) {
     final ICatalogRepository repository = ref.read(catalogRepositoryProvider);
     // A detail kept in memory belongs to the object's Recents slot: evicting
     // the object drops it, and reopening fetches again.
@@ -75,7 +75,8 @@ final StateNotifierProviderFamily<ObjectDetailNotifier, ObjectDetailState, Strin
 class ObjectDetailNotifier extends StateNotifier<ObjectDetailState> {
   ObjectDetailNotifier(
     this._repository,
-    this._ref,
+    // Kept for the call sites; the notifier reads no provider itself.
+    Ref _,
     this.objectId, {
     OwnershipGuard Function() ownership = _untracked,
   })  : _ownership = ownership,
@@ -83,7 +84,6 @@ class ObjectDetailNotifier extends StateNotifier<ObjectDetailState> {
     loadObject();
   }
   final ICatalogRepository _repository;
-  final Ref _ref;
   final String objectId;
 
   /// Captures the object's Recents ownership when a lookup starts.
