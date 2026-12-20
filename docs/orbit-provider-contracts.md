@@ -1,6 +1,6 @@
 # Live orbit providers (Phase 16, CAT-07, D-09)
 
-Status: 2026-12-19. The clients are built and tested with fake transports. **No live SBDB or CelesTrak data request has been made from them**, and nothing in the app calls them yet: plan 16-06 wires them to the observing service and the owned cache.
+Status: 2026-12-20. The clients are built and tested with fake transports. **No live SBDB or CelesTrak data request has been made from them**, and nothing in the app calls them yet: plan 16-06 wires them to the observing service and the owned cache.
 
 ## Source gates
 
@@ -75,8 +75,74 @@ None of these states that an object is absent from the sky, and none removes an 
 
 The wait lengths are Astr's choices; JPL states no numbers.
 
+## CelesTrak GP and SATCAT
+
+### Policy, as read on 2026-12-19
+
+- [Usage policy](https://celestrak.org/usage-policy.php), updated 2026-11-16 (page SHA-256 `7c8aba3d622238f98bcaeb6df6d1ccb5812e980131a2646dbf8a9844640f930e`): download only what is needed, when it is used, once per update; GP updates every 2 hours, the SATCAT once or twice a day; use CSV and compression; software must stop on any response that is not HTTP 200 and report it to a person; after 500 or 503 nothing may be requested for at least 15 minutes; repeated errors lead to a firewall block of the address.
+- [GP documentation](https://celestrak.org/NORAD/documentation/gp-data-formats.php) (`269ed74fbd6681abc3001e517d5944f0b8c00d3161a5041af85bd7085eef4234`): `CATNR` takes 1 to 9 digits; CSV omits `CENTER_NAME`, `REF_FRAME`, `TIME_SYSTEM` and `MEAN_ELEMENT_THEORY` when they are Earth, TEME, UTC and SGP4.
+- [SATCAT format](https://celestrak.org/satcat/satcat-format.php) (`b001b18b3b4e418cbca91fd4e6bbbc72c347a42068319436fedda5ad220f200c`, fetched once for this plan and kept in the git-ignored cache): the query and the `DECAY_DATE` column.
+
+| Question | CelesTrak | Where it is recorded |
+| --- | --- | --- |
+| May the app call it | Yes, under the usage policy and D-09 | [Reference and identity inputs](observing-reference-inputs.md), `celestrak-live` |
+| May Astr publish the data | Declined | same |
+| Rights matrix row | `celestrak`, `live-only-uncleared`, gate G1, request drafted and unsent | [Source matrix](data/catalogue-source-matrix.json) |
+
+The contact string, the platform rule and the transport are those of SBDB above. The native transport asks for gzip.
+
+### Requests
+
+- `GET https://celestrak.org/NORAD/elements/gp.php?CATNR=<n>&FORMAT=CSV`
+- `GET https://celestrak.org/satcat/records.php?CATNR=<n>&FORMAT=CSV`, only when the first one holds no element set.
+
+`<n>` is one catalogue number of 1 to 9 digits, kept as text. No group, name or launch query exists in the client, so no list can be downloaded.
+
+### What is accepted
+
+An element set is used only with exactly one data row, unique column names, well-formed quoting and line ends, the number asked, `EPHEMERIS_TYPE` 0, any stated theory, frame, centre and time scale equal to SGP4, TEME, Earth and UTC, finite elements in range and a calendar epoch that exists. It keeps the number, name, international designator, the UTC epoch, the seven SGP4 elements, the element set counter, the fetch time and the payload with its SHA-256. The solution ID is `<number>@<epoch>`.
+
+### Outcomes
+
+| Answer | Outcome |
+| --- | --- |
+| one matching row | the element set |
+| no element set, and the catalogue states a decay date | `decayed`, with name, designator and date |
+| no element set, catalogued without a decay date | `noCurrentElements`, with name and designator |
+| no element set and no catalogue record | `noRecord`: not proof that no such object exists |
+| another number | `identityMismatch` |
+| SGP4-XP, or another frame or time scale | `unsupportedSolution` |
+| several rows | `ambiguous` |
+| 200 unreadable | `malformed` |
+| any status but 200 | `providerStopped`, with the status |
+| body over 16 KiB | `tooLarge` |
+| nothing within 20 s | `timeout` |
+| no connection, or a broken answer | `offline` |
+| no request made: waiting after a failure, or inside the update interval with no answer held | `backingOff`, `cadenceWait` |
+| no request made: the record of requests cannot be read or written | `policyStateUnavailable` |
+
+The decay date and the identity are only as good as the catalogue answer held in memory. If that request failed, or the app restarted within 12 hours of it, an object with no element set reads `noCurrentElements` without name or decay date.
+
+An empty answer is recognised as a header without rows, or the texts `No GP data found` and `No SATCAT records found`. The documentation read does not state these texts. **They are unverified until a live call (plan 16-08).** Any other text reads as `malformed`, never as absence.
+
+### Request discipline
+
+- One CelesTrak request is open at a time. Equal requests share one answer.
+- One object's elements are asked at most once in 2 hours and its catalogue record once in 12 hours, also across restarts: the time is written **before** the request leaves. Inside the interval the client repeats its last answer, or after a restart says `cadenceWait`.
+- A request that got no answer at all (`offline` before any response) is not counted, so a device that was offline can ask again once it reconnects. The transport cannot prove that such a request never reached the server. After it, or after a timeout or broken answer, all requests wait 5, 10, 20 … seconds up to 15 minutes. A timeout or broken answer still counts towards the interval.
+- **Any status but 200 stops every CelesTrak request**, queued ones included. The stop records the status, the query and the time, survives restarts, and never lifts by itself. If it cannot be written it is held in memory and written at the next call that can; closing the app before then loses it.
+- `resumeAfterInvestigation` lifts it, given a written finding, and for 500 and 503 only after 15 minutes. The interval of the object asked still holds.
+- If the record cannot be read or written, no request is made (`policyStateUnavailable`). Recovering an unreadable record first becomes a stop with the 15-minute pause.
+
+The record (`IProviderPolicyStore`, `HiveProviderPolicyStore` for the app) holds the stop, the last finding, and catalogue numbers with the time of their last request. Each write drops the times whose interval has passed. It holds no name, element or payload. It sits outside the Recents and ownership rules, because it must survive the eviction of an object.
+
+### Open points
+
+- **No route in the app calls `resumeAfterInvestigation`.** As built, one refused request on a person's device stops satellite fetching there for good. Who may lift it, and from where, is an owner decision before satellites reach a screen.
+- **Shared addresses.** The limits are kept per device. CelesTrak counts per network address, so many devices behind one address can still be blocked. Astr runs no relay, and this stays unmeasured.
+
 ## Evidence
 
-`test/features/catalog/data/repositories/orbit_provider_client_test.dart`, with made-up payloads and fake transports. One group reads the seven SBDB responses captured for plan 16-03 from the git-ignored cache and is skipped where they are absent; those captures were made without `nv-fmt=jd` and state no validity limit.
+`test/features/catalog/data/repositories/orbit_provider_client_test.dart`, with made-up payloads and fake transports. Two groups read real captures from the git-ignored cache and are skipped where they are absent: the seven SBDB responses of plan 16-03 (made without `nv-fmt=jd`; they state no validity limit) and every row of the two CelesTrak element snapshots of plan 16-09. No SATCAT or empty-answer capture exists.
 
-Not established: a live call from the app (plan 16-08, with its own opt-in), device behaviour, and whether many devices behind one address stay within the providers' limits.
+These are fixture results. There is no operational evidence yet. Not established: a live call from the app (plan 16-08, with its own opt-in), device behaviour, and whether many devices behind one address stay within the providers' limits.

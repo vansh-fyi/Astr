@@ -1,7 +1,7 @@
 // The two live orbit providers (Phase 16, D-09), checked with fake transports
 // and a fake clock; nothing here opens a connection. Every payload below is
-// made up: provider payloads are live-only and are never committed. The last
-// groups read real captures from the git-ignored cache and are skipped where
+// made up: provider payloads are live-only and are never committed. The
+// local-only groups read real captures from the git-ignored cache and are skipped where
 // it is absent.
 import 'dart:async';
 import 'dart:convert';
@@ -13,8 +13,10 @@ import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/celestial_position.dart';
+import 'package:astr/features/catalog/data/repositories/celestrak_orbit_client.dart';
 import 'package:astr/features/catalog/data/repositories/orbit_provider_transport.dart';
 import 'package:astr/features/catalog/data/repositories/sbdb_orbit_client.dart';
+import 'package:astr/features/catalog/data/services/satellite_observing.dart';
 import 'package:astr/features/catalog/data/services/small_body_observing.dart';
 import 'package:astr/features/catalog/domain/identity/catalog_object.dart';
 import 'package:astr/features/catalog/domain/identity/namespaced_alias.dart';
@@ -22,6 +24,7 @@ import 'package:astr/features/catalog/domain/identity/object_id.dart';
 import 'package:astr/features/catalog/domain/services/i_catalogue_observing.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
@@ -147,6 +150,76 @@ SbdbSolution _solution(OrbitFetchResult result) {
 
 Matcher _not(OrbitFetchFailure failure) =>
     isA<OrbitNotFetched>().having((OrbitNotFetched r) => r.failure, 'failure', failure);
+
+/// A policy store that can be made to fail.
+class _MemoryStore implements IProviderPolicyStore {
+  String? value;
+  bool readFails = false;
+  bool writeFails = false;
+  int writes = 0;
+
+  @override
+  Future<String?> read() async => readFails ? throw const FileSystemException('unreadable') : value;
+
+  @override
+  Future<void> write(String next) async {
+    writes++;
+    if (writeFails) throw const FileSystemException('full');
+    value = next;
+  }
+}
+
+/// A made-up element set in CelesTrak's CSV shape.
+Map<String, String> _gp([Map<String, String> changes = const <String, String>{}]) => <String, String>{
+      'OBJECT_NAME': 'TESTSAT 1',
+      'OBJECT_ID': '2099-001A',
+      'EPOCH': '2026-12-19T06:00:00.123456',
+      'MEAN_MOTION': '14.20000000',
+      'ECCENTRICITY': '.00100000',
+      'INCLINATION': '51.6000',
+      'RA_OF_ASC_NODE': '100.0000',
+      'ARG_OF_PERICENTER': '90.0000',
+      'MEAN_ANOMALY': '270.0000',
+      'EPHEMERIS_TYPE': '0',
+      'CLASSIFICATION_TYPE': 'U',
+      'NORAD_CAT_ID': '999999001',
+      'ELEMENT_SET_NO': '999',
+      'REV_AT_EPOCH': '100',
+      'BSTAR': '.10000000E-3',
+      'MEAN_MOTION_DOT': '.1E-5',
+      'MEAN_MOTION_DDOT': '0',
+      ...changes,
+    };
+
+Map<String, String> _catalogueRow({String number = '999999001', String decay = ''}) => <String, String>{
+      'OBJECT_NAME': 'TESTSAT 1',
+      'OBJECT_ID': '2099-001A',
+      'NORAD_CAT_ID': number,
+      'OBJECT_TYPE': 'PAY',
+      'OPS_STATUS_CODE': '',
+      'OWNER': 'TEST',
+      'LAUNCH_DATE': '2099-01-01',
+      'LAUNCH_SITE': 'TEST',
+      'DECAY_DATE': decay,
+      'PERIOD': '',
+      'INCLINATION': '',
+      'APOGEE': '',
+      'PERIGEE': '',
+      'RCS': '',
+      'DATA_STATUS_CODE': 'NCE',
+      'ORBIT_CENTER': 'EA',
+      'ORBIT_TYPE': 'ORB',
+    };
+
+String _csv(Map<String, String> row) => '${row.keys.join(',')}\r\n${row.values.join(',')}\r\n';
+
+final NoradCatalogNumber _satellite = NoradCatalogNumber.tryParse('999999001')!;
+final NoradCatalogNumber _second = NoradCatalogNumber.tryParse('999999002')!;
+
+CelestrakSolution _elementSet(OrbitFetchResult result) {
+  expect(result, isA<OrbitFetched>(), reason: '$result');
+  return (result as OrbitFetched).orbit as CelestrakSolution;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -626,6 +699,472 @@ void main() {
       expect(sent, 0);
     });
   });
+
+  group('NORAD catalogue number', () {
+    test('is text of one to nine digits', () {
+      for (final String number in <String>['5', '25544', '101691', '999999999']) {
+        expect(NoradCatalogNumber.tryParse(number)?.value, number);
+      }
+      for (final String other in <String>['', '0', '025544', '1234567890', '25544 ', '25544&GROUP=active']) {
+        expect(NoradCatalogNumber.tryParse(other), isNull, reason: other);
+      }
+    });
+  });
+
+  group('CelesTrak client', () {
+    late _FakeTransport transport;
+    late _Clock clock;
+    late _MemoryStore store;
+    late CelestrakOrbitClient sut;
+
+    /// A client as after a restart: the same store, nothing in memory.
+    CelestrakOrbitClient restarted() =>
+        CelestrakOrbitClient(transport: transport, access: _cleared, store: store, now: clock.call);
+
+    setUp(() {
+      transport = _FakeTransport();
+      clock = _Clock();
+      store = _MemoryStore();
+      sut = restarted();
+    });
+
+    test('asks for one object by number, in CSV', () async {
+      transport.body(_csv(_gp()));
+
+      await sut.fetch(_satellite);
+
+      expect(transport.asked.single.toString(),
+          'https://celestrak.org/NORAD/elements/gp.php?CATNR=999999001&FORMAT=CSV');
+      expect(transport.agents.single, _agent);
+      expect(transport.limits.single, CelestrakOrbitClient.maxBytes);
+    });
+
+    test('gives the identity and the element set of the object asked for', () async {
+      final String body = _csv(_gp(<String, String>{'OBJECT_NAME': '"TESTSAT, ""ONE"""'}));
+      transport.body(body);
+
+      final CelestrakSolution solution = _elementSet(await sut.fetch(_satellite));
+
+      expect(
+          solution.identity,
+          const ProviderIdentity(
+            namespace: AliasNamespace.norad,
+            providerId: '999999001',
+            name: 'TESTSAT, "ONE"',
+            family: ObjectFamily.artificialSatellite,
+            designation: '2099-001A',
+          ));
+      expect(solution.solutionId, '999999001@2026-12-19T06:00:00.123456');
+      expect(solution.fetchedAt, _start);
+      expect(utf8.decode(solution.payload), body);
+      final SatelliteOrbitInput input = solution.inputFor(_id);
+      expect(input.objectId, _id);
+      expect(input.source, SatelliteObserving.source);
+      expect(input.schemaVersion, SatelliteObserving.schemaVersion);
+      expect(input.epoch, DateTime.utc(2026, 12, 19, 6, 0, 0, 123, 456));
+      expect(input.epochScale, OrbitTimeScale.utc);
+      expect(
+          input.elements,
+          const SatelliteMeanElements(
+            meanMotionRevolutionsPerDay: 14.2,
+            eccentricity: 0.001,
+            inclinationDegrees: 51.6,
+            ascendingNodeDegrees: 100,
+            argumentOfPericenterDegrees: 90,
+            meanAnomalyDegrees: 270,
+            bstar: 0.0001,
+          ));
+    });
+
+    test('gives a set the model can propagate, which the product still refuses', () async {
+      transport.body(_csv(_gp()));
+      final SatelliteOrbitInput orbit = _elementSet(await sut.fetch(_satellite)).inputFor(_id);
+      final CatalogueObservationRequest request = CatalogueObservationRequest(
+        objectId: _id,
+        site: const AstronomyObserverSite(
+          latitudeDegrees: 51.5,
+          longitudeDegrees: 0,
+          timeZoneId: 'UTC',
+          verifiedHeight: VerifiedEllipsoidalHeight(metres: 50, source: 'test'),
+        ),
+        instant: DateTime.utc(2026, 12, 19, 12),
+        orbit: orbit,
+      );
+      const Provenance identity = Provenance(provider: 'celestrak-gp', schemaVersion: 1);
+      final SatelliteObserving inside = SatelliteObserving.withElementAge(<SatelliteOrbitClass, Duration>{
+        SatelliteOrbitClass.nearEarth: const Duration(days: 1),
+      });
+
+      expect(await inside.position(request, orbit, name: 'TESTSAT 1', identity: identity),
+          isA<CatalogueObservationComputed<CelestialPosition>>());
+      final CatalogueObservation<CelestialPosition> product =
+          await SatelliteObserving().position(request, orbit, name: 'TESTSAT 1', identity: identity);
+      expect((product as CatalogueObservationUnsupported<CelestialPosition>).cause,
+          CatalogueUnsupportedCause.orbitAgeUnqualified);
+    });
+
+    test('asks for an object once in two hours', () async {
+      transport.body(_csv(_gp()));
+      final OrbitFetchResult first = await sut.fetch(_satellite);
+
+      clock.advance(const Duration(hours: 1, minutes: 59, seconds: 59));
+      expect(identical(await sut.fetch(_satellite), first), isTrue);
+      final OrbitNotFetched after = await restarted().fetch(_satellite) as OrbitNotFetched;
+      expect(after.failure, OrbitFetchFailure.cadenceWait);
+      expect(after.retryAt, _start.add(const Duration(hours: 2)));
+      expect(transport.asked, hasLength(1));
+
+      clock.advance(const Duration(seconds: 1));
+      transport.body(_csv(_gp()));
+      expect(_elementSet(await sut.fetch(_satellite)).fetchedAt, clock.time);
+      expect(transport.asked, hasLength(2));
+    });
+
+    test('drops a passed request time at the next write and stores no record', () async {
+      transport.body(_csv(_gp()));
+      await sut.fetch(_satellite);
+      expect(store.value, contains('999999001'));
+
+      clock.advance(const Duration(hours: 2));
+      transport.body(_csv(_gp(<String, String>{'NORAD_CAT_ID': '999999002'})));
+      await sut.fetch(_second);
+
+      expect(store.value, isNot(contains('999999001')));
+      expect(store.value, isNot(contains('TESTSAT')));
+    });
+
+    test('shares one answer between equal requests and opens one request at a time', () async {
+      transport
+        ..gate = Completer<void>()
+        ..body(_csv(_gp()))
+        ..body(_csv(_gp(<String, String>{'NORAD_CAT_ID': '999999002'})));
+
+      final Future<OrbitFetchResult> first = sut.fetch(_satellite);
+      final Future<OrbitFetchResult> same = sut.fetch(NoradCatalogNumber.tryParse('999999001')!);
+      final Future<OrbitFetchResult> other = sut.fetch(_second);
+      await pumpEventQueue();
+      expect(transport.asked, hasLength(1));
+      transport.gate!.complete();
+
+      expect(identical(await first, await same), isTrue);
+      _elementSet(await other);
+      expect(transport.asked, hasLength(2));
+      expect(transport.mostOpen, 1);
+    });
+
+    test('stops every request on any status but 200, also queued ones and after a restart', () async {
+      for (final int status in <int>[204, 301, 302, 403, 404, 429, 500, 503]) {
+        store = _MemoryStore();
+        sut = restarted();
+        transport
+          ..asked.clear()
+          ..gate = Completer<void>()
+          ..status(status);
+
+        final Future<OrbitFetchResult> first = sut.fetch(_satellite);
+        final Future<OrbitFetchResult> queued = sut.fetch(_second);
+        await pumpEventQueue();
+        transport.gate!.complete();
+        transport.gate = null;
+
+        for (final OrbitFetchResult result in <OrbitFetchResult>[await first, await queued]) {
+          expect(result, _not(OrbitFetchFailure.providerStopped), reason: '$status');
+          expect((result as OrbitNotFetched).httpStatus, status);
+          expect(result.retryAt, isNull, reason: 'nothing resumes by itself');
+        }
+        clock.advance(const Duration(days: 30));
+        expect(await restarted().fetch(_second), _not(OrbitFetchFailure.providerStopped), reason: '$status');
+        expect(transport.asked, hasLength(1), reason: '$status');
+        final CelestrakStop stop = (await restarted().currentStop())!;
+        expect(stop.status, status);
+        expect(stop.dataset, CelestrakDataset.gp);
+      }
+    });
+
+    test('resumes only on a stated finding, never inside 15 minutes of a server error', () async {
+      for (final int status in <int>[500, 503]) {
+        store = _MemoryStore();
+        sut = restarted();
+        transport.status(status);
+        await sut.fetch(_satellite);
+
+        clock.advance(const Duration(minutes: 14, seconds: 59));
+        expect(await sut.resumeAfterInvestigation('Server load'), isFalse, reason: '$status');
+        expect(await restarted().resumeAfterInvestigation('Server load'), isFalse, reason: '$status');
+        clock.advance(const Duration(seconds: 1));
+        expect(await sut.resumeAfterInvestigation('   '), isFalse);
+        expect(await sut.resumeAfterInvestigation('Server load has passed'), isTrue);
+        expect(await sut.currentStop(), isNull);
+        expect(store.value, contains('Server load has passed'));
+      }
+    });
+
+    test('keeps the interval of the stopped object after a recovery', () async {
+      transport.status(403);
+      await sut.fetch(_satellite);
+      expect(await sut.resumeAfterInvestigation('Block explained and lifted'), isTrue);
+
+      expect(await sut.fetch(_satellite), _not(OrbitFetchFailure.cadenceWait));
+      transport.body(_csv(_gp(<String, String>{'NORAD_CAT_ID': '999999002'})));
+      _elementSet(await sut.fetch(_second));
+      expect(transport.asked, hasLength(2));
+      expect(await sut.resumeAfterInvestigation('Nothing is stopped'), isFalse);
+    });
+
+    test('holds a stop it cannot write', () async {
+      transport
+        ..gate = Completer<void>()
+        ..status(503);
+      final Future<OrbitFetchResult> first = sut.fetch(_satellite);
+      await pumpEventQueue();
+      store.writeFails = true;
+      transport.gate!.complete();
+
+      expect(await first, _not(OrbitFetchFailure.providerStopped));
+      expect(await sut.fetch(_second), _not(OrbitFetchFailure.providerStopped));
+      expect(transport.asked, hasLength(1));
+
+      // Written at the next call that can, so it also survives a restart.
+      store.writeFails = false;
+      expect(await sut.fetch(_second), _not(OrbitFetchFailure.providerStopped));
+      expect(await restarted().fetch(_second), _not(OrbitFetchFailure.providerStopped));
+      expect(transport.asked, hasLength(1));
+    });
+
+    test('makes no request while its record cannot be written or read', () async {
+      store.writeFails = true;
+      expect(await sut.fetch(_satellite), _not(OrbitFetchFailure.policyStateUnavailable));
+      store
+        ..writeFails = false
+        ..readFails = true;
+      expect(await sut.fetch(_satellite), _not(OrbitFetchFailure.policyStateUnavailable));
+      store
+        ..readFails = false
+        ..value = '{"v":2}';
+      expect(await sut.fetch(_satellite), _not(OrbitFetchFailure.policyStateUnavailable));
+      expect(transport.asked, isEmpty);
+
+      // It may have held a server error, so recovery waits as long as one.
+      expect(await sut.resumeAfterInvestigation('Record was damaged'), isFalse);
+      expect(await restarted().fetch(_satellite), _not(OrbitFetchFailure.providerStopped));
+      clock.advance(const Duration(minutes: 15));
+      expect(await restarted().resumeAfterInvestigation('Record was damaged'), isTrue);
+      transport.body(_csv(_gp()));
+      _elementSet(await restarted().fetch(_satellite));
+    });
+
+    test('does not count a request that never reached the server', () async {
+      transport.answers.add(OrbitTransportFault.offline);
+      final OrbitNotFetched offline = await sut.fetch(_satellite) as OrbitNotFetched;
+      expect(offline.failure, OrbitFetchFailure.offline);
+      expect(offline.retryAt, _start.add(const Duration(seconds: 5)));
+      expect(await sut.fetch(_satellite), _not(OrbitFetchFailure.backingOff));
+      expect(transport.asked, hasLength(1));
+
+      clock.advance(const Duration(seconds: 5));
+      transport.body(_csv(_gp()));
+      _elementSet(await sut.fetch(_satellite));
+    });
+
+    test('counts a request that may have reached the server', () async {
+      for (final OrbitTransportFault fault in <OrbitTransportFault>[
+        OrbitTransportFault.timeout,
+        OrbitTransportFault.interrupted,
+        OrbitTransportFault.tooLarge,
+      ]) {
+        store = _MemoryStore();
+        sut = restarted();
+        transport
+          ..asked.clear()
+          ..answers.add(fault);
+
+        expect(await sut.fetch(_satellite), isA<OrbitNotFetched>());
+        clock.advance(const Duration(hours: 1));
+        expect(await sut.fetch(_satellite), _not(OrbitFetchFailure.cadenceWait), reason: fault.name);
+        expect(transport.asked, hasLength(1), reason: fault.name);
+        expect(await sut.currentStop(), isNull, reason: 'no status was received');
+      }
+    });
+
+    test('asks the catalogue only when there is no element set, and says why', () async {
+      final Map<String, (String, OrbitFetchFailure)> cases = <String, (String, OrbitFetchFailure)>{
+        'decayed': (_csv(_catalogueRow(decay: '2026-11-30')), OrbitFetchFailure.decayed),
+        'no elements': (_csv(_catalogueRow()), OrbitFetchFailure.noCurrentElements),
+        'no record': (CelestrakParser.noSatcatData, OrbitFetchFailure.noRecord),
+        'header only': ('${_catalogueRow().keys.join(',')}\r\n', OrbitFetchFailure.noRecord),
+        'other object': (_csv(_catalogueRow(number: '999999002')), OrbitFetchFailure.identityMismatch),
+        'error page': ('<html>Error</html>', OrbitFetchFailure.malformed),
+      };
+      for (final MapEntry<String, (String, OrbitFetchFailure)> entry in cases.entries) {
+        store = _MemoryStore();
+        sut = restarted();
+        transport
+          ..asked.clear()
+          ..body(CelestrakParser.noGpData)
+          ..body(entry.value.$1);
+
+        final OrbitNotFetched result = await sut.fetch(_satellite) as OrbitNotFetched;
+
+        expect(result.failure, entry.value.$2, reason: entry.key);
+        expect(transport.asked.last.toString(),
+            'https://celestrak.org/satcat/records.php?CATNR=999999001&FORMAT=CSV');
+        expect(transport.asked, hasLength(2));
+      }
+    });
+
+    test('keeps identity and decay date, and asks the catalogue once in twelve hours', () async {
+      transport
+        ..body(CelestrakParser.noGpData)
+        ..body(_csv(_catalogueRow(decay: '2026-11-30')));
+      final OrbitNotFetched decayed = await sut.fetch(_satellite) as OrbitNotFetched;
+      expect(decayed.identity?.name, 'TESTSAT 1');
+      expect(decayed.identity?.providerId, '999999001');
+      expect(decayed.decayedOn, DateTime.utc(2026, 11, 30));
+
+      clock.advance(const Duration(hours: 2));
+      transport.body(CelestrakParser.noGpData);
+      expect(identical(await sut.fetch(_satellite), decayed), isTrue);
+      expect(transport.asked.map((Uri u) => u.path), <String>[
+        '/NORAD/elements/gp.php',
+        '/satcat/records.php',
+        '/NORAD/elements/gp.php',
+      ]);
+
+      clock.advance(const Duration(hours: 10));
+      transport
+        ..body(CelestrakParser.noGpData)
+        ..body(_csv(_catalogueRow(decay: '2026-11-30')));
+      expect(await sut.fetch(_satellite), _not(OrbitFetchFailure.decayed));
+      expect(transport.asked, hasLength(5));
+    });
+
+    test('stops on a refused catalogue request', () async {
+      transport
+        ..body(CelestrakParser.noGpData)
+        ..status(403);
+
+      expect(await sut.fetch(_satellite), _not(OrbitFetchFailure.providerStopped));
+      expect((await sut.currentStop())?.dataset, CelestrakDataset.satcat);
+      expect(transport.asked, hasLength(2));
+    });
+
+    test('rejects what it cannot read exactly', () {
+      final String header = _gp().keys.join(',');
+      final Map<OrbitFetchFailure, List<String>> cases = <OrbitFetchFailure, List<String>>{
+        OrbitFetchFailure.identityMismatch: <String>[_csv(_gp(<String, String>{'NORAD_CAT_ID': '999999002'}))],
+        OrbitFetchFailure.unsupportedSolution: <String>[
+          _csv(_gp(<String, String>{'EPHEMERIS_TYPE': '4'})),
+          _csv(_gp(<String, String>{'MEAN_ELEMENT_THEORY': 'SGP4-XP'})),
+          _csv(_gp(<String, String>{'REF_FRAME': 'GCRF'})),
+          _csv(_gp(<String, String>{'TIME_SYSTEM': 'TAI'})),
+          _csv(_gp(<String, String>{'CENTER_NAME': 'MOON'})),
+        ],
+        OrbitFetchFailure.ambiguous: <String>['${_csv(_gp())}${_gp().values.join(',')}\r\n'],
+        OrbitFetchFailure.noCurrentElements: <String>['$header\r\n', '${CelestrakParser.noGpData}\r\n'],
+        OrbitFetchFailure.malformed: <String>[
+          '',
+          '<html><body>Error</body></html>',
+          'No data',
+          '$header,EPOCH\r\n',
+          _csv(_gp()..remove('BSTAR')),
+          '$header\r\n1,2\r\n',
+          '$header\r\n"unterminated',
+          // Neither may be read as the value it resembles.
+          _csv(_gp(<String, String>{'NORAD_CAT_ID': '"99999900"1'})),
+          _csv(_gp(<String, String>{'MEAN_MOTION': '1\r4.2'})),
+          _csv(_gp(<String, String>{'EPOCH': '2026-12-19T06:00:60'})),
+          _csv(_gp(<String, String>{'MEAN_MOTION': 'NaN'})),
+          _csv(_gp(<String, String>{'MEAN_MOTION': '0'})),
+          _csv(_gp(<String, String>{'MEAN_MOTION': '21'})),
+          _csv(_gp(<String, String>{'ECCENTRICITY': '1'})),
+          _csv(_gp(<String, String>{'ECCENTRICITY': '-0.1'})),
+          _csv(_gp(<String, String>{'INCLINATION': '181'})),
+          _csv(_gp(<String, String>{'BSTAR': ''})),
+          _csv(_gp(<String, String>{'EPOCH': '2026-02-30T00:00:00.000000'})),
+          _csv(_gp(<String, String>{'EPOCH': '2026-12-19T25:00:00.000000'})),
+          _csv(_gp(<String, String>{'EPOCH': '2026-12-19T06:00:00Z'})),
+          _csv(_gp(<String, String>{'OBJECT_NAME': 'x' * 201})),
+        ],
+      };
+      for (final MapEntry<OrbitFetchFailure, List<String>> entry in cases.entries) {
+        for (final String body in entry.value) {
+          expect(CelestrakParser.gp(utf8.encode(body), _satellite, fetchedAt: _start), _not(entry.key),
+              reason: body);
+        }
+      }
+      // The documented defaults may also be written out.
+      _elementSet(CelestrakParser.gp(
+          utf8.encode(_csv(_gp(<String, String>{
+            'CENTER_NAME': 'EARTH',
+            'REF_FRAME': 'TEME',
+            'TIME_SYSTEM': 'UTC',
+            'MEAN_ELEMENT_THEORY': 'SGP4',
+          }))),
+          _satellite,
+          fetchedAt: _start));
+      final Uint8List unnamed = utf8.encode(_csv(_gp(<String, String>{'OBJECT_NAME': ''})));
+      expect(_elementSet(CelestrakParser.gp(unnamed, _satellite, fetchedAt: _start)).identity.name,
+          'NORAD 999999001');
+    });
+
+    test('makes no request and keeps no record from a browser or without clearance', () async {
+      transport.supported = false;
+      expect(await sut.fetch(_satellite), _not(OrbitFetchFailure.unsupportedPlatform));
+      transport.supported = true;
+      final CelestrakOrbitClient uncleared = CelestrakOrbitClient(
+          transport: transport, access: const OrbitProviderAccess.denied(), store: store, now: clock.call);
+      expect(await uncleared.fetch(_satellite), _not(OrbitFetchFailure.notApproved));
+
+      expect(transport.asked, isEmpty);
+      expect(store.writes, 0);
+    });
+
+    test('keeps the stop in a box across a restart', () async {
+      final Directory directory = Directory.systemTemp.createTempSync('astr_celestrak_policy');
+      addTearDown(() async {
+        await Hive.close();
+        directory.deleteSync(recursive: true);
+      });
+      Hive.init(directory.path);
+      Future<CelestrakOrbitClient> open() async => CelestrakOrbitClient(
+          transport: transport,
+          access: _cleared,
+          store: HiveProviderPolicyStore(await Hive.openBox<String>('provider_policy')),
+          now: clock.call);
+      transport.status(503);
+      await (await open()).fetch(_satellite);
+      await Hive.close();
+
+      expect(await (await open()).fetch(_second), _not(OrbitFetchFailure.providerStopped));
+      expect(transport.asked, hasLength(1));
+    });
+  });
+
+  final Directory captures = Directory('data/reference-cache/celestrak-gp');
+  group('cached element sets (local only)', () {
+    test('every captured row reads exactly', () {
+      final List<File> files = captures
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((File f) => f.path.endsWith('.csv'))
+          .toList();
+      expect(files, isNotEmpty);
+      int rows = 0;
+      for (final File file in files) {
+        final List<String> lines = const LineSplitter().convert(file.readAsStringSync());
+        final int column = lines.first.split(',').indexOf('NORAD_CAT_ID');
+        for (final String line in lines.skip(1)) {
+          final NoradCatalogNumber number = NoradCatalogNumber.tryParse(line.split(',')[column])!;
+          final Uint8List body = utf8.encode('${lines.first}\r\n$line\r\n');
+          final CelestrakSolution solution =
+              _elementSet(CelestrakParser.gp(body, number, fetchedAt: _start));
+          expect(solution.elements.meanMotionRevolutionsPerDay, greaterThan(0));
+          rows++;
+        }
+      }
+      expect(rows, greaterThan(30));
+    });
+  }, skip: captures.existsSync() ? false : 'the git-ignored element captures are absent');
 
   final Directory cached = Directory('data/reference-cache/small-bodies');
   group('cached SBDB captures (local only)', () {

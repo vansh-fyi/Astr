@@ -29,11 +29,13 @@ Our app code is Apache-2.0. We will not describe ESA data as CC BY-SA.
 
 Destination: [SSD contact page](https://ssd.jpl.nasa.gov/contact.html); confirm the current data/API contact before sending.
 
+Note, not part of the request: an earlier draft said the [SSD FAQ](https://ssd.jpl.nasa.gov/faq.html) asks publishers for permission. That reading is out of date. The source matrix gate for `jpl-sbdb` is unchanged: G1, live-only, request unsent.
+
 Subject: Permission to include a dated set of SBDB orbits in a free app
 
 Astr is a free, open-source, non-commercial astronomy planner with no advertising, in-app purchases or donation links. The app looks up comets and asteroids live through the SBDB API, one request at a time, with an identifying User-Agent, caching and back-off. We would like to include a small dated set of SBDB identities and orbital solutions in the app and in optional offline packs, preserving provenance and solution dates, marking derived results and making no endorsement claim.
 
-Your FAQ asks publishers to obtain permission. Could you clarify permission for this use, including open-source users redistributing the packs? What attribution must accompany the data?
+Your FAQ, read on 2026-12-19, says that no permissions are needed and that the site's data are considered public domain, with a recommended source citation and no implied endorsement. Could you confirm that this covers this use, including open-source users redistributing the packs? What attribution must accompany the data?
 
 ## CelesTrak (only for published elements)
 

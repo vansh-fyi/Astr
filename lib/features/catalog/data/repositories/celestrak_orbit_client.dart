@@ -1,0 +1,636 @@
+// Live satellite element sets from CelesTrak, one catalogue number at a time,
+// with its catalogue record only when there is no element set
+// (docs/orbit-provider-contracts.md). The payloads are live-only: Astr
+// publishes none of them.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
+import 'package:hive_ce/hive.dart';
+
+import '../../domain/identity/catalog_object.dart';
+import '../../domain/identity/namespaced_alias.dart';
+import '../../domain/identity/object_id.dart';
+import '../../domain/services/i_catalogue_observing.dart';
+import '../services/satellite_observing.dart';
+import 'orbit_provider_transport.dart';
+
+/// One NORAD catalogue number, kept as text. Numbers run to nine digits.
+final class NoradCatalogNumber extends Equatable {
+  const NoradCatalogNumber._(this.value);
+
+  static final RegExp _pattern = RegExp(r'^[1-9][0-9]{0,8}$');
+
+  static NoradCatalogNumber? tryParse(String text) =>
+      _pattern.hasMatch(text) ? NoradCatalogNumber._(text) : null;
+
+  final String value;
+
+  @override
+  List<Object?> get props => <Object?>[value];
+}
+
+/// One SGP4 element set as CelesTrak states it: TEME mean elements at a UTC
+/// epoch.
+final class CelestrakSolution extends ProviderOrbit {
+  CelestrakSolution({
+    required super.identity,
+    required super.solutionId,
+    required super.fetchedAt,
+    required super.payload,
+    required this.epochUtc,
+    required this.elements,
+    this.elementSetNumber,
+  });
+
+  final DateTime epochUtc;
+  final SatelliteMeanElements elements;
+
+  /// The source's counter; it does not identify a set on its own.
+  final String? elementSetNumber;
+
+  @override
+  SatelliteOrbitInput inputFor(ObjectId objectId) => SatelliteOrbitInput(
+        objectId: objectId,
+        source: SatelliteObserving.source,
+        solutionId: solutionId,
+        schemaVersion: SatelliteObserving.schemaVersion,
+        epoch: epochUtc,
+        fetchedAt: fetchedAt,
+        elements: elements,
+      );
+}
+
+/// The two queries used, each with the shortest time between two requests for
+/// the same object: element sets change every 2 hours at most, the catalogue
+/// once or twice a day.
+enum CelestrakDataset {
+  gp(Duration(hours: 2), '/NORAD/elements/gp.php'),
+  satcat(Duration(hours: 12), '/satcat/records.php');
+
+  const CelestrakDataset(this.cadence, this.path);
+
+  final Duration cadence;
+  final String path;
+
+  Uri uri(NoradCatalogNumber number) =>
+      Uri.https('celestrak.org', path, <String, String>{'CATNR': number.value, 'FORMAT': 'CSV'});
+}
+
+/// Why all CelesTrak requests are stopped.
+final class CelestrakStop extends Equatable {
+  const CelestrakStop({required this.status, required this.dataset, required this.at});
+
+  /// The HTTP status, or 0 when the record of requests could not be read.
+  final int status;
+  final CelestrakDataset dataset;
+  final DateTime at;
+
+  /// A server under load is left alone for at least this long.
+  static const Duration serverPause = Duration(minutes: 15);
+
+  DateTime get earliestRecovery => status == 500 || status == 503 || status == 0 ? at.add(serverPause) : at;
+
+  @override
+  List<Object?> get props => <Object?>[status, dataset, at];
+}
+
+/// Where the stop and the times of recent requests are kept between runs.
+abstract interface class IProviderPolicyStore {
+  Future<String?> read();
+
+  /// Must be durable before it completes.
+  Future<void> write(String value);
+}
+
+/// [IProviderPolicyStore] in a box of strings.
+final class HiveProviderPolicyStore implements IProviderPolicyStore {
+  const HiveProviderPolicyStore(this._box);
+
+  static const String key = 'celestrak_policy';
+
+  final Box<String> _box;
+
+  @override
+  Future<String?> read() async => _box.get(key);
+
+  @override
+  Future<void> write(String value) async {
+    await _box.put(key, value);
+    await _box.flush();
+  }
+}
+
+/// The exact reading of CelesTrak's CSV answers. The owned cache uses [gp]
+/// again on the stored bytes.
+abstract final class CelestrakParser {
+  // CelesTrak's plain answers for an empty query. Its documentation does not
+  // state them; a different text reads as malformed, never as absence.
+  static const String noGpData = 'No GP data found';
+  static const String noSatcatData = 'No SATCAT records found';
+
+  static const int _nameBytes = 200;
+
+  static final RegExp _number = RegExp(r'^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?$');
+  static final RegExp _epoch =
+      RegExp(r'^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(\.[0-9]{1,6})?$');
+  static final RegExp _date = RegExp(r'^([0-9]{4})-([0-9]{2})-([0-9]{2})$');
+
+  /// What the theory, frame and time columns must say when they are present.
+  /// CelesTrak leaves them out when they say this.
+  static const Map<String, String> _model = <String, String>{
+    'CENTER_NAME': 'EARTH',
+    'REF_FRAME': 'TEME',
+    'TIME_SYSTEM': 'UTC',
+    'MEAN_ELEMENT_THEORY': 'SGP4',
+  };
+
+  static OrbitFetchResult gp(Uint8List body, NoradCatalogNumber number, {required DateTime fetchedAt}) {
+    try {
+      final Map<String, String>? row = _record(body, noGpData, const <String>[
+        'OBJECT_NAME',
+        'OBJECT_ID',
+        'NORAD_CAT_ID',
+        'EPOCH',
+        'MEAN_MOTION',
+        'ECCENTRICITY',
+        'INCLINATION',
+        'RA_OF_ASC_NODE',
+        'ARG_OF_PERICENTER',
+        'MEAN_ANOMALY',
+        'BSTAR',
+        'EPHEMERIS_TYPE',
+      ]);
+      if (row == null) return const OrbitNotFetched(OrbitFetchFailure.noCurrentElements);
+      if (row['NORAD_CAT_ID'] != number.value) return const OrbitNotFetched(OrbitFetchFailure.identityMismatch);
+      // Type 4 is SGP4-XP, which SGP4 must not propagate.
+      if (row['EPHEMERIS_TYPE'] != '0' ||
+          _model.entries.any((MapEntry<String, String> e) => (row[e.key] ?? e.value) != e.value)) {
+        return const OrbitNotFetched(OrbitFetchFailure.unsupportedSolution);
+      }
+
+      double value(String column, {double min = double.negativeInfinity, double max = double.infinity}) {
+        final String text = row[column]!;
+        final double? parsed = _number.hasMatch(text) ? double.parse(text) : null;
+        if (parsed == null || !parsed.isFinite || parsed < min || parsed > max) throw const FormatException();
+        return parsed;
+      }
+
+      final SatelliteMeanElements elements = SatelliteMeanElements(
+        meanMotionRevolutionsPerDay: value('MEAN_MOTION', min: 0, max: 20),
+        eccentricity: value('ECCENTRICITY', min: 0, max: 1),
+        inclinationDegrees: value('INCLINATION', min: 0, max: 180),
+        ascendingNodeDegrees: value('RA_OF_ASC_NODE', min: 0, max: 360),
+        argumentOfPericenterDegrees: value('ARG_OF_PERICENTER', min: 0, max: 360),
+        meanAnomalyDegrees: value('MEAN_ANOMALY', min: 0, max: 360),
+        bstar: value('BSTAR'),
+      );
+      if (elements.meanMotionRevolutionsPerDay == 0 || elements.eccentricity == 1) throw const FormatException();
+      final String epochText = row['EPOCH']!;
+      return OrbitFetched(CelestrakSolution(
+        identity: _identity(row, number),
+        solutionId: '${number.value}@$epochText',
+        fetchedAt: fetchedAt.toUtc(),
+        payload: body,
+        epochUtc: _utc(_epoch, epochText),
+        elements: elements,
+        elementSetNumber: row['ELEMENT_SET_NO'],
+      ));
+    } on _Ambiguous {
+      return const OrbitNotFetched(OrbitFetchFailure.ambiguous);
+    } on FormatException {
+      return const OrbitNotFetched(OrbitFetchFailure.malformed);
+    }
+  }
+
+  /// What the catalogue record says about an object that has no element set.
+  static OrbitNotFetched satcat(Uint8List body, NoradCatalogNumber number) {
+    try {
+      final Map<String, String>? row = _record(
+          body, noSatcatData, const <String>['OBJECT_NAME', 'OBJECT_ID', 'NORAD_CAT_ID', 'DECAY_DATE']);
+      if (row == null) return const OrbitNotFetched(OrbitFetchFailure.noRecord);
+      if (row['NORAD_CAT_ID'] != number.value) return const OrbitNotFetched(OrbitFetchFailure.identityMismatch);
+      final String decay = row['DECAY_DATE']!;
+      return OrbitNotFetched(
+        decay.isEmpty ? OrbitFetchFailure.noCurrentElements : OrbitFetchFailure.decayed,
+        identity: _identity(row, number),
+        decayedOn: decay.isEmpty ? null : _utc(_date, decay),
+      );
+    } on _Ambiguous {
+      return const OrbitNotFetched(OrbitFetchFailure.ambiguous);
+    } on FormatException {
+      return const OrbitNotFetched(OrbitFetchFailure.malformed);
+    }
+  }
+
+  static ProviderIdentity _identity(Map<String, String> row, NoradCatalogNumber number) {
+    final String name = row['OBJECT_NAME']!.trim();
+    final String designator = row['OBJECT_ID']!.trim();
+    if (utf8.encode(name).length > _nameBytes || designator.length > 16) throw const FormatException();
+    return ProviderIdentity(
+      namespace: AliasNamespace.norad,
+      providerId: number.value,
+      // Some tracked objects have no name.
+      name: name.isEmpty ? 'NORAD ${number.value}' : name,
+      family: ObjectFamily.artificialSatellite,
+      designation: designator.isEmpty ? null : designator,
+    );
+  }
+
+  /// A calendar time that exists, read as UTC.
+  static DateTime _utc(RegExp pattern, String text) {
+    final RegExpMatch? match = pattern.firstMatch(text);
+    if (match == null) throw const FormatException();
+    final List<int> part = <int>[
+      for (int i = 1; i <= 6; i++) i <= match.groupCount ? int.parse(match.group(i) ?? '0') : 0,
+    ];
+    final String fraction = match.groupCount > 6 ? (match.group(7) ?? '.0').substring(1) : '0';
+    // DateTime rolls an out-of-range part over, so each is read back.
+    final DateTime whole = DateTime.utc(part[0], part[1], part[2], part[3], part[4], part[5]);
+    final List<int> read = <int>[whole.year, whole.month, whole.day, whole.hour, whole.minute, whole.second];
+    if (!listEquals(read, part)) throw const FormatException();
+    return whole.add(Duration(microseconds: int.parse(fraction.padRight(6, '0'))));
+  }
+
+  /// The one data row of a CSV answer by column name, or null when there is
+  /// none.
+  static Map<String, String>? _record(Uint8List body, String emptyText, List<String> required) {
+    final String text = utf8.decode(body);
+    if (text.trim() == emptyText) return null;
+    final List<List<String>> rows = _rows(text);
+    if (rows.isEmpty) throw const FormatException();
+    final List<String> header = rows.first;
+    if (header.toSet().length != header.length || !required.every(header.contains)) throw const FormatException();
+    if (rows.length == 1) return null;
+    if (rows.length > 2) throw const _Ambiguous();
+    if (rows[1].length != header.length) throw const FormatException();
+    return <String, String>{for (int i = 0; i < header.length; i++) header[i]: rows[1][i]};
+  }
+
+  /// RFC 4180 rows; blank lines are dropped. A stray quote or carriage return
+  /// is refused, not repaired.
+  static List<List<String>> _rows(String text) {
+    final List<List<String>> rows = <List<String>>[];
+    List<String> row = <String>[];
+    final StringBuffer field = StringBuffer();
+    bool quoted = false;
+    // The field was quoted and its closing quote has been read.
+    bool closed = false;
+    void endField() {
+      row.add(field.toString());
+      field.clear();
+      closed = false;
+    }
+
+    void endRow() {
+      endField();
+      if (row.length > 1 || row.single.isNotEmpty) rows.add(row);
+      row = <String>[];
+    }
+
+    for (int i = 0; i < text.length; i++) {
+      final String char = text[i];
+      final String? next = i + 1 < text.length ? text[i + 1] : null;
+      if (quoted) {
+        if (char != '"') {
+          field.write(char);
+        } else if (next == '"') {
+          field.write(char);
+          i++;
+        } else {
+          quoted = false;
+          closed = true;
+        }
+      } else if (char == ',') {
+        endField();
+      } else if (char == '\n') {
+        endRow();
+      } else if (char == '\r') {
+        if (next != null && next != '\n') throw const FormatException();
+      } else if (closed || (char == '"' && field.isNotEmpty)) {
+        throw const FormatException();
+      } else if (char == '"') {
+        quoted = true;
+      } else {
+        field.write(char);
+      }
+    }
+    if (quoted) throw const FormatException();
+    endRow();
+    return rows;
+  }
+}
+
+final class _Ambiguous implements Exception {
+  const _Ambiguous();
+}
+
+/// The stop and the request times, as stored.
+final class _Policy {
+  _Policy({this.stop, Map<String, DateTime>? sent, this.recovery}) : sent = sent ?? <String, DateTime>{};
+
+  factory _Policy.decode(String text) {
+    final Map<String, Object?> json = jsonDecode(text) as Map<String, Object?>;
+    if (json['v'] != 1) throw const FormatException('Unknown policy record');
+    final Map<String, Object?>? stop = json['stop'] as Map<String, Object?>?;
+    return _Policy(
+      stop: stop == null
+          ? null
+          : CelestrakStop(
+              status: stop['status']! as int,
+              dataset: CelestrakDataset.values.byName(stop['dataset']! as String),
+              at: DateTime.parse(stop['at']! as String).toUtc(),
+            ),
+      sent: <String, DateTime>{
+        for (final MapEntry<String, Object?> e in (json['sent']! as Map<String, Object?>).entries)
+          e.key: DateTime.parse(e.value! as String).toUtc(),
+      },
+      recovery: json['recovery'] as Map<String, Object?>?,
+    );
+  }
+
+  CelestrakStop? stop;
+
+  /// `gp:<number>` or `satcat:<number>` to the time of its last request.
+  final Map<String, DateTime> sent;
+
+  /// The last recovery: when and what was found.
+  Map<String, Object?>? recovery;
+
+  String encode() => jsonEncode(<String, Object?>{
+        'v': 1,
+        'stop': stop == null
+            ? null
+            : <String, Object?>{
+                'status': stop!.status,
+                'dataset': stop!.dataset.name,
+                'at': stop!.at.toIso8601String(),
+              },
+        'sent': <String, String>{
+          for (final MapEntry<String, DateTime> e in sent.entries) e.key: e.value.toIso8601String(),
+        },
+        'recovery': recovery,
+      });
+}
+
+/// The last answer for a number; a null `result` records that there is no
+/// element set, so the catalogue may still be asked.
+typedef _Memo = ({OrbitFetchResult? result});
+
+typedef _Answer = ({Uint8List? body, OrbitNotFetched? failure});
+
+/// Fetches one element set. One request is open at a time, equal requests
+/// share one answer, an object is asked for at most once per update interval,
+/// and any HTTP status but 200 stops every request until someone has looked
+/// into it. Nothing is retried.
+///
+/// The app must hold one instance per store. Its answers in memory are only
+/// for repeating inside the update interval; retention belongs to the owned
+/// cache.
+final class CelestrakOrbitClient {
+  CelestrakOrbitClient({
+    required IOrbitProviderTransport transport,
+    required OrbitProviderAccess access,
+    required IProviderPolicyStore store,
+    DateTime Function()? now,
+  })  : _transport = transport,
+        _access = access,
+        _store = store,
+        _now = now ?? DateTime.now;
+
+  static const Duration timeout = Duration(seconds: 20);
+
+  /// One record is a few hundred bytes.
+  static const int maxBytes = 16 * 1024;
+
+  static const Duration _firstTransportWait = Duration(seconds: 5);
+  static const Duration _longestTransportWait = Duration(minutes: 15);
+  static const int _memos = 64;
+  static const int _noteLength = 200;
+
+  final IOrbitProviderTransport _transport;
+  final OrbitProviderAccess _access;
+  final IProviderPolicyStore _store;
+  final DateTime Function() _now;
+
+  final Map<NoradCatalogNumber, Future<OrbitFetchResult>> _inFlight =
+      <NoradCatalogNumber, Future<OrbitFetchResult>>{};
+  final Map<NoradCatalogNumber, _Memo> _elements = <NoradCatalogNumber, _Memo>{};
+  final Map<NoradCatalogNumber, _Memo> _entries = <NoradCatalogNumber, _Memo>{};
+  Future<void> _tail = Future<void>.value();
+
+  /// Holds a stop that could not be written.
+  CelestrakStop? _stop;
+  DateTime? _offlineUntil;
+  int _transportFailures = 0;
+
+  Future<OrbitFetchResult> fetch(NoradCatalogNumber number) {
+    if (!_transport.isSupported) return _refuse(OrbitFetchFailure.unsupportedPlatform);
+    final String? userAgent = _access.userAgent;
+    if (userAgent == null) return _refuse(OrbitFetchFailure.notApproved);
+    final Future<OrbitFetchResult>? running = _inFlight[number];
+    if (running != null) return running;
+    final Future<OrbitFetchResult> request = _serial(() => _exchange(number, userAgent));
+    _inFlight[number] = request;
+    unawaited(request.whenComplete(() {
+      if (identical(_inFlight[number], request)) unawaited(_inFlight.remove(number));
+    }));
+    return request;
+  }
+
+  /// The stop in force, or null. Throws when the record cannot be read.
+  Future<CelestrakStop?> currentStop() async => _stop ?? (await _load()).stop;
+
+  /// Lifts a stop once someone has found out why it happened; [investigation]
+  /// says what was found. False when there is nothing to lift, no finding, or
+  /// a server error is less than 15 minutes old. Nothing calls this by itself.
+  Future<bool> resumeAfterInvestigation(String investigation) => _serial(() async {
+        final String note = investigation.trim();
+        if (note.isEmpty) return false;
+        final DateTime now = _now().toUtc();
+        final _Policy policy;
+        try {
+          policy = await _load();
+        } on Object {
+          // An unreadable record may have held a server error, so it becomes a
+          // stop that waits as long as one.
+          _stop = CelestrakStop(status: 0, dataset: CelestrakDataset.gp, at: now);
+          await _save(_Policy(stop: _stop));
+          return false;
+        }
+        final CelestrakStop? stop = _stop ?? policy.stop;
+        if (stop == null || now.isBefore(stop.earliestRecovery)) return false;
+        policy
+          ..stop = null
+          ..recovery = <String, Object?>{
+            'at': now.toIso8601String(),
+            'note': note.substring(0, math.min(note.length, _noteLength)),
+          };
+        await _save(policy);
+        _stop = null;
+        return true;
+      });
+
+  static Future<OrbitFetchResult> _refuse(OrbitFetchFailure failure) =>
+      Future<OrbitFetchResult>.value(OrbitNotFetched(failure));
+
+  Future<T> _serial<T>(Future<T> Function() action) {
+    final Future<T> next = _tail.then((_) => action());
+    _tail = next.then<void>((_) {}, onError: (Object _) {});
+    return next;
+  }
+
+  Future<_Policy> _load() async {
+    final String? stored = await _store.read();
+    return stored == null ? _Policy() : _Policy.decode(stored);
+  }
+
+  /// Each write drops the request times whose interval has passed, so the
+  /// record does not grow into a history of what was looked at.
+  Future<void> _save(_Policy policy) {
+    final DateTime now = _now().toUtc();
+    policy.sent.removeWhere((String key, DateTime at) => !_within(
+        at, now, key.startsWith('${CelestrakDataset.satcat.name}:') ? CelestrakDataset.satcat.cadence : CelestrakDataset.gp.cadence));
+    return _store.write(policy.encode());
+  }
+
+  /// [_save] where a failed write is already safe.
+  Future<void> _trySave(_Policy policy) async {
+    try {
+      await _save(policy);
+    } on Object {
+      // The caller says why.
+    }
+  }
+
+  /// A time far ahead of the clock, left by a wrong clock, does not count.
+  static bool _within(DateTime sent, DateTime now, Duration cadence) => now.difference(sent).abs() < cadence;
+
+  static String _key(CelestrakDataset dataset, NoradCatalogNumber number) => '${dataset.name}:${number.value}';
+
+  static OrbitNotFetched _stopped(CelestrakStop stop) =>
+      OrbitNotFetched(OrbitFetchFailure.providerStopped, httpStatus: stop.status == 0 ? null : stop.status);
+
+  static void _remember(Map<NoradCatalogNumber, _Memo> memos, NoradCatalogNumber number, OrbitFetchResult? result) {
+    if (memos.length >= _memos && !memos.containsKey(number)) memos.remove(memos.keys.first);
+    memos[number] = (result: result);
+  }
+
+  Future<OrbitFetchResult> _exchange(NoradCatalogNumber number, String userAgent) async {
+    final _Policy policy;
+    try {
+      policy = await _load();
+    } on Object {
+      return const OrbitNotFetched(OrbitFetchFailure.policyStateUnavailable);
+    }
+    final CelestrakStop? stop = _stop ?? policy.stop;
+    if (stop != null) {
+      if (policy.stop == null) {
+        // Its first write failed; without one a restart would forget it.
+        policy.stop = stop;
+        await _trySave(policy);
+      }
+      return _stopped(stop);
+    }
+
+    final DateTime? sent = policy.sent[_key(CelestrakDataset.gp, number)];
+    if (sent != null && _within(sent, _now().toUtc(), CelestrakDataset.gp.cadence)) {
+      final _Memo? memo = _elements[number];
+      if (memo == null) {
+        return OrbitNotFetched(OrbitFetchFailure.cadenceWait, retryAt: sent.add(CelestrakDataset.gp.cadence));
+      }
+      final OrbitFetchResult? result = memo.result;
+      if (result != null) return result;
+    } else {
+      _elements.remove(number);
+      final _Answer answer = await _send(policy, CelestrakDataset.gp, number, userAgent);
+      if (answer.failure != null) return answer.failure!;
+      final OrbitFetchResult result = CelestrakParser.gp(answer.body!, number, fetchedAt: _now());
+      final bool empty = result is OrbitNotFetched && result.failure == OrbitFetchFailure.noCurrentElements;
+      _remember(_elements, number, empty ? null : result);
+      if (!empty) return result;
+    }
+    return _catalogueEntry(policy, number, userAgent);
+  }
+
+  /// Asked only when there is no element set, to tell a decayed object from
+  /// one whose elements are merely missing.
+  Future<OrbitFetchResult> _catalogueEntry(_Policy policy, NoradCatalogNumber number, String userAgent) async {
+    final DateTime? sent = policy.sent[_key(CelestrakDataset.satcat, number)];
+    if (sent != null && _within(sent, _now().toUtc(), CelestrakDataset.satcat.cadence)) {
+      return _entries[number]?.result ?? const OrbitNotFetched(OrbitFetchFailure.noCurrentElements);
+    }
+    _entries.remove(number);
+    final _Answer answer = await _send(policy, CelestrakDataset.satcat, number, userAgent);
+    if (answer.failure != null) return answer.failure!;
+    final OrbitNotFetched result = CelestrakParser.satcat(answer.body!, number);
+    _remember(_entries, number, result);
+    return result;
+  }
+
+  /// The one place a request leaves. Its time is stored first, so that a
+  /// request the app does not live to see answered is still counted.
+  Future<_Answer> _send(
+      _Policy policy, CelestrakDataset dataset, NoradCatalogNumber number, String userAgent) async {
+    _Answer failed(OrbitFetchFailure failure, {DateTime? retryAt}) =>
+        (body: null, failure: OrbitNotFetched(failure, retryAt: retryAt));
+
+    final DateTime? wait = _offlineUntil;
+    if (wait != null && _now().toUtc().isBefore(wait)) return failed(OrbitFetchFailure.backingOff, retryAt: wait);
+    final String key = _key(dataset, number);
+    policy.sent[key] = _now().toUtc();
+    try {
+      await _save(policy);
+    } on Object {
+      return failed(OrbitFetchFailure.policyStateUnavailable);
+    }
+
+    /// For a request that got no answer at all. If this write fails the
+    /// request stays counted, which only delays the next one.
+    Future<void> uncount() async {
+      policy.sent.remove(key);
+      await _trySave(policy);
+    }
+
+    DateTime backOff() {
+      _transportFailures++;
+      Duration delay = _firstTransportWait * math.pow(2, math.min(_transportFailures - 1, 16)).toInt();
+      if (delay > _longestTransportWait) delay = _longestTransportWait;
+      return _offlineUntil = _now().toUtc().add(delay);
+    }
+
+    final OrbitHttpResponse response;
+    try {
+      response = await _transport.get(dataset.uri(number),
+          userAgent: userAgent, timeout: timeout, maxBytes: maxBytes);
+    } on OrbitTransportException catch (error) {
+      switch (error.fault) {
+        case OrbitTransportFault.unsupported:
+          await uncount();
+          return failed(OrbitFetchFailure.unsupportedPlatform);
+        case OrbitTransportFault.offline:
+          await uncount();
+          return failed(OrbitFetchFailure.offline, retryAt: backOff());
+        case OrbitTransportFault.interrupted:
+          return failed(OrbitFetchFailure.offline, retryAt: backOff());
+        case OrbitTransportFault.timeout:
+          return failed(OrbitFetchFailure.timeout, retryAt: backOff());
+        case OrbitTransportFault.tooLarge:
+          return failed(OrbitFetchFailure.tooLarge);
+      }
+    }
+    _transportFailures = 0;
+    _offlineUntil = null;
+    if (response.status != 200) {
+      final CelestrakStop stop = CelestrakStop(status: response.status, dataset: dataset, at: _now().toUtc());
+      _stop = stop;
+      policy.stop = stop;
+      // [_stop] holds it in memory if this write fails.
+      await _trySave(policy);
+      return (body: null, failure: _stopped(stop));
+    }
+    return (body: response.body ?? Uint8List(0), failure: null);
+  }
+}
