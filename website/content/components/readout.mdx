@@ -4,7 +4,7 @@ export const meta = {
   sections: [{ id: "preview", title: "Preview" }, { id: "variants", title: "Variants" }, { id: "implementation", title: "Implementation" }, { id: "api", title: "API reference" }, { id: "tokens", title: "Design tokens" }, { id: "timing", title: "Timing" }],
 };
 
-<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="readout" /><ComponentPreview name="readout" values={{ state: "unavailable", badge: true, placeholder: true, meter: false, detail: false }} /></Gallery></DocSection>
+<DocSection id="preview" title="Preview"><Gallery column><ComponentPreview name="readout" /><ComponentPreview name="readout" values={{ state: "unavailable", badge: true, placeholder: true, meter: false, detail: false }} /><ComponentPreview name="readout" values={{ pass: "next" }} /><ComponentPreview name="readout" values={{ pass: "withheld" }} /></Gallery></DocSection>
 <DocSection id="variants" title="Variants"><Playground name="readout" /></DocSection>
 <DocSection id="implementation" title="Implementation">
 <CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_list.dart" symbols={["AstrReadout", "AstrReadoutGrid"]} />}>
@@ -12,6 +12,10 @@ export const meta = {
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-readout-cell", ".app-readout-head", ".app-readout-grid", ".app-readout-meter"]} />
 </CodeTabs>
 Loading replaces the value with a spinner and removes detail, meter, badge and bars. Stale keeps the value and its age. Unavailable says so and draws no meter, badge or bars (a Flutter icon, if given, shows instead of the badge). An opt-in `placeholder` changes the unavailable state only: the value slot draws that string, such as `--`, at the title step, the head badge stays, and no detail, meter or bars are drawn; the reason then moves to one quiet info [Pill](/components/pill) under the grid. Without it the unavailable look (the word Unavailable and the detail) is unchanged, so Visibility, Darkness, Humidity and Temp read as they did. Making `--` the default for every readout is an owner decision that has not been made here. A `badge` is a compact pill at the end of the head row (the label at the start); `bars` (0 to 5) draw the rating bars in place of the meter track, and win over `meter` when both are given. Both show only in the data and stale states. Flutter's grid column count is `floor((width + f8) / (f144 + f8))`, clamped to the number of cells; rows use equal expanded children. Neither a value nor a cell size is scaled with the viewport.
+
+On the web the words of a cell always wrap. Flutter cuts them with an ellipsis after one or two lines unless `wrap` is on. `spokenValue` and `spokenDetail` are heard in place of the words drawn, so a screen reader hears degrees, kilometres and compass points in full.
+
+The ISS pass examples (the ISS pass control) show a live position and the next likely visible pass with made-up values. A value that cannot be had reads `--:--`, and one info [Pill](/components/pill) under its group says why. Loading is the Loading variant with a pill that says what is loading. A position that is known stays on show when the pass cannot be judged. No orbit, place or prediction is behind these values, and the app does not show ISS readouts yet.
 
 In the celestial sheet, TRANSIT and SET are the object's typed day for this place and date (owner decision, 4 December 2026). Each readout shows only a time in the observed place's zone or `--:--`, never words, and one quiet info [Pill](/components/pill) under the grid says why, in the event times' words with Transit and Set as the names: Set unavailable today, Jupiter doesn't set today, Jupiter stays up all day, Transit and set not supported for this date, Transit and set need a verified observer height, Transit and set unavailable today, or Transit and set need a sky position for a catalogue entry with no position. TRANSIT is the complete day's highest point. A confirmed absence is stated in plain words only from a complete day; an indeterminate set is unavailable, never an absence. The small replay Retry (the shared [busy action](/components/status) in its icon form) sits beside the pill only when a new attempt can help, and while it runs both readouts are their Loading variant, with no pill and no Retry.
 
@@ -24,6 +28,8 @@ In the Atmospherics sheet each readout follows its own keyed input. Humidity and
   ["badge", "badge", "Optional short pill at the end of the head (a compact Pill), such as Zone 3. Data and stale only, and the unavailable state when a placeholder is set."],
   ["placeholder", "placeholder: String?", "Optional opt-in for the unavailable state: the value slot draws this string (such as --) at the title step, the head badge stays and no detail, meter or bars are drawn. None by default: the word Unavailable and the detail."],
   ["bars", "bars", "Optional lit rating bars, 0 to 5, in place of the meter track. Data and stale only; wins over the meter."],
+  ["spokenValue, spokenDetail", "spokenValue, spokenDetail", "Heard instead of the value or placeholder, and instead of the detail."],
+  ["Words always wrap", "wrap", "Flutter only: every line of the label, value and detail, for large text."],
   ["onInfo, infoLabel", "onInfo, infoLabel", "Optional info button with a 55-square hit area at the top end of the cell. Tab focuses it, and Enter or Space opens the explanation. It appears in every state except loading. infoLabel gives the button its spoken name."],
   ["No icon prop", "icon", "Optional small Flutter mark beside the label."],
   ["AppReadoutGrid(children)", "AstrReadoutGrid(children); columnsFor(width, count)", "Responsive equal-width cells, top aligned."],
@@ -37,6 +43,7 @@ In the Atmospherics sheet each readout follows its own keyed input. Humidity and
   ["Info action", "--spacing-f55, --c-muted, --c-text", "AstrPressable, AstrSize.touchTarget, AstrFocusRing", "Aurora source and forecast limits"],
   ["Placeholder value", ".app-title in the value slot", "AstrText.title", "AIR QUALITY and HAZE in the Atmospherics sheet (when unavailable)"],
   ["Rating bars", "--spacing-f5 high, --spacing-f5 gap; --c-accent lit, --track unlit", "AstrRatingBars(lit:)", "Visibility readout, five bars"],
+  ["ISS pass cells", "readout grid, section header, quiet info pill", "AstrReadoutGrid, AstrSectionHeader, AstrPill(quiet: true, info: true)", "Not used by a screen yet"],
 ]} /></DocSection>
 
 <DocSection id="timing" title="Timing" description="Which step and which curve each movement takes, or that nothing moves.">

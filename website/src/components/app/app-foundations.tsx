@@ -98,7 +98,9 @@ export function AppListRow({ title, subtitle, subtitleMaxLines = 2, spokenSubtit
   const subtitleStyle = lines !== null && lines !== 2 ? { ["--subtitle-lines" as string]: lines } : undefined;
   const words = spokenSubtitle ? <><span aria-hidden="true">{subtitle}</span><span className="app-sr-only">{spokenSubtitle}</span></> : subtitle;
   const end = trailing || (selected && selectedLabel) || disclosure;
-  const body = <>{glyph && <span className="app-row-mark"><Glyph name={glyph} /></span>}<span id={copyId} className="app-row-copy"><span className="app-heading">{title}</span>{subtitle && <span className={subtitleClass} style={subtitleStyle}>{words}</span>}</span>{end && <span className="app-row-end">{trailing}{selected && selectedLabel && <AppPill text={selectedLabel} />}{disclosure && <Glyph name={expanded ? "chevron-up" : "chevron-down"} />}</span>}</>;
+  // A --:-- in the title moves to the next line whole, never split at its hyphens.
+  const heading = title.split("--:--").flatMap((part, index) => index ? [<span key={index} className="app-nowrap">--:--</span>, part] : [part]);
+  const body = <>{glyph && <span className="app-row-mark"><Glyph name={glyph} /></span>}<span id={copyId} className="app-row-copy"><span className="app-heading">{heading}</span>{subtitle && <span className={subtitleClass} style={subtitleStyle}>{words}</span>}</span>{end && <span className="app-row-end">{trailing}{selected && selectedLabel && <AppPill text={selectedLabel} />}{disclosure && <Glyph name={expanded ? "chevron-up" : "chevron-down"} />}</span>}</>;
   return onClick
     ? <AppPressable className="app-list-row" tone={tone} aria-pressed={selected} aria-expanded={expanded} aria-controls={detailsId} aria-label={label} aria-describedby={label ? copyId : undefined} disabled={disabled} onClick={onClick}>{body}</AppPressable>
     : <div className="app-ui app-list-row" style={{ ["--tone" as string]: `var(--color-${TONE_STOP[tone]})` }} data-selected={selected || undefined} aria-disabled={disabled || undefined}>{body}</div>;

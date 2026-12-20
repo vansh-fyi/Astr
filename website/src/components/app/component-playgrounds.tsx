@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Config, Values } from "./playground";
 import { AppButton, AppIconTile } from "./app-icons";
 import { AppChoiceGroup, AppDisclosureRow, AppHitTarget, AppFocusRing, AppHourlyList, AppListRow, AppPill, AppPressable, AppRatingBars, AppReadout, AppReadoutGrid, AppScreen, AppScreenHeader, AppSectionHeader, AppSpinner, AppTheme, type AppHour, type ReadoutState, type SpinnerShape } from "./app-foundations";
@@ -53,7 +53,7 @@ function RowPreview({ values }: { values: Values }) {
  * are built from this one object, so they cannot disagree. A null value reads --:--.
  */
 type PassEvent = { label: string; value: string | null; direction?: string; heard?: string };
-type PassSample = { when: string; facts: string; heard: string; events: PassEvent[]; note?: string; noteHeard?: string };
+type PassSample = { when: string; facts: string; heard: string; events: PassEvent[]; name?: string; note?: string; noteHeard?: string };
 const PASS_SAMPLES: Record<string, PassSample> = {
   qualified: {
     when: "Tue 22 Dec, 19:41",
@@ -65,33 +65,144 @@ const PASS_SAMPLES: Record<string, PassSample> = {
       { label: "Pass ends", value: "19:47", direction: "NE", heard: "north-east" },
     ],
   },
+  // Sunlit for part of the pass only: the viewing times differ from the pass times.
+  shadow: {
+    when: "Wed 23 Dec, 17:58",
+    facts: "Maximum altitude 63° · W to ESE · Forecast cloud cover 35%",
+    heard: "Maximum altitude 63 degrees, west to east-south-east, forecast cloud cover 35 percent",
+    events: [
+      { label: "Pass starts", value: "17:58", direction: "W", heard: "west" },
+      { label: "Peak", value: "18:01", direction: "SSW", heard: "south-south-west" },
+      { label: "Pass ends", value: "18:05", direction: "ESE", heard: "east-south-east" },
+      { label: "Viewing starts", value: "17:58", direction: "W", heard: "west" },
+      { label: "Viewing ends", value: "18:02", direction: "SE", heard: "south-east" },
+    ],
+  },
+  low: {
+    when: "Thu 24 Dec, 05:12",
+    facts: "Maximum altitude 7° · N to NE · Weather unknown · Very low",
+    heard: "Maximum altitude 7 degrees, north to north-east, weather unknown, very low",
+    events: [
+      { label: "Pass starts", value: "05:12", direction: "N", heard: "north" },
+      { label: "Peak", value: "05:14", direction: "NNE", heard: "north-north-east" },
+      { label: "Pass ends", value: "05:16", direction: "NE", heard: "north-east" },
+    ],
+  },
+  // The predictions begin inside the pass, so its start and the direction there are not known.
+  clipped: {
+    when: "Thu 24 Dec, --:--",
+    facts: "Maximum altitude 31° · Ends NE · Forecast cloud cover 10%",
+    heard: "Maximum altitude 31 degrees, ends north-east, forecast cloud cover 10 percent",
+    events: [
+      { label: "Pass starts", value: null },
+      { label: "Peak", value: "19:02", direction: "SE", heard: "south-east" },
+      { label: "Pass ends", value: "19:05", direction: "NE", heard: "north-east" },
+    ],
+    name: "Thu 24 Dec, peak 19:02",
+    note: "In progress at window start",
+    noteHeard: "In progress at window start, so the pass start time is not known",
+  },
+  unknown: {
+    when: "Fri 25 Dec, 06:30",
+    facts: "Maximum altitude 52° · SW to NE · Weather unknown · Visibility unknown",
+    heard: "Maximum altitude 52 degrees, south-west to north-east, weather unknown, visibility unknown",
+    events: [
+      { label: "Pass starts", value: "06:30", direction: "SW", heard: "south-west" },
+      { label: "Peak", value: "06:33", direction: "SE", heard: "south-east" },
+      { label: "Pass ends", value: "06:36", direction: "NE", heard: "north-east" },
+    ],
+  },
 };
 const passSample = (v: Values) => PASS_SAMPLES[String(v.disclosure)];
-const passDetailsName = (pass: PassSample) => `pass details for ${pass.when}`;
+const passDetailsName = (pass: PassSample) => `pass details for ${pass.name ?? pass.when}`;
+
+/** The narrow column and the large text of the pass examples. */
+const sized = (node: ReactNode, v: Values) => {
+  const text = v.large ? <div className="app-large-text">{node}</div> : node;
+  return v.narrow ? <div className="mx-auto w-full max-w-f233">{text}</div> : text;
+};
+const indent = (code: string) => code.replace(/\n/g, "\n  ");
+const sizedReact = (code: string, v: Values) => {
+  const text = v.large ? `<div className="app-large-text">\n  ${indent(code)}\n</div>` : code;
+  return v.narrow ? `<div className="w-full max-w-f233">\n  ${indent(text)}\n</div>` : text;
+};
+const sizedDart = (code: string, v: Values) => {
+  const text = v.large ? `MediaQuery(\n  data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(AstrLayout.phi)),\n  child: ${indent(code)},\n)` : code;
+  return v.narrow ? `SizedBox(\n  width: AstrLayout.w233,\n  child: ${indent(text)},\n)` : text;
+};
 
 function PassRowPreview({ values }: { values: Values }) {
   const [expanded, setExpanded] = useState(Boolean(values.expanded));
   const pass = passSample(values);
-  return <div className="app-ui app-disclosure">
+  return sized(<div className="app-ui app-disclosure">
     <p className="app-label-sm">Made-up pass, not a prediction</p>
     <AppDisclosureRow title={pass.when} subtitle={pass.facts} spokenSubtitle={pass.heard} detailsName={passDetailsName(pass)} expanded={expanded} onExpandedChange={setExpanded} tone={tone(values)}
       details={<AppReadoutGrid>{pass.events.map((e) => <AppReadout key={e.label} label={e.label} value={e.value ?? undefined} detail={e.direction} spokenDetail={e.heard} state={e.value === null ? "unavailable" : "data"} placeholder="--:--" />)}</AppReadoutGrid>}
       note={pass.note && <AppPill text={pass.note} spoken={pass.noteHeard} quiet info />} />
-  </div>;
+  </div>, values);
 }
 
 const passReact = (v: Values) => {
   const pass = passSample(v);
   const cells = pass.events.map((e) => `\n    <AppReadout label="${e.label}"${e.value === null ? ' state="unavailable" placeholder="--:--"' : ` value="${e.value}"`}${e.direction ? ` detail="${e.direction}" spokenDetail="${e.heard}"` : ""} />`).join("");
   const note = pass.note ? `\n  note={<AppPill text="${pass.note}" spoken="${pass.noteHeard}" quiet info />}` : "";
-  return `// Made-up values, not a prediction.\n<AppDisclosureRow\n  title="${pass.when}"\n  subtitle="${pass.facts}"\n  spokenSubtitle="${pass.heard}"\n  detailsName="${passDetailsName(pass)}"\n  expanded={expanded}\n  onExpandedChange={setExpanded}${v.tone !== "deep-space" ? `\n  tone="${v.tone}"` : ""}\n  details={<AppReadoutGrid>${cells}\n  </AppReadoutGrid>}${note}\n/>`;
+  return `// Made-up values, not a prediction.\n${sizedReact(`<AppDisclosureRow\n  title="${pass.when}"\n  subtitle="${pass.facts}"\n  spokenSubtitle="${pass.heard}"\n  detailsName="${passDetailsName(pass)}"\n  expanded={expanded}\n  onExpandedChange={setExpanded}${v.tone !== "deep-space" ? `\n  tone="${v.tone}"` : ""}\n  details={<AppReadoutGrid>${cells}\n  </AppReadoutGrid>}${note}\n/>`, v)}`;
 };
 const passFlutter = (v: Values) => {
   const pass = passSample(v);
   const cells = pass.events.map((e) => `\n    AstrReadout(label: '${e.label}', ${e.value === null ? "state: AstrDataState.unavailable, placeholder: '--:--'" : `value: '${e.value}'`}${e.direction ? `, detail: '${e.direction}', spokenDetail: '${e.heard}'` : ""}, wrap: true),`).join("");
   const note = pass.note ? `\n  note: const AstrPill('${pass.note}', spoken: '${pass.noteHeard}', quiet: true, info: true),` : "";
-  return `// Made-up values, not a prediction.\nAstrDisclosureRow(\n  title: '${pass.when}',\n  subtitle: '${pass.facts}',\n  spokenSubtitle: '${pass.heard}',\n  detailsName: '${passDetailsName(pass)}',\n  expanded: expanded,\n  onExpandedChanged: (bool value) => setState(() => expanded = value),${v.tone !== "deep-space" ? `\n  tone: ${dt(v)},` : ""}\n  details: const AstrReadoutGrid(children: <Widget>[${cells}\n  ]),${note}\n)`;
+  return `// Made-up values, not a prediction.\n${sizedDart(`AstrDisclosureRow(\n  title: '${pass.when}',\n  subtitle: '${pass.facts}',\n  spokenSubtitle: '${pass.heard}',\n  detailsName: '${passDetailsName(pass)}',\n  expanded: expanded,\n  onExpandedChanged: (bool value) => setState(() => expanded = value),${v.tone !== "deep-space" ? `\n  tone: ${dt(v)},` : ""}\n  details: const AstrReadoutGrid(children: <Widget>[${cells}\n  ]),${note}\n)`, v)}`;
 };
+
+/**
+ * The pass readouts of the Readout page, made up like the row's passes. Each group has a heading, three cells and at most one
+ * info pill, which says why cells read --:-- or what they wait for. Loading is the readout's own Loading variant.
+ */
+type PassCell = { label: string; value: string | null; detail?: string; heard?: string; detailHeard?: string };
+type PassGroup = { title: string; cells: PassCell[]; loading?: boolean; note?: string; noteHeard?: string };
+const NEXT = "Next likely visible pass";
+const position = (cells: [string | null, string | null, string | null]): PassCell[] => [
+  { label: "Altitude", value: cells[0], heard: cells[0] ? "48 degrees" : undefined },
+  { label: "Azimuth", value: cells[1], heard: cells[1] ? "225 degrees" : undefined, detail: cells[1] ? "SW" : undefined, detailHeard: cells[1] ? "south-west" : undefined },
+  { label: "Range", value: cells[2], heard: cells[2] ? "560 kilometres" : undefined },
+];
+const nextPass = (start: string | null, altitude: string | null, direction: [string, string] | null): PassCell[] => [
+  { label: "Viewing starts", value: start },
+  { label: "Maximum altitude", value: altitude, heard: altitude ? `${altitude.replace("°", "")} degrees` : undefined },
+  { label: "Direction", value: direction?.[0] ?? null, heard: direction?.[1] },
+];
+const PASS_GROUPS: Record<string, PassGroup[]> = {
+  position: [{ title: "Live position", cells: position(["48°", "225°", "560 km"]) }],
+  next: [{ title: NEXT, cells: nextPass("19:41", "48°", ["SW", "south-west"]) }],
+  mixed: [
+    { title: NEXT, cells: nextPass(null, null, null), note: "Visibility could not be checked" },
+    { title: "Live position", cells: position(["48°", "225°", "560 km"]) },
+  ],
+  clipped: [{ title: NEXT, cells: nextPass(null, "31°", null), note: "Viewing already in progress at window start", noteHeard: "Viewing already in progress at window start, so its start time and direction are not known" }],
+  withheld: [{ title: "Live position", cells: position([null, null, null]), note: "Verified elevation needed", noteHeard: "ISS position and passes need verified ground elevation for this place" }],
+  loading: [{ title: "Live position", cells: position([null, null, null]), loading: true, note: "Loading ISS data" }],
+};
+function PassReadoutsPreview({ values }: { values: Values }) {
+  return sized(<div className="app-ui flex w-full flex-col gap-f8">
+    <p className="app-label-sm">Made-up values, not a prediction</p>
+    {PASS_GROUPS[String(values.pass)].map((group) => <Fragment key={group.title}>
+      <AppSectionHeader label={group.title} />
+      <AppReadoutGrid>{group.cells.map((c) => <AppReadout key={c.label} label={c.label} value={c.value ?? undefined} detail={c.detail} spokenValue={c.heard} spokenDetail={c.detailHeard} state={group.loading ? "loading" : c.value === null ? "unavailable" : "data"} placeholder="--:--" />)}</AppReadoutGrid>
+      {group.note && <div className="app-times-note"><AppPill text={group.note} spoken={group.noteHeard} quiet info /></div>}
+    </Fragment>)}
+  </div>, values);
+}
+const passReadoutsReact = (v: Values) => `// Made-up values, not a prediction.\n${sizedReact(PASS_GROUPS[String(v.pass)].map((group) => {
+  const cells = group.cells.map((c) => `\n  <AppReadout label="${c.label}"${group.loading ? ' state="loading"' : c.value === null ? ' state="unavailable" placeholder="--:--"' : ` value="${c.value}"`}${c.detail ? ` detail="${c.detail}" spokenDetail="${c.detailHeard}"` : ""}${c.heard && !group.loading ? ` spokenValue="${c.heard}"` : ""} />`).join("");
+  const note = group.note ? `\n<AppPill text="${group.note}"${group.noteHeard ? ` spoken="${group.noteHeard}"` : ""} quiet info />` : "";
+  return `<AppSectionHeader label="${group.title}" />\n<AppReadoutGrid>${cells}\n</AppReadoutGrid>${note}`;
+}).join("\n"), v)}`;
+const passReadoutsFlutter = (v: Values) => `// Made-up values, not a prediction.\n${sizedDart(`Column(\n  crossAxisAlignment: CrossAxisAlignment.stretch,\n  spacing: AstrSpace.f8,\n  children: const <Widget>[${PASS_GROUPS[String(v.pass)].map((group) => {
+  const cells = group.cells.map((c) => `\n      AstrReadout(label: '${c.label}', ${group.loading ? "state: AstrDataState.loading" : c.value === null ? "state: AstrDataState.unavailable, placeholder: '--:--'" : `value: '${c.value}'`}${c.detail ? `, detail: '${c.detail}', spokenDetail: '${c.detailHeard}'` : ""}${c.heard && !group.loading ? `, spokenValue: '${c.heard}'` : ""}, wrap: true),`).join("");
+  const note = group.note ? `\n    Center(child: AstrPill('${group.note}'${group.noteHeard ? `, spoken: '${group.noteHeard}'` : ""}, quiet: true, info: true)),` : "";
+  return `\n    AstrSectionHeader('${group.title}'),\n    AstrReadoutGrid(children: <Widget>[${cells}\n    ]),${note}`;
+}).join("")}\n  ],\n)`, v)}`;
 
 function ScreenPreview({ values }: { values: Values }) {
   const [back, setBack] = useState(false);
@@ -258,7 +369,7 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     flutter: (v) => v.state === "error" ? `AstrStartup(logo: const AssetImage('assets/icons/astr/astr-mark.png'), failure: '${startupFailure(v)}'${v.retry ? ", onRetry: retry" : ""}, ready: appReady, onLeaving: showLoader, onFinished: showHome)` : v.state === "loading" ? `AstrStartup(logo: const AssetImage('assets/icons/astr/astr-mark.png'), status: '${startupStatus(v)}', ready: appReady, onLeaving: showLoader, onFinished: showHome)` : "AstrStartup(logo: const AssetImage('assets/icons/astr/astr-mark.png'), ready: appReady, onLeaving: showLoader, onFinished: showHome)",
   },
   "list-row": {
-    controls: [toneControl, { kind: "toggle", key: "selected", label: "Selected" }, { kind: "toggle", key: "disabled", label: "Disabled" }, { kind: "toggle", key: "pressable", label: "Pressable" }, { kind: "toggle", key: "subtitle", label: "Subtitle" }, { kind: "toggle", key: "icon", label: "Icon" }, { kind: "toggle", key: "selectedLabel", label: "Selected label" }, { kind: "toggle", key: "fullSubtitle", label: "Full subtitle" }, { kind: "segment", key: "disclosure", label: "Disclosure", options: [{ value: "off", label: "Off" }, { value: "qualified", label: "Likely visible" }] }, { kind: "toggle", key: "expanded", label: "Starts open (disclosure)" }], initial: { tone: "deep-space", selected: false, disabled: false, pressable: true, subtitle: true, icon: true, selectedLabel: false, fullSubtitle: false, disclosure: "off", expanded: false }, column: true,
+    controls: [toneControl, { kind: "toggle", key: "selected", label: "Selected" }, { kind: "toggle", key: "disabled", label: "Disabled" }, { kind: "toggle", key: "pressable", label: "Pressable" }, { kind: "toggle", key: "subtitle", label: "Subtitle" }, { kind: "toggle", key: "icon", label: "Icon" }, { kind: "toggle", key: "selectedLabel", label: "Selected label" }, { kind: "toggle", key: "fullSubtitle", label: "Full subtitle" }, { kind: "segment", key: "disclosure", label: "Disclosure", options: [{ value: "off", label: "Off" }, { value: "qualified", label: "Likely visible" }, { value: "shadow", label: "Partly in shadow" }, { value: "low", label: "Very low" }, { value: "clipped", label: "Clipped" }, { value: "unknown", label: "Visibility unknown" }] }, { kind: "toggle", key: "expanded", label: "Starts open (disclosure)" }, { kind: "toggle", key: "large", label: "Large text (disclosure)" }, { kind: "toggle", key: "narrow", label: "Narrow column (disclosure)" }], initial: { tone: "deep-space", selected: false, disabled: false, pressable: true, subtitle: true, icon: true, selectedLabel: false, fullSubtitle: false, disclosure: "off", expanded: false, large: false, narrow: false }, column: true,
     preview: (v) => v.disclosure === "off" ? <RowPreview key={`${v.selected}-${v.disabled}-${v.pressable}-${v.selectedLabel}-${v.fullSubtitle}`} values={v} /> : <PassRowPreview key={`${v.disclosure}-${v.expanded}`} values={v} />,
     react: (v) => v.disclosure !== "off" ? passReact(v) : `<AppListRow title="London"${v.subtitle ? ` subtitle="${rowSubtitle(v)}"` : ""}${v.subtitle && v.fullSubtitle ? " subtitleMaxLines={null}" : ""}${v.icon ? ' glyph="pin"' : ""} selected={${v.selected}}${v.selectedLabel ? ' selectedLabel="Selected"' : ""} disabled={${v.disabled}} tone="${v.tone}"${v.pressable ? " onClick={openPlace}" : ""} />`,
     flutter: (v) => v.disclosure !== "off" ? passFlutter(v) : `AstrListRow(title: 'London'${v.subtitle ? `, subtitle: '${rowSubtitle(v)}'` : ""}${v.subtitle && v.fullSubtitle ? ", subtitleMaxLines: null" : ""}${v.icon ? ", icon: TablerIcons.mapPin" : ""}, selected: ${v.selected}${v.selectedLabel ? ", selectedLabel: 'Selected'" : ""}, enabled: ${!v.disabled}, tone: ${dt(v)}${v.pressable ? ", onPressed: openPlace" : ""})`,
@@ -270,8 +381,9 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
     flutter: (v) => `AstrChoiceGroup<String>(choices: const [AstrChoice(value: 'planets', label: 'Planets'), AstrChoice(value: 'stars', label: 'Stars'), AstrChoice(value: 'clusters', label: 'Clusters')], selected: '${v.selected}', onSelected: setCategory, scroll: ${v.scroll}, tone: ${dt(v)})`,
   },
   readout: {
-    controls: [{ kind: "segment", key: "state", label: "State", options: dataStates }, { kind: "toggle", key: "grid", label: "Grid" }, { kind: "toggle", key: "meter", label: "Meter" }, { kind: "toggle", key: "detail", label: "Detail" }, { kind: "toggle", key: "badge", label: "Badge (Visibility)" }, { kind: "toggle", key: "bars", label: "Rating bars (Visibility)" }, { kind: "toggle", key: "placeholder", label: "Placeholder (--)" }], initial: { state: "data", grid: true, meter: true, detail: true, badge: false, bars: false, placeholder: false }, column: true,
+    controls: [{ kind: "segment", key: "state", label: "State", options: dataStates }, { kind: "toggle", key: "grid", label: "Grid" }, { kind: "toggle", key: "meter", label: "Meter" }, { kind: "toggle", key: "detail", label: "Detail" }, { kind: "toggle", key: "badge", label: "Badge (Visibility)" }, { kind: "toggle", key: "bars", label: "Rating bars (Visibility)" }, { kind: "toggle", key: "placeholder", label: "Placeholder (--)" }, { kind: "segment", key: "pass", label: "ISS pass", options: [{ value: "off", label: "Off" }, { value: "position", label: "Position" }, { value: "next", label: "Next pass" }, { value: "mixed", label: "Mixed" }, { value: "clipped", label: "Clipped" }, { value: "withheld", label: "Withheld" }, { value: "loading", label: "Loading" }] }, { kind: "toggle", key: "large", label: "Large text (ISS pass)" }, { kind: "toggle", key: "narrow", label: "Narrow column (ISS pass)" }], initial: { state: "data", grid: true, meter: true, detail: true, badge: false, bars: false, placeholder: false, pass: "off", large: false, narrow: false }, column: true,
     preview: (v) => {
+      if (v.pass !== "off") return <PassReadoutsPreview values={v} />;
       const visibility = Boolean(v.badge || v.bars);
       const cell = visibility
         ? <AppReadout label="Visibility" value="Rural Sky" state={v.state as ReadoutState} badge={v.badge ? "Zone 3" : undefined} bars={v.bars ? 3 : undefined} detail={v.detail ? visibilityDetail(v) : undefined} placeholder={v.placeholder ? "--" : undefined} />
@@ -279,12 +391,14 @@ export const COMPONENT_CONFIGS: Record<string, Config> = {
       return v.grid ? <AppReadoutGrid>{cell}<AppReadout label="Cloud" value="12%" state={v.state as ReadoutState} /></AppReadoutGrid> : cell;
     },
     react: (v) => {
+      if (v.pass !== "off") return passReadoutsReact(v);
       const body = v.badge || v.bars
         ? `<AppReadout label="Visibility" value="Rural Sky" state="${v.state}"${v.badge ? ' badge="Zone 3"' : ""}${v.bars ? " bars={3}" : ""}${v.detail ? ` detail="${visibilityDetail(v)}"` : ""}${v.placeholder ? ' placeholder="--"' : ""} />`
         : `<AppReadout label="Altitude" value="58°" state="${v.state}"${v.meter ? " meter={0.65}" : ""}${v.detail ? ` detail="${readoutDetail(v)}"` : ""}${v.placeholder ? ' placeholder="--"' : ""} />`;
       return `${v.grid ? "<AppReadoutGrid>" : ""}${body}${v.grid ? "</AppReadoutGrid>" : ""}`;
     },
     flutter: (v) => {
+      if (v.pass !== "off") return passReadoutsFlutter(v);
       const body = v.badge || v.bars
         ? `AstrReadout(label: 'Visibility', value: 'Rural Sky', state: AstrDataState.${v.state}${v.badge ? ", badge: 'Zone 3'" : ""}${v.bars ? ", bars: 3" : ""}${v.detail ? `, detail: '${visibilityDetail(v)}'` : ""}${v.placeholder ? ", placeholder: '--'" : ""})`
         : `AstrReadout(label: 'Altitude', value: '58°', state: AstrDataState.${v.state}${v.meter ? ", meter: 0.65" : ""}${v.detail ? `, detail: '${readoutDetail(v)}'` : ""}${v.placeholder ? ", placeholder: '--'" : ""})`;
