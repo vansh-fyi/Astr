@@ -70,6 +70,19 @@ final class FetchedPayloadKey extends Equatable {
     return FetchedPayloadKey._(kind, source, release, solution, schema);
   }
 
+  /// The key a [wire] string names, or null.
+  static FetchedPayloadKey? tryParse(String wire) {
+    final List<String> parts = wire.split('|');
+    if (parts.length != 5) return null;
+    return tryCreate(
+      kind: parts[0],
+      source: parts[1],
+      release: parts[2],
+      solution: parts[3],
+      schema: parts[4],
+    );
+  }
+
   /// `detail` or `orbit`.
   final String kind;
 
@@ -353,6 +366,49 @@ final class CatalogueOwnedCache {
   /// revoked or nothing matching is stored.
   String? readFetched(OwnershipToken ticket, FetchedPayloadKey key) =>
       _read(_fetched, ticket, key.wire)?.data;
+
+  /// The one fetched payload of [kind] from [source], with the key it was
+  /// stored under, or null when the ticket was revoked or none is stored. Both
+  /// come from the same record, for a reader that cannot know the release and
+  /// solution in advance and checks them itself.
+  ({FetchedPayloadKey key, String data})? readFetchedSlot(OwnershipToken ticket,
+      {required String kind, required String source}) {
+    if (!_store.isCurrent(ticket)) return null;
+    final _OwnerRecord record = _OwnerRecord.decode(
+        _fetched.get(CatalogueRecentsStore.payloadKeyFor(ticket)));
+    for (final _Entry entry in record.entries) {
+      if (entry.slot != '$kind|$source') continue;
+      final FetchedPayloadKey? key = FetchedPayloadKey.tryParse(entry.key);
+      if (key == null || key.slot != entry.slot) return null;
+      return (key: key, data: entry.data);
+    }
+    return null;
+  }
+
+  /// Drops the fetched payload of [kind] from [source], for one the provider
+  /// has withdrawn. False when nothing was dropped: the ticket was revoked,
+  /// none was stored or the write failed.
+  Future<bool> removeFetched(OwnershipToken ticket,
+      {required String kind, required String source}) async {
+    try {
+      return await _store.runOwned<bool>(ticket, () async {
+            final String owner = CatalogueRecentsStore.payloadKeyFor(ticket);
+            final _OwnerRecord before =
+                _OwnerRecord.decode(_fetched.get(owner));
+            final List<_Entry> entries = <_Entry>[
+              for (final _Entry entry in before.entries)
+                if (entry.slot != '$kind|$source') entry,
+            ];
+            if (entries.length == before.entries.length) return false;
+            await _fetched.put(
+                owner, _OwnerRecord(entries, before.next).encode());
+            return true;
+          }) ??
+          false;
+    } on Object {
+      return false;
+    }
+  }
 
   /// Retains a calculated payload under [ticket].
   ///

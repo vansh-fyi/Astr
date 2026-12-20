@@ -191,51 +191,87 @@ final class CatalogueIdentityNotes {
 
   /// Stores [record] as the newest write for its object.
   Future<NoteWriteOutcome> write(IdentityRecord record) =>
-      _enqueue<NoteWriteOutcome>(() async {
-        final String key = record.id.value;
-        final List<String> order = <String>[..._order]..remove(key);
-        final List<String> evicted = <String>[];
-        if (!_records.containsKey(key)) {
-          final Set<ObjectId> protect;
-          try {
-            protect = _protectedIds();
-          } on Object {
-            // Without knowing what is protected nothing may be evicted.
-            return NoteWriteOutcome.failed;
-          }
-          int count = _records.length;
-          while (count >= cap) {
-            final String? victim = _oldestUnprotected(order, protect);
-            if (victim == null) {
-              _overflows++;
-              return NoteWriteOutcome.overflow;
-            }
-            order.remove(victim);
-            evicted.add(victim);
-            count--;
-          }
+      _enqueue<NoteWriteOutcome>(() => _write(record));
+
+  /// The note that already lists [alias], or else the one [create] builds,
+  /// stored. Looking and writing share one turn of the writer, so two callers
+  /// can never bind one alias to two identities. The record is null when
+  /// nothing durable holds the alias.
+  Future<({IdentityRecord? record, NoteWriteOutcome outcome})> readOrBind({
+    required IdentityAlias alias,
+    required IdentityRecord? Function() create,
+  }) =>
+      _enqueue<({IdentityRecord? record, NoteWriteOutcome outcome})>(() async {
+        final IdentityRecord? held = readByAlias(alias);
+        if (held != null) {
+          return (record: held, outcome: NoteWriteOutcome.stored);
         }
-        order.add(key);
-        try {
-          await _box.putAll(<String, String>{
-            key: jsonEncode(record.toJson()),
-            orderKey: jsonEncode(order)
-          });
-        } on Object {
-          return NoteWriteOutcome.failed;
+        final IdentityRecord? record = create();
+        if (record == null) {
+          return (record: null, outcome: NoteWriteOutcome.failed);
         }
-        _records[key] = record;
-        for (final String victim in evicted) {
-          _records.remove(victim);
-        }
-        _order = order;
-        try {
-          await _box.deleteAll(evicted);
-        } on Object {
-          // An unlisted note is removed the next time the container opens.
-        }
-        return NoteWriteOutcome.stored;
+        final NoteWriteOutcome outcome = await _write(record);
+        return (
+          record: outcome == NoteWriteOutcome.stored ? record : null,
+          outcome: outcome
+        );
       });
+
+  /// The most recently written note that lists exactly [alias], or null.
+  IdentityRecord? readByAlias(IdentityAlias alias) {
+    for (final String key in _order.reversed) {
+      final IdentityRecord? record = _records[key];
+      if (record != null && record.aliases.contains(alias)) return record;
+    }
+    return null;
+  }
+
+  /// One write; only ever runs inside the writer.
+  Future<NoteWriteOutcome> _write(IdentityRecord record) async {
+    final String key = record.id.value;
+    final List<String> order = <String>[..._order]..remove(key);
+    final List<String> evicted = <String>[];
+    if (!_records.containsKey(key)) {
+      final Set<ObjectId> protect;
+      try {
+        protect = _protectedIds();
+      } on Object {
+        // Without knowing what is protected nothing may be evicted.
+        return NoteWriteOutcome.failed;
+      }
+      int count = _records.length;
+      while (count >= cap) {
+        final String? victim = _oldestUnprotected(order, protect);
+        if (victim == null) {
+          _overflows++;
+          return NoteWriteOutcome.overflow;
+        }
+        order.remove(victim);
+        evicted.add(victim);
+        count--;
+      }
+    }
+    order.add(key);
+    try {
+      await _box.putAll(<String, String>{
+        key: jsonEncode(record.toJson()),
+        orderKey: jsonEncode(order)
+      });
+    } on Object {
+      return NoteWriteOutcome.failed;
+    }
+    _records[key] = record;
+    for (final String victim in evicted) {
+      _records.remove(victim);
+    }
+    _order = order;
+    try {
+      await _box.deleteAll(evicted);
+    } on Object {
+      // An unlisted note is removed the next time the container opens.
+    }
+    return NoteWriteOutcome.stored;
+  }
 
   /// The validated note for [id] exactly as stored, or null.
   IdentityRecord? read(ObjectId id) => _records[id.value];

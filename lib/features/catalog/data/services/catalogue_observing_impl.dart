@@ -10,10 +10,14 @@ import '../../../astronomy/domain/services/i_observing_ephemeris.dart';
 import '../../domain/identity/capability.dart';
 import '../../domain/identity/catalog_lookup.dart';
 import '../../domain/identity/catalog_object.dart';
+import '../../domain/identity/namespaced_alias.dart';
 import '../../domain/identity/object_id.dart';
 import '../../domain/repositories/i_catalog_lookup.dart';
 import '../../domain/services/i_catalogue_observing.dart';
 import '../legacy/legacy_id_table.dart';
+import '../owned_cache/catalogue_owned_cache.dart';
+import '../owned_cache/catalogue_recents_store.dart';
+import '../repositories/orbit_solution_repository.dart';
 import 'satellite_observing.dart';
 import 'small_body_observing.dart';
 
@@ -222,4 +226,41 @@ final class CatalogueObservingImpl implements ICatalogueObserving {
           AstronomyFailure<T>(kind, recoverable: recoverable, cause: cause),
         _ => AstronomyFailure<T>(AstronomyFailureKind.calculation, recoverable: false, cause: failure),
       };
+}
+
+/// The observing service of a device: the operations of [ICatalogueObserving],
+/// and the one way to obtain the orbit solution a comet, asteroid or satellite
+/// request carries.
+final class CatalogueDeviceObserving implements ICatalogueObserving {
+  const CatalogueDeviceObserving({required ICatalogueObserving observing, required OrbitSolutionRepository orbits})
+      : _observing = observing,
+        _orbits = orbits;
+
+  final ICatalogueObserving _observing;
+  final OrbitSolutionRepository _orbits;
+
+  /// See [OrbitSolutionRepository.resolveExact].
+  Future<OrbitLookup> resolveExactProviderOrbit(NamespacedAlias alias, {bool Function()? inputsCurrent}) =>
+      _orbits.resolveExact(alias, inputsCurrent: inputsCurrent);
+
+  /// See [OrbitSolutionRepository.retain].
+  Future<RetainOutcome> retainOrbit(OwnershipToken ticket, OrbitSolutionFound found,
+          {bool Function()? inputsCurrent}) =>
+      _orbits.retain(ticket, found, inputsCurrent: inputsCurrent);
+
+  @override
+  Future<CatalogueObservation<CelestialPosition>> position(CatalogueObservationRequest request) =>
+      _observing.position(request);
+
+  @override
+  Future<CatalogueObservation<DailyAstronomyEvents>> dailyEvents(CatalogueObservationRequest request) =>
+      _observing.dailyEvents(request);
+
+  @override
+  Future<CatalogueObservation<List<GeometricPass>>> geometricPasses(CatalogueObservationRequest request) =>
+      _observing.geometricPasses(request);
+
+  @override
+  Future<CatalogueObservation<EstimatedMagnitude>> estimatedMagnitude(CatalogueObservationRequest request) =>
+      _observing.estimatedMagnitude(request);
 }

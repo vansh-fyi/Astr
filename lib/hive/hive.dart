@@ -12,6 +12,7 @@ const String _catalogueRecentsLedgerBoxName = 'catalogueRecentsLedger';
 const String _catalogueRecentPayloadBoxName = 'catalogueRecentPayloads';
 const String _catalogueIdentityNotesBoxName = 'catalogueIdentityNotes';
 const String _catalogueCalculationBoxName = 'catalogueOwnedCalculations';
+const String _orbitProviderPolicyBoxName = 'orbitProviderPolicy';
 
 Future<void> initHive() async {
   // Platform-specific initialization
@@ -32,7 +33,25 @@ Future<void> initHive() async {
   }
 
   await openCatalogueOwnedBoxes();
+  await openOrbitProviderPolicyBox();
 }
+
+/// Opens the record of orbit provider stops and request times.
+///
+/// It sits outside the Recents rules, because a provider's limits outlive the
+/// eviction of an object. Without it no CelesTrak request is made. [path] keeps
+/// it apart from the other boxes.
+Future<void> openOrbitProviderPolicyBox({String? path}) async {
+  try {
+    await Hive.openBox<String>(_orbitProviderPolicyBoxName, path: path);
+  } on Object catch (error) {
+    debugPrint('[OrbitProviders] policy record could not open: $error');
+  }
+}
+
+/// The orbit provider policy record, or null when it could not be opened.
+Box<String>? get orbitProviderPolicyBox =>
+    _optionalStringBox(_orbitProviderPolicyBoxName);
 
 /// Opens the Recents ledger, payload, identity note and calculation boxes.
 ///
