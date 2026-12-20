@@ -150,7 +150,7 @@ Startup and every screen reach the adapter through one typed interface and one p
 
 Times are shown in the observed place's time zone. Home's cards, the Atmospherics sheet, its graph and hourly rows, and the celestial sheet all format through `observerTime`. The time-zone database resolves local midnight and daylight saving shifts. Altitudes are geometric, without refraction.
 
-The site-aware position and daily event APIs use the shared observer's coordinates and a source-verified WGS84 ellipsoidal height when available. They accept verified heights from −600 m to 10,000 m. They can assume 0 m for a qualified ground site and record the assumption in the result. The weather-height and current device data do not supply a verified ellipsoidal height. The observer's coordinates, effective height and source determine whether a previous topocentric result still applies. The typed curves take the same site. Since 11-11 every Home night fact (the Conditions graph, the sky verdict, the night facts, the Prime View, the highlights and the darkness) reads one typed night and typed curves on this site, keyed by the coordinates, the time zone and the effective height and source. The Objects screens read the same typed night, curves and daily events on this site (since 11-12).
+The site-aware position and daily event APIs use the shared observer's coordinates and a source-verified WGS84 ellipsoidal height when available. They accept verified heights from −600 m to 10,000 m. They can assume 0 m for a qualified ground site and record the assumption in the result. Neither the weather height nor device data supplies a verified ellipsoidal height to these operations; only the ISS path converts the weather height, as described under satellites. The observer's coordinates, effective height and source determine whether a previous topocentric result still applies. The typed curves take the same site. Since 11-11 every Home night fact (the Conditions graph, the sky verdict, the night facts, the Prime View, the highlights and the darkness) reads one typed night and typed curves on this site, keyed by the coordinates, the time zone and the effective height and source. The Objects screens read the same typed night, curves and daily events on this site (since 11-12).
 
 </DocSection>
 
@@ -226,7 +226,22 @@ Pick a case to see what is computed for it. A value the app cannot support reads
 
 A comet or asteroid is refused, with no position and no rise or set, when any of these holds: the date is more than 365 days from the orbit's epoch or outside the limits JPL states; the condition code is above 5, or there is no code and the observations span under 30 days; the perihelion is under 0.1 au; or the path comes within 0.1 au of the Earth or 1 au of Jupiter. **Many comets read unsupported today**, because JPL states their elements at an epoch more than a year old. Of seven reference objects, four were outside their 365 days on 19 December 2026. The limit is not widened to hide that.
 
-A satellite reads **Element age limit not measured** for every request. Passes and positions stay off until precise orbits and element sets from at least three dates have been compared. A low orbit, the ISS included, also needs a verified WGS84 height, and the app has no source for one. A pass would be geometry only: it says nothing about light, darkness or visibility.
+A satellite reads **Element age limit not measured** for every request. Passes and positions stay off until precise orbits and element sets from at least three dates have been compared. A low orbit also needs a verified WGS84 height. The ISS has a source for one; no other satellite does. A pass would be geometry only: it says nothing about light, darkness or visibility.
+
+The ISS height adds two numbers:
+
+$$h = H + N$$
+
+<DocTable
+  head={["Symbol", "Meaning", "Unit"]}
+  rows={[
+    ["$h$", "the site's height above the WGS84 ellipsoid", "metres"],
+    ["$H$", "ground elevation above the EGM2008 geoid, from the weather forecast for the selected coordinates (Copernicus DEM GLO-90)", "metres"],
+    ["$N$", "height of the EGM2008 geoid above the ellipsoid, from a bundled half-degree grid", "metres"],
+  ]}
+/>
+
+The limit set before comparing was 100 m. At seven sites with independently measured heights the largest difference was 30 m. That is a check at seven places, not a bound: it does not cover an observer well above the ground, or relief of more than 100 m such as at a cliff, and the app cannot detect either. Without an elevation there is no ISS height, and sea level is never assumed. The elevation is kept with the cached weather, so it also works offline for the selected place and two recent ones.
 
 A brightness is always a labelled estimate from JPL's H and G (asteroids) or M1 and K1 (comets). Without them it is unknown, and no value is filled in. A saved comet or asteroid orbit keeps working offline inside the same limits, and shows when it was fetched ([saved orbits](/catalogue-paths#recovery)).
 
@@ -302,9 +317,9 @@ Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU 
 - **Earth rotation from 27 February 2027**: positions and events stop at the end of the qualified Earth-rotation range, as above. Extending it needs a newer Earth orientation comparison.
 - **Event callers**. Done in 11-07: one typed observing interface and one provider serve startup, Home, its sheets and the Objects screens, and the coordinate-only calls are gone. A test fails if one of them returns.
 - **Planet centres**: Mars to Pluto use their system barycentres, as above. Centres need supplementary satellite kernels.
-- **Observer height and UT1**. Qualified position, event, observing-night and curve paths use the ground-height and UTC-as-UT1 limits above. No source of verified ellipsoidal height exists yet, so a qualified ground site uses the recorded 0 m assumption, and UT1 is still approximated by UTC.
+- **Observer height and UT1**. Qualified position, event, observing-night and curve paths use the ground-height and UTC-as-UT1 limits above. No source of verified ellipsoidal height serves these paths, so a qualified ground site uses the recorded 0 m assumption, and UT1 is still approximated by UTC.
 - **Comet and asteroid coverage**: an orbit answers only within 365 days of its epoch, so many comets read unsupported. Serving them needs elements at a current epoch or a perturbed orbit, and neither is built.
-- **Satellites**: no element-age limit is measured, so nothing is computed. Low orbits also lack a verified height source.
+- **Satellites**: no element-age limit is measured, so nothing is computed. Low orbits other than the ISS also lack a verified height source.
 - **Screens** for the new families come later. No screen asks a provider for an orbit yet.
 - **Fixed objects**: no parallax or radial velocity is applied, Sirius and Procyon's orbital motion is not modelled, and the constellation directions have no recorded source. The M31, M42 and M45 centres are OpenNGC positions: one point each, not an extent.
 
