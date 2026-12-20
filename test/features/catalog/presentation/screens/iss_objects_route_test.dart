@@ -62,6 +62,7 @@ import '../../../../navigation/navigation_test.dart'
         MockTosNotifier,
         MockVisibilityNotifier,
         MockWeatherNotifier;
+import 'iss_tracking_route_cases.dart';
 
 /// The sequence has already played.
 class _IntroDone extends StartupIntroNotifier {
@@ -344,4 +345,7 @@ void main() {
       await finish(tester);
     });
   });
+
+  // Phase 17 plan 09: the tracking on the same route, over the production graph.
+  defineIssTrackingRouteTests();
 }

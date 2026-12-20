@@ -27,6 +27,7 @@ import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.da
 import 'package:astr/features/astronomy/presentation/providers/observing_ephemeris_provider.dart';
 import 'package:astr/features/catalog/data/legacy/legacy_id_table.dart';
 import 'package:astr/features/catalog/data/legacy/legacy_route_id.dart';
+import 'package:astr/features/catalog/data/repositories/catalog_repository_impl.dart' show kIssNoradNumber, kIssObjectId;
 import 'package:astr/features/catalog/data/owned_cache/catalogue_recents_store.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_object.dart';
 import 'package:astr/features/catalog/domain/entities/celestial_type.dart';
@@ -39,6 +40,7 @@ import 'package:astr/features/catalog/domain/repositories/i_catalog_repository.d
 import 'package:astr/features/catalog/presentation/providers/catalog_repository_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/catalogue_artifacts_provider.dart';
 import 'package:astr/features/catalog/presentation/providers/catalogue_recents_provider.dart';
+import 'package:astr/features/catalog/presentation/providers/iss_tracking_provider.dart';
 import 'package:astr/features/catalog/domain/entities/visibility_graph_data.dart';
 import 'package:astr/features/catalog/presentation/providers/object_detail_notifier.dart';
 import 'package:astr/features/catalog/presentation/providers/rise_set_provider.dart';
@@ -79,6 +81,14 @@ class FixedDetail extends StateNotifier<ObjectDetailState>
   int loads = 0;
   @override
   Future<void> loadObject() async => loads++;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A projection that stays pending, for a route that only needs to show it was asked for.
+class PendingIssTracking extends StateNotifier<IssTracking> implements IssTrackingController {
+  // ignore: use_super_parameters
+  PendingIssTracking() : super(const IssTracking.pending());
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -701,6 +711,38 @@ void main() {
   // Recents providers over real Hive boxes in a temporary directory; only the
   // observer, the sky maths and (where a test needs to order lookups) the
   // repository's answers are replaced.
+  group('the International Space Station', () {
+    const CelestialObject station = CelestialObject(
+      id: kIssObjectId,
+      name: 'International Space Station',
+      type: CelestialType.satellite,
+      iconPath: '',
+    );
+
+    testWidgets('leads with its tracking and NORAD metadata, and has no sky position to rise or set from',
+        (WidgetTester tester) async {
+      await pump(tester, state: const ObjectDetailState(object: station), object: station, extra: <Override>[
+        issTrackingProvider(ObjectId.parse(kIssObjectId)).overrideWith((Ref ref) => PendingIssTracking()),
+      ]);
+      await settle(tester);
+      expect(find.text('International Space Station'), findsOneWidget);
+      expect(find.text('NORAD $kIssNoradNumber'), findsOneWidget);
+      expect(find.text('Next likely visible pass'), findsOneWidget);
+      expect(find.byType(AstrEventTimes), findsNothing);
+      expect(find.byType(AstrStatus), findsNothing);
+      // The tracking comes before the identity facts.
+      expect(tester.getTopLeft(find.text('Next likely visible pass')).dy, lessThan(tester.getTopLeft(find.text('Details')).dy));
+    });
+
+    testWidgets('another object has neither the tracking nor the NORAD line', (WidgetTester tester) async {
+      await pump(tester, state: const ObjectDetailState(object: tObject));
+      await settle(tester);
+      expect(find.text('Next likely visible pass'), findsNothing);
+      expect(find.text('NORAD $kIssNoradNumber'), findsNothing);
+      expect(find.byType(AstrEventTimes), findsOneWidget);
+    });
+  });
+
   group('route visits', () {
     late Directory hiveDirectory;
     late Directory catalogueRoot;
