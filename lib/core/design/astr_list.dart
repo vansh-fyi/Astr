@@ -138,6 +138,11 @@ class AstrHourlyList extends StatelessWidget {
 /// assistive technology through Semantics, pressable or static. It adds no
 /// words of its own: [selectedLabel], null by default, shows a pill only when
 /// a screen gives one.
+///
+/// A non-null [expanded] makes the row a disclosure: it reports the expanded
+/// state to assistive technology, draws its own chevron (down when closed, up
+/// when open) and shows the whole [title] and [subtitle], whatever
+/// [subtitleMaxLines] says. [AstrDisclosureRow] composes it with the details.
 class AstrListRow extends StatelessWidget {
   const AstrListRow({
     super.key,
@@ -155,7 +160,12 @@ class AstrListRow extends StatelessWidget {
     this.onLongPress,
     this.enabled = true,
     this.semanticLabel,
-  });
+    this.expanded,
+    this.spokenSubtitle,
+  })  : assert(expanded == null || onPressed != null,
+            'a disclosure row is pressable'),
+        assert(expanded == null || trailingIcon == null,
+            'a disclosure row draws its own chevron');
 
   final String title;
 
@@ -195,8 +205,22 @@ class AstrListRow extends StatelessWidget {
   /// Accessible name. Leave null when the row's own text names it.
   final String? semanticLabel;
 
+  /// Whether the details this row discloses are shown. Null (the default): the
+  /// row discloses nothing.
+  final bool? expanded;
+
+  /// Heard instead of [subtitle], for units and compass points in full; null
+  /// to hear [subtitle] itself.
+  final String? spokenSubtitle;
+
   @override
   Widget build(BuildContext context) {
+    final bool disclosure = expanded != null;
+    final IconData? endIcon = !disclosure
+        ? trailingIcon
+        : expanded!
+            ? TablerIcons.chevronUp
+            : TablerIcons.chevronDown;
     final Color c = tone.color;
     final BorderRadius radius = BorderRadius.circular(AstrRadius.f13);
     final BoxDecoration glass = astrGlassSurface(
@@ -247,13 +271,14 @@ class AstrListRow extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       Text(title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          maxLines: disclosure ? null : 1,
+                          overflow: disclosure ? null : TextOverflow.ellipsis,
                           style: AstrText.heading),
                       if (subtitle != null)
                         Text(subtitle!,
-                            maxLines: subtitleMaxLines,
-                            overflow: subtitleMaxLines == null
+                            semanticsLabel: spokenSubtitle,
+                            maxLines: disclosure ? null : subtitleMaxLines,
+                            overflow: disclosure || subtitleMaxLines == null
                                 ? null
                                 : TextOverflow.ellipsis,
                             style: AstrText.labelSm),
@@ -275,8 +300,8 @@ class AstrListRow extends StatelessWidget {
                       ],
                     ),
                   ),
-                if (trailingIcon != null)
-                  Icon(trailingIcon,
+                if (endIcon != null)
+                  Icon(endIcon,
                       size: AstrSize.iconSmall, color: AstrRoles.muted),
               ],
             ),
@@ -293,7 +318,7 @@ class AstrListRow extends StatelessWidget {
       );
     }
 
-    return AstrPressable(
+    final Widget pressable = AstrPressable(
       onPressed: onPressed,
       onLongPress: onLongPress,
       enabled: enabled,
@@ -317,6 +342,72 @@ class AstrListRow extends StatelessWidget {
               child: cell(state, state.glowDuration)),
         ),
       ),
+    );
+    if (!disclosure) return pressable;
+    return MergeSemantics(
+        child: Semantics(expanded: expanded, child: pressable));
+  }
+}
+
+/// A list row that shows and hides its [details] in place (`.app-disclosure`),
+/// 8 apart: the [AstrListRow], the details while [expanded], then the optional
+/// [note]. The caller owns [expanded], so it can keep a row open through an
+/// update by giving the row the same key.
+///
+/// The whole row is the one control: tap, Enter or Space. It is named "Show
+/// [detailsName]" or "Hide [detailsName]", followed by its own words, and keeps
+/// the keyboard focus when it opens or closes. The details appear at once, so
+/// there is no movement to reduce.
+///
+/// [note] is the one statement about the row, usually an info [AstrPill] that
+/// says why a value reads `--:--`. It shows closed and open, under whichever
+/// comes last.
+class AstrDisclosureRow extends StatelessWidget {
+  const AstrDisclosureRow({
+    super.key,
+    required this.title,
+    required this.detailsName,
+    required this.expanded,
+    required this.onExpandedChanged,
+    required this.details,
+    this.subtitle,
+    this.spokenSubtitle,
+    this.note,
+    this.tone = AstrTone.deepSpace,
+  });
+
+  final String title;
+  final String? subtitle;
+  final String? spokenSubtitle;
+
+  /// What opens, in the accessible name, such as "pass details for Tue 22 Dec,
+  /// 19:41".
+  final String detailsName;
+  final bool expanded;
+  final ValueChanged<bool> onExpandedChanged;
+  final Widget details;
+  final Widget? note;
+  final AstrTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AstrSpace.f8,
+      children: <Widget>[
+        AstrListRow(
+          title: title,
+          subtitle: subtitle,
+          spokenSubtitle: spokenSubtitle,
+          expanded: expanded,
+          semanticLabel: '${expanded ? 'Hide' : 'Show'} $detailsName',
+          tone: tone,
+          onPressed: () => onExpandedChanged(!expanded),
+        ),
+        if (expanded) details,
+        if (note != null) Center(child: note),
+      ],
     );
   }
 }
@@ -424,6 +515,11 @@ class AstrChoiceGroup<T> extends StatelessWidget {
 /// square at the cell's top end leaves the head at its original height.
 /// The button is named [infoLabel] within the readout's merged semantics.
 /// It shows in every state except loading.
+///
+/// With [wrap] the label, value and detail take as many lines as they need in
+/// place of one or two with an ellipsis, for values that must never be cut at
+/// large text. [spokenValue] and [spokenDetail] are heard instead of the words
+/// drawn, such as "48 degrees" for "48°".
 class AstrReadout extends StatelessWidget {
   const AstrReadout({
     super.key,
@@ -438,6 +534,9 @@ class AstrReadout extends StatelessWidget {
     this.placeholder,
     this.onInfo,
     this.infoLabel,
+    this.wrap = false,
+    this.spokenValue,
+    this.spokenDetail,
   })  : assert(meter == null || (meter >= 0 && meter <= 1),
             'meter is a fraction from 0 to 1'),
         assert(onInfo == null || infoLabel != null,
@@ -474,6 +573,15 @@ class AstrReadout extends StatelessWidget {
   /// [onInfo].
   final String? infoLabel;
 
+  /// Show every line of the label, value and detail.
+  final bool wrap;
+
+  /// Heard instead of what the value slot draws.
+  final String? spokenValue;
+
+  /// Heard instead of [detail].
+  final String? spokenDetail;
+
   @override
   Widget build(BuildContext context) {
     final bool loading = state == AstrDataState.loading;
@@ -502,8 +610,8 @@ class AstrReadout extends StatelessWidget {
               children: <Widget>[
                 Expanded(
                     child: Text(label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: wrap ? null : 1,
+                        overflow: wrap ? null : TextOverflow.ellipsis,
                         style: AstrText.labelSm)),
                 if (info)
                   const SizedBox(
@@ -520,18 +628,21 @@ class AstrReadout extends StatelessWidget {
               const Align(alignment: Alignment.centerLeft, child: AstrSpinner())
             else if (unavailable)
               Text(placeholder ?? 'Unavailable',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  semanticsLabel: spokenValue,
+                  maxLines: wrap ? null : 1,
+                  overflow: wrap ? null : TextOverflow.ellipsis,
                   style: AstrText.title)
             else if (value != null)
               Text(value!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  semanticsLabel: spokenValue,
+                  maxLines: wrap ? null : 1,
+                  overflow: wrap ? null : TextOverflow.ellipsis,
                   style: AstrText.title),
             if (note != null)
               Text(note,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                  semanticsLabel: spokenDetail,
+                  maxLines: wrap ? null : 2,
+                  overflow: wrap ? null : TextOverflow.ellipsis,
                   style: AstrText.labelSm),
             if (bars != null && !loading && !unavailable)
               AstrRatingBars(lit: bars!)

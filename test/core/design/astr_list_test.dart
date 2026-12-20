@@ -17,6 +17,7 @@ import 'package:astr/core/design/astr_time.dart';
 import 'package:astr/core/design/astr_widgets.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:tabler_icons_plus/tabler_icons_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -569,6 +570,203 @@ void main() {
       expect(full, greaterThan(clamped),
           reason: 'the unclamped subtitle needs more than two lines');
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('AstrDisclosureRow', () {
+    // Made-up values, as on the List row page: no orbit or prediction.
+    const String when = 'Tue 22 Dec, 19:41';
+    const String facts =
+        'Maximum altitude 48° · SW to NE · Forecast cloud cover 20%';
+    const String heard =
+        'Maximum altitude 48 degrees, south-west to north-east, forecast cloud cover 20 percent';
+    const String show = 'Show pass details for Tue 22 Dec, 19:41';
+    const String hide = 'Hide pass details for Tue 22 Dec, 19:41';
+    const Widget details = AstrReadoutGrid(children: <Widget>[
+      AstrReadout(
+          label: 'Pass starts',
+          value: '19:41',
+          detail: 'SW',
+          spokenDetail: 'south-west',
+          wrap: true),
+      AstrReadout(
+          label: 'Peak',
+          value: '19:44',
+          detail: 'SE',
+          spokenDetail: 'south-east',
+          wrap: true),
+    ]);
+
+    Widget sample({Widget? note}) {
+      bool expanded = false;
+      return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setState) =>
+              SingleChildScrollView(
+                  child: AstrDisclosureRow(
+                title: when,
+                subtitle: facts,
+                spokenSubtitle: heard,
+                detailsName: 'pass details for Tue 22 Dec, 19:41',
+                expanded: expanded,
+                onExpandedChanged: (bool value) =>
+                    setState(() => expanded = value),
+                details: details,
+                note: note,
+              )));
+    }
+
+    String label(WidgetTester tester) => tester.getSemantics(_row).label;
+
+    testWidgets('opens and closes in place, and reports the expanded state',
+        (WidgetTester tester) async {
+      final SemanticsHandle handle = tester.ensureSemantics();
+      await tester.pumpWidget(_host(sample()));
+      expect(find.byType(AstrReadout), findsNothing);
+      expect(find.byIcon(TablerIcons.chevronDown), findsOneWidget);
+      expect(
+          tester.getSemantics(_row),
+          containsSemantics(
+              isButton: true,
+              hasExpandedState: true,
+              isExpanded: false,
+              hasTapAction: true));
+      expect(label(tester), startsWith(show));
+      expect(label(tester), contains(when));
+      expect(label(tester), contains(heard));
+      expect(label(tester), isNot(contains('°')));
+
+      await tester.tap(_row);
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrReadout), findsNWidgets(2));
+      expect(find.byIcon(TablerIcons.chevronUp), findsOneWidget);
+      expect(tester.getSemantics(_row),
+          containsSemantics(hasExpandedState: true, isExpanded: true));
+      expect(label(tester), startsWith(hide));
+      expect(find.bySemanticsLabel(RegExp('south-west')), findsWidgets);
+      expect(tester.getTopLeft(find.byType(AstrReadoutGrid)).dy,
+          _box(tester).bottom + AstrSpace.f8);
+
+      await tester.tap(_row);
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrReadout), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('Enter and Space toggle it and the focus stays on the row',
+        (WidgetTester tester) async {
+      tester.binding.focusManager.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(() => tester.binding.focusManager.highlightStrategy =
+          FocusHighlightStrategy.automatic);
+      await tester.pumpWidget(_host(sample()));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      bool ring() =>
+          tester.widget<AstrFocusRing>(_inside<AstrFocusRing>(_row)).visible;
+      expect(ring(), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrReadoutGrid), findsOneWidget);
+      expect(ring(), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrReadoutGrid), findsNothing);
+      expect(ring(), isTrue);
+    });
+
+    testWidgets('the details appear at once under reduced motion',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(_host(sample(), still: true));
+      final TestGesture press = await tester.startGesture(tester.getCenter(_row));
+      await tester.pump(AstrTime.f21);
+      expect(_scale(tester), 1);
+      await press.up();
+      await tester.pump();
+      expect(find.byType(AstrReadoutGrid), findsOneWidget);
+      final Rect first = tester.getRect(find.byType(AstrReadoutGrid));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byType(AstrReadoutGrid)), first);
+    });
+
+    testWidgets('at 320 wide and 200 percent text nothing is cut',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        builder: (BuildContext context, Widget? app) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: app!),
+        home: Scaffold(
+            body: sample(
+                note: const AstrPill('In progress at window start',
+                    quiet: true, info: true))),
+      ));
+      await tester.tap(_row);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      for (final String text in <String>[
+        when,
+        facts,
+        'Pass starts',
+        '19:41',
+        'SW',
+        'In progress at window start',
+      ]) {
+        // A spoken form wraps the paragraph in semantics, so take the RichText.
+        final RenderParagraph paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(
+                of: find.text(text), matching: find.byType(RichText)));
+        expect(paragraph.didExceedMaxLines, isFalse, reason: text);
+        expect(tester.getRect(find.text(text)).right, lessThanOrEqualTo(320),
+            reason: text);
+      }
+      expect(tester.widget<Text>(find.text(when)).maxLines, isNull);
+      expect(tester.widget<Text>(find.text(facts)).maxLines, isNull);
+      expect(_box(tester).height, greaterThanOrEqualTo(AstrSize.touchTarget));
+    });
+
+    testWidgets('the note shows closed and open, under whichever comes last',
+        (WidgetTester tester) async {
+      const AstrPill note =
+          AstrPill('In progress at window start', quiet: true, info: true);
+      await tester.pumpWidget(_host(sample(note: note)));
+      expect(find.byWidget(note), findsOneWidget);
+      expect(tester.getTopLeft(find.byWidget(note)).dy,
+          greaterThan(_box(tester).bottom));
+      await tester.tap(_row);
+      await tester.pumpAndSettle();
+      expect(find.byWidget(note), findsOneWidget);
+      expect(tester.getTopLeft(find.byWidget(note)).dy,
+          greaterThan(tester.getRect(find.byType(AstrReadoutGrid)).bottom));
+    });
+
+    testWidgets('a row that discloses nothing keeps its one-line title and reports no expanded state',
+        (WidgetTester tester) async {
+      final SemanticsHandle handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+          _host(AstrListRow(title: 'London', onPressed: () {})));
+      expect(tester.widget<Text>(find.text('London')).maxLines, 1);
+      expect(tester.getSemantics(_row),
+          containsSemantics(hasExpandedState: false));
+      handle.dispose();
+    });
+
+    testWidgets('a readout hears its spoken value, and wraps only when asked',
+        (WidgetTester tester) async {
+      final SemanticsHandle handle = tester.ensureSemantics();
+      await tester.pumpWidget(_host(const Column(children: <Widget>[
+        AstrReadout(
+            label: 'Maximum altitude', value: '48°', spokenValue: '48 degrees'),
+        AstrReadout(label: 'Cloud', value: '12%', wrap: true),
+      ])));
+      expect(tester.getSemantics(find.byType(AstrReadout).first).label,
+          allOf(contains('48 degrees'), isNot(contains('48°'))));
+      expect(tester.widget<Text>(find.text('48°')).maxLines, 1);
+      expect(tester.widget<Text>(find.text('12%')).maxLines, isNull);
+      expect(tester.widget<Text>(find.text('Cloud')).maxLines, isNull);
+      handle.dispose();
     });
   });
 
