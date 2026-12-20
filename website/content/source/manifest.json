@@ -128,6 +128,8 @@
     "lib/core/engine/ephemeris/small_body_propagation.dart",
     "lib/features/catalog/domain/services/i_catalogue_observing.dart",
     "lib/features/catalog/data/services/small_body_observing.dart",
-    "lib/features/catalog/data/services/satellite_observing.dart"
+    "lib/features/catalog/data/services/satellite_observing.dart",
+    "lib/features/catalog/data/services/iss_pass_visibility.dart",
+    "test/fixtures/ephemeris/iss_visibility.json"
   ]
 }

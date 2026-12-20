@@ -1,0 +1,872 @@
+{
+ "generator": "scripts/ephemeris/generate_iss_visibility_reference.py",
+ "notice": "Synthetic and published inputs. These are controls of a calculation, not observations of the sky.",
+ "policy": {
+  "minimumPeakAltitudeDegrees": 10.0,
+  "darkSunAltitudeDegrees": -6.0,
+  "earthRadiusKm": 6378.137,
+  "sunRadiusKm": 695700.0,
+  "sweepSeconds": 30.0,
+  "crossingPrecisionSeconds": 0.001
+ },
+ "tolerance": {
+  "syntheticSeconds": 0.05,
+  "referenceSeconds": 1.0,
+  "altitudeDegrees": 0.01,
+  "azimuthDegrees": 0.1,
+  "sunDirectionDegrees": 0.01,
+  "stationKm": 0.01
+ },
+ "cases": [
+  {
+   "key": "likely",
+   "label": "Lit and dark throughout",
+   "kind": "signals",
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:10:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:01:00.000Z",
+    "peakUtc": "2026-12-20T18:03:30.000Z",
+    "setUtc": "2026-12-20T18:06:00.000Z",
+    "peakAltitudeDegrees": 45.0
+   },
+   "station": {
+    "altitude": [
+     {
+      "peak": 45.0,
+      "at": 210.0,
+      "slope": 0.3
+     }
+    ],
+    "azimuthAtStartDegrees": 200.0,
+    "azimuthPerSecond": 0.5
+   },
+   "sunlit": [
+    {
+     "peak": 5.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "sun": [
+    {
+     "peak": -12.0,
+     "at": 0.0,
+     "slope": 0.0
+    }
+   ],
+   "expected": {
+    "class": "likely",
+    "reasons": [],
+    "intervals": [
+     {
+      "startUtc": "2026-12-20T18:01:00.000Z",
+      "startAzimuth": 230.0,
+      "peakUtc": "2026-12-20T18:03:30.000Z",
+      "peakAltitude": 45.0,
+      "peakAzimuth": 305.0,
+      "endUtc": "2026-12-20T18:06:00.000Z",
+      "endAzimuth": 20.0
+     }
+    ]
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Viewing starts",
+      "value": "18:01:00 UTC"
+     },
+     {
+      "label": "Viewing peak",
+      "value": "18:03:30 UTC"
+     },
+     {
+      "label": "Viewing ends",
+      "value": "18:06:00 UTC"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "45.0°"
+     }
+    ],
+    "note": "Likely visible · Brightness unknown"
+   }
+  },
+  {
+   "key": "orbit-evening",
+   "label": "Evening pass ending in shadow",
+   "kind": "orbit",
+   "window": {
+    "fromUtc": "2026-12-20T18:00:00.000Z",
+    "untilUtc": "2026-12-20T18:15:00.000Z"
+   },
+   "pass": {
+    "riseUtc": "2026-12-20T18:02:13.993Z",
+    "peakUtc": "2026-12-20T18:07:29.179Z",
+    "setUtc": "2026-12-20T18:12:47.579Z",
+    "peakAltitudeDegrees": 87.628433757
+   },
+   "observer": {
+    "latitude": 40.0,
+    "longitude": 0.0,
+    "heightMetres": 0.0
+   },
+   "orbit": {
+    "radiusKm": 6798.137,
+    "inclinationDegrees": 51.6,
+    "nodeDegrees": -41.7,
+    "argumentDegrees": 26.0,
+    "degreesPerSecond": 0.064583
+   },
+   "sun": {
+    "distanceKm": 147100000.0,
+    "declinationDegrees": -23.4,
+    "longitudeDegrees": -100.0,
+    "longitudeDegreesPerSecond": -0.004166667
+   },
+   "expected": {
+    "class": "likely",
+    "reasons": [],
+    "intervals": [
+     {
+      "startUtc": "2026-12-20T18:02:13.993Z",
+      "startAzimuth": 234.616829,
+      "peakUtc": "2026-12-20T18:06:41.540Z",
+      "peakAltitude": 48.874481,
+      "peakAzimuth": 236.974008,
+      "endUtc": "2026-12-20T18:06:41.540Z",
+      "endAzimuth": 236.974008
+     }
+    ]
+   },
+   "reading": {
+    "values": [
+     {
+      "label": "Viewing starts",
+      "value": "18:02:14 UTC"
+     },
+     {
+      "label": "Viewing peak",
+      "value": "18:06:42 UTC"
+     },
+     {
+      "label": "Viewing ends",
+      "value": "18:06:42 UTC"
+     },
+     {
+      "label": "Maximum altitude",
+      "value": "87.6°"
+     }
+    ],
+    "note": "Likely visible · Brightness unknown"
+   }
+  }
+ ],
+ "reference": [
+  {
+   "key": "phase16-06251-greenwich",
+   "label": "Vallado 06251 at Greenwich, the Phase 16 passes",
+   "kind": "reference",
+   "elements": {
+    "epochUtc": "2006-06-25T19:46:43.980096Z",
+    "meanMotion": 15.56387291,
+    "eccentricity": 0.0030035,
+    "inclination": 58.0579,
+    "ascendingNode": 54.0425,
+    "argumentOfPericenter": 139.1568,
+    "meanAnomaly": 221.1854,
+    "bstar": 0.00012808
+   },
+   "observer": {
+    "latitude": 51.4779,
+    "longitude": -0.0015,
+    "heightMetres": 65.8
+   },
+   "window": {
+    "fromUtc": "2006-06-25T20:00:00.000Z",
+    "untilUtc": "2006-06-26T20:00:00.000Z"
+   },
+   "samples": [
+    {
+     "utc": "2006-06-25T20:00:00.000Z",
+     "stationKm": [
+      -2980.608777,
+      -4087.14287,
+      4499.869826
+     ],
+     "sunKm": [
+      -68373244.398,
+      -121694782.609,
+      60337527.246
+     ]
+    },
+    {
+     "utc": "2006-06-26T02:00:00.000Z",
+     "stationKm": [
+      -2892.261284,
+      6008.315904,
+      1271.144793
+     ],
+     "sunKm": [
+      -121719012.764,
+      68349634.104,
+      60319573.37
+     ]
+    },
+    {
+     "utc": "2006-06-26T08:00:00.000Z",
+     "stationKm": [
+      6306.022455,
+      346.736097,
+      -2519.896668
+     ],
+     "sunKm": [
+      68326288.822,
+      121743540.311,
+      60300551.178
+     ]
+    },
+    {
+     "utc": "2006-06-26T14:00:00.000Z",
+     "stationKm": [
+      -2297.664858,
+      -3723.320129,
+      -5205.451656
+     ],
+     "sunKm": [
+      121768362.78,
+      -68303211.89,
+      60280461.102
+     ]
+    },
+    {
+     "utc": "2006-06-26T20:00:00.000Z",
+     "stationKm": [
+      579.58008,
+      3778.629569,
+      -5612.229808
+     ],
+     "sunKm": [
+      -68280406.624,
+      -121793477.709,
+      60259303.602
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "class": "notLikely",
+     "reasons": [
+      "veryLow"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "veryLow"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    }
+   ]
+  },
+  {
+   "key": "synthetic-greenwich",
+   "label": "Made-up 51.6 degree orbit at Greenwich",
+   "kind": "reference",
+   "elements": {
+    "epochUtc": "2026-12-19T00:00:00.000000Z",
+    "meanMotion": 15.5,
+    "eccentricity": 0.0005,
+    "inclination": 51.6,
+    "ascendingNode": 120.0,
+    "argumentOfPericenter": 60.0,
+    "meanAnomaly": 0.0,
+    "bstar": 0.0001
+   },
+   "observer": {
+    "latitude": 51.4779,
+    "longitude": -0.0015,
+    "heightMetres": 65.8
+   },
+   "window": {
+    "fromUtc": "2026-12-19T00:00:00.000Z",
+    "untilUtc": "2026-12-22T00:00:00.000Z"
+   },
+   "samples": [
+    {
+     "utc": "2026-12-19T00:00:00.000Z",
+     "stationKm": [
+      913.539533,
+      4902.237443,
+      4602.00623
+     ],
+     "sunKm": [
+      -135073362.0,
+      1868645.631,
+      -58471753.792
+     ]
+    },
+    {
+     "utc": "2026-12-19T18:00:00.000Z",
+     "stationKm": [
+      2587.838205,
+      3714.548472,
+      -5076.330219
+     ],
+     "sunKm": [
+      -1650505.642,
+      -135052509.033,
+      -58502440.915
+     ]
+    },
+    {
+     "utc": "2026-12-20T12:00:00.000Z",
+     "stationKm": [
+      6371.383276,
+      876.007528,
+      2186.412328
+     ],
+     "sunKm": [
+      135036232.904,
+      -1431995.18,
+      -58522937.127
+     ]
+    },
+    {
+     "utc": "2026-12-21T06:00:00.000Z",
+     "stationKm": [
+      3610.003792,
+      -5352.409988,
+      2104.837829
+     ],
+     "sunKm": [
+      1213221.938,
+      135024556.345,
+      -58533250.69
+     ]
+    },
+    {
+     "utc": "2026-12-22T00:00:00.000Z",
+     "stationKm": [
+      -1102.110869,
+      -4423.567037,
+      -5049.12309
+     ],
+     "sunKm": [
+      -135017497.969,
+      994289.86,
+      -58533391.48
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "class": "likely",
+     "reasons": [],
+     "intervals": [
+      {
+       "startUtc": "2026-12-19T04:39:38.598Z",
+       "startAzimuth": 119.972468,
+       "peakUtc": "2026-12-19T04:39:38.598Z",
+       "peakAltitude": 12.644406,
+       "peakAzimuth": 119.972468,
+       "endUtc": "2026-12-19T04:43:17.546Z",
+       "endAzimuth": 80.499238
+      }
+     ]
+    },
+    {
+     "class": "likely",
+     "reasons": [],
+     "intervals": [
+      {
+       "startUtc": "2026-12-19T06:12:34.706Z",
+       "startAzimuth": 229.473605,
+       "peakUtc": "2026-12-19T06:14:50.390Z",
+       "peakAltitude": 50.965336,
+       "peakAzimuth": 158.126767,
+       "endUtc": "2026-12-19T06:20:13.102Z",
+       "endAzimuth": 76.85101
+      }
+     ]
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "veryLow"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "veryLow"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "likely",
+     "reasons": [],
+     "intervals": [
+      {
+       "startUtc": "2026-12-20T05:26:30.916Z",
+       "startAzimuth": 154.001474,
+       "peakUtc": "2026-12-20T05:26:31.898Z",
+       "peakAltitude": 37.570328,
+       "peakAzimuth": 153.201724,
+       "endUtc": "2026-12-20T05:31:49.667Z",
+       "endAzimuth": 76.243624
+      }
+     ]
+    },
+    {
+     "class": "likely",
+     "reasons": [],
+     "intervals": [
+      {
+       "startUtc": "2026-12-20T06:59:26.340Z",
+       "startAzimuth": 261.759282,
+       "peakUtc": "2026-12-20T07:03:07.411Z",
+       "peakAltitude": 89.011797,
+       "peakAzimuth": 172.727174,
+       "endUtc": "2026-12-20T07:08:33.883Z",
+       "endAzimuth": 83.974593
+      }
+     ]
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "veryLow"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "veryLow"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "likely",
+     "reasons": [],
+     "intervals": [
+      {
+       "startUtc": "2026-12-21T04:40:18.772Z",
+       "startAzimuth": 97.498794,
+       "peakUtc": "2026-12-21T04:40:18.772Z",
+       "peakAltitude": 15.192637,
+       "peakAzimuth": 97.498794,
+       "endUtc": "2026-12-21T04:43:24.488Z",
+       "endAzimuth": 76.648966
+      }
+     ]
+    },
+    {
+     "class": "likely",
+     "reasons": [],
+     "intervals": [
+      {
+       "startUtc": "2026-12-21T06:13:13.719Z",
+       "startAzimuth": 250.04308,
+       "peakUtc": "2026-12-21T06:14:43.473Z",
+       "peakAltitude": 78.598615,
+       "peakAzimuth": 167.580408,
+       "endUtc": "2026-12-21T06:20:09.527Z",
+       "endAzimuth": 80.594999
+      }
+     ]
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "veryLow"
+     ],
+     "intervals": []
+    }
+   ]
+  },
+  {
+   "key": "synthetic-sydney",
+   "label": "Made-up 51.6 degree orbit at Sydney",
+   "kind": "reference",
+   "elements": {
+    "epochUtc": "2026-12-19T00:00:00.000000Z",
+    "meanMotion": 15.5,
+    "eccentricity": 0.0005,
+    "inclination": 51.6,
+    "ascendingNode": 250.0,
+    "argumentOfPericenter": 60.0,
+    "meanAnomaly": 0.0,
+    "bstar": 0.0001
+   },
+   "observer": {
+    "latitude": -33.8688,
+    "longitude": 151.2093,
+    "heightMetres": 22.0
+   },
+   "window": {
+    "fromUtc": "2026-12-19T00:00:00.000Z",
+    "untilUtc": "2026-12-22T00:00:00.000Z"
+   },
+   "samples": [
+    {
+     "utc": "2026-12-19T00:00:00.000Z",
+     "stationKm": [
+      -4342.543645,
+      -2451.285605,
+      4602.00623
+     ],
+     "sunKm": [
+      -135073362.0,
+      1868645.631,
+      -58471753.792
+     ]
+    },
+    {
+     "utc": "2026-12-19T18:00:00.000Z",
+     "stationKm": [
+      -4508.93955,
+      -405.266657,
+      -5076.330219
+     ],
+     "sunKm": [
+      -1650505.642,
+      -135052509.033,
+      -58502440.915
+     ]
+    },
+    {
+     "utc": "2026-12-20T12:00:00.000Z",
+     "stationKm": [
+      -4766.506925,
+      4317.675969,
+      2186.412328
+     ],
+     "sunKm": [
+      135036232.904,
+      -1431995.18,
+      -58522937.127
+     ]
+    },
+    {
+     "utc": "2026-12-21T06:00:00.000Z",
+     "stationKm": [
+      1779.71822,
+      6205.886167,
+      2104.837829
+     ],
+     "sunKm": [
+      1213221.938,
+      135024556.345,
+      -58533250.69
+     ]
+    },
+    {
+     "utc": "2026-12-22T00:00:00.000Z",
+     "stationKm": [
+      4097.072158,
+      1999.148175,
+      -5049.12309
+     ],
+     "sunKm": [
+      -135017497.969,
+      994289.86,
+      -58533391.48
+     ]
+    }
+   ],
+   "expected": [
+    {
+     "class": "notLikely",
+     "reasons": [
+      "veryLow"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "likely",
+     "reasons": [],
+     "intervals": [
+      {
+       "startUtc": "2026-12-19T14:41:37.701Z",
+       "startAzimuth": 133.381797,
+       "peakUtc": "2026-12-19T14:41:37.701Z",
+       "peakAltitude": 9.656122,
+       "peakAzimuth": 133.381797,
+       "endUtc": "2026-12-19T14:43:41.212Z",
+       "endAzimuth": 132.998348
+      }
+     ]
+    },
+    {
+     "class": "likely",
+     "reasons": [],
+     "intervals": [
+      {
+       "startUtc": "2026-12-19T16:14:30.356Z",
+       "startAzimuth": 222.174993,
+       "peakUtc": "2026-12-19T16:15:19.364Z",
+       "peakAltitude": 12.331543,
+       "peakAzimuth": 207.317316,
+       "endUtc": "2026-12-19T16:20:00.657Z",
+       "endAzimuth": 149.406252
+      }
+     ]
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "veryLow"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "veryLow"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "veryLow"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "likely",
+     "reasons": [],
+     "intervals": [
+      {
+       "startUtc": "2026-12-20T13:54:45.815Z",
+       "startAzimuth": 125.99967,
+       "peakUtc": "2026-12-20T13:54:45.815Z",
+       "peakAltitude": 1.822772,
+       "peakAzimuth": 125.99967,
+       "endUtc": "2026-12-20T13:55:14.657Z",
+       "endAzimuth": 126.908012
+      }
+     ]
+    },
+    {
+     "class": "likely",
+     "reasons": [],
+     "intervals": [
+      {
+       "startUtc": "2026-12-20T15:27:38.224Z",
+       "startAzimuth": 190.860689,
+       "peakUtc": "2026-12-20T15:27:38.224Z",
+       "peakAltitude": 16.528681,
+       "peakAzimuth": 190.860689,
+       "endUtc": "2026-12-20T15:31:45.993Z",
+       "endAzimuth": 146.095393
+      }
+     ]
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "veryLow"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "veryLow"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "veryLow"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "inEarthShadow"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "likely",
+     "reasons": [],
+     "intervals": [
+      {
+       "startUtc": "2026-12-21T14:40:42.279Z",
+       "startAzimuth": 158.801936,
+       "peakUtc": "2026-12-21T14:40:42.279Z",
+       "peakAltitude": 12.889016,
+       "peakAzimuth": 158.801936,
+       "endUtc": "2026-12-21T14:43:29.718Z",
+       "endAzimuth": 142.153495
+      }
+     ]
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "veryLow"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "veryLow"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "veryLow"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    },
+    {
+     "class": "notLikely",
+     "reasons": [
+      "skyTooBright"
+     ],
+     "intervals": []
+    }
+   ]
+  }
+ ]
+}

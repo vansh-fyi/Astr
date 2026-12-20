@@ -333,6 +333,17 @@ function observingFamilyChecks() {
   process.stdout.write(run.stdout);
 }
 
+// The ISS visibility port and its shared cases are held by their own script.
+function issVisibilityChecks() {
+  const run = spawnSync(process.execPath, [join(ROOT, "scripts/check-iss-visibility.mjs")], {
+    encoding: "utf8",
+    env: { ...process.env, NODE_NO_WARNINGS: "1" },
+    maxBuffer: 1 << 24,
+  });
+  assert(run.status === 0, `check-iss-visibility.mjs failed:\n${run.stderr}`);
+  process.stdout.write(run.stdout);
+}
+
 // The Time page is hand written and is not in the generic content list above: it needs its declared sections, one
 // code-tabs block with a second panel that quotes the tracked derivation script, and a manifest entry for that script.
 function timePageChecks() {
@@ -781,6 +792,7 @@ function staticChecks() {
   motionTokenChecks();
   timingPageChecks();
   observingFamilyChecks();
+  issVisibilityChecks();
 
   for (const name of ["introduction", "colour-stops", "opacity-ladder", "gradients", "spacing", "typography", "layout", "components", "sky-science", "zone-scale", "light-pollution", "sky-brightness", "sky-states", "weather-clouds", "aurora-chance", "planets-sky", "graphs", "offline", "catalogue-paths"]) {
     const src = readFileSync(join(ROOT, `content/${name}.mdx`), "utf8");

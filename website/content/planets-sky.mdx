@@ -226,7 +226,7 @@ Pick a case to see what is computed for it. A value the app cannot support reads
 
 A comet or asteroid is refused, with no position and no rise or set, when any of these holds: the date is more than 365 days from the orbit's epoch or outside the limits JPL states; the condition code is above 5, or there is no code and the observations span under 30 days; the perihelion is under 0.1 au; or the path comes within 0.1 au of the Earth or 1 au of Jupiter. **Many comets read unsupported today**, because JPL states their elements at an epoch more than a year old. Of seven reference objects, four were outside their 365 days on 19 December 2026. The limit is not widened to hide that.
 
-A satellite reads **Element age limit not measured** for every request. Passes and positions stay off until precise orbits and element sets from at least three dates have been compared. A low orbit also needs a verified WGS84 height. The ISS has a source for one; no other satellite does. A pass would be geometry only: it says nothing about light, darkness or visibility.
+A satellite reads **Element age limit not measured** for every request. Passes and positions stay off until precise orbits and element sets from at least three dates have been compared. A low orbit also needs a verified WGS84 height. The ISS has a source for one; no other satellite does. A geometric pass says nothing about light, darkness or visibility. For the ISS alone, that is judged separately, below.
 
 The ISS height adds two numbers:
 
@@ -245,6 +245,33 @@ The limit set before comparing was 100 m. At seven sites with independently meas
 
 A brightness is always a labelled estimate from JPL's H and G (asteroids) or M1 and K1 (comets). Without them it is unknown, and no value is filled in. A saved comet or asteroid orbit keeps working offline inside the same limits, and shows when it was fetched ([saved orbits](/catalogue-paths#recovery)).
 
+### ISS viewing intervals
+
+A pass above the horizon is not a pass you can see. The app marks an ISS pass **likely visible** when its highest point reaches 10°, and during it the station is sunlit while the Sun is at least 6° below the observer's horizon. The stretch where both hold is the viewing interval, with its own start, peak and end. It can begin or end inside the pass, for example when the station enters the Earth's shadow. It is an estimate: cloud is not an input, brightness is unknown, and nothing here promises a sighting.
+
+The station counts as sunlit while any part of the Sun's disc is clear of the Earth, so the penumbra counts as lit and only the umbra does not:
+
+$$\theta + \alpha > \beta, \qquad \alpha = \arcsin\frac{R_\odot}{d}, \qquad \beta = \arcsin\frac{R_\oplus}{r}$$
+
+<DocTable
+  head={["Symbol", "Meaning", "Unit"]}
+  rows={[
+    ["$\\theta$", "angle at the station between the Sun's centre and the Earth's centre", "degrees"],
+    ["$\\alpha$", "angular radius of the Sun from the station", "degrees"],
+    ["$\\beta$", "angular radius of the Earth from the station", "degrees"],
+    ["$d$", "distance from the station to the Sun", "km"],
+    ["$r$", "distance from the station to the Earth's centre", "km"],
+    ["$R_\\odot$", "solar radius, 695,700 km, the IAU 2015 nominal value (unverified here against the resolution)", "km"],
+    ["$R_\\oplus$", "WGS84 equatorial radius, 6,378.137 km, used as a sphere", "km"],
+  ]}
+/>
+
+The shadow model is a proposal, not a measurement. It has no flattening and no atmosphere, so near the edge of the shadow the real station can fade or turn red at other times than these. Each change of sunlight or darkness is found to 1 millisecond and judged unrounded; times are rounded only when shown. The station comes from SGP4 and the Sun from DE442s, both on Earth-fixed axes at the same instants for the same site.
+
+The cards below use made-up inputs. They show the rules and are not predictions. No app screen shows ISS passes yet, and the app as shipped still refuses them, because no element-age limit is measured.
+
+<AppIssVisibilityPlayground />
+
 ### Evidence against independent references
 
 The limits in this table were fixed before the comparisons were made. Agreement between two models says nothing about how accurate a catalogue value, an orbit or an element set is in the sky. No family here was checked against an observation.
@@ -258,6 +285,7 @@ The limits in this table were fixed before the comparisons were made. Agreement 
     ["Estimated magnitude against Horizons", "740 values", "0.1 mag", "0.002 mag", "JPL's laws are evaluated as JPL does"],
     ["SGP4 and SDP4 against the published Vallado outputs", "32 element sets", "$10^{-4}$ km", "$4.1 \\times 10^{-6}$ km", "the implementation only"],
     ["Passes against CSPICE and ERFA", "published and synthetic element sets", "1 s", "0.29 s at the peak, 0.0004 s at rise and set", "the pass search only"],
+    ["ISS viewing intervals against CSPICE and ERFA", "a published element set and a made-up ISS-like one at two sites", "1 s", "0.011 s", "the rules are applied as written, not that the station is seen"],
     ["Satellite element age against precise orbits", "none", "0.25° at every sample", "not measured", "open: no satellite tolerance is published"],
   ]}
 />
@@ -293,6 +321,7 @@ The full records are `docs/fixed-sky-qualification.md`, `docs/small-body-qualifi
 <SourceExcerpt file="lib/features/catalog/domain/services/i_catalogue_observing.dart" symbols={["CatalogueUnsupportedCause", "ICatalogueObserving"]} />
 <SourceExcerpt file="lib/features/catalog/data/services/small_body_observing.dart" symbols={["SmallBodyObserving"]} />
 <SourceExcerpt file="lib/features/catalog/data/services/satellite_observing.dart" symbols={["SatelliteObserving"]} />
+<SourceExcerpt file="lib/features/catalog/data/services/iss_pass_visibility.dart" symbols={["IssPassVisibility"]} />
 
 </DocSection>
 
@@ -329,9 +358,10 @@ Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU 
 
 Excerpts of the real files, cut out by name, copied into the site and checked against the repository on every build.
 
-<CodeTabs labels={["Ephemeris service and React", "Night window and Flutter"]} second={<><SourceExcerpt file="lib/features/astronomy/domain/logic/observing_night_logic.dart" symbols={["observingNightFromCrossings", "observingNightDates"]} /><DartExcerpt file="content/flutter/observing_family_example.dart" symbols={["ObservingReading", "readFixedSky", "readPosition", "readPasses", "readLookup", "ObservingFamilyExample"]} /></>}>
+<CodeTabs labels={["Ephemeris service and React", "Night window and Flutter"]} second={<><SourceExcerpt file="lib/features/astronomy/domain/logic/observing_night_logic.dart" symbols={["observingNightFromCrossings", "observingNightDates"]} /><DartExcerpt file="content/flutter/observing_family_example.dart" symbols={["ObservingReading", "readFixedSky", "readPosition", "readPasses", "readLookup", "ObservingFamilyExample"]} /><DartExcerpt file="content/flutter/iss_visibility_example.dart" symbols={["IssPassReading", "readIssPass", "IssPassExample"]} /></>}>
 
 <ReactExcerpt file="src/components/app/observing-family-example.tsx" symbols={["AppObservingFamilyExample", "AppObservingFamilyPlayground"]} />
+<ReactExcerpt file="src/components/app/iss-visibility-example.tsx" symbols={["AppIssPassExample", "AppIssVisibilityPlayground"]} />
 <SourceExcerpt file="lib/features/astronomy/domain/services/i_observing_ephemeris.dart" symbols={["IQualifiedObservingEphemeris", "IObservingEphemeris"]} />
 <SourceExcerpt file="lib/features/astronomy/presentation/providers/observing_ephemeris_provider.dart" symbols={["observingEphemerisProvider", "qualifiedObservingEphemerisProvider"]} />
 <SourceExcerpt file="lib/features/astronomy/data/jpl_observing_ephemeris.dart" symbols={["naifId", "_ready", "altitudeTrajectory", "fixedTrajectory", "dailyEvents", "fixedDailyEvents", "observingNightAtSite", "observingNightForSite"]} />

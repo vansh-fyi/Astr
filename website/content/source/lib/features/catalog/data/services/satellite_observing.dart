@@ -18,9 +18,34 @@ import '../../domain/services/i_catalogue_observing.dart';
 enum SatelliteOrbitClass { nearEarth, deepSpace, synchronousResonance, halfDayResonance }
 
 /// Where a satellite is from a site: geometric, no refraction or light time.
-typedef _Look = ({double altitude, double azimuth, double rangeKm});
+typedef SatelliteLook = ({double altitude, double azimuth, double rangeKm});
 
-typedef _Prepared = ({Sgp4Propagator propagator, _Look Function(DateTime) look});
+/// The checked geometry of one interval: its passes, the site, and where the
+/// satellite is at any instant inside it. Positions are in km on Earth-fixed
+/// axes (UT1 = UTC, no polar motion), the axes the look is taken in.
+final class SatelliteTrack {
+  const SatelliteTrack({
+    required this.fromUtc,
+    required this.untilUtc,
+    required this.passes,
+    required this.observerKm,
+    required this.positionKm,
+    required this.look,
+  });
+
+  final DateTime fromUtc;
+  final DateTime untilUtc;
+  final List<GeometricPass> passes;
+  final List<double> observerKm;
+  final List<double> Function(DateTime utc) positionKm;
+  final SatelliteLook Function(DateTime utc) look;
+}
+
+typedef _Geometry = ({
+  List<double> observerKm,
+  List<double> Function(DateTime) positionKm,
+  SatelliteLook Function(DateTime) look,
+});
 
 /// A request that cannot be answered, carried out of the checks.
 final class _Refused implements Exception {
@@ -96,7 +121,7 @@ final class SatelliteObserving {
   }) async {
     final DateTime at = request.instant.toUtc();
     return _answer(request, identity, () {
-      final _Look look = _prepare(request, orbit, at, at).look(at);
+      final SatelliteLook look = _prepare(request, orbit, at, at).look(at);
       return CelestialPosition(
         name: name,
         time: request.instant,
@@ -118,13 +143,37 @@ final class SatelliteObserving {
   }) async {
     final DateTime from = request.instant.toUtc();
     final DateTime? to = request.until?.toUtc();
+    return _answer(request, identity, () => _passes(_interval(request, orbit, from, to).look, from, to!));
+  }
+
+  /// [geometricPasses] with the positions behind them, for a caller that adds
+  /// to each pass. It takes the same checks and refusals.
+  Future<CatalogueObservation<SatelliteTrack>> track(
+    CatalogueObservationRequest request,
+    SatelliteOrbitInput orbit, {
+    required Provenance identity,
+  }) async {
+    final DateTime from = request.instant.toUtc();
+    final DateTime? to = request.until?.toUtc();
     return _answer(request, identity, () {
-      if (to == null || to.difference(from) > maximumSearch) {
-        throw _Refused.notComputed(AstronomyFailure<Never>(AstronomyFailureKind.invalidInput,
-            recoverable: false, cause: ArgumentError('A pass search needs an end at most ten days later')));
-      }
-      return _passes(_prepare(request, orbit, from, to).look, from, to);
+      final _Geometry geometry = _interval(request, orbit, from, to);
+      return SatelliteTrack(
+        fromUtc: from,
+        untilUtc: to!,
+        passes: _passes(geometry.look, from, to),
+        observerKm: geometry.observerKm,
+        positionKm: geometry.positionKm,
+        look: geometry.look,
+      );
     });
+  }
+
+  _Geometry _interval(CatalogueObservationRequest request, SatelliteOrbitInput orbit, DateTime from, DateTime? to) {
+    if (to == null || to.difference(from) > maximumSearch) {
+      throw _Refused.notComputed(AstronomyFailure<Never>(AstronomyFailureKind.invalidInput,
+          recoverable: false, cause: ArgumentError('A pass search needs an end at most ten days later')));
+    }
+    return _prepare(request, orbit, from, to);
   }
 
   CatalogueObservation<T> _answer<T>(
@@ -169,7 +218,7 @@ final class SatelliteObserving {
       };
 
   /// Every check for the interval from [from] to [to], cheapest first.
-  _Prepared _prepare(CatalogueObservationRequest request, SatelliteOrbitInput orbit, DateTime from, DateTime to) {
+  _Geometry _prepare(CatalogueObservationRequest request, SatelliteOrbitInput orbit, DateTime from, DateTime to) {
     const _Refused rejected = _Refused.unsupported(CatalogueUnsupportedCause.orbitSolutionRejected,
         'This element set cannot be used.', CapabilityAbsenceReason.noOrbitSolution);
     if (orbit.source != source || orbit.schemaVersion != schemaVersion || orbit.epoch.isBefore(_anyEpoch)) {
@@ -215,7 +264,7 @@ final class SatelliteObserving {
       final double minutes = end.difference(orbit.epoch).inMicroseconds / Duration.microsecondsPerMinute;
       if (propagator.meanPerigeeAltitudeKmAt(minutes) < 0) throw const Sgp4Exception(Sgp4Failure.decayed);
     }
-    return (propagator: propagator, look: _observer(propagator, orbit.epoch, site, _height(propagator, site)));
+    return _observer(propagator, orbit.epoch, site, _height(propagator, site));
   }
 
   /// The site's WGS84 height in metres. A satellite is close enough that the
@@ -238,7 +287,7 @@ final class SatelliteObserving {
 
   /// TEME to Earth fixed by Greenwich mean sidereal time with UT1 = UTC and no
   /// polar motion, then east, north and up at the WGS84 site.
-  static _Look Function(DateTime) _observer(
+  static _Geometry _observer(
     Sgp4Propagator propagator,
     DateTime epoch,
     AstronomyObserverSite site,
@@ -257,16 +306,21 @@ final class SatelliteObserving {
     final double cosLat = math.cos(lat);
     final double sinLon = math.sin(lon);
     final double cosLon = math.cos(lon);
-    return (DateTime utc) {
+    List<double> positionKm(DateTime utc) {
       final List<double> teme =
           propagator.propagate(utc.difference(epoch).inMicroseconds / Duration.microsecondsPerMinute).positionKm;
       final double angle = greenwichMeanSiderealTime1982(
           2451545 + utc.difference(_j2000).inMicroseconds / Duration.microsecondsPerDay);
       final double c = math.cos(angle);
       final double s = math.sin(angle);
-      final double x = c * teme[0] + s * teme[1] - at[0];
-      final double y = -s * teme[0] + c * teme[1] - at[1];
-      final double z = teme[2] - at[2];
+      return <double>[c * teme[0] + s * teme[1], -s * teme[0] + c * teme[1], teme[2]];
+    }
+
+    SatelliteLook look(DateTime utc) {
+      final List<double> position = positionKm(utc);
+      final double x = position[0] - at[0];
+      final double y = position[1] - at[1];
+      final double z = position[2] - at[2];
       final double east = -sinLon * x + cosLon * y;
       final double north = -sinLat * cosLon * x - sinLat * sinLon * y + cosLat * z;
       final double up = cosLat * cosLon * x + cosLat * sinLon * y + sinLat * z;
@@ -277,13 +331,15 @@ final class SatelliteObserving {
         azimuth: azimuth < 0 ? azimuth + 360 : azimuth,
         rangeKm: range,
       );
-    };
+    }
+
+    return (observerKm: at, positionKm: positionKm, look: look);
   }
 
   /// The altitude is monotonic between its turning points, so finding those
   /// first leaves at most one horizon crossing between neighbours. A pass
   /// shorter than the sweep step, or a short dip between two, is still found.
-  static List<GeometricPass> _passes(_Look Function(DateTime) look, DateTime from, DateTime to) {
+  static List<GeometricPass> _passes(SatelliteLook Function(DateTime) look, DateTime from, DateTime to) {
     final int span = to.difference(from).inMicroseconds;
     DateTime time(int offset) => from.add(Duration(microseconds: offset));
     double altitude(int offset) => look(time(offset)).altitude;
@@ -318,7 +374,7 @@ final class SatelliteObserving {
     double bestAltitude = first;
 
     void close(int? set) {
-      final _Look peak = look(time(best));
+      final SatelliteLook peak = look(time(best));
       passes.add(GeometricPass(
         riseUtc: rise == null ? null : time(rise),
         riseAzimuthDegrees: rise == null ? null : look(time(rise)).azimuth,

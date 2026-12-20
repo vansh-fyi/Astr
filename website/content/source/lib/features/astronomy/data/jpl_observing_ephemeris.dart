@@ -26,7 +26,11 @@ typedef _EventSample = ({double altitude, double residual});
 /// coordinate-only or untyped entry. Mars through Pluto refer to their
 /// approved system barycentres.
 class JplObservingEphemeris
-    implements IObservingEphemeris, IFixedSkyObservingEphemeris, IHeliocentricObservingEphemeris {
+    implements
+        IObservingEphemeris,
+        IFixedSkyObservingEphemeris,
+        IHeliocentricObservingEphemeris,
+        ISunObservingEphemeris {
   JplObservingEphemeris({
     Future<SpkType2> Function()? loadKernel,
     JplOperationCoverage coverage = const JplOperationCoverage(),
@@ -196,6 +200,35 @@ class JplObservingEphemeris
             _coverage.topocentricProvenance(site, height, targetId, record: record),
           );
         },
+      );
+
+  @override
+  Future<AstronomyOutcome<AstronomySunSighting Function(DateTime)>> sunOver({
+    required DateTime start,
+    required DateTime end,
+    required AstronomyObserverSite site,
+  }) =>
+      _withQualifiedWindow<AstronomySunSighting Function(DateTime)>(
+        site: site,
+        start: start,
+        end: end,
+        targetId: _sun,
+        compute: (SpkType2 kernel, AstronomyHeight height, JplEventWindow window) =>
+            AstronomyComputed<AstronomySunSighting Function(DateTime)>(
+          (DateTime utc) {
+            if (utc.isBefore(window.startUtc) || utc.isAfter(window.endUtc)) {
+              throw ArgumentError.value(utc, 'utc', 'Outside the interval asked for');
+            }
+            final HorizontalPosition seen =
+                _evaluateBody(_coverage.topocentricFrame(kernel, utc, site, height), _sun);
+            return (
+              altitudeDegrees: seen.altitudeDegrees,
+              azimuthDegrees: seen.azimuthDegrees,
+              rangeKm: seen.distanceKm,
+            );
+          },
+          _coverage.topocentricProvenance(site, height, _sun),
+        ),
       );
 
   /// Standard rise/set on the observer-local civil day of [instant].
