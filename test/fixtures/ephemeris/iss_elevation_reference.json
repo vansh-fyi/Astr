@@ -1,0 +1,93 @@
+{
+ "rules": "docs/iss-elevation-qualification.md",
+ "attribution": "Station coordinates: International GNSS Service (IGS) and its contributing agencies. Survey mark: NOAA National Geodetic Survey. Elevations: Open-Meteo.com, from Copernicus DEM GLO-90 (ESA). Undulations: EGM2008 (NGA), evaluated with PROJ on the 2.5 minute grid.",
+ "sourceGridSha256": "4191d471eefebf24091b56dbc604353cb3b8cf8cc70e448bb9ae56a272bef17a",
+ "budgetMetres": 100.0,
+ "gridLimitMetres": 10.0,
+ "sites": [
+  {
+   "site": "DLF100NLD",
+   "category": "flat",
+   "latitude": 51.986019444444445,
+   "longitude": 4.387458333333334,
+   "gridLatitude": 51.988,
+   "gridLongitude": 4.3789997,
+   "openMeteoElevationMetres": 2.0,
+   "referenceEllipsoidalMetres": 75.8,
+   "referenceBasis": "IGS station coordinates, ellipsoidal",
+   "projUndulationMetres": 43.737
+  },
+  {
+   "site": "LHAZ00CHN",
+   "category": "high",
+   "latitude": 29.65733137715721,
+   "longitude": 91.10403114076405,
+   "gridLatitude": 29.63093,
+   "gridLongitude": 91.04288,
+   "openMeteoElevationMetres": 3651.0,
+   "referenceEllipsoidalMetres": 3624.708,
+   "referenceBasis": "IGS station coordinates, ellipsoidal",
+   "projUndulationMetres": -34.692
+  },
+  {
+   "site": "BRUX00BEL",
+   "category": "urban",
+   "latitude": 50.79806388888889,
+   "longitude": 4.358563888888889,
+   "gridLatitude": 50.8,
+   "gridLongitude": 4.35,
+   "openMeteoElevationMetres": 103.0,
+   "referenceEllipsoidalMetres": 158.3,
+   "referenceBasis": "IGS station coordinates, ellipsoidal",
+   "projUndulationMetres": 45.455
+  },
+  {
+   "site": "LPAL00ESP",
+   "category": "steep",
+   "latitude": 28.763869444444445,
+   "longitude": -17.893830555555557,
+   "gridLatitude": 28.779797,
+   "gridLongitude": -17.89611,
+   "openMeteoElevationMetres": 2147.0,
+   "referenceEllipsoidalMetres": 2199.2,
+   "referenceBasis": "IGS station coordinates, ellipsoidal",
+   "projUndulationMetres": 43.829
+  },
+  {
+   "site": "MAS100ESP",
+   "category": "coastal",
+   "latitude": 27.7637388888889,
+   "longitude": -15.633277777777774,
+   "gridLatitude": 27.75122,
+   "gridLongitude": -15.62505,
+   "openMeteoElevationMetres": 154.0,
+   "referenceEllipsoidalMetres": 197.2,
+   "referenceBasis": "IGS station coordinates, ellipsoidal",
+   "projUndulationMetres": 43.526
+  },
+  {
+   "site": "SGOC00LKA",
+   "category": "negative ellipsoidal height",
+   "latitude": 6.892075000000001,
+   "longitude": 79.87417777777779,
+   "gridLatitude": 6.924429,
+   "gridLongitude": 79.90725,
+   "openMeteoElevationMetres": 11.0,
+   "referenceEllipsoidalMetres": -78.5,
+   "referenceBasis": "IGS station coordinates, ellipsoidal",
+   "projUndulationMetres": -97.18
+  },
+  {
+   "site": "NGS-GS0250",
+   "category": "below sea level",
+   "latitude": 36.4570111111,
+   "longitude": -116.8674111111,
+   "gridLatitude": 36.46077,
+   "gridLongitude": -116.857796,
+   "openMeteoElevationMetres": -54.0,
+   "referenceEllipsoidalMetres": -83.38,
+   "referenceBasis": "NGS datasheet: NAVD 88 -53.914 m + GEOID18 -29.466 m (NAD 83)",
+   "projUndulationMetres": -29.465
+  }
+ ]
+}

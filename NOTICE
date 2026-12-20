@@ -72,6 +72,15 @@ Weather data
   Free-service usage limits and production request volume must be respected; see
   docs/execution-readiness.md for the 2026-10-11 review.
 
+Ground elevation and geoid (ISS observer height)
+  The ground elevation in the Open-Meteo forecast response comes from the Copernicus DEM GLO-90,
+  delivered by Open-Meteo.com, which asks for attribution to the Copernicus programme and a reference to
+  Open-Meteo. https://open-meteo.com/en/docs/elevation-api and https://doi.org/10.5270/ESA-c5d3d65
+  assets/data/egm2008_undulation_30min.bin is a 0.5 degree sample of the EGM2008 geoid undulations of the
+  US National Geospatial-Intelligence Agency (public domain), taken from the 2.5 minute grid
+  us_nga_egm08_25.tif distributed with PROJ. See docs/iss-elevation-qualification.md. The wording shown
+  inside the app is still to be settled before release (SHIP-02).
+
 Air quality data
   Air quality and aerosol optical depth forecasts from the Copernicus Atmosphere Monitoring Service (CAMS)
   global product (the app pins Open-Meteo's cams_global domain), delivered by Open-Meteo.com under CC BY 4.0.
