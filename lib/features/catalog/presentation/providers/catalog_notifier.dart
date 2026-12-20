@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fpdart/src/either.dart';
+import 'package:fpdart/fpdart.dart' show Either;
 
 import '../../../../core/error/failure.dart';
 import '../../domain/entities/celestial_object.dart';
@@ -77,7 +77,7 @@ class CatalogNotifier extends StateNotifier<CatalogState> {
 
 /// Provider for catalog notifier
 final StateNotifierProvider<CatalogNotifier, CatalogState> catalogNotifierProvider =
-    StateNotifierProvider<CatalogNotifier, CatalogState>((StateNotifierProviderRef<CatalogNotifier, CatalogState> ref) {
+    StateNotifierProvider<CatalogNotifier, CatalogState>((Ref ref) {
   final ICatalogRepository repository = ref.watch(catalogRepositoryProvider);
   return CatalogNotifier(repository);
 });

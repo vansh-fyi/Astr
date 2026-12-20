@@ -65,7 +65,7 @@ final Provider<CatalogueQueryCache> catalogueQueryCacheProvider =
   final CatalogueRecentsStore? store = ref.watch(catalogueRecentsStoreProvider);
   if (store != null) {
     final StreamSubscription<ObjectId> subscription =
-        store.evictions.listen((ObjectId evicted) => cache.stripObject(evicted));
+        store.evictions.listen(cache.stripObject);
     ref.onDispose(subscription.cancel);
   }
   return cache;

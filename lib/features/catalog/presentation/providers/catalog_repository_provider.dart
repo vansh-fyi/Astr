@@ -16,7 +16,7 @@ final Provider<ExactObjectMatch? Function(String query)> exactObjectLookupProvid
 /// every case where no release is installed or it cannot be read, is answered
 /// by the bundled seed exactly as before.
 final Provider<ICatalogRepository> catalogRepositoryProvider =
-    Provider<ICatalogRepository>((ProviderRef<ICatalogRepository> ref) {
+    Provider<ICatalogRepository>((Ref ref) {
   return InstalledCatalogueRepository(
       installed: ref.watch(installedCatalogueProvider), fallback: CatalogRepositoryImpl());
 });
