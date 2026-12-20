@@ -252,7 +252,9 @@ final class OrbitSolutionRepository {
   final DateTime Function() _now;
   final Random _random;
 
-  final Map<_Target, Future<_Fetch>> _inFlight = <_Target, Future<_Fetch>>{};
+  /// Requests not yet answered, by identifier and the identity known for it,
+  /// so a caller never shares an answer that binds less than it needs.
+  final Map<(_Target, ObjectId?), Future<_Fetch>> _inFlight = <(_Target, ObjectId?), Future<_Fetch>>{};
 
   /// The identity and solution of [alias], an `sbdb` SPK ID or a `norad`
   /// catalogue number. [inputsCurrent] says whether the request that asked is
@@ -328,9 +330,8 @@ final class OrbitSolutionRepository {
       case OrbitNotFetched(:final OrbitFetchFailure failure, :final DateTime? retryAt, :final DateTime? decayedOn):
         if (ticket != null) {
           if (_withdrawn.contains(failure)) {
-            if (_isCurrent(inputsCurrent)) {
-              await _cache!.removeFetched(ticket, kind: _kind, source: target.source);
-            }
+            await _cache!.removeFetched(ticket,
+                kind: _kind, source: target.source, inputsCurrent: () => _isCurrent(inputsCurrent));
           } else {
             // Read again: an owner evicted meanwhile has nothing to offer.
             final ProviderOrbit? retained = _reopen(ticket, target);
@@ -399,12 +400,13 @@ final class OrbitSolutionRepository {
 
   /// Equal lookups share one request and one binding.
   Future<_Fetch> _fetch(_Target target, _Known? known) {
-    final Future<_Fetch>? running = _inFlight[target];
+    final (_Target, ObjectId?) key = (target, known?.id);
+    final Future<_Fetch>? running = _inFlight[key];
     if (running != null) return running;
     final Future<_Fetch> request = _fetchAndBind(target, known);
-    _inFlight[target] = request;
+    _inFlight[key] = request;
     unawaited(request.whenComplete(() {
-      _inFlight.remove(target);
+      _inFlight.remove(key);
     }));
     return request;
   }

@@ -1,6 +1,6 @@
 # Live orbit providers (Phase 16, CAT-07, D-09)
 
-Status: 2026-12-20. The clients are built and tested with fake transports. **No live SBDB or CelesTrak data request has been made from them**, and nothing in the app calls them yet: plan 16-06 wires them to the observing service and the owned cache.
+Status: 2026-12-20. The clients are built and tested with fake transports. **No live SBDB or CelesTrak data request has been made from them.** The observing service and the owned cache call them ([Runtime contracts, orbit solutions](runtime-contracts.md#orbit-solutions-phase-16-plan-06)); no screen does yet.
 
 ## Source gates
 

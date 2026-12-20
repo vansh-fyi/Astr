@@ -387,11 +387,15 @@ final class CatalogueOwnedCache {
 
   /// Drops the fetched payload of [kind] from [source], for one the provider
   /// has withdrawn. False when nothing was dropped: the ticket was revoked,
-  /// none was stored or the write failed.
+  /// [inputsCurrent] said no inside the commit, none was stored or the write
+  /// failed.
   Future<bool> removeFetched(OwnershipToken ticket,
-      {required String kind, required String source}) async {
+      {required String kind,
+      required String source,
+      bool Function()? inputsCurrent}) async {
     try {
       return await _store.runOwned<bool>(ticket, () async {
+            if (inputsCurrent != null && !inputsCurrent()) return false;
             final String owner = CatalogueRecentsStore.payloadKeyFor(ticket);
             final _OwnerRecord before =
                 _OwnerRecord.decode(_fetched.get(owner));

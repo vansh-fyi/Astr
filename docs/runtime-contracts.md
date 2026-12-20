@@ -460,7 +460,32 @@ An index entry whose pack is not installed keeps its verified identity and answe
 
 6. **Budgets (provisional, unmeasured).** Per owner, fetched and orbit payloads total at most 64 KiB and calculations 128 KiB of encoded keys and payloads together, with at most four calculation entries (least recently used dropped first) and at most 48 elapsed hours per calculated interval. An entry over a budget is quarantined from retention (`tooLarge`, `intervalTooLong`, counted), never partly written, and never changes the result the caller shows. The transient query cache holds 32 responses of at most 24 KiB and 50 candidates for five minutes. The numbers and their enforcement are specified in `docs/catalogue-spec.md`, "Owned payload and query-response budgets"; they are labelled proposals until the device runs, and a Hive box keeps dead values until it compacts, so no on-disk size is claimed.
 
-Not touched by any of the above: the bundled catalogue, installed release files, the identity notes that keep an evicted object discoverable, saved locations and saved references, weather and air-quality caches and Sky Map state. Tests: `test/features/catalog/data/owned_cache/catalogue_recents_test.dart` (groups "a late write after eviction", "memory copies follow ownership"). No production code produces a retained fetched or calculated payload yet (per-family models arrive in Phase 16, live adapters in Phase 18), so the guarded write path is proven with real Hive boxes and a real writer but is not yet fed by a screen.
+Not touched by any of the above: the bundled catalogue, installed release files, the identity notes that keep an evicted object discoverable, saved locations and saved references, weather and air-quality caches and Sky Map state. Tests: `test/features/catalog/data/owned_cache/catalogue_recents_test.dart` (groups "a late write after eviction", "memory copies follow ownership"). Since Phase 16 the orbit solution repository below is the one production writer of a retained fetched payload. No screen calls it yet, and nothing writes a retained calculation.
+
+### Orbit solutions (Phase 16, plan 06)
+
+`catalogueObservingProvider` is the device's observing service for comets, asteroids and artificial satellites. `resolveExactProviderOrbit` takes one `sbdb` SPK ID or one `norad` catalogue number and nothing else: no designation, name or search. No screen calls it yet (Phases 17 and 18).
+
+**Identity.** The installed catalogue is asked first, then this device's identity notes by the provider alias, read through the redirects. A merge answers as the survivor; a split, a retirement, a broken redirect chain and an ambiguous installed answer are returned as such and nothing is fetched. An identifier seen for the first time gets a device identity only after the provider has named that exact object, and looking for the note and writing it share one turn of the note writer. The note is the five-key record with that one alias, inside the 1,000-note cap. If it cannot be written the answer is `notKept`, never a passing identity.
+
+**A lookup is not a visit.** It writes the identity note and nothing else. A solution is retained only for one of the 40 recents: automatically when the object already was one before the request left, or by an explicit `retainOrbit` with its current token.
+
+**What is stored.** One `orbit` slot per source in the owner's record: object ID, provider identifier, fetch time, the payload as received and its SHA-256, under kind, source, provider format, solution ID and schema. A reopen checks all of them and reads the payload again with the provider parser. Anything that disagrees is not offered. A reopened solution keeps its original fetch time.
+
+**Three clocks, kept apart.** The refresh interval decides when the provider is asked again: 2 hours for GP elements (CelesTrak's update interval), 1 day for an SBDB solution (Astr's choice). The element age and the model window decide whether a solution may compute for a time, whatever its fetch date. The client's request limits decide whether a request may leave.
+
+| The provider | Answer for a recent with a retained solution |
+| --- | --- |
+| cannot be asked or gives no usable answer (offline, timeout, stop, back-off, malformed and the like) | the retained solution, with that reason as `refreshFailure` |
+| states the satellite decayed, or that it holds no current elements or record | the typed reason; the retained slot is dropped |
+
+Without a retained solution the answer is the typed reason, with the identity when it is known. The observing request then carries no orbit and answers `orbitSolutionMissing`: no position, rise or set, or pass.
+
+**Late completion.** The token is captured before the provider is asked. An eviction, a reopening, a merge or a changed request (`inputsCurrent`) before the commit's turn writes nothing, an older answer never replaces a newer one, and an owner evicted during a failed refresh offers nothing.
+
+**Limits.** Satellites compute nothing in the product until element ages are measured (`orbitAgeUnqualified`). The web has no live provider access. Pass searches run on the calling isolate, bounded to 10 days. The provider policy record (`orbitProviderPolicy` box) is outside these rules; without it CelesTrak is not asked.
+
+Evidence: `test/features/catalog/data/services/catalogue_orbit_integration_test.dart` (made-up payloads, fake transport and clock, real Hive boxes). No live request has been made. `integration_test/orbit_provider_native_smoke_test.dart` is the opt-in live check of plan 16-08 and has not run against a provider.
 
 Air quality has its own box (`airQualityCache`, one `openBox` line in `initHive`) and its own repository, but no ledger of its own: its eligible places are the selected place plus whatever the weather repository retains, so there is one owner of which places are kept. See "Air quality input (Phase 13)".
 
