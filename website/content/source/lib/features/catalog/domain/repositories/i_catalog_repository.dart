@@ -5,6 +5,10 @@ import '../../../../core/error/failure.dart';
 import '../entities/celestial_object.dart';
 import '../entities/celestial_type.dart';
 
+/// What an exact local lookup found: the route key to open, the object's name
+/// and the catalogue number that names it.
+typedef ExactObjectMatch = ({String id, String name, String designation});
+
 /// Repository interface for accessing celestial object catalog
 abstract class ICatalogRepository {
   /// Returns all celestial objects of a specific type

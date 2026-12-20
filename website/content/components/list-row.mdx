@@ -9,7 +9,7 @@ export const meta = {
 <DocSection id="implementation" title="Implementation">
 <CodeTabs labels={["React", "Flutter"]} second={<DartExcerpt file="content/flutter/astr_list.dart" symbols={["AstrListRow"]} />}>
 <ReactExcerpt file="src/components/app/app-foundations.tsx" symbols={["AppListRow"]} />
-<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-list-row", ".app-list-row[aria-pressed=\"true\"]", ".app-row-copy", ".app-row-copy > .app-label-sm", ".app-row-copy > .app-label-sm.is-full", ".app-row-end", ".app-row-mark"]} />
+<CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-list-row", ".app-list-row[aria-pressed=\"true\"]", ".app-row-copy", ".app-row-copy > .app-label-sm", ".app-row-copy > .app-label-sm.is-full", ".app-row-end", ".app-row-end > .app-glyph", ".app-row-mark"]} />
 </CodeTabs>
 The subtitle shows up to two lines by default and ends in an ellipsis; `subtitleMaxLines` changes the count, and null shows every line (a CSS role, `.app-row-copy > .app-label-sm.is-full`, lifts the clamp on the web). A row that must never be cut passes null so no sentence is cut at large text. A selected row is marked by the tone edge and the wash (brightness as well as hue, so the mark does not rest on hue alone) and is reported as selected to assistive technology: `aria-pressed` on the web and `Semantics` selected in Flutter. Words are optional through `selectedLabel`, which is empty by default, by the owner's decision of 2026-11-22: no word like Selected is drawn unless a caller passes one. Prime rule 7 (never express meaning by hue alone) asks for a word, a shape or a position beside the colour, so this is open for the owner's review. The trailing content and the optional selected pill sit together at the end and wrap onto a second line, never taking more than the golden-ratio share (0.618) of the row, so the title keeps the rest and nothing overflows at large text. A row without an action is static, with no hover glow or button semantics. An actionable row uses the pressable contract. Flutter also supports long press for location options. Put interactive trailing controls only on a static row so controls are not nested inside buttons.
 </DocSection>
@@ -26,6 +26,7 @@ The subtitle shows up to two lines by default and ends in an ellipsis; `subtitle
   ["Minimum height", "--spacing-f55", "AstrSize.touchTarget", "Objects, forecast, settings, places and sheets"],
   ["Padding / gap / radius", "f13 × f8; f13 gap and radius", "AstrSpace.f13, f8; AstrRadius.f13", "All list rows"],
   ["Type", ".app-heading, .app-label-sm", "AstrText.heading, labelSm", "Row title and subtitle"],
+  ["Trailing glyph", "--spacing-f13, muted stroke", "trailingIcon: AstrSize.iconSmall, AstrRoles.muted", "Chevron on Objects rows and on the ISS lookup row"],
   ["Subtitle lines", "--subtitle-lines (default 2); .is-full lifts the clamp", "subtitleMaxLines (default 2; null for no limit)", "Two lines everywhere, unless a row sets it to null for a sentence that must never be cut"],
   ["Selected edge", "tone border (--tone)", "tone.color", "Selected places and civil nights"],
   ["Selected wash", "tone at --mag-4", "tone.color at Mag.m4", "Selected places and civil nights"],

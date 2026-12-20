@@ -62,7 +62,7 @@ Results carry connectivity separately from completeness. The prototype states ar
   ["scope cannot be answered, no usable results", "`unavailable`"],
 ]} />
 
-**What object detail does today.** The app's detail screen reads one object through `getObjectData`, which returns an envelope with the source's provenance. The bundled seed that serves it lists 32 objects, so it is not one of the three paths above and not a catalogue. The distinctions above hold there too:
+**What object detail does today.** The app's detail screen reads one object through `getObjectData`, which returns an envelope with the source's provenance. The bundled seed that serves it lists 32 objects, so it is not one of the three paths above and not a catalogue. It also answers one object it does not list, the International Space Station, which the Objects screen opens by an [exact name](/components/text-field#objects-lookup). The distinctions above hold there too:
 
 <DocTable head={["Lookup outcome", "Envelope", "Retry"]} rows={[
   ["the object is listed", "`available`, with the source and schema version", "none needed"],

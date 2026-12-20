@@ -5,6 +5,7 @@ import '../../../../core/error/failure.dart';
 import '../../domain/entities/celestial_object.dart';
 import '../../domain/entities/celestial_type.dart';
 import '../../domain/repositories/i_catalog_repository.dart';
+import '../artifacts/catalogue_manifest.dart' show normaliseAliasKey;
 
 /// A source that could not answer a lookup, with the reason it could not.
 class CatalogSourceException implements Exception {
@@ -37,6 +38,36 @@ abstract interface class CatalogObjectSource {
   Future<CelestialObject?> find(String id);
 }
 
+/// The International Space Station (Phase 17). Its Astr ID was minted once with
+/// the ledger tool's `mint_id` and is never derived from the NORAD number
+/// (D-08). It is not yet a line of the ledger.
+const String kIssObjectId = '3HMYRPXSJMQGP';
+
+/// The NORAD catalogue number bound to [kIssObjectId].
+const String kIssNoradNumber = '25544';
+
+/// The station's display name.
+const String kIssName = 'International Space Station';
+
+/// Answered by its ID and its exact names only: no category list and not
+/// Popular.
+const CelestialObject _issObject = CelestialObject(
+  id: kIssObjectId,
+  name: kIssName,
+  type: CelestialType.satellite,
+  iconPath: 'assets/icons/placeholders/satellite.webp',
+);
+
+/// The station's exact names, as `name` keys of [normaliseAliasKey].
+const Set<String> _issNameKeys = <String>{'iss'};
+
+/// The station when [query] is one of its exact names, ignoring ASCII case and
+/// ASCII spacing; otherwise null. Nothing is searched or guessed: a part of a
+/// name, a longer text and a bare number are not names.
+ExactObjectMatch? exactIssMatch(String query) => _issNameKeys.contains(normaliseAliasKey('name', query))
+    ? (id: kIssObjectId, name: kIssName, designation: 'NORAD $kIssNoradNumber')
+    : null;
+
 /// The bundled starter set. It lists a few dozen objects, so its silence about
 /// an id says nothing about the wider catalogue.
 class _BundledSeedSource implements CatalogObjectSource {
@@ -53,6 +84,7 @@ class _BundledSeedSource implements CatalogObjectSource {
 
   @override
   Future<CelestialObject?> find(String id) async {
+    if (id == kIssObjectId) return _issObject;
     for (final CelestialObject object in CatalogRepositoryImpl._catalog) {
       if (object.id == id) return object;
     }
@@ -421,7 +453,7 @@ class CatalogRepositoryImpl implements ICatalogRepository {
   @override
   Future<Either<Failure, List<CelestialObject>>> getAllObjects() async {
     try {
-      return right(List.unmodifiable(_catalog));
+      return right(List<CelestialObject>.unmodifiable(_catalog));
     } catch (e) {
       return left(CacheFailure('Failed to load catalog: $e'));
     }

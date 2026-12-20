@@ -3,7 +3,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { CodeBlock } from "../docs/code-block";
 import { COMPONENT_CONFIGS } from "./component-playgrounds";
-import { AppButton, AppIconTile, type GlyphName } from "./app-icons";
+import { AppButton, AppIconTile, Glyph, type GlyphName } from "./app-icons";
 import { AppToggle } from "./app-toggle";
 import { AppTextField } from "./app-text-field";
 import { AppNavBar, type NavTab } from "./app-nav-bar";
@@ -11,7 +11,7 @@ import { TIME, TONE_LABEL, dartTone, type Tone } from "./tokens";
 import { AppCloudCoverGraph, AppConditionsGraph, AppGraphEmpty, AppLegend } from "./app-graphs";
 import { AppGraphFrame } from "./app-graph-chrome";
 import { AppBusyAction } from "./app-feedback";
-import { AppPill } from "./app-foundations";
+import { AppListRow, AppPill } from "./app-foundations";
 import { MOON_RISE_MINUTES } from "@/lib/viz-data";
 import { AppObjectGraph, isPlotted, objectGraphNotes, objectGraphStatuses, type ObjectGraphState } from "./app-object-graph";
 import { AppStage, AppCloudBar, type AppCloudAqi, AppConditionsCard, AppEventTimes, AppFrame, AppHeroRegion, AppHighlights, type AppHighlightItem, type AppHighlightsState, AppMoonCard, AppSkyHero, type AppHeroState, AppSkyState, AppVisibilityCard, type AppDataState, type AppTimeValue, type SkyStateKey, moonPhase } from "./app-widgets";
@@ -541,6 +541,29 @@ const cloudBarCode = (v: Values, dart: boolean): string => {
 const heroRegion = (code: string, region: unknown, dart: boolean): string =>
   region ? (dart ? `AstrHeroRegion(\n  viewportHeight: viewport, // the scrolling viewport, measured\n  child: ${code.replace(/\n/g, "\n  ")},\n)` : `<AppHeroRegion>\n  ${code}\n</AppHeroRegion>`) : code;
 
+/** The exact names Objects opens the International Space Station by, the web twin of the app's `exactIssMatch`. */
+const ISS_NAMES = ["iss"];
+
+/** ASCII case and ASCII spacing are ignored; nothing else is. */
+const exactNameKey = (query: string): string => query.replace(/[A-Z]/g, (c) => c.toLowerCase()).split(/[\t\n\v\f\r ]+/).filter(Boolean).join(" ");
+
+/** The exact local ISS lookup on Objects, composed from the Text field and the List row. Nothing is searched: a name it
+ * knows shows the object's row, which opens its page. The app also opens the page at once; this example only shows the row. */
+export function IssLookupExample({ initial = "" }: { initial?: string }) {
+  const [query, setQuery] = useState(initial);
+  const match = ISS_NAMES.includes(exactNameKey(query));
+  return (
+    <div className="flex w-full max-w-f377 flex-col gap-f8">
+      <AppTextField label="Find the ISS" glyph="search" placeholder="ISS" clearable value={query} onChange={setQuery}
+        help={!match && query.trim() !== "" ? "No exact match" : "An exact name opens its page"} />
+      {match && <AppListRow title="International Space Station" subtitle="NORAD 25544" trailing={<Glyph name="chevron-right" />} onClick={() => undefined} />}
+    </div>
+  );
+}
+
+/** The query each state of the lookup example starts with. */
+const ISS_QUERY: Record<string, string> = { empty: "", match: "ISS", "no-match": "Vega" };
+
 const CONFIGS: Record<string, Config> = {
   "icon-tile": {
     controls: [
@@ -587,11 +610,12 @@ const CONFIGS: Record<string, Config> = {
       { kind: "toggle", key: "icon", label: "Icon" },
       { kind: "toggle", key: "help", label: "Help text" },
       { kind: "toggle", key: "clearable", label: "Clear button" },
+      { kind: "segment", key: "lookup", label: "Objects ISS lookup", options: [{ value: "off", label: "Off" }, { value: "empty", label: "Empty" }, { value: "match", label: "Exact name" }, { value: "no-match", label: "No exact match" }] },
     ],
-    initial: { kind: "text", size: "md", state: "default", tone: "deep-space", icon: true, help: true, clearable: true },
-    preview: (v) => <AppTextField key={`${v.kind}-${textFieldClears(v)}`} {...textFieldProps(v)} />,
-    react: (v) => `<AppTextField${textFieldAttrs(v)} />`,
-    flutter: (v) =>
+    initial: { kind: "text", size: "md", state: "default", tone: "deep-space", icon: true, help: true, clearable: true, lookup: "off" },
+    preview: (v) => v.lookup === "off" ? <AppTextField key={`${v.kind}-${textFieldClears(v)}`} {...textFieldProps(v)} /> : <IssLookupExample key={String(v.lookup)} initial={ISS_QUERY[String(v.lookup)]} />,
+    react: (v) => v.lookup !== "off" ? `<IssLookupExample${v.lookup === "empty" ? "" : ` initial="${ISS_QUERY[String(v.lookup)]}"`} />` : `<AppTextField${textFieldAttrs(v)} />`,
+    flutter: (v) => v.lookup !== "off" ? `final ExactObjectMatch? match = ref.watch(exactObjectLookupProvider)(query);\n// The field's help line, then the row while the query is an exact name.\nhelperText: ${v.lookup === "no-match" ? "'No exact match'" : "'An exact name opens its page'"},${v.lookup === "match" ? "\nif (match != null)\n  AstrListRow(title: match.name, subtitle: match.designation, trailingIcon: TablerIcons.chevronRight, onPressed: () => open(match.id)),": ""}` :
       `AstrGlassTextField(\n  label: '${textFieldLabel(v)}',\n${textFieldClears(v) ? `  controller: TextEditingController(text: '${textFieldSample(v)}'),\n` : ""}  hintText: '${textFieldHint(v)}',\n${v.help && v.state !== "error" ? "  helperText: 'Shown under the field',\n" : ""}${v.state === "error" ? "  errorText: 'This value is not valid',\n" : ""}${v.icon && v.kind !== "multiline" ? `  icon: ${v.kind === "search" ? "TablerIcons.search" : "TablerIcons.mapPin"},\n` : ""}${v.tone !== "deep-space" ? `  tone: AstrTone.${dartTone(v.tone as Tone)},\n` : ""}${v.size === "sm" ? "  compact: true,\n" : ""}${v.kind === "multiline" ? "  maxLines: 3,\n" : ""}${v.state === "disabled" ? "  enabled: false,\n" : ""}${textFieldClears(v) ? "  clearable: true,\n  clearIcon: TablerIcons.x,\n" : ""})`,
   },
   "nav-bar": {

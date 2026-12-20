@@ -87,6 +87,7 @@
     "lib/features/catalog/presentation/providers/rise_set_provider.dart",
     "lib/features/catalog/presentation/providers/visibility_graph_notifier.dart",
     "lib/features/catalog/presentation/screens/object_detail_screen.dart",
+    "lib/features/catalog/presentation/screens/catalog_screen.dart",
     "lib/features/dashboard/presentation/widgets/moon_mini_card.dart",
     "lib/features/dashboard/presentation/widgets/visibility_mini_card.dart",
     "lib/features/dashboard/presentation/widgets/conditions_card.dart",

@@ -6,6 +6,7 @@ export const meta = {
   sections: [
     { id: "preview", title: "Preview" },
     { id: "variants", title: "Variants" },
+    { id: "objects-lookup", title: "Objects lookup" },
     { id: "implementation", title: "Implementation" },
     { id: "api", title: "API reference" },
     { id: "tokens", title: "Design tokens" },
@@ -32,6 +33,20 @@ export const meta = {
 
 </DocSection>
 
+<DocSection id="objects-lookup" title="Objects lookup" description="How the Objects screen uses the field: one exact local lookup for the International Space Station. It is not a search of the catalogue.">
+
+The field takes one exact name. `ISS` opens the International Space Station's page as soon as it is typed, and keeps a [list row](/components/list-row) under the field to open it again after coming back. The help line says beforehand that an exact name opens its page. Capital letters and spaces around the name are ignored; a longer text, a part of a name or a bare number is not a match, and the help line says `No exact match`. Nothing is searched, no service is asked and the category list stays as it was.
+
+The examples below are the empty field, an exact name and a text that is not one; they open nothing here. The [playground](#variants) has the same three states under `Objects ISS lookup`.
+
+<Gallery column>
+  <IssLookupExample />
+  <IssLookupExample initial="ISS" />
+  <IssLookupExample initial="Vega" />
+</Gallery>
+
+</DocSection>
+
 <DocSection id="implementation" title="Implementation" description="The React tab is this site's own component, the same source that draws the preview, styled by the CSS below it. The Flutter tab is the Dart a screen builds it with, from the app's tokens.">
 
 <CodeTabs labels={["React", "Flutter"]} second={<>
@@ -53,6 +68,12 @@ AstrGlassTextField(
 
 <DartExcerpt file="content/flutter/astr_glass.dart" symbols={["AstrGlassTextField", "_AstrGlassTextFieldState"]} />
 
+The Objects lookup, from the app's own screen and catalogue repository:
+
+<SourceExcerpt file="lib/features/catalog/presentation/screens/catalog_screen.dart" symbols={["_IssLookup", "_IssLookupState"]} />
+
+<SourceExcerpt file="lib/features/catalog/data/repositories/catalog_repository_impl.dart" symbols={["exactIssMatch"]} />
+
 </>}>
 <CodeBlock lang="javascript" filename="Usage" code={`<AppTextField label="Location" placeholder="Where are you observing from?" glyph="pin" />
 <AppTextField label="Email" type="email" error="This value is not valid" />
@@ -61,10 +82,12 @@ AstrGlassTextField(
 
 <ReactExcerpt file="src/components/app/app-text-field.tsx" symbols={["AppTextField", "AppTextFieldClear", "escapeClears"]} />
 
+<ReactExcerpt file="src/components/app/playground.tsx" symbols={["IssLookupExample"]} />
+
 <CssExcerpt file="src/components/app/app-ui.css" selectors={[".app-field", ".app-field-control", ".app-field.is-sm .app-field-control", ".app-field-control:focus-within", ".app-field.is-error .app-field-control", ".app-field-control > svg", ".app-field-clear", ".app-field.is-clearable input::-webkit-search-cancel-button", ".app-field-help"]} />
 </CodeTabs>
 
-<DocNote>AstrGlassTextField is used by the add and edit location screen, for its place search and manual entry. The Objects screen has no text field yet. Text takes a complete type step, including leading and tracking; the label, helper and error use AstrText roles. Compact web inputs may trigger iOS focus zoom; use the default size for mobile forms. No app screen turns clearable on yet; the docs search on this site uses the clear button.</DocNote>
+<DocNote>AstrGlassTextField is used by the add and edit location screen, for its place search and manual entry, and by the Objects screen for the exact ISS lookup above. Text takes a complete type step, including leading and tracking; the label, helper and error use AstrText roles. Compact web inputs may trigger iOS focus zoom; use the default size for mobile forms. The Objects lookup is the one app field that turns clearable on; the docs search on this site uses the clear button too.</DocNote>
 
 </DocSection>
 
@@ -225,13 +248,13 @@ AstrGlassTextField(
     "Clear tile",
     "the icon tile small (--spacing-f34), space grey (--color-space-grey-300), close glyph",
     "AstrGlassTile, AstrTileSize.sm, AstrTone.spaceGrey",
-    "AstrGlassTextField(clearable): AstrGlassTile sm in spaceGrey; no app screen sets clearable yet"
+    "AstrGlassTextField(clearable): AstrGlassTile sm in spaceGrey; the Objects ISS lookup sets clearable"
   ],
   [
     "Clear hit area",
     "--spacing-f55 through .app-hit-target, set into the control by .app-field-clear's margins so the control stays --spacing-f55",
     "AstrHitTarget, AstrSize.touchTarget",
-    "AstrGlassTextField(clearable): AstrHitTarget; no app screen sets clearable yet"
+    "AstrGlassTextField(clearable): AstrHitTarget; the Objects ISS lookup sets clearable"
   ]
 ]}
 />
