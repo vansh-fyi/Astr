@@ -79,22 +79,44 @@ enum CelestrakDataset {
       Uri.https('celestrak.org', path, <String, String>{'CATNR': number.value, 'FORMAT': 'CSV'});
 }
 
+/// What may lift a stop besides a written finding.
+enum CelestrakRecoveryPolicy {
+  /// Nothing. The app's policy.
+  investigationOnly,
+
+  /// One attempt about 24 hours after a 500 or 503 (D-04). CelesTrak's usage
+  /// policy asks for a person to look first, so only tests may choose this
+  /// (docs/orbit-provider-contracts.md).
+  @visibleForTesting
+  automatic,
+}
+
 /// Why all CelesTrak requests are stopped.
 final class CelestrakStop extends Equatable {
-  const CelestrakStop({required this.status, required this.dataset, required this.at});
+  const CelestrakStop({required this.status, required this.dataset, required this.at, this.retryFrom});
 
   /// The HTTP status, or 0 when the record of requests could not be read.
   final int status;
   final CelestrakDataset dataset;
   final DateTime at;
 
+  /// Where the wait of an automatic attempt runs from. Null when no attempt is
+  /// due: for every stop of the app's policy, for any status but 500 and 503,
+  /// and once the attempt has left.
+  final DateTime? retryFrom;
+
   /// A server under load is left alone for at least this long.
   static const Duration serverPause = Duration(minutes: 15);
 
-  DateTime get earliestRecovery => status == 500 || status == 503 || status == 0 ? at.add(serverPause) : at;
+  static bool _isServerError(int status) => status == 500 || status == 503;
+
+  DateTime get earliestRecovery => _isServerError(status) || status == 0 ? at.add(serverPause) : at;
+
+  CelestrakStop _waitingFrom(DateTime? from) =>
+      CelestrakStop(status: status, dataset: dataset, at: at, retryFrom: from);
 
   @override
-  List<Object?> get props => <Object?>[status, dataset, at];
+  List<Object?> get props => <Object?>[status, dataset, at, retryFrom];
 }
 
 /// Where the stop and the times of recent requests are kept between runs.
@@ -342,6 +364,7 @@ final class _Policy {
               status: stop['status']! as int,
               dataset: CelestrakDataset.values.byName(stop['dataset']! as String),
               at: DateTime.parse(stop['at']! as String).toUtc(),
+              retryFrom: stop['retryFrom'] == null ? null : DateTime.parse(stop['retryFrom']! as String).toUtc(),
             ),
       sent: <String, DateTime>{
         for (final MapEntry<String, Object?> e in (json['sent']! as Map<String, Object?>).entries)
@@ -367,6 +390,7 @@ final class _Policy {
                 'status': stop!.status,
                 'dataset': stop!.dataset.name,
                 'at': stop!.at.toIso8601String(),
+                if (stop!.retryFrom != null) 'retryFrom': stop!.retryFrom!.toIso8601String(),
               },
         'sent': <String, String>{
           for (final MapEntry<String, DateTime> e in sent.entries) e.key: e.value.toIso8601String(),
@@ -384,7 +408,9 @@ typedef _Answer = ({Uint8List? body, OrbitNotFetched? failure});
 /// Fetches one element set. One request is open at a time, equal requests
 /// share one answer, an object is asked for at most once per update interval,
 /// and any HTTP status but 200 stops every request until someone has looked
-/// into it. Nothing is retried.
+/// into it, or, under [CelestrakRecoveryPolicy.automatic], until a later
+/// request is allowed to try once. Nothing is retried on a timer: a request
+/// leaves only when a caller asks.
 ///
 /// The app must hold one instance per store. Its answers in memory are only
 /// for repeating inside the update interval; retention belongs to the owned
@@ -395,12 +421,17 @@ final class CelestrakOrbitClient {
     required OrbitProviderAccess access,
     required IProviderPolicyStore store,
     DateTime Function()? now,
+    CelestrakRecoveryPolicy recovery = CelestrakRecoveryPolicy.investigationOnly,
   })  : _transport = transport,
         _access = access,
         _store = store,
-        _now = now ?? DateTime.now;
+        _now = now ?? DateTime.now,
+        _recovery = recovery;
 
   static const Duration timeout = Duration(seconds: 20);
+
+  /// The wait before the automatic attempt after a server error.
+  static const Duration serverRetryWait = Duration(hours: 24);
 
   /// One record is a few hundred bytes.
   static const int maxBytes = 16 * 1024;
@@ -421,6 +452,7 @@ final class CelestrakOrbitClient {
   final OrbitProviderAccess _access;
   final IProviderPolicyStore _store;
   final DateTime Function() _now;
+  final CelestrakRecoveryPolicy _recovery;
 
   final Map<NoradCatalogNumber, Future<OrbitFetchResult>> _inFlight =
       <NoradCatalogNumber, Future<OrbitFetchResult>>{};
@@ -428,7 +460,7 @@ final class CelestrakOrbitClient {
   final Map<NoradCatalogNumber, _Memo> _entries = <NoradCatalogNumber, _Memo>{};
   Future<void> _tail = Future<void>.value();
 
-  /// Holds a stop that could not be written.
+  /// The stop set by this process, held in case it could not be written.
   CelestrakStop? _stop;
   DateTime? _offlineUntil;
   int _transportFailures = 0;
@@ -452,7 +484,7 @@ final class CelestrakOrbitClient {
 
   /// Lifts a stop once someone has found out why it happened; [investigation]
   /// says what was found. False when there is nothing to lift, no finding, or
-  /// a server error is less than 15 minutes old. Nothing calls this by itself.
+  /// a server error is less than 15 minutes old. Nothing in the app calls it.
   Future<bool> resumeAfterInvestigation(String investigation) => _serial(() async {
         final String note = investigation.trim();
         if (note.isEmpty) return false;
@@ -517,8 +549,20 @@ final class CelestrakOrbitClient {
 
   static String _key(CelestrakDataset dataset, NoradCatalogNumber number) => '${dataset.name}:${number.value}';
 
-  static OrbitNotFetched _stopped(CelestrakStop stop) =>
-      OrbitNotFetched(OrbitFetchFailure.providerStopped, httpStatus: stop.status == 0 ? null : stop.status);
+  OrbitNotFetched _stopped(CelestrakStop stop) => OrbitNotFetched(
+        OrbitFetchFailure.providerStopped,
+        httpStatus: stop.status == 0 ? null : stop.status,
+        retryAt: _recovery == CelestrakRecoveryPolicy.automatic ? stop.retryFrom?.add(serverRetryWait) : null,
+      );
+
+  /// Whether one request may now try a stopped provider.
+  bool _mayResume(CelestrakStop stop) {
+    if (_recovery != CelestrakRecoveryPolicy.automatic) return false;
+    final DateTime? from = stop.retryFrom;
+    return from != null &&
+        CelestrakStop._isServerError(stop.status) &&
+        !_now().toUtc().isBefore(from.add(serverRetryWait));
+  }
 
   static void _remember(Map<NoradCatalogNumber, _Memo> memos, NoradCatalogNumber number, OrbitFetchResult? result) {
     if (memos.length >= _memos && !memos.containsKey(number)) memos.remove(memos.keys.first);
@@ -534,12 +578,12 @@ final class CelestrakOrbitClient {
     }
     final CelestrakStop? stop = _stop ?? policy.stop;
     if (stop != null) {
-      if (policy.stop == null) {
-        // Its first write failed; without one a restart would forget it.
+      if (policy.stop != stop) {
+        // Its write failed; without one a restart would forget it.
         policy.stop = stop;
         await _trySave(policy);
       }
-      return _stopped(stop);
+      if (!_mayResume(stop)) return _stopped(stop);
     }
 
     final DateTime? sent = policy.sent[_key(CelestrakDataset.gp, number)];
@@ -582,7 +626,9 @@ final class CelestrakOrbitClient {
   }
 
   /// The one place a request leaves. Its time is stored first, so that a
-  /// request the app does not live to see answered is still counted.
+  /// request the app does not live to see answered is still counted. A stop
+  /// left in [policy] here is one [_mayResume] allowed: the request is its one
+  /// attempt.
   Future<_Answer> _send(
       _Policy policy, CelestrakDataset dataset, NoradCatalogNumber number, String userAgent) async {
     _Answer failed(OrbitFetchFailure failure, {DateTime? retryAt}) =>
@@ -591,12 +637,17 @@ final class CelestrakOrbitClient {
     final DateTime? wait = _offlineUntil;
     if (wait != null && _now().toUtc().isBefore(wait)) return failed(OrbitFetchFailure.backingOff, retryAt: wait);
     final String key = _key(dataset, number);
+    // The attempt is spent in the same write, so one whose outcome is never
+    // recorded leaves the provider stopped.
+    final CelestrakStop? held = policy.stop;
+    if (held != null) policy.stop = held._waitingFrom(null);
     policy.sent[key] = _now().toUtc();
     try {
       await _save(policy);
     } on Object {
       return failed(OrbitFetchFailure.policyStateUnavailable);
     }
+    if (held != null) _stop = policy.stop;
 
     /// For a request that got no answer at all. If this write fails the
     /// request stays counted, which only delays the next one.
@@ -617,6 +668,11 @@ final class CelestrakOrbitClient {
       response = await _transport.get(dataset.uri(number),
           userAgent: userAgent, timeout: timeout, maxBytes: maxBytes);
     } on OrbitTransportException catch (error) {
+      if (held != null) {
+        // No complete answer: the stop stands and waits again from here.
+        _stop = policy.stop = held._waitingFrom(_now().toUtc());
+        await _trySave(policy);
+      }
       switch (error.fault) {
         case OrbitTransportFault.unsupported:
           await uncount();
@@ -635,12 +691,25 @@ final class CelestrakOrbitClient {
     _transportFailures = 0;
     _offlineUntil = null;
     if (response.status != 200) {
-      final CelestrakStop stop = CelestrakStop(status: response.status, dataset: dataset, at: _now().toUtc());
+      final DateTime at = _now().toUtc();
+      final CelestrakStop stop = CelestrakStop(
+        status: response.status,
+        dataset: dataset,
+        at: at,
+        retryFrom: _recovery == CelestrakRecoveryPolicy.automatic && CelestrakStop._isServerError(response.status)
+            ? at
+            : null,
+      );
       _stop = stop;
       policy.stop = stop;
       // [_stop] holds it in memory if this write fails.
       await _trySave(policy);
       return (body: null, failure: _stopped(stop));
+    }
+    if (held != null) {
+      policy.stop = _stop = null;
+      // If this write fails the record still holds the spent stop.
+      await _trySave(policy);
     }
     return (body: response.body ?? Uint8List(0), failure: null);
   }

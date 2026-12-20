@@ -138,6 +138,26 @@ An empty answer is recognised as a header without rows, or the texts `No GP data
 
 The record (`IProviderPolicyStore`, `HiveProviderPolicyStore` for the app) holds the stop, the last finding, and catalogue numbers with the time of their last request. Each write drops the times whose interval has passed. It holds no name, element or payload. It sits outside the Recents and ownership rules, because it must survive the eviction of an object.
 
+### Recovery after a server error (D-04, test injection only)
+
+**The app does not retry.** The behaviour above is what runs on a device: `CelestrakOrbitClient` defaults to `CelestrakRecoveryPolicy.investigationOnly`, and the app's provider composition passes nothing else. `CelestrakRecoveryPolicy.automatic` is marked for tests only, so the analyzer warns if other app code chooses it. It stays that way while the permission to retry without a person looking first is open.
+
+Under the test policy:
+
+| Case | Behaviour |
+| --- | --- |
+| A 500 or 503 | Every request stops, as above. The record keeps the status, the query, the UTC time of the stop and the time the wait runs from. |
+| A request inside 24 hours | Nothing leaves. The answer states the earliest time of an attempt. |
+| The first request at or after 24 hours | One attempt leaves. It is marked spent in the same write as its request time, before it leaves. Calls queued behind it wait for its outcome. |
+| The attempt gets a complete 200 | The stop is removed and requests continue. A body that cannot be read is still `malformed`. |
+| The attempt gets a 500 or 503 | A new stop, and another 24 hours. |
+| The attempt gets another status | A new stop with no attempt due. |
+| No complete answer (offline, timeout, broken or oversized body) | The stop stands and waits 24 hours from this attempt. |
+| The attempt cannot be recorded | No request leaves (`policyStateUnavailable`). |
+| Its outcome is never recorded (the write fails, or the app ends first) | The stop on disk has no attempt due, so it stays. |
+
+There is no timer and no background request: an attempt leaves only when a caller asks for an element set. The update interval and the outage waits above still apply. A stop written under the app's policy states no wait, so neither policy gives it an attempt.
+
 ### Open points
 
 - **No route in the app calls `resumeAfterInvestigation`.** As built, one refused request on a person's device stops satellite fetching there for good. Who may lift it, and from where, is an owner decision before satellites reach a screen.

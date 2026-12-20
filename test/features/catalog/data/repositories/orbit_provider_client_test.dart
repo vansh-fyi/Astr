@@ -1165,6 +1165,238 @@ void main() {
     });
   });
 
+  // CelestrakRecoveryPolicy.automatic is chosen only here and in the
+  // integration test; the app keeps its default.
+  group('CelesTrak recovery after a server error (test policy)', () {
+    late _FakeTransport transport;
+    late _Clock clock;
+    late _MemoryStore store;
+    late CelestrakOrbitClient sut;
+
+    CelestrakOrbitClient restarted() => CelestrakOrbitClient(
+        transport: transport,
+        access: _cleared,
+        store: store,
+        now: clock.call,
+        recovery: CelestrakRecoveryPolicy.automatic);
+
+    setUp(() {
+      transport = _FakeTransport();
+      clock = _Clock();
+      store = _MemoryStore();
+      sut = restarted();
+    });
+
+    /// A 500 or 503 answer to a request made now.
+    Future<void> stopWith(int status) async {
+      transport.status(status);
+      expect(await sut.fetch(_satellite), _not(OrbitFetchFailure.providerStopped));
+    }
+
+    const Duration almost = Duration(hours: 23, minutes: 59, seconds: 59);
+    const Duration second = Duration(seconds: 1);
+
+    test('allows one attempt about 24 hours on, across restarts and concurrent calls', () async {
+      for (final int status in <int>[500, 503]) {
+        store = _MemoryStore();
+        clock.time = _start;
+        sut = restarted();
+        transport.asked.clear();
+        transport.status(status);
+        final OrbitNotFetched first = await sut.fetch(_satellite) as OrbitNotFetched;
+        expect(first.retryAt, _start.add(const Duration(hours: 24)));
+
+        clock.advance(almost);
+        for (final CelestrakOrbitClient client in <CelestrakOrbitClient>[sut, restarted()]) {
+          expect(await client.fetch(_satellite), _not(OrbitFetchFailure.providerStopped));
+          expect(await client.fetch(_second), _not(OrbitFetchFailure.providerStopped));
+        }
+        expect(transport.asked, hasLength(1), reason: 'nothing before the wait has passed');
+        CelestrakStop stop = (await sut.currentStop())!;
+        expect((stop.status, stop.dataset, stop.at, stop.retryFrom), (status, CelestrakDataset.gp, _start, _start));
+
+        clock.advance(second);
+        transport
+          ..gate = Completer<void>()
+          ..status(503);
+        final List<Future<OrbitFetchResult>> calls = <Future<OrbitFetchResult>>[
+          sut.fetch(_satellite),
+          sut.fetch(_satellite),
+          sut.fetch(_second),
+        ];
+        await pumpEventQueue();
+        transport.gate!.complete();
+        transport.gate = null;
+        for (final Future<OrbitFetchResult> call in calls) {
+          expect(await call, _not(OrbitFetchFailure.providerStopped));
+        }
+        expect(transport.asked, hasLength(2), reason: 'one attempt, however many calls');
+
+        // The new server error begins another wait.
+        final DateTime again = clock.time;
+        stop = (await restarted().currentStop())!;
+        expect((stop.status, stop.at, stop.retryFrom), (503, again, again));
+        clock.advance(almost);
+        expect(await restarted().fetch(_second), _not(OrbitFetchFailure.providerStopped));
+        expect(transport.asked, hasLength(2));
+      }
+    });
+
+    test('a 200 clears the stop, and the calls waiting behind it go on', () async {
+      await stopWith(503);
+      clock.advance(const Duration(hours: 24));
+      transport
+        ..gate = Completer<void>()
+        ..body(_csv(_gp()))
+        ..body(_csv(_gp(<String, String>{'NORAD_CAT_ID': '999999002'})));
+      final Future<OrbitFetchResult> attempt = sut.fetch(_satellite);
+      final Future<OrbitFetchResult> behind = sut.fetch(_second);
+      await pumpEventQueue();
+      expect(transport.asked, hasLength(2), reason: 'only the attempt is open');
+      transport.gate!.complete();
+
+      _elementSet(await attempt);
+      _elementSet(await behind);
+      expect(transport.mostOpen, 1);
+      expect(await restarted().currentStop(), isNull);
+      transport.gate = null;
+      expect(await restarted().fetch(_satellite), _not(OrbitFetchFailure.cadenceWait),
+          reason: 'the update interval still holds');
+      expect(transport.asked, hasLength(3));
+    });
+
+    test('an unreadable 200 stays typed and still clears the stop', () async {
+      await stopWith(503);
+      clock.advance(const Duration(hours: 24));
+      transport.body('<html>Error</html>');
+
+      expect(await sut.fetch(_satellite), _not(OrbitFetchFailure.malformed));
+      expect(await restarted().currentStop(), isNull);
+    });
+
+    test('spends the attempt before it leaves', () async {
+      await stopWith(503);
+      clock.advance(const Duration(hours: 24));
+      transport
+        ..gate = Completer<void>()
+        ..status(503);
+      final Future<OrbitFetchResult> attempt = sut.fetch(_satellite);
+      await pumpEventQueue();
+      expect(transport.asked, hasLength(2));
+
+      // As after the app died with the attempt open: no outcome was written.
+      final String spent = store.value!;
+      expect((await restarted().currentStop())!.retryFrom, isNull);
+      transport.gate!.complete();
+      await attempt;
+      store.value = spent;
+      clock.advance(const Duration(days: 30));
+      final OrbitNotFetched later = await restarted().fetch(_second) as OrbitNotFetched;
+      expect(later.failure, OrbitFetchFailure.providerStopped);
+      expect(later.retryAt, isNull);
+      expect(transport.asked, hasLength(2));
+    });
+
+    test('an attempt without a complete answer waits again', () async {
+      for (final OrbitTransportFault fault in <OrbitTransportFault>[
+        OrbitTransportFault.offline,
+        OrbitTransportFault.timeout,
+        OrbitTransportFault.interrupted,
+        OrbitTransportFault.tooLarge,
+      ]) {
+        store = _MemoryStore();
+        clock.time = _start;
+        sut = restarted();
+        transport.asked.clear();
+        await stopWith(503);
+        clock.advance(const Duration(hours: 24));
+        transport.answers.add(fault);
+        final OrbitFetchResult answer = await sut.fetch(_satellite);
+        expect(answer, isA<OrbitNotFetched>(), reason: fault.name);
+        expect((answer as OrbitNotFetched).failure, isNot(OrbitFetchFailure.providerStopped), reason: fault.name);
+        final DateTime tried = clock.time;
+
+        // Past the longest outage back-off, so only the stop holds it.
+        clock.advance(const Duration(hours: 1));
+        final CelestrakStop stop = (await restarted().currentStop())!;
+        expect((stop.status, stop.at, stop.retryFrom), (503, _start, tried), reason: fault.name);
+        expect(await sut.fetch(_second), _not(OrbitFetchFailure.providerStopped), reason: fault.name);
+        expect(await restarted().fetch(_second), _not(OrbitFetchFailure.providerStopped), reason: fault.name);
+        expect(transport.asked, hasLength(2), reason: fault.name);
+
+        clock.advance(const Duration(hours: 23));
+        transport.body(_csv(_gp()));
+        _elementSet(await restarted().fetch(_satellite));
+      }
+    });
+
+    test('sends nothing when the attempt cannot be recorded', () async {
+      await stopWith(503);
+      clock.advance(const Duration(hours: 24));
+      store.writeFails = true;
+      expect(await sut.fetch(_satellite), _not(OrbitFetchFailure.policyStateUnavailable));
+      expect(await restarted().fetch(_satellite), _not(OrbitFetchFailure.policyStateUnavailable));
+      expect(transport.asked, hasLength(1));
+
+      store.writeFails = false;
+      transport.body(_csv(_gp()));
+      _elementSet(await sut.fetch(_satellite));
+    });
+
+    test('stays stopped after a restart when the outcome cannot be recorded', () async {
+      for (final int status in <int>[200, 403, 503]) {
+        store = _MemoryStore();
+        clock.time = _start;
+        sut = restarted();
+        transport.asked.clear();
+        await stopWith(503);
+        clock.advance(const Duration(hours: 24));
+        transport.gate = Completer<void>();
+        status == 200 ? transport.body(_csv(_gp())) : transport.status(status);
+        final Future<OrbitFetchResult> attempt = sut.fetch(_satellite);
+        await pumpEventQueue();
+        store.writeFails = true;
+        transport.gate!.complete();
+        transport.gate = null;
+        await attempt;
+
+        store.writeFails = false;
+        clock.advance(const Duration(days: 30));
+        expect(await restarted().fetch(_second), _not(OrbitFetchFailure.providerStopped), reason: '$status');
+        expect(transport.asked, hasLength(2), reason: '$status');
+      }
+    });
+
+    test("the app's policy sends nothing, and a stop it made gets no attempt", () async {
+      CelestrakOrbitClient app() =>
+          CelestrakOrbitClient(transport: transport, access: _cleared, store: store, now: clock.call);
+      transport.status(503);
+      final OrbitNotFetched first = await app().fetch(_satellite) as OrbitNotFetched;
+      expect(first.retryAt, isNull);
+      final String written = store.value!;
+      expect(written, isNot(contains('retryFrom')));
+
+      clock.advance(const Duration(days: 30));
+      expect(await app().fetch(_satellite), _not(OrbitFetchFailure.providerStopped));
+      // The older record states no wait, so it is not guessed.
+      expect(await restarted().fetch(_satellite), _not(OrbitFetchFailure.providerStopped));
+      expect(transport.asked, hasLength(1));
+      expect(store.value, contains('"status":503'));
+    });
+
+    test("the app's policy ignores a wait another policy wrote", () async {
+      await stopWith(503);
+      clock.advance(const Duration(days: 30));
+
+      final OrbitNotFetched answer = await CelestrakOrbitClient(
+          transport: transport, access: _cleared, store: store, now: clock.call).fetch(_second) as OrbitNotFetched;
+
+      expect(answer.failure, OrbitFetchFailure.providerStopped);
+      expect(answer.retryAt, isNull);
+      expect(transport.asked, hasLength(1));
+    });
+  });
+
   final Directory captures = Directory('data/reference-cache/celestrak-gp');
   group('cached element sets (local only)', () {
     test('every captured row reads exactly', () {
