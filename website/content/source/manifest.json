@@ -123,6 +123,10 @@
     "lib/features/dashboard/presentation/providers/tonight_highlights_provider.dart",
     "lib/features/dashboard/presentation/widgets/highlights_feed.dart",
     "docs/data/observing-family-vectors.json",
-    "lib/core/engine/ephemeris/fixed_sky_astrometry.dart"
+    "lib/core/engine/ephemeris/fixed_sky_astrometry.dart",
+    "lib/core/engine/ephemeris/small_body_propagation.dart",
+    "lib/features/catalog/domain/services/i_catalogue_observing.dart",
+    "lib/features/catalog/data/services/small_body_observing.dart",
+    "lib/features/catalog/data/services/satellite_observing.dart"
   ]
 }

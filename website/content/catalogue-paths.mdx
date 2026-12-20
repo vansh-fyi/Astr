@@ -34,7 +34,7 @@ The launch catalogue has to be broad and cost nothing to run. So the app has no 
 
 All three return the same thing to the screen: a list of stable object identifiers, plus a state that says how complete the answer is. Local results show at once. Remote results merge in when they arrive.
 
-This page is a prototype of the logic and a record of measurements taken on a laptop. **Of the three paths, only an installable release of the local index exists in the app, and it has been built and tested on a host with a synthetic fixture release only: no real catalogue is installed, and nothing was measured on a phone.** Paths 2 and 3 are not built. The state vocabulary on object detail is described under [Identity and states](#identity), and what the person sees when the device is offline or an update fails is under [Offline and recovery states](#recovery).
+This page is a prototype of the logic and a record of measurements taken on a laptop. **Of the three paths, only an installable release of the local index exists in the app, and it has been built and tested on a host with a synthetic fixture release only: no real catalogue is installed, and nothing was measured on a phone.** Path 2 is not built. Of path 3, the app has an exact orbit lookup at JPL SBDB and CelesTrak, tested with made-up answers: no screen calls it and no live data request has been made from it. The state vocabulary on object detail is described under [Identity and states](#identity), and what the person sees when the device is offline or an update fails is under [Offline and recovery states](#recovery).
 
 </DocSection>
 
@@ -121,10 +121,11 @@ The two tables below are generated from `docs/data/catalogue-source-matrix.json`
     ["DESI Legacy Surveys DR10.1 and DR9 (`legacy-surveys`)", "DR10.1 southern sweeps plus DR9 northern footprint", "none found for the catalogue; images are CC BY 4.0", "not-established", "live-only", "live-only-uncleared", "reference", "drafted-unsent"],
     ["Pan-STARRS1 (`pan-starrs1`)", "PS1 archive", "none found: the archive page states no licence", "not-established", "live-only", "live-only-uncleared", "reference", "drafted-unsent"],
     ["SDSS public releases (`sdss`)", "none selected", "none read: described as public domain in a secondary summary only; no primary licence was read", "not-established", "live-only", "live-only-uncleared", "reference", "drafted-unsent"],
-    ["JPL Small-Body Database API and Query (`jpl-sbdb`)", "API v1.3", "none found for redistribution; the SSD FAQ asks publishers for permission and the API fair-use policy governs live calls", "not-established", "live-only", "live-only-uncleared", "reference", "drafted-unsent"],
+    ["JPL Small-Body Database API and Query (`jpl-sbdb`)", "API v1.3", "the SSD FAQ, read 2026-12-19, says no permissions are needed and the data are considered public domain; the API fair-use policy governs live calls", "not-established", "live-only", "live-only-uncleared", "reference", "drafted-unsent"],
     ["CelesTrak GP and SATCAT (`celestrak`)", "GP JSON/CSV and SATCAT", "none found for redistribution; the usage policy covers access only", "not-established", "live-only", "live-only-uncleared", "reference", "drafted-unsent"],
     ["SsODNet Quaero (IMCCE) (`quaero-ssodnet`)", "official API, no release pin", "none found for derived indexes; the official API is described as intended for developer integrations and app limits are unverified", "not-established", "live-only", "live-only-uncleared", "candidate", "drafted-unsent"],
     ["SIMBAD astronomical database (CDS, Strasbourg) (`simbad`)", "live service, no release pin", "none found for redistribution: no licence for redistributing SIMBAD data was found; the pages read ask for an acknowledgement and the app does not bundle or redistribute SIMBAD data", "credit, not-established", "live-only", "live-only-uncleared", "candidate", "drafted-unsent"],
+    ["JPL Solar System Dynamics planetary satellite pages (names and identifiers) (`jpl-ssd-satellites`)", "pages as read 2026-12-19", "the SSD FAQ says no permissions are needed and the data are considered public domain, with a citation and no implied endorsement", "credit", "core", "cleared-stated-licence", "prototype", "not-needed"],
     ["JPL planetary ephemeris kernel (DE442s) (`jpl-planetary-kernel`)", "de442s.bsp, 32,701,440 bytes (as recorded in NOTICE)", "NAIF permits redistribution of unmodified NAIF kernels (as recorded in NOTICE; rules at https://naif.jpl.nasa.gov/naif/rules.html)", "not-established", "not-used", "not-used", "reference", "not-needed"],
     ["CDS VI/49 constellation boundaries (`cds-vi49-constellations`)", "VI/49 (Delporte via Davenhall and Leggett)", "none found: the licence text was not read", "not-established", "not-used", "candidate-not-adopted", "candidate", "not-needed"],
   ]}
@@ -313,7 +314,7 @@ The raw numbers are in `docs/data/catalogue-paths-measurements.json`, copied int
 - **Cloudflare bucket gate: partial.** The owner recorded public access, 30-day usage and the budget alert. The range and cache test on a production domain and the kill-switch rehearsal were not done, so both are unproved.
 - **Source rights: gate G1 open, and no request was sent.** The nine permission requests are drafted and unsent. The matrix gates read G1 open, G2 narrowed, G3 narrowed, G4 open, G5 narrowed and G6 open; none is closed.
 - **Cost is a design-bounded exposure with a documented kill switch.** A Cloudflare budget alert is informational and is not a cap, and the kill switch limits further exposure but cannot refund charges already billed. The kill switch has not been rehearsed.
-- **Built on a host, not on a device.** Phase 15 added a release format with optional packs, a build pipeline, a local fake-bucket publish and rollback behind a rights guard, and an installer with a candidate step, a free-space check, resume, recovery and rollback. All of it is tested on a host against a synthetic fixture release. No real catalogue has been built (the pinned inputs are not staged), nothing was installed or measured on a device, nothing was published to a real bucket, and no sharded name index (path 2) or live adapter (path 3) exists. This page is the logic and the evidence for choosing the design.
+- **Built on a host, not on a device.** Phase 15 added a release format with optional packs, a build pipeline, a local fake-bucket publish and rollback behind a rights guard, and an installer with a candidate step, a free-space check, resume, recovery and rollback. All of it is tested on a host against a synthetic fixture release. No real catalogue has been built (the pinned inputs are not staged), nothing was installed or measured on a device, nothing was published to a real bucket, and no sharded name index (path 2) exists. The only live adapter (path 3) is the exact orbit lookup, which has made no live data request. This page is the logic and the evidence for choosing the design.
 
 </DocSection>
 
@@ -348,6 +349,21 @@ The release named by the envelope comes from the verified manifest.
 <SourceExcerpt file="lib/features/catalog/data/artifacts/catalogue_manifest.dart" symbols={["CatalogueManifest"]} />
 
 <SourceExcerpt file="lib/features/catalog/data/artifacts/catalogue_installer.dart" symbols={["CatalogueInstallReason", "CatalogueInstallException"]} />
+
+### Saved orbits
+
+A comet, asteroid or satellite lookup keeps the object's name and identifier on the device. Its orbit is saved only when the object is one of the 40 recently opened. Press a case:
+
+<AppObservingFamilyPlayground group="saved" />
+
+<DocTable head={["State", "What the person sees", "What happens next"]} rows={[
+  ["Saved orbit, no connection", "The position while the orbit is inside its limit, with the date it was fetched.", "The provider is asked again after 1 day (JPL) or 2 hours (CelesTrak)."],
+  ["No connection, nothing saved", "`--:--` with the reason. The name stays.", "Reconnect and look it up again."],
+  ["The catalogue states a decay date", "`--:--` with the date. The saved element set is dropped.", "Nothing to retry."],
+  ["Orbit too old, or refused", "`--:--` with the reason and the fetch date.", "A newer orbit can lift it. No limit is widened."],
+]} />
+
+These three cases run the app's own lookup over made-up provider answers. The cards, their keyboard use and their red-mode colours are the same as in [Object families](/planets-sky#families).
 
 </DocSection>
 

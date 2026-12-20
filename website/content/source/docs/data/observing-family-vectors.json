@@ -7,6 +7,36 @@
       "path": "test/fixtures/ephemeris/fixed_sky_sofa_reference.json",
       "sha256": "33f3c5db1fbebd76bf342c3e56415867c946f4533234cff04a20d13482741202",
       "rights": "Hipparcos (CDS I/239), Credit: ESA, CC BY-NC 3.0 IGO; IAU SOFA reference values"
+    },
+    {
+      "id": "phase11-position",
+      "path": "test/fixtures/ephemeris/phase11_topocentric_reference.json",
+      "sha256": "ace473dc8e270759c9d5ca4146dbd3c195337c3cd34c211c68589497d648fca1",
+      "rights": "CSPICE on unmodified NAIF kernels (Phase 11 acceptance record)"
+    },
+    {
+      "id": "small-body-conics",
+      "path": "test/fixtures/ephemeris/small_body_conics_reference.json",
+      "sha256": "3136e65615fcfad0a21944d8627b084978b51e258b5d72f97cfc3f2fabcf4b69",
+      "rights": "Synthetic orbits computed with CSPICE; NAIF rules"
+    },
+    {
+      "id": "satellite-passes",
+      "path": "test/fixtures/ephemeris/satellite_pass_reference.json",
+      "sha256": "6ceff6266a77442770e7b5468bdd3ea4c3621896246e1db83ff4af59b56e2254",
+      "rights": "Published case of Vallado, Crawford, Hujsak and Kelso, AIAA 2006-6753; CSPICE and ERFA reference"
+    },
+    {
+      "id": "natural-satellites",
+      "path": "docs/data/natural-satellite-directory.json",
+      "sha256": "c7510bca150a4daa1af4ea0f23ac2ae1b62ec3905e8ab87efe08d07f0c5dc68f",
+      "rights": "Names and identifiers: NASA/JPL Solar System Dynamics, 2026-12-19; no endorsement implied"
+    },
+    {
+      "id": "made-up",
+      "path": null,
+      "sha256": null,
+      "rights": "Written for these examples; no provider data"
     }
   ],
   "cases": [
@@ -136,6 +166,890 @@
           }
         ],
         "note": "Date not supported"
+      }
+    },
+    {
+      "key": "deep-sky",
+      "group": "fixed",
+      "label": "Deep sky",
+      "name": "Andromeda Galaxy (M31)",
+      "identifier": "Stored J2000 centre",
+      "inputs": "J2000 · no motion · 19 Dec 2026 22:00 UTC · Greenwich",
+      "operation": "fixedSky",
+      "fixture": "fixed-sky-sofa",
+      "utc": "2026-12-19T22:00:00.000Z",
+      "site": {
+        "name": "Greenwich",
+        "latitudeDegrees": 51.4779,
+        "longitudeDegrees": -0.0015,
+        "heightMetres": 46.0
+      },
+      "record": {
+        "raDegrees": 10.68,
+        "decDegrees": 41.27,
+        "epochJulianYear": 2000.0,
+        "pmRaCosDecMasPerYear": null,
+        "pmDecMasPerYear": null
+      },
+      "chain": {
+        "tdbSeconds": 850989669.1835674,
+        "celestialToTerrestrial": [
+          [
+            0.5274475353574695,
+            0.8495864292065773,
+            -0.0014130652314562064
+          ],
+          [
+            -0.8495835069448923,
+            0.5274494276013957,
+            0.002228463636230734
+          ],
+          [
+            0.002638592910816984,
+            0.000025119262318795688,
+            0.9999965185921768
+          ]
+        ],
+        "observerKm": [
+          5947352.804638984,
+          134254286.0793191,
+          58213140.816483
+        ],
+        "observerVelocityKmPerSecond": [
+          -30.47739316351441,
+          1.1714273493526037,
+          0.4416377005220971
+        ],
+        "sunKm": [
+          -115810.64403932363,
+          -679245.7004650271,
+          -280721.48940176395
+        ],
+        "sunVelocityKmPerSecond": [
+          0.009822862619974577,
+          0.005208611867265026,
+          0.002024725629008522
+        ]
+      },
+      "computed": {
+        "altitudeDegrees": 56.44694270550171,
+        "azimuthDegrees": 271.5985141145262
+      },
+      "reference": {
+        "source": "IAU SOFA 2023-10-11",
+        "agreement": "model",
+        "altitudeDegrees": 56.44694380526684,
+        "azimuthDegrees": 271.5985133247331,
+        "limitArcseconds": 0.1
+      },
+      "reading": {
+        "values": [
+          {
+            "label": "ALTITUDE",
+            "value": "56.45°"
+          },
+          {
+            "label": "AZIMUTH",
+            "value": "271.60°"
+          }
+        ],
+        "note": null
+      }
+    },
+    {
+      "key": "moon",
+      "group": "planets",
+      "label": "Moon",
+      "name": "Moon",
+      "identifier": "NAIF 301",
+      "inputs": "DE442s · 15 Jul 2026 12:00 UTC · Greenwich",
+      "operation": "body",
+      "fixture": "phase11-position",
+      "utc": "2026-07-15T12:00:00.000Z",
+      "site": {
+        "name": "Greenwich",
+        "latitudeDegrees": 51.4779,
+        "longitudeDegrees": -0.0015,
+        "heightMetres": 46.0
+      },
+      "observerToBodyKm": [
+        -221525.12595425546,
+        254270.3530421853,
+        120250.2112660557
+      ],
+      "chain": {
+        "tdbSeconds": 837388869.1837181,
+        "celestialToTerrestrial": [
+          [
+            -0.3909694832910477,
+            0.9204031110907834,
+            0.0009880432877905243
+          ],
+          [
+            -0.9203999803480638,
+            -0.3909707306675385,
+            0.0024008199796987104
+          ],
+          [
+            0.002596018184642223,
+            0.000029252324272255326,
+            0.9999966299112646
+          ]
+        ],
+        "observerKm": [
+          58330712.71185121,
+          -129472363.0978045,
+          -56104046.134468965
+        ],
+        "observerVelocityKmPerSecond": [
+          26.760119630815016,
+          10.32517868705639,
+          4.52642527346688
+        ],
+        "sunKm": [
+          -258296.59191904683,
+          -735573.2167249351,
+          -301835.72159922635
+        ],
+        "sunVelocityKmPerSecond": [
+          0.011043111907223015,
+          0.0032417271788736353,
+          0.0011575607080596712
+        ]
+      },
+      "computed": {
+        "altitudeDegrees": 55.038137219852594,
+        "azimuthDegrees": 149.2999112256485
+      },
+      "reference": {
+        "source": "CSPICE azlcpo on DE442s",
+        "agreement": "model",
+        "altitudeDegrees": 55.03814415770336,
+        "azimuthDegrees": 149.30006595638264,
+        "limitArcseconds": 20
+      },
+      "reading": {
+        "values": [
+          {
+            "label": "ALTITUDE",
+            "value": "55.04°"
+          },
+          {
+            "label": "AZIMUTH",
+            "value": "149.30°"
+          }
+        ],
+        "note": null
+      }
+    },
+    {
+      "key": "planet",
+      "group": "planets",
+      "label": "Planet",
+      "name": "Jupiter",
+      "identifier": "NAIF 5, system barycentre",
+      "inputs": "DE442s · 15 Jul 2026 12:00 UTC · Greenwich",
+      "operation": "body",
+      "fixture": "phase11-position",
+      "utc": "2026-07-15T12:00:00.000Z",
+      "site": {
+        "name": "Greenwich",
+        "latitudeDegrees": 51.4779,
+        "longitudeDegrees": -0.0015,
+        "heightMetres": 46.0
+      },
+      "observerToBodyKm": [
+        -510762085.51392674,
+        720136463.9747022,
+        320298976.4437254
+      ],
+      "chain": {
+        "tdbSeconds": 837388869.1837181,
+        "celestialToTerrestrial": [
+          [
+            -0.3909694832910477,
+            0.9204031110907834,
+            0.0009880432877905243
+          ],
+          [
+            -0.9203999803480638,
+            -0.3909707306675385,
+            0.0024008199796987104
+          ],
+          [
+            0.002596018184642223,
+            0.000029252324272255326,
+            0.9999966299112646
+          ]
+        ],
+        "observerKm": [
+          58330712.71185121,
+          -129472363.0978045,
+          -56104046.134468965
+        ],
+        "observerVelocityKmPerSecond": [
+          26.760119630815016,
+          10.32517868705639,
+          4.52642527346688
+        ],
+        "sunKm": [
+          -258296.59191904683,
+          -735573.2167249351,
+          -301835.72159922635
+        ],
+        "sunVelocityKmPerSecond": [
+          0.011043111907223015,
+          0.0032417271788736353,
+          0.0011575607080596712
+        ]
+      },
+      "computed": {
+        "altitudeDegrees": 56.92227402643397,
+        "azimuthDegrees": 158.3322582063431
+      },
+      "reference": {
+        "source": "CSPICE azlcpo on DE442s",
+        "agreement": "model",
+        "altitudeDegrees": 56.92226126070863,
+        "azimuthDegrees": 158.33242143800902,
+        "limitArcseconds": 20
+      },
+      "reading": {
+        "values": [
+          {
+            "label": "ALTITUDE",
+            "value": "56.92°"
+          },
+          {
+            "label": "AZIMUTH",
+            "value": "158.33°"
+          }
+        ],
+        "note": null
+      }
+    },
+    {
+      "key": "natural-satellite",
+      "group": "planets",
+      "label": "Other moon",
+      "name": "Io",
+      "identifier": "Jupiter I, NAIF 501",
+      "inputs": "15 Jul 2026 12:00 UTC · Greenwich",
+      "operation": "naturalSatellite",
+      "fixture": "natural-satellites",
+      "utc": "2026-07-15T12:00:00.000Z",
+      "computed": null,
+      "reading": {
+        "values": [
+          {
+            "label": "ALTITUDE",
+            "value": null
+          },
+          {
+            "label": "AZIMUTH",
+            "value": null
+          }
+        ],
+        "note": "No position model for this body"
+      }
+    },
+    {
+      "key": "asteroid",
+      "group": "small",
+      "label": "Asteroid",
+      "name": "Made-up asteroid",
+      "identifier": "No provider identifier",
+      "inputs": "Made-up orbit · epoch 21 Nov 2025 00:00 UTC · 26 Nov 2025 06:00 UTC · Greenwich",
+      "operation": "smallBody",
+      "fixture": "small-body-conics",
+      "utc": "2025-11-26T06:00:00.000Z",
+      "site": {
+        "name": "Greenwich",
+        "latitudeDegrees": 51.4779,
+        "longitudeDegrees": -0.0015,
+        "heightMetres": 46.0
+      },
+      "saved": false,
+      "orbit": {
+        "source": "jpl-sbdb",
+        "schemaVersion": 1,
+        "kind": "asteroid",
+        "epochUtc": "2025-11-21T00:00:00.000Z",
+        "fetchedAtUtc": "2025-11-24T09:00:00.000Z",
+        "perihelionDistanceAu": 1.3,
+        "eccentricity": 0.2,
+        "inclinationDegrees": 12.0,
+        "ascendingNodeDegrees": 80.0,
+        "argumentOfPerihelionDegrees": 73.0,
+        "perihelionTimeJdTdb": 2461000.5,
+        "conditionCode": 0,
+        "dataArcDays": null,
+        "absoluteMagnitude": 7.5,
+        "slope": 0.15
+      },
+      "chain": {
+        "tdbSeconds": 817408869.1829675,
+        "celestialToTerrestrial": [
+          [
+            -0.9069829008547372,
+            0.4211613013920256,
+            0.0022750311868771863
+          ],
+          [
+            -0.4211598837938749,
+            -0.9069857535231314,
+            0.001093246910479457
+          ],
+          [
+            0.0025238541668787685,
+            0.000033404383924517944,
+            0.9999968145170721
+          ]
+        ],
+        "observerKm": [
+          64517817.415991135,
+          120862194.15810135,
+          52417946.97708589
+        ],
+        "observerVelocityKmPerSecond": [
+          -27.34692583166478,
+          11.662732561503923,
+          5.168936254500888
+        ],
+        "sunKm": [
+          -497501.34291754593,
+          -767637.5138230321,
+          -310547.5365948242
+        ],
+        "sunVelocityKmPerSecond": [
+          0.012596201561321723,
+          -0.00017224858076606082,
+          -0.0003329576982290008
+        ]
+      },
+      "computed": {
+        "altitudeDegrees": 30.82830432359302,
+        "azimuthDegrees": 130.7233876189133,
+        "magnitude": 10.658161291838468
+      },
+      "reference": {
+        "source": "CSPICE two-body motion and azlcpo",
+        "agreement": "model",
+        "altitudeDegrees": 30.82849696174358,
+        "azimuthDegrees": 130.7237357678918,
+        "limitArcseconds": 60
+      },
+      "reading": {
+        "values": [
+          {
+            "label": "ALTITUDE",
+            "value": "30.83°"
+          },
+          {
+            "label": "AZIMUTH",
+            "value": "130.72°"
+          },
+          {
+            "label": "EST. MAGNITUDE",
+            "value": "10.7"
+          }
+        ],
+        "note": "Orbit fetched 24 Nov 2025"
+      }
+    },
+    {
+      "key": "comet",
+      "group": "small",
+      "label": "Comet",
+      "name": "Made-up comet",
+      "identifier": "No provider identifier",
+      "inputs": "Made-up orbit · epoch 21 Nov 2025 00:00 UTC · 17 Nov 2025 00:00 UTC · Sydney",
+      "operation": "smallBody",
+      "fixture": "small-body-conics",
+      "utc": "2025-11-17T00:00:00.000Z",
+      "site": {
+        "name": "Sydney",
+        "latitudeDegrees": -33.8568,
+        "longitudeDegrees": 151.2153,
+        "heightMetres": 58.0
+      },
+      "saved": false,
+      "orbit": {
+        "source": "jpl-sbdb",
+        "schemaVersion": 1,
+        "kind": "comet",
+        "epochUtc": "2025-11-21T00:00:00.000Z",
+        "fetchedAtUtc": "2025-11-15T08:00:00.000Z",
+        "perihelionDistanceAu": 0.9,
+        "eccentricity": 1.000001,
+        "inclinationDegrees": 100.0,
+        "ascendingNodeDegrees": 20.0,
+        "argumentOfPerihelionDegrees": 300.0,
+        "perihelionTimeJdTdb": 2461000.5,
+        "conditionCode": 0,
+        "dataArcDays": null,
+        "absoluteMagnitude": null,
+        "slope": null
+      },
+      "chain": {
+        "tdbSeconds": 816609669.182773,
+        "celestialToTerrestrial": [
+          [
+            0.5595504323963467,
+            0.8287950548356038,
+            -0.0014389875293447287
+          ],
+          [
+            -0.8287924723638465,
+            0.559552281624998,
+            0.002069270712421021
+          ],
+          [
+            0.0025201900888454512,
+            0.00003476071026603522,
+            0.99999682371176
+          ]
+        ],
+        "observerKm": [
+          85327289.75351778,
+          109765820.08404408,
+          47601233.70786966
+        ],
+        "observerVelocityKmPerSecond": [
+          -24.558694515599235,
+          15.42227479030403,
+          6.834777725518373
+        ],
+        "sunKm": [
+          -507583.810128844,
+          -767438.097203738,
+          -310254.20481239154
+        ],
+        "sunVelocityKmPerSecond": [
+          0.012633878710496206,
+          -0.0003269377493147933,
+          -0.0004010349739073844
+        ]
+      },
+      "computed": {
+        "altitudeDegrees": 52.80917853065871,
+        "azimuthDegrees": 177.33474345572108,
+        "magnitude": null
+      },
+      "reference": {
+        "source": "CSPICE two-body motion and azlcpo",
+        "agreement": "model",
+        "altitudeDegrees": 52.809270406544634,
+        "azimuthDegrees": 177.33501552976938,
+        "limitArcseconds": 60
+      },
+      "reading": {
+        "values": [
+          {
+            "label": "ALTITUDE",
+            "value": "52.81°"
+          },
+          {
+            "label": "AZIMUTH",
+            "value": "177.33°"
+          },
+          {
+            "label": "EST. MAGNITUDE",
+            "value": null
+          }
+        ],
+        "note": "Brightness unknown · Orbit fetched 15 Nov 2025"
+      }
+    },
+    {
+      "key": "stale-orbit",
+      "group": "small",
+      "label": "Old orbit",
+      "name": "Made-up asteroid",
+      "identifier": "No provider identifier",
+      "inputs": "Made-up orbit · epoch 21 Nov 2025 00:00 UTC · 31 Dec 2026 06:00 UTC · Greenwich",
+      "operation": "smallBody",
+      "fixture": "small-body-conics",
+      "utc": "2026-12-31T06:00:00.000Z",
+      "site": {
+        "name": "Greenwich",
+        "latitudeDegrees": 51.4779,
+        "longitudeDegrees": -0.0015,
+        "heightMetres": 46.0
+      },
+      "saved": false,
+      "orbit": {
+        "source": "jpl-sbdb",
+        "schemaVersion": 1,
+        "kind": "asteroid",
+        "epochUtc": "2025-11-21T00:00:00.000Z",
+        "fetchedAtUtc": "2025-11-24T09:00:00.000Z",
+        "perihelionDistanceAu": 1.3,
+        "eccentricity": 0.2,
+        "inclinationDegrees": 12.0,
+        "ascendingNodeDegrees": 80.0,
+        "argumentOfPerihelionDegrees": 73.0,
+        "perihelionTimeJdTdb": 2461000.5,
+        "conditionCode": 0,
+        "dataArcDays": null,
+        "absoluteMagnitude": 7.5,
+        "slope": 0.15
+      },
+      "chain": {
+        "tdbSeconds": 851968869.1838908,
+        "celestialToTerrestrial": [
+          [
+            -0.9867477260718803,
+            -0.16224086825202738,
+            0.002612615701135628
+          ],
+          [
+            0.16224036708072145,
+            -0.9867511844608411,
+            -0.0004040478183861052
+          ],
+          [
+            0.0026435547065068715,
+            0.000025178464376274245,
+            0.9999965054861735
+          ]
+        ],
+        "observerKm": [
+          -23583319.838272586,
+          132567778.06979285,
+          57484563.657000214
+        ],
+        "observerVelocityKmPerSecond": [
+          -29.83704081403136,
+          -4.73591787697335,
+          -1.9281606378218301
+        ],
+        "sunKm": [
+          -106262.75952944651,
+          -674068.6505591095,
+          -278704.03431386
+        ],
+        "sunVelocityKmPerSecond": [
+          0.009676895006816547,
+          0.005364078229765056,
+          0.002095326189780802
+        ]
+      },
+      "computed": null,
+      "reference": null,
+      "reading": {
+        "values": [
+          {
+            "label": "ALTITUDE",
+            "value": null
+          },
+          {
+            "label": "AZIMUTH",
+            "value": null
+          },
+          {
+            "label": "EST. MAGNITUDE",
+            "value": null
+          }
+        ],
+        "note": "Orbit too far from this date · Orbit fetched 24 Nov 2025"
+      }
+    },
+    {
+      "key": "weak-orbit",
+      "group": "small",
+      "label": "Weak orbit",
+      "name": "Made-up comet",
+      "identifier": "No provider identifier",
+      "inputs": "Made-up orbit · epoch 21 Nov 2025 00:00 UTC · 17 Nov 2025 00:00 UTC · Sydney",
+      "operation": "smallBody",
+      "fixture": "small-body-conics",
+      "utc": "2025-11-17T00:00:00.000Z",
+      "site": {
+        "name": "Sydney",
+        "latitudeDegrees": -33.8568,
+        "longitudeDegrees": 151.2153,
+        "heightMetres": 58.0
+      },
+      "saved": false,
+      "orbit": {
+        "source": "jpl-sbdb",
+        "schemaVersion": 1,
+        "kind": "comet",
+        "epochUtc": "2025-11-21T00:00:00.000Z",
+        "fetchedAtUtc": "2025-11-15T08:00:00.000Z",
+        "perihelionDistanceAu": 0.9,
+        "eccentricity": 1.000001,
+        "inclinationDegrees": 100.0,
+        "ascendingNodeDegrees": 20.0,
+        "argumentOfPerihelionDegrees": 300.0,
+        "perihelionTimeJdTdb": 2461000.5,
+        "conditionCode": 8,
+        "dataArcDays": null,
+        "absoluteMagnitude": null,
+        "slope": null
+      },
+      "chain": {
+        "tdbSeconds": 816609669.182773,
+        "celestialToTerrestrial": [
+          [
+            0.5595504323963467,
+            0.8287950548356038,
+            -0.0014389875293447287
+          ],
+          [
+            -0.8287924723638465,
+            0.559552281624998,
+            0.002069270712421021
+          ],
+          [
+            0.0025201900888454512,
+            0.00003476071026603522,
+            0.99999682371176
+          ]
+        ],
+        "observerKm": [
+          85327289.75351778,
+          109765820.08404408,
+          47601233.70786966
+        ],
+        "observerVelocityKmPerSecond": [
+          -24.558694515599235,
+          15.42227479030403,
+          6.834777725518373
+        ],
+        "sunKm": [
+          -507583.810128844,
+          -767438.097203738,
+          -310254.20481239154
+        ],
+        "sunVelocityKmPerSecond": [
+          0.012633878710496206,
+          -0.0003269377493147933,
+          -0.0004010349739073844
+        ]
+      },
+      "computed": null,
+      "reference": null,
+      "reading": {
+        "values": [
+          {
+            "label": "ALTITUDE",
+            "value": null
+          },
+          {
+            "label": "AZIMUTH",
+            "value": null
+          },
+          {
+            "label": "EST. MAGNITUDE",
+            "value": null
+          }
+        ],
+        "note": "Orbit not known well enough · Orbit fetched 15 Nov 2025"
+      }
+    },
+    {
+      "key": "satellite-pass",
+      "group": "satellite",
+      "label": "Satellite pass",
+      "name": "Published test case 06251",
+      "identifier": "NORAD 06251",
+      "inputs": "SGP4 elements · epoch 25 Jun 2006 19:46 UTC · 24 hours from 25 Jun 2006 20:00 UTC · Greenwich",
+      "operation": "passes",
+      "fixture": "satellite-passes",
+      "utc": "2006-06-25T20:00:00.000Z",
+      "orbit": {
+        "fetchedAtUtc": "2006-06-25T20:00:00.000Z",
+        "meanMotionRevolutionsPerDay": 15.56387291
+      },
+      "computed": null,
+      "reading": {
+        "values": [
+          {
+            "label": "RISE",
+            "value": null
+          },
+          {
+            "label": "PEAK",
+            "value": null
+          },
+          {
+            "label": "SET",
+            "value": null
+          }
+        ],
+        "note": "Element age limit not measured · Orbit fetched 25 Jun 2006"
+      }
+    },
+    {
+      "key": "saved-offline",
+      "group": "saved",
+      "label": "Saved, offline",
+      "name": "999999 Testoid",
+      "identifier": "Made-up SPK ID 20999999",
+      "inputs": "Made-up orbit · epoch 21 Nov 2025 00:00 UTC · 26 Nov 2025 06:00 UTC · Greenwich",
+      "operation": "smallBody",
+      "fixture": "small-body-conics",
+      "utc": "2025-11-26T06:00:00.000Z",
+      "site": {
+        "name": "Greenwich",
+        "latitudeDegrees": 51.4779,
+        "longitudeDegrees": -0.0015,
+        "heightMetres": 46.0
+      },
+      "saved": true,
+      "orbit": {
+        "source": "jpl-sbdb",
+        "schemaVersion": 1,
+        "kind": "asteroid",
+        "epochUtc": "2025-11-21T00:00:00.000Z",
+        "fetchedAtUtc": "2025-11-24T12:00:00.000Z",
+        "perihelionDistanceAu": 1.3,
+        "eccentricity": 0.2,
+        "inclinationDegrees": 12.0,
+        "ascendingNodeDegrees": 80.0,
+        "argumentOfPerihelionDegrees": 73.0,
+        "perihelionTimeJdTdb": 2461000.5,
+        "conditionCode": 0,
+        "dataArcDays": 4000,
+        "absoluteMagnitude": 7.5,
+        "slope": 0.15
+      },
+      "chain": {
+        "tdbSeconds": 817408869.1829675,
+        "celestialToTerrestrial": [
+          [
+            -0.9069829008547372,
+            0.4211613013920256,
+            0.0022750311868771863
+          ],
+          [
+            -0.4211598837938749,
+            -0.9069857535231314,
+            0.001093246910479457
+          ],
+          [
+            0.0025238541668787685,
+            0.000033404383924517944,
+            0.9999968145170721
+          ]
+        ],
+        "observerKm": [
+          64517817.415991135,
+          120862194.15810135,
+          52417946.97708589
+        ],
+        "observerVelocityKmPerSecond": [
+          -27.34692583166478,
+          11.662732561503923,
+          5.168936254500888
+        ],
+        "sunKm": [
+          -497501.34291754593,
+          -767637.5138230321,
+          -310547.5365948242
+        ],
+        "sunVelocityKmPerSecond": [
+          0.012596201561321723,
+          -0.00017224858076606082,
+          -0.0003329576982290008
+        ]
+      },
+      "computed": {
+        "altitudeDegrees": 30.82830432359302,
+        "azimuthDegrees": 130.7233876189133,
+        "magnitude": 10.658161291838468
+      },
+      "reference": {
+        "source": "CSPICE two-body motion and azlcpo",
+        "agreement": "model",
+        "altitudeDegrees": 30.82849696174358,
+        "azimuthDegrees": 130.7237357678918,
+        "limitArcseconds": 60
+      },
+      "reading": {
+        "values": [
+          {
+            "label": "ALTITUDE",
+            "value": "30.83°"
+          },
+          {
+            "label": "AZIMUTH",
+            "value": "130.72°"
+          },
+          {
+            "label": "EST. MAGNITUDE",
+            "value": "10.7"
+          }
+        ],
+        "note": "Saved orbit fetched 24 Nov 2025"
+      }
+    },
+    {
+      "key": "offline-unsaved",
+      "group": "saved",
+      "label": "Offline, none saved",
+      "name": "999999 Testoid",
+      "identifier": "Made-up SPK ID 20999999",
+      "inputs": "SBDB lookup with no connection",
+      "operation": "lookup",
+      "fixture": "made-up",
+      "lookup": {
+        "namespace": "sbdb",
+        "failure": "offline",
+        "decayedOn": null
+      },
+      "computed": null,
+      "reading": {
+        "values": [
+          {
+            "label": "ALTITUDE",
+            "value": null
+          },
+          {
+            "label": "AZIMUTH",
+            "value": null
+          },
+          {
+            "label": "EST. MAGNITUDE",
+            "value": null
+          }
+        ],
+        "note": "Offline · no saved orbit"
+      }
+    },
+    {
+      "key": "decayed",
+      "group": "saved",
+      "label": "Decayed",
+      "name": "TESTSAT 1",
+      "identifier": "Made-up NORAD 999999001",
+      "inputs": "CelesTrak element and catalogue lookup",
+      "operation": "lookup",
+      "fixture": "made-up",
+      "lookup": {
+        "namespace": "norad",
+        "failure": "decayed",
+        "decayedOn": "2025-11-03T00:00:00.000Z"
+      },
+      "computed": null,
+      "reading": {
+        "values": [
+          {
+            "label": "RISE",
+            "value": null
+          },
+          {
+            "label": "PEAK",
+            "value": null
+          },
+          {
+            "label": "SET",
+            "value": null
+          }
+        ],
+        "note": "Decayed on 3 Nov 2025"
       }
     }
   ]

@@ -15,7 +15,13 @@ const VECTORS = "docs/data/observing-family-vectors.json";
 const COPY = join(ROOT, "content/source", VECTORS);
 const BROWSER_FILES = ["src/lib/astr-observing-family.ts", "src/components/app/observing-family-example.tsx"];
 /** The only repository files a case may take public inputs from. */
-const FIXTURES = ["test/fixtures/ephemeris/fixed_sky_sofa_reference.json"];
+const FIXTURES = [
+  "test/fixtures/ephemeris/fixed_sky_sofa_reference.json",
+  "test/fixtures/ephemeris/phase11_topocentric_reference.json",
+  "test/fixtures/ephemeris/small_body_conics_reference.json",
+  "test/fixtures/ephemeris/satellite_pass_reference.json",
+  "docs/data/natural-satellite-directory.json",
+];
 
 function fail(message) {
   console.error(`FAIL: ${message}`);
@@ -63,10 +69,27 @@ for (const c of vectors.cases) {
 }
 ok(`every case keeps its identity; ${unsupported.length} unavailable with one reason each`);
 
+// The differences the science page states are the ones these cases measure.
+const page = readFileSync(join(ROOT, "content/planets-sky.mdx"), "utf8");
+const radians = (v) => (v * Math.PI) / 180;
+let stated = 0;
+for (const c of vectors.cases.filter((v) => v.reference && v.computed)) {
+  const [a1, z1, a2, z2] = [c.computed.altitudeDegrees, c.computed.azimuthDegrees, c.reference.altitudeDegrees, c.reference.azimuthDegrees].map(radians);
+  const h = Math.sin((a2 - a1) / 2) ** 2 + Math.cos(a1) * Math.cos(a2) * Math.sin((z2 - z1) / 2) ** 2;
+  const arcseconds = (2 * Math.asin(Math.sqrt(h)) * 180 * 3600) / Math.PI;
+  assert(arcseconds <= c.reference.limitArcseconds, `${c.key}: ${arcseconds} arcseconds from ${c.reference.source}`);
+  const words = `${arcseconds.toFixed(3)}″ of ${c.reference.limitArcseconds}″`;
+  assert(page.includes(words), `${c.key}: planets-sky.mdx does not state ${words}`);
+  stated++;
+}
+ok(`references: ${stated} computed cases inside their limits, with the differences the page states`);
+
 const listed = new Map(vectors.fixtures.map((f) => [f.id, f]));
 for (const fixture of vectors.fixtures) {
-  assert(FIXTURES.includes(fixture.path), `${fixture.path} is not an allowed public fixture`);
   assert(fixture.rights, `${fixture.id}: no rights statement`);
+  // The one entry without a file: values written for the examples.
+  if (fixture.id === "made-up" && fixture.path === null) continue;
+  assert(FIXTURES.includes(fixture.path), `${fixture.path} is not an allowed public fixture`);
   const path = join(REPO, fixture.path);
   if (existsSync(path))
     assert(createHash("sha256").update(readFileSync(path)).digest("hex") === fixture.sha256, `${fixture.path} changed since the vectors were written`);
