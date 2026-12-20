@@ -155,6 +155,7 @@ class AstrScreenHeader extends StatelessWidget {
     this.backIcon,
     this.backLabel = 'Back',
     this.actions = const <Widget>[],
+    this.wrapTitle = false,
   }) : assert(onBack == null || backIcon != null,
             'A back action needs a backIcon');
 
@@ -170,6 +171,11 @@ class AstrScreenHeader extends StatelessWidget {
 
   /// Hit-target controls at the end of the header, 8 apart.
   final List<Widget> actions;
+
+  /// Show every line of the title, breaking inside a word that is wider than
+  /// the space beside the back tile, in place of two lines with an ellipsis.
+  /// For a title that must never be cut at large text, such as a name.
+  final bool wrapTitle;
 
   /// How far a 55 hit area reaches past its 34 tile on each side.
   static const double _reach = (AstrSize.touchTarget - AstrSpace.f34) / 2;
@@ -216,8 +222,8 @@ class AstrScreenHeader extends StatelessWidget {
                   Semantics(
                     header: true,
                     child: Text(title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: wrapTitle ? null : 2,
+                        overflow: wrapTitle ? null : TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: AstrText.display(3)),
                   ),
@@ -248,12 +254,16 @@ class AstrScreenHeader extends StatelessWidget {
 
 /// The head of a section: a small label, one line, and an optional [trailing]
 /// widget at the end, 8 apart. It has no outer padding; the parent's gap
-/// spaces it.
+/// spaces it. With [wrap] the label takes as many lines as it needs, as the
+/// web heading always does, for a label that must never be cut at large text.
 class AstrSectionHeader extends StatelessWidget {
-  const AstrSectionHeader(this.label, {super.key, this.trailing});
+  const AstrSectionHeader(this.label, {super.key, this.trailing, this.wrap = false});
 
   final String label;
   final Widget? trailing;
+
+  /// Show every line of the label in place of one line with an ellipsis.
+  final bool wrap;
 
   @override
   Widget build(BuildContext context) {
@@ -263,7 +273,10 @@ class AstrSectionHeader extends StatelessWidget {
         Expanded(
           child: Semantics(
             header: true,
-            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AstrText.labelSm),
+            child: Text(label,
+                maxLines: wrap ? null : 1,
+                overflow: wrap ? null : TextOverflow.ellipsis,
+                style: AstrText.labelSm),
           ),
         ),
         if (trailing != null) trailing!,

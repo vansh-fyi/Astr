@@ -781,6 +781,35 @@ void main() {
     });
   });
 
+  group('AstrScreenHeader wrapTitle', () {
+    testWidgets('shows every line of a long title instead of an ellipsis', (WidgetTester tester) async {
+      const String long = 'International Space Station';
+      await tester.pumpWidget(_host(MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+        child: Scaffold(
+          body: SingleChildScrollView(
+            child: SizedBox(
+              width: 320,
+              child: AstrScreenHeader(title: long, wrapTitle: true, onBack: () {}, backIcon: Icons.arrow_back),
+            ),
+          ),
+        ),
+      )));
+
+      final Text title = _text(tester, long);
+      expect(title.maxLines, isNull);
+      expect(title.overflow, isNull);
+      expect(tester.takeException(), isNull);
+      // The default still keeps two lines with an ellipsis.
+      await tester.pumpWidget(_host(Scaffold(
+        body: SizedBox(width: 320, child: AstrScreenHeader(title: long, onBack: () {}, backIcon: Icons.arrow_back)),
+      )));
+      final Text plain = _text(tester, long);
+      expect(plain.maxLines, 2);
+      expect(plain.overflow, TextOverflow.ellipsis);
+    });
+  });
+
   group('AstrSectionHeader', () {
     testWidgets('shows the label at labelSm and the trailing widget at the end', (WidgetTester tester) async {
       const Key trailing = Key('trailing');
@@ -797,6 +826,19 @@ void main() {
       expect(label.overflow, TextOverflow.ellipsis);
       expect(tester.getTopRight(find.byKey(trailing)).dx, AstrLayout.w377);
       expect(tester.getTopLeft(find.text('DETAILS')).dx, 0);
+    });
+
+    testWidgets('wrap shows every line of a long label instead of an ellipsis', (WidgetTester tester) async {
+      const String long = 'Position at selected time and a second line of words';
+      await tester.pumpWidget(_host(const Scaffold(
+        body: SizedBox(width: AstrSpace.f144, child: AstrSectionHeader(long, wrap: true)),
+      )));
+
+      final Text label = _text(tester, long);
+      expect(label.maxLines, isNull);
+      expect(label.overflow, isNull);
+      expect(tester.getSize(find.text(long)).height, greaterThan(AstrText.labelSm.fontSize! * 2));
+      expect(tester.takeException(), isNull);
     });
   });
 }
