@@ -200,9 +200,9 @@ final class _Target extends Equatable {
 
 typedef _Known = ({ObjectId id, String name});
 typedef _Identity = ({_Known? known, OrbitIdentityUnresolved? problem});
-typedef _Fetch = ({OrbitFetchResult result, _Identity identity});
 
 const _Identity _unknown = (known: null, problem: null);
+const OrbitIdentityUnresolved _notKept = OrbitIdentityUnresolved(OrbitIdentityProblem.notKept);
 
 /// Resolves one exact provider identifier to an identity and a solution.
 ///
@@ -256,9 +256,8 @@ final class OrbitSolutionRepository {
   final DateTime Function() _now;
   final Random _random;
 
-  /// Requests not yet answered, by identifier and the identity known for it,
-  /// so a caller never shares an answer that binds less than it needs.
-  final Map<(_Target, ObjectId?), Future<_Fetch>> _inFlight = <(_Target, ObjectId?), Future<_Fetch>>{};
+  /// Requests not yet answered, by identifier.
+  final Map<_Target, Future<OrbitFetchResult>> _inFlight = <_Target, Future<OrbitFetchResult>>{};
 
   /// The identity and solution of [alias], an `sbdb` SPK ID or a `norad`
   /// catalogue number. [inputsCurrent] says whether the request that asked is
@@ -324,12 +323,18 @@ final class OrbitSolutionRepository {
       return _found(target, known!, held, reopened: true);
     }
 
-    final _Fetch fetch = await _fetch(target, known);
-    if (fetch.identity.problem != null) return fetch.identity.problem!;
-    known ??= fetch.identity.known;
-    switch (fetch.result) {
+    // Without somewhere to keep the identity there is nothing to ask for.
+    if (known == null && _notes == null) return _notKept;
+    final OrbitFetchResult result = await _fetch(target);
+    if (!_isCurrent(inputsCurrent)) return const OrbitLookupSuperseded();
+    if (known == null) {
+      final _Identity bound = await _bind(target, result, inputsCurrent);
+      if (bound.problem != null) return bound.problem!;
+      known = bound.known;
+    }
+    switch (result) {
       case OrbitFetched(:final ProviderOrbit orbit):
-        // A found solution is always bound: the fetch binds before it returns.
+        // A found solution is always bound: it names the object.
         final OrbitSolutionFound found = _found(target, known!, orbit, reopened: false);
         if (ticket == null) return found;
         return _found(target, known, orbit,
@@ -405,46 +410,53 @@ final class OrbitSolutionRepository {
     };
   }
 
-  /// Equal lookups share one request and one binding.
-  Future<_Fetch> _fetch(_Target target, _Known? known) {
-    final (_Target, ObjectId?) key = (target, known?.id);
-    final Future<_Fetch>? running = _inFlight[key];
+  /// Equal lookups share one request. It writes nothing: each caller binds the
+  /// answer for itself, once it is known to be still wanted.
+  Future<OrbitFetchResult> _fetch(_Target target) {
+    final Future<OrbitFetchResult>? running = _inFlight[target];
     if (running != null) return running;
-    final Future<_Fetch> request = _fetchAndBind(target, known);
-    _inFlight[key] = request;
+    final Future<OrbitFetchResult> request = _ask(target);
+    _inFlight[target] = request;
     unawaited(request.whenComplete(() {
-      _inFlight.remove(key);
+      _inFlight.remove(target);
     }));
     return request;
   }
 
-  Future<_Fetch> _fetchAndBind(_Target target, _Known? known) async {
-    const _Identity notKept = (known: null, problem: OrbitIdentityUnresolved(OrbitIdentityProblem.notKept));
-    final CatalogueIdentityNotes? notes = _notes;
-    // Without somewhere to keep the identity there is nothing to ask for.
-    if (known == null && notes == null) {
-      return (result: const OrbitNotFetched(OrbitFetchFailure.noRecord), identity: notKept);
-    }
+  /// The provider's answer, refused when it names another object.
+  Future<OrbitFetchResult> _ask(_Target target) async {
     final OrbitFetchResult result = await target.fetch(await _clients());
-    final ProviderIdentity? named = switch (result) {
-      OrbitFetched(:final ProviderOrbit orbit) => orbit.identity,
-      OrbitNotFetched(:final ProviderIdentity? identity) => identity,
-    };
+    final ProviderIdentity? named = _named(result);
     if (named != null && (named.namespace != target.alias.namespace || named.providerId != target.id)) {
-      return (result: const OrbitNotFetched(OrbitFetchFailure.identityMismatch), identity: _unknown);
+      return const OrbitNotFetched(OrbitFetchFailure.identityMismatch);
     }
-    if (known != null || named == null) return (result: result, identity: _unknown);
-    final ({IdentityRecord? record, NoteWriteOutcome outcome}) written = await notes!.readOrBind(
+    return result;
+  }
+
+  static ProviderIdentity? _named(OrbitFetchResult result) => switch (result) {
+        OrbitFetched(:final ProviderOrbit orbit) => orbit.identity,
+        OrbitNotFetched(:final ProviderIdentity? identity) => identity,
+      };
+
+  /// The identity of [target] once [result] has named it: the note that already
+  /// holds it, or a new one. A caller superseded before the note writer's turn
+  /// mints nothing.
+  Future<_Identity> _bind(_Target target, OrbitFetchResult result, bool Function()? inputsCurrent) async {
+    final ProviderIdentity? named = _named(result);
+    if (named == null) return _unknown;
+    final ({IdentityRecord? record, NoteWriteOutcome outcome}) written = await _notes!.readOrBind(
       alias: target.noteAlias,
-      create: () => IdentityRecord.tryCreate(
-        id: ObjectId.mintDevice(_random),
-        family: target.family,
-        name: _noteName(named.name),
-        aliases: <IdentityAlias>[target.noteAlias],
-      ),
+      create: () => !_isCurrent(inputsCurrent)
+          ? null
+          : IdentityRecord.tryCreate(
+              id: ObjectId.mintDevice(_random),
+              family: target.family,
+              name: _noteName(named.name),
+              aliases: <IdentityAlias>[target.noteAlias],
+            ),
     );
     final IdentityRecord? record = written.record;
-    return (result: result, identity: record == null ? notKept : _noted(record));
+    return record == null ? (known: null, problem: _notKept) : _noted(record);
   }
 
   /// A provider name cut, between characters, to what a note holds.

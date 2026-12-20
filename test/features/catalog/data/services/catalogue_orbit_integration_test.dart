@@ -702,6 +702,35 @@ void main() {
       expect(held.fetchedAt, _start);
     });
 
+    test('a first lookup superseded while it was open notes no identity', () async {
+      bool current = true;
+      transport
+        ..body(_sbdb())
+        ..gate = gate = Completer<void>();
+      final Future<OrbitLookup> pending = app.look(_asteroid, inputsCurrent: () => current);
+      await asked(1);
+      current = false;
+      gate.complete();
+      expect(await pending, isA<OrbitLookupSuperseded>());
+      expect(app.notes.writeOrder, isEmpty);
+    });
+
+    test('a superseded caller does not stop a current one noting the shared answer', () async {
+      bool current = true;
+      transport
+        ..body(_sbdb())
+        ..gate = gate = Completer<void>();
+      final Future<OrbitLookup> dropped = app.look(_asteroid, inputsCurrent: () => current);
+      final Future<OrbitLookup> wanted = app.look(_asteroid);
+      await asked(1);
+      current = false;
+      gate.complete();
+      expect(await dropped, isA<OrbitLookupSuperseded>());
+      final OrbitSolutionFound found = await wanted as OrbitSolutionFound;
+      expect(app.notes.writeOrder, <ObjectId>[found.objectId]);
+      expect(transport.asked, hasLength(1));
+    });
+
     test('an older answer or a stale request cannot overwrite what is kept', () async {
       transport.body(_sbdb());
       final OrbitSolutionFound older = await keep(_asteroid);
