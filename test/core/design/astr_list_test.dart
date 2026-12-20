@@ -742,6 +742,57 @@ void main() {
           greaterThan(tester.getRect(find.byType(AstrReadoutGrid)).bottom));
     });
 
+    testWidgets(
+        'an update under the same key keeps the focus and the open details, under reduced motion at 200 percent text',
+        (WidgetTester tester) async {
+      tester.binding.focusManager.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(() => tester.binding.focusManager.highlightStrategy =
+          FocusHighlightStrategy.automatic);
+      bool expanded = false;
+      String cloud = 'Forecast cloud cover 20%';
+      late StateSetter update;
+      await tester.pumpWidget(MaterialApp(
+        builder: (BuildContext context, Widget? app) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(2),
+                disableAnimations: true),
+            child: app!),
+        home: Scaffold(
+          body: StatefulBuilder(
+              builder: (BuildContext context, StateSetter setState) {
+            update = setState;
+            return SingleChildScrollView(
+                child: AstrDisclosureRow(
+              key: const ValueKey<String>('pass-1'),
+              title: when,
+              subtitle: cloud,
+              detailsName: 'pass details for $when',
+              expanded: expanded,
+              onExpandedChanged: (bool value) =>
+                  setState(() => expanded = value),
+              details: details,
+            ));
+          }),
+        ),
+      ));
+      bool ring() =>
+          tester.widget<AstrFocusRing>(_inside<AstrFocusRing>(_row)).visible;
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(AstrReadoutGrid), findsOneWidget);
+
+      update(() => cloud = 'Forecast cloud cover 60%');
+      await tester.pumpAndSettle();
+      expect(find.text('Forecast cloud cover 60%'), findsOneWidget);
+      expect(find.byType(AstrReadoutGrid), findsOneWidget);
+      expect(ring(), isTrue);
+      expect(_scale(tester), 1);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a row that discloses nothing keeps its one-line title and reports no expanded state',
         (WidgetTester tester) async {
       final SemanticsHandle handle = tester.ensureSemantics();
