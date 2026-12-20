@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | Stars, deep-sky, planets | Supported | — |
 | Asteroid, comet, near-parabolic, hyperbolic | Supported | — |
-| Moons of other planets (listed, position declared unsupported) | Blocked | `NOTICE` lacks the NASA/JPL Solar System Dynamics credit |
-| Artificial satellites, near-Earth and deep-space | Blocked | No element-age limit or calibration, `NOTICE` lacks the AIAA 2006-6753 citation. A limit needs precise orbit files that are not acquired, and no source of precise low orbits is confirmed |
+| Moons of other planets (listed, position declared unsupported) | Supported | — |
+| Artificial satellites, near-Earth and deep-space | Blocked, deferred by the owner | No element-age limit or calibration. A limit needs precise orbit files that are not acquired, and no source of precise low orbits is confirmed |
 
 **Evidence, by kind.**
 
@@ -70,11 +70,29 @@ The Dart and website checks ran on a working tree that also holds other uncommit
 | Native live call to SBDB and to CelesTrak | Cleared: approved 2026-12-20, one smoke test |
 | Horizons and SBDB as local references, SGP4 port and vectors, moon names, live-only runtime use | Already satisfied (approvals A to E, 2026-12-19) |
 | Satellite element-age limit: matched orbit windows, a low-orbit source, a WGS84 height source | Blocked: not acquired, and not covered by this approval |
-| `NOTICE` credits (AIAA 2006-6753, NASA/JPL Solar System Dynamics) | Blocked: `NOTICE` holds other uncommitted work |
+| `NOTICE` credits (AIAA 2006-6753, NASA/JPL Solar System Dynamics) | Blocked then: `NOTICE` held other uncommitted work. Added later the same day (below) |
 
 No correspondence was sent.
 
-**Limits that do not block the audit.** The deep-sky and constellation centres have no recorded source. Many comets read unsupported because JPL's element epoch is more than 365 days old.
+**Two verification gaps closed, 2026-12-20.** The owner chose to add the missing credits, committing only these lines, to adopt OpenNGC positions, and to defer satellites. Satellite behaviour is unchanged and CAT-07 stays open.
+
+| Gap | Change |
+| --- | --- |
+| Source credits | `NOTICE` now credits NASA/JPL Solar System Dynamics (no endorsement implied) and cites AIAA 2006-6753 |
+| Deep-sky source | The M31, M42 and M45 centres are OpenNGC v20260501 positions (CC BY-SA 4.0, credited in `NOTICE`). They moved by 13″, 35″ and 6.6′ ([record](fixed-sky-qualification.md#deep-sky-centres)). The audit now requires the OpenNGC gate and credit for this family |
+
+| Check after the change | Result |
+| --- | --- |
+| `flutter test --no-pub` (full) | 2,997 passed, 12 skipped, 0 failed |
+| `flutter analyze` on the three changed Dart files | One info on an unchanged line; no warning or error |
+| SOFA comparison with the new records, generated twice | Byte-identical; at most 0.029″ over 304 positions, 0.033 s over 44 crossings |
+| Audit `--self-test` and `--check` | Pass; exit 1 with 8 families supported and the 2 satellite families blocked |
+| Ledger, source matrix and identity checks; `sync-source.mjs --check` | Passed; 127 source copies match |
+| `tsc --noEmit`, `lint`, `build`, `build:turbo`, `check`, `check -- --http prod` in `website/` | All exit 0, with the Clarity hosts mapped to nothing; changed pages reviewed at 1440 and 500 wide |
+
+Not run: a phone, a release build, and any comparison of the new centres against an observation.
+
+**Limits that do not block the audit.** The constellation directions have no recorded source. Many comets read unsupported because JPL's element epoch is more than 365 days old.
 
 <!-- observing-acceptance:json:begin -->
 ```json
