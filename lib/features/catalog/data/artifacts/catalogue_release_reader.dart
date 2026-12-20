@@ -955,9 +955,9 @@ final class InstalledCatalogue {
   // A generic icon per type until the detail screen is rebuilt on the real design (Phase 18).
   static String _iconFor(CelestialType type) => switch (type) {
         CelestialType.star => 'assets/icons/stars/star.webp',
-        CelestialType.galaxy => 'assets/icons/galaxy/andromeda.webp',
-        CelestialType.nebula => 'assets/icons/nebula/orion_nebula.webp',
-        CelestialType.cluster => 'assets/icons/cluster/pleidas.webp',
+        CelestialType.galaxy => 'assets/icons/placeholders/galaxy.webp',
+        CelestialType.nebula => 'assets/icons/placeholders/nebula.webp',
+        CelestialType.cluster => 'assets/icons/placeholders/cluster.webp',
         CelestialType.planet => 'assets/icons/planets/mars.webp',
         CelestialType.constellation => 'assets/icons/constellations/orion.webp',
         CelestialType.satellite => 'assets/img/moon_full.webp',

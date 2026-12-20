@@ -125,6 +125,7 @@ flutter:
     - assets/icons/galaxy/
     - assets/icons/nebula/
     - assets/icons/cluster/
+    - assets/icons/placeholders/
     - assets/sky_map/
     - assets/sky_map/art/
     - assets/sky_map/tiles/

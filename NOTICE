@@ -316,3 +316,6 @@ SOFTWARE.
 Astr sky map assets
 See assets/sky_map/README.md for ESA catalogue credit, the Roman boundary table,
 Stellarium sky-culture metadata and Johan Meuris artwork licensing.
+The constellation icons in assets/icons/constellations/ (other than the ten
+hand-made ones) are drawn from the Stellarium line patterns (CC BY-SA) by
+scripts/build_constellation_icons.py, and keep that licence.
