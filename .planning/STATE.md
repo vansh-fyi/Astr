@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 17
 current_phase_name: ISS tracking in Objects
-current_plan: 5
+current_plan: 6
 status: executing
-stopped_at: Completed 17-04-PLAN.md
-last_updated: "2026-12-20T17:45:42.756Z"
+stopped_at: Completed 17-05-PLAN.md
+last_updated: "2026-12-20T18:28:19.534Z"
 last_activity: 2026-12-20
 last_activity_desc: Phase 17 execution started
-state_head: e96610fdad3af32edfeb5f639b8fab138357dfc9
+state_head: 5bad1e55edfe3ee0072be1704603ffa077b3fd28
 progress:
   total_phases: 13
   completed_phases: 2
   total_plans: 129
-  completed_plans: 123
+  completed_plans: 124
 milestone_name: Launch Completion
 ---
 
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-12-14)
 
 ## Current Position
 
-Current Plan: 5
+Current Plan: 6
 Total Plans in Phase: 10
 Phase: 17 (ISS tracking in Objects) — EXECUTING
-Plan: 5 of 10
+Plan: 6 of 10
 Status: Ready to execute
 Last activity: 2026-12-20 — Phase 17 execution started
 Next step: /gsd-execute-phase 17 (CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
@@ -175,6 +175,7 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 17 P02 | 29 min | 2 tasks | 20 files |
 | Phase 17 P03 | 15 min | 2 tasks | 11 files |
 | Phase 17 P04 | 7 min | 2 tasks | 4 files |
+| Phase 17 P05 | 35 min | 2 tasks | 21 files |
 
 ## Accumulated Context
 
@@ -374,6 +375,9 @@ Recent decisions affecting current work:
 - [Phase 17]: 17-03: the retained weather elevation serves offline for the selected place and two recent ones; no new store or request
 - [Phase 17]: 17-04: the app keeps investigationOnly; the D-04 CelesTrak recovery is chosen only by tests until written clarification or an owner-approved policy reading exists
 - [Phase 17]: 17-04: stops made under the app's policy carry no version or wait, so no later build lifts them; settle the retry permission before satellites reach people
+- [Phase 17]: 17-05: sunlit means any part of the solar disc is clear of a sphere of the WGS84 equatorial radius, penumbra included; no atmosphere or flattening; a product choice, not measured
+- [Phase 17]: 17-05: the 10 degree rule reads the geometric peak alone, so a likely viewing interval may lie wholly below 10 degrees; 17-09 should decide how the pass row shows that
+- [Phase 17]: 17-05: predictions end at the earliest of 10 days, element age and verified time data, or an earlier requested end, and name which
 
 ### Pending Todos
 
@@ -432,8 +436,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-20T17:45:42.597Z
-Stopped at: Completed 17-04-PLAN.md
+Last session: 2026-12-20T18:28:19.377Z
+Stopped at: Completed 17-05-PLAN.md
 Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.

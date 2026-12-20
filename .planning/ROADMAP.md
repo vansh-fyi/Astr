@@ -486,7 +486,7 @@ Plans:
 **Existing-plan mapping:** D2 / D5; C4 ISS slice
 **Depends on:** Phases 12, 15 and 16; reuse Phase 13 air-quality/weather availability where relevant
 **Requirements:** ISS-01, ISS-02, ISS-03, ISS-04
-**Plans:** 4/10 plans executed across 7 waves
+**Plans:** 5/10 plans executed across 7 waves
 **Wave 1**
 - [x] 17-01-PLAN.md — Predeclare the orbit comparison and start dated reference collection
 - [x] 17-02-PLAN.md — Open one canonical ISS identity and preserve Recents ownership
@@ -494,7 +494,7 @@ Plans:
 - [x] 17-04-PLAN.md — Verify durable CelesTrak refusal and recovery with test doubles
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 17-05-PLAN.md — Classify geometric passes and likely viewing intervals
+- [x] 17-05-PLAN.md — Classify geometric passes and likely viewing intervals
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 17-06-PLAN.md — Document and mirror shared ISS pass components

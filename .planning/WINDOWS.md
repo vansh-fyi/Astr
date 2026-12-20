@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 25
+open_count: 27
 waived_count: 0
 fixed_count: 4
-total_count: 29
-last_updated: 2026-12-20T17:36:24.388Z
+total_count: 31
+last_updated: 2026-12-20T18:28:17.402Z
 ---
 
 # Broken Windows Ledger
@@ -44,6 +44,8 @@ last_updated: 2026-12-20T17:36:24.388Z
 | 27 | 17 | unrun-verify | lib/features/catalog/presentation/screens/catalog_screen.dart |  | 17-02: Objects ISS lookup seen only in Flutter test-engine renders; owner review, device or simulator, Red Mode, large text, reduced motion and screen reader not run | open |  | 2026-12-20T17:18:02.371Z |  |
 | 28 | 17 | unrun-verify | lib/core/providers/iss_observer_site_provider.dart |  | 17-03: ISS observer height and its offline retention not run on a device or simulator; no screen reads issObserverSiteProvider until 17-08 | open |  | 2026-12-20T17:36:24.271Z |  |
 | 29 | 17 | deviation | lib/core/providers/iss_observer_site_provider.dart |  | 17-03: no refusal for uncertain terrain or an observer above the ground; one elevation cannot show either; owner to accept the stated limits before release | open |  | 2026-12-20T17:36:24.388Z |  |
+| 30 | 17 | unrun-verify | lib/features/catalog/data/services/iss_pass_visibility.dart |  | 17-05: ISS viewing intervals not run on a device or phone-timed (10-day prediction 107-171 ms on desktop, on the calling isolate); no person reviewed the Planets and the sky renders (tracer human-check) | open |  | 2026-12-20T18:28:17.295Z |  |
+| 31 | 17 | unmet-truth | lib/features/catalog/data/services/iss_pass_visibility.dart |  | 17-05: shadow model (sphere, no atmosphere or flattening) and the twilight rule are unverified against any sighting; owner to review them, the card wording and the added Highest while viewing cell | open |  | 2026-12-20T18:28:17.402Z |  |
 
 ````json
 [
@@ -421,6 +423,32 @@ last_updated: 2026-12-20T17:36:24.388Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-12-20T17:36:24.388Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 30,
+    "kind": "unrun-verify",
+    "phase": "17",
+    "file": "lib/features/catalog/data/services/iss_pass_visibility.dart",
+    "line": null,
+    "description": "17-05: ISS viewing intervals not run on a device or phone-timed (10-day prediction 107-171 ms on desktop, on the calling isolate); no person reviewed the Planets and the sky renders (tracer human-check)",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-20T18:28:17.295Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 31,
+    "kind": "unmet-truth",
+    "phase": "17",
+    "file": "lib/features/catalog/data/services/iss_pass_visibility.dart",
+    "line": null,
+    "description": "17-05: shadow model (sphere, no atmosphere or flattening) and the twilight rule are unverified against any sighting; owner to review them, the card wording and the added Highest while viewing cell",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-20T18:28:17.402Z",
     "resolved_at": null,
     "milestone": "v1.1"
   }
