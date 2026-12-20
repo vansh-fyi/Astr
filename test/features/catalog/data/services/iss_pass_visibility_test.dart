@@ -16,6 +16,7 @@ import 'package:astr/core/engine/ephemeris/bundled_kernel.dart';
 import 'package:astr/core/engine/ephemeris/geodetic_site.dart';
 import 'package:astr/core/engine/ephemeris/spk_type2.dart';
 import 'package:astr/features/astronomy/data/jpl_observing_ephemeris.dart';
+import 'package:astr/features/astronomy/data/jpl_operation_coverage.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_observer_site.dart';
 import 'package:astr/features/astronomy/domain/entities/astronomy_outcome.dart';
 import 'package:astr/features/astronomy/domain/services/i_observing_ephemeris.dart';
@@ -255,6 +256,36 @@ CatalogueObservationRequest _request(Map<String, dynamic> reference, {DateTime? 
   );
 }
 
+/// A Sun that is refused, is not a number (NaN) or throws (null).
+final class _FakeSun implements ISunObservingEphemeris {
+  _FakeSun(this.outcome);
+
+  _FakeSun.answering(double? value)
+      : outcome = AstronomyComputed<AstronomySunSighting Function(DateTime)>(
+          (DateTime utc) => value == null
+              ? throw StateError('No Sun')
+              : (altitudeDegrees: value, azimuthDegrees: value, rangeKm: value),
+          const AstronomyProvenance(
+              kernelSha256: 'none',
+              timeSource: 'none',
+              frame: 'none',
+              targetIdentity: AstronomyTargetIdentity.bodyCentre),
+        );
+
+  final AstronomyOutcome<AstronomySunSighting Function(DateTime)> outcome;
+  int asked = 0;
+
+  @override
+  Future<AstronomyOutcome<AstronomySunSighting Function(DateTime)>> sunOver({
+    required DateTime start,
+    required DateTime end,
+    required AstronomyObserverSite site,
+  }) async {
+    asked++;
+    return outcome;
+  }
+}
+
 void main() {
   // Printed for the record in docs/catalogue-spec.md.
   tearDownAll(() => debugPrint('Largest differences: ${jsonEncode(_measured)}'));
@@ -335,6 +366,146 @@ void main() {
       expect(answer.computation, isNull);
       expect((answer as CatalogueObservationUnsupported<IssPredictions>).cause,
           CatalogueUnsupportedCause.orbitAgeUnqualified);
+    });
+  });
+
+  group('how far predictions reach (D-08)', () {
+    final Map<String, dynamic> reference =
+        _list(_fixture['reference']).firstWhere((Map<String, dynamic> c) => c['key'] == 'synthetic-greenwich');
+    final SatelliteOrbitInput orbit = _elements(reference['elements'] as Map<String, dynamic>);
+    final DateTime epoch = orbit.epoch;
+    final DateTime from = epoch.add(const Duration(days: 1));
+    const Duration tick = Duration(microseconds: 1);
+
+    IssPassVisibility sut({Duration age = const Duration(days: 30), DateTime? rotationEnd}) => IssPassVisibility(
+          geometry: SatelliteObserving.withElementAge(<SatelliteOrbitClass, Duration>{SatelliteOrbitClass.nearEarth: age},
+              coverage: JplOperationCoverage(rotationEndUtc: rotationEnd)),
+          sun: _sun,
+        );
+
+    CatalogueObservationRequest ask(DateTime at, {DateTime? until}) => CatalogueObservationRequest(
+          objectId: _id,
+          site: _site(reference['observer'] as Map<String, dynamic>),
+          instant: at,
+          until: until,
+        );
+
+    Future<IssPredictions> window(IssPassVisibility service, DateTime at, {DateTime? until}) async =>
+        (await service.predictions(ask(at, until: until), orbit, identity: _identity)).computation!;
+
+    Future<void> endsAt(IssPassVisibility service, DateTime bound, SatelliteHorizon limit) async {
+      final IssPredictions open = await window(service, from);
+      expect((open.untilUtc, open.horizon), (bound, limit));
+      final IssPredictions inside = await window(service, from, until: bound.subtract(tick));
+      expect((inside.untilUtc, inside.horizon), (bound.subtract(tick), SatelliteHorizon.requested));
+      final IssPredictions exact = await window(service, from, until: bound);
+      expect((exact.untilUtc, exact.horizon), (bound, limit));
+      final IssPredictions beyond = await window(service, from, until: bound.add(tick));
+      expect((beyond.untilUtc, beyond.horizon), (bound, limit));
+    }
+
+    test('ten days when nothing ends it sooner', () async {
+      await endsAt(sut(), from.add(const Duration(days: 10)), SatelliteHorizon.searchCap);
+    });
+
+    test('the element-age limit, inclusive, and no start beyond it', () async {
+      final IssPassVisibility service = sut(age: const Duration(days: 3));
+      final DateTime bound = epoch.add(const Duration(days: 3));
+      await endsAt(service, bound, SatelliteHorizon.elementAge);
+      expect((await window(service, bound)).untilUtc, bound);
+      final CatalogueObservation<IssPredictions> late =
+          await service.predictions(ask(bound.add(tick)), orbit, identity: _identity);
+      expect((late as CatalogueObservationUnsupported<IssPredictions>).cause,
+          CatalogueUnsupportedCause.orbitOutsideValidity);
+    });
+
+    test('the verified time coverage, whose end is excluded', () async {
+      final DateTime rotationEnd = from.add(const Duration(days: 2));
+      final IssPassVisibility service = sut(rotationEnd: rotationEnd);
+      await endsAt(service, rotationEnd.subtract(tick), SatelliteHorizon.timeCoverage);
+      final CatalogueObservation<IssPredictions> late =
+          await service.predictions(ask(rotationEnd), orbit, identity: _identity);
+      expect((late as CatalogueObservationNotComputed<IssPredictions>).outcome,
+          isA<AstronomyDateUnsupported<IssPredictions>>());
+    });
+
+    test('a measured window with no pass is an answer, not a refusal', () async {
+      final IssPredictions all = await window(sut(), from);
+      final DateTime after = all.passes.first.geometric.setUtc!.add(const Duration(minutes: 1));
+      final IssPredictions none = await window(sut(), after, until: after.add(const Duration(minutes: 5)));
+      expect(none.passes, isEmpty);
+      expect(none.untilUtc, after.add(const Duration(minutes: 5)));
+    });
+
+    test('a window that opens or closes during viewing gives no time it did not see', () async {
+      final IssPredictions all = await window(sut(), from);
+      final IssPass whole = all.passes.firstWhere((IssPass p) => p.visibility is IssLikelyVisible);
+      final IssViewingInterval seen = (whole.visibility as IssLikelyVisible).intervals.single;
+      final DateTime middle = seen.startUtc!.add(seen.endUtc!.difference(seen.startUtc!) ~/ 2);
+
+      final IssPredictions opened = await window(sut(), middle, until: middle.add(const Duration(hours: 1)));
+      final IssViewingInterval rest = (opened.passes.first.visibility as IssLikelyVisible).intervals.single;
+      expect((rest.startUtc, rest.startAzimuthDegrees), (null, null));
+      expect(rest.endUtc!.difference(seen.endUtc!).inMilliseconds.abs(), lessThanOrEqualTo(5));
+
+      final IssPredictions closed = await window(sut(), from, until: middle);
+      final IssViewingInterval begun = (closed.passes.last.visibility as IssLikelyVisible).intervals.single;
+      expect((begun.endUtc, begun.endAzimuthDegrees), (null, null));
+      expect(begun.startUtc!.difference(seen.startUtc!).inMilliseconds.abs(), lessThanOrEqualTo(5));
+    });
+
+    test('the last day of the verified coverage is still judged', () async {
+      final SatelliteOrbitInput late = _elements(<String, dynamic>{
+        ...reference['elements'] as Map<String, dynamic>,
+        'epochUtc': '2027-02-26T00:00:00.000000Z',
+      });
+      final IssPredictions answer = (await sut().predictions(
+              ask(DateTime.utc(2027, 2, 26)), late, identity: _identity))
+          .computation!;
+      expect((answer.untilUtc, answer.horizon),
+          (DateTime.utc(2027, 2, 27).subtract(tick), SatelliteHorizon.timeCoverage));
+      expect(answer.passes, isNotEmpty);
+      expect(answer.passes.where((IssPass p) => p.visibility is IssVisibilityUnknown), isEmpty);
+    });
+  });
+
+  group('when the Sun cannot be had', () {
+    final Map<String, dynamic> reference =
+        _list(_fixture['reference']).firstWhere((Map<String, dynamic> c) => c['key'] == 'synthetic-sydney');
+    final SatelliteOrbitInput orbit = _elements(reference['elements'] as Map<String, dynamic>);
+    final SatelliteObserving geometry = SatelliteObserving.withElementAge(_testAge);
+
+    for (final MapEntry<String, _FakeSun> fake in <String, _FakeSun>{
+      'the engine does not support the date': _FakeSun(
+          const AstronomyDateUnsupported<AstronomySunSighting Function(DateTime)>(AstronomyCoverageLimit.kernel)),
+      'a value is not a number': _FakeSun.answering(double.nan),
+      'an evaluation throws': _FakeSun.answering(null),
+    }.entries) {
+      test('${fake.key}: visibility is unknown and the geometry is unchanged', () async {
+        final List<GeometricPass> plain =
+            (await geometry.geometricPasses(_request(reference), orbit, identity: _identity)).computation!;
+        final List<IssPass> passes = (await IssPassVisibility(geometry: geometry, sun: fake.value)
+                .predictions(_request(reference), orbit, identity: _identity))
+            .computation!
+            .passes;
+        expect(passes.map((IssPass p) => p.geometric), plain);
+        for (final IssPass pass in passes) {
+          expect(
+              pass.visibility,
+              pass.geometric.peakAltitudeDegrees < IssPassVisibility.minimumPeakAltitudeDegrees
+                  ? const IssNotLikelyVisible(<IssPassReason>[IssPassReason.veryLow])
+                  : const IssVisibilityUnknown());
+        }
+      });
+    }
+
+    test('the Sun is not asked about a pass under 10 degrees', () async {
+      final _FakeSun sun = _FakeSun.answering(double.nan);
+      final List<IssPass> passes = (await IssPassVisibility(geometry: geometry, sun: sun)
+              .predictions(_request(reference), orbit, identity: _identity))
+          .computation!
+          .passes;
+      expect(sun.asked, passes.where((IssPass p) => p.geometric.peakAltitudeDegrees >= 10).length);
     });
   });
 

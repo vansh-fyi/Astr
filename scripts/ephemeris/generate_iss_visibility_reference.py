@@ -203,11 +203,15 @@ def classify(origin, window_seconds, geometric, lit, dark, look, step):
 def reading(pass_json, visibility):
     """The readout both examples draw from a pass and its visibility."""
     show = lambda value: None if value is None else clock(parse(value))
-    altitude = ('Maximum altitude', f"{pass_json['peakAltitudeDegrees']:.1f}\u00b0")
+    # Rounded down, so a pass under 10 degrees never reads 10.0.
+    degrees = lambda value: f"{math.floor(value * 10) / 10:.1f}\u00b0"
+    altitude = ('Maximum altitude', degrees(pass_json['peakAltitudeDegrees']))
     if visibility['class'] == 'likely':
         first = visibility['intervals'][0]
         values = [('Viewing starts', show(first['startUtc'])), ('Viewing peak', show(first['peakUtc'])),
-                  ('Viewing ends', show(first['endUtc'])), altitude]
+                  ('Viewing ends', show(first['endUtc'])),
+                  # The viewing interval may lie far below the pass maximum.
+                  ('Highest while viewing', degrees(first['peakAltitude'])), altitude]
         note = ['Likely visible']
         if first['startUtc'] is None:
             note.append('In progress at window start')
@@ -239,8 +243,15 @@ ALWAYS = [tent(5.0, 0.0, 0.0)]
 NIGHT = [tent(-12.0, 0.0, 0.0)]
 
 
+def line(at_zero, per_second):
+    """A straight line, as one side of a tent far outside every window."""
+    far = 1e4
+    centre = far if per_second > 0 else -far
+    return [tent(round(at_zero + per_second * centre, 9), centre, abs(per_second))]
+
+
 def signal_case(key, label, sunlit_signal=ALWAYS, sun_signal=NIGHT, peak=45.0, rise=60.0, set_=360.0,
-                window=600.0, top=210.0):
+                window=600.0, top=210.0, show=True):
     origin = datetime.datetime(2026, 12, 20, 18, 0, tzinfo=UTC)
     at = lambda t: None if t is None else stamp(origin + datetime.timedelta(seconds=t))
     slope = round(peak / 150.0, 9)
@@ -251,7 +262,7 @@ def signal_case(key, label, sunlit_signal=ALWAYS, sun_signal=NIGHT, peak=45.0, r
     expected = classify(origin, window, {'rise': rise, 'peak': top, 'set': set_, 'peakAltitude': peak},
                         lit, dark, look, step=0.25)
     return {
-        'key': key, 'label': label, 'kind': 'signals',
+        'key': key, 'label': label, 'kind': 'signals', 'show': show,
         'window': {'fromUtc': at(0.0), 'untilUtc': at(window)},
         'pass': pass_json,
         'station': {'altitude': [tent(peak, top, slope)], 'azimuthAtStartDegrees': 200.0, 'azimuthPerSecond': 0.5},
@@ -261,8 +272,27 @@ def signal_case(key, label, sunlit_signal=ALWAYS, sun_signal=NIGHT, peak=45.0, r
 
 
 def signal_cases():
+    constant = lambda value: [tent(value, 0.0, 0.0)]
+    # Centres sit off the whole second, so no readout falls on a rounding edge.
     return [
         signal_case('likely', 'Lit and dark throughout'),
+        signal_case('short', 'Sunlit for four seconds', sunlit_signal=[tent(0.5, 107.3, 0.25)]),
+        signal_case('two-periods', 'Two viewing periods',
+                    sunlit_signal=[tent(20.0, 90.3, 0.5), tent(20.0, 320.3, 0.5)]),
+        signal_case('no-overlap', 'Dark only after the shadow', sunlit_signal=line(8.0, -0.05),
+                    sun_signal=line(6.5, -0.05)),
+        signal_case('shadow-and-day', 'Daylight, in shadow', sunlit_signal=constant(-5.0), sun_signal=constant(10.0)),
+        signal_case('very-low', 'Highest point just under 10\u00b0', peak=9.999999),
+        signal_case('ten-degrees', 'Highest point exactly 10\u00b0', peak=10.0, show=False),
+        signal_case('sun-at-limit', 'Sun exactly at \u22126\u00b0', sun_signal=constant(-6.0), show=False),
+        signal_case('sun-above-limit', 'Sun just above \u22126\u00b0', sun_signal=constant(-5.999999), show=False),
+        signal_case('sun-below-limit', 'Sun just below \u22126\u00b0', sun_signal=constant(-6.000001), show=False),
+        signal_case('disc-touching', 'Solar disc just hidden', sunlit_signal=constant(0.0), show=False),
+        signal_case('disc-showing', 'Solar disc just showing', sunlit_signal=constant(1e-9), show=False),
+        signal_case('clipped-both', 'Cut off at both ends', rise=None, set_=None),
+        signal_case('clipped-start', 'Window opens before viewing', rise=None, sunlit_signal=line(-6.0, 0.05),
+                    show=False),
+        signal_case('sun-unknown', 'Sun not available', sun_signal=None),
     ]
 
 
@@ -324,7 +354,7 @@ def orbit_case(key, label, sun_longitude, orbit=ORBIT, window=900.0):
     dark = lambda t: observer.look(sun_position(sun, t))[0] <= POLICY['darkSunAltitudeDegrees']
     expected = classify(ORIGIN, window, found, lit, dark, look, step=0.25)
     return {
-        'key': key, 'label': label, 'kind': 'orbit',
+        'key': key, 'label': label, 'kind': 'orbit', 'show': True,
         'window': {'fromUtc': at(0.0), 'untilUtc': at(window)},
         'pass': pass_json, 'observer': SITE, 'orbit': orbit, 'sun': sun,
         'expected': expected, 'reading': reading(pass_json, expected),
@@ -334,6 +364,13 @@ def orbit_case(key, label, sun_longitude, orbit=ORBIT, window=900.0):
 def orbit_cases():
     return [
         orbit_case('orbit-evening', 'Evening pass ending in shadow', -100.0),
+        orbit_case('orbit-morning', 'Morning pass leaving shadow', 100.0),
+        # Lit only while under 10 degrees, long before the geometric peak.
+        orbit_case('orbit-lit-low', 'Sunlit only near the horizon', -115.0),
+        orbit_case('orbit-midnight', 'Midnight pass in shadow', 180.0),
+        orbit_case('orbit-noon', 'Noon pass', 0.0),
+        # Evening twilight: the sky turns dark late in the pass, then the shadow ends it.
+        orbit_case('orbit-twilight', 'Twilight, then shadow', -75.0),
     ]
 
 
