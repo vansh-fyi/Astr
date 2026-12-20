@@ -321,6 +321,18 @@ function timePortChecks() {
   ok(`time port: reproduces time-fit.json at ${out.pointCount} points within ${out.precision}; every fit meets its derived threshold`);
 }
 
+// The observing-family port, its public vectors and the differences planets-sky.mdx states are held by their own
+// script, which only runs from here.
+function observingFamilyChecks() {
+  const run = spawnSync(process.execPath, [join(ROOT, "scripts/check-observing-families.mjs")], {
+    encoding: "utf8",
+    env: { ...process.env, NODE_NO_WARNINGS: "1" },
+    maxBuffer: 1 << 24,
+  });
+  assert(run.status === 0, `check-observing-families.mjs failed:\n${run.stderr}`);
+  process.stdout.write(run.stdout);
+}
+
 // The Time page is hand written and is not in the generic content list above: it needs its declared sections, one
 // code-tabs block with a second panel that quotes the tracked derivation script, and a manifest entry for that script.
 function timePageChecks() {
@@ -768,6 +780,7 @@ function staticChecks() {
   timePageChecks();
   motionTokenChecks();
   timingPageChecks();
+  observingFamilyChecks();
 
   for (const name of ["introduction", "colour-stops", "opacity-ladder", "gradients", "spacing", "typography", "layout", "components", "sky-science", "zone-scale", "light-pollution", "sky-brightness", "sky-states", "weather-clouds", "aurora-chance", "planets-sky", "graphs", "offline", "catalogue-paths"]) {
     const src = readFileSync(join(ROOT, `content/${name}.mdx`), "utf8");
