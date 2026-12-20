@@ -215,7 +215,8 @@ Pick a case to see what is computed for it. A value the app cannot support reads
   head={["Family", "What is computed", "From", "Limits", "In the app today"]}
   rows={[
     ["Listed stars", "position, rise and set, altitude curve", "bundled Hipparcos records, epoch J1991.25 (Credit: ESA)", "1 January 2000 to 27 February 2027", "current screens"],
-    ["Listed deep-sky centres and constellations", "the same", "one stored J2000 direction, source not recorded", "the same", "current screens"],
+    ["Listed deep-sky objects", "the same", "one J2000 catalogue centre from OpenNGC v20260501 (CC BY-SA 4.0), no motion", "the same", "current screens"],
+    ["Listed constellations", "the same", "one stored J2000 direction, source not recorded", "the same", "current screens"],
     ["Sun, Moon, planets, Pluto", "the same, unchanged", "DE442s", "the same; Mars to Pluto are system barycentres", "current screens"],
     ["Moons of other planets", "nothing: position and events are unsupported", "460 names and identifiers, NASA/JPL Solar System Dynamics, 2026-12-19", "no satellite kernel or model", "listed in code, no screen"],
     ["Comets and asteroids", "position, rise and set, estimated magnitude", "one JPL SBDB orbit, fetched by the device", "within 365 days of the orbit's epoch, and the refusal rules below", "engine and lookup, no screen"],
@@ -256,7 +257,7 @@ The computed values in the card are checked against these references on every te
   head={["Case", "Public input", "Frame and epoch", "Instant (UTC)", "Difference and limit"]}
   rows={[
     ["Arcturus, Sydney", "SOFA fixture; Hipparcos I/239, Credit: ESA", "ICRS, J1991.25", "19 December 2026 22:00", "0.005″ of 0.1″"],
-    ["Andromeda Galaxy, Greenwich", "SOFA fixture; stored centre", "J2000, stationary", "19 December 2026 22:00", "0.004″ of 0.1″"],
+    ["Andromeda Galaxy, Greenwich", "SOFA fixture; OpenNGC NGC0224, CC BY-SA 4.0", "J2000, stationary", "19 December 2026 22:00", "0.004″ of 0.1″"],
     ["Moon, Greenwich", "CSPICE fixture on DE442s", "DE442s, J2000", "15 July 2026 12:00", "0.320″ of 20″"],
     ["Jupiter, Greenwich", "CSPICE fixture on DE442s", "DE442s, J2000", "15 July 2026 12:00", "0.324″ of 20″"],
     ["Made-up asteroid, Greenwich", "synthetic CSPICE orbit", "J2000 ecliptic, 21 November 2025", "26 November 2025 06:00", "1.280″ of 60″"],
@@ -305,7 +306,7 @@ Swiss Ephemeris, which the app used until 2026-10-12, is licensed under the GNU 
 - **Comet and asteroid coverage**: an orbit answers only within 365 days of its epoch, so many comets read unsupported. Serving them needs elements at a current epoch or a perturbed orbit, and neither is built.
 - **Satellites**: no element-age limit is measured, so nothing is computed. Low orbits also lack a verified height source.
 - **Screens** for the new families come later. No screen asks a provider for an orbit yet.
-- **Fixed objects**: no parallax or radial velocity is applied, Sirius and Procyon's orbital motion is not modelled, and the deep-sky centres have no recorded source.
+- **Fixed objects**: no parallax or radial velocity is applied, Sirius and Procyon's orbital motion is not modelled, and the constellation directions have no recorded source. The M31, M42 and M45 centres are OpenNGC positions: one point each, not an extent.
 
 </DocSection>
 

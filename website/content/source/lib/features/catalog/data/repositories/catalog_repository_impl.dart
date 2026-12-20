@@ -322,14 +322,18 @@ class CatalogRepositoryImpl implements ICatalogRepository {
     ),
 
     // Deep Sky Objects
+    // J2000 centres from OpenNGC v20260501 by Mattia Verga, CC BY-SA 4.0 (credit
+    // in NOTICE): NGC0224 and NGC1976 of NGC.csv, Mel022 of addendum.csv, in
+    // degrees to six places. A centre is one point, not an edge or a size. Only
+    // the centres come from that release, not the magnitudes.
     const CelestialObject(
       id: 'andromeda-galaxy',
       name: 'Andromeda Galaxy (M31)',
       type: CelestialType.galaxy,
       iconPath: 'assets/icons/galaxy/andromeda.webp',
       magnitude: 3.44,
-      ra: 10.68, // 00h 42m 44s
-      dec: 41.27, // +41° 16′ 9″
+      ra: 10.684792, // 00h 42m 44.35s
+      dec: 41.269056, // +41° 16′ 08.6″
     ),
     const CelestialObject(
       id: 'orion-nebula',
@@ -337,8 +341,8 @@ class CatalogRepositoryImpl implements ICatalogRepository {
       type: CelestialType.nebula,
       iconPath: 'assets/icons/nebula/orion_nebula.webp',
       magnitude: 4,
-      ra: 83.82, // 05h 35m 17s
-      dec: -5.38, // -05° 23′ 28″
+      ra: 83.818667, // 05h 35m 16.48s
+      dec: -5.389667, // -05° 23′ 22.8″
     ),
     const CelestialObject(
       id: 'pleiades',
@@ -346,8 +350,8 @@ class CatalogRepositoryImpl implements ICatalogRepository {
       type: CelestialType.cluster,
       iconPath: 'assets/icons/cluster/pleidas.webp',
       magnitude: 1.6,
-      ra: 56.75, // 03h 47m 24s
-      dec: 24.12, // +24° 07′ 00″
+      ra: 56.869167, // 03h 47m 28.6s
+      dec: 24.105278, // +24° 06′ 19″
     ),
   ];
 
