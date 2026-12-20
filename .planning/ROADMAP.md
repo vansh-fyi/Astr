@@ -46,7 +46,7 @@ No separate re-verification loop is required. Existing scientific accuracy, regr
 | 14.1 | Natural sky and aurora chance | NSKY-01–04, AUR-01–03 | Complete (2026-12-14) |
 | 15 | Catalogue artifacts and owned caches | CAT-05, CAT-06 | Complete    |
 | 16 | Per-family observing support | CAT-07 | Complete    |
-| 17 | ISS tracking in Objects | ISS-01, ISS-02, ISS-03, ISS-04 | Not started |
+| 17 | ISS tracking in Objects | ISS-01, ISS-02, ISS-03, ISS-04 | In Progress |
 | 18 | Extensive catalogue discovery and observing details | CAT-03, CAT-04, CAT-08 | Not started |
 | 19 | Forecast and migrated-screen acceptance | UX-01, UX-02, UX-03 | Not started |
 | 20 | Physical-device release qualification | QUAL-01, QUAL-02, QUAL-03 | Not started |
@@ -486,7 +486,30 @@ Plans:
 **Existing-plan mapping:** D2 / D5; C4 ISS slice
 **Depends on:** Phases 12, 15 and 16; reuse Phase 13 air-quality/weather availability where relevant
 **Requirements:** ISS-01, ISS-02, ISS-03, ISS-04
-**Plans:** Not created — ready for phase discussion/planning.
+**Plans:** 4/10 plans executed across 7 waves
+**Wave 1**
+- [x] 17-01-PLAN.md — Predeclare the orbit comparison and start dated reference collection
+- [x] 17-02-PLAN.md — Open one canonical ISS identity and preserve Recents ownership
+- [x] 17-03-PLAN.md — Qualify and retain ISS observer elevation
+- [x] 17-04-PLAN.md — Verify durable CelesTrak refusal and recovery with test doubles
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 17-05-PLAN.md — Classify geometric passes and likely viewing intervals
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 17-06-PLAN.md — Document and mirror shared ISS pass components
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 17-07-PLAN.md — Run matched orbit comparisons and gate the ISS age limit
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 17-08-PLAN.md — Wire the shared ISS observing provider and input ownership
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 17-09-PLAN.md — Show ISS position and passes in Objects
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 17-10-PLAN.md — Resolve provider-policy readiness and verify phase acceptance
 
 **Success criteria:**
 

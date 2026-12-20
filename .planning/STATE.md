@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.1
 current_phase: 17
 current_phase_name: ISS tracking in Objects
-current_plan: Not started
-status: planning
-stopped_at: Phase 17 context gathered
-last_updated: "2026-12-20T13:41:00.634Z"
+current_plan: 5
+status: executing
+stopped_at: Completed 17-04-PLAN.md
+last_updated: "2026-12-20T17:45:42.756Z"
 last_activity: 2026-12-20
-last_activity_desc: Phase 16 complete, transitioned to Phase 17
-state_head: 95b423f53aefee4c7481778344402358cd5a512a
+last_activity_desc: Phase 17 execution started
+state_head: e96610fdad3af32edfeb5f639b8fab138357dfc9
 progress:
   total_phases: 13
   completed_phases: 2
-  total_plans: 119
-  completed_plans: 119
+  total_plans: 129
+  completed_plans: 123
 milestone_name: Launch Completion
 ---
 
@@ -25,19 +25,19 @@ milestone_name: Launch Completion
 See: .planning/PROJECT.md (updated 2026-12-14)
 
 **Core value:** Know instantly whether tonight's sky is worth going outside — and if not, know why.
-**Current focus:** Phase 16 — Per-family observing support
+**Current focus:** Phase 17 — ISS tracking in Objects
 
 **Baseline update, 2026-12-08:** The owner-approved interactive Sky Map is implemented in the current app. Future phases should preserve the centre nav route, shared observer selection, sensor and touch controls, map search/tracking and attribution. The map's search and tile caches have their own coverage. Keep the Objects catalogue work and the map's device and release qualification in their existing phases. [Sky Map implementation and evidence](../docs/catalogue-spec.md#13-interactive-sky-map)
 
 ## Current Position
 
-Current Plan: Not started
-Total Plans in Phase: 9
-Phase: 17 — ISS tracking in Objects
-Plan: 9 of 9
-Status: Ready to plan
-Last activity: 2026-12-20 — Phase 16 complete, transitioned to Phase 17
-Next step: /gsd-discuss-phase 17 (CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
+Current Plan: 5
+Total Plans in Phase: 10
+Phase: 17 (ISS tracking in Objects) — EXECUTING
+Plan: 5 of 10
+Status: Ready to execute
+Last activity: 2026-12-20 — Phase 17 execution started
+Next step: /gsd-execute-phase 17 (CAT-07 still unchecked: satellite evidence in backlog 999.2; 16-UAT checks 3-4 not run)
 
 Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora-chance/14.1-UAT.md) and [fresh verification](phases/14.1-natural-sky-and-aurora-chance/14.1-VERIFICATION.md).
 
@@ -171,6 +171,10 @@ Phase 14.1 closed with [57 passed UAT checks](phases/14.1-natural-sky-and-aurora
 | Phase 16 P06 | 15 min | 2 tasks | 10 files |
 | Phase 16 P07 | 30 min | 2 tasks | 21 files |
 | Phase 16 P08 | resumed, 2 sessions | 3 tasks | 5 files |
+| Phase 17 P01 | 10 min | 2 tasks | 4 files |
+| Phase 17 P02 | 29 min | 2 tasks | 20 files |
+| Phase 17 P03 | 15 min | 2 tasks | 11 files |
+| Phase 17 P04 | 7 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -362,6 +366,14 @@ Recent decisions affecting current work:
 - [Phase 16]: Moon listing recorded as matrix row jpl-ssd-satellites; JPL SSD FAQ wording corrected with no gate or route change
 - [Phase 16]: 16-08: CAT-07 stays open; 7 of 10 families pass the audit, moons and both satellite branches are blocked
 - [Phase 16]: 16-08: owner approved one native smoke test on 2026-12-20; it ran once on macOS with one SBDB and one CelesTrak request
+- [Phase 17]: 17-01: ISS reference uncertainty U comes only from a NASA accuracy or covariance statement or other flight-dynamics evidence; with no bound nothing qualifies
+- [Phase 17]: 17-01: preregistered before any score: 72 h release lead, no coverage gap over 8 min, three covering element sets, samples beyond a listed manoeuvre reported but not counted (d076d39)
+- [Phase 17]: 17-02: the ISS is one Astr ID (3HMYRPXSJMQGP) minted with mint_id and bound to NORAD 25544, never encoded from the number; not yet a ledger line
+- [Phase 17]: 17-02: ISS, International Space Station and NORAD 25544 are the only exact names; typing one opens the page, ASCII case and spacing ignored
+- [Phase 17]: 17-03: the ISS height is h = H + N (forecast elevation plus bundled EGM2008), enabled under a predeclared 100 m budget; seven sites are a check, not a bound, and the owner has not reviewed the judgment
+- [Phase 17]: 17-03: the retained weather elevation serves offline for the selected place and two recent ones; no new store or request
+- [Phase 17]: 17-04: the app keeps investigationOnly; the D-04 CelesTrak recovery is chosen only by tests until written clarification or an owner-approved policy reading exists
+- [Phase 17]: 17-04: stops made under the app's policy carry no version or wait, so no later build lifts them; settle the retry permission before satellites reach people
 
 ### Pending Todos
 
@@ -387,6 +399,8 @@ Recent decisions affecting current work:
 - [Phase 16] 16-04: no verified WGS84 height source exists in the app, so ISS passes stay unavailable even after element age is qualified; needs a decision before Phase 18
 - 16-05: nothing calls resumeAfterInvestigation, so one refused CelesTrak request stops satellite fetching on that device; owner decision needed before satellites reach a screen
 - 16-08: CAT-07 open - NOTICE lacks the JPL SSD and AIAA 2006-6753 credits; no satellite element-age limit, precise low orbits or WGS84 height source
+- [Phase 17] ISS age limit: the held NASA OEM has no covariance or stated accuracy; without a bound on the reference uncertainty no window can qualify (D-02, owner). Captures due by hand: NASA release 2026-12-22 then every second day; element sets 2026-12-24 and 2026-12-28 (docs/iss-orbit-qualification.md section 5)
+- 17-04 for 17-09: the UI-SPEC sentence 'paused until the app is updated' is false under the app's current CelesTrak policy; an update lifts no stop
 
 ### Quick Tasks Completed
 
@@ -418,9 +432,9 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-20T13:41:00.157Z
-Stopped at: Phase 17 context gathered
-Resume file: .planning/phases/17-iss-tracking-in-objects/17-CONTEXT.md
+Last session: 2026-12-20T17:45:42.597Z
+Stopped at: Completed 17-04-PLAN.md
+Resume file: None
 Documentation gate: Keep working source-backed React/TypeScript and Flutter examples aligned; future PWA implementation remains deferred.
 Design gate: Implement in-scope design fixes directly within verify-work, updating docs/code and necessary checks in the same session; no separate fix-planning or re-verification cycle.
-Next action: Discuss or plan Phase 15.
+Next action: Execute Phase 17.

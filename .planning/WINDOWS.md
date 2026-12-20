@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 20
+open_count: 25
 waived_count: 0
 fixed_count: 4
-total_count: 24
-last_updated: 2026-12-20T06:35:06.553Z
+total_count: 29
+last_updated: 2026-12-20T17:36:24.388Z
 ---
 
 # Broken Windows Ledger
@@ -39,6 +39,11 @@ last_updated: 2026-12-20T06:35:06.553Z
 | 22 | 16 | unmet-truth | lib/features/catalog/data/services/satellite_observing.dart |  | No satellite element-age limit is measured, so every satellite position and pass is refused (D-10); low orbits also lack a verified WGS84 height source | open |  | 2026-12-19T17:24:01.734Z |  |
 | 23 | 16 | unmet-truth | NOTICE |  | CAT-07 audit blocked: NOTICE lacks the NASA/JPL Solar System Dynamics credit and the AIAA 2006-6753 SGP4 citation | open |  | 2026-12-20T06:35:06.444Z |  |
 | 24 | 16 | deviation | macos/Podfile |  | Xcode 27.2 rejects MACOSX_DEPLOYMENT_TARGET 10.15; 16-08 built with an environment override to 12.0, project files unchanged | open |  | 2026-12-20T06:35:06.553Z |  |
+| 25 | 17 | stub | scripts/ephemeris/qualify_iss_orbit.py |  | compare prints a fixed pending verdict until plan 17-07 feeds SGP4 states to the scoring rule | open |  | 2026-12-20T16:45:06.628Z |  |
+| 26 | 17 | deviation | lib/features/catalog/data/repositories/catalog_repository_impl.dart |  | 17-02: the ISS Astr ID 3HMYRPXSJMQGP (NORAD 25544) is not a line of the owner-approved ID ledger; adopt it, reusing the stored ID, before release | open |  | 2026-12-20T17:18:02.262Z |  |
+| 27 | 17 | unrun-verify | lib/features/catalog/presentation/screens/catalog_screen.dart |  | 17-02: Objects ISS lookup seen only in Flutter test-engine renders; owner review, device or simulator, Red Mode, large text, reduced motion and screen reader not run | open |  | 2026-12-20T17:18:02.371Z |  |
+| 28 | 17 | unrun-verify | lib/core/providers/iss_observer_site_provider.dart |  | 17-03: ISS observer height and its offline retention not run on a device or simulator; no screen reads issObserverSiteProvider until 17-08 | open |  | 2026-12-20T17:36:24.271Z |  |
+| 29 | 17 | deviation | lib/core/providers/iss_observer_site_provider.dart |  | 17-03: no refusal for uncertain terrain or an observer above the ground; one elevation cannot show either; owner to accept the stated limits before release | open |  | 2026-12-20T17:36:24.388Z |  |
 
 ````json
 [
@@ -351,6 +356,71 @@ last_updated: 2026-12-20T06:35:06.553Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-12-20T06:35:06.553Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 25,
+    "kind": "stub",
+    "phase": "17",
+    "file": "scripts/ephemeris/qualify_iss_orbit.py",
+    "line": null,
+    "description": "compare prints a fixed pending verdict until plan 17-07 feeds SGP4 states to the scoring rule",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-20T16:45:06.628Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 26,
+    "kind": "deviation",
+    "phase": "17",
+    "file": "lib/features/catalog/data/repositories/catalog_repository_impl.dart",
+    "line": null,
+    "description": "17-02: the ISS Astr ID 3HMYRPXSJMQGP (NORAD 25544) is not a line of the owner-approved ID ledger; adopt it, reusing the stored ID, before release",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-20T17:18:02.262Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 27,
+    "kind": "unrun-verify",
+    "phase": "17",
+    "file": "lib/features/catalog/presentation/screens/catalog_screen.dart",
+    "line": null,
+    "description": "17-02: Objects ISS lookup seen only in Flutter test-engine renders; owner review, device or simulator, Red Mode, large text, reduced motion and screen reader not run",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-20T17:18:02.371Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 28,
+    "kind": "unrun-verify",
+    "phase": "17",
+    "file": "lib/core/providers/iss_observer_site_provider.dart",
+    "line": null,
+    "description": "17-03: ISS observer height and its offline retention not run on a device or simulator; no screen reads issObserverSiteProvider until 17-08",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-20T17:36:24.271Z",
+    "resolved_at": null,
+    "milestone": "v1.1"
+  },
+  {
+    "id": 29,
+    "kind": "deviation",
+    "phase": "17",
+    "file": "lib/core/providers/iss_observer_site_provider.dart",
+    "line": null,
+    "description": "17-03: no refusal for uncertain terrain or an observer above the ground; one elevation cannot show either; owner to accept the stated limits before release",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-20T17:36:24.388Z",
     "resolved_at": null,
     "milestone": "v1.1"
   }
