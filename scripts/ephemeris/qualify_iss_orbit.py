@@ -5,8 +5,14 @@ The rules are written in docs/iss-orbit-qualification.md and were committed befo
 any score was computed from a real capture. Validation tooling only; nothing here
 ships in the app. Standard library only.
 
-  self-test  synthetic GP and OEM bytes: validation, refusals and the scoring rule.
-             It reads no cache and sends nothing over the network.
+  self-test  synthetic GP and OEM bytes: validation, refusals, the scoring rule and
+             the capture rules with a fake transport. It reads no cache and sends
+             nothing over the network.
+  capture    one GET of the CelesTrak element set and one of the NASA OEM, kept in
+             the git-ignored data/reference-cache/. --oem-only skips CelesTrak.
+             Never retries; any status but 200 stops that source until looked into.
+  inventory  what is held and what is missing: captured, needs-capture or blocked.
+             Reads the cache only.
   compare    the age comparison. No result exists yet: it needs SGP4 states from
              the app's own propagator and a bound on the reference uncertainty.
              --report exits 0 for that pending verdict.
@@ -15,12 +21,20 @@ import argparse
 import csv
 import datetime
 import hashlib
+import importlib.util
 import json
 import math
+import subprocess
 import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+CACHE = ROOT / 'data/reference-cache'
 
 NORAD = '25544'
 COSPAR = '1998-067-A'
+GP_COSPAR = '1998-067A'  # CelesTrak writes the same designator without the second hyphen.
 
 MAX_GP_BYTES = 16 * 1024
 MAX_OEM_BYTES = 8 * 1024 * 1024
@@ -46,6 +60,20 @@ GP_RANGES = {
     'MEAN_ANOMALY': (0.0, 360.0), 'BSTAR': (-1.0, 1.0),
 }
 UTC = datetime.timezone.utc
+
+# Contact string of the capture: product and version only, nothing personal.
+USER_AGENT = 'Astr/1.0.0'
+ELEMENT_SPACING = datetime.timedelta(hours=72)
+OEM_SPACING = datetime.timedelta(hours=24)
+SOURCES = {
+    'gp': {'ledger': ('iss-gp-capture', 'GP CSV CATNR=25544 forward capture from 2026-12-20'),
+           'url': 'https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=CSV',
+           'folder': 'celestrak-gp/iss-{}', 'file': 'iss-gp.csv', 'limit': MAX_GP_BYTES, 'spacing': ELEMENT_SPACING},
+    'oem': {'ledger': ('nasa-iss-oem', 'public OEM releases captured forward from 2026-12-20'),
+            'url': 'https://nasa-public-data.s3.amazonaws.com/iss-coords/current/ISS_OEM/ISS.OEM_J2K_EPH.txt',
+            'folder': 'nasa-iss-oem/{}', 'file': 'ISS.OEM_J2K_EPH.txt', 'limit': MAX_OEM_BYTES,
+            'spacing': OEM_SPACING},
+}
 
 
 class Refused(ValueError):
@@ -108,7 +136,7 @@ def parse_gp(data):
     missing = [name for name in needed if not row.get(name)]
     refuse(bool(missing), f'missing columns: {", ".join(missing)}')
     refuse(row['NORAD_CAT_ID'] != NORAD, 'another catalogue number')
-    refuse(row['OBJECT_ID'] != COSPAR, 'another international designator')
+    refuse(row['OBJECT_ID'] != GP_COSPAR, 'another international designator')
     refuse(row['EPHEMERIS_TYPE'] != '0', 'not an SGP4 element set')
     for name, expected in (('CENTER_NAME', 'EARTH'), ('REF_FRAME', 'TEME'),
                            ('TIME_SYSTEM', 'UTC'), ('MEAN_ELEMENT_THEORY', 'SGP4')):
@@ -227,17 +255,19 @@ def angle_degrees(difference_km, uncertainty_km, perigee_km):
     return math.degrees(math.atan((difference_km + uncertainty_km) / perigee_km))
 
 
+def reach(samples, side):
+    """Seconds from the epoch, on one side, that counting states run with no gap over the maximum."""
+    reached = 0.0
+    for age in sorted(side * age for age, _, counts in samples if counts and side * age >= 0):
+        if age - reached > MAX_GAP_SECONDS:
+            break
+        reached = age
+    return reached
+
+
 def covered(samples, days):
-    """Both sides of the epoch hold counting states to [days] with no gap over the maximum."""
-    for side in (1, -1):
-        reached = 0.0
-        for age in sorted(side * age for age, _, counts in samples if counts and side * age >= 0):
-            if age - reached > MAX_GAP_SECONDS:
-                break
-            reached = age
-        if reached < days * DAY - MAX_GAP_SECONDS:
-            return False
-    return True
+    """Both sides of the epoch hold counting states to [days]."""
+    return all(reach(samples, side) >= days * DAY - MAX_GAP_SECONDS for side in (1, -1))
 
 
 def select_window(sets, uncertainty_km):
@@ -256,13 +286,198 @@ def select_window(sets, uncertainty_km):
             'reason': None if best else 'no window is both fully covered and within the limit'}
 
 
+# --- capture and inventory -------------------------------------------------
+
+def disposition(source):
+    """Whether the ledger of docs/observing-reference-inputs.md allows this local use."""
+    spec = importlib.util.spec_from_file_location(
+        'observing_inputs', Path(__file__).with_name('check_observing_reference_inputs.py'))
+    ledger_module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ledger_module)
+    ledger = ledger_module.load(ledger_module.DOC.read_text())
+    problems = ledger_module.errors(ledger)
+    refuse(bool(problems), f'the input ledger is invalid: {problems[:1]}')
+    return ledger_module.may_acquire(ledger, *SOURCES[source]['ledger'], 'local_reference')
+
+
+def read_manifest(cache):
+    path = cache / 'manifest.json'
+    return json.loads(path.read_text()) if path.is_file() else {'files': {}}
+
+
+def write_manifest(cache, manifest):
+    partial = cache / 'manifest.json.partial'
+    partial.write_text(json.dumps(manifest, indent=1, sort_keys=True) + '\n')
+    partial.replace(cache / 'manifest.json')
+
+
+def records(manifest, source):
+    """Cached downloads of one source, oldest first."""
+    url = SOURCES[source]['url']
+    found = [(name, entry) for name, entry in manifest['files'].items() if entry.get('url') == url]
+    return sorted(found, key=lambda item: item[1]['retrieved_utc'])
+
+
+def stopped(manifest, source):
+    """A status other than 200 that nobody has written a finding for."""
+    return next((entry for _, entry in records(manifest, source)
+                 if entry['http_status'] != 200 and not entry.get('investigated')), None)
+
+
+def zulu(moment):
+    return moment.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def curl_get(url, target, limit):
+    """One GET. No redirect is followed, nothing is retried and no user settings are read."""
+    run = subprocess.run(
+        ['curl', '-q', '-sS', '--compressed', '--max-time', '60', '--max-filesize', str(limit),
+         '-A', USER_AGENT, '-o', str(target), '-w', '%{http_code}', url],
+        capture_output=True, text=True, check=False)
+    status = int(run.stdout) if run.stdout.isdigit() else 0
+    return status, run.stderr.strip() if run.returncode else ''
+
+
+def capture(cache, wanted, allowed, fetch, now):
+    """Fetch each wanted source once. Returns one line per source; raises before a disallowed request."""
+    manifest = read_manifest(cache)
+    # Every rule is checked for every source before the first request.
+    skipped = []
+    for source in wanted:
+        spec = SOURCES[source]
+        refuse(not allowed(source), f'{spec["ledger"][0]}: the ledger does not allow this use')
+        stop = stopped(manifest, source)
+        refuse(stop is not None, f'{spec["ledger"][0]}: stopped by HTTP {stop and stop["http_status"]} on '
+               f'{stop and stop["retrieved_utc"]}; look into it and record the finding first')
+        held = records(manifest, source)
+        if held:
+            due = utc_time(held[-1][1]['retrieved_utc']) + spec['spacing']
+            # A release saved on its own must not hold back a due element set.
+            if now() < due and source == 'oem' and len(wanted) > 1:
+                skipped.append(source)
+                continue
+            refuse(now() < due, f'{spec["ledger"][0]}: already held; not due before {zulu(due)}')
+    report = [f'{SOURCES[source]["ledger"][0]}: not requested, a release was saved under 24 hours ago'
+              for source in skipped]
+    for source in (name for name in wanted if name not in skipped):
+        spec = SOURCES[source]
+        moment = now()
+        folder = spec['folder'].format(moment.strftime('%Y%m%dT%H%M%SZ'))
+        target = cache / folder / spec['file']
+        target.parent.mkdir(parents=True, exist_ok=False)
+        status, problem = fetch(spec['url'], target, spec['limit'])
+        refuse(status == 0, f'{spec["ledger"][0]}: no HTTP answer ({problem}); nothing was retried')
+        data = target.read_bytes() if target.is_file() else b''
+        entry = {'bytes': len(data), 'http_status': status, 'retrieved_utc': zulu(moment),
+                 'sha256': hashlib.sha256(data).hexdigest(), 'url': spec['url']}
+        fault = f'HTTP {status}' if status != 200 else problem
+        if not fault:
+            try:
+                if source == 'gp':
+                    entry['element_epoch'] = parse_gp(data)['epoch'].isoformat()
+                else:
+                    release = parse_oem(data)
+                    entry['created'] = release['created'].isoformat()
+                    entry['usable'] = [[at.isoformat() for at in segment['usable']] for segment in release['segments']]
+            except Refused as reason:
+                fault = str(reason)
+        if fault:
+            entry['rejected'] = fault
+        manifest['files'][f'{folder}/{spec["file"]}'] = entry
+        write_manifest(cache, manifest)
+        report.append(f'{spec["url"]} HTTP {status} at {entry["retrieved_utc"]} sha256 {entry["sha256"]}')
+        refuse(bool(fault), f'{report[-1]}: not usable ({fault}); no further request')
+    return report
+
+
+def held_bytes(cache, name, entry, limit):
+    path = (cache / name).resolve()
+    refuse(cache.resolve() not in path.parents or not path.is_file(), f'{name}: cached file is missing')
+    refuse(path.stat().st_size > limit, f'{name}: exceeds {limit} bytes')
+    data = path.read_bytes()
+    check_digest(data, entry['sha256'])
+    return data
+
+
+def inventory(cache, allowed):
+    """What the cache holds. A missing or altered file is an error; one that fails the checks is listed.
+
+    Held bytes are judged by the current checks, so a corrected check needs no new request.
+    """
+    manifest = read_manifest(cache)
+    blockers, releases, elements = [], [], []
+    for source, spec in SOURCES.items():
+        if not allowed(source):
+            blockers.append(f'{spec["ledger"][0]}: the ledger does not allow this use')
+        stop = stopped(manifest, source)
+        if stop:
+            blockers.append(f'{spec["ledger"][0]}: stopped by HTTP {stop["http_status"]} on {stop["retrieved_utc"]}')
+    if blockers:
+        return {'verdict': 'blocked', 'blockers': blockers}
+    rejected = []
+
+    def judged(source, parse):
+        for name, entry in records(manifest, source):
+            if entry['http_status'] != 200:
+                continue
+            data = held_bytes(cache, name, entry, SOURCES[source]['limit'])
+            try:
+                yield name, entry, parse(data)
+            except Refused as reason:
+                rejected.append(f'{name}: {reason}')
+
+    for name, entry, release in judged('oem', parse_oem):
+        release['record'] = (name, entry)
+        releases.append(release)
+    counted = []
+    covering = {days: 0 for days in WINDOWS_DAYS}
+    for name, entry, gp in judged('gp', parse_gp):
+        fetched = utc_time(entry['retrieved_utc'])
+        counts = all(entry['sha256'] != other['sha256'] and gp['epoch'] != other['epoch']
+                     and fetched - other['fetched'] >= ELEMENT_SPACING for other in counted)
+        if counts:
+            counted.append({'sha256': entry['sha256'], 'epoch': gp['epoch'], 'fetched': fetched})
+        # Coverage from the held releases alone: differences are not computed here.
+        states = age_samples(gp['epoch'], releases, lambda _: (0.0, 0.0, 0.0))
+        for days in WINDOWS_DAYS:
+            covering[days] += counts and covered(states, days)
+        elements.append({
+            'file': name, 'retrievedUtc': entry['retrieved_utc'], 'sha256': entry['sha256'],
+            'elementEpochUtc': gp['epoch'].isoformat(), 'counts': counts,
+            'referenceCoverageDays': {'before': round(reach(states, -1) / DAY, 2),
+                                      'after': round(reach(states, 1) / DAY, 2)},
+        })
+    missing = MIN_ELEMENT_SETS - len(counted)
+    last = max((item['fetched'] for item in counted), default=None)
+    return {
+        # Captured: enough element sets, and the shortest window covered by enough of them.
+        'verdict': 'captured' if missing <= 0 and covering[WINDOWS_DAYS[0]] >= MIN_ELEMENT_SETS else 'needs-capture',
+        'setsCoveringWindowDays': {str(days): count for days, count in covering.items()},
+        'elementSets': elements,
+        'releases': [{
+            'file': release['record'][0], 'retrievedUtc': release['record'][1]['retrieved_utc'],
+            'sha256': release['record'][1]['sha256'], 'createdUtc': release['created'].isoformat(),
+            'usableUtc': [[at.isoformat() for at in segment['usable']] for segment in release['segments']],
+            'commentLines': len(release['comments']),
+        } for release in releases],
+        'countedElementSets': len(counted),
+        'missingElementSets': max(missing, 0),
+        'earliestNextElementCapturesUtc': [zulu(last + ELEMENT_SPACING * step) for step in range(1, missing + 1)]
+        if last else [],
+        'rejected': rejected,
+        'openGates': ['no bound on the reference uncertainty (U)',
+                      'coverage does not yet exclude manoeuvres listed in a release',
+                      'no comparison has been run'],
+    }
+
+
 # --- self-test -------------------------------------------------------------
 
 EPOCH = datetime.datetime(2026, 1, 10, tzinfo=UTC)
 GP_HEADER = ('OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,'
              'ARG_OF_PERICENTER,MEAN_ANOMALY,EPHEMERIS_TYPE,CLASSIFICATION_TYPE,NORAD_CAT_ID,'
              'ELEMENT_SET_NO,REV_AT_EPOCH,BSTAR,MEAN_MOTION_DOT,MEAN_MOTION_DDOT')
-GP_ROW = ('SYNTHETIC ISS,1998-067-A,2026-01-10T00:00:00.000000,15.49,0.0005,51.64,10,20,30,0,U,25544,'
+GP_ROW = ('SYNTHETIC ISS,1998-067A,2026-01-10T00:00:00.000000,15.49,0.0005,51.64,10,20,30,0,U,25544,'
           '999,1,0.0001,0.0001,0')
 SYNTHETIC_GP = f'{GP_HEADER}\r\n{GP_ROW}\r\n'.encode()
 RADIUS = 6791.0
@@ -327,7 +542,7 @@ def self_test():
     expect(len(oem['segments'][0]['states']) == 721, 'synthetic arc length')
 
     refused('another catalogue number', 'catalogue number', parse_gp, SYNTHETIC_GP.replace(b',25544,', b',25545,'))
-    refused('another GP designator', 'designator', parse_gp, SYNTHETIC_GP.replace(COSPAR.encode(), b'1998-067-B'))
+    refused('another GP designator', 'designator', parse_gp, SYNTHETIC_GP.replace(GP_COSPAR.encode(), b'1998-067B'))
     refused('SGP4-XP elements', 'SGP4', parse_gp, SYNTHETIC_GP.replace(b',0,U,', b',4,U,'))
     refused('zoned GP epoch', 'UTC', parse_gp, SYNTHETIC_GP.replace(b'00.000000,', b'00.000000+05:30,'))
     refused('two element sets', 'exactly one', parse_gp, SYNTHETIC_GP + f'{GP_ROW}\r\n'.encode())
@@ -391,11 +606,79 @@ def self_test():
     expect(select_window([(perigee, long_arc)] * 3, 0.0)['windowDays'] == 2, 'covered two-day arc not selected')
     expect(select_window([(perigee, spoiled)] * 3, 0.0)['windowDays'] == 1, 'the shorter window was not kept')
 
+    capture_self_test(expect, refused)
+
     for failure in failures:
         print(f'FAIL {failure}', file=sys.stderr)
     if not failures:
         print(f'ok   {checks[0]} checks: synthetic arc accepted and scored; bad inputs refused')
     return 1 if failures else 0
+
+
+def capture_self_test(expect, refused):
+    """The request rules, with a fake transport and a temporary cache."""
+    sent = []
+
+    def answering(status):
+        def fetch(url, target, limit):
+            sent.append(url)
+            target.write_bytes(SYNTHETIC_GP if url == SOURCES['gp']['url'] else synthetic_oem())
+            return status, ''
+        return fetch
+
+    def clock(days):
+        return lambda: EPOCH + datetime.timedelta(days=days)
+
+    def yes(_):
+        return True
+
+    with tempfile.TemporaryDirectory() as folder:
+        cache = Path(folder)
+        refused('capture without a disposition', 'ledger', capture, cache, ['gp', 'oem'], lambda _: False,
+                answering(200), clock(0))
+        expect(not sent, 'a disallowed capture sent a request')
+        expect(inventory(cache, yes)['verdict'] == 'needs-capture', 'an empty cache was not needs-capture')
+        capture(cache, ['gp', 'oem'], yes, answering(200), clock(0))
+        expect(sent == [SOURCES['gp']['url'], SOURCES['oem']['url']], 'not exactly one request per source')
+        refused('second element capture', 'not due', capture, cache, ['gp', 'oem'], yes, answering(200), clock(2.9))
+        expect(len(sent) == 2, 'an early capture sent a request')
+        held = inventory(cache, yes)
+        expect(held['verdict'] == 'needs-capture' and held['missingElementSets'] == 2, 'one set read as enough')
+        expect(held['earliestNextElementCapturesUtc'] == [zulu(clock(3)()), zulu(clock(6)())], 'due dates')
+        expect(held['elementSets'][0]['referenceCoverageDays'] == {'before': 1.0, 'after': 1.0}, 'coverage')
+        expect(held['setsCoveringWindowDays']['1'] == 1 and held['setsCoveringWindowDays']['2'] == 0, 'window count')
+        capture(cache, ['oem'], yes, answering(200), clock(2.5))
+        capture(cache, ['gp', 'oem'], yes, answering(200), clock(3))
+        expect(sent[2:] == [SOURCES['oem']['url'], SOURCES['gp']['url']], 'a recent release held back the element set')
+        expect(inventory(cache, yes)['countedElementSets'] == 1, 'repeated element bytes counted twice')
+        expect(inventory(cache, lambda _: False)['verdict'] == 'blocked', 'a withdrawn right was not blocked')
+        name = records(read_manifest(cache), 'oem')[0][0]
+        (cache / name).write_bytes(synthetic_oem(-1.0, 0.5))
+        refused('altered cached file', 'digest', inventory, cache, yes)
+
+    with tempfile.TemporaryDirectory() as folder:
+        cache = Path(folder)
+        sent.clear()
+
+        def another_object(url, target, limit):
+            sent.append(url)
+            target.write_bytes(SYNTHETIC_GP.replace(b',25544,', b',25545,'))
+            return 200, ''
+
+        refused('a held answer for another object', 'not usable', capture, cache, ['gp', 'oem'], yes,
+                another_object, clock(0))
+        held = inventory(cache, yes)
+        expect(len(sent) == 1 and held['countedElementSets'] == 0 and len(held['rejected']) == 1,
+               'a refused file was counted or followed by a request')
+
+    with tempfile.TemporaryDirectory() as folder:
+        cache = Path(folder)
+        sent.clear()
+        refused('a 503 answer', 'HTTP 503', capture, cache, ['gp', 'oem'], yes, answering(503), clock(0))
+        expect(sent == [SOURCES['gp']['url']], 'a request followed a non-200 answer')
+        refused('capture after a stop', 'stopped', capture, cache, ['gp'], yes, answering(200), clock(30))
+        expect(len(sent) == 1, 'a stopped source was asked again')
+        expect(inventory(cache, yes)['verdict'] == 'blocked', 'a stop was not blocked')
 
 
 def compare(report):
@@ -411,11 +694,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest='command', required=True)
     commands.add_parser('self-test')
+    commands.add_parser('capture').add_argument('--oem-only', action='store_true')
+    commands.add_parser('inventory')
     commands.add_parser('compare').add_argument('--report', action='store_true')
     args = parser.parse_args()
     if args.command == 'self-test':
         return self_test()
-    return compare(args.report)
+    if args.command == 'compare':
+        return compare(args.report)
+    try:
+        if args.command == 'capture':
+            wanted = ['oem'] if args.oem_only else ['gp', 'oem']
+            for line in capture(CACHE, wanted, disposition, curl_get, lambda: datetime.datetime.now(UTC)):
+                print(f'ok   {line}')
+        else:
+            print(json.dumps(inventory(CACHE, disposition), indent=1))
+    except (OSError, KeyError, ValueError) as problem:
+        print(f'FAIL {problem}', file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == '__main__':

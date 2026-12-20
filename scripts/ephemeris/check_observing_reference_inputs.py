@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline validator for the Phase 16 reference and identity input ledger (CAT-07).
+"""Offline validator for the reference and identity input ledger (CAT-07, ISS-04).
 
 Reads the JSON ledger inside docs/observing-reference-inputs.md and audits it. Every
 input records one disposition for each of four operations. An operation is eligible only
@@ -38,12 +38,13 @@ REQUIRED_ROLES = (
     "sgp4-implementation", "vallado-vectors", "pass-reference",
     "ilrs-orbits", "igs-orbits", "matched-gp-windows",
     "natural-satellite-identity",
+    "iss-gp-capture", "iss-reference-oem",
 )
 CONIC_CASES = ("elliptic", "near-parabolic-below", "near-parabolic-above", "parabolic", "hyperbolic")
 ROW_FIELDS = ("id", "role", "source", "version", "provenance", "relevance", "terms",
               "operations", "disposition_date", "affects", "blocked")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
-PLAN_ID = re.compile(r"^16-0[1-9]$")
+PLAN_ID = re.compile(r"^(16-0[1-9]|17-(0[1-9]|10))$")
 
 
 def markers(name):
@@ -136,7 +137,7 @@ def errors(ledger):
         if not _date(row["disposition_date"]):
             found.append(f"{where}: disposition_date is not a date")
         if not all(PLAN_ID.match(str(plan)) for plan in row["affects"]):
-            found.append(f"{where}: affects must name Phase 16 plans")
+            found.append(f"{where}: affects must name Phase 16 or 17 plans")
         if set(row["operations"]) != set(OPERATIONS):
             found.append(f"{where}: operations must be exactly {', '.join(OPERATIONS)}")
             continue

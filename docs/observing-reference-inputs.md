@@ -1,6 +1,6 @@
-# Observing reference and identity inputs (Phase 16, CAT-07)
+# Observing reference and identity inputs (Phase 16 CAT-07, Phase 17 ISS-04)
 
-Status: 2026-12-20. This is the ledger of every outside input that Phase 16 may use to check a position, event or pass, or to list another planet's moons. It decides **who may do what with which version**. It holds no restricted raw data.
+Status: 2026-12-20. This is the ledger of every outside input that Phases 16 and 17 may use to check a position, event or pass, or to list another planet's moons. It decides **who may do what with which version**. It holds no restricted raw data.
 
 Check it with `python3 scripts/ephemeris/check_observing_reference_inputs.py --check-ledger` (audit and listing) and `--self-test` (audit plus proof that violations are rejected). After editing the ledger, run `--write-table`.
 
@@ -8,7 +8,7 @@ Check it with `python3 scripts/ephemeris/check_observing_reference_inputs.py --c
 
 - Each input records one disposition for each of four uses: `local_reference` (compare against it on a developer machine), `runtime_input` (the app uses it), `identity_distribution` (Astr ships or publishes identities taken from it) and `public_fixture` (derived values are committed to the repository).
 - `eligible` needs evidence that names that input, that version and that use. Evidence for one use never covers another, and a new version needs new evidence.
-- `pending` and `declined` carry a reason. `not-sought` means Phase 16 does not ask for that use. All three block it.
+- `pending` and `declined` carry a reason. `not-sought` means the phase does not ask for that use. All three block it.
 - A right to fetch is not a pinned input. Consuming an input also needs its hash (or, for a live provider, a hash per fetch).
 - A terms page that could not be read leaves the use `pending`.
 
@@ -41,6 +41,8 @@ Check it with `python3 scripts/ephemeris/check_observing_reference_inputs.py --c
 | `matched-gp-windows` | eligible | not-sought | not-sought | not-sought | yes | 16-04, 16-08 |
 | `jpl-satellite-identity` | eligible | not-sought | eligible | eligible | yes | 16-02 |
 | `wgpsn-satellite-names` | eligible | not-sought | not-sought | not-sought | no | 16-02 |
+| `iss-gp-capture` | eligible | not-sought | declined | declined | yes | 17-01, 17-07 |
+| `nasa-iss-oem` | eligible | declined | not-sought | not-sought | yes | 17-01, 17-07 |
 <!-- observing-ledger:table:end -->
 
 ## The two controls
@@ -77,6 +79,17 @@ This adds no eligible use. It is the opt-in for calls whose runtime use was alre
 
 The stored M31, M42 and M45 positions had no recorded source. Asked which the app should use, the owner answered "Adopt OpenNGC". The app's three centres now come from the pinned v20260501 files, with the CC BY-SA 4.0 credit in `NOTICE`. The licence already made this use eligible, so the ledger's dispositions are unchanged.
 
+## ISS reference inputs, 2026-12-20
+
+Owner decision D-01 of Phase 17: set the ISS element-age limit by measurement, comparing dated CelesTrak captures with NASA's public ISS trajectory files, and start early. It adds the local reference use only. The rules of the comparison are in [ISS orbit qualification](iss-orbit-qualification.md).
+
+| Source | Terms read | What they allow | What stays closed |
+| --- | --- | --- | --- |
+| CelesTrak GP, `CATNR=25544` | [Usage policy](https://celestrak.org/usage-policy.php), updated 2026-11-16, from the cached copy retrieved 2026-12-19 (SHA-256 `7c8aba3d...`); not requested again | Downloading what is needed, when it is used, once per update; stop on any non-200 | No redistribution licence: nothing is published |
+| NASA/JSC ISS OEM | [Trajectory data section](https://www.nasa.gov/spot-the-station/) (SHA-256 `4c8cfdb7...`) and [media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) (`bef72fa3...`), read 2026-12-20 | "NASA provides the station's current trajectory data for public use"; acknowledge NASA, imply no endorsement | No app use |
+
+The reference capture is a different scope from the live smoke test of the same day: that test was one run of the app's own client and adds nothing here. The NASA page points to past releases on data.nasa.gov; `https://data.nasa.gov/dataset/iss-coords-2022-02-13` did not answer within 60 seconds on 2026-12-20, so the archive and its terms are unread. The same page calls positions "kilometers per second"; the files are checked as kilometres.
+
 ## Local cache and reproduction
 
 Raw and restricted downloads sit in `data/reference-cache/` at the repository root. Git ignores it. `data/reference-cache/manifest.json` records the SHA-256, source address and retrieval time of each file; earlier audit pages whose address was not written down at retrieval say so. Check the cache before any request and reuse what is there.
@@ -88,6 +101,9 @@ Raw and restricted downloads sit in `data/reference-cache/` at the repository ro
 | `celestrak-gp/geodetic-*` | `https://celestrak.org/NORAD/elements/gp.php?GROUP=geodetic&FORMAT=csv` | `User-Agent: Astr/1.0.0` |
 | `aiaa-2006-6753`, `sofa-2023-10-11`, `jpl-satellites-2026-12-19`, `terms-pages` | Moved from the audit's temporary directory; not fetched again | Nothing |
 | `small-bodies/*` | `python scripts/ephemeris/generate_small_body_reference.py fetch` (plan 16-03): one SBDB lookup for each of seven objects, and Horizons element, sample and one-day tables; 30 requests, one at a time. `local` then builds `dataset.json` from them. | `User-Agent: Astr/1.0.0 (https://github.com/vansh-fyi/Astr)` |
+| `celestrak-gp/iss-*` | `https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=CSV`, one per element capture (Phase 17); first at 2026-12-20T16:42:26Z, HTTP 200 | `User-Agent: Astr/1.0.0` |
+| `nasa-iss-oem/*` | `https://nasa-public-data.s3.amazonaws.com/iss-coords/current/ISS_OEM/ISS.OEM_J2K_EPH.txt`, one per release (Phase 17); first at 2026-12-20T16:42:50Z, HTTP 200 | `User-Agent: Astr/1.0.0` |
+| `terms-pages-nasa-*` | The two NASA pages above, once, 2026-12-20, HTTP 200 | `User-Agent: Astr/1.0.0` |
 | `naif/*`, `python-wheels/*` | The leap-second, constants and Earth-orientation kernels at the addresses in `generate_topocentric_reference.py`, and `pip download -r scripts/ephemeris/requirements.txt`; the kernel and wheel hashes match the pins | `User-Agent: Astr/1.0.0` for the kernels |
 | `openngc-v20260501` | `https://raw.githubusercontent.com/mattiaverga/OpenNGC/v20260501/database_files/NGC.csv` and `addendum.csv` (plan 16-01; both match the hashes below) | `User-Agent: Astr/1.0.0` |
 
@@ -104,7 +120,7 @@ The first capture, 2026-12-19 15:43 UTC, holds 32 GPS sets (element epochs 2026-
 3. Further element snapshots on later dates, saved the same way, so that the result does not rest on one day. Plan 16-04 set the rule: at least three capture dates, each at least three days apart, ages up to 14 days, and at least two objects in each orbit class ([satellite qualification](satellite-qualification.md#3-predeclared-limit-rules)).
 4. An orbit source for low orbits. ILRS routine products are not confirmed below about 5,800 km.
 
-Nothing is scheduled; each collection is a manual step. The query used here returns only current element sets, so a date that is not captured is not recovered this way.
+Nothing is scheduled; each collection is a manual step. The ISS campaign of Phase 17 is separate and has its own commands ([ISS orbit qualification](iss-orbit-qualification.md#5-captures-and-due-dates)). The query used here returns only current element sets, so a date that is not captured is not recovered this way.
 
 ## What stays open and what still runs
 
@@ -218,7 +234,8 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       "says": "Download only what is needed, when it is used, once per update (GP every 2 hours, CSV preferred); stop on any non-200. No redistribution licence is stated.",
       "covers": {
         "celestrak-live": {"version": "GP CSV and SATCAT", "operations": ["local_reference", "runtime_input"]},
-        "matched-gp-windows": {"version": "GP CSV forward capture from 2026-12-19", "operations": ["local_reference"]}
+        "matched-gp-windows": {"version": "GP CSV forward capture from 2026-12-19", "operations": ["local_reference"]},
+        "iss-gp-capture": {"version": "GP CSV CATNR=25544 forward capture from 2026-12-20", "operations": ["local_reference"]}
       }
     },
     "live-only-decision": {
@@ -326,6 +343,40 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       "says": "Ship names and identifiers from the two JPL moon pages as the dated 2026-12-19 snapshot, credited to NASA/JPL Solar System Dynamics with no endorsement implied; also usable in test data. Approved by delegation, the owner replying: \"go with the what you think its best. if somthing needs to be fetched, cache it.\"",
       "covers": {
         "jpl-satellite-identity": {"version": "pages as read 2026-12-19", "operations": ["identity_distribution", "public_fixture"]}
+      }
+    },
+    "owner-g-iss-d01": {
+      "kind": "existing-decision",
+      "ref": ".planning/phases/17-iss-tracking-in-objects/17-CONTEXT.md, D-01",
+      "date": "2026-12-20",
+      "says": "Set the element-age limit by measurement: dated CelesTrak captures compared against NASA's public ISS trajectory (OEM) files. Research those files first (accuracy, terms, update cadence, manoeuvre handling). Captures need several dates, so start early.",
+      "covers": {
+        "iss-gp-capture": {
+          "version": "GP CSV CATNR=25544 forward capture from 2026-12-20",
+          "operations": [
+            "local_reference"
+          ]
+        },
+        "nasa-iss-oem": {
+          "version": "public OEM releases captured forward from 2026-12-20",
+          "operations": [
+            "local_reference"
+          ]
+        }
+      }
+    },
+    "nasa-iss-trajectory": {
+      "kind": "source-terms",
+      "ref": "https://www.nasa.gov/spot-the-station/ (International Space Station Trajectory Data) and https://www.nasa.gov/nasa-brand-center/images-and-media/",
+      "date": "2026-12-20",
+      "says": "NASA provides the station's current trajectory data for public use in the CCSDS Orbit Ephemeris Message format, updated about three times a week, and states that the information is for use by the public. NASA content generally is not subject to copyright in the United States; NASA is acknowledged as the source and no endorsement may be implied.",
+      "covers": {
+        "nasa-iss-oem": {
+          "version": "public OEM releases captured forward from 2026-12-20",
+          "operations": [
+            "local_reference"
+          ]
+        }
       }
     }
   },
@@ -763,6 +814,91 @@ Not readable: the USGS policy pages and the NASA Earthdata pages answered 403, a
       "disposition_date": "2026-12-19",
       "affects": ["16-02"],
       "blocked": "Use as the directory: it cannot supply exact identifiers or the full listing."
+    },
+    {
+      "id": "iss-gp-capture",
+      "role": "iss-gp-capture",
+      "source": "CelesTrak GP CSV for CATNR=25544, saved on separate dates to compare with the NASA ISS OEM",
+      "version": "GP CSV CATNR=25544 forward capture from 2026-12-20",
+      "provenance": {
+        "files": {
+          "celestrak-gp/iss-20261220T164226Z/iss-gp.csv": "6263ee5c168943db27b6d01eafb08f46065c1f18d01557a94d8d0ff9c4222496"
+        }
+      },
+      "relevance": {
+        "frame": "TEME mean elements",
+        "time": "UTC element epoch, compared up to 14 days either side",
+        "site": "None; orbit comparison"
+      },
+      "terms": "CelesTrak usage policy: download only what is needed, never within the 2-hour update interval, stop on any non-200. No redistribution licence is stated: local comparison only, never committed. Separate from the one live smoke test of 2026-12-20.",
+      "operations": {
+        "local_reference": {
+          "disposition": "eligible",
+          "evidence": [
+            "owner-g-iss-d01",
+            "celestrak-policy"
+          ]
+        },
+        "runtime_input": {
+          "disposition": "not-sought"
+        },
+        "identity_distribution": {
+          "disposition": "declined",
+          "reason": "Live-only: Astr publishes none of it (D-09)."
+        },
+        "public_fixture": {
+          "disposition": "declined",
+          "reason": "Live-only: Astr publishes none of it (D-09)."
+        }
+      },
+      "disposition_date": "2026-12-20",
+      "affects": [
+        "17-01",
+        "17-07"
+      ],
+      "blocked": "Any app use and publication. The element-age limit: one capture of at least three held, 72 hours apart."
+    },
+    {
+      "id": "nasa-iss-oem",
+      "role": "iss-reference-oem",
+      "source": "NASA/JSC TOPO public ISS trajectory, CCSDS OEM text (ISS.OEM_J2K_EPH.txt)",
+      "version": "public OEM releases captured forward from 2026-12-20",
+      "provenance": {
+        "files": {
+          "nasa-iss-oem/20261220T164250Z/ISS.OEM_J2K_EPH.txt": "ffc7214b2db8a0b8560c06094478f857a6eed5d98293e9993070e0b84c17c183"
+        }
+      },
+      "relevance": {
+        "frame": "EME2000 states about the Earth centre",
+        "time": "UTC, 15 days per release",
+        "site": "None; orbit comparison"
+      },
+      "terms": "Published by NASA for public use; acknowledge NASA and imply no endorsement. Local comparison only: the files stay in the cache.",
+      "operations": {
+        "local_reference": {
+          "disposition": "eligible",
+          "evidence": [
+            "owner-g-iss-d01",
+            "nasa-iss-trajectory"
+          ]
+        },
+        "runtime_input": {
+          "disposition": "declined",
+          "reason": "The app never requests or ships the NASA trajectory; D-01 asks for a measurement only."
+        },
+        "identity_distribution": {
+          "disposition": "not-sought"
+        },
+        "public_fixture": {
+          "disposition": "not-sought"
+        }
+      },
+      "disposition_date": "2026-12-20",
+      "affects": [
+        "17-01",
+        "17-07"
+      ],
+      "blocked": "Any app use and publication. The element-age limit: one release held; it is a projection and no bound on its uncertainty is held."
     }
   ]
 }
